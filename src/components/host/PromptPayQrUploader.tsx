@@ -54,6 +54,7 @@ function optimizeQrImageToDataUrl(file: File): Promise<string> {
         }
 
         // Crisp white backing so transparent PNG QRs stay scannable on any theme
+        // Canvas 2D cannot read CSS variables
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, targetW, targetH);
         ctx.imageSmoothingEnabled = scale < 1;

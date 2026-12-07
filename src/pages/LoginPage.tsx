@@ -51,6 +51,7 @@ function GoogleIcon() {
       aria-hidden="true"
       className="shrink-0"
     >
+      {/* Google brand colours, fixed by Google sign-in branding rules */}
       <path
         fill="#4285F4"
         d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z"

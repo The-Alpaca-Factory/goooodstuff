@@ -136,6 +136,7 @@
   --ticket-notch-y: 74%;
   --ticket-notch-r: 14px;
   position: relative;
+  /* Mask reads alpha only, so the colour is not a design value */
   -webkit-mask-image:
     radial-gradient(
       circle var(--ticket-notch-r) at 0 var(--ticket-notch-y),
@@ -151,6 +152,7 @@
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-composite: destination-in;
 
+  /* Mask reads alpha only, so the colour is not a design value */
   mask-image:
     radial-gradient(
       circle var(--ticket-notch-r) at 0 var(--ticket-notch-y),
@@ -168,6 +170,7 @@
 }
 
 .gs-ticket-bg {
+  /* Brand tints with no token */
   background: linear-gradient(180deg, #27f44a 0%, #b6fccb 42%, #ffffff 100%);
 }
 
