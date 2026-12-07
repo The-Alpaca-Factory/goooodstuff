@@ -26,10 +26,11 @@ cp .env.example .env.local
 bun run dev
 ```
 
-Lint the code (ESLint with the React hooks rules):
+Lint the code (Oxlint with the React hooks rules) and format it (Oxfmt):
 
 ```bash
 bun run lint
+bun run format        # or `bun run format:check` to check only
 ```
 
 Build for production and preview locally:
@@ -101,24 +102,24 @@ where email = 'founder@goooodstuff.th';
 
 The app runs on Cloudflare Workers with static assets (`wrangler.jsonc`, `public/_headers`). See `docs/adr/0005-cloudflare-workers-static-assets-for-production-hosting.md` and `docs/adr/0006-dev-on-merge-production-on-release-tag.md`.
 
-| Environment | Trigger | Worker | Supabase project | GitHub environment |
-| --- | --- | --- | --- | --- |
-| Dev | Push to `main` (`.github/workflows/deploy-dev.yml`) | `goooodstuff-dev` | `goooodstuff-dev` | `dev` |
-| PR preview | Pull request to `main` from this repo (`pr-preview.yml`, then `pr-preview-upload.yml`) | `goooodstuff-dev` version, alias `pr-<number>` | `goooodstuff-dev` | `preview` |
-| Production | `Deploy production` with a `v*` tag (#119) | `goooodstuff` | `goooodstuff-prod` | `production` |
+| Environment | Trigger                                                                                | Worker                                         | Supabase project   | GitHub environment |
+| ----------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------ | ------------------ |
+| Dev         | Push to `main` (`.github/workflows/deploy-dev.yml`)                                    | `goooodstuff-dev`                              | `goooodstuff-dev`  | `dev`              |
+| PR preview  | Pull request to `main` from this repo (`pr-preview.yml`, then `pr-preview-upload.yml`) | `goooodstuff-dev` version, alias `pr-<number>` | `goooodstuff-dev`  | `preview`          |
+| Production  | `Deploy production` with a `v*` tag (#119)                                             | `goooodstuff`                                  | `goooodstuff-prod` | `production`       |
 
 The environments are isolated: separate Workers, Supabase projects, Cloudflare API tokens and GitHub environments. Never put a production value in `dev` or at repo level.
 
 Each GitHub environment needs:
 
-| Name | Kind | Value |
-| --- | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | Secret | A token from the **Edit Cloudflare Workers** template, one per environment |
-| `CLOUDFLARE_ACCOUNT_ID` | Secret | The organisation's Cloudflare account ID |
-| `SUPABASE_DB_URL` | Secret | That project's Postgres connection string, with its database password |
-| `SUPABASE_PROJECT_REF` | Variable | That project's ref |
-| `VITE_SUPABASE_URL` | Variable | `https://<ref>.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | Variable | That project's public anon key |
+| Name                     | Kind     | Value                                                                      |
+| ------------------------ | -------- | -------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`   | Secret   | A token from the **Edit Cloudflare Workers** template, one per environment |
+| `CLOUDFLARE_ACCOUNT_ID`  | Secret   | The organisation's Cloudflare account ID                                   |
+| `SUPABASE_DB_URL`        | Secret   | That project's Postgres connection string, with its database password      |
+| `SUPABASE_PROJECT_REF`   | Variable | That project's ref                                                         |
+| `VITE_SUPABASE_URL`      | Variable | `https://<ref>.supabase.co`                                                |
+| `VITE_SUPABASE_ANON_KEY` | Variable | That project's public anon key                                             |
 
 PR previews run in two steps. `pr-preview.yml` builds the pull request with the repo-level dev `VITE_SUPABASE_*` values and gets no secrets. `pr-preview-upload.yml` runs from `main` (`workflow_run`), so a pull request cannot change it. It checks that the build talks only to `SUPABASE_PROJECT_REF`, uploads `dist/` as a version of the dev Worker at the alias `pr-<number>`, and updates one comment with the URL. The `preview` environment is limited to `main` and holds only `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `SUPABASE_PROJECT_REF`. It has no `SUPABASE_DB_URL`, so a preview never applies migrations. A change to `pr-preview-upload.yml` takes effect only after it merges.
 
@@ -128,26 +129,26 @@ A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/chec
 
 ## Routes
 
-| Route | Screen |
-| --- | --- |
-| `/` | Welcome screen with brand mascot and Sign Up / Log In CTAs |
-| `/onboarding` | Role chooser branching into Guest or Host onboarding |
-| `/onboarding/explore` | 3-step Guest onboarding (profile, interests, favorite Bangkok neighborhoods) |
-| `/onboarding/host` | 3-step Host onboarding & **Studio** application for **Host Verification** |
-| `/login` | Sign in with Email OTP / Magic Link / Password or Google OAuth |
-| `/discover` | Public **Discover** feed with live search, category chips, date strip, filters, and `For You` personalization |
-| `/listings/:slug` | **Listing** detail with photo gallery, metrics, *About* sheet, and verified **Reviews** (`/activity/:slug` redirects here) |
-| `/listings/:slug/book` | Step 1 — Live **Session** date/time and seat count selector |
-| `/listings/:slug/review` | Step 2 — Seat breakdown, total, **Cancellation Policy**, and Thai Phone/LINE contact |
-| `/listings/:slug/pay` | Step 3 — Free `฿0` instant confirmation or paid **Static PromptPay QR** + **Transfer Slip** upload with **Seat Hold** |
-| `/booking/:id/ticket` | Pending Host Verification status screen -> unlocked notched e-**Ticket** (`GS-XXXXX` + QR) once confirmed |
-| `/bookings` | My Bookings (`Upcoming`, `Completed`, `Cancelled`) with >24h self-cancel and refund tracking |
-| `/profile` | User profile, interests, favorite neighborhoods, saved Listings, and Sign Out |
-| `/host` | **Host Studio** dashboard with verification status banner and published/paused **Listings** |
-| `/host/new` | Create a **Listing** with cover photos, map pin, pricing, **Cancellation Policy**, **Static PromptPay QR**, and **Sessions** |
-| `/host/:slug/edit` | Edit an existing **Listing**, schedule, or PromptPay QR |
-| `/host/:slug/guests` | **Host** Guest List — inspect signed **Transfer Slips**, Approve/Reject, Check-In, add **Walk-in Guests**, cancel **Session**, **Mark Refunded**, and export CSV |
-| `/admin` | Platform Admin **Host Verification** queue (approve or reject pending **Studios**) |
+| Route                    | Screen                                                                                                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                      | Welcome screen with brand mascot and Sign Up / Log In CTAs                                                                                                       |
+| `/onboarding`            | Role chooser branching into Guest or Host onboarding                                                                                                             |
+| `/onboarding/explore`    | 3-step Guest onboarding (profile, interests, favorite Bangkok neighborhoods)                                                                                     |
+| `/onboarding/host`       | 3-step Host onboarding & **Studio** application for **Host Verification**                                                                                        |
+| `/login`                 | Sign in with Email OTP / Magic Link / Password or Google OAuth                                                                                                   |
+| `/discover`              | Public **Discover** feed with live search, category chips, date strip, filters, and `For You` personalization                                                    |
+| `/listings/:slug`        | **Listing** detail with photo gallery, metrics, _About_ sheet, and verified **Reviews** (`/activity/:slug` redirects here)                                       |
+| `/listings/:slug/book`   | Step 1 — Live **Session** date/time and seat count selector                                                                                                      |
+| `/listings/:slug/review` | Step 2 — Seat breakdown, total, **Cancellation Policy**, and Thai Phone/LINE contact                                                                             |
+| `/listings/:slug/pay`    | Step 3 — Free `฿0` instant confirmation or paid **Static PromptPay QR** + **Transfer Slip** upload with **Seat Hold**                                            |
+| `/booking/:id/ticket`    | Pending Host Verification status screen -> unlocked notched e-**Ticket** (`GS-XXXXX` + QR) once confirmed                                                        |
+| `/bookings`              | My Bookings (`Upcoming`, `Completed`, `Cancelled`) with >24h self-cancel and refund tracking                                                                     |
+| `/profile`               | User profile, interests, favorite neighborhoods, saved Listings, and Sign Out                                                                                    |
+| `/host`                  | **Host Studio** dashboard with verification status banner and published/paused **Listings**                                                                      |
+| `/host/new`              | Create a **Listing** with cover photos, map pin, pricing, **Cancellation Policy**, **Static PromptPay QR**, and **Sessions**                                     |
+| `/host/:slug/edit`       | Edit an existing **Listing**, schedule, or PromptPay QR                                                                                                          |
+| `/host/:slug/guests`     | **Host** Guest List — inspect signed **Transfer Slips**, Approve/Reject, Check-In, add **Walk-in Guests**, cancel **Session**, **Mark Refunded**, and export CSV |
+| `/admin`                 | Platform Admin **Host Verification** queue (approve or reject pending **Studios**)                                                                               |
 
 ## Contributing
 

@@ -42,12 +42,13 @@ A change is done only when all of these pass.
 Run these commands. Each must exit with code 0.
 
 ```bash
-bun run lint    # ESLint, including the React hooks rules
-bun run test    # unit tests in tests/unit/ (Vitest)
-bun run build   # type check (strict, no unused locals or parameters) + build
+bun run lint            # Oxlint, including the React hooks rules
+bun run format:check    # Oxfmt; run `bun run format` to fix
+bun run test            # unit tests in tests/unit/ (Vitest)
+bun run build           # type check (strict, no unused locals or parameters) + build
 ```
 
-`bun run test` runs only the unit tests. It does not run the integration tests in `tests/integration/`, because they need a live Supabase. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the linter, the unit tests and the build on every pull request to `main`.
+`bun run test` runs only the unit tests. It does not run the integration tests in `tests/integration/`, because they need a live Supabase. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the linter, the format check, the unit tests and the build on every pull request to `main`.
 
 ### Git hooks
 
