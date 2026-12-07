@@ -34,7 +34,6 @@ What counts as evidence:
 <!-- Tick a box only after you have done it. -->
 
 - [ ] `bun run build` passes.
-- [ ] `VITE_BASE_PATH=/goooodstuff/ bun run build` passes.
 - [ ] UI changes: checked at about 390 px wide, no console errors, back navigation is correct, and saved data still loads after a reload. Or: this PR changes no UI.
 
 ## Checklist

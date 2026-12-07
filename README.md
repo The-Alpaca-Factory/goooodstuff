@@ -124,7 +124,7 @@ PR previews run in two steps. `pr-preview.yml` builds the pull request with the 
 
 A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/check-deploy-env.ts`), applies migrations, builds and runs `wrangler deploy --env <environment>`. Roll back with `wrangler rollback --env <environment>`. Migrations never roll back, so keep them backward-compatible.
 
-> **GitHub Pages**: `.github/workflows/deploy-pages.yml` still deploys `main` to `/goooodstuff/` with the repo-level `VITE_SUPABASE_*` values (dev values only) until #64 retires it.
+> **GitHub Pages**: the app no longer deploys there. `.github/workflows/deploy-pages.yml` serves only `.github/pages-redirect/`, which sends old `https://the-alpaca-factory.github.io/goooodstuff/...` links to the same path on the dev Worker.
 
 ## Routes
 
