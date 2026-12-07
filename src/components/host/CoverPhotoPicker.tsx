@@ -60,6 +60,7 @@ function compressImageToDataUrl(file: File): Promise<string> {
           return;
         }
 
+        // Canvas 2D cannot read CSS variables
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, targetW, targetH);
         ctx.drawImage(img, 0, 0, targetW, targetH);

@@ -51,6 +51,7 @@ function GoogleIcon() {
       aria-hidden="true"
       className="shrink-0"
     >
+      {/* Google brand colours, fixed by Google sign-in branding rules */}
       <path
         fill="#4285F4"
         d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z"
@@ -311,11 +312,11 @@ export function LoginPage() {
                 className="mt-7 space-y-4"
               >
                 {statusMessage && (
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-[#18a832]/25 bg-[#18a832]/8 px-3.5 py-3 text-[12.5px] font-medium leading-snug text-foreground">
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-success/25 bg-success/8 px-3.5 py-3 text-[12.5px] font-medium leading-snug text-foreground">
                     <CheckCircle2
                       size={16}
                       strokeWidth={2.2}
-                      className="mt-0.5 shrink-0 text-[#18a832]"
+                      className="mt-0.5 shrink-0 text-success"
                       aria-hidden="true"
                     />
                     <span>{statusMessage}</span>
@@ -507,7 +508,7 @@ export function LoginPage() {
                 <Sparkles
                   size={14}
                   strokeWidth={2.2}
-                  className="mt-0.5 shrink-0 text-[#18a832]"
+                  className="mt-0.5 shrink-0 text-success"
                   aria-hidden="true"
                 />
                 <span>

@@ -7,7 +7,7 @@ interface GooodStuffLogoProps {
 
 const COLOR_MAP: Record<NonNullable<GooodStuffLogoProps['color']>, string> = {
   brand: 'var(--brand)',
-  white: '#ffffff',
+  white: 'var(--background)',
   ink: 'var(--ink)',
 };
 
@@ -96,6 +96,7 @@ interface IllustrationProps {
   className?: string;
 }
 
+// Illustration art: a token adds no value
 export function CatRunningIllustration({ className = 'w-64 h-auto' }: IllustrationProps) {
   return (
     <svg
@@ -306,6 +307,7 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
   );
 }
 
+// Illustration art: a token adds no value
 export function CatOnHillIllustration({ className = 'w-72 h-auto' }: IllustrationProps) {
   return (
     <svg

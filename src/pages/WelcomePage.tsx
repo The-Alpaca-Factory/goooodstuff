@@ -21,7 +21,7 @@ export function WelcomePage() {
         </Link>
         <Link
           to="/login"
-          className="gs-btn w-full border-2 border-[var(--brand)] bg-white text-[#18a832] hover:bg-[var(--brand)]/5"
+          className="gs-btn w-full border-2 border-[var(--brand)] bg-white text-success hover:bg-[var(--brand)]/5"
         >
           Log In
         </Link>

@@ -19,6 +19,14 @@
   --border: #e5e7eb;
   --input: #e5e7eb;
   --destructive: #dc2626;
+
+  --promptpay: #113566;
+  --success: #18a832;
+  --success-foreground: #117a24;
+  --star: #22c55e;
+  --positive: #16a34a;
+  --available: #18c83a;
+  --published: #19c42e;
 }
 
 @supports (color: oklch(81.42% 0.2579 144.76)) {
@@ -59,6 +67,14 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-destructive: var(--destructive);
+
+  --color-promptpay: var(--promptpay);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-star: var(--star);
+  --color-positive: var(--positive);
+  --color-available: var(--available);
+  --color-published: var(--published);
 }
 
 @layer base {
@@ -120,6 +136,7 @@
   --ticket-notch-y: 74%;
   --ticket-notch-r: 14px;
   position: relative;
+  /* Mask reads alpha only, so the colour is not a design value */
   -webkit-mask-image:
     radial-gradient(
       circle var(--ticket-notch-r) at 0 var(--ticket-notch-y),
@@ -135,6 +152,7 @@
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-composite: destination-in;
 
+  /* Mask reads alpha only, so the colour is not a design value */
   mask-image:
     radial-gradient(
       circle var(--ticket-notch-r) at 0 var(--ticket-notch-y),
@@ -152,6 +170,7 @@
 }
 
 .gs-ticket-bg {
+  /* Brand tints with no token */
   background: linear-gradient(180deg, #27f44a 0%, #b6fccb 42%, #ffffff 100%);
 }
 

@@ -57,7 +57,7 @@ function getStatusBadgeConfig(status: StudioVerificationStatus): {
     return {
       label: 'Approved',
       className:
-        'border border-[#18a832]/25 bg-[var(--brand)]/20 text-[var(--brand-foreground)]',
+        'border border-success/25 bg-[var(--brand)]/20 text-[var(--brand-foreground)]',
     };
   }
   if (status === 'rejected') {
@@ -509,7 +509,7 @@ export function AdminVerificationPage() {
                               <Sparkles
                                 size={11}
                                 strokeWidth={2.3}
-                                className="text-[#18a832]"
+                                className="text-success"
                                 aria-hidden="true"
                               />
                               <span>{custom}</span>
@@ -536,7 +536,7 @@ export function AdminVerificationPage() {
 
                       {studio.verification_status === 'approved' &&
                         studio.verified_at && (
-                          <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#18a832]">
+                          <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-success">
                             <CheckCircle2 size={14} aria-hidden="true" />
                             <span>
                               Verified {formatTimestamp(studio.verified_at)}

@@ -264,7 +264,7 @@ export default function TicketConfirmationPage() {
         {isSupabaseBooking && live?.dbStatus === 'refunded' && (
           <div
             role="status"
-            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-[#18a832]/30 bg-[#18a832]/10 px-4 py-3 text-[13px] text-[#117a24]"
+            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-success/30 bg-success/10 px-4 py-3 text-[13px] text-success-foreground"
           >
             <CheckCircle2
               size={15}
@@ -365,7 +365,7 @@ export default function TicketConfirmationPage() {
             >
               <CheckCircle2
                 size={14}
-                className="text-[#22c55e]"
+                className="text-star"
                 aria-hidden="true"
               />
               Mark Checked In
