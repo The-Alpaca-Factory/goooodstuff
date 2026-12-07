@@ -78,9 +78,17 @@ describe('POST /api/notify/booking-lifecycle', () => {
   });
 
   it('lets the booking guest send slip_uploaded and dry-runs to the host', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const res = await call(as('guest'), 'slip_uploaded');
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, provider: 'dry-run' });
+    const line = JSON.parse(String(info.mock.calls[0][0]));
+    expect(line).toMatchObject({
+      message: 'notification dry run',
+      event: 'slip_uploaded',
+    });
+    expect(JSON.stringify(info.mock.calls)).not.toContain('@');
+    info.mockRestore();
   });
 
   it("returns 403 for another user's booking (hidden by RLS)", async () => {
@@ -192,6 +200,7 @@ describe('POST /api/notify/booking-lifecycle', () => {
       ok: false,
       error: 'Resend API error (422)',
     });
+    expect(JSON.stringify(error.mock.calls)).not.toContain('@');
     error.mockRestore();
   });
 

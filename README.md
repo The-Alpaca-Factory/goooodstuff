@@ -102,6 +102,12 @@ The project must sign access tokens with its JWT signing keys (an asymmetric key
 
 Local development: run `supabase start` or point at a dev project, put the same names in a git-ignored `.dev.vars` file, then run `bunx wrangler dev` (port 8787) next to `bun run dev`. Vite proxies `/api` to the Worker.
 
+**Limits and headers.** Every `/api/*` request must be `POST` with `Content-Type: application/json` (415 otherwise) and a body of at most 8 KB (413 otherwise). Each signed-in user may make 10 API calls a minute (the `NOTIFY_RATE_LIMITER` binding in `wrangler.jsonc`), then gets 429 with `Retry-After: 60`. API responses send `Cache-Control: no-store` and `Content-Security-Policy: default-src 'none'`. Security headers for the app itself, including its Content-Security-Policy, are in `public/_headers`. If the app starts loading a new outside origin (a font, an image host, an API), add it to that policy, or the browser blocks it.
+
+**Logs and traces.** Workers Logs and Traces are on for every environment (`observability` in `wrangler.jsonc`). Open the Worker in the Cloudflare dashboard, then **Observability**, or stream live logs with `bunx wrangler tail --env dev`. The Worker logs one JSON object per line through `worker/log.ts`. Never log email addresses, tokens or request bodies.
+
+**Types.** `worker-configuration.d.ts` is generated from `wrangler.jsonc`. After you change bindings or `secrets.required`, run `bun run cf-typegen` and commit the result.
+
 ### 3. Promote a Platform Admin User (for `/admin` Host Verification)
 
 Every new **User** starts with `is_admin = false` (guarded by RLS). After your admin user signs up once, promote them directly in the Supabase SQL Editor:

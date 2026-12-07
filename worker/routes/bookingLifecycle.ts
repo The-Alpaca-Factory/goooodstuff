@@ -1,5 +1,6 @@
 import type { Env, RouteContext } from '../types';
 import { escapeHtml, jsonResponse } from '../http';
+import { errorFields, log, resendErrorName } from '../log';
 
 export type BookingLifecycleEvent =
   | 'slip_uploaded'
@@ -239,9 +240,7 @@ async function sendViaResend(
 ): Promise<{ provider: 'resend' | 'dry-run'; id: string }> {
   const apiKey = env.RESEND_API_KEY;
   if (!apiKey) {
-    console.log(
-      `[notify-booking-lifecycle] DRY RUN (${event}) → ${email.to}: ${email.subject}`,
-    );
+    log('info', 'notification dry run', { route: 'booking-lifecycle', event });
     return { provider: 'dry-run', id: `dry_run_${Date.now()}` };
   }
 
@@ -263,10 +262,11 @@ async function sendViaResend(
   });
 
   if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    console.error('[notify-booking-lifecycle] resend error', {
+    log('error', 'resend error', {
+      route: 'booking-lifecycle',
+      event,
       status: response.status,
-      body,
+      resendError: await resendErrorName(response),
     });
     throw new Error(`Resend API error (${response.status})`);
   }
@@ -312,10 +312,12 @@ export async function handleBookingLifecycle(
     .maybeSingle<BookingRow>();
 
   if (bookingError) {
-    console.error(
-      '[notify-booking-lifecycle] booking read failed',
-      bookingError,
-    );
+    log('error', 'booking read failed', {
+      route: 'booking-lifecycle',
+      event: payload.event,
+      code: bookingError.code,
+      error: bookingError.message,
+    });
     return jsonResponse({ error: 'Could not read the booking' }, 500);
   }
   if (!booking) {
@@ -429,7 +431,11 @@ export async function handleBookingLifecycle(
       id: result.id,
     });
   } catch (err) {
-    console.error('[notify-booking-lifecycle] send failed', err);
+    log('error', 'notification send failed', {
+      route: 'booking-lifecycle',
+      event: payload.event,
+      ...errorFields(err),
+    });
     return jsonResponse(
       { ok: false, error: err instanceof Error ? err.message : 'Send failed' },
       502,

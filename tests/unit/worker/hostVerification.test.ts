@@ -187,6 +187,7 @@ describe('POST /api/notify/host-verification', () => {
     expect(res.status).toBe(502);
     expect(JSON.stringify(await res.json())).not.toContain('owner@example.com');
     expect(error).toHaveBeenCalled();
+    expect(JSON.stringify(error.mock.calls)).not.toContain('@');
     error.mockRestore();
   });
 });

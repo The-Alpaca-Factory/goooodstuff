@@ -10,18 +10,69 @@
     // Only /api/* runs the Worker first; every other path is served as a static asset.
     "run_worker_first": ["/api/*"],
   },
+  // Supabase runs in Singapore (ADR 0002); each API call makes several sequential queries to it.
+  "placement": { "region": "aws:ap-southeast-1" },
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+    },
+    "traces": { "enabled": true, "head_sampling_rate": 1 },
+  },
   "workers_dev": true,
   "preview_urls": true,
+  // ratelimits and secrets are not inherited, so every environment repeats them.
+  "ratelimits": [
+    {
+      "name": "NOTIFY_RATE_LIMITER",
+      "namespace_id": "1461",
+      "simple": { "limit": 10, "period": 60 },
+    },
+  ],
+  "secrets": {
+    "required": [
+      "SUPABASE_URL",
+      "SUPABASE_ANON_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
+    ],
+  },
   "env": {
     "dev": {
       "name": "goooodstuff-dev",
+      "ratelimits": [
+        {
+          "name": "NOTIFY_RATE_LIMITER",
+          "namespace_id": "1461",
+          "simple": { "limit": 10, "period": 60 },
+        },
+      ],
+      "secrets": {
+        "required": [
+          "SUPABASE_URL",
+          "SUPABASE_ANON_KEY",
+          "SUPABASE_SERVICE_ROLE_KEY",
+        ],
+      },
     },
     "production": {
       "name": "goooodstuff",
       "preview_urls": false,
-      "observability": {
-        "enabled": true,
-        "traces": { "enabled": true },
+      "ratelimits": [
+        {
+          "name": "NOTIFY_RATE_LIMITER",
+          "namespace_id": "1462",
+          "simple": { "limit": 10, "period": 60 },
+        },
+      ],
+      "secrets": {
+        "required": [
+          "SUPABASE_URL",
+          "SUPABASE_ANON_KEY",
+          "SUPABASE_SERVICE_ROLE_KEY",
+        ],
       },
     },
   },

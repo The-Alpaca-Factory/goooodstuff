@@ -3,7 +3,12 @@
   "plugins": ["typescript", "unicorn", "oxc"],
   "categories": { "correctness": "error" },
   "env": { "browser": true, "node": true, "es2022": true },
-  "ignorePatterns": ["dist/", "playwright-report/", "test-results/"],
+  "ignorePatterns": [
+    "dist/",
+    "playwright-report/",
+    "test-results/",
+    "worker-configuration.d.ts"
+  ],
   "overrides": [
     {
       "files": ["src/**/*.{ts,tsx}"],
