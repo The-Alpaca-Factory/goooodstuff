@@ -5,6 +5,7 @@ import type {
   PromptPayQrConfig,
   UserRole,
 } from '../types';
+import { sanitizeBooking, sanitizeHostWorkshop, sanitizeList } from './savedItems';
 
 export function sanitizeCustomCategories(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
@@ -98,7 +99,7 @@ export function loadInitialState(): PersistedState {
     );
 
     return {
-      bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
+      bookings: sanitizeList(parsed.bookings, sanitizeBooking),
       savedSlugs: Array.isArray(parsed.savedSlugs) ? parsed.savedSlugs : [],
       profile: {
         ...DEFAULT_PROFILE,
@@ -118,9 +119,7 @@ export function loadInitialState(): PersistedState {
           ? rawProfile.savedAreas
           : DEFAULT_PROFILE.savedAreas,
       },
-      hostWorkshops: Array.isArray(parsed.hostWorkshops)
-        ? parsed.hostWorkshops
-        : [],
+      hostWorkshops: sanitizeList(parsed.hostWorkshops, sanitizeHostWorkshop),
       hostPromptPayQr: sanitizePromptPayQr(parsed.hostPromptPayQr) ?? null,
     };
   } catch {

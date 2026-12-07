@@ -3,6 +3,7 @@ import { loadInitialState } from '../../src/store/persistedState';
 import { sanitizePromptPayQr } from '../../src/store/persistedState';
 import { getPersonalizationScore } from '../../src/utils/personalization';
 import type { Listing, UserProfile } from '../../src/types';
+import { makeBooking } from './fixtures';
 
 const STORAGE_KEY = 'goooodstuff_poc_v1';
 
@@ -46,8 +47,8 @@ describe('loadInitialState', () => {
 
   it('keeps v1 bookings that use legacy payment methods', () => {
     const bookings = [
-      { id: 'b1', ticketCode: 'GS-1', paymentMethod: 'apple-pay' },
-      { id: 'b2', ticketCode: 'GS-2', paymentMethod: 'paypal' },
+      makeBooking({ id: 'b1', ticketCode: 'GS-1', paymentMethod: 'apple-pay' }),
+      makeBooking({ id: 'b2', ticketCode: 'GS-2', paymentMethod: 'paypal' }),
     ];
     save({
       bookings,
