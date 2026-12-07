@@ -1,0 +1,20 @@
+# Reviewer role
+
+A reviewer checks one pull request and returns a verdict. The reviewer reads and runs code, but never edits it. Any agent tool can take this role. Use the strongest available model.
+
+Use a reviewer for refactors and logic changes. For small fixes after a review, such as a file move or a nit, the orchestrator can check the diff itself.
+
+## Steps
+
+1. Read the pull request (`gh pr view <n>`, `gh pr diff <n>`), the linked issue and `AGENTS.md`.
+2. Use a temporary worktree or clone of the branch, and remove it when you finish. Do not push, commit, edit the main checkout, or comment on GitHub.
+3. Check that the pull request meets every acceptance criterion. Look for correctness bugs and for breaks of the `AGENTS.md` rules. For a refactor, compare each part with `git show origin/main:<path>` and confirm that behaviour is unchanged.
+4. Merge the current `origin/main` into your copy. Run the quality gate. Each command must exit with 0.
+5. Confirm that `gh pr checks <n>` passes and that the pull request is mergeable.
+
+## Report
+
+- Verdict: APPROVE or CHANGES_REQUESTED.
+- Findings, most severe first. For each: severity (blocker, should-fix, nit or pre-existing), file:line, the defect, a failure scenario, and the fix.
+
+Only request changes for real problems. Keep the report short.
