@@ -6,12 +6,11 @@ export type HostVerificationEvent =
   | 'host_approved'
   | 'host_rejected';
 
-export interface NotifyHostVerificationPayload {
+interface EmailInput {
   event: HostVerificationEvent;
   studioName: string;
   ownerEmail?: string | null;
   ownerName?: string | null;
-  adminEmail?: string | null;
   primaryNeighborhood?: string | null;
   teachingCategories?: string[];
   customCategories?: string[];
@@ -20,7 +19,7 @@ export interface NotifyHostVerificationPayload {
 }
 
 function buildEmail(
-  payload: NotifyHostVerificationPayload,
+  payload: EmailInput,
   env: Pick<Env, 'ADMIN_NOTIFICATION_EMAIL'>,
 ):
   | {
@@ -37,9 +36,7 @@ function buildEmail(
 
   if (payload.event === 'host_applied') {
     const adminEmail =
-      payload.adminEmail?.trim() ||
-      env.ADMIN_NOTIFICATION_EMAIL?.trim() ||
-      'admin@goooodstuff.th';
+      env.ADMIN_NOTIFICATION_EMAIL?.trim() || 'admin@goooodstuff.th';
 
     const neighborhood = payload.primaryNeighborhood?.trim() || 'Bangkok';
     const categories = [
@@ -135,19 +132,34 @@ const VALID_EVENTS: HostVerificationEvent[] = [
   'host_rejected',
 ];
 
-// Any signed-in user may announce their own application; approvals and rejections are admin decisions.
-const ADMIN_ONLY_EVENTS: HostVerificationEvent[] = [
-  'host_approved',
-  'host_rejected',
-];
+interface NotifyHostVerificationRequest {
+  event: HostVerificationEvent;
+  studioId: string;
+  isResubmission?: boolean;
+}
 
+interface StudioRecord {
+  id: string;
+  owner_id: string;
+  name: string;
+  primary_neighborhood: string | null;
+  teaching_categories: string[] | null;
+  custom_categories: string[] | null;
+  verification_status: string;
+  rejection_note: string | null;
+}
+
+const STUDIO_COLUMNS =
+  'id, owner_id, name, primary_neighborhood, teaching_categories, custom_categories, verification_status, rejection_note';
+
+// Content comes from the database under the caller's RLS, never from the request body
 export async function handleHostVerification(
   req: Request,
   ctx: RouteContext,
 ): Promise<Response> {
-  let payload: NotifyHostVerificationPayload;
+  let payload: NotifyHostVerificationRequest;
   try {
-    payload = (await req.json()) as NotifyHostVerificationPayload;
+    payload = (await req.json()) as NotifyHostVerificationRequest;
   } catch {
     return jsonResponse({ error: 'Invalid JSON request body' }, 400);
   }
@@ -162,25 +174,80 @@ export async function handleHostVerification(
     );
   }
 
-  if (!payload.studioName || !payload.studioName.trim()) {
-    return jsonResponse({ error: 'studioName is required.' }, 400);
+  if (!payload.studioId || typeof payload.studioId !== 'string') {
+    return jsonResponse({ error: 'studioId is required.' }, 400);
   }
 
-  if (ADMIN_ONLY_EVENTS.includes(payload.event)) {
-    const { data: profile } = await ctx.userClient
+  const db = ctx.userClient;
+  const forbidden = () =>
+    jsonResponse({ error: 'Not allowed to send this notification' }, 403);
+  let input: EmailInput;
+
+  if (payload.event === 'host_applied') {
+    const { data: studio } = await db
+      .from('studios')
+      .select(STUDIO_COLUMNS)
+      .eq('id', payload.studioId)
+      .eq('owner_id', ctx.userId)
+      .maybeSingle<StudioRecord>();
+    if (!studio) return forbidden();
+
+    const { data: owner } = await db
+      .from('profiles')
+      .select('email, display_name')
+      .eq('id', ctx.userId)
+      .maybeSingle<{ email: string | null; display_name: string | null }>();
+
+    input = {
+      event: payload.event,
+      studioName: studio.name,
+      ownerEmail: owner?.email,
+      ownerName: owner?.display_name,
+      primaryNeighborhood: studio.primary_neighborhood,
+      teachingCategories: studio.teaching_categories ?? [],
+      customCategories: studio.custom_categories ?? [],
+      isResubmission: payload.isResubmission === true,
+    };
+  } else {
+    const { data: caller } = await db
       .from('profiles')
       .select('is_admin')
       .eq('id', ctx.userId)
-      .maybeSingle();
-    if (!profile?.is_admin) {
-      return jsonResponse(
-        { error: 'Not allowed to send this notification' },
-        403,
-      );
+      .maybeSingle<{ is_admin: boolean }>();
+    if (!caller?.is_admin) return forbidden();
+
+    const { data: studio } = await db
+      .from('studios')
+      .select(STUDIO_COLUMNS)
+      .eq('id', payload.studioId)
+      .maybeSingle<StudioRecord>();
+    if (!studio) {
+      return jsonResponse({ error: 'Studio not found' }, 404);
     }
+
+    const expectedStatus =
+      payload.event === 'host_approved' ? 'approved' : 'rejected';
+    if (studio.verification_status !== expectedStatus) {
+      return jsonResponse({ error: `Studio is not ${expectedStatus}` }, 409);
+    }
+
+    // Admins can read every profile under RLS, so no service role is needed here
+    const { data: owner } = await db
+      .from('profiles')
+      .select('email, display_name')
+      .eq('id', studio.owner_id)
+      .maybeSingle<{ email: string | null; display_name: string | null }>();
+
+    input = {
+      event: payload.event,
+      studioName: studio.name,
+      ownerEmail: owner?.email,
+      ownerName: owner?.display_name,
+      rejectionNote: studio.rejection_note,
+    };
   }
 
-  const email = buildEmail(payload, ctx.env);
+  const email = buildEmail(input, ctx.env);
   if ('error' in email) {
     return jsonResponse({ error: email.error }, 400);
   }
@@ -199,8 +266,6 @@ export async function handleHostVerification(
       sent: false,
       mode: 'dry-run',
       event: payload.event,
-      to: email.to,
-      subject: email.subject,
     });
   }
 
@@ -248,7 +313,5 @@ export async function handleHostVerification(
     mode: 'resend',
     id: resendData.id ?? null,
     event: payload.event,
-    to: email.to,
-    subject: email.subject,
   });
 }

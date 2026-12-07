@@ -55,12 +55,6 @@ export function createWorkerNotifier(client: SupabaseClient): BookingNotifier {
       {
         event,
         bookingId: booking.id,
-        ...(booking.rejection_reason
-          ? { rejectionReason: booking.rejection_reason }
-          : {}),
-        ...(booking.cancel_reason
-          ? { cancelReason: booking.cancel_reason }
-          : {}),
       },
     );
     if (data.ok === false) {

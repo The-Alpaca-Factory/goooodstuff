@@ -13,9 +13,19 @@ export type BookingLifecycleEvent =
 interface NotifyPayload {
   event: BookingLifecycleEvent;
   bookingId: string;
-  rejectionReason?: string | null;
-  cancelReason?: string | null;
 }
+
+// The stored booking status each event may announce
+const REQUIRED_STATUS: Record<BookingLifecycleEvent, string[]> = {
+  slip_uploaded: ['pending_verification'],
+  slip_overdue: ['pending_verification'],
+  booking_approved: ['confirmed'],
+  booking_rejected: ['rejected'],
+  // A free booking (total 0) is stored as 'cancelled', a paid one as 'cancelled_refund_pending'
+  guest_cancelled: ['cancelled_refund_pending', 'cancelled'],
+  session_cancelled: ['cancelled_refund_pending', 'cancelled'],
+  booking_refunded: ['refunded'],
+};
 
 const EVENTS: BookingLifecycleEvent[] = [
   'slip_uploaded',
@@ -68,7 +78,7 @@ export interface BookingRow {
   session_id: string;
   status: string;
   rejection_reason: string | null;
-  cancel_reason?: string | null;
+  cancel_reason: string | null;
   overdue_reminder_sent_at: string | null;
 }
 
@@ -126,8 +136,6 @@ function layout(
 function buildEmail(
   event: BookingLifecycleEvent,
   ctx: BookingContext,
-  rejectionReason?: string | null,
-  cancelReason?: string | null,
 ): BuiltEmail | { error: string } {
   const b = ctx.booking;
   const rows: Array<[string, string]> = [
@@ -191,8 +199,7 @@ function buildEmail(
         `${ctx.studioName} verified your Transfer Slip. Your e-ticket is now ready in the app.`,
       );
     case 'booking_rejected': {
-      const resolvedReason =
-        rejectionReason?.trim() || b.rejection_reason?.trim() || '';
+      const resolvedReason = b.rejection_reason?.trim() || '';
       const bookAgainCta = ctx.listingSlug
         ? `Want to try again? Open /listings/${ctx.listingSlug}/book to submit a fresh booking.`
         : 'You can submit a new booking from the listing page.';
@@ -206,7 +213,7 @@ function buildEmail(
       );
     }
     case 'session_cancelled': {
-      const reason = cancelReason?.trim() || b.cancel_reason?.trim() || '';
+      const reason = b.cancel_reason?.trim() || '';
       return toGuest(
         `Session cancelled · ${ctx.listingTitle}`,
         'Your session was cancelled',
@@ -257,7 +264,11 @@ async function sendViaResend(
 
   if (!response.ok) {
     const body = await response.text().catch(() => '');
-    throw new Error(`Resend API error (${response.status}): ${body}`);
+    console.error('[notify-booking-lifecycle] resend error', {
+      status: response.status,
+      body,
+    });
+    throw new Error(`Resend API error (${response.status})`);
   }
   const data = (await response.json()) as { id?: string };
   return { provider: 'resend', id: data.id ?? `resend_${Date.now()}` };
@@ -295,7 +306,7 @@ export async function handleBookingLifecycle(
   const { data: booking } = await db
     .from('bookings')
     .select(
-      'id, ticket_code, guest_user_id, guest_name, adults, youths, total, studio_id, listing_id, session_id, status, rejection_reason, overdue_reminder_sent_at',
+      'id, ticket_code, guest_user_id, guest_name, adults, youths, total, studio_id, listing_id, session_id, status, rejection_reason, cancel_reason, overdue_reminder_sent_at',
     )
     .eq('id', payload.bookingId)
     .maybeSingle<BookingRow>();
@@ -354,15 +365,11 @@ export async function handleBookingLifecycle(
     );
   }
 
-  // Guard against replaying slip_uploaded for bookings no longer awaiting review
-  if (
-    payload.event === 'slip_uploaded' &&
-    booking.status !== 'pending_verification'
-  ) {
-    return jsonResponse({
-      ok: true,
-      skipped: 'booking is not pending verification',
-    });
+  if (!REQUIRED_STATUS[payload.event].includes(booking.status)) {
+    return jsonResponse(
+      { ok: false, error: 'Booking status does not match this event' },
+      409,
+    );
   }
 
   if (!ctx.createServiceClient) {
@@ -385,21 +392,16 @@ export async function handleBookingLifecycle(
       : Promise.resolve({ data: null }),
   ]);
 
-  const email = buildEmail(
-    payload.event,
-    {
-      booking,
-      listingTitle: listing?.title ?? 'your listing',
-      listingSlug: listing?.slug ?? null,
-      startsAt: session?.starts_at ?? new Date().toISOString(),
-      studioName: studio.name,
-      hostEmail: hostProfile?.email ?? null,
-      hostName: hostProfile?.display_name ?? 'Host',
-      guestEmail: guestProfile?.email ?? null,
-    },
-    payload.rejectionReason,
-    payload.cancelReason,
-  );
+  const email = buildEmail(payload.event, {
+    booking,
+    listingTitle: listing?.title ?? 'your listing',
+    listingSlug: listing?.slug ?? null,
+    startsAt: session?.starts_at ?? new Date().toISOString(),
+    studioName: studio.name,
+    hostEmail: hostProfile?.email ?? null,
+    hostName: hostProfile?.display_name ?? 'Host',
+    guestEmail: guestProfile?.email ?? null,
+  });
 
   if ('error' in email) {
     return jsonResponse({ ok: false, error: email.error }, 422);
@@ -412,7 +414,12 @@ export async function handleBookingLifecycle(
       ctx.env,
       ctx.fetch,
     );
-    return jsonResponse({ ok: true, event: payload.event, ...result });
+    return jsonResponse({
+      ok: true,
+      event: payload.event,
+      provider: result.provider,
+      id: result.id,
+    });
   } catch (err) {
     console.error('[notify-booking-lifecycle] send failed', err);
     return jsonResponse(

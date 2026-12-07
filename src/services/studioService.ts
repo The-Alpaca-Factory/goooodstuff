@@ -74,6 +74,7 @@ interface StudioWithOwnerRow extends StudioRow {
 
 interface HostVerificationEmailPayload {
   event: HostVerificationEvent;
+  studioId: string;
   studioName: string;
   ownerEmail: string | null;
   ownerName?: string;
@@ -264,10 +265,15 @@ async function dispatchHostVerificationNotification(
   }
 
   try {
+    // The Worker reads the Studio, recipient and note from the database, so only ids go over the wire
     const data = await postNotification<{ sent?: boolean; mode?: string }>(
       client,
       'host-verification',
-      payload,
+      {
+        event: payload.event,
+        studioId: payload.studioId,
+        isResubmission: payload.isResubmission,
+      },
     );
 
     if (data.sent) {
@@ -477,6 +483,7 @@ export async function submitHostApplication(
     client,
     {
       event: 'host_applied',
+      studioId: savedStudio.id,
       studioName: savedStudio.name,
       ownerEmail,
       ownerName,
@@ -634,6 +641,7 @@ export async function approveStudio(
     client,
     {
       event: 'host_approved',
+      studioId: application.id,
       studioName: application.name,
       ownerEmail: owner.email,
       ownerName: owner.display_name,
@@ -724,6 +732,7 @@ export async function rejectStudio(
     client,
     {
       event: 'host_rejected',
+      studioId: application.id,
       studioName: application.name,
       ownerEmail: owner.email,
       ownerName: owner.display_name,

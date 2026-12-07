@@ -34,11 +34,21 @@ function as(
   userId: string,
   extra: Record<string, unknown>[] = [],
   visible = true,
+  status = 'pending_verification',
 ) {
   return makeContext({
     userId,
     userTables: {
-      bookings: visible ? [booking] : [],
+      bookings: visible
+        ? [
+            {
+              ...booking,
+              status,
+              rejection_reason: 'Blurry slip',
+              cancel_reason: 'Rain',
+            },
+          ]
+        : [],
       profiles: extra,
       ...shared,
     },
@@ -87,12 +97,20 @@ describe('POST /api/notify/booking-lifecycle', () => {
   });
 
   it('lets the studio owner send booking_approved', async () => {
-    const res = await call(as('host'), 'booking_approved');
+    const res = await call(
+      as('host', [], true, 'confirmed'),
+      'booking_approved',
+    );
     expect(res.status).toBe(200);
   });
 
   it('lets an admin send booking_rejected', async () => {
-    const ctx = as('admin', [{ id: 'admin', is_admin: true }]);
+    const ctx = as(
+      'admin',
+      [{ id: 'admin', is_admin: true }],
+      true,
+      'rejected',
+    );
     expect((await call(ctx, 'booking_rejected')).status).toBe(200);
   });
 
@@ -100,18 +118,85 @@ describe('POST /api/notify/booking-lifecycle', () => {
     expect((await call(as('host'), 'slip_overdue')).status).toBe(403);
   });
 
-  it('skips slip_uploaded when the booking is no longer pending', async () => {
-    const ctx = makeContext({
-      userId: 'guest',
-      userTables: {
-        bookings: [{ ...booking, status: 'confirmed' }],
-        ...shared,
+  it.each([
+    ['slip_uploaded', 'guest', 'confirmed'],
+    ['booking_approved', 'host', 'pending_verification'],
+    ['booking_rejected', 'host', 'confirmed'],
+    ['guest_cancelled', 'guest', 'confirmed'],
+    ['session_cancelled', 'host', 'confirmed'],
+    ['booking_refunded', 'host', 'cancelled_refund_pending'],
+  ])(
+    'returns 409 for %s when the stored status is %s',
+    async (event, user, status) => {
+      expect((await call(as(user, [], true, status), event)).status).toBe(409);
+    },
+  );
+
+  it.each([
+    ['guest_cancelled', 'guest', 'cancelled_refund_pending'],
+    ['guest_cancelled', 'guest', 'cancelled'],
+    ['session_cancelled', 'host', 'cancelled'],
+    ['booking_refunded', 'host', 'refunded'],
+  ])('allows %s when the stored status is %s', async (event, user, status) => {
+    expect((await call(as(user, [], true, status), event)).status).toBe(200);
+  });
+
+  it('ignores reasons in the request and uses the stored one', async () => {
+    const fetchImpl = vi.fn(
+      async () => new Response(JSON.stringify({ id: 'em_1' })),
+    );
+    const ctx = {
+      ...as('host', [], true, 'rejected'),
+      env: {
+        SUPABASE_URL: 'u',
+        SUPABASE_ANON_KEY: 'k',
+        RESEND_API_KEY: 're_x',
       },
-      serviceTables,
+      fetch: fetchImpl as unknown as typeof fetch,
+    };
+    await handleBookingLifecycle(
+      postJson({
+        event: 'booking_rejected',
+        bookingId: 'b1',
+        rejectionReason: 'Spoofed text',
+      }),
+      ctx,
+    );
+    const sent = JSON.parse(
+      (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1]
+        .body as string,
+    );
+    expect(sent.text).toContain('Blurry slip');
+    expect(sent.text).not.toContain('Spoofed text');
+  });
+
+  it('does not return the Resend error body to the client', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchImpl = (async () =>
+      new Response('rejected host@example.com', {
+        status: 422,
+      })) as typeof fetch;
+    const ctx = {
+      ...as('guest'),
+      env: {
+        SUPABASE_URL: 'u',
+        SUPABASE_ANON_KEY: 'k',
+        RESEND_API_KEY: 're_x',
+      },
+      fetch: fetchImpl,
+    };
+    const res = await call(ctx, 'slip_uploaded');
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({
+      ok: false,
+      error: 'Resend API error (422)',
     });
-    expect(await (await call(ctx, 'slip_uploaded')).json()).toMatchObject({
-      skipped: expect.any(String),
-    });
+    error.mockRestore();
+  });
+
+  it('does not echo the recipient in the response', async () => {
+    const body = await (await call(as('guest'), 'slip_uploaded')).json();
+    expect(JSON.stringify(body)).not.toContain('@');
   });
 
   it('returns 500 when the service role key is not configured', async () => {
