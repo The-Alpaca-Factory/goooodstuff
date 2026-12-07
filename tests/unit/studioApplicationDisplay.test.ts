@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import {
+  countApplicationsByStatus,
+  formatStudioTimestamp,
+  getStatusBadgeConfig,
+} from '../../src/utils/studioApplicationDisplay';
+
+describe('formatStudioTimestamp', () => {
+  it.each([null, undefined, '', 'not a date'])(
+    'returns a dash for %s',
+    (value) => {
+      expect(formatStudioTimestamp(value)).toBe('—');
+    }
+  );
+
+  it('formats a valid ISO date with month, day and year', () => {
+    const text = formatStudioTimestamp('2026-03-05T10:30:00');
+    expect(text).toContain('Mar');
+    expect(text).toContain('5');
+    expect(text).toContain('2026');
+  });
+});
+
+describe('getStatusBadgeConfig', () => {
+  it('labels each status', () => {
+    expect(getStatusBadgeConfig('approved').label).toBe('Approved');
+    expect(getStatusBadgeConfig('rejected').label).toBe('Rejected');
+    expect(getStatusBadgeConfig('pending').label).toBe('Pending');
+  });
+
+  it('uses a different style for each status', () => {
+    const classes = new Set(
+      (['approved', 'rejected', 'pending'] as const).map(
+        (status) => getStatusBadgeConfig(status).className
+      )
+    );
+    expect(classes.size).toBe(3);
+  });
+});
+
+describe('countApplicationsByStatus', () => {
+  it('returns zero counts for an empty list', () => {
+    expect(countApplicationsByStatus([])).toEqual({
+      pending: 0,
+      approved: 0,
+      rejected: 0,
+    });
+  });
+
+  it('counts each status', () => {
+    const counts = countApplicationsByStatus([
+      { verification_status: 'pending' },
+      { verification_status: 'approved' },
+      { verification_status: 'pending' },
+      { verification_status: 'rejected' },
+    ]);
+    expect(counts).toEqual({ pending: 2, approved: 1, rejected: 1 });
+  });
+});
