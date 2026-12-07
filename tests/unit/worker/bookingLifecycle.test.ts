@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handleBookingLifecycle } from '../../../worker/routes/bookingLifecycle';
-import { makeContext, postJson } from './fakes';
+import {
+  handleBookingLifecycle,
+  parseBookingLifecyclePayload,
+  type BookingLifecycleEvent,
+} from '../../../worker/routes/bookingLifecycle';
+import { makeContext } from './fakes';
 
 const booking = {
   id: 'b1',
@@ -57,24 +61,17 @@ function as(
   });
 }
 
-const call = (ctx: ReturnType<typeof as>, event: string) =>
-  handleBookingLifecycle(postJson({ event, bookingId: 'b1' }), ctx);
+const call = (ctx: ReturnType<typeof as>, event: BookingLifecycleEvent) =>
+  handleBookingLifecycle({ event, bookingId: 'b1' }, ctx);
 
 describe('POST /api/notify/booking-lifecycle', () => {
-  it('rejects bad input with 400', async () => {
-    const ctx = as('guest');
-    expect(
-      (
-        await handleBookingLifecycle(
-          postJson({ event: 'x', bookingId: 'b1' }),
-          ctx,
-        )
-      ).status,
-    ).toBe(400);
-    expect(
-      (await handleBookingLifecycle(postJson({ event: 'slip_uploaded' }), ctx))
-        .status,
-    ).toBe(400);
+  it('rejects bad input', () => {
+    expect(parseBookingLifecyclePayload({ event: 'x', bookingId: 'b1' })).toBe(
+      'Unknown or missing event',
+    );
+    expect(parseBookingLifecyclePayload({ event: 'slip_uploaded' })).toBe(
+      'bookingId is required',
+    );
   });
 
   it('lets the booking guest send slip_uploaded and dry-runs to the host', async () => {
@@ -163,14 +160,13 @@ describe('POST /api/notify/booking-lifecycle', () => {
       },
       fetch: fetchImpl as unknown as typeof fetch,
     };
-    await handleBookingLifecycle(
-      postJson({
-        event: 'booking_rejected',
-        bookingId: 'b1',
-        rejectionReason: 'Spoofed text',
-      }),
-      ctx,
-    );
+    const payload = parseBookingLifecyclePayload({
+      event: 'booking_rejected',
+      bookingId: 'b1',
+      rejectionReason: 'Spoofed text',
+    });
+    if (typeof payload === 'string') throw new Error(payload);
+    await handleBookingLifecycle(payload, ctx);
     const sent = JSON.parse(
       (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1]
         .body as string,

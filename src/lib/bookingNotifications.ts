@@ -4,7 +4,7 @@ import {
   type EmailMessage,
   type EmailTransport,
 } from './emailTransport';
-import { postNotification } from './notificationApi';
+import { createApiClient, readSuccess } from './notificationApi';
 
 // Recipients resolve server-side in the Worker, so Guests never see the Host's email
 export type BookingLifecycleEvent =
@@ -48,18 +48,13 @@ export type BookingNotifier = (
 ) => Promise<void>;
 
 export function createWorkerNotifier(client: SupabaseClient): BookingNotifier {
+  const api = createApiClient(client);
   return async (event, booking) => {
-    const data = await postNotification<{ ok?: boolean; error?: string }>(
-      client,
-      'booking-lifecycle',
-      {
-        event,
-        bookingId: booking.id,
-      },
+    await readSuccess(
+      await api.api.notify['booking-lifecycle'].$post({
+        json: { event, bookingId: booking.id },
+      }),
     );
-    if (data.ok === false) {
-      throw new Error(data.error ?? 'Notification failed');
-    }
   };
 }
 

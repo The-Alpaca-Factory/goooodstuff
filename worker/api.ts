@@ -1,22 +1,23 @@
 import { createClient } from '@supabase/supabase-js';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { every } from 'hono/combine';
+import { validator } from 'hono/validator';
 import { readBearerToken, verifyAccessToken } from './auth';
 import { jsonResponse, MAX_BODY_BYTES } from './http';
 import { errorFields, log } from './log';
-import { handleBookingLifecycle } from './routes/bookingLifecycle';
-import { handleHostVerification } from './routes/hostVerification';
+import {
+  handleBookingLifecycle,
+  parseBookingLifecyclePayload,
+} from './routes/bookingLifecycle';
+import {
+  handleHostVerification,
+  parseHostVerificationPayload,
+} from './routes/hostVerification';
 import type { Env, RouteContext } from './types';
-
-type RouteHandler = (req: Request, ctx: RouteContext) => Promise<Response>;
-
-const ROUTES: Record<string, RouteHandler> = {
-  '/api/notify/host-verification': handleHostVerification,
-  '/api/notify/booking-lifecycle': handleBookingLifecycle,
-};
 
 type ApiEnv = {
   Bindings: Env;
-  Variables: { body: string; token: string; userId: string };
+  Variables: { token: string; userId: string };
 };
 
 // Reads at most `limit` bytes, so a large body never sits in memory; null means it was too large
@@ -49,13 +50,16 @@ async function readBodyWithLimit(
   return new TextDecoder().decode(bytes);
 }
 
-const postJsonOnly: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  if (c.req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405, {
-      Allow: 'POST',
-    });
-  }
-  if (!/^application\/json\b/i.test(c.req.header('Content-Type') ?? '')) {
+const methodNotAllowed = () =>
+  jsonResponse({ error: 'Method not allowed' }, 405, { Allow: 'POST' });
+
+// Hono's json validator only parses application/json, so anything else stops here with 415
+const jsonBodyWithinLimit: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  const mediaType = (c.req.header('Content-Type') ?? '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  if (mediaType !== 'application/json') {
     return jsonResponse(
       { error: 'Content-Type must be application/json' },
       415,
@@ -65,7 +69,7 @@ const postJsonOnly: MiddlewareHandler<ApiEnv> = async (c, next) => {
   if (body === null) {
     return jsonResponse({ error: 'Request body is too large' }, 413);
   }
-  c.set('body', body);
+  c.req.raw = new Request(c.req.raw, { method: 'POST', body });
   await next();
 };
 
@@ -105,48 +109,75 @@ const rateLimitPerUser: MiddlewareHandler<ApiEnv> = async (c, next) => {
   await next();
 };
 
-function runRoute(handler: RouteHandler): MiddlewareHandler<ApiEnv> {
-  return (c) => {
-    const { env } = c;
-    const token = c.get('token');
-    const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
-    const clientOptions = {
-      auth: { persistSession: false, autoRefreshToken: false },
-    };
-    return handler(
-      new Request(c.req.url, {
-        method: 'POST',
-        headers: c.req.raw.headers,
-        body: c.get('body'),
-      }),
-      {
-        env,
-        userId: c.get('userId'),
-        userClient: createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
-          ...clientOptions,
-          global: { headers: { Authorization: `Bearer ${token}` } },
-        }),
-        createServiceClient: serviceKey
-          ? () => createClient(env.SUPABASE_URL, serviceKey, clientOptions)
-          : null,
-        fetch: (input, init) => fetch(input, init),
-      },
-    );
+const guard = every(
+  jsonBodyWithinLimit,
+  requireConfig,
+  requireUser,
+  rateLimitPerUser,
+);
+
+// Runs before validator('json'), which would otherwise throw its own 400 for malformed JSON
+function requireParsableJson(message: string): MiddlewareHandler<ApiEnv> {
+  return async (c, next) => {
+    try {
+      await c.req.json();
+    } catch {
+      return jsonResponse({ error: message }, 400);
+    }
+    await next();
   };
 }
 
-export const app = new Hono<ApiEnv>();
-
-for (const [path, handler] of Object.entries(ROUTES)) {
-  app.all(
-    path,
-    postJsonOnly,
-    requireConfig,
-    requireUser,
-    rateLimitPerUser,
-    runRoute(handler),
-  );
+function jsonPayload<T extends object>(parse: (value: unknown) => T | string) {
+  return validator('json', (value) => {
+    const parsed = parse(value);
+    return typeof parsed === 'string'
+      ? jsonResponse({ error: parsed }, 400)
+      : parsed;
+  });
 }
+
+function routeContext(c: Context<ApiEnv>): RouteContext {
+  const { env } = c;
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  const clientOptions = {
+    auth: { persistSession: false, autoRefreshToken: false },
+  };
+  return {
+    env,
+    userId: c.get('userId'),
+    userClient: createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+      ...clientOptions,
+      global: { headers: { Authorization: `Bearer ${c.get('token')}` } },
+    }),
+    createServiceClient: serviceKey
+      ? () => createClient(env.SUPABASE_URL, serviceKey, clientOptions)
+      : null,
+    fetch: (input, init) => fetch(input, init),
+  };
+}
+
+export const app = new Hono<ApiEnv>()
+  .post(
+    '/api/notify/host-verification',
+    guard,
+    requireParsableJson('Invalid JSON request body'),
+    jsonPayload(parseHostVerificationPayload),
+    (c) => handleHostVerification(c.req.valid('json'), routeContext(c)),
+  )
+  .post(
+    '/api/notify/booking-lifecycle',
+    guard,
+    requireParsableJson('Invalid JSON body'),
+    jsonPayload(parseBookingLifecyclePayload),
+    (c) => handleBookingLifecycle(c.req.valid('json'), routeContext(c)),
+  );
+
+export type AppType = typeof app;
+
+// Registered after the POST routes and kept out of AppType, so the client sees only POST
+app.all('/api/notify/host-verification', methodNotAllowed);
+app.all('/api/notify/booking-lifecycle', methodNotAllowed);
 
 app.notFound(() => jsonResponse({ error: 'Not found' }, 404));
 

@@ -71,10 +71,3 @@ export function makeContext(options: {
       }) as typeof fetch),
   };
 }
-
-export function postJson(body: unknown): Request {
-  return new Request('https://example.test/api', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}

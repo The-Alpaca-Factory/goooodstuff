@@ -133,7 +133,7 @@ const VALID_EVENTS: HostVerificationEvent[] = [
   'host_rejected',
 ];
 
-interface NotifyHostVerificationRequest {
+export interface NotifyHostVerificationRequest {
   event: HostVerificationEvent;
   studioId: string;
   isResubmission?: boolean;
@@ -153,32 +153,31 @@ interface StudioRecord {
 const STUDIO_COLUMNS =
   'id, owner_id, name, primary_neighborhood, teaching_categories, custom_categories, verification_status, rejection_note';
 
+export function parseHostVerificationPayload(
+  value: unknown,
+): NotifyHostVerificationRequest | string {
+  const payload = value as Partial<NotifyHostVerificationRequest> | null;
+  if (
+    !payload ||
+    !VALID_EVENTS.includes(payload.event as HostVerificationEvent)
+  ) {
+    return 'Invalid event. Expected one of: host_applied, host_approved, host_rejected.';
+  }
+  if (!payload.studioId || typeof payload.studioId !== 'string') {
+    return 'studioId is required.';
+  }
+  return {
+    event: payload.event as HostVerificationEvent,
+    studioId: payload.studioId,
+    isResubmission: payload.isResubmission === true,
+  };
+}
+
 // Content comes from the database under the caller's RLS, never from the request body
 export async function handleHostVerification(
-  req: Request,
+  payload: NotifyHostVerificationRequest,
   ctx: RouteContext,
-): Promise<Response> {
-  let payload: NotifyHostVerificationRequest;
-  try {
-    payload = (await req.json()) as NotifyHostVerificationRequest;
-  } catch {
-    return jsonResponse({ error: 'Invalid JSON request body' }, 400);
-  }
-
-  if (!payload || !VALID_EVENTS.includes(payload.event)) {
-    return jsonResponse(
-      {
-        error:
-          'Invalid event. Expected one of: host_applied, host_approved, host_rejected.',
-      },
-      400,
-    );
-  }
-
-  if (!payload.studioId || typeof payload.studioId !== 'string') {
-    return jsonResponse({ error: 'studioId is required.' }, 400);
-  }
-
+) {
   const db = ctx.userClient;
   const forbidden = () =>
     jsonResponse({ error: 'Not allowed to send this notification' }, 403);

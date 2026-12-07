@@ -6,7 +6,7 @@ import {
   type StudioVerificationStatus,
 } from '../lib/supabase';
 import type { EmailMessage, EmailTransport } from '../lib/emailTransport';
-import { postNotification } from '../lib/notificationApi';
+import { createApiClient, readSuccess } from '../lib/notificationApi';
 
 export type HostVerificationEvent =
   | 'host_applied'
@@ -266,14 +266,14 @@ async function dispatchHostVerificationNotification(
 
   try {
     // The Worker reads the Studio, recipient and note from the database, so only ids go over the wire
-    const data = await postNotification<{ sent?: boolean; mode?: string }>(
-      client,
-      'host-verification',
-      {
-        event: payload.event,
-        studioId: payload.studioId,
-        isResubmission: payload.isResubmission,
-      },
+    const data = await readSuccess(
+      await createApiClient(client).api.notify['host-verification'].$post({
+        json: {
+          event: payload.event,
+          studioId: payload.studioId,
+          isResubmission: payload.isResubmission,
+        },
+      }),
     );
 
     if (data.sent) {
