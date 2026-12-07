@@ -273,8 +273,8 @@ export function TicketCard({ booking }: TicketCardProps) {
                 role="img"
                 aria-label={`QR code for ticket ${booking.ticketCode}`}
               >
-                {/* QR modules keep the hex: --ink renders a few levels lighter */}
-                <rect width="21" height="21" fill="var(--background)" />
+                {/* QR needs pure white to scan on any theme */}
+                <rect width="21" height="21" fill="#ffffff" />
                 {qrMatrix.map((row, r) =>
                   row.map((filled, c) =>
                     filled ? (
@@ -284,6 +284,7 @@ export function TicketCard({ booking }: TicketCardProps) {
                         y={r}
                         width="1"
                         height="1"
+                        // QR modules keep the hex: --ink renders a few levels lighter
                         fill="#121318"
                       />
                     ) : null
