@@ -24,13 +24,19 @@ export function ResultsSheet({
   const startY = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const snapRef = useRef(snap);
   useEffect(() => {
-    if (!selectedSlug || snap === 'collapsed') return;
+    snapRef.current = snap;
+  }, [snap]);
+
+  // Only a selection change scrolls; a snap change alone must not move the list (it would hide the Sort menu).
+  useEffect(() => {
+    if (!selectedSlug || snapRef.current === 'collapsed') return;
     const card = scrollRef.current?.querySelector<HTMLElement>(
       `[data-listing-slug="${CSS.escape(selectedSlug)}"]`
     );
     card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [selectedSlug, snap]);
+  }, [selectedSlug]);
 
   const resetDrag = () => {
     startY.current = null;
