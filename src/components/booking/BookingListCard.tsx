@@ -17,7 +17,6 @@ import {
 } from '../../services/bookingsService';
 import { getGuestCancellationEligibility } from '../../services/cancellationService';
 import { createListingNavState } from '../../utils/navigation';
-import { canCheckIn } from '../../utils/ticketState';
 import { getListingCategoryLabel } from '../../utils/category';
 import { CategoryIcon } from '../CategoryIcon';
 import { BookingStatusPill } from './BookingStatusPill';
@@ -196,16 +195,14 @@ export function BookingListCard({
 
             {!isSupabaseBooking && (
               <>
-                {canCheckIn(booking, isSupabaseBooking) && (
-                  <button
-                    type="button"
-                    onClick={() => onCheckIn(booking)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-brand/25 px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground transition hover:bg-brand/35 active:scale-[0.98]"
-                  >
-                    <CheckCircle2 size={14} aria-hidden="true" />
-                    Check In
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => onCheckIn(booking)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-brand/25 px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground transition hover:bg-brand/35 active:scale-[0.98]"
+                >
+                  <CheckCircle2 size={14} aria-hidden="true" />
+                  Check In
+                </button>
                 <button
                   type="button"
                   onClick={() => onRequestCancel(booking)}

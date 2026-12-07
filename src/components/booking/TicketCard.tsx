@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   AlertCircle,
   Calendar,
@@ -27,7 +28,81 @@ interface TicketCardProps {
   booking: Booking | LiveBooking;
 }
 
+function buildQrMatrix(seedStr: string): boolean[][] {
+  const size = 21;
+  const grid: boolean[][] = Array.from({ length: size }, () =>
+    Array.from({ length: size }, () => false)
+  );
+  const reserved: boolean[][] = Array.from({ length: size }, () =>
+    Array.from({ length: size }, () => false)
+  );
+
+  const drawFinder = (startR: number, startC: number) => {
+    for (let r = -1; r <= 7; r++) {
+      for (let c = -1; c <= 7; c++) {
+        const rr = startR + r;
+        const cc = startC + c;
+        if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+        reserved[rr][cc] = true;
+        if (r === -1 || r === 7 || c === -1 || c === 7) {
+          grid[rr][cc] = false;
+        } else if (
+          r === 0 ||
+          r === 6 ||
+          c === 0 ||
+          c === 6 ||
+          (r >= 2 && r <= 4 && c >= 2 && c <= 4)
+        ) {
+          grid[rr][cc] = true;
+        } else {
+          grid[rr][cc] = false;
+        }
+      }
+    }
+  };
+
+  drawFinder(0, 0);
+  drawFinder(0, size - 7);
+  drawFinder(size - 7, 0);
+
+  for (let i = 8; i < size - 8; i++) {
+    reserved[6][i] = true;
+    reserved[i][6] = true;
+    grid[6][i] = i % 2 === 0;
+    grid[i][6] = i % 2 === 0;
+  }
+
+  // Deterministic PRNG seeded by ticketCode
+  let hash = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    hash ^= seedStr.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  const nextBit = () => {
+    hash ^= hash << 13;
+    hash ^= hash >>> 17;
+    hash ^= hash << 5;
+    return ((hash >>> 0) % 100) < 48;
+  };
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (!reserved[r][c]) {
+        grid[r][c] = nextBit();
+      }
+    }
+  }
+
+  return grid;
+}
+
 export function TicketCard({ booking }: TicketCardProps) {
+  const qrMatrix = useMemo(
+    () => buildQrMatrix(`${booking.ticketCode}:${booking.id}`),
+    [booking.ticketCode, booking.id]
+  );
+
   const statusDisplay = getBookingStatusDisplay(booking);
   const paymentLabel = formatBookingPaymentLabel(booking);
   const live = isLiveBooking(booking) ? booking : null;
@@ -189,6 +264,35 @@ export function TicketCard({ booking }: TicketCardProps) {
 
         {showActiveQr ? (
           <div className="flex items-center gap-4 px-5 py-5">
+            <div className="shrink-0 rounded-2xl border border-ink/10 bg-white p-2 shadow-xs">
+              <svg
+                width="76"
+                height="76"
+                viewBox="0 0 21 21"
+                shapeRendering="crispEdges"
+                role="img"
+                aria-label={`QR code for ticket ${booking.ticketCode}`}
+              >
+                {/* QR needs pure white to scan on any theme */}
+                <rect width="21" height="21" fill="#ffffff" />
+                {qrMatrix.map((row, r) =>
+                  row.map((filled, c) =>
+                    filled ? (
+                      <rect
+                        key={`${r}-${c}`}
+                        x={c}
+                        y={r}
+                        width="1"
+                        height="1"
+                        // QR modules keep the hex: --ink renders a few levels lighter
+                        fill="#121318"
+                      />
+                    ) : null
+                  )
+                )}
+              </svg>
+            </div>
+
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink/55">
                 Ticket Code

@@ -15,7 +15,6 @@ import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import {
   fetchBookingById,
-  getBookingStatusDisplay,
   isLiveBooking,
   type LiveBooking,
 } from '../services/bookingsService';
@@ -24,8 +23,6 @@ import {
   guestCancelBooking,
 } from '../services/cancellationService';
 import { TicketCard } from '../components/booking/TicketCard';
-import { TicketCheckInQr } from '../components/booking/TicketCheckInQr';
-import { getTicketState } from '../utils/ticketState';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { createListingNavState } from '../utils/navigation';
 import type { Booking } from '../types';
@@ -187,7 +184,6 @@ export default function TicketConfirmationPage() {
   const isSupabaseBooking =
     isLiveBooking(booking) && booking.source === 'supabase';
   const live = isLiveBooking(booking) ? booking : null;
-  const ticketState = getTicketState(booking);
   const cancelEligibility =
     isSupabaseBooking && live ? getGuestCancellationEligibility(live) : null;
 
@@ -245,19 +241,6 @@ export default function TicketConfirmationPage() {
 
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         <TicketCard booking={booking} />
-
-        {getBookingStatusDisplay(booking).isTicketIssued && (
-          <TicketCheckInQr
-            bookingId={booking.id}
-            ticketCode={booking.ticketCode}
-            state={ticketState}
-            onSimulateScan={
-              !isSupabaseBooking && ticketState === 'valid'
-                ? handleCheckIn
-                : undefined
-            }
-          />
-        )}
 
         {isSupabaseBooking && live?.dbStatus === 'cancelled_refund_pending' && (
           <div
@@ -375,6 +358,19 @@ export default function TicketConfirmationPage() {
 
         {!isSupabaseBooking && booking.status === 'upcoming' && (
           <div className="mt-5 flex items-center justify-center gap-3 border-t border-border/80 pt-5">
+            <button
+              type="button"
+              onClick={handleCheckIn}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-xs font-bold text-foreground transition hover:bg-secondary active:scale-95"
+            >
+              <CheckCircle2
+                size={14}
+                className="text-star"
+                aria-hidden="true"
+              />
+              Mark Checked In
+            </button>
+
             <button
               type="button"
               onClick={() => {
