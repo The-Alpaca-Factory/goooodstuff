@@ -211,6 +211,34 @@
   }
 }
 
+@keyframes cat-run {
+  0% {
+    transform: translate(0) rotate(-1.2deg);
+  }
+  25% {
+    transform: translateY(-10px) rotate(0.8deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(1.5deg);
+  }
+  75% {
+    transform: translateY(-12px) rotate(-0.4deg);
+  }
+  to {
+    transform: translate(0) rotate(-1.2deg);
+  }
+}
+
+.animate-cat-run {
+  animation: 0.62s ease-in-out infinite cat-run;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-cat-run {
+    animation: none;
+  }
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

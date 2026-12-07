@@ -9,7 +9,9 @@ export function WelcomePage() {
       </div>
 
       <div className="my-auto flex items-center justify-center py-4">
-        <CatRunningIllustration className="h-auto w-[250px] max-w-full" />
+        <div className="animate-cat-run will-change-transform">
+          <CatRunningIllustration className="h-auto w-[250px] max-w-full" />
+        </div>
       </div>
 
       <div className="flex w-full flex-col gap-3">
