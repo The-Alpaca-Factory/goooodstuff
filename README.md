@@ -97,22 +97,49 @@ set is_admin = true
 where email = 'founder@goooodstuff.th';
 ```
 
-### 4. Root `/` Production Hosting (Cloudflare Pages or Vercel)
+### 4. Root `/` Production Hosting (Cloudflare Workers with Static Assets or Vercel)
 
-The app builds for root `/` by default (`VITE_BASE_PATH` omitted) with native SPA fallback routing and security headers preconfigured:
+The app builds for root `/` by default (`VITE_BASE_PATH` omitted) with native SPA fallback routing (`notFoundHandling: "single-page-application"`), production observability (Workers Logs + Traces), and security headers (`public/_headers`) preconfigured:
 
-| Provider | Config Files | Build Command | Output Dir |
+| Provider | Config Files | Build / Deploy Command | Output |
 | --- | --- | --- | --- |
-| **Cloudflare Pages** | `public/_redirects`, `public/_headers` | `bun run build` | `dist` |
+| **Cloudflare Workers (Static Assets)** | `cloudflare.config.ts`, `public/_headers` | `bun run build` / `bun run deploy` (`cf deploy --prebuilt`) | `.cloudflare/output/v1` |
 | **Vercel** | `vercel.json` | `bun run build` | `dist` |
 
-Set these **Environment Variables** in Cloudflare Pages or Vercel (never expose `SUPABASE_SERVICE_ROLE_KEY` to the frontend):
+#### Deploy via Cloudflare CLI (`cf`)
+
+`cf` runs on Node.js (`>=22`, matching `.nvmrc`). Because the root `package.json` declares a `tools/eslint-config` workspace, build with Vite (`@cloudflare/vite-plugin`) into `.cloudflare/output/v1` and deploy with `--prebuilt` (wrapped in `bun run deploy`).
+
+Authenticate once and deploy:
+
+```bash
+cf auth login && bun run deploy
+```
+
+Validate or preview locally without authenticating:
+
+```bash
+bun run build                               # type-checks and builds Worker + Static Assets into .cloudflare/output/v1
+cf deploy --prebuilt --dry-run              # verifies bundle & asset manifest without uploading
+bun run dev                                 # local Cloudflare Workers + Vite dev server
+bun run preview                             # preview the built Workers Static Assets locally
+```
+
+#### Deploy via Cloudflare Workers Builds (Git Connect)
+
+1. In the Cloudflare Dashboard, open **Workers & Pages -> Create -> Import a repository** and connect this GitHub repository.
+2. Set **Build command** to `bun run build` and **Deploy command** to `npx cf deploy --prebuilt`.
+3. Add the frontend **Build Environment Variables** below (never expose `SUPABASE_SERVICE_ROLE_KEY` to the frontend).
+
+#### Frontend Environment Variables
+
+Set these **Environment Variables** in your hosting provider (or `.env.local` for local `cf deploy` builds) — never expose `SUPABASE_SERVICE_ROLE_KEY` to the frontend:
 
 - `VITE_SUPABASE_URL` — Your Supabase project URL (`https://<ref>.supabase.co`)
 - `VITE_SUPABASE_ANON_KEY` — Your Supabase public anon key
 - `VITE_ADMIN_NOTIFICATION_EMAIL` *(optional)* — Admin inbox for new Host Verification notifications
 
-> **GitHub Pages preview**: `.github/workflows/deploy-pages.yml` continues to support subdirectory preview builds (`VITE_BASE_PATH=/goooodstuff/`) and automatically passes optional repository `vars`/`secrets` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) when configured.
+> **GitHub Pages preview**: `.github/workflows/deploy-pages.yml` continues to support subdirectory preview builds (`VITE_BASE_PATH=/goooodstuff/`) into `dist/` and automatically passes optional repository `vars`/`secrets` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) when configured.
 
 ## Routes
 

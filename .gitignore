@@ -12,3 +12,10 @@ test-results/
 # Claude Code local files
 .claude/settings.local.json
 .claude/worktrees/
+
+# Cloudflare Workers local build & state files
+.cloudflare/
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
