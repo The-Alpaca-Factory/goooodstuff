@@ -14,7 +14,7 @@ set images = (
   )
   from jsonb_array_elements(images) with ordinality as t(img, ord)
 )
-where exists (
+where jsonb_typeof(images) = 'array' and exists (
   select 1
   from jsonb_array_elements(images) as e(img)
   where e.img ->> 'url' ~ '^/([^/[:space:]]+/)*images/activities/[a-z0-9-]+\.png$'
