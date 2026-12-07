@@ -1,8 +1,8 @@
 import { defineConfig } from 'cf/config';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   worker: {
-    name: 'goooodstuff',
+    name: mode === 'dev' ? 'goooodstuff-dev' : 'goooodstuff',
     compatibilityDate: '2026-12-07',
     observability: {
       enabled: true,
@@ -14,4 +14,4 @@ export default defineConfig({
       notFoundHandling: 'single-page-application',
     },
   },
-});
+}));

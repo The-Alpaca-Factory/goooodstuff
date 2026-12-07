@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendRedirectQuery,
   createListingNavState,
   getListingOrigin,
   parseListingOrigin,
+  parseSafeRedirectPath,
+  resolveAuthRedirect,
 } from '../../src/utils/navigation';
 
 describe('getActivityOrigin', () => {
@@ -66,5 +69,55 @@ describe('discover origin with at', () => {
   ])('rejects %s', (from) => {
     expect(parseListingOrigin(from)).toBeNull();
     expect(getListingOrigin({ from })).toBe('/discover');
+  });
+});
+
+describe('auth redirect helpers', () => {
+  it.each([
+    '/discover',
+    '/bookings',
+    '/listings/pottery-ari/book',
+    '/listings/pottery-ari/book?date=2026-12-10&time=14%3A00',
+  ])('accepts safe internal path %s', (target) => {
+    expect(parseSafeRedirectPath(target)).toBe(target);
+  });
+
+  it.each([
+    '',
+    'discover',
+    '//evil.com',
+    'https://evil.com/discover',
+    'javascript:alert(1)',
+    '/listings\\evil',
+    '/listings/a\n/b',
+    '/login',
+    '/login?redirect=%2Fdiscover',
+    '/onboarding',
+    '/onboarding?redirect=%2Fdiscover',
+    '/onboarding/explore',
+  ])('rejects unsafe or looping path %s', (target) => {
+    expect(parseSafeRedirectPath(target)).toBeNull();
+  });
+
+  it('prefers the redirect query param over state.from', () => {
+    expect(
+      resolveAuthRedirect('?redirect=%2Flistings%2Fclay%2Fbook', {
+        from: '/bookings',
+      })
+    ).toBe('/listings/clay/book');
+    expect(resolveAuthRedirect('', { from: '/bookings' })).toBe('/bookings');
+    expect(resolveAuthRedirect('?redirect=//evil.com', { from: '/bookings' })).toBe(
+      '/bookings'
+    );
+  });
+
+  it('appends a redirect query param cleanly', () => {
+    expect(appendRedirectQuery('/onboarding', null)).toBe('/onboarding');
+    expect(
+      appendRedirectQuery('/onboarding', '/listings/clay/book')
+    ).toBe('/onboarding?redirect=%2Flistings%2Fclay%2Fbook');
+    expect(
+      appendRedirectQuery('/onboarding?foo=1', '/listings/clay/book')
+    ).toBe('/onboarding?foo=1&redirect=%2Flistings%2Fclay%2Fbook');
   });
 });

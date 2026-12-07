@@ -26,6 +26,10 @@ import { ReviewSummaryCard } from '../components/booking/ReviewSummaryCard';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
 import {
+  buildLoginRedirectUrl,
+  requiresUserSignIn,
+} from '../utils/authStatus';
+import {
   createListingNavState,
   getListingOrigin,
 } from '../utils/navigation';
@@ -202,9 +206,14 @@ export default function BookingReviewPage() {
     selectedSession &&
       (selectedSession.status !== 'open' || selectedSession.remainingSeats <= 0)
   );
-  const requiresSignIn = isSupabaseConfigured && !authLoading && !user;
+  const requiresSignIn = requiresUserSignIn({
+    isSupabaseConfigured,
+    authLoading,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
   const currentUrl = `${location.pathname}${location.search}`;
-  const loginRedirectUrl = `/login?redirect=${encodeURIComponent(currentUrl)}`;
+  const loginRedirectUrl = buildLoginRedirectUrl(currentUrl);
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
 

@@ -20,7 +20,7 @@ export function LoginEmailForm({
     <form
       onSubmit={onSubmit}
       noValidate
-      className="mt-7 space-y-4"
+      className="space-y-4"
     >
       <div>
         <label
@@ -44,7 +44,6 @@ export function LoginEmailForm({
             onChange={(e) => onEmailChange(e.target.value)}
             placeholder="panisara@goooodstuff.th"
             autoComplete="email"
-            autoFocus
             aria-invalid={Boolean(error)}
             aria-describedby={error ? 'login-auth-error' : undefined}
             className={`h-13.5 w-full rounded-2xl border bg-white pl-11 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${

@@ -24,12 +24,26 @@ export interface AuthContextValue {
   user: User | null;
   dbProfile: ProfileRow | null;
   dbStudio: StudioRow | null;
-  sendEmailOtp: (email: string) => Promise<{ error: string | null }>;
+  sendEmailOtp: (
+    email: string,
+    redirectPath?: string | null
+  ) => Promise<{ error: string | null }>;
   verifyEmailOtp: (
     email: string,
     token: string
   ) => Promise<{ error: string | null }>;
-  signInWithGoogle: () => Promise<{ error: string | null }>;
+  signInWithPassword: (
+    email: string,
+    password: string
+  ) => Promise<{ error: string | null }>;
+  updatePassword: (password: string) => Promise<{ error: string | null }>;
+  sendPasswordResetEmail: (
+    email: string,
+    redirectPath?: string | null
+  ) => Promise<{ error: string | null }>;
+  signInWithGoogle: (
+    redirectPath?: string | null
+  ) => Promise<{ error: string | null }>;
   signOutAuth: () => Promise<void>;
   refreshProfileAndStudio: () => Promise<void>;
   saveProfileToDb: (patch: ProfileDbPatch) => Promise<{ error: string | null }>;

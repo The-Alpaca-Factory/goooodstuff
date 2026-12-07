@@ -241,19 +241,29 @@ export interface FilterState {
 
 export interface SignUpOnboardingInput {
   name: string;
-  contact: string;
+  email?: string;
+  contact?: string;
   role: UserRole;
   interests: ListingCategory[];
   customCategories?: string[];
   savedAreas: string[];
 }
 
+export interface StudioAddress {
+  line1: string;
+  line2?: string;
+  city: string;
+  postalCode: string;
+}
+
 export interface HostOnboardingInput {
   name: string;
-  contact: string;
+  email?: string;
+  contact?: string;
   studioName: string;
   hostBio?: string;
   primaryArea: string;
+  studioAddress?: StudioAddress;
   teachingCategories: ListingCategory[];
   customCategories?: string[];
 }
@@ -271,6 +281,7 @@ export interface UserProfile {
   isAdmin?: boolean;
   studioId?: string;
   studioName?: string;
+  studioAddress?: StudioAddress;
   hostBio?: string;
   studioVerificationStatus?: StudioVerificationStatus;
   studioRejectionNote?: string | null;

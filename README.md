@@ -145,10 +145,10 @@ Set these **Environment Variables** in your hosting provider (or `.env.local` fo
 
 | Route | Screen |
 | --- | --- |
-| `/` | Welcome screen with brand mascot and Sign Up / Log In CTAs |
-| `/onboarding` | Role chooser branching into Guest or Host onboarding |
-| `/onboarding/explore` | 3-step Guest onboarding (profile, interests, favorite Bangkok neighborhoods) |
-| `/onboarding/host` | 3-step Host onboarding & **Studio** application for **Host Verification** |
+| `/` | Welcome screen with brand mascot, Sign Up / Log In CTAs, and Continue as guest bypass to Discover |
+| `/onboarding` | 2-step Sign Up entry (name & email first, then role chooser branching into Guest or Host onboarding) |
+| `/onboarding/explore` | Guest onboarding (interests and favorite Bangkok neighborhoods, or name & email first if visited directly) |
+| `/onboarding/host` | Host onboarding & **Studio** application for **Host Verification** |
 | `/login` | Sign in with Email OTP / Magic Link / Password or Google OAuth |
 | `/discover` | Public **Discover** map of Bangkok with activity pins and a draggable results panel (search, category chips, date strip, filters, `For You` personalization) |
 | `/listings/:slug` | **Listing** detail with photo gallery, metrics, *About* sheet, and verified **Reviews** (`/activity/:slug` redirects here) |

@@ -34,6 +34,10 @@ import { PromptPayQrCard } from '../components/booking/PromptPayQrCard';
 import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
 import type { Session } from '../types';
 import { useLiveListing } from '../components/booking/useLiveListing';
+import {
+  buildLoginRedirectUrl,
+  requiresUserSignIn,
+} from '../utils/authStatus';
 import { isSafeQrImageUrl } from '../utils/url';
 import {
   createListingNavState,
@@ -174,9 +178,14 @@ export default function BookingPayPage() {
       (selectedSession.status !== 'open' ||
         selectedSession.remainingSeats < totalGuests)
   );
-  const requiresSignIn = isSupabaseConfigured && !authLoading && !user;
+  const requiresSignIn = requiresUserSignIn({
+    isSupabaseConfigured,
+    authLoading,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
   const currentUrl = `${location.pathname}${location.search}`;
-  const loginRedirectUrl = `/login?redirect=${encodeURIComponent(currentUrl)}`;
+  const loginRedirectUrl = buildLoginRedirectUrl(currentUrl);
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
 

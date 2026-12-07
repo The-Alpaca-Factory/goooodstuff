@@ -66,7 +66,8 @@ export function useProfileActions({ setState, stateRef }: Params) {
     (input: SignUpOnboardingInput) => {
       const prevProfile = stateRef.current.profile;
       const cleanName = input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
-      const cleanContact = input.contact.trim();
+      const cleanEmail = input.email?.trim() || '';
+      const cleanContact = input.contact?.trim() || '';
       const role: UserRole = input.role === 'host' ? 'host' : 'guest';
       const tagline =
         role === 'host'
@@ -77,13 +78,17 @@ export function useProfileActions({ setState, stateRef }: Params) {
       const savedAreas = Array.from(
         new Set(input.savedAreas.map((a) => a.trim()).filter(Boolean))
       );
-      const contactSync = buildContactSync(cleanContact);
+      const contactSync = buildContactSync(cleanContact || cleanEmail);
+      const emailPatch: Partial<UserProfile> = cleanEmail
+        ? { email: cleanEmail }
+        : {};
 
       setState((prev) => ({
         ...prev,
         profile: {
           ...prev.profile,
           ...contactSync,
+          ...emailPatch,
           name: cleanName,
           tagline,
           role,
@@ -96,14 +101,17 @@ export function useProfileActions({ setState, stateRef }: Params) {
       }));
 
       if (isSupabaseConfigured && user) {
-        void saveProfileToDb({
+        const dbPatch: ProfileDbPatch = {
           display_name: cleanName,
-          contact_phone_or_line: cleanContact || null,
           interests,
           custom_categories: customCategories ?? [],
           favorite_neighborhoods: savedAreas,
           onboarding_completed: true,
-        }).then(({ error }) => {
+        };
+        if (cleanContact) {
+          dbPatch.contact_phone_or_line = cleanContact;
+        }
+        void saveProfileToDb(dbPatch).then(({ error }) => {
           if (error) {
             showToast('Could not save onboarding profile to Supabase');
           }
@@ -121,23 +129,39 @@ export function useProfileActions({ setState, stateRef }: Params) {
       const prevProfile = stateRef.current.profile;
       const cleanName =
         input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
-      const cleanContact = input.contact.trim();
+      const cleanEmail = input.email?.trim() || '';
+      const cleanContact = input.contact?.trim() || '';
       const cleanStudioName =
         input.studioName.trim() || `${cleanName}'s Studio`;
       const cleanHostBio = input.hostBio?.trim() || undefined;
       const cleanPrimaryArea = input.primaryArea.trim() || 'Ari';
+      const cleanStudioAddress = input.studioAddress
+        ? {
+            line1: input.studioAddress.line1.trim(),
+            ...(input.studioAddress.line2?.trim()
+              ? { line2: input.studioAddress.line2.trim() }
+              : {}),
+            city: input.studioAddress.city.trim(),
+            postalCode: input.studioAddress.postalCode.trim(),
+          }
+        : undefined;
       const teachingCategories = Array.from(new Set(input.teachingCategories));
       const customCategories = sanitizeCustomCategories(input.customCategories);
-      const contactSync = buildContactSync(cleanContact);
+      const contactSync = buildContactSync(cleanContact || cleanEmail);
+      const emailPatch: Partial<UserProfile> = cleanEmail
+        ? { email: cleanEmail }
+        : {};
 
       setState((prev) => ({
         ...prev,
         profile: {
           ...prev.profile,
           ...contactSync,
+          ...emailPatch,
           name: cleanName,
           role: 'host',
           studioName: cleanStudioName,
+          ...(cleanStudioAddress ? { studioAddress: cleanStudioAddress } : {}),
           hostBio: cleanHostBio,
           studioVerificationStatus: prev.profile.studioVerificationStatus ?? 'pending',
           savedAreas: [cleanPrimaryArea],
@@ -150,14 +174,17 @@ export function useProfileActions({ setState, stateRef }: Params) {
       }));
 
       if (isSupabaseConfigured && user) {
-        void saveProfileToDb({
+        const dbPatch: ProfileDbPatch = {
           display_name: cleanName,
-          contact_phone_or_line: cleanContact || null,
           interests: teachingCategories,
           custom_categories: customCategories ?? [],
           favorite_neighborhoods: [cleanPrimaryArea],
           onboarding_completed: true,
-        });
+        };
+        if (cleanContact) {
+          dbPatch.contact_phone_or_line = cleanContact;
+        }
+        void saveProfileToDb(dbPatch);
         void saveStudioToDb({
           name: cleanStudioName,
           bio: cleanHostBio ?? '',
