@@ -14,8 +14,12 @@ set images = (
   )
   from jsonb_array_elements(images) with ordinality as t(img, ord)
 )
-where jsonb_typeof(images) = 'array' and exists (
-  select 1
-  from jsonb_array_elements(images) as e(img)
-  where e.img ->> 'url' ~ '^/([^/[:space:]]+/)*images/activities/[a-z0-9-]+\.png$'
-);
+-- CASE forces the type check first; AND does not guarantee evaluation order
+where case
+  when jsonb_typeof(images) = 'array' then exists (
+    select 1
+    from jsonb_array_elements(images) as e(img)
+    where e.img ->> 'url' ~ '^/([^/[:space:]]+/)*images/activities/[a-z0-9-]+\.png$'
+  )
+  else false
+end;
