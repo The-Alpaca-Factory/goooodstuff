@@ -1,4 +1,4 @@
-export type ListingOrigin = '/discover' | '/profile' | '/bookings' | '/host';
+export type ListingOrigin = '/discover' | '/discover?view=swipe' | '/profile' | '/bookings' | '/host';
 
 export interface ListingNavState {
   from?: ListingOrigin;
@@ -6,6 +6,7 @@ export interface ListingNavState {
 
 const VALID_ORIGINS: ReadonlySet<string> = new Set<ListingOrigin>([
   '/discover',
+  '/discover?view=swipe',
   '/profile',
   '/bookings',
   '/host',

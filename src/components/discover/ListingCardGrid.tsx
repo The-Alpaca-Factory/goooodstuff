@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { MapPin, SearchX, Sparkles, Star } from 'lucide-react';
-import { formatPrice, formatSessionBadge } from '../../data/listings';
+import { formatPrice } from '../../data/listings';
+import { getSessionLabelForDate } from '../../utils/listingSessionLabel';
 import { CategoryIcon } from '../CategoryIcon';
 import { getListingCategoryLabel } from '../../utils/category';
 import type { Listing } from '../../types';
@@ -14,16 +15,6 @@ interface ListingCardGridProps {
   selectedSlug?: string | null;
   onShowOnMap?: (slug: string) => void;
   onResetFilters: () => void;
-}
-
-function getSessionLabelForDate(
-  listing: Listing,
-  selectedDate: string | null
-): string {
-  if (!selectedDate) return listing.nextSlotLabel;
-  const times = listing.slots[selectedDate];
-  if (!times || times.length === 0) return listing.nextSlotLabel;
-  return formatSessionBadge(selectedDate, times[0]);
 }
 
 function getRemainingSeatsLabel(

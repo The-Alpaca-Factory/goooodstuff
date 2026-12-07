@@ -266,3 +266,25 @@
     animation: none;
   }
 }
+
+@keyframes swipe-hint {
+  0%,
+  to {
+    opacity: 0.5;
+    transform: translateY(2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.gs-swipe-hint {
+  animation: 1.8s ease-in-out infinite swipe-hint;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-swipe-hint {
+    animation: none;
+  }
+}
