@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { migrateLegacyActivityImageUrl } from '../utils/url';
 import {
   ALL_CATEGORIES,
   DISCOVER_DATES,
@@ -147,7 +148,7 @@ function resolveNeighborhoodMeta(neighborhood: string): {
 }
 
 function resolveImageUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim();
+  const trimmed = migrateLegacyActivityImageUrl(rawUrl.trim());
   if (
     trimmed.startsWith('http://') ||
     trimmed.startsWith('https://') ||

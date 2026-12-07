@@ -12,6 +12,7 @@ import {
   getPresetPhotoForCategory,
 } from '../data/listings';
 import { formatPaymentMethodLabel } from '../utils/payment';
+import { migrateLegacyActivityImageUrl } from '../utils/url';
 import type {
   ListingCategory,
   Booking,
@@ -178,7 +179,7 @@ function resolveCategory(raw: string | undefined): ListingCategory {
 }
 
 function resolveImageUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim();
+  const trimmed = migrateLegacyActivityImageUrl(rawUrl.trim());
   if (
     trimmed.startsWith('http://') ||
     trimmed.startsWith('https://') ||
