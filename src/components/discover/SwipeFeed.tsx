@@ -93,8 +93,8 @@ export function SwipeFeed({
       if (navigator.share) {
         await navigator.share({ title: listing.title, url });
       } else {
-        await copyTextToClipboard(url);
-        showToast('Link copied');
+        const copied = await copyTextToClipboard(url);
+        showToast(copied ? 'Link copied' : 'Could not share this activity');
       }
     } catch (error) {
       // Dismissing the share sheet is not a failure.

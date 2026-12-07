@@ -195,6 +195,8 @@
 }
 
 .animate-hill-breathe {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
   animation: hill-breathe 3.4s ease-in-out infinite;
 }
 
@@ -202,13 +204,6 @@
   transform-box: fill-box;
   transform-origin: 10% 88%;
   animation: flag-wave 1.9s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-hill-breathe,
-  .animate-flag-wave {
-    animation: none;
-  }
 }
 
 @keyframes cat-run {
@@ -233,12 +228,6 @@
   animation: 0.62s ease-in-out infinite cat-run;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-cat-run {
-    animation: none;
-  }
-}
-
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -261,12 +250,6 @@
   animation: 0.24s ease-out slide-in-left;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-slide-in-left {
-    animation: none;
-  }
-}
-
 @keyframes swipe-hint {
   0%,
   to {
@@ -284,6 +267,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-hill-breathe,
+  .animate-flag-wave,
+  .animate-cat-run,
+  .animate-slide-in-left,
   .gs-swipe-hint {
     animation: none;
   }
