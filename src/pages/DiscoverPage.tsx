@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Calendar,
+  LayoutList,
+  Map as MapIcon,
   Menu,
   Search,
   SlidersHorizontal,
@@ -15,6 +18,7 @@ import { ListingCardGrid } from '../components/discover/ListingCardGrid';
 import { ListingGridSkeleton } from '../components/discover/ListingGridSkeleton';
 import { ListingsLoadError } from '../components/discover/ListingsLoadError';
 import { DiscoverMap } from '../components/discover/DiscoverMap';
+import { SwipeFeed } from '../components/discover/SwipeFeed';
 import { ResultsSheet } from '../components/discover/ResultsSheet';
 import { DateStrip } from '../components/discover/DateStrip';
 import {
@@ -29,6 +33,7 @@ import {
   summarizeCategories,
 } from '../utils/discoverListingQuery';
 import { SortDropdown } from '../components/discover/SortDropdown';
+import { parseDiscoverView, type DiscoverView } from '../utils/swipeFeed';
 import type { SheetSnap } from '../utils/resultsSheetSnap';
 import type { ListingCategory, SortOption } from '../types';
 
@@ -56,6 +61,11 @@ export function DiscoverPage() {
       hasOtherCategoryListings ? [...ALL_CATEGORIES, 'Other'] : ALL_CATEGORIES,
     [hasOtherCategoryListings]
   );
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = parseDiscoverView(searchParams.get('view'));
+  const setView = (next: DiscoverView) =>
+    setSearchParams(next === 'swipe' ? { view: 'swipe' } : {}, { replace: true });
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -299,7 +309,48 @@ export function DiscoverPage() {
         </div>
       </div>
 
+      <div
+        role="group"
+        aria-label="Discover view"
+        className="flex shrink-0 justify-center px-4 py-2"
+      >
+        <div className="inline-flex rounded-full border border-border bg-secondary p-0.5">
+          {(
+            [
+              { id: 'map', label: 'Map', Icon: MapIcon },
+              { id: 'swipe', label: 'Swipe', Icon: LayoutList },
+            ] as const
+          ).map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setView(id)}
+              aria-pressed={view === id}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition active:scale-95 ${
+                view === id
+                  ? 'bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  : 'text-foreground hover:bg-border/60'
+              }`}
+            >
+              <Icon size={14} strokeWidth={2} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <main className="relative flex-1 overflow-hidden">
+        {view === 'swipe' ? (
+          <SwipeFeed
+            key={filteredListings.map((l) => l.slug).join('|')}
+            listings={filteredListings}
+            startSlug={selectedSlug}
+            selectedDate={selectedDate}
+            onCurrentChange={setPickedSlug}
+            onResetFilters={handleResetAllFilters}
+          />
+        ) : (
+          <>
         <DiscoverMap
           listings={filteredListings}
           selectedSlug={selectedSlug}
@@ -364,6 +415,8 @@ export function DiscoverPage() {
           />
         )}
         </ResultsSheet>
+          </>
+        )}
       </main>
 
       <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
