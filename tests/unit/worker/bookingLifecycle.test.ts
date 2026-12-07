@@ -20,7 +20,9 @@ const booking = {
 const shared = {
   studios: [{ id: 's1', name: 'Studio', owner_id: 'host' }],
   listings: [{ id: 'l1', title: 'Class', slug: 'class' }],
-  sessions: [{ id: 'x1', starts_at: '2026-12-20T03:00:00Z' }],
+  sessions: [
+    { id: 'x1', starts_at: '2026-12-20T03:00:00Z', cancel_reason: 'Rain' },
+  ],
 };
 const serviceTables = {
   profiles: [
@@ -45,7 +47,6 @@ function as(
               ...booking,
               status,
               rejection_reason: 'Blurry slip',
-              cancel_reason: 'Rain',
             },
           ]
         : [],
