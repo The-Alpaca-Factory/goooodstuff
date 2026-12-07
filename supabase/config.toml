@@ -231,6 +231,14 @@ otp_expiry = 3600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
+[auth.email.template.magic_link]
+subject = "Your Goooodstuff sign-in code"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "Your Goooodstuff sign-in code"
+content_path = "./supabase/templates/confirmation.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true
@@ -400,3 +408,22 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # declarative_schema_path = "./declarative"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# Hosted project overrides; `supabase config push --remote=xjeajscouihnnsoytfkd` applies them.
+[remotes.goooodstuff-dev]
+project_id = "xjeajscouihnnsoytfkd"
+
+[remotes.goooodstuff-dev.auth]
+site_url = "https://the-alpaca-factory.github.io/goooodstuff/"
+additional_redirect_urls = [
+  "https://the-alpaca-factory.github.io/goooodstuff/**",
+  "http://localhost:5173/**",
+  "http://127.0.0.1:5173/**",
+]
+
+[remotes.goooodstuff-dev.auth.sms]
+enable_confirmations = true
+
+[remotes.goooodstuff-dev.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
