@@ -23,10 +23,10 @@ export function HostStudioStep({
 }: HostStudioStepProps) {
   const isPresetArea = FAVORITE_NEIGHBORHOODS.includes(primaryArea);
   const [isOtherSelected, setIsOtherSelected] = useState<boolean>(
-    () => !isPresetArea && primaryArea.trim().length > 0
+    () => !isPresetArea && primaryArea.trim().length > 0,
   );
   const [customArea, setCustomArea] = useState<string>(() =>
-    !isPresetArea ? primaryArea : ''
+    !isPresetArea ? primaryArea : '',
   );
   const [studioError, setStudioError] = useState<string | null>(null);
   const [areaError, setAreaError] = useState<string | null>(null);

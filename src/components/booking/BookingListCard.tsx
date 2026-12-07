@@ -38,17 +38,13 @@ export function BookingListCard({
   const isSupabaseBooking = Boolean(live && live.source === 'supabase');
   const statusDisplay = getBookingStatusDisplay(booking);
   const cancelEligibility =
-    isSupabaseBooking && live
-      ? getGuestCancellationEligibility(live)
-      : null;
+    isSupabaseBooking && live ? getGuestCancellationEligibility(live) : null;
   const listingHref = booking.activitySlug
     ? `/listings/${booking.activitySlug}`
     : '/discover';
 
   return (
-    <article
-      className="rounded-3xl border border-border bg-card p-4 shadow-2xs"
-    >
+    <article className="rounded-3xl border border-border bg-card p-4 shadow-2xs">
       <div className="flex items-start gap-3.5">
         <Link
           to={listingHref}
@@ -84,8 +80,8 @@ export function BookingListCard({
           </Link>
 
           <p className="mt-1 text-[13px] font-semibold text-foreground/85">
-            {formatDateShort(booking.date)} · {booking.time} ·{' '}
-            {totalPeople} {totalPeople === 1 ? 'person' : 'people'}
+            {formatDateShort(booking.date)} · {booking.time} · {totalPeople}{' '}
+            {totalPeople === 1 ? 'person' : 'people'}
           </p>
 
           {isSupabaseBooking && (
@@ -149,9 +145,7 @@ export function BookingListCard({
             className="mt-0.5 shrink-0 text-amber-700"
             aria-hidden="true"
           />
-          <span>
-            Host notified to transfer your PromptPay refund
-          </span>
+          <span>Host notified to transfer your PromptPay refund</span>
         </div>
       )}
 
@@ -177,9 +171,7 @@ export function BookingListCard({
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
             >
               <Ticket size={14} aria-hidden="true" />
-              {statusDisplay.isTicketIssued
-                ? 'View Ticket'
-                : 'View Status'}
+              {statusDisplay.isTicketIssued ? 'View Ticket' : 'View Status'}
             </Link>
 
             {isSupabaseBooking && cancelEligibility?.canCancel && (

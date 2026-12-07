@@ -35,7 +35,11 @@ export function GuestsLoading() {
   );
 }
 
-export function GuestsListingNotFound({ loadError }: { loadError: string | null }) {
+export function GuestsListingNotFound({
+  loadError,
+}: {
+  loadError: string | null;
+}) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center bg-background px-8 text-center">
       <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary text-foreground">

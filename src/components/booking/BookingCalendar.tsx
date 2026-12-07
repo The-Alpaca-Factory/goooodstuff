@@ -70,7 +70,8 @@ export function BookingCalendar({
     }
 
     for (const [dateIso, daySessionTimes] of Object.entries(sessionTimes)) {
-      if (!Array.isArray(daySessionTimes) || daySessionTimes.length === 0) continue;
+      if (!Array.isArray(daySessionTimes) || daySessionTimes.length === 0)
+        continue;
       map.set(dateIso, {
         totalCount: daySessionTimes.length,
         openCount: daySessionTimes.length,
@@ -102,7 +103,7 @@ export function BookingCalendar({
       setDisplayMonth((prev) =>
         prev.year === fromSelected.year && prev.month === fromSelected.month
           ? prev
-          : fromSelected
+          : fromSelected,
       );
     }
   }, [selectedDate]);
@@ -126,7 +127,7 @@ export function BookingCalendar({
     setDisplayMonth((prev) =>
       prev.month === 0
         ? { year: prev.year - 1, month: 11 }
-        : { year: prev.year, month: prev.month - 1 }
+        : { year: prev.year, month: prev.month - 1 },
     );
   };
 
@@ -134,7 +135,7 @@ export function BookingCalendar({
     setDisplayMonth((prev) =>
       prev.month === 11
         ? { year: prev.year + 1, month: 0 }
-        : { year: prev.year, month: prev.month + 1 }
+        : { year: prev.year, month: prev.month + 1 },
     );
   };
 

@@ -16,7 +16,7 @@ const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
 if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
   console.error(
-    'Missing VITE_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local.'
+    'Missing VITE_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local.',
   );
   process.exit(1);
 }
@@ -39,7 +39,7 @@ const DEV_STUDIO_BIO =
 const DEV_PROMPTPAY_QR_URL =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" fill="#ffffff"/><rect x="16" y="16" width="208" height="208" rx="16" fill="#f8fafc" stroke="#0d1117" stroke-width="4"/><text x="120" y="112" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="700" fill="#0d1117">PromptPay QR</text><text x="120" y="140" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#475569">Dev Static QR</text></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" fill="#ffffff"/><rect x="16" y="16" width="208" height="208" rx="16" fill="#f8fafc" stroke="#0d1117" stroke-width="4"/><text x="120" y="112" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="700" fill="#0d1117">PromptPay QR</text><text x="120" y="140" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#475569">Dev Static QR</text></svg>',
   );
 
 function getBangkokDateOffsetIso(daysFromToday: number): string {
@@ -61,12 +61,14 @@ function getBangkokDateOffsetIso(daysFromToday: number): string {
 function buildBangkokTimestamptz(
   daysFromToday: number,
   timeHHMM: string,
-  durationHours: number
+  durationHours: number,
 ): { starts_at: string; ends_at: string } {
   const dateIso = getBangkokDateOffsetIso(daysFromToday);
   const startsAtIso = `${dateIso}T${timeHHMM}:00+07:00`;
   const startDate = new Date(startsAtIso);
-  const endDate = new Date(startDate.getTime() + durationHours * 60 * 60 * 1000);
+  const endDate = new Date(
+    startDate.getTime() + durationHours * 60 * 60 * 1000,
+  );
   return {
     starts_at: startDate.toISOString(),
     ends_at: endDate.toISOString(),
@@ -119,7 +121,8 @@ const SEED_LISTINGS: SeedListingSpec[] = [
     category: 'Craft',
     neighborhood: 'Ari',
     meeting_point: 'Soi Ari 4, Phaya Thai',
-    meeting_note: '6 min walk from Ari BTS Exit 3 — look for the terracotta gate',
+    meeting_note:
+      '6 min walk from Ari BTS Exit 3 — look for the terracotta gate',
     level: 'Beginner friendly',
     price: 850,
     youth_allowed: true,
@@ -178,7 +181,8 @@ const SEED_LISTINGS: SeedListingSpec[] = [
         'Kiln firing & glazing for 2 pieces',
         'Iced oolong tea & studio snacks',
       ],
-      takeHome: '2 kiln-fired ceramic pieces (pickup in Ari or Bangkok courier)',
+      takeHome:
+        '2 kiln-fired ceramic pieces (pickup in Ari or Bangkok courier)',
       goodToKnow: [
         'Trim fingernails short before class for easier throwing',
         'Wear clothes you don’t mind getting a little clay on',
@@ -201,7 +205,8 @@ const SEED_LISTINGS: SeedListingSpec[] = [
     category: 'Food',
     neighborhood: 'Phrom Phong',
     meeting_point: 'Phrom Phong BTS, exit 3',
-    meeting_note: 'Meet your host by the Benchasiri Park stairs under BTS Exit 3',
+    meeting_note:
+      'Meet your host by the Benchasiri Park stairs under BTS Exit 3',
     level: 'All levels',
     price: 1200,
     youth_allowed: true,
@@ -254,7 +259,11 @@ const SEED_LISTINGS: SeedListingSpec[] = [
             'Gather around the family table with chilled lemongrass-pandan tea.',
         },
       ],
-      included: ['All ingredients', 'Printed recipe cards', 'Full meal and drinks'],
+      included: [
+        'All ingredients',
+        'Printed recipe cards',
+        'Full meal and drinks',
+      ],
       takeHome: 'Printed recipe cards',
       goodToKnow: [
         'Tell us about allergies when booking',
@@ -292,12 +301,14 @@ const SEED_LISTINGS: SeedListingSpec[] = [
       {
         url: '/images/activities/wine-1.webp',
         alt: 'Amber skin-contact and natural red wines poured in candlelight at a cozy wooden bar',
-        caption: 'Curated flight of 4 natural wines — pét-nat, orange, chilled red & wild white',
+        caption:
+          'Curated flight of 4 natural wines — pét-nat, orange, chilled red & wild white',
       },
       {
         url: '/images/activities/wine-2.webp',
         alt: 'Friends clinking wine glasses around an artisanal cheese and sourdough grazing board',
-        caption: 'Designed for solo goers and friends looking to meet new people',
+        caption:
+          'Designed for solo goers and friends looking to meet new people',
       },
       {
         url: '/images/activities/wine-3.webp',
@@ -311,7 +322,8 @@ const SEED_LISTINGS: SeedListingSpec[] = [
       steps: [
         {
           title: 'Welcome pét-nat',
-          description: 'Grab a chilled sparkling glass on arrival and settle into the loft.',
+          description:
+            'Grab a chilled sparkling glass on arrival and settle into the loft.',
         },
         {
           title: 'Three guided pours',
@@ -350,7 +362,8 @@ const SEED_LISTINGS: SeedListingSpec[] = [
     category: 'Wellness',
     neighborhood: 'Sathorn',
     meeting_point: 'Sathorn Soi 11, rooftop level',
-    meeting_note: 'Check in at the lobby desk for rooftop lift keycard (Floor 18)',
+    meeting_note:
+      'Check in at the lobby desk for rooftop lift keycard (Floor 18)',
     level: 'All levels',
     price: 450,
     youth_allowed: true,
@@ -370,12 +383,14 @@ const SEED_LISTINGS: SeedListingSpec[] = [
       {
         url: '/images/activities/yoga-2.webp',
         alt: 'Yoga mats, cork blocks, and chilled herbal towels laid out on a breezy terrace',
-        caption: 'Manduka mats, cork blocks, and cold lemongrass towels provided',
+        caption:
+          'Manduka mats, cork blocks, and cold lemongrass towels provided',
       },
       {
         url: '/images/activities/yoga-3.webp',
         alt: 'Relaxing evening savasana with warm string lights and city skyline at dusk',
-        caption: 'Closing breathwork and singing-bowl savasana under the city lights',
+        caption:
+          'Closing breathwork and singing-bowl savasana under the city lights',
       },
     ],
     about: {
@@ -384,15 +399,18 @@ const SEED_LISTINGS: SeedListingSpec[] = [
       steps: [
         {
           title: 'Arrive & settle in',
-          description: 'Roll out a provided Manduka mat and catch the late-afternoon breeze.',
+          description:
+            'Roll out a provided Manduka mat and catch the late-afternoon breeze.',
         },
         {
           title: 'Golden-hour vinyasa',
-          description: '40 minutes of steady, all-levels flow with clear options for every body.',
+          description:
+            '40 minutes of steady, all-levels flow with clear options for every body.',
         },
         {
           title: 'Dusk savasana & tea',
-          description: 'Cool lemongrass towel, sound-bowl rest, and chilled butterfly-pea tea.',
+          description:
+            'Cool lemongrass towel, sound-bowl rest, and chilled butterfly-pea tea.',
         },
       ],
       included: [
@@ -445,7 +463,8 @@ const SEED_LISTINGS: SeedListingSpec[] = [
       {
         url: '/images/activities/heritage-3.webp',
         alt: 'Traditional iced Thai coffee and warm pastry served on a wooden counter in an old shophouse',
-        caption: 'Tasting stops for charcoal-roasted coffee & handmade sesame puffs',
+        caption:
+          'Tasting stops for charcoal-roasted coffee & handmade sesame puffs',
       },
     ],
     about: {
@@ -454,15 +473,18 @@ const SEED_LISTINGS: SeedListingSpec[] = [
       steps: [
         {
           title: 'Riverside origins',
-          description: 'Start at Holy Rosary Church and trace Talad Noi’s early harbor trade.',
+          description:
+            'Start at Holy Rosary Church and trace Talad Noi’s early harbor trade.',
         },
         {
           title: 'Shophouse alleys & craftspeople',
-          description: 'Peek into metal workshops, antique shrines, and So Heng Tai mansion.',
+          description:
+            'Peek into metal workshops, antique shrines, and So Heng Tai mansion.',
         },
         {
           title: 'Neighborhood snack stops',
-          description: 'Taste warm chive dumplings and iced charcoal-brewed coffee.',
+          description:
+            'Taste warm chive dumplings and iced charcoal-brewed coffee.',
         },
       ],
       included: [
@@ -507,17 +529,20 @@ const SEED_LISTINGS: SeedListingSpec[] = [
       {
         url: '/images/activities/kayak-1.webp',
         alt: 'Kayakers paddling quietly along a lush green palm-lined canal in Bang Krachao at morning light',
-        caption: 'Glide beneath nipa palms just 15 minutes from central Bangkok',
+        caption:
+          'Glide beneath nipa palms just 15 minutes from central Bangkok',
       },
       {
         url: '/images/activities/kayak-2.webp',
         alt: 'Traditional wooden stilt houses and tropical gardens beside calm emerald water',
-        caption: 'Spot kingfishers, water monitors, and riverside stilted gardens',
+        caption:
+          'Spot kingfishers, water monitors, and riverside stilted gardens',
       },
       {
         url: '/images/activities/kayak-3.webp',
         alt: 'Fresh young coconuts and tropical fruit served at a shaded canal-side deck',
-        caption: 'Mid-paddle stop for chilled Nam Hom coconut & canal-side snacks',
+        caption:
+          'Mid-paddle stop for chilled Nam Hom coconut & canal-side snacks',
       },
     ],
     about: {
@@ -526,15 +551,18 @@ const SEED_LISTINGS: SeedListingSpec[] = [
       steps: [
         {
           title: 'Pier briefing & gear-up',
-          description: 'Fit your life vest, waterproof dry bag, and practice easy paddle strokes.',
+          description:
+            'Fit your life vest, waterproof dry bag, and practice easy paddle strokes.',
         },
         {
           title: 'Mangrove & palm canals',
-          description: 'Follow our guide through calm back-canals lined with nipa palms and orchids.',
+          description:
+            'Follow our guide through calm back-canals lined with nipa palms and orchids.',
         },
         {
           title: 'Orchard coconut break',
-          description: 'Dock at a shaded riverside deck for fresh coconuts and seasonal fruit.',
+          description:
+            'Dock at a shaded riverside deck for fresh coconuts and seasonal fruit.',
         },
       ],
       included: [
@@ -566,7 +594,7 @@ async function ensureDevHostUser(): Promise<string> {
   }
 
   const existing = listed.users.find(
-    (u) => u.email?.toLowerCase() === DEV_HOST_EMAIL.toLowerCase()
+    (u) => u.email?.toLowerCase() === DEV_HOST_EMAIL.toLowerCase(),
   );
   if (existing) {
     return existing.id;
@@ -582,7 +610,7 @@ async function ensureDevHostUser(): Promise<string> {
 
   if (createError || !created.user) {
     throw new Error(
-      `Failed to create dev host user: ${createError?.message ?? 'unknown error'}`
+      `Failed to create dev host user: ${createError?.message ?? 'unknown error'}`,
     );
   }
   return created.user.id;
@@ -603,7 +631,7 @@ async function main() {
       favorite_neighborhoods: ['Ari', 'Phrom Phong', 'Thonglor'],
       onboarding_completed: true,
     },
-    { onConflict: 'id' }
+    { onConflict: 'id' },
   );
   if (profileError) {
     throw new Error(`Failed to upsert dev profile: ${profileError.message}`);
@@ -630,14 +658,14 @@ async function main() {
         rejection_note: null,
         verified_at: new Date().toISOString(),
       },
-      { onConflict: 'owner_id' }
+      { onConflict: 'owner_id' },
     )
     .select('id, name, verification_status')
     .single();
 
   if (studioError || !studio) {
     throw new Error(
-      `Failed to upsert dev studio: ${studioError?.message ?? 'unknown error'}`
+      `Failed to upsert dev studio: ${studioError?.message ?? 'unknown error'}`,
     );
   }
 
@@ -676,14 +704,14 @@ async function main() {
           rating_avg: spec.rating_avg,
           review_count: spec.review_count,
         },
-        { onConflict: 'slug' }
+        { onConflict: 'slug' },
       )
       .select('id, slug, title')
       .single();
 
     if (listingError || !listing) {
       throw new Error(
-        `Failed to upsert listing "${spec.slug}": ${listingError?.message ?? 'unknown error'}`
+        `Failed to upsert listing "${spec.slug}": ${listingError?.message ?? 'unknown error'}`,
       );
     }
 
@@ -694,7 +722,7 @@ async function main() {
       .eq('listing_id', listing.id);
     if (delError) {
       throw new Error(
-        `Failed to clear old sessions for "${spec.slug}": ${delError.message}`
+        `Failed to clear old sessions for "${spec.slug}": ${delError.message}`,
       );
     }
 
@@ -702,7 +730,7 @@ async function main() {
       const { starts_at, ends_at } = buildBangkokTimestamptz(
         s.daysFromToday,
         s.time,
-        spec.duration_hours
+        spec.duration_hours,
       );
       return {
         listing_id: listing.id,
@@ -719,15 +747,17 @@ async function main() {
       .insert(sessionRows);
     if (sessError) {
       throw new Error(
-        `Failed to insert sessions for "${spec.slug}": ${sessError.message}`
+        `Failed to insert sessions for "${spec.slug}": ${sessError.message}`,
       );
     }
     totalSessions += sessionRows.length;
-    console.log(`  ✓ ${listing.slug} (${sessionRows.length} upcoming sessions)`);
+    console.log(
+      `  ✓ ${listing.slug} (${sessionRows.length} upcoming sessions)`,
+    );
   }
 
   console.log(
-    `Done! Seeded ${SEED_LISTINGS.length} published Bangkok Listings and ${totalSessions} upcoming Sessions.`
+    `Done! Seeded ${SEED_LISTINGS.length} published Bangkok Listings and ${totalSessions} upcoming Sessions.`,
   );
 }
 

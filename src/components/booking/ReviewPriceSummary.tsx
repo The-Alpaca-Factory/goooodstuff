@@ -41,9 +41,7 @@ export function ReviewPriceSummary({
         )}
         <div className="flex items-center justify-between text-muted-foreground">
           <span>Subtotal</span>
-          <span className="font-medium tabular-nums">
-            {formatPrice(total)}
-          </span>
+          <span className="font-medium tabular-nums">{formatPrice(total)}</span>
         </div>
       </div>
 
@@ -58,7 +56,8 @@ export function ReviewPriceSummary({
 
       {isFreeListing && (
         <p className="mt-2 text-[12px] font-medium text-muted-foreground">
-          No payment required — your Ticket is issued immediately upon confirmation.
+          No payment required — your Ticket is issued immediately upon
+          confirmation.
         </p>
       )}
     </section>

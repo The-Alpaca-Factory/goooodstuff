@@ -19,9 +19,7 @@ export function ListingPhotosSection({
   return (
     <section ref={sectionRef} className="space-y-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="gs-title text-[24px] text-foreground">
-          Cover photos
-        </h2>
+        <h2 className="gs-title text-[24px] text-foreground">Cover photos</h2>
         <span className="text-[11px] font-semibold text-muted-foreground">
           1–3 photos
         </span>

@@ -7,10 +7,7 @@ import {
   type BookingNotifier,
 } from '../lib/bookingNotifications';
 import type { EmailTransport } from '../lib/emailTransport';
-import {
-  extractBangkokDateAndTime,
-  formatDateShort,
-} from '../data/listings';
+import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import type { DbBookingRow, LiveBooking } from './bookingsService';
 import type { DbGuestProfileSummary } from './hostGuestsService';
 
@@ -52,33 +49,42 @@ interface DbBookingNotificationRow {
   adults: number;
   youths: number;
   total: number;
-  session?: {
-    id: string;
-    starts_at: string;
-    cancel_reason?: string | null;
-  } | Array<{
-    id: string;
-    starts_at: string;
-    cancel_reason?: string | null;
-  }> | null;
-  listing?: {
-    id: string;
-    slug: string;
-    title: string;
-    meeting_point: string;
-  } | Array<{
-    id: string;
-    slug: string;
-    title: string;
-    meeting_point: string;
-  }> | null;
-  studio?: {
-    id: string;
-    name: string;
-  } | Array<{
-    id: string;
-    name: string;
-  }> | null;
+  session?:
+    | {
+        id: string;
+        starts_at: string;
+        cancel_reason?: string | null;
+      }
+    | Array<{
+        id: string;
+        starts_at: string;
+        cancel_reason?: string | null;
+      }>
+    | null;
+  listing?:
+    | {
+        id: string;
+        slug: string;
+        title: string;
+        meeting_point: string;
+      }
+    | Array<{
+        id: string;
+        slug: string;
+        title: string;
+        meeting_point: string;
+      }>
+    | null;
+  studio?:
+    | {
+        id: string;
+        name: string;
+      }
+    | Array<{
+        id: string;
+        name: string;
+      }>
+    | null;
   guest?: DbGuestProfileSummary | DbGuestProfileSummary[] | null;
 }
 
@@ -157,7 +163,7 @@ function normalizeOptions(
     | EmailTransport
     | CancellationNotificationOptions
     | null,
-  clientOverride?: SupabaseClient | null
+  clientOverride?: SupabaseClient | null,
 ): {
   client: SupabaseClient | null;
   emailTransport: EmailTransport | null | undefined;
@@ -196,7 +202,7 @@ async function resolveCancellationContext(
   client: SupabaseClient,
   bookingId: string,
   role: 'guest' | 'host',
-  overrides?: Partial<BookingNotificationContext>
+  overrides?: Partial<BookingNotificationContext>,
 ): Promise<BookingNotificationContext> {
   const selectClause =
     role === 'host' ? BOOKING_NOTIFY_SELECT_HOST : BOOKING_NOTIFY_SELECT_GUEST;
@@ -256,7 +262,7 @@ export function getGuestCancellationEligibility(
     LiveBooking,
     'dbStatus' | 'cancellationPolicySnapshot' | 'startsAt'
   >,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
 ): GuestCancellationEligibility {
   if (
     booking.dbStatus !== 'confirmed' &&
@@ -290,7 +296,7 @@ export async function guestCancelBooking(
     | EmailTransport
     | CancellationNotificationOptions
     | null,
-  clientOverride?: SupabaseClient | null
+  clientOverride?: SupabaseClient | null,
 ): Promise<CancellationBookingResult> {
   const {
     client,
@@ -344,7 +350,7 @@ export async function guestCancelBooking(
               ...notificationContext,
               guestContact:
                 notificationContext?.guestContact ?? booking.guest_contact,
-            })
+            }),
           )
         : createEdgeFunctionNotifier(client);
 
@@ -382,7 +388,7 @@ export async function hostCancelSession(
     | EmailTransport
     | CancellationNotificationOptions
     | null,
-  clientOverride?: SupabaseClient | null
+  clientOverride?: SupabaseClient | null,
 ): Promise<HostCancelSessionResult> {
   const {
     client,
@@ -404,7 +410,8 @@ export async function hostCancelSession(
   if (!trimmedReason) {
     return {
       bookings: [],
-      error: 'Please enter a cancellation reason before cancelling this session.',
+      error:
+        'Please enter a cancellation reason before cancelling this session.',
       notificationsDispatched: 0,
       notificationErrors: [],
     };
@@ -452,7 +459,7 @@ export async function hostCancelSession(
               resolveCancellationContext(client, booking.id, 'host', {
                 ...notificationContext,
                 cancelReason: trimmedReason,
-              })
+              }),
             )
           : createEdgeFunctionNotifier(client);
 
@@ -474,7 +481,7 @@ export async function hostCancelSession(
       notificationErrors.push(
         err instanceof Error
           ? err.message
-          : `Failed to email guest for booking ${booking.ticket_code}`
+          : `Failed to email guest for booking ${booking.ticket_code}`,
       );
     }
   }
@@ -493,7 +500,7 @@ export async function hostMarkBookingRefunded(
     | EmailTransport
     | CancellationNotificationOptions
     | null,
-  clientOverride?: SupabaseClient | null
+  clientOverride?: SupabaseClient | null,
 ): Promise<CancellationBookingResult> {
   const {
     client,
@@ -553,8 +560,8 @@ export async function hostMarkBookingRefunded(
                 client,
                 booking.id,
                 'host',
-                notificationContext
-              )
+                notificationContext,
+              ),
             )
           : createEdgeFunctionNotifier(client);
 

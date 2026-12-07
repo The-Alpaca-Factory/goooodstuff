@@ -18,11 +18,7 @@ export function LoginFallbackForm({
   const looksLikePhone = looksLikePhoneContact(contact);
 
   return (
-    <form
-      onSubmit={onSubmit}
-      noValidate
-      className="mt-7 space-y-4"
-    >
+    <form onSubmit={onSubmit} noValidate className="mt-7 space-y-4">
       <div>
         <label
           htmlFor="login-contact"
@@ -84,8 +80,7 @@ export function LoginFallbackForm({
           aria-hidden="true"
         />
         <span>
-          Static preview mode — instant demo sign-in with local browser
-          storage.
+          Static preview mode — instant demo sign-in with local browser storage.
         </span>
       </div>
 

@@ -74,7 +74,7 @@ export function LoginPage() {
 
     setOtpSent(true);
     setStatusMessage(
-      `We sent a 6-digit sign-in code and magic link to ${email.trim()}.`
+      `We sent a 6-digit sign-in code and magic link to ${email.trim()}.`,
     );
   };
 
@@ -122,7 +122,6 @@ export function LoginPage() {
     }
   };
 
-
   // Fallback handlers when running static preview without Supabase env vars
   const handleFallbackSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -140,7 +139,6 @@ export function LoginPage() {
     loginUser();
     navigate('/discover', { replace: true });
   };
-
 
   return (
     <main className="flex min-h-0 flex-1 flex-col bg-background">

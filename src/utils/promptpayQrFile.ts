@@ -1,5 +1,5 @@
 export function qrDataUrlToBlob(
-  dataUrl: string
+  dataUrl: string,
 ): { blob: Blob; ext: 'png' | 'jpg' } | null {
   const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
   if (!match) return null;

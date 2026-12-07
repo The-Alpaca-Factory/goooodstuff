@@ -30,7 +30,7 @@ export interface PersonalizationScore {
 }
 export function getPersonalizationScore(
   listing: Listing,
-  profile: UserProfile
+  profile: UserProfile,
 ): PersonalizationScore {
   const matchedPresetInterest = Array.isArray(profile.interests)
     ? profile.interests.includes(listing.category)

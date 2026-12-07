@@ -12,13 +12,13 @@ describe('getCancellationChipLabel', () => {
   it('labels non-refundable by code or by policy text', () => {
     expect(
       getCancellationChipLabel(
-        makeWorkshop({ cancellationPolicyCode: 'non_refundable' })
-      )
+        makeWorkshop({ cancellationPolicyCode: 'non_refundable' }),
+      ),
     ).toBe('Non-refundable');
     expect(
       getCancellationChipLabel(
-        makeWorkshop({ cancellationPolicy: 'Non-Refundable booking' })
-      )
+        makeWorkshop({ cancellationPolicy: 'Non-Refundable booking' }),
+      ),
     ).toBe('Non-refundable');
   });
 
@@ -45,10 +45,10 @@ describe('listing status counts and filters', () => {
   it('filters by status', () => {
     expect(filterListingsByStatus(listings, 'all')).toHaveLength(3);
     expect(
-      filterListingsByStatus(listings, 'published').map((l) => l.slug)
+      filterListingsByStatus(listings, 'published').map((l) => l.slug),
     ).toEqual(['a', 'c']);
     expect(
-      filterListingsByStatus(listings, 'paused').map((l) => l.slug)
+      filterListingsByStatus(listings, 'paused').map((l) => l.slug),
     ).toEqual(['b']);
   });
 });
@@ -78,7 +78,7 @@ describe('getLiveGuestMetrics', () => {
         checkedInSeats: 2,
         pendingSlipsCount: 1,
         overdueSlipsCount: 3,
-      })
+      }),
     ).toEqual({
       bookedGuests: 4,
       checkedInGuests: 2,

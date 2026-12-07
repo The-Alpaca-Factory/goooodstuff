@@ -1,4 +1,5 @@
-const SAFE_DATA_IMAGE = /^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i;
+const SAFE_DATA_IMAGE =
+  /^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i;
 const LOCAL_HTTP = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
 
 // Host-controlled URLs reach <a href> and fetch(), so only image-safe schemes may pass (#58).
@@ -23,7 +24,8 @@ export function isSafeListingImageUrl(raw: string): boolean {
   return isSafeQrImageUrl(url);
 }
 
-const LEGACY_ACTIVITY_PNG = /^(\/(?:[^/\s]+\/)*images\/activities\/[a-z0-9-]+)\.png$/;
+const LEGACY_ACTIVITY_PNG =
+  /^(\/(?:[^/\s]+\/)*images\/activities\/[a-z0-9-]+)\.png$/;
 
 // Preset photos were PNG before #18; saved listings and bookings still hold the old path.
 export function migrateLegacyActivityImageUrl(url: string): string {

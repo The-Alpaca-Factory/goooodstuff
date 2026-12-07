@@ -40,7 +40,10 @@ export function computeTimeOfDay(timeStr: string): TimeOfDay {
   return 'Evening';
 }
 
-export function formatNextSessionLabel(dateIso: string, timeStr: string): string {
+export function formatNextSessionLabel(
+  dateIso: string,
+  timeStr: string,
+): string {
   const parts = dateIso.split('-').map(Number);
   if (parts.length === 3 && !parts.some((n) => Number.isNaN(n))) {
     const d = new Date(parts[0], parts[1] - 1, parts[2]);
@@ -50,13 +53,13 @@ export function formatNextSessionLabel(dateIso: string, timeStr: string): string
 }
 
 export function normalizeSessionTimes(
-  rawSessionTimes: Record<string, string[]>
+  rawSessionTimes: Record<string, string[]>,
 ): Record<string, string[]> {
   const cleaned: Record<string, string[]> = {};
   for (const [dateIso, times] of Object.entries(rawSessionTimes)) {
     if (!dateIso || !Array.isArray(times)) continue;
     const validTimes = Array.from(
-      new Set(times.map((t) => t.trim()).filter(Boolean))
+      new Set(times.map((t) => t.trim()).filter(Boolean)),
     ).sort();
     if (validTimes.length > 0) {
       cleaned[dateIso] = validTimes;
@@ -71,7 +74,7 @@ export function normalizeSessionTimes(
 
 function getFallbackImageForCategory(
   category: ListingCategory,
-  title: string
+  title: string,
 ): ListingImage {
   return getPresetPhotoForCategory(category, title);
 }
@@ -79,7 +82,7 @@ function getFallbackImageForCategory(
 export function buildHostListing(
   slug: string,
   input: CreateHostListingInput,
-  existing?: Listing
+  existing?: Listing,
 ): Listing {
   const cleanTitle = input.title.trim() || 'Untitled Workshop';
   const cleanPrice = Math.max(0, Math.round(input.price));
@@ -108,9 +111,8 @@ export function buildHostListing(
   // Keep newly created listings close (0.7–1.3 km) so they match "Near me".
   const distanceKm = Number(
     (
-      0.7 +
-      Math.min(0.6, Math.hypot(mapPos.x - 50, mapPos.y - 50) * 0.01)
-    ).toFixed(1)
+      0.7 + Math.min(0.6, Math.hypot(mapPos.x - 50, mapPos.y - 50) * 0.01)
+    ).toFixed(1),
   );
 
   const neighborhood = input.neighborhood.trim() || 'Bangkok';
@@ -165,7 +167,9 @@ export function buildHostListing(
         input.about.intro.trim() ||
         input.tagline.trim() ||
         `Join ${hostName} for a small-group ${cleanTitle} session in ${neighborhood}.`,
-      steps: input.about.steps.filter((s) => s.title.trim() || s.description.trim()),
+      steps: input.about.steps.filter(
+        (s) => s.title.trim() || s.description.trim(),
+      ),
       included: input.about.included.map((i) => i.trim()).filter(Boolean),
       takeHome: input.about.takeHome?.trim() || undefined,
       goodToKnow: input.about.goodToKnow.map((g) => g.trim()).filter(Boolean),

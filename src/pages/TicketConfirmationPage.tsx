@@ -61,7 +61,7 @@ export default function TicketConfirmationPage() {
 
   const [liveBooking, setLiveBooking] = useState<LiveBooking | null>(null);
   const [loadingLive, setLoadingLive] = useState<boolean>(
-    Boolean(isSupabaseConfigured && id)
+    Boolean(isSupabaseConfigured && id),
   );
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
@@ -209,7 +209,7 @@ export default function TicketConfirmationPage() {
       showToast(
         res.booking.status === 'cancelled_refund_pending'
           ? 'Booking cancelled · Host notified to transfer your PromptPay refund'
-          : 'Booking cancelled · Seats released'
+          : 'Booking cancelled · Seats released',
       );
       await loadLiveBooking();
       return;

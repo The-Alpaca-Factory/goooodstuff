@@ -86,8 +86,7 @@ export function GuestSearchFilters({
                 className={`inline-flex min-w-[1.1rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                   active
                     ? 'bg-brand text-brand-foreground'
-                    : (id === 'pending' || id === 'refund_pending') &&
-                        count > 0
+                    : (id === 'pending' || id === 'refund_pending') && count > 0
                       ? 'bg-amber-100 text-amber-900'
                       : 'bg-secondary text-foreground'
                 }`}
@@ -109,11 +108,8 @@ export function GuestSearchFilters({
 
       <div className="flex items-center justify-between gap-2 rounded-2xl bg-secondary/65 px-3.5 py-2">
         <span className="text-[12px] font-semibold text-muted-foreground">
-          {filteredCount}{' '}
-          {filteredCount === 1 ? 'guest' : 'guests'}
-          {totalCount !== filteredCount
-            ? ` of ${totalCount}`
-            : ''}
+          {filteredCount} {filteredCount === 1 ? 'guest' : 'guests'}
+          {totalCount !== filteredCount ? ` of ${totalCount}` : ''}
         </span>
 
         <div className="flex items-center gap-1.5">

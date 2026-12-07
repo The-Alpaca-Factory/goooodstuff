@@ -56,11 +56,12 @@ export default function HostListingFormPage() {
 
   const isEditMode = Boolean(slug);
 
-  const [dbStudioState, setDbStudioState] = useState<StudioRow | null>(dbStudio);
-  const [dbListing, setDbListing] = useState<Listing | null>(null);
-  const [loadingInitial, setLoadingInitial] = useState<boolean>(
-    isSupabaseConfigured
+  const [dbStudioState, setDbStudioState] = useState<StudioRow | null>(
+    dbStudio,
   );
+  const [dbListing, setDbListing] = useState<Listing | null>(null);
+  const [loadingInitial, setLoadingInitial] =
+    useState<boolean>(isSupabaseConfigured);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -102,7 +103,7 @@ export default function HostListingFormPage() {
 
   const localListing = useMemo(
     () => (isEditMode && !isSupabaseConfigured ? getListing(slug) : undefined),
-    [isEditMode, getListing, slug]
+    [isEditMode, getListing, slug],
   );
 
   const existingListing = isSupabaseConfigured
@@ -166,12 +167,12 @@ export default function HostListingFormPage() {
 
   const bookedCountsBySessionTime = useMemo(
     () => getBookedCountsBySessionTime(existingListing?.sessions),
-    [existingListing?.sessions]
+    [existingListing?.sessions],
   );
 
   const maxBookedSeats = useMemo(
     () => getMaxBookedSeats(existingListing?.sessions),
-    [existingListing?.sessions]
+    [existingListing?.sessions],
   );
 
   useEffect(() => {
@@ -236,8 +237,15 @@ export default function HostListingFormPage() {
       promptPay: promptPayRef,
     };
     if (!section) return;
-    refs[section].current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (section === 'basics' && !nextErrors.title && nextErrors.customCategory) {
+    refs[section].current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+    if (
+      section === 'basics' &&
+      !nextErrors.title &&
+      nextErrors.customCategory
+    ) {
       customCategoryInputRef.current?.focus();
     }
   };
@@ -280,7 +288,7 @@ export default function HostListingFormPage() {
         existingListing?.mapPos &&
         !isPresetNeighborhood(cleanNeighborhood)
         ? existingListing.mapPos
-        : { x: 50, y: 50 }
+        : { x: 50, y: 50 },
     );
 
     if (isSupabaseConfigured) {
@@ -297,7 +305,9 @@ export default function HostListingFormPage() {
           level,
           price: roundedPrice,
           youthAllowed,
-          youthPrice: youthAllowed ? Math.round(roundedPrice / 2) : roundedPrice,
+          youthPrice: youthAllowed
+            ? Math.round(roundedPrice / 2)
+            : roundedPrice,
           youthNote: resolvedYouthNote,
           durationHours,
           maxGroupSize,
@@ -316,7 +326,7 @@ export default function HostListingFormPage() {
 
         if (result.error || !result.listing) {
           setSubmitError(
-            result.error || 'Unable to save workshop. Please try again.'
+            result.error || 'Unable to save workshop. Please try again.',
           );
           return;
         }
@@ -327,7 +337,7 @@ export default function HostListingFormPage() {
             ? isEditMode
               ? 'Workshop changes published'
               : 'Workshop published to Discover'
-            : 'Workshop saved as draft'
+            : 'Workshop saved as draft',
         );
         navigate('/host');
       } finally {

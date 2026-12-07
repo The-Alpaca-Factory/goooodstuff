@@ -11,7 +11,11 @@ import type {
   UserProfile,
 } from '../types';
 
-export const SKILL_LEVELS = ['Beginner friendly', 'All levels', 'Intermediate'] as const;
+export const SKILL_LEVELS = [
+  'Beginner friendly',
+  'All levels',
+  'Intermediate',
+] as const;
 
 export const DURATION_OPTIONS = [
   { hours: 1, label: '1 hr' },
@@ -79,8 +83,10 @@ export interface FormErrors {
 }
 
 export function buildDefaultSessionTimes(): Record<string, string[]> {
-  const firstDate = DISCOVER_DATES[1]?.iso ?? DISCOVER_DATES[0]?.iso ?? '2026-12-07';
-  const secondDate = DISCOVER_DATES[3]?.iso ?? DISCOVER_DATES[2]?.iso ?? firstDate;
+  const firstDate =
+    DISCOVER_DATES[1]?.iso ?? DISCOVER_DATES[0]?.iso ?? '2026-12-07';
+  const secondDate =
+    DISCOVER_DATES[3]?.iso ?? DISCOVER_DATES[2]?.iso ?? firstDate;
   if (secondDate === firstDate) {
     return { [firstDate]: ['10:00', '14:00'] };
   }
@@ -90,7 +96,9 @@ export function buildDefaultSessionTimes(): Record<string, string[]> {
   };
 }
 
-export function extractEditableSessionTimes(listing: Listing): Record<string, string[]> {
+export function extractEditableSessionTimes(
+  listing: Listing,
+): Record<string, string[]> {
   if (Array.isArray(listing.sessions) && listing.sessions.length > 0) {
     const derived: Record<string, string[]> = {};
     for (const session of listing.sessions) {
@@ -113,7 +121,7 @@ export function extractEditableSessionTimes(listing: Listing): Record<string, st
 }
 
 export function resolveInitialCancellationPolicy(
-  listing?: Listing
+  listing?: Listing,
 ): CancellationPolicy {
   if (!listing) return 'free_24h';
   if (listing.cancellationPolicyCode === 'non_refundable') {
@@ -126,7 +134,7 @@ export function resolveInitialCancellationPolicy(
 }
 
 export function getBookedCountsBySessionTime(
-  sessions: Listing['sessions']
+  sessions: Listing['sessions'],
 ): Record<string, number> {
   const map: Record<string, number> = {};
   for (const s of sessions ?? []) {
@@ -150,16 +158,26 @@ export function getMaxBookedSeats(sessions: Listing['sessions']): number {
 export function derivePriceInfo(priceStr: string) {
   const parsedPrice = priceStr.trim() === '' ? Number.NaN : Number(priceStr);
   const isPriceValid =
-    !Number.isNaN(parsedPrice) && Number.isFinite(parsedPrice) && parsedPrice >= 0;
+    !Number.isNaN(parsedPrice) &&
+    Number.isFinite(parsedPrice) &&
+    parsedPrice >= 0;
   const isFreeListing = isPriceValid && Math.round(parsedPrice) === 0;
   const isPaidListing = isPriceValid && Math.round(parsedPrice) > 0;
   const youthPreviewPrice = isPaidListing ? Math.round(parsedPrice / 2) : 0;
-  return { parsedPrice, isPriceValid, isFreeListing, isPaidListing, youthPreviewPrice };
+  return {
+    parsedPrice,
+    isPriceValid,
+    isFreeListing,
+    isPaidListing,
+    youthPreviewPrice,
+  };
 }
 
-export function hasAnySessionTime(sessionTimes: Record<string, string[]>): boolean {
+export function hasAnySessionTime(
+  sessionTimes: Record<string, string[]>,
+): boolean {
   return Object.values(sessionTimes).some(
-    (times) => Array.isArray(times) && times.length > 0
+    (times) => Array.isArray(times) && times.length > 0,
   );
 }
 
@@ -179,7 +197,7 @@ export interface ListingFormValues {
 
 export function validateListingForm(
   values: ListingFormValues,
-  targetStatus: ListingStatus
+  targetStatus: ListingStatus,
 ): FormErrors {
   const { isPriceValid, isPaidListing } = derivePriceInfo(values.priceStr);
   const next: FormErrors = {};
@@ -218,7 +236,13 @@ export function validateListingForm(
   return next;
 }
 
-export type ErrorSection = 'photos' | 'basics' | 'location' | 'pricing' | 'schedule' | 'promptPay';
+export type ErrorSection =
+  | 'photos'
+  | 'basics'
+  | 'location'
+  | 'pricing'
+  | 'schedule'
+  | 'promptPay';
 
 export function getFirstErrorSection(errors: FormErrors): ErrorSection | null {
   if (errors.images) return 'photos';
@@ -250,7 +274,9 @@ export function buildListingSubmissionFields(input: ListingSubmissionInput) {
   const cleanTagline = input.tagline.trim();
   const cleanNeighborhood = input.neighborhoodText.trim() || 'Bangkok';
   const cleanCustomCategoryLabel =
-    input.category === 'Other' ? input.customCategoryLabel.trim() || undefined : undefined;
+    input.category === 'Other'
+      ? input.customCategoryLabel.trim() || undefined
+      : undefined;
   const effectiveCategoryLabel = cleanCustomCategoryLabel || input.category;
   const roundedPrice = Math.max(0, Math.round(input.parsedPrice));
 
@@ -259,7 +285,7 @@ export function buildListingSubmissionFields(input: ListingSubmissionInput) {
       cleanTagline ||
       `Join ${input.hostName.trim() || input.defaultStudioName} for a small-group ${input.title.trim()} experience in ${cleanNeighborhood}.`,
     steps: input.steps.filter(
-      (s) => s.title.trim().length > 0 || s.description.trim().length > 0
+      (s) => s.title.trim().length > 0 || s.description.trim().length > 0,
     ),
     included: input.included.map((i) => i.trim()).filter(Boolean),
     takeHome: input.takeHome.trim() || undefined,
@@ -288,17 +314,20 @@ export function buildListingSubmissionFields(input: ListingSubmissionInput) {
 
 export function resolveListingFormDefaults(
   profile: UserProfile,
-  activeStudio: StudioRow | null | undefined
+  activeStudio: StudioRow | null | undefined,
 ) {
   const defaultStudioName =
     activeStudio?.name?.trim() ||
     profile.studioName?.trim() ||
-    (profile.name?.trim() ? `${profile.name.trim()}'s Studio` : 'Panisara Studio');
+    (profile.name?.trim()
+      ? `${profile.name.trim()}'s Studio`
+      : 'Panisara Studio');
 
-  const defaultHostBio = activeStudio?.bio?.trim() || profile.hostBio?.trim() || '';
+  const defaultHostBio =
+    activeStudio?.bio?.trim() || profile.hostBio?.trim() || '';
 
   const presetInterests = (profile.interests ?? []).filter((cat) =>
-    ALL_CATEGORIES.includes(cat)
+    ALL_CATEGORIES.includes(cat),
   );
   const firstCustomProfileCategory =
     profile.customCategories?.[0]?.trim() || '';

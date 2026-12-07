@@ -28,7 +28,9 @@ export function ContactDetailsSection({
 
   const handleSaveContactDetails = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    updateProfile(buildContactUpdate(profile.name, displayNameDraft, contactDraft));
+    updateProfile(
+      buildContactUpdate(profile.name, displayNameDraft, contactDraft),
+    );
     setContactSaved(true);
     window.setTimeout(() => setContactSaved(false), 1800);
     showToast('Profile details saved');

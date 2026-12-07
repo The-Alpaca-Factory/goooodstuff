@@ -8,7 +8,7 @@ import { generateBookingId, generateTicketCode } from './storeIds';
 
 export function buildBooking(
   data: CreateBookingInput,
-  fallbackName: string
+  fallbackName: string,
 ): Booking {
   return {
     ...data,
@@ -29,13 +29,11 @@ export function buildBooking(
 
 export function buildWalkInBooking(
   input: AddWalkInGuestInput,
-  listing: Listing | undefined
+  listing: Listing | undefined,
 ): Booking {
   const rawAdults = Math.max(0, Math.round(input.adults));
   const rawYouths =
-    listing && !listing.youthAllowed
-      ? 0
-      : Math.max(0, Math.round(input.youth));
+    listing && !listing.youthAllowed ? 0 : Math.max(0, Math.round(input.youth));
   const adults = rawAdults + rawYouths === 0 ? 1 : rawAdults;
   const youths = rawYouths;
 

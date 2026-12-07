@@ -34,7 +34,7 @@ export function useHostGuestsView({
 }: GuestsViewInput) {
   const sessionDates = useMemo(
     () => (listing ? collectSessionDates(listing, allBookings) : []),
-    [listing, allBookings]
+    [listing, allBookings],
   );
 
   const sessionsForSelectedDate = useMemo(() => {
@@ -47,12 +47,12 @@ export function useHostGuestsView({
       sessionToCancel
         ? countSessionAffectedBookings(sessionToCancel, liveBookings)
         : 0,
-    [sessionToCancel, liveBookings]
+    [sessionToCancel, liveBookings],
   );
 
   const bookingCountByDate = useMemo(
     () => countBookingsByDate(allBookings),
-    [allBookings]
+    [allBookings],
   );
 
   const dateScopedBookings = useMemo(() => {
@@ -62,23 +62,23 @@ export function useHostGuestsView({
 
   const summaryStats = useMemo(
     () => computeGuestSummaryStats(dateScopedBookings, listing, selectedDate),
-    [dateScopedBookings, listing, selectedDate]
+    [dateScopedBookings, listing, selectedDate],
   );
 
   // Before the status filter, so the tab badges count every search match
   const searchScopedBookings = useMemo(
     () => searchGuestBookings(dateScopedBookings, searchQuery),
-    [dateScopedBookings, searchQuery]
+    [dateScopedBookings, searchQuery],
   );
 
   const statusCounts = useMemo(
     () => countStatusBuckets(searchScopedBookings),
-    [searchScopedBookings]
+    [searchScopedBookings],
   );
 
   const filteredBookings = useMemo(
     () => filterBookingsByStatus(searchScopedBookings, statusFilter),
-    [searchScopedBookings, statusFilter]
+    [searchScopedBookings, statusFilter],
   );
 
   return {

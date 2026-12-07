@@ -1,11 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  Calendar,
-  Menu,
-  Search,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react';
+import { Calendar, Menu, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ALL_CATEGORIES, formatDateShort } from '../data/listings';
 import { useAppStore } from '../store/appStore';
 import { getPersonalizationScore } from '../utils/personalization';
@@ -15,9 +9,7 @@ import { ListingCardGrid } from '../components/discover/ListingCardGrid';
 import { ListingGridSkeleton } from '../components/discover/ListingGridSkeleton';
 import { ListingsLoadError } from '../components/discover/ListingsLoadError';
 import { DateStrip } from '../components/discover/DateStrip';
-import {
-  FiltersSheet,
-} from '../components/discover/FiltersSheet';
+import { FiltersSheet } from '../components/discover/FiltersSheet';
 import { EMPTY_SHEET_FILTERS } from '../utils/discoverFilters';
 import { type SheetFilters } from '../utils/discoverFilters';
 import {
@@ -45,13 +37,13 @@ export function DiscoverPage() {
 
   const hasOtherCategoryListings = useMemo(
     () => allListings.some((listing) => listing.category === 'Other'),
-    [allListings]
+    [allListings],
   );
 
   const discoverCategories = useMemo<ListingCategory[]>(
     () =>
       hasOtherCategoryListings ? [...ALL_CATEGORIES, 'Other'] : ALL_CATEGORIES,
-    [hasOtherCategoryListings]
+    [hasOtherCategoryListings],
   );
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -63,7 +55,7 @@ export function DiscoverPage() {
   const [sheetFilters, setSheetFilters] =
     useState<SheetFilters>(EMPTY_SHEET_FILTERS);
   const [sortBy, setSortBy] = useState<SortOption>(() =>
-    hasPersonalizationPrefs ? 'for-you' : 'top-rated'
+    hasPersonalizationPrefs ? 'for-you' : 'top-rated',
   );
 
   const filteredListings = useMemo(() => {
@@ -71,7 +63,7 @@ export function DiscoverPage() {
       allListings,
       search,
       selectedDate,
-      sheetFilters
+      sheetFilters,
     );
     return sortDiscoverListings(matching, sortBy, selectedDate, profile);
   }, [allListings, search, selectedDate, sheetFilters, sortBy, profile]);
@@ -95,16 +87,16 @@ export function DiscoverPage() {
   const getMatchCountForDraft = useCallback(
     (draft: SheetFilters) =>
       filterDiscoverListings(allListings, search, selectedDate, draft).length,
-    [allListings, search, selectedDate]
+    [allListings, search, selectedDate],
   );
 
   const activeFilterCount = useMemo(
     () => countActiveFilters(sheetFilters),
-    [sheetFilters]
+    [sheetFilters],
   );
 
   const hasActiveFilters = Boolean(
-    search.trim() || selectedDate || activeFilterCount > 0
+    search.trim() || selectedDate || activeFilterCount > 0,
   );
 
   const allCategoriesActive = sheetFilters.categories.length === 0;

@@ -50,14 +50,16 @@ describe('Listing security guards (#58 safe URLs, #59 server-computed ratings)',
       })
       .select('id')
       .single();
-    if (studioErr || !studio) throw new Error(`Setup studio failed: ${studioErr?.message}`);
+    if (studioErr || !studio)
+      throw new Error(`Setup studio failed: ${studioErr?.message}`);
     studioId = studio.id;
 
     const { error: approveErr } = await adminUser.client
       .from('studios')
       .update({ verification_status: 'approved' })
       .eq('id', studioId);
-    if (approveErr) throw new Error(`Approve studio failed: ${approveErr.message}`);
+    if (approveErr)
+      throw new Error(`Approve studio failed: ${approveErr.message}`);
   });
 
   afterAll(async () => {
@@ -71,7 +73,11 @@ describe('Listing security guards (#58 safe URLs, #59 server-computed ratings)',
   it('ignores rating_avg and review_count that a Host sends on insert and update', async () => {
     const { data: created, error: insertErr } = await hostUser.client
       .from('listings')
-      .insert({ ...baseListing('forged-rating'), rating_avg: 4.9, review_count: 500 })
+      .insert({
+        ...baseListing('forged-rating'),
+        rating_avg: 4.9,
+        review_count: 500,
+      })
       .select('id, rating_avg, review_count')
       .single();
     expect(insertErr).toBeNull();
@@ -81,7 +87,11 @@ describe('Listing security guards (#58 safe URLs, #59 server-computed ratings)',
 
     const { error: updateErr } = await hostUser.client
       .from('listings')
-      .update({ rating_avg: 5, review_count: 999, title: 'Renamed Wine Social' })
+      .update({
+        rating_avg: 5,
+        review_count: 999,
+        title: 'Renamed Wine Social',
+      })
       .eq('id', created!.id);
     expect(updateErr).toBeNull();
 
@@ -112,16 +122,24 @@ describe('Listing security guards (#58 safe URLs, #59 server-computed ratings)',
   });
 
   it('rejects a PromptPay QR URL that is not https', async () => {
-    for (const unsafe of ['javascript:alert(1)', 'http://example.com/qr.png', 'data:text/html,hi']) {
-      const { error } = await hostUser.client
-        .from('listings')
-        .insert({ ...baseListing(`unsafe-qr-${crypto.randomBytes(2).toString('hex')}`), promptpay_qr_url: unsafe });
+    for (const unsafe of [
+      'javascript:alert(1)',
+      'http://example.com/qr.png',
+      'data:text/html,hi',
+    ]) {
+      const { error } = await hostUser.client.from('listings').insert({
+        ...baseListing(`unsafe-qr-${crypto.randomBytes(2).toString('hex')}`),
+        promptpay_qr_url: unsafe,
+      });
       expect(error?.code).toBe('23514');
     }
 
     const { data, error } = await hostUser.client
       .from('listings')
-      .insert({ ...baseListing('safe-qr'), promptpay_qr_url: 'https://storage.example.com/promptpay/qr.png' })
+      .insert({
+        ...baseListing('safe-qr'),
+        promptpay_qr_url: 'https://storage.example.com/promptpay/qr.png',
+      })
       .select('id')
       .single();
     expect(error).toBeNull();
@@ -129,12 +147,10 @@ describe('Listing security guards (#58 safe URLs, #59 server-computed ratings)',
   });
 
   it('rejects cover images with unsafe URLs and accepts https and app paths', async () => {
-    const { error: unsafeErr } = await hostUser.client
-      .from('listings')
-      .insert({
-        ...baseListing('unsafe-cover'),
-        images: [{ url: 'javascript:alert(1)', alt: 'Cover' }],
-      });
+    const { error: unsafeErr } = await hostUser.client.from('listings').insert({
+      ...baseListing('unsafe-cover'),
+      images: [{ url: 'javascript:alert(1)', alt: 'Cover' }],
+    });
     expect(unsafeErr?.code).toBe('23514');
 
     const { data, error } = await hostUser.client

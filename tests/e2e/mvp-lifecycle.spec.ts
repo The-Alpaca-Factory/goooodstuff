@@ -22,7 +22,7 @@ function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) {
     throw new Error(
-      `Missing required env var ${name}. Ensure .env.local has Supabase credentials before running E2E tests.`
+      `Missing required env var ${name}. Ensure .env.local has Supabase credentials before running E2E tests.`,
     );
   }
   return value;
@@ -57,7 +57,7 @@ async function createAuthedUser(
     displayName: string;
     contact?: string;
     isAdmin?: boolean;
-  }
+  },
 ): Promise<CreatedRoleUser> {
   const suffix = `${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
   const email = `e2e-${options.role}-${suffix}@goooodstuff.test`;
@@ -73,7 +73,7 @@ async function createAuthedUser(
 
   if (createError || !created.user) {
     throw new Error(
-      `Failed to create ${options.role} user: ${createError?.message ?? 'unknown error'}`
+      `Failed to create ${options.role} user: ${createError?.message ?? 'unknown error'}`,
     );
   }
 
@@ -96,21 +96,21 @@ async function createAuthedUser(
 
   if (profileError) {
     throw new Error(
-      `Failed to update ${options.role} profile: ${profileError.message}`
+      `Failed to update ${options.role} profile: ${profileError.message}`,
     );
   }
 
   const anonClient = createClient(
     SUPABASE_URL,
     SUPABASE_ANON_KEY,
-    NODE_CLIENT_OPTIONS
+    NODE_CLIENT_OPTIONS,
   );
   const { data: signInData, error: signInError } =
     await anonClient.auth.signInWithPassword({ email, password });
 
   if (signInError || !signInData.session) {
     throw new Error(
-      `Failed to sign in ${options.role} user: ${signInError?.message ?? 'missing session'}`
+      `Failed to sign in ${options.role} user: ${signInError?.message ?? 'missing session'}`,
     );
   }
 
@@ -128,7 +128,7 @@ async function createRoleContext(
   session: SupabaseSession | null,
   consoleErrors: string[],
   pageErrors: string[],
-  roleLabel: string
+  roleLabel: string,
 ): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({
     viewport: { width: 1024, height: 900 },
@@ -142,7 +142,7 @@ async function createRoleContext(
       {
         key: SUPABASE_STORAGE_KEY,
         serialized: JSON.stringify(session),
-      }
+      },
     );
   }
 
@@ -159,12 +159,16 @@ async function createRoleContext(
   return { context, page };
 }
 
-async function assertNoBrokenImages(page: Page, screenLabel: string): Promise<void> {
+async function assertNoBrokenImages(
+  page: Page,
+  screenLabel: string,
+): Promise<void> {
   await page.waitForFunction(() => {
     const imgs = Array.from(document.querySelectorAll('img'));
     return imgs.every((img) => {
       const style = window.getComputedStyle(img);
-      if (style.display === 'none' || style.visibility === 'hidden') return true;
+      if (style.display === 'none' || style.visibility === 'hidden')
+        return true;
       return img.complete;
     });
   });
@@ -187,11 +191,14 @@ async function assertNoBrokenImages(page: Page, screenLabel: string): Promise<vo
 
   expect(
     broken,
-    `Broken images detected on "${screenLabel}": ${JSON.stringify(broken)}`
+    `Broken images detected on "${screenLabel}": ${JSON.stringify(broken)}`,
   ).toEqual([]);
 }
 
-async function saveScreenshotIfEnabled(page: Page, filename: string): Promise<void> {
+async function saveScreenshotIfEnabled(
+  page: Page,
+  filename: string,
+): Promise<void> {
   if (!SCREENSHOT_DIR) return;
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
   await page.screenshot({
@@ -227,7 +234,12 @@ async function generatePromptPayQrPng(page: Page): Promise<Buffer> {
           const border = r === 0 || r === 6 || c === 0 || c === 6;
           const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
           ctx.fillStyle = border || center ? '#121318' : '#ffffff';
-          ctx.fillRect(margin + (c0 + c) * cell, margin + (r0 + r) * cell, cell, cell);
+          ctx.fillRect(
+            margin + (c0 + c) * cell,
+            margin + (r0 + r) * cell,
+            cell,
+            cell,
+          );
         }
       }
     };
@@ -269,7 +281,7 @@ async function generatePromptPayQrPng(page: Page): Promise<Buffer> {
 async function generateTransferSlipPng(
   page: Page,
   studioName: string,
-  amountText: string
+  amountText: string,
 ): Promise<Buffer> {
   const dataUrl = await page.evaluate(
     ({ studio, amount }) => {
@@ -348,7 +360,7 @@ async function generateTransferSlipPng(
 
       return canvas.toDataURL('image/png');
     },
-    { studio: studioName, amount: amountText }
+    { studio: studioName, amount: amountText },
   );
 
   return Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64');
@@ -357,7 +369,7 @@ async function generateTransferSlipPng(
 async function listAndRemoveUserStorage(
   adminClient: SupabaseClient,
   bucket: string,
-  folderPrefix: string
+  folderPrefix: string,
 ): Promise<void> {
   const { data: items, error } = await adminClient.storage
     .from(bucket)
@@ -372,7 +384,7 @@ async function listAndRemoveUserStorage(
       await listAndRemoveUserStorage(
         adminClient,
         bucket,
-        `${folderPrefix}/${item.name}`
+        `${folderPrefix}/${item.name}`,
       );
     } else {
       pathsToRemove.push(`${folderPrefix}/${item.name}`);
@@ -388,7 +400,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
   const adminClient = createClient(
     SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY,
-    NODE_CLIENT_OPTIONS
+    NODE_CLIENT_OPTIONS,
   );
 
   const runToken = crypto.randomBytes(3).toString('hex');
@@ -442,7 +454,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
 
     if (studioError || !studioRow) {
       throw new Error(
-        `Failed to seed pending Studio: ${studioError?.message ?? 'unknown error'}`
+        `Failed to seed pending Studio: ${studioError?.message ?? 'unknown error'}`,
       );
     }
     createdStudioId = studioRow.id as string;
@@ -456,28 +468,39 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
 
     // Clean up Storage files uploaded by Host & Guest
     if (hostUser) {
-      await listAndRemoveUserStorage(adminClient, 'promptpay-qrs', hostUser.id).catch(
-        () => {}
-      );
+      await listAndRemoveUserStorage(
+        adminClient,
+        'promptpay-qrs',
+        hostUser.id,
+      ).catch(() => {});
       await listAndRemoveUserStorage(
         adminClient,
         'listing-assets',
-        hostUser.id
+        hostUser.id,
       ).catch(() => {});
     }
     if (guestUser) {
       await listAndRemoveUserStorage(
         adminClient,
         'transfer-slips',
-        guestUser.id
+        guestUser.id,
       ).catch(() => {});
     }
 
     // Clean up relational records cleanly before deleting auth users
     if (createdListingId) {
-      await adminClient.from('reviews').delete().eq('listing_id', createdListingId);
-      await adminClient.from('bookings').delete().eq('listing_id', createdListingId);
-      await adminClient.from('sessions').delete().eq('listing_id', createdListingId);
+      await adminClient
+        .from('reviews')
+        .delete()
+        .eq('listing_id', createdListingId);
+      await adminClient
+        .from('bookings')
+        .delete()
+        .eq('listing_id', createdListingId);
+      await adminClient
+        .from('sessions')
+        .delete()
+        .eq('listing_id', createdListingId);
       await adminClient.from('listings').delete().eq('id', createdListingId);
     }
     if (createdStudioId) {
@@ -485,12 +508,14 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     }
 
     const userIds = [guestUser?.id, hostUser?.id, adminUser?.id].filter(
-      (id): id is string => Boolean(id)
+      (id): id is string => Boolean(id),
     );
     for (const userId of userIds) {
       const { error } = await adminClient.auth.admin.deleteUser(userId);
       if (error) {
-        console.warn(`E2E cleanup warning for user ${userId}: ${error.message}`);
+        console.warn(
+          `E2E cleanup warning for user ${userId}: ${error.message}`,
+        );
       }
     }
   });
@@ -508,34 +533,34 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       null,
       consoleErrors,
       pageErrors,
-      'anon'
+      'anon',
     );
     const adminCtx = await createRoleContext(
       browser,
       adminUser!.session,
       consoleErrors,
       pageErrors,
-      'admin'
+      'admin',
     );
     const hostCtx = await createRoleContext(
       browser,
       hostUser!.session,
       consoleErrors,
       pageErrors,
-      'host'
+      'host',
     );
     const guestCtx = await createRoleContext(
       browser,
       guestUser!.session,
       consoleErrors,
       pageErrors,
-      'guest'
+      'guest',
     );
     openContexts.push(
       anonCtx.context,
       adminCtx.context,
       hostCtx.context,
-      guestCtx.context
+      guestCtx.context,
     );
 
     const anonPage = anonCtx.page;
@@ -558,12 +583,17 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
 
     await firstListingCard.click();
     await expect(anonPage).toHaveURL(/\/listings\/[^/?#]+/);
-    const existingSlug = new URL(anonPage.url()).pathname.replace(/^\/listings\//, '');
+    const existingSlug = new URL(anonPage.url()).pathname.replace(
+      /^\/listings\//,
+      '',
+    );
     expect(existingSlug.length).toBeGreaterThan(0);
 
     await anonPage.goto(`/activity/${existingSlug}`);
     await expect(anonPage).toHaveURL(new RegExp(`/listings/${existingSlug}$`));
-    await expect(anonPage.getByRole('link', { name: 'BOOK NOW' })).toBeVisible();
+    await expect(
+      anonPage.getByRole('link', { name: 'BOOK NOW' }),
+    ).toBeVisible();
     await assertNoBrokenImages(anonPage, 'Legacy /activity/:slug redirect');
 
     // -------------------------------------------------------------------------
@@ -572,13 +602,13 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await hostPage.goto('/host');
     await expect(
       hostPage.getByText(
-        /Host Verification pending — you can draft workshops now and publish once approved/i
-      )
+        /Host Verification pending — you can draft workshops now and publish once approved/i,
+      ),
     ).toBeVisible();
 
     await hostPage.goto('/host/new');
     await expect(
-      hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' })
+      hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }),
     ).toBeDisabled();
 
     await adminPage.goto('/admin');
@@ -591,13 +621,11 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await saveScreenshotIfEnabled(adminPage, '01-admin-verification.png');
 
     await pendingStudioCard.getByRole('button', { name: 'Approve' }).click();
-    await expect(
-      adminPage.getByText(`Approved "${studioName}"`)
-    ).toBeVisible();
+    await expect(adminPage.getByText(`Approved "${studioName}"`)).toBeVisible();
     // Switch to Approved tab to confirm persistence
     await adminPage.getByRole('tab', { name: /Approved/i }).click();
     await expect(
-      adminPage.locator('article').filter({ hasText: studioName }).first()
+      adminPage.locator('article').filter({ hasText: studioName }).first(),
     ).toBeVisible();
 
     // -------------------------------------------------------------------------
@@ -606,13 +634,15 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     // -------------------------------------------------------------------------
     await hostPage.goto('/host/new');
     await expect(
-      hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' })
+      hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }),
     ).toBeEnabled();
 
     await hostPage.locator('#host-workshop-title').fill(listingTitle);
     await hostPage
       .locator('#host-tagline')
-      .fill('Small-group Bangkok pottery wheel workshop with chilled Thai herbal tea.');
+      .fill(
+        'Small-group Bangkok pottery wheel workshop with chilled Thai herbal tea.',
+      );
     await hostPage
       .locator('#host-meeting-point')
       .fill('Soi Ari 4, 2 min from BTS Ari');
@@ -623,7 +653,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       .getByRole('radio', { name: '24h Free Cancellation' })
       .click();
     await expect(
-      hostPage.getByRole('radio', { name: '24h Free Cancellation' })
+      hostPage.getByRole('radio', { name: '24h Free Cancellation' }),
     ).toHaveAttribute('aria-checked', 'true');
 
     // Upload real generated Static PromptPay QR PNG to Supabase Storage
@@ -638,20 +668,18 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
 
     // Wait for uploaded QR preview img backed by Supabase Storage
     const uploadedQrPreview = hostPage.locator(
-      'img[alt="Uploaded PromptPay QR preview"]'
+      'img[alt="Uploaded PromptPay QR preview"]',
     );
     await expect(uploadedQrPreview).toBeVisible();
     await expect(uploadedQrPreview).toHaveAttribute(
       'src',
-      /supabase\.co\/storage\/v1\/object\/public\/promptpay-qrs\//
+      /supabase\.co\/storage\/v1\/object\/public\/promptpay-qrs\//,
     );
 
     await hostPage
       .locator('#workshop-promptpay-qr-account-name')
       .fill(studioName);
-    await hostPage
-      .locator('#workshop-promptpay-qr-id')
-      .fill('081-234-5678');
+    await hostPage.locator('#workshop-promptpay-qr-id').fill('081-234-5678');
 
     // Publish Listing (default SessionBuilder already creates 2 future Sessions)
     await hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }).click();
@@ -687,19 +715,19 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     // -------------------------------------------------------------------------
     await guestPage.goto(`/listings/${createdListingSlug}`);
     await expect(
-      guestPage.getByRole('heading', { name: listingTitle })
+      guestPage.getByRole('heading', { name: listingTitle }),
     ).toBeVisible();
     await expect(guestPage.getByText('฿950').first()).toBeVisible();
     await assertNoBrokenImages(guestPage, 'Listing Detail');
 
     await guestPage.getByRole('link', { name: 'BOOK NOW' }).click();
     await expect(guestPage).toHaveURL(
-      new RegExp(`/listings/${createdListingSlug}/book`)
+      new RegExp(`/listings/${createdListingSlug}/book`),
     );
     await guestPage.getByRole('button', { name: 'CONTINUE' }).click();
 
     await expect(guestPage).toHaveURL(
-      new RegExp(`/listings/${createdListingSlug}/review`)
+      new RegExp(`/listings/${createdListingSlug}/review`),
     );
     await guestPage.locator('#booking-guest-contact').fill('089-555-0199');
     await guestPage
@@ -708,17 +736,20 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await guestPage.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
 
     await expect(guestPage).toHaveURL(
-      new RegExp(`/listings/${createdListingSlug}/pay`)
+      new RegExp(`/listings/${createdListingSlug}/pay`),
     );
     const checkoutQrImg = guestPage.locator('img[alt^="Static PromptPay QR"]');
     await expect(checkoutQrImg).toBeVisible();
-    await assertNoBrokenImages(guestPage, 'Paid PromptPay Checkout (before slip)');
+    await assertNoBrokenImages(
+      guestPage,
+      'Paid PromptPay Checkout (before slip)',
+    );
 
     // Upload crisp real PNG Transfer Slip
     const slipPngBuffer = await generateTransferSlipPng(
       guestPage,
       studioName,
-      '฿950.00'
+      '฿950.00',
     );
     await guestPage
       .locator('input[aria-label="Choose Transfer Slip image"]')
@@ -729,9 +760,12 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       });
 
     await expect(
-      guestPage.locator('img[alt="Uploaded Transfer Slip preview"]')
+      guestPage.locator('img[alt="Uploaded Transfer Slip preview"]'),
     ).toBeVisible();
-    await assertNoBrokenImages(guestPage, 'Paid PromptPay Checkout (with slip)');
+    await assertNoBrokenImages(
+      guestPage,
+      'Paid PromptPay Checkout (with slip)',
+    );
 
     // Scroll to show the Transfer Slip preview + Submit CTA clearly in the screenshot
     await guestPage
@@ -746,11 +780,11 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await expect(guestPage).toHaveURL(/\/booking\/[^/]+\/ticket$/);
     const firstBookingUrl = guestPage.url();
     await expect(
-      guestPage.getByRole('heading', { name: 'Pending Host Verification' })
+      guestPage.getByRole('heading', { name: 'Pending Host Verification' }),
     ).toBeVisible();
     // Active check-in QR SVG MUST remain hidden while pending host verification
     await expect(
-      guestPage.locator('svg[aria-label^="QR code for ticket"]')
+      guestPage.locator('svg[aria-label^="QR code for ticket"]'),
     ).toHaveCount(0);
     await assertNoBrokenImages(guestPage, 'Pending Host Verification screen');
 
@@ -784,18 +818,18 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
         .locator('article')
         .filter({ hasText: 'Somchai Guest' })
         .first()
-        .getByText('Confirmed')
+        .getByText('Confirmed'),
     ).toBeVisible();
 
     // Guest reloads Ticket page and verifies unlocked notched Ticket + GS-XXXXX + QR SVG
     await guestPage.goto(firstBookingUrl);
     await expect(
-      guestPage.getByRole('heading', { name: "You're going!" })
+      guestPage.getByRole('heading', { name: "You're going!" }),
     ).toBeVisible();
     await expect(guestPage.locator('.gs-ticket')).toBeVisible();
     await expect(guestPage.getByText(/GS-[A-Z0-9]{5}/)).toBeVisible();
     await expect(
-      guestPage.locator('svg[aria-label^="QR code for ticket"]')
+      guestPage.locator('svg[aria-label^="QR code for ticket"]'),
     ).toBeVisible();
     await assertNoBrokenImages(guestPage, 'Guest Unlocked Ticket');
 
@@ -814,13 +848,13 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
         .filter({ hasText: 'Somchai Guest' })
         .first()
         .getByText('Checked In')
-        .first()
+        .first(),
     ).toBeVisible();
 
     // Guest visits Listing Review tab and submits verified 5-star review
     await guestPage.goto(`/listings/${createdListingSlug}?tab=review`);
     await expect(
-      guestPage.getByRole('heading', { name: 'Write a Review' })
+      guestPage.getByRole('heading', { name: 'Write a Review' }),
     ).toBeVisible();
     await guestPage
       .getByRole('button', { name: 'Rate 5 out of 5 stars' })
@@ -830,7 +864,9 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
 
     await expect(guestPage.getByText('5.0 · 1 review')).toBeVisible();
     await expect(guestPage.getByText(reviewComment)).toBeVisible();
-    await expect(guestPage.getByText('You reviewed this listing')).toBeVisible();
+    await expect(
+      guestPage.getByText('You reviewed this listing'),
+    ).toBeVisible();
     await assertNoBrokenImages(guestPage, 'Verified Review Live');
     await saveScreenshotIfEnabled(guestPage, '04-verified-review.png');
 
@@ -849,22 +885,22 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     const cancelEligibleSessionId = futureSessions![0].id as string;
 
     await guestPage.goto(
-      `/listings/${createdListingSlug}/book?sessionId=${cancelEligibleSessionId}`
+      `/listings/${createdListingSlug}/book?sessionId=${cancelEligibleSessionId}`,
     );
     await guestPage.getByRole('button', { name: 'CONTINUE' }).click();
     await expect(guestPage).toHaveURL(
-      new RegExp(`/listings/${createdListingSlug}/review`)
+      new RegExp(`/listings/${createdListingSlug}/review`),
     );
     await guestPage.locator('#booking-guest-contact').fill('089-555-0199');
     await guestPage.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
 
     await expect(guestPage).toHaveURL(
-      new RegExp(`/listings/${createdListingSlug}/pay`)
+      new RegExp(`/listings/${createdListingSlug}/pay`),
     );
     const secondSlipBuffer = await generateTransferSlipPng(
       guestPage,
       studioName,
-      '฿950.00'
+      '฿950.00',
     );
     await guestPage
       .locator('input[aria-label="Choose Transfer Slip image"]')
@@ -874,7 +910,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
         buffer: secondSlipBuffer,
       });
     await expect(
-      guestPage.locator('img[alt="Uploaded Transfer Slip preview"]')
+      guestPage.locator('img[alt="Uploaded Transfer Slip preview"]'),
     ).toBeVisible();
     await guestPage
       .getByRole('button', { name: /SUBMIT TRANSFER SLIP · ฿950/i })
@@ -883,7 +919,10 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await expect(guestPage).toHaveURL(/\/booking\/[^/]+\/ticket$/);
     const secondBookingUrl = guestPage.url();
     const secondTicketCode = (
-      await guestPage.getByText(/GS-[A-Z0-9]{5}/).first().textContent()
+      await guestPage
+        .getByText(/GS-[A-Z0-9]{5}/)
+        .first()
+        .textContent()
     )?.trim();
     expect(secondTicketCode).toMatch(/^GS-[A-Z0-9]{5}$/);
 
@@ -899,7 +938,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
 
     await expect(cancelDialog).toHaveCount(0);
     await expect(
-      guestPage.getByText('Cancelled — Refund Pending').first()
+      guestPage.getByText('Cancelled — Refund Pending').first(),
     ).toBeVisible();
     await assertNoBrokenImages(guestPage, 'Guest Refund Pending');
 
@@ -920,20 +959,24 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       .filter({ hasText: secondTicketCode! })
       .first();
     await expect(refundedCard).toBeVisible();
-    await expect(refundedCard.getByText('Refunded · Guest Notified')).toBeVisible();
+    await expect(
+      refundedCard.getByText('Refunded · Guest Notified'),
+    ).toBeVisible();
 
     // Guest reloads 2nd booking page -> sees Refunded status
     await guestPage.goto(secondBookingUrl);
     await expect(
-      guestPage.getByRole('heading', { name: 'Refunded Booking' })
+      guestPage.getByRole('heading', { name: 'Refunded Booking' }),
     ).toBeVisible();
     await expect(
-      guestPage.getByText('The Host confirmed your PromptPay refund transfer.')
+      guestPage.getByText('The Host confirmed your PromptPay refund transfer.'),
     ).toBeVisible();
     await assertNoBrokenImages(guestPage, 'Guest Refunded Booking');
 
     // Final strict assertions: zero console errors & zero uncaught page errors across ALL roles
-    expect(consoleErrors, 'Expected 0 browser console.error messages').toEqual([]);
+    expect(consoleErrors, 'Expected 0 browser console.error messages').toEqual(
+      [],
+    );
     expect(pageErrors, 'Expected 0 uncaught pageerror exceptions').toEqual([]);
   });
 });

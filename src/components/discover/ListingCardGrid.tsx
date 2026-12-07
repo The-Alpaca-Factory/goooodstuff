@@ -16,7 +16,7 @@ interface ListingCardGridProps {
 
 function getSessionLabelForDate(
   listing: Listing,
-  selectedDate: string | null
+  selectedDate: string | null,
 ): string {
   if (!selectedDate) return listing.nextSlotLabel;
   const times = listing.slots[selectedDate];
@@ -26,15 +26,16 @@ function getSessionLabelForDate(
 
 function getRemainingSeatsLabel(
   listing: Listing,
-  selectedDate: string | null
+  selectedDate: string | null,
 ): string | null {
   if (listing.sessions && listing.sessions.length > 0) {
     const matchingSessions = selectedDate
       ? listing.sessions.filter((s) => s.dateIso === selectedDate)
       : listing.sessions;
     const target =
-      matchingSessions.find((s) => s.status === 'open' && s.remainingSeats > 0) ??
-      matchingSessions[0];
+      matchingSessions.find(
+        (s) => s.status === 'open' && s.remainingSeats > 0,
+      ) ?? matchingSessions[0];
     if (!target) return null;
     if (target.status === 'full' || target.remainingSeats <= 0) {
       return 'Sold out';

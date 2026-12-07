@@ -1,7 +1,7 @@
 ---
 name: Feature
 about: Propose a new feature or a change to how the app works.
-title: "feat: "
+title: 'feat: '
 labels: needs-triage
 ---
 
@@ -17,7 +17,7 @@ labels: needs-triage
 
 <!-- Each item must be something a reviewer can check. -->
 
-- [ ] 
+- [ ]
 - [ ] The quality gate passes.
 
 ## Out of scope

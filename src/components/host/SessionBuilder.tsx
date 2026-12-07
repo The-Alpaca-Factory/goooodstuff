@@ -94,7 +94,7 @@ export function SessionBuilder({
 
   const discoverIsoSet = useMemo(
     () => new Set(DISCOVER_DATES.map((d) => d.iso)),
-    []
+    [],
   );
 
   const activeDateEntries = useMemo(() => {
@@ -105,7 +105,7 @@ export function SessionBuilder({
 
   const totalSessions = useMemo(
     () => activeDateEntries.reduce((sum, [, times]) => sum + times.length, 0),
-    [activeDateEntries]
+    [activeDateEntries],
   );
 
   const selectedDateTimes = sessionTimes[selectedDate] ?? [];
@@ -124,7 +124,7 @@ export function SessionBuilder({
         setTimeError(
           `Cannot remove ${time} on ${formatDateShort(dateIso)} — ${bookedCount} ${
             bookedCount === 1 ? 'seat is' : 'seats are'
-          } already booked.`
+          } already booked.`,
         );
         return;
       }
@@ -158,7 +158,9 @@ export function SessionBuilder({
 
     const existing = sessionTimes[selectedDate] ?? [];
     if (existing.includes(trimmed)) {
-      setTimeError(`${trimmed} is already added for ${formatDateShort(selectedDate)}`);
+      setTimeError(
+        `${trimmed} is already added for ${formatDateShort(selectedDate)}`,
+      );
       return;
     }
 
@@ -174,7 +176,7 @@ export function SessionBuilder({
     const bookedTimes = times.filter((t) => getBookedCount(dateIso, t) > 0);
     if (bookedTimes.length > 0) {
       setTimeError(
-        `Cannot clear ${formatDateShort(dateIso)} — ${bookedTimes.join(', ')} already has booked guests.`
+        `Cannot clear ${formatDateShort(dateIso)} — ${bookedTimes.join(', ')} already has booked guests.`,
       );
       return;
     }
@@ -218,7 +220,11 @@ export function SessionBuilder({
           >
             <Calendar size={12} />
             <span>{showFullCalendar ? 'Hide calendar' : 'Full calendar'}</span>
-            {showFullCalendar ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            {showFullCalendar ? (
+              <ChevronUp size={12} />
+            ) : (
+              <ChevronDown size={12} />
+            )}
           </button>
         </div>
 
@@ -376,7 +382,11 @@ export function SessionBuilder({
               >
                 <span>{time}</span>
                 {bookedCount > 0 && (
-                  <Lock size={11} className="text-[var(--brand)]" aria-label="Has booked guests" />
+                  <Lock
+                    size={11}
+                    className="text-[var(--brand)]"
+                    aria-label="Has booked guests"
+                  />
                 )}
               </button>
             );
@@ -405,7 +415,10 @@ export function SessionBuilder({
         </div>
 
         {timeError && (
-          <p role="alert" className="mt-1.5 text-[11px] font-semibold text-destructive">
+          <p
+            role="alert"
+            className="mt-1.5 text-[11px] font-semibold text-destructive"
+          >
             {timeError}
           </p>
         )}
@@ -417,8 +430,8 @@ export function SessionBuilder({
             Scheduled sessions
           </span>
           <span className="text-[12px] font-bold text-foreground">
-            {totalSessions} {totalSessions === 1 ? 'session' : 'sessions'} across{' '}
-            {activeDateEntries.length}{' '}
+            {totalSessions} {totalSessions === 1 ? 'session' : 'sessions'}{' '}
+            across {activeDateEntries.length}{' '}
             {activeDateEntries.length === 1 ? 'day' : 'days'}
           </span>
         </div>
@@ -431,7 +444,7 @@ export function SessionBuilder({
           <div className="space-y-2">
             {activeDateEntries.map(([dateIso, times]) => {
               const hasAnyBooked = times.some(
-                (t) => getBookedCount(dateIso, t) > 0
+                (t) => getBookedCount(dateIso, t) > 0,
               );
               return (
                 <div

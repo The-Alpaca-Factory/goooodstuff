@@ -85,7 +85,7 @@ export default function BookingsPage() {
 
   const filteredBookings = useMemo(
     () => filterBookingsByTab(bookings, activeTab),
-    [bookings, activeTab]
+    [bookings, activeTab],
   );
 
   const handleCheckIn = (booking: Booking) => {
@@ -115,7 +115,7 @@ export default function BookingsPage() {
       showToast(
         res.booking.status === 'cancelled_refund_pending'
           ? 'Booking cancelled · Host notified to transfer your PromptPay refund'
-          : 'Booking cancelled · Seats released'
+          : 'Booking cancelled · Seats released',
       );
       setActiveTab('cancelled');
       await loadBookings();

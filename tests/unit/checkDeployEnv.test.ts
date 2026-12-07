@@ -5,7 +5,9 @@ const DEV = 'xjeajscouihnnsoytfkd';
 const PROD = 'abcdefghijklmnopqrst';
 
 function anonKey(ref: string) {
-  const payload = Buffer.from(JSON.stringify({ ref, role: 'anon' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ ref, role: 'anon' })).toString(
+    'base64url',
+  );
   return `eyJhbGciOiJIUzI1NiJ9.${payload}.signature`;
 }
 
@@ -32,7 +34,10 @@ describe('checkDeployEnv', () => {
 
   it('accepts a publishable key that carries no project ref', () => {
     expect(
-      checkDeployEnv({ ...devEnv, VITE_SUPABASE_ANON_KEY: 'sb_publishable_abc123' }),
+      checkDeployEnv({
+        ...devEnv,
+        VITE_SUPABASE_ANON_KEY: 'sb_publishable_abc123',
+      }),
     ).toEqual([]);
   });
 
@@ -42,14 +47,17 @@ describe('checkDeployEnv', () => {
 
   it('fails when the frontend URL points at another project', () => {
     expect(
-      checkDeployEnv({ ...devEnv, VITE_SUPABASE_URL: `https://${PROD}.supabase.co` }),
+      checkDeployEnv({
+        ...devEnv,
+        VITE_SUPABASE_URL: `https://${PROD}.supabase.co`,
+      }),
     ).toEqual(['VITE_SUPABASE_URL does not point at SUPABASE_PROJECT_REF.']);
   });
 
   it('fails when the anon key belongs to another project', () => {
-    expect(checkDeployEnv({ ...devEnv, VITE_SUPABASE_ANON_KEY: anonKey(PROD) })).toEqual([
-      'VITE_SUPABASE_ANON_KEY belongs to a different project.',
-    ]);
+    expect(
+      checkDeployEnv({ ...devEnv, VITE_SUPABASE_ANON_KEY: anonKey(PROD) }),
+    ).toEqual(['VITE_SUPABASE_ANON_KEY belongs to a different project.']);
   });
 
   it('fails when the database URL points at another project', () => {
@@ -62,7 +70,10 @@ describe('checkDeployEnv', () => {
   });
 
   it('never echoes a secret value in its errors', () => {
-    const errors = checkDeployEnv({ ...devEnv, SUPABASE_DB_URL: 'postgresql://user:hunter2@example.com/db' });
+    const errors = checkDeployEnv({
+      ...devEnv,
+      SUPABASE_DB_URL: 'postgresql://user:hunter2@example.com/db',
+    });
     expect(errors.join(' ')).not.toContain('hunter2');
   });
 });

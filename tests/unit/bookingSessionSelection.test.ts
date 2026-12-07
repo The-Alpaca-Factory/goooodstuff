@@ -50,10 +50,10 @@ describe('pickCheckoutSession', () => {
 
   it('prefers the session id, then date and time', () => {
     expect(pickCheckoutSession([full, open], params('sessionId=full'))).toBe(
-      full
+      full,
     );
     expect(
-      pickCheckoutSession([full, open], params('date=2026-08-21&time=10:00'))
+      pickCheckoutSession([full, open], params('date=2026-08-21&time=10:00')),
     ).toBe(open);
   });
 
@@ -83,16 +83,16 @@ describe('pickInitialSession', () => {
 
   it('prefers an open session on the requested date', () => {
     expect(
-      pickInitialSession([sold, open22, open20], params('date=2026-08-22'))
+      pickInitialSession([sold, open22, open20], params('date=2026-08-22')),
     ).toBe(open22);
   });
 
   it('falls back to any session on the date, then the first open session', () => {
     expect(pickInitialSession([sold, open20], params('date=2026-08-22'))).toBe(
-      sold
+      sold,
     );
     expect(pickInitialSession([sold, open20], params('date=2030-01-01'))).toBe(
-      open20
+      open20,
     );
   });
 });
@@ -108,28 +108,28 @@ describe('pickCheckoutDate and pickCheckoutTime', () => {
     const s = makeSession({ dateIso: '2026-09-01', startTime: '07:00' });
     expect(pickCheckoutDate(listing, s, params(''))).toBe('2026-09-01');
     expect(pickCheckoutTime(listing, s, '2026-09-01', params(''))).toBe(
-      '07:00'
+      '07:00',
     );
   });
 
   it('accepts a date with slots and ignores one without', () => {
     expect(pickCheckoutDate(listing, null, params('date=2026-08-20'))).toBe(
-      '2026-08-20'
+      '2026-08-20',
     );
     expect(pickCheckoutDate(listing, null, params('date=2026-08-21'))).toBe(
-      '2026-08-20'
+      '2026-08-20',
     );
   });
 
   it('accepts a listed time and falls back to the first slot or default', () => {
     expect(
-      pickCheckoutTime(listing, null, '2026-08-20', params('time=19:30'))
+      pickCheckoutTime(listing, null, '2026-08-20', params('time=19:30')),
     ).toBe('19:30');
     expect(
-      pickCheckoutTime(listing, null, '2026-08-20', params('time=23:00'))
+      pickCheckoutTime(listing, null, '2026-08-20', params('time=23:00')),
     ).toBe('18:00');
     expect(pickCheckoutTime(listing, null, '2030-01-01', params(''))).toBe(
-      '18:00'
+      '18:00',
     );
   });
 });

@@ -29,9 +29,19 @@ export function ProfileHero({
       </h2>
       <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-[11.5px] font-bold text-foreground">
         {isHost ? (
-          <Store size={12} strokeWidth={2.2} className="text-positive" aria-hidden="true" />
+          <Store
+            size={12}
+            strokeWidth={2.2}
+            className="text-positive"
+            aria-hidden="true"
+          />
         ) : (
-          <Compass size={12} strokeWidth={2.2} className="text-positive" aria-hidden="true" />
+          <Compass
+            size={12}
+            strokeWidth={2.2}
+            className="text-positive"
+            aria-hidden="true"
+          />
         )}
         <span>{roleLabel}</span>
       </div>

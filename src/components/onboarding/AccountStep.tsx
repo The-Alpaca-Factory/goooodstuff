@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Mail, MessageCircle, Phone, ShieldCheck, User } from 'lucide-react';
+import {
+  ArrowRight,
+  Mail,
+  MessageCircle,
+  Phone,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 import { useAuth } from '../../store/auth';
 
 export interface AccountStepProps {
@@ -121,7 +128,9 @@ export function AccountStep({
                 autoComplete="name"
                 autoFocus
                 aria-invalid={Boolean(nameError)}
-                aria-describedby={nameError ? 'onboarding-name-error' : undefined}
+                aria-describedby={
+                  nameError ? 'onboarding-name-error' : undefined
+                }
                 className={`h-13.5 w-full rounded-2xl border bg-white pl-11 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                   nameError
                     ? 'border-destructive focus:border-destructive focus:ring-destructive/15'

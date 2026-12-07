@@ -63,7 +63,7 @@ describe('buildGuestListCsv', () => {
   it('builds one row per booking with CRLF line endings', () => {
     const csv = buildGuestListCsv([makeBooking()]);
     expect(csv).toBe(
-      `${HEADER}\r\nGS-1234,Somchai,081 234 5678,2026-12-10,10:00,2,1,2000,Confirmed,Online,`
+      `${HEADER}\r\nGS-1234,Somchai,081 234 5678,2026-12-10,10:00,2,1,2000,Confirmed,Online,`,
     );
   });
 
@@ -90,7 +90,7 @@ describe('buildGuestListCsv', () => {
     ]);
     const rows = csv.split('\r\n');
     expect(rows[1]).toBe(
-      'GS-1234,Guest,081 234 5678,2026-12-10,10:00,2,1,2000,Checked In,Walk-in Guest,"Vegan, no nuts"'
+      'GS-1234,Guest,081 234 5678,2026-12-10,10:00,2,1,2000,Checked In,Walk-in Guest,"Vegan, no nuts"',
     );
     expect(rows[2].endsWith(',Cancelled,Online,Old note')).toBe(true);
   });

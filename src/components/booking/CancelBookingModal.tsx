@@ -119,7 +119,11 @@ export function CancelBookingModal({
               className="gs-btn w-full gap-2 bg-destructive text-white hover:brightness-95 disabled:opacity-60"
             >
               {isSubmitting && (
-                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                <Loader2
+                  size={15}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
               )}
               {isSubmitting ? 'CANCELLING…' : 'YES, CANCEL BOOKING'}
             </button>

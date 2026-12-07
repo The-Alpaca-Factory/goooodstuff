@@ -5,11 +5,11 @@ import type { Listing } from '../../types';
 export function useLiveListing(
   slug: string | undefined,
   storeListing: Listing | undefined,
-  isSupabaseConfigured: boolean
+  isSupabaseConfigured: boolean,
 ) {
   const [liveListing, setLiveListing] = useState<Listing | null>(null);
   const [fetchingListing, setFetchingListing] = useState<boolean>(
-    isSupabaseConfigured && !storeListing
+    isSupabaseConfigured && !storeListing,
   );
 
   useEffect(() => {

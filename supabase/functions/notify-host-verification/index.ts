@@ -43,12 +43,14 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
-function buildEmail(payload: NotifyHostVerificationPayload): {
-  to: string;
-  subject: string;
-  html: string;
-  text: string;
-} | { error: string } {
+function buildEmail(payload: NotifyHostVerificationPayload):
+  | {
+      to: string;
+      subject: string;
+      html: string;
+      text: string;
+    }
+  | { error: string } {
   const studioName = payload.studioName.trim();
   const ownerName = payload.ownerName?.trim() || 'Host';
   const safeStudio = escapeHtml(studioName);
@@ -176,7 +178,7 @@ Deno.serve(async (req: Request) => {
         error:
           'Invalid event. Expected one of: host_applied, host_approved, host_rejected.',
       },
-      400
+      400,
     );
   }
 
@@ -240,7 +242,7 @@ Deno.serve(async (req: Request) => {
         mode: 'resend',
         error: `Resend API error (${resendResponse.status})`,
       },
-      502
+      502,
     );
   }
 

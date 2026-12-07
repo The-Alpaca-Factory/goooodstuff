@@ -64,17 +64,25 @@ describe('validateListingForm', () => {
         priceStr: '',
         sessionTimes: { '2026-12-08': [] },
       },
-      'paused'
+      'paused',
     );
     expect(Object.keys(errors).sort()).toEqual(
-      ['customCategory', 'images', 'meetingPoint', 'neighborhood', 'price', 'slots', 'title'].sort()
+      [
+        'customCategory',
+        'images',
+        'meetingPoint',
+        'neighborhood',
+        'price',
+        'slots',
+        'title',
+      ].sort(),
     );
   });
 
   it('uses the custom neighborhood when Other is selected', () => {
     const errors = validateListingForm(
       { ...validValues, isOtherNeighborhood: true, customNeighborhood: ' ' },
-      'paused'
+      'paused',
     );
     expect(errors.neighborhood).toBeDefined();
   });
@@ -84,7 +92,7 @@ describe('validateListingForm', () => {
     expect(validateListingForm(noQr, 'published').promptPayQr).toBeDefined();
     expect(validateListingForm(noQr, 'paused').promptPayQr).toBeUndefined();
     expect(
-      validateListingForm({ ...noQr, priceStr: '0' }, 'published').promptPayQr
+      validateListingForm({ ...noQr, priceStr: '0' }, 'published').promptPayQr,
     ).toBeUndefined();
   });
 });
@@ -92,10 +100,18 @@ describe('validateListingForm', () => {
 describe('getFirstErrorSection', () => {
   it('follows the page order', () => {
     expect(getFirstErrorSection({})).toBeNull();
-    expect(getFirstErrorSection({ promptPayQr: 'x', slots: 'x' })).toBe('schedule');
-    expect(getFirstErrorSection({ customCategory: 'x', price: 'x' })).toBe('basics');
-    expect(getFirstErrorSection({ meetingPoint: 'x', images: 'x' })).toBe('photos');
-    expect(getFirstErrorSection({ meetingPoint: 'x', price: 'x' })).toBe('location');
+    expect(getFirstErrorSection({ promptPayQr: 'x', slots: 'x' })).toBe(
+      'schedule',
+    );
+    expect(getFirstErrorSection({ customCategory: 'x', price: 'x' })).toBe(
+      'basics',
+    );
+    expect(getFirstErrorSection({ meetingPoint: 'x', images: 'x' })).toBe(
+      'photos',
+    );
+    expect(getFirstErrorSection({ meetingPoint: 'x', price: 'x' })).toBe(
+      'location',
+    );
     expect(getFirstErrorSection({ price: 'x' })).toBe('pricing');
     expect(getFirstErrorSection({ promptPayQr: 'x' })).toBe('promptPay');
   });
@@ -112,19 +128,39 @@ describe('session time helpers', () => {
       listing({
         slots: {},
         sessions: [
-          { dateIso: '2026-12-08', startTime: '14:00', status: 'open', bookedSeats: 0 },
-          { dateIso: '2026-12-08', startTime: '10:00', status: 'open', bookedSeats: 0 },
-          { dateIso: '2026-12-08', startTime: '10:00', status: 'open', bookedSeats: 0 },
-          { dateIso: '2026-12-09', startTime: '09:00', status: 'cancelled', bookedSeats: 0 },
+          {
+            dateIso: '2026-12-08',
+            startTime: '14:00',
+            status: 'open',
+            bookedSeats: 0,
+          },
+          {
+            dateIso: '2026-12-08',
+            startTime: '10:00',
+            status: 'open',
+            bookedSeats: 0,
+          },
+          {
+            dateIso: '2026-12-08',
+            startTime: '10:00',
+            status: 'open',
+            bookedSeats: 0,
+          },
+          {
+            dateIso: '2026-12-09',
+            startTime: '09:00',
+            status: 'cancelled',
+            bookedSeats: 0,
+          },
         ],
-      })
+      }),
     );
     expect(result).toEqual({ '2026-12-08': ['10:00', '14:00'] });
   });
 
   it('falls back to slots when there are no sessions', () => {
     const result = extractEditableSessionTimes(
-      listing({ slots: { '2026-12-10': ['11:00'] }, sessions: [] })
+      listing({ slots: { '2026-12-10': ['11:00'] }, sessions: [] }),
     );
     expect(result).toEqual({ '2026-12-10': ['11:00'] });
   });
@@ -132,10 +168,30 @@ describe('session time helpers', () => {
   it('counts booked seats per session and the maximum', () => {
     const sessions = listing({
       sessions: [
-        { dateIso: '2026-12-08', startTime: '10:00', status: 'open', bookedSeats: 3 },
-        { dateIso: '2026-12-08', startTime: '14:00', status: 'open', bookedSeats: 0 },
-        { dateIso: '2026-12-09', startTime: '10:00', status: 'cancelled', bookedSeats: 9 },
-        { dateIso: '2026-12-10', startTime: '10:00', status: 'open', bookedSeats: 5 },
+        {
+          dateIso: '2026-12-08',
+          startTime: '10:00',
+          status: 'open',
+          bookedSeats: 3,
+        },
+        {
+          dateIso: '2026-12-08',
+          startTime: '14:00',
+          status: 'open',
+          bookedSeats: 0,
+        },
+        {
+          dateIso: '2026-12-09',
+          startTime: '10:00',
+          status: 'cancelled',
+          bookedSeats: 9,
+        },
+        {
+          dateIso: '2026-12-10',
+          startTime: '10:00',
+          status: 'open',
+          bookedSeats: 5,
+        },
       ],
     }).sessions;
     expect(getBookedCountsBySessionTime(sessions)).toEqual({
@@ -155,14 +211,21 @@ describe('resolveInitialCancellationPolicy', () => {
   it('reads the policy code or the label text', () => {
     expect(
       resolveInitialCancellationPolicy(
-        listing({ cancellationPolicyCode: 'non_refundable', cancellationPolicy: '' })
-      )
+        listing({
+          cancellationPolicyCode: 'non_refundable',
+          cancellationPolicy: '',
+        }),
+      ),
     ).toBe('non_refundable');
     expect(
-      resolveInitialCancellationPolicy(listing({ cancellationPolicy: 'Non-refundable' }))
+      resolveInitialCancellationPolicy(
+        listing({ cancellationPolicy: 'Non-refundable' }),
+      ),
     ).toBe('non_refundable');
     expect(
-      resolveInitialCancellationPolicy(listing({ cancellationPolicy: '24h free' }))
+      resolveInitialCancellationPolicy(
+        listing({ cancellationPolicy: '24h free' }),
+      ),
     ).toBe('free_24h');
   });
 });
@@ -216,7 +279,8 @@ describe('buildListingSubmissionFields', () => {
     expect(r.resolvedTagline).toBe('Nice');
     expect(r.resolvedYouthNote).toBe('Free for ages 8–17');
     expect(
-      buildListingSubmissionFields({ ...base, youthAllowed: false }).resolvedYouthNote
+      buildListingSubmissionFields({ ...base, youthAllowed: false })
+        .resolvedYouthNote,
     ).toBe('Adults only (18+)');
   });
 });

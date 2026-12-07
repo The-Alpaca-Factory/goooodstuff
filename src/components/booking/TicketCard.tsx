@@ -11,10 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Booking } from '../../types';
-import {
-  formatDateShort,
-  formatPrice,
-} from '../../data/listings';
+import { formatDateShort, formatPrice } from '../../data/listings';
 import { getListingCategoryLabel } from '../../utils/category';
 import {
   formatBookingPaymentLabel,
@@ -31,10 +28,10 @@ interface TicketCardProps {
 function buildQrMatrix(seedStr: string): boolean[][] {
   const size = 21;
   const grid: boolean[][] = Array.from({ length: size }, () =>
-    Array.from({ length: size }, () => false)
+    Array.from({ length: size }, () => false),
   );
   const reserved: boolean[][] = Array.from({ length: size }, () =>
-    Array.from({ length: size }, () => false)
+    Array.from({ length: size }, () => false),
   );
 
   const drawFinder = (startR: number, startC: number) => {
@@ -83,7 +80,7 @@ function buildQrMatrix(seedStr: string): boolean[][] {
     hash ^= hash << 13;
     hash ^= hash >>> 17;
     hash ^= hash << 5;
-    return ((hash >>> 0) % 100) < 48;
+    return (hash >>> 0) % 100 < 48;
   };
 
   for (let r = 0; r < size; r++) {
@@ -100,7 +97,7 @@ function buildQrMatrix(seedStr: string): boolean[][] {
 export function TicketCard({ booking }: TicketCardProps) {
   const qrMatrix = useMemo(
     () => buildQrMatrix(`${booking.ticketCode}:${booking.id}`),
-    [booking.ticketCode, booking.id]
+    [booking.ticketCode, booking.id],
   );
 
   const statusDisplay = getBookingStatusDisplay(booking);
@@ -252,7 +249,11 @@ export function TicketCard({ booking }: TicketCardProps) {
 
           {live?.dbStatus === 'rejected' && live.rejectionReason && (
             <div className="mt-3 flex items-start gap-2 rounded-2xl bg-destructive/12 px-3.5 py-2.5 text-[12px] font-medium text-destructive">
-              <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <AlertCircle
+                size={15}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
               <span>Host note: {live.rejectionReason}</span>
             </div>
           )}
@@ -287,8 +288,8 @@ export function TicketCard({ booking }: TicketCardProps) {
                         // QR modules keep the hex: --ink renders a few levels lighter
                         fill="#121318"
                       />
-                    ) : null
-                  )
+                    ) : null,
+                  ),
                 )}
               </svg>
             </div>

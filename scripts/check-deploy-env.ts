@@ -14,7 +14,9 @@ function jwtRef(token: string): string | undefined {
   const payload = token.split('.')[1];
   if (!payload) return undefined;
   try {
-    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const claims = JSON.parse(
+      Buffer.from(payload, 'base64url').toString('utf8'),
+    );
     return typeof claims.ref === 'string' ? claims.ref : undefined;
   } catch {
     return undefined;
@@ -26,7 +28,9 @@ function dbUrlRef(dbUrl: string): string | undefined {
     const url = new URL(dbUrl);
     const direct = /^db\.([a-z0-9]+)\.supabase\.co$/.exec(url.hostname);
     if (direct) return direct[1];
-    const pooler = /^postgres\.([a-z0-9]+)$/.exec(decodeURIComponent(url.username));
+    const pooler = /^postgres\.([a-z0-9]+)$/.exec(
+      decodeURIComponent(url.username),
+    );
     return pooler?.[1];
   } catch {
     return undefined;
@@ -36,7 +40,12 @@ function dbUrlRef(dbUrl: string): string | undefined {
 // Errors never include values: they end up in public CI logs.
 export function checkDeployEnv(env: DeployEnv): string[] {
   const missing = (
-    ['SUPABASE_PROJECT_REF', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_DB_URL'] as const
+    [
+      'SUPABASE_PROJECT_REF',
+      'VITE_SUPABASE_URL',
+      'VITE_SUPABASE_ANON_KEY',
+      'SUPABASE_DB_URL',
+    ] as const
   ).filter((key) => !env[key]?.trim());
   if (missing.length > 0) return missing.map((key) => `${key} is not set.`);
 

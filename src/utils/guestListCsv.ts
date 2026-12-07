@@ -3,7 +3,7 @@ import type { HostGuestBooking } from '../services/hostGuestsService';
 import type { Booking } from '../types';
 
 export function escapeCsvField(
-  value: string | number | undefined | null
+  value: string | number | undefined | null,
 ): string {
   const str = value === undefined || value === null ? '' : String(value);
   if (/[",\r\n]/.test(str)) {
@@ -12,7 +12,7 @@ export function escapeCsvField(
   return str;
 }
 export function buildGuestListCsv(
-  bookings: Array<Booking | HostGuestBooking>
+  bookings: Array<Booking | HostGuestBooking>,
 ): string {
   const rows = [
     CSV_HEADERS.map(escapeCsvField).join(','),
@@ -58,7 +58,7 @@ export const CSV_HEADERS = [
 ];
 
 export function formatStatusForCsv(
-  booking: Booking | HostGuestBooking
+  booking: Booking | HostGuestBooking,
 ): string {
   if (isLiveBooking(booking)) {
     switch (booking.dbStatus) {

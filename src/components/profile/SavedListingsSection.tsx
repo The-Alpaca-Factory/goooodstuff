@@ -96,10 +96,7 @@ export function SavedListingsSection({
                   }}
                   className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
                 >
-                  <Heart
-                    size={16}
-                    className="fill-brand text-brand"
-                  />
+                  <Heart size={16} className="fill-brand text-brand" />
                 </button>
                 <ChevronRight
                   size={16}

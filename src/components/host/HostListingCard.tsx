@@ -39,15 +39,17 @@ export function HostListingCard({
 }: HostListingCardProps) {
   const isPaused = listing.status === 'paused';
   const isFree = listing.price === 0;
-  const { bookedGuests, checkedInGuests, pendingSlipsCount, overdueSlipsCount } =
-    metrics;
+  const {
+    bookedGuests,
+    checkedInGuests,
+    pendingSlipsCount,
+    overdueSlipsCount,
+  } = metrics;
   const coverUrl = listing.images[0]?.url ?? '';
   const policyChip = getCancellationChipLabel(listing);
 
   return (
-    <article
-      className="rounded-3xl border border-border bg-white p-4 shadow-xs"
-    >
+    <article className="rounded-3xl border border-border bg-white p-4 shadow-xs">
       <div className="flex items-start gap-3.5">
         <div className="relative h-[78px] w-[78px] shrink-0 overflow-hidden rounded-2xl bg-secondary">
           {coverUrl ? (
@@ -60,10 +62,7 @@ export function HostListingCard({
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-              <CategoryIcon
-                category={listing.category}
-                size={22}
-              />
+              <CategoryIcon category={listing.category} size={22} />
             </div>
           )}
         </div>
@@ -71,10 +70,7 @@ export function HostListingCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold text-foreground">
-              <CategoryIcon
-                category={listing.category}
-                size={11}
-              />
+              <CategoryIcon category={listing.category} size={11} />
               {getListingCategoryLabel(listing)}
             </span>
 
@@ -146,8 +142,7 @@ export function HostListingCard({
         <span className="flex items-center gap-1.5 font-semibold text-foreground">
           <Users size={14} className="text-muted-foreground" />
           <span>
-            {bookedGuests}{' '}
-            {bookedGuests === 1 ? 'guest' : 'guests'} booked
+            {bookedGuests} {bookedGuests === 1 ? 'guest' : 'guests'} booked
           </span>
         </span>
         <span className="text-border">·</span>
@@ -155,9 +150,7 @@ export function HostListingCard({
           <CheckCircle2
             size={14}
             className={
-              checkedInGuests > 0
-                ? 'text-positive'
-                : 'text-muted-foreground'
+              checkedInGuests > 0 ? 'text-positive' : 'text-muted-foreground'
             }
           />
           <span>{checkedInGuests} checked in</span>
@@ -189,9 +182,7 @@ export function HostListingCard({
           disabled={isBusy}
           onClick={() => onToggleStatus(listing)}
           aria-label={
-            isPaused
-              ? `Publish ${listing.title}`
-              : `Pause ${listing.title}`
+            isPaused ? `Publish ${listing.title}` : `Pause ${listing.title}`
           }
           className={`inline-flex h-10 items-center justify-center gap-1 rounded-full border px-3 text-[12px] font-bold transition active:scale-95 disabled:opacity-50 ${
             isPaused

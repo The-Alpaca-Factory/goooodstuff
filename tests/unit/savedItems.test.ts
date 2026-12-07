@@ -6,7 +6,7 @@ import {
 } from '../../src/store/savedItems';
 import { makeBooking, makeWorkshop } from './fixtures';
 
-const roundTrip = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
+const roundTrip = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 describe('sanitizeBooking', () => {
   it('keeps a valid booking with no change', () => {
@@ -17,9 +17,13 @@ describe('sanitizeBooking', () => {
   it('drops a booking without a required field', () => {
     expect(sanitizeBooking(null)).toBeUndefined();
     expect(sanitizeBooking('b1')).toBeUndefined();
-    expect(sanitizeBooking({ ...makeBooking(), id: undefined })).toBeUndefined();
+    expect(
+      sanitizeBooking({ ...makeBooking(), id: undefined }),
+    ).toBeUndefined();
     expect(sanitizeBooking(makeBooking({ activitySlug: '' }))).toBeUndefined();
-    expect(sanitizeBooking({ ...makeBooking(), date: 20260820 })).toBeUndefined();
+    expect(
+      sanitizeBooking({ ...makeBooking(), date: 20260820 }),
+    ).toBeUndefined();
     expect(sanitizeBooking(makeBooking({ date: 'tomorrow' }))).toBeUndefined();
     expect(sanitizeBooking({ ...makeBooking(), time: null })).toBeUndefined();
   });
@@ -46,16 +50,20 @@ describe('sanitizeBooking', () => {
 
   it('rewrites a saved PNG activity photo to WebP', () => {
     const booking = sanitizeBooking(
-      makeBooking({ activityImage: '/goooodstuff/images/activities/yoga-1.png' })
+      makeBooking({
+        activityImage: '/goooodstuff/images/activities/yoga-1.png',
+      }),
     );
-    expect(booking?.activityImage).toBe('/goooodstuff/images/activities/yoga-1.webp');
+    expect(booking?.activityImage).toBe(
+      '/goooodstuff/images/activities/yoga-1.webp',
+    );
   });
 
   it('keeps legacy payment methods for their labels', () => {
     for (const method of ['card', 'apple-pay', 'paypal'] as const) {
-      expect(sanitizeBooking(makeBooking({ paymentMethod: method }))?.paymentMethod).toBe(
-        method
-      );
+      expect(
+        sanitizeBooking(makeBooking({ paymentMethod: method }))?.paymentMethod,
+      ).toBe(method);
     }
   });
 });
@@ -70,7 +78,7 @@ describe('sanitizeHostWorkshop', () => {
     const workshop = sanitizeHostWorkshop(
       makeWorkshop({
         images: [{ url: '/images/activities/wine-2.png', alt: 'Wine' }],
-      })
+      }),
     );
     expect(workshop?.images[0].url).toBe('/images/activities/wine-2.webp');
   });
@@ -78,10 +86,12 @@ describe('sanitizeHostWorkshop', () => {
   it('drops a workshop without a slug, title or image', () => {
     expect(sanitizeHostWorkshop(undefined)).toBeUndefined();
     expect(sanitizeHostWorkshop(makeWorkshop({ slug: '' }))).toBeUndefined();
-    expect(sanitizeHostWorkshop({ ...makeWorkshop(), title: 7 })).toBeUndefined();
+    expect(
+      sanitizeHostWorkshop({ ...makeWorkshop(), title: 7 }),
+    ).toBeUndefined();
     expect(sanitizeHostWorkshop(makeWorkshop({ images: [] }))).toBeUndefined();
     expect(
-      sanitizeHostWorkshop({ ...makeWorkshop(), images: [{ alt: 'no url' }] })
+      sanitizeHostWorkshop({ ...makeWorkshop(), images: [{ alt: 'no url' }] }),
     ).toBeUndefined();
   });
 
@@ -131,7 +141,7 @@ describe('loadInitialState with invalid saved items', () => {
       JSON.stringify({
         bookings: [goodBooking, { id: 'b2' }, 'junk'],
         hostWorkshops: [goodWorkshop, { slug: 'broken' }, null],
-      })
+      }),
     );
     const state = loadInitialState();
     expect(roundTrip(state.bookings)).toEqual([goodBooking]);

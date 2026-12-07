@@ -40,7 +40,7 @@ function makeBooking(overrides: Partial<Booking> = {}): Booking {
 
 function makeLive(
   dbStatus: string,
-  overrides: Record<string, unknown> = {}
+  overrides: Record<string, unknown> = {},
 ): HostGuestBooking {
   return {
     ...makeBooking(),
@@ -72,12 +72,12 @@ function makeSession(overrides: Partial<Session> = {}): Session {
 describe('classifyBookingBucket', () => {
   it('maps live database statuses', () => {
     expect(classifyBookingBucket(makeLive('pending_verification'))).toBe(
-      'pending'
+      'pending',
     );
     expect(classifyBookingBucket(makeLive('confirmed'))).toBe('confirmed');
     expect(classifyBookingBucket(makeLive('checked_in'))).toBe('checked_in');
     expect(classifyBookingBucket(makeLive('cancelled_refund_pending'))).toBe(
-      'refund_pending'
+      'refund_pending',
     );
     for (const s of ['rejected', 'refunded', 'cancelled']) {
       expect(classifyBookingBucket(makeLive(s))).toBe('rejected_cancelled');
@@ -86,13 +86,13 @@ describe('classifyBookingBucket', () => {
 
   it('maps local booking statuses', () => {
     expect(classifyBookingBucket(makeBooking({ status: 'completed' }))).toBe(
-      'checked_in'
+      'checked_in',
     );
     expect(classifyBookingBucket(makeBooking({ status: 'cancelled' }))).toBe(
-      'rejected_cancelled'
+      'rejected_cancelled',
     );
     expect(classifyBookingBucket(makeBooking({ status: 'upcoming' }))).toBe(
-      'confirmed'
+      'confirmed',
     );
   });
 });
@@ -102,7 +102,9 @@ describe('isBookingOverdue', () => {
     expect(isBookingOverdue(makeBooking())).toBe(false);
     expect(isBookingOverdue(makeLive('pending_verification'))).toBe(false);
     expect(
-      isBookingOverdue(makeLive('pending_verification', { isOverdueSlip: true }))
+      isBookingOverdue(
+        makeLive('pending_verification', { isOverdueSlip: true }),
+      ),
     ).toBe(true);
   });
 });
@@ -154,7 +156,7 @@ describe('computeGuestSummaryStats', () => {
         makeLive('rejected'),
       ],
       makeListing(),
-      'all'
+      'all',
     );
     expect(stats.bookedSeats).toBe(9);
     expect(stats.revenue).toBe(6000);
@@ -179,13 +181,13 @@ describe('computeGuestSummaryStats', () => {
       ],
     });
     expect(computeGuestSummaryStats([], listing, 'all').capacityForScope).toBe(
-      12
+      12,
     );
     expect(
-      computeGuestSummaryStats([], listing, '2026-12-10').capacityForScope
+      computeGuestSummaryStats([], listing, '2026-12-10').capacityForScope,
     ).toBe(5);
     expect(
-      computeGuestSummaryStats([], listing, '2026-12-20').capacityForScope
+      computeGuestSummaryStats([], listing, '2026-12-20').capacityForScope,
     ).toBe(8);
   });
 });
@@ -235,7 +237,7 @@ describe('countStatusBuckets and filterBookingsByStatus', () => {
   it('filters by bucket and keeps all for the all filter', () => {
     expect(filterBookingsByStatus(bookings, 'all')).toBe(bookings);
     expect(
-      filterBookingsByStatus(bookings, 'pending').map((b) => b.id)
+      filterBookingsByStatus(bookings, 'pending').map((b) => b.id),
     ).toEqual(['p1', 'p2']);
   });
 });

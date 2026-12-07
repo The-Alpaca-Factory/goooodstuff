@@ -10,7 +10,10 @@ const STORAGE_KEY = 'goooodstuff_poc_v1';
 let store: Map<string, string>;
 
 function save(value: unknown) {
-  store.set(STORAGE_KEY, typeof value === 'string' ? value : JSON.stringify(value));
+  store.set(
+    STORAGE_KEY,
+    typeof value === 'string' ? value : JSON.stringify(value),
+  );
 }
 
 beforeEach(() => {
@@ -104,7 +107,7 @@ describe('loadInitialState', () => {
   it('uses a default profile when the saved profile is not an object', () => {
     save({ profile: 'broken' });
     expect(loadInitialState().profile).toEqual(
-      loadInitialStateWithEmptyStore().profile
+      loadInitialStateWithEmptyStore().profile,
     );
   });
 });
@@ -136,13 +139,16 @@ describe('sanitizePromptPayQr', () => {
         qrImageUrl: ' https://x.test/qr.png ',
         accountName: ' Clay Studio ',
         promptPayId: '  ',
-      })
-    ).toEqual({ qrImageUrl: 'https://x.test/qr.png', accountName: 'Clay Studio' });
+      }),
+    ).toEqual({
+      qrImageUrl: 'https://x.test/qr.png',
+      accountName: 'Clay Studio',
+    });
   });
 
   it('keeps the PromptPay ID', () => {
     expect(
-      sanitizePromptPayQr({ qrImageUrl: 'qr', promptPayId: ' 0812345678 ' })
+      sanitizePromptPayQr({ qrImageUrl: 'qr', promptPayId: ' 0812345678 ' }),
     ).toEqual({ qrImageUrl: 'qr', promptPayId: '0812345678' });
   });
 });
@@ -182,23 +188,31 @@ describe('getPersonalizationScore', () => {
   it('scores 2 for a preset interest match', () => {
     const result = getPersonalizationScore(
       makeListing(),
-      makeProfile({ interests: ['Craft'] })
+      makeProfile({ interests: ['Craft'] }),
     );
-    expect(result).toEqual({ score: 2, matchedInterest: true, matchedArea: false });
+    expect(result).toEqual({
+      score: 2,
+      matchedInterest: true,
+      matchedArea: false,
+    });
   });
 
   it('scores 1 for an area match, ignoring case and spaces', () => {
     const result = getPersonalizationScore(
       makeListing({ neighborhood: 'Ari Soi 4' }),
-      makeProfile({ savedAreas: [' ari '] })
+      makeProfile({ savedAreas: [' ari '] }),
     );
-    expect(result).toEqual({ score: 1, matchedInterest: false, matchedArea: true });
+    expect(result).toEqual({
+      score: 1,
+      matchedInterest: false,
+      matchedArea: true,
+    });
   });
 
   it('scores 3 for an interest and area match', () => {
     const result = getPersonalizationScore(
       makeListing(),
-      makeProfile({ interests: ['Craft'], savedAreas: ['Ari'] })
+      makeProfile({ interests: ['Craft'], savedAreas: ['Ari'] }),
     );
     expect(result.score).toBe(3);
   });
@@ -206,7 +220,7 @@ describe('getPersonalizationScore', () => {
   it('matches a custom category against the custom label', () => {
     const result = getPersonalizationScore(
       makeListing({ category: 'Other', customCategoryLabel: 'Kayaking' }),
-      makeProfile({ customCategories: ['kayak'] })
+      makeProfile({ customCategories: ['kayak'] }),
     );
     expect(result.matchedInterest).toBe(true);
   });
@@ -215,18 +229,18 @@ describe('getPersonalizationScore', () => {
     const profile = makeProfile({ customCategories: ['pottery'] });
     expect(
       getPersonalizationScore(makeListing({ category: 'Other' }), profile)
-        .matchedInterest
+        .matchedInterest,
     ).toBe(true);
     expect(
       getPersonalizationScore(makeListing({ category: 'Craft' }), profile)
-        .matchedInterest
+        .matchedInterest,
     ).toBe(false);
   });
 
   it('ignores empty saved areas and custom categories', () => {
     const result = getPersonalizationScore(
       makeListing({ category: 'Other' }),
-      makeProfile({ savedAreas: ['  '], customCategories: ['  '] })
+      makeProfile({ savedAreas: ['  '], customCategories: ['  '] }),
     );
     expect(result.score).toBe(0);
   });

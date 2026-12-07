@@ -17,11 +17,7 @@ export function LoginEmailForm({
   onSubmit,
 }: LoginEmailFormProps) {
   return (
-    <form
-      onSubmit={onSubmit}
-      noValidate
-      className="mt-7 space-y-4"
-    >
+    <form onSubmit={onSubmit} noValidate className="mt-7 space-y-4">
       <div>
         <label
           htmlFor="login-email"
@@ -73,11 +69,7 @@ export function LoginEmailForm({
       >
         {submitting ? (
           <>
-            <Loader2
-              size={17}
-              className="animate-spin"
-              aria-hidden="true"
-            />
+            <Loader2 size={17} className="animate-spin" aria-hidden="true" />
             <span>Sending code…</span>
           </>
         ) : (

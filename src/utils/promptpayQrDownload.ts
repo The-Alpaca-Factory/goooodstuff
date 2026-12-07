@@ -3,7 +3,7 @@ import { qrDataUrlToBlob } from './promptpayQrFile';
 
 export async function savePromptPayQr(
   qrImageUrl: string,
-  slug: string
+  slug: string,
 ): Promise<boolean> {
   try {
     const parsed = qrDataUrlToBlob(qrImageUrl);

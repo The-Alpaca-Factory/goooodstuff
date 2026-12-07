@@ -57,7 +57,7 @@ export function FiltersSheet({
 
   const matchCount = useMemo(
     () => getMatchCount(draft),
-    [draft, getMatchCount]
+    [draft, getMatchCount],
   );
 
   if (!open) return null;
@@ -237,7 +237,7 @@ export function FiltersSheet({
                           ...prev,
                           durationBuckets: toggleInArray(
                             prev.durationBuckets,
-                            bucket
+                            bucket,
                           ),
                         }))
                       }

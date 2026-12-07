@@ -10,7 +10,7 @@ describe('getActivityOrigin', () => {
     (from) => {
       expect(getListingOrigin({ from })).toBe(from);
       expect(getListingOrigin(createListingNavState(from))).toBe(from);
-    }
+    },
   );
 
   it('falls back to /discover for missing state', () => {

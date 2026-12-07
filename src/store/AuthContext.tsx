@@ -122,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       return { error: error ? error.message : null };
     },
-    []
+    [],
   );
 
   const verifyEmailOtp = useCallback(
@@ -146,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return { error: null };
     },
-    [hydrateForUser]
+    [hydrateForUser],
   );
 
   const signInWithGoogle = useCallback(async (): Promise<{
@@ -197,7 +197,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return { error: null };
     },
-    [user]
+    [user],
   );
 
   const saveStudioToDb = useCallback(
@@ -250,7 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return { error: null };
     },
-    [user, dbStudio]
+    [user, dbStudio],
   );
 
   const value = useMemo<AuthContextValue>(
@@ -282,9 +282,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshProfileAndStudio,
       saveProfileToDb,
       saveStudioToDb,
-    ]
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-

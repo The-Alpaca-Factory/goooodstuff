@@ -72,7 +72,8 @@ export const PRESET_COVER_PHOTOS: PresetCoverPhoto[] = [
     category: 'Social',
     url: listingImage('wine-1.webp'),
     alt: 'Amber skin-contact and natural red wines poured in candlelight at a cozy wooden bar',
-    caption: 'Curated flight of 4 natural wines — pét-nat, orange, chilled red & wild white',
+    caption:
+      'Curated flight of 4 natural wines — pét-nat, orange, chilled red & wild white',
   },
   {
     key: 'wine-1',
@@ -107,7 +108,8 @@ export const PRESET_COVER_PHOTOS: PresetCoverPhoto[] = [
     category: 'Wellness',
     url: listingImage('yoga-3.webp'),
     alt: 'Relaxing evening savasana with warm string lights and city skyline at dusk',
-    caption: 'Closing breathwork and singing-bowl savasana under the city lights',
+    caption:
+      'Closing breathwork and singing-bowl savasana under the city lights',
   },
   {
     key: 'heritage-0',
@@ -128,7 +130,8 @@ export const PRESET_COVER_PHOTOS: PresetCoverPhoto[] = [
     category: 'Culture',
     url: listingImage('heritage-3.webp'),
     alt: 'Traditional iced Thai coffee and warm pastry served on a wooden counter in an old shophouse',
-    caption: 'Tasting stops for charcoal-roasted coffee & handmade sesame puffs',
+    caption:
+      'Tasting stops for charcoal-roasted coffee & handmade sesame puffs',
   },
   {
     key: 'kayak-0',
@@ -155,7 +158,7 @@ export const PRESET_COVER_PHOTOS: PresetCoverPhoto[] = [
 
 export function getPresetPhotoForCategory(
   category: ListingCategory,
-  fallbackAlt?: string
+  fallbackAlt?: string,
 ): ListingImage {
   const matched =
     PRESET_COVER_PHOTOS.find((photo) => photo.category === category) ??
@@ -266,13 +269,17 @@ export function createDiscoverDateItem(iso: string): DiscoverDateItem {
 
 export function buildDiscoverDates(
   days = 7,
-  baseDate: Date = new Date()
+  baseDate: Date = new Date(),
 ): DiscoverDateItem[] {
   const todayIso = getBangkokDateIso(baseDate);
   const start = parseIsoDate(todayIso) ?? baseDate;
   const result: DiscoverDateItem[] = [];
   for (let i = 0; i < days; i++) {
-    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    const d = new Date(
+      start.getFullYear(),
+      start.getMonth(),
+      start.getDate() + i,
+    );
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     result.push(createDiscoverDateItem(iso));
   }
@@ -287,7 +294,7 @@ export function formatPrice(amount: number): string {
 }
 
 export function formatCancellationPolicyLabel(
-  policy: CancellationPolicy | string | undefined
+  policy: CancellationPolicy | string | undefined,
 ): string {
   if (policy === 'non_refundable') {
     return 'Non-refundable once your booking is confirmed.';

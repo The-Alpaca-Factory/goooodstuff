@@ -16,11 +16,16 @@ export function ListingLocationSection({
   clearError,
 }: ListingLocationSectionProps) {
   const {
-    neighborhood, setNeighborhood,
-    isOtherNeighborhood, setIsOtherNeighborhood,
-    customNeighborhood, setCustomNeighborhood,
-    meetingPoint, setMeetingPoint,
-    meetingNote, setMeetingNote,
+    neighborhood,
+    setNeighborhood,
+    isOtherNeighborhood,
+    setIsOtherNeighborhood,
+    customNeighborhood,
+    setCustomNeighborhood,
+    meetingPoint,
+    setMeetingPoint,
+    meetingNote,
+    setMeetingNote,
     errors,
   } = form;
   return (

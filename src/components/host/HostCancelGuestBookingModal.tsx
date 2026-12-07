@@ -54,15 +54,13 @@ export function HostCancelGuestBookingModal({
             <span className="font-semibold text-foreground">
               {booking.guestName?.trim() || 'Guest'}
             </span>{' '}
-            on {formatDateShort(booking.date)} at{' '}
-            {booking.time} will be marked cancelled.
+            on {formatDateShort(booking.date)} at {booking.time} will be marked
+            cancelled.
           </p>
 
           <div className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-[13px] text-foreground/85">
             Full refund of{' '}
-            <span className="font-bold">
-              {formatPrice(booking.totalPrice)}
-            </span>{' '}
+            <span className="font-bold">{formatPrice(booking.totalPrice)}</span>{' '}
             will be recorded and their seats released.
           </div>
 

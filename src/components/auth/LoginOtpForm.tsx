@@ -23,11 +23,7 @@ export function LoginOtpForm({
   onResend,
 }: LoginOtpFormProps) {
   return (
-    <form
-      onSubmit={onSubmit}
-      noValidate
-      className="mt-7 space-y-4"
-    >
+    <form onSubmit={onSubmit} noValidate className="mt-7 space-y-4">
       {statusMessage && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-success/25 bg-success/8 px-3.5 py-3 text-[12.5px] font-medium leading-snug text-foreground">
           <CheckCircle2
@@ -92,11 +88,7 @@ export function LoginOtpForm({
       >
         {submitting ? (
           <>
-            <Loader2
-              size={17}
-              className="animate-spin"
-              aria-hidden="true"
-            />
+            <Loader2 size={17} className="animate-spin" aria-hidden="true" />
             <span>Verifying…</span>
           </>
         ) : (

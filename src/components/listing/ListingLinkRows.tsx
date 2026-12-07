@@ -30,10 +30,7 @@ export function ListingLinkRows({
             What you&apos;ll do, what&apos;s included, good to know
           </p>
         </div>
-        <ChevronRight
-          size={18}
-          className="shrink-0 text-muted-foreground"
-        />
+        <ChevronRight size={18} className="shrink-0 text-muted-foreground" />
       </button>
 
       <button
@@ -43,10 +40,7 @@ export function ListingLinkRows({
       >
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand/20">
-            <Star
-              size={15}
-              className="fill-star text-star"
-            />
+            <Star size={15} className="fill-star text-star" />
           </span>
           <div>
             <p className="text-[15px] font-bold text-foreground">
@@ -63,10 +57,7 @@ export function ListingLinkRows({
             </p>
           </div>
         </div>
-        <ChevronRight
-          size={18}
-          className="shrink-0 text-muted-foreground"
-        />
+        <ChevronRight size={18} className="shrink-0 text-muted-foreground" />
       </button>
     </div>
   );

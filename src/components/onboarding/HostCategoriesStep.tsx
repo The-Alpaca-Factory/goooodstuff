@@ -56,7 +56,7 @@ export function HostCategoriesStep({
   const handleFinishClick = () => {
     if (otherSelected && !customCategoryText.trim()) {
       setCustomError(
-        'Please describe your workshop type, or tap Other again to deselect.'
+        'Please describe your workshop type, or tap Other again to deselect.',
       );
       customInputRef.current?.focus();
       return;
@@ -98,7 +98,11 @@ export function HostCategoriesStep({
                         : 'border border-border bg-white text-foreground shadow-2xs'
                     }`}
                   >
-                    <CategoryIcon category={category} size={17} strokeWidth={2.1} />
+                    <CategoryIcon
+                      category={category}
+                      size={17}
+                      strokeWidth={2.1}
+                    />
                   </div>
 
                   <span
@@ -196,7 +200,9 @@ export function HostCategoriesStep({
               placeholder="e.g. Perfume making, Film photography, Floral design"
               aria-invalid={Boolean(customError)}
               aria-describedby={
-                customError ? 'host-onboarding-custom-category-error' : undefined
+                customError
+                  ? 'host-onboarding-custom-category-error'
+                  : undefined
               }
               className={`h-13 w-full rounded-2xl border bg-white px-4 text-[14.5px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                 customError

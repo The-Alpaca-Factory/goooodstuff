@@ -20,8 +20,8 @@ What counts as evidence:
 -->
 
 | Change | Evidence |
-| --- | --- |
-| | |
+| ------ | -------- |
+|        |          |
 
 ## How to test
 

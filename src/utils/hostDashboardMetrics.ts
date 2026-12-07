@@ -34,7 +34,7 @@ export function countListingsByStatus(listings: Listing[]) {
 
 export function filterListingsByStatus(
   listings: Listing[],
-  filter: HostStatusFilter
+  filter: HostStatusFilter,
 ): Listing[] {
   if (filter === 'all') return listings;
   if (filter === 'published') {
@@ -45,7 +45,7 @@ export function filterListingsByStatus(
 
 export function getLiveGuestMetrics(
   listing: Listing,
-  liveSummary: HostLiveSummary | undefined
+  liveSummary: HostLiveSummary | undefined,
 ): HostGuestMetrics {
   const bookedFromSessions = Array.isArray(listing.sessions)
     ? listing.sessions.reduce((sum, s) => sum + (s.bookedSeats || 0), 0)
