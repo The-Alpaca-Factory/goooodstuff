@@ -1,0 +1,250 @@
+import { useCallback } from 'react';
+import type {
+  HostOnboardingInput,
+  SignUpOnboardingInput,
+  UserProfile,
+  UserRole,
+} from '../types';
+import { useAuth, type ProfileDbPatch } from './auth';
+import { DEFAULT_PROFILE, sanitizeCustomCategories } from './persistedState';
+import { buildContactSync } from './profileOnboarding';
+import type { SetPersistedState, StoreActionRefs } from './storeActionDeps';
+import { useToastActions } from './toast';
+
+interface Params extends Pick<StoreActionRefs, 'stateRef'> {
+  setState: SetPersistedState;
+}
+
+export function useProfileActions({ setState, stateRef }: Params) {
+  const { isSupabaseConfigured, user, saveProfileToDb, saveStudioToDb, signOutAuth } =
+    useAuth();
+  const { showToast, clearToast } = useToastActions();
+
+  const updateProfile = useCallback(
+    (patch: Partial<UserProfile>) => {
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...patch,
+        },
+      }));
+
+      if (isSupabaseConfigured && user) {
+        const dbPatch: ProfileDbPatch = {};
+        if (patch.name !== undefined) {
+          dbPatch.display_name = patch.name.trim();
+        }
+        if (patch.contact !== undefined) {
+          dbPatch.contact_phone_or_line = patch.contact.trim() || null;
+        }
+        if (patch.interests !== undefined) {
+          dbPatch.interests = patch.interests;
+        }
+        if ('customCategories' in patch) {
+          dbPatch.custom_categories = patch.customCategories ?? [];
+        }
+        if (patch.savedAreas !== undefined) {
+          dbPatch.favorite_neighborhoods = patch.savedAreas;
+        }
+        if (patch.onboardingCompleted !== undefined) {
+          dbPatch.onboarding_completed = patch.onboardingCompleted;
+        }
+        if (Object.keys(dbPatch).length > 0) {
+          void saveProfileToDb(dbPatch).then(({ error }) => {
+            if (error) {
+              showToast('Could not sync profile changes — please retry');
+            }
+          });
+        }
+      }
+    },
+    [isSupabaseConfigured, user, saveProfileToDb, showToast, setState]
+  );
+
+  const completeSignUpOnboarding = useCallback(
+    (input: SignUpOnboardingInput) => {
+      const prevProfile = stateRef.current.profile;
+      const cleanName = input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
+      const cleanContact = input.contact.trim();
+      const role: UserRole = input.role === 'host' ? 'host' : 'guest';
+      const tagline =
+        role === 'host'
+          ? 'Bangkok · Workshop host'
+          : 'Bangkok · Curious explorer';
+      const interests = Array.from(new Set(input.interests));
+      const customCategories = sanitizeCustomCategories(input.customCategories);
+      const savedAreas = Array.from(
+        new Set(input.savedAreas.map((a) => a.trim()).filter(Boolean))
+      );
+      const contactSync = buildContactSync(cleanContact);
+
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...contactSync,
+          name: cleanName,
+          tagline,
+          role,
+          interests,
+          customCategories,
+          savedAreas,
+          isAuthenticated: isSupabaseConfigured ? Boolean(user) : true,
+          onboardingCompleted: true,
+        },
+      }));
+
+      if (isSupabaseConfigured && user) {
+        void saveProfileToDb({
+          display_name: cleanName,
+          contact_phone_or_line: cleanContact || null,
+          interests,
+          custom_categories: customCategories ?? [],
+          favorite_neighborhoods: savedAreas,
+          onboarding_completed: true,
+        }).then(({ error }) => {
+          if (error) {
+            showToast('Could not save onboarding profile to Supabase');
+          }
+        });
+      }
+
+      const firstName = cleanName.split(/\s+/)[0] || cleanName;
+      showToast(`Welcome to GOOOODSTUFF, ${firstName}!`);
+    },
+    [isSupabaseConfigured, user, saveProfileToDb, showToast, setState, stateRef]
+  );
+
+  const completeHostOnboarding = useCallback(
+    (input: HostOnboardingInput) => {
+      const prevProfile = stateRef.current.profile;
+      const cleanName =
+        input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
+      const cleanContact = input.contact.trim();
+      const cleanStudioName =
+        input.studioName.trim() || `${cleanName}'s Studio`;
+      const cleanHostBio = input.hostBio?.trim() || undefined;
+      const cleanPrimaryArea = input.primaryArea.trim() || 'Ari';
+      const teachingCategories = Array.from(new Set(input.teachingCategories));
+      const customCategories = sanitizeCustomCategories(input.customCategories);
+      const contactSync = buildContactSync(cleanContact);
+
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...contactSync,
+          name: cleanName,
+          role: 'host',
+          studioName: cleanStudioName,
+          hostBio: cleanHostBio,
+          studioVerificationStatus: prev.profile.studioVerificationStatus ?? 'pending',
+          savedAreas: [cleanPrimaryArea],
+          interests: teachingCategories,
+          customCategories,
+          tagline: `${cleanStudioName} · Bangkok host`,
+          isAuthenticated: isSupabaseConfigured ? Boolean(user) : true,
+          onboardingCompleted: true,
+        },
+      }));
+
+      if (isSupabaseConfigured && user) {
+        void saveProfileToDb({
+          display_name: cleanName,
+          contact_phone_or_line: cleanContact || null,
+          interests: teachingCategories,
+          custom_categories: customCategories ?? [],
+          favorite_neighborhoods: [cleanPrimaryArea],
+          onboarding_completed: true,
+        });
+        void saveStudioToDb({
+          name: cleanStudioName,
+          bio: cleanHostBio ?? '',
+          primary_neighborhood: cleanPrimaryArea,
+          teaching_categories: teachingCategories,
+          custom_categories: customCategories ?? [],
+        });
+      }
+
+      clearToast();
+    },
+    [
+      isSupabaseConfigured,
+      user,
+      saveProfileToDb,
+      saveStudioToDb,
+      clearToast,
+      setState,
+      stateRef,
+    ]
+  );
+
+  const loginUser = useCallback(
+    (contact?: string) => {
+      const cleanContact = contact?.trim() || '';
+
+      if (!cleanContact) {
+        setState((prev) => ({
+          ...prev,
+          profile: {
+            ...DEFAULT_PROFILE,
+            contact: DEFAULT_PROFILE.email,
+            interests: [...DEFAULT_PROFILE.interests],
+            customCategories: undefined,
+            savedAreas: [...DEFAULT_PROFILE.savedAreas],
+            isAuthenticated: true,
+            onboardingCompleted: true,
+          },
+        }));
+        showToast(`Welcome back, ${DEFAULT_PROFILE.name}!`);
+        return;
+      }
+
+      const currentProfile = stateRef.current.profile;
+      const contactPatch = buildContactSync(cleanContact);
+      const displayName = currentProfile.name.trim() || DEFAULT_PROFILE.name;
+
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...contactPatch,
+          isAuthenticated: true,
+          onboardingCompleted: true,
+        },
+      }));
+
+      showToast(`Welcome back, ${displayName}!`);
+    },
+    [showToast, setState, stateRef]
+  );
+
+  const signOut = useCallback(() => {
+    if (isSupabaseConfigured && user) {
+      void signOutAuth();
+    }
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        id: undefined,
+        isAdmin: false,
+        studioId: undefined,
+        studioVerificationStatus: undefined,
+        studioRejectionNote: undefined,
+        isAuthenticated: false,
+        onboardingCompleted: false,
+      },
+    }));
+    showToast('Signed out');
+  }, [isSupabaseConfigured, user, signOutAuth, showToast, setState]);
+
+  return {
+    updateProfile,
+    completeSignUpOnboarding,
+    completeHostOnboarding,
+    loginUser,
+    signOut,
+  };
+}
