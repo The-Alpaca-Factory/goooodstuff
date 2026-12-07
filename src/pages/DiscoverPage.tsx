@@ -1,9 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import {
   Calendar,
-  LayoutList,
-  Map as MapIcon,
   Menu,
   Search,
   SlidersHorizontal,
@@ -17,9 +14,6 @@ import { NavDrawer } from '../components/NavDrawer';
 import { ListingCardGrid } from '../components/discover/ListingCardGrid';
 import { ListingGridSkeleton } from '../components/discover/ListingGridSkeleton';
 import { ListingsLoadError } from '../components/discover/ListingsLoadError';
-import { DiscoverMap } from '../components/discover/DiscoverMap';
-import { SwipeFeed } from '../components/discover/SwipeFeed';
-import { ResultsSheet } from '../components/discover/ResultsSheet';
 import { DateStrip } from '../components/discover/DateStrip';
 import {
   FiltersSheet,
@@ -33,9 +27,6 @@ import {
   summarizeCategories,
 } from '../utils/discoverListingQuery';
 import { SortDropdown } from '../components/discover/SortDropdown';
-import { buildDiscoverOrigin, isValidSlug } from '../utils/navigation';
-import { parseDiscoverView, type DiscoverView } from '../utils/swipeFeed';
-import type { SheetSnap } from '../utils/resultsSheetSnap';
 import type { ListingCategory, SortOption } from '../types';
 
 export function DiscoverPage() {
@@ -63,30 +54,9 @@ export function DiscoverPage() {
     [hasOtherCategoryListings]
   );
 
-  const [searchParams, setSearchParams] = useSearchParams();
-  const view = parseDiscoverView(searchParams.get('view'));
-  const [pickedSlug, setPickedSlugState] = useState<string | null>(() => {
-    const at = searchParams.get('at');
-    return isValidSlug(at) ? at : null;
-  });
-
-  // Replace keeps the picked listing in the URL so browser back returns to it without extra history entries.
-  const syncUrl = (nextView: DiscoverView, at: string | null) => {
-    const query = buildDiscoverOrigin(nextView, at).split('?')[1] ?? '';
-    setSearchParams(new URLSearchParams(query), { replace: true });
-  };
-  const setPickedSlug = (slug: string | null) => {
-    setPickedSlugState(slug);
-    syncUrl(view, slug);
-  };
-  const setView = (next: DiscoverView) => syncUrl(next, pickedSlug);
-
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
-
-  const [snap, setSnap] = useState<SheetSnap>('collapsed');
-  const [scrollRequest, setScrollRequest] = useState(0);
 
   const [search, setSearch] = useState('');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -105,22 +75,6 @@ export function DiscoverPage() {
     );
     return sortDiscoverListings(matching, sortBy, selectedDate, profile);
   }, [allListings, search, selectedDate, sheetFilters, sortBy, profile]);
-
-  // A pin that a filter removed must not stay selected.
-  const selectedSlug = filteredListings.some((l) => l.slug === pickedSlug)
-    ? pickedSlug
-    : null;
-
-  const handlePinSelect = (slug: string) => {
-    setPickedSlug(slug);
-    setScrollRequest((n) => n + 1);
-    setSnap((current) => (current === 'collapsed' ? 'mid' : current));
-  };
-
-  const handleShowOnMap = (slug: string) => {
-    setPickedSlug(slug);
-    setSnap('collapsed');
-  };
 
   const matchedSlugs = useMemo(() => {
     const set = new Set<string>();
@@ -324,64 +278,7 @@ export function DiscoverPage() {
         </div>
       </div>
 
-      <div
-        role="group"
-        aria-label="Discover view"
-        className={`relative z-20 flex shrink-0 items-center px-4 py-2 ${
-          view === 'swipe' ? 'justify-between' : 'justify-center'
-        }`}
-      >
-        <div className="inline-flex rounded-full border border-border bg-secondary p-0.5">
-          {(
-            [
-              { id: 'map', label: 'Map', Icon: MapIcon },
-              { id: 'swipe', label: 'Swipe', Icon: LayoutList },
-            ] as const
-          ).map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setView(id)}
-              aria-pressed={view === id}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition active:scale-95 ${
-                view === id
-                  ? 'bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                  : 'text-foreground hover:bg-border/60'
-              }`}
-            >
-              <Icon size={14} strokeWidth={2} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </div>
-        {view === 'swipe' && (
-          <SortDropdown value={sortBy} onChange={setSortBy} align="right" />
-        )}
-      </div>
-
-      <main className="relative flex-1 overflow-hidden">
-        {view === 'swipe' ? (
-          <SwipeFeed
-            key={filteredListings.map((l) => l.slug).join('|')}
-            listings={filteredListings}
-            startSlug={selectedSlug}
-            selectedDate={selectedDate}
-            onCurrentChange={setPickedSlug}
-            onResetFilters={handleResetAllFilters}
-          />
-        ) : (
-          <>
-        <DiscoverMap
-          listings={filteredListings}
-          selectedSlug={selectedSlug}
-          onSelect={handlePinSelect}
-        />
-        <ResultsSheet
-          snap={snap}
-          onSnapChange={setSnap}
-          selectedSlug={selectedSlug}
-          scrollRequest={scrollRequest}
-        >
+      <main className="flex-1 overflow-y-auto px-4 pb-8 pt-3.5">
         <div className="mb-3.5 flex items-end justify-between gap-3">
           <div className="min-w-0">
             <h2 className="gs-title text-[22px] leading-tight text-foreground">
@@ -406,14 +303,7 @@ export function DiscoverPage() {
           </div>
 
           <div className="shrink-0">
-            <SortDropdown
-              value={sortBy}
-              onChange={setSortBy}
-              align="right"
-              onOpen={() =>
-                setSnap((current) => (current === 'collapsed' ? 'mid' : current))
-              }
-            />
+            <SortDropdown value={sortBy} onChange={setSortBy} align="right" />
           </div>
         </div>
 
@@ -430,13 +320,8 @@ export function DiscoverPage() {
             selectedDate={selectedDate}
             matchedSlugs={showForYouContext ? matchedSlugs : undefined}
             hasActiveFilters={hasActiveFilters}
-            selectedSlug={selectedSlug}
-            onShowOnMap={handleShowOnMap}
             onResetFilters={handleResetAllFilters}
           />
-        )}
-        </ResultsSheet>
-          </>
         )}
       </main>
 
