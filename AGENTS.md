@@ -67,33 +67,13 @@ Run `bun run dev` and check the changed screens:
 - [ ] Data saved before the change (bookings, saved activities, profile) still loads after a page reload.
 - [ ] New UI uses the design tokens and `lucide-react` icons.
 
-### Before merge to `main`
-
-Every pull request uses `.github/pull_request_template.md`. Give evidence for each change that a reviewer can check without running the code: a screenshot at about 390 px wide for UI changes, the steps and result for logic changes, and the command output or CI run link for build and config changes. The `PR evidence` workflow (`.github/workflows/pr-evidence.yml`) fails when a change has no evidence, when "How to test" has no steps, or when a box is not ticked. Tick a box only after you have done what it says.
-
-- [ ] The `Quality gate` and `PR evidence` checks pass on the pull request.
-- [ ] The branch name and commit messages follow the conventions (the git hooks check both).
-- [ ] `README.md` is up to date if routes or setup changed.
-- [ ] `git status` shows no stray files (`dist/`, `.env*`, screenshots).
-
 ## Workflow
 
 1. Every change starts from an issue. Agents pick up only issues labelled `ready-for-agent`.
 2. Read the issue, `AGENTS.md`, `GLOSSARY.md` (if it exists), and the ADRs in `docs/adr/` for the area you change.
 3. Name the branch `<type>/<issue-number>-<description>`, for example `feat/12-booking-time-slots`.
 4. Build the change, then pass the [quality gate](#quality-gate).
-5. Open the pull request with a linked issue, as [Link an issue in every pull request](#link-an-issue-in-every-pull-request) says.
-
-### Link an issue in every pull request
-
-Every pull request links at least one issue in its description:
-
-- `Closes #<issue-number>` when the pull request finishes the issue. GitHub then closes the issue on merge.
-- `Refs #<issue-number>` when the pull request is only part of the work.
-
-If no issue exists for the work, create one before you open the pull request. Use the Feature or Bug template (`.github/ISSUE_TEMPLATE/`), and give it acceptance criteria. Then link it.
-
-This rule applies to agents and to people. The `PR issue link` workflow (`.github/workflows/pr-issue-link.yml`) fails a pull request whose description has no issue reference.
+5. Open the pull request with a linked issue (`Closes #<n>` or `Refs #<n>`). Read `docs/agents/pull-requests.md` first: it covers issue links, the PR template, evidence and the pre-merge checklist.
 
 ### When to write an ADR
 
