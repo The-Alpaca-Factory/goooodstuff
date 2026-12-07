@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
+import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
 
 interface NavDrawerProps {
@@ -24,7 +25,14 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { bookings, hostListings, profile, signOut } = useAppStore();
   const { isSupabaseConfigured, user, dbProfile } = useAuth();
 
-  const upcomingCount = bookings.filter((b) => b.status === 'upcoming').length;
+  const signedIn = isUserSignedIn({
+    isSupabaseConfigured,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
+  const upcomingCount = signedIn
+    ? bookings.filter((b) => b.status === 'upcoming').length
+    : 0;
   const hostListingCount = hostListings.length;
   const isHostActive = pathname === '/host' || pathname.startsWith('/host/');
   const isAdminActive = pathname === '/admin' || pathname.startsWith('/admin/');
@@ -223,7 +231,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           </div>
 
           <div className="border-t border-border pt-4">
-            {isSupabaseConfigured && !user ? (
+            {!signedIn ? (
               <Link
                 to="/login"
                 onClick={onClose}
@@ -236,9 +244,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               <Link
                 to="/"
                 onClick={() => {
-                  if (profile.isAuthenticated || user) {
-                    signOut();
-                  }
+                  signOut();
                   onClose();
                 }}
                 className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95"
@@ -247,7 +253,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 <span>
                   {user
                     ? `Sign Out (${user.email ?? 'Account'})`
-                    : 'Welcome / Sign Out'}
+                    : `Sign Out (${profile.name || 'Account'})`}
                 </span>
               </Link>
             )}

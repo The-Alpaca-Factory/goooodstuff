@@ -28,6 +28,7 @@ import {
   type RatingOverride,
 } from '../utils/listingRating';
 import type { ListingReview, Listing } from '../types';
+import { requiresUserSignIn } from '../utils/authStatus';
 import { getListingOrigin, getListingPath } from '../utils/navigation';
 
 type DetailTab = 'detail' | 'review';
@@ -42,10 +43,17 @@ export default function ListingDetailPage() {
     refreshPublicListings,
     isSaved,
     toggleSave,
+    profile,
     showToast,
   } = useAppStore();
-  const { user } = useAuth();
+  const { authLoading, user } = useAuth();
   const origin = getListingOrigin(location.state);
+  const requiresSignIn = requiresUserSignIn({
+    isSupabaseConfigured,
+    authLoading,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
 
   const [activeTab, setActiveTab] = useState<DetailTab>(() => {
     const params = new URLSearchParams(location.search);
@@ -296,6 +304,7 @@ export default function ListingDetailPage() {
                   sessions={upcomingSessions}
                   bookPath={bookPath}
                   origin={origin}
+                  requiresSignIn={requiresSignIn}
                 />
               )}
 
@@ -331,6 +340,7 @@ export default function ListingDetailPage() {
         price={listing.price}
         bookPath={bookPath}
         origin={origin}
+        requiresSignIn={requiresSignIn}
       />
 
       <AboutListingSheet

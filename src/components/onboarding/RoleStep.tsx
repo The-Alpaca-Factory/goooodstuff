@@ -3,10 +3,11 @@ import { ArrowRight, Check, Compass, Store } from 'lucide-react';
 import type { UserRole } from '../../types';
 
 export interface RoleStepProps {
-  role: UserRole;
+  role: UserRole | null;
   onSelectRole: (role: UserRole) => void;
   onContinue: () => void;
   showLoginLink?: boolean;
+  loginHref?: string;
 }
 
 interface RoleOption {
@@ -41,21 +42,24 @@ export function RoleStep({
   onSelectRole,
   onContinue,
   showLoginLink = true,
+  loginHref = '/login',
 }: RoleStepProps) {
+  const canContinue = role !== null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 overflow-y-auto px-6 pb-6 pt-3">
-        <h1 className="gs-title text-[36px] leading-[1.03] text-foreground">
+      <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
+        <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
           How will you use Goooodstuff?
         </h1>
-        <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">
+        <p className="mt-2 text-[14px] leading-[1.45] text-muted-foreground">
           Choose your path to get a tailored setup.
         </p>
 
         <div
           role="radiogroup"
           aria-label="Choose your path"
-          className="mt-7 space-y-3.5"
+          className="mt-6 space-y-6"
         >
           {ROLE_OPTIONS.map((option) => {
             const Icon = option.icon;
@@ -70,52 +74,52 @@ export function RoleStep({
                 onClick={() => onSelectRole(option.value)}
                 className={`group relative flex w-full cursor-pointer flex-col rounded-3xl border p-5 text-left transition-all duration-150 active:scale-[0.985] ${
                   active
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-[0_12px_24px_-14px_rgba(18,19,24,0.45)]'
-                    : 'border-border bg-white text-foreground shadow-2xs hover:border-[var(--ink)]/40'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-[0_8px_14px_rgba(0,0,0,0.15)]'
+                    : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-colors ${
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] transition-colors ${
                       active
                         ? 'bg-white/12 text-[var(--brand)]'
-                        : 'border border-border bg-white text-foreground shadow-2xs group-hover:border-[var(--ink)]/30'
+                        : 'border border-border bg-card text-foreground group-hover:border-[var(--ink)]/30'
                     }`}
                   >
-                    <Icon size={22} strokeWidth={2.1} aria-hidden="true" />
+                    <Icon size={24} strokeWidth={2} aria-hidden="true" />
                   </div>
 
                   <span
                     aria-hidden="true"
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-all ${
                       active
-                        ? 'scale-100 bg-[var(--brand)] text-[var(--brand-foreground)] shadow-xs'
-                        : 'border border-border bg-white group-hover:border-[var(--ink)]/40'
+                        ? 'bg-[var(--brand)] text-[var(--brand-foreground)]'
+                        : 'border border-border bg-card group-hover:border-[var(--ink)]/40'
                     }`}
                   >
                     {active && <Check size={14} strokeWidth={3} />}
                   </span>
                 </div>
 
-                <h2 className="mt-4 text-[17px] font-bold tracking-[-0.01em]">
+                <h2 className="mt-4 text-[16px] font-bold leading-[1.45]">
                   {option.title}
                 </h2>
                 <p
-                  className={`mt-1.5 text-[13.5px] leading-relaxed ${
+                  className={`mt-2 text-[13px] leading-[1.45] ${
                     active ? 'text-white/75' : 'text-muted-foreground'
                   }`}
                 >
                   {option.description}
                 </p>
 
-                <div className="mt-3.5 flex flex-wrap gap-1.5">
+                <div className="mt-3.5 flex flex-wrap gap-2">
                   {option.highlights.map((tag) => (
                     <span
                       key={tag}
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`rounded-full px-3 py-1 text-[10.5px] font-semibold transition-colors ${
                         active
-                          ? 'bg-white/12 text-white/90'
-                          : 'border border-border/80 bg-secondary/50 text-foreground/85'
+                          ? 'bg-white/14 text-white/90'
+                          : 'border border-border bg-secondary text-foreground/80'
                       }`}
                     >
                       {tag}
@@ -128,22 +132,27 @@ export function RoleStep({
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-border/60 bg-background/95 px-6 pb-7 pt-4 backdrop-blur-sm">
+      <div className="shrink-0 border-t border-border/70 bg-background px-6 pb-10 pt-4">
         <button
           type="button"
+          disabled={!canContinue}
           onClick={onContinue}
-          className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_6px_20px_-6px_rgba(62,240,72,0.55)] hover:opacity-95"
+          className={`gs-btn w-full ${
+            canContinue
+              ? 'bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_7px_14px_rgba(0,220,60,0.18)] hover:opacity-95'
+              : 'bg-border text-muted-foreground opacity-100!'
+          }`}
         >
-          <span>Continue</span>
-          <ArrowRight size={17} strokeWidth={2.4} aria-hidden="true" />
+          <span>CONTINUE</span>
+          <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
 
         {showLoginLink && (
-          <p className="mt-3.5 text-center text-[13px] text-muted-foreground">
-            Already have an account?{' '}
+          <p className="mt-3 flex items-center justify-center gap-2 text-center text-[14px] text-muted-foreground">
+            <span>Already have an account?</span>
             <Link
-              to="/login"
-              className="font-bold text-foreground underline decoration-[var(--brand)] decoration-2 underline-offset-4 transition hover:opacity-80"
+              to={loginHref}
+              className="text-[16px] font-bold text-foreground transition hover:opacity-75"
             >
               Log in
             </Link>

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { LogOut, Menu } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { LogIn, LogOut, Menu } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
 import { useAuth } from '../store/auth';
+import { requiresUserSignIn } from '../utils/authStatus';
 import { NavDrawer } from '../components/NavDrawer';
 import { ContactDetailsSection } from '../components/profile/ContactDetailsSection';
 import { InterestsSection } from '../components/profile/InterestsSection';
@@ -30,8 +31,15 @@ export default function ProfilePage() {
     showToast,
   } = useAppStore();
 
-  const { isSupabaseConfigured, user } = useAuth();
+  const { isSupabaseConfigured, authLoading, user } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const requiresSignIn = requiresUserSignIn({
+    isSupabaseConfigured,
+    authLoading,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
 
   const upcomingCount = useMemo(
     () => bookings.filter((b) => b.status === 'upcoming').length,
@@ -107,14 +115,15 @@ export default function ProfilePage() {
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-10 pt-3">
         <ProfileHero
           profile={profile}
-          upcomingCount={upcomingCount}
+          isGuest={requiresSignIn}
+          upcomingCount={requiresSignIn ? 0 : upcomingCount}
           savedCount={savedListings.length}
-          completedCount={completedCount}
+          completedCount={requiresSignIn ? 0 : completedCount}
         />
 
         <ContactDetailsSection
           profile={profile}
-          requiresSignIn={isSupabaseConfigured && !user}
+          requiresSignIn={requiresSignIn}
           updateProfile={updateProfile}
           showToast={showToast}
         />
@@ -140,14 +149,25 @@ export default function ProfilePage() {
         />
 
         <section className="border-t border-border pt-5">
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99]"
-          >
-            <LogOut size={15} strokeWidth={2.1} aria-hidden="true" />
-            <span>Sign out · Try Sign Up / Log In</span>
-          </button>
+          {requiresSignIn ? (
+            <Link
+              to="/login?redirect=%2Fprofile"
+              state={{ from: '/profile' }}
+              className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-sm hover:opacity-95"
+            >
+              <LogIn size={15} strokeWidth={2.2} aria-hidden="true" />
+              <span>Sign In / Create Account</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99]"
+            >
+              <LogOut size={15} strokeWidth={2.1} aria-hidden="true" />
+              <span>Sign out · Try Sign Up / Log In</span>
+            </button>
+          )}
         </section>
       </div>
 

@@ -1,6 +1,7 @@
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDateShort } from '../../data/listings';
+import { buildLoginRedirectUrl } from '../../utils/authStatus';
 import {
   createListingNavState,
   type ListingOrigin,
@@ -11,12 +12,14 @@ interface UpcomingSessionsProps {
   sessions: NonNullable<Listing['sessions']>;
   bookPath: string;
   origin: ListingOrigin;
+  requiresSignIn?: boolean;
 }
 
 export function UpcomingSessions({
   sessions,
   bookPath,
   origin,
+  requiresSignIn = false,
 }: UpcomingSessionsProps) {
   return (
     <section
@@ -67,8 +70,16 @@ export function UpcomingSessions({
           ) : (
             <Link
               key={session.id}
-              to={sessionBookUrl}
-              state={createListingNavState(origin)}
+              to={
+                requiresSignIn
+                  ? buildLoginRedirectUrl(sessionBookUrl)
+                  : sessionBookUrl
+              }
+              state={
+                requiresSignIn
+                  ? { from: sessionBookUrl }
+                  : createListingNavState(origin)
+              }
               className="flex items-center justify-between gap-3 rounded-xl border border-border bg-white px-3.5 py-2.5 transition hover:border-[var(--ink)]/40 active:scale-[0.99]"
             >
               <div>

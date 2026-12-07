@@ -3,29 +3,35 @@ import { CatRunningIllustration, GooodStuffLogo } from '../components/Brand';
 
 export function WelcomePage() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-between bg-background px-6 pb-8 pt-10">
-      <div className="mt-2 flex flex-col items-center">
+    <main className="flex flex-1 flex-col items-center justify-between bg-background px-6 pb-10 pt-14">
+      <div className="flex flex-col items-center">
         <GooodStuffLogo color="brand" size="lg" showTagline />
       </div>
 
-      <div className="my-auto flex items-center justify-center py-4">
+      <div className="my-auto flex items-center justify-center py-6">
         <div className="max-w-full animate-cat-run will-change-transform">
-          <CatRunningIllustration className="h-auto w-[250px] max-w-full" />
+          <CatRunningIllustration className="h-auto w-[220px] max-w-full" />
         </div>
       </div>
 
-      <div className="flex w-full flex-col gap-3">
+      <div className="flex w-full flex-col items-center gap-4">
         <Link
           to="/onboarding"
-          className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_6px_20px_-6px_rgba(62,240,72,0.55)] hover:opacity-95"
+          className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_7px_14px_rgba(0,220,60,0.18)] hover:opacity-95"
         >
-          Sign Up
+          GET THE GOOOODSTUFF
         </Link>
         <Link
           to="/login"
-          className="gs-btn w-full border-2 border-[var(--brand)] bg-white text-success hover:bg-[var(--brand)]/5"
+          className="gs-btn w-full border-[1.5px] border-[var(--brand)] bg-card text-success hover:bg-[var(--brand)]/5"
         >
-          Log In
+          LOG IN
+        </Link>
+        <Link
+          to="/discover"
+          className="py-1 text-[16px] font-bold text-foreground transition hover:opacity-75"
+        >
+          Continue as guest
         </Link>
       </div>
     </main>
