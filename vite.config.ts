@@ -20,11 +20,7 @@ export default defineConfig(({ mode }) => {
                 test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/,
               },
               { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/ },
-              // qrcode.react stays out so it loads only with the lazy ticket page
-              {
-                name: 'vendor',
-                test: /^(?!.*qrcode\.react).*node_modules[\\/]/,
-              },
+              { name: 'vendor', test: /node_modules[\\/]/ },
             ],
           },
         },
