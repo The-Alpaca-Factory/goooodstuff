@@ -4,14 +4,14 @@
 
 ## Overview
 
-Goooodstuff connects **Guests** with verified independent **Hosts** and **Studios** running workshops, supper clubs, rooftop sessions, heritage walks, and outdoor outings across Thailand. The Production MVP runs on **React 19 + TypeScript + Vite + Supabase** (Auth, Postgres with Row-Level Security, Storage, and Edge Functions) with direct **Static PromptPay QR** + **Transfer Slip** verification and atomic **Seat Hold** guarantees.
+Goooodstuff connects **Guests** with verified independent **Hosts** and **Studios** running workshops, supper clubs, rooftop sessions, heritage walks, and outdoor outings across Thailand. The Production MVP runs on **React 19 + TypeScript + Vite + Supabase** (Auth, Postgres with Row-Level Security, and Storage) and server code on a **Cloudflare Worker** with direct **Static PromptPay QR** + **Transfer Slip** verification and atomic **Seat Hold** guarantees.
 
 ## Tech Stack
 
 - **Package manager**: Bun (Bun installs packages and runs scripts; `tsc` and `vite` still run on Node.js)
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
-- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-assets`, `promptpay-qrs`, `transfer-slips`) + Edge Functions (`notify-host-verification`, `notify-booking-lifecycle`)
+- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-assets`, `promptpay-qrs`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
 - **Transactional Email**: Resend REST API (with automatic dry-run fallback when `RESEND_API_KEY` is unset)
 - **Testing**: Vitest unit tests (`bun run test`) + Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
@@ -70,23 +70,37 @@ Optionally seed sample Bangkok Studios, Listings, and Sessions into a non-produc
 bun run seed:dev
 ```
 
-### 2. Supabase Edge Functions & Email Secrets
+### 2. Worker API routes & secrets
 
-Deploy both transactional notification Edge Functions (internal JWT + RLS authorization is enforced inside `notify-booking-lifecycle`, and both functions fall back to dry-run logging when `RESEND_API_KEY` is unset):
+Transactional emails run in the Worker (`worker/`), not in Supabase Edge Functions. Only `/api/*` runs the Worker first (`run_worker_first` in `wrangler.jsonc`); every other path is a static asset or the SPA.
+
+| Route                                | Who may call it                                                                                                                                                                                                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/notify/host-verification` | Any signed-in user for `host_applied`. Platform Admins only for `host_approved` and `host_rejected`.                                                                                                                                                             |
+| `POST /api/notify/booking-lifecycle` | The booking Guest for `slip_uploaded` and `guest_cancelled`. The Studio owner or a Platform Admin for `booking_approved`, `booking_rejected`, `session_cancelled` and `booking_refunded`. `slip_overdue` is refused for users (it is for a future Cron Trigger). |
+
+Every route needs `Authorization: Bearer <Supabase access token>`. The Worker checks the token against the project JWKS (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`), then reads bookings with that token, so RLS decides what the caller can see. A missing or invalid token gets 401. A booking the caller cannot read, or an event the caller may not send, gets 403. The service role key is used only to read the Guest and Host emails after that check. Without `RESEND_API_KEY` both routes log a dry run and send nothing.
+
+Set these as Worker secrets, one set per Worker. Use the dev project's values for `goooodstuff-dev` and production values for `goooodstuff`. Never put a production value on `goooodstuff-dev`.
+
+| Name                        | Needed | Value                                                                             |
+| --------------------------- | ------ | --------------------------------------------------------------------------------- |
+| `SUPABASE_URL`              | Yes    | `https://<ref>.supabase.co` of that environment's project                         |
+| `SUPABASE_ANON_KEY`         | Yes    | That project's public anon key                                                    |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes    | That project's service role key (reads recipient emails only)                     |
+| `RESEND_API_KEY`            | No     | Resend API key. Leave it unset for dry-run logging                                |
+| `RESEND_FROM_EMAIL`         | No     | Sender for Host Verification emails. Default `Goooodstuff <hello@goooodstuff.th>` |
+| `EMAIL_FROM`                | No     | Sender for booking emails. Default `Goooodstuff <hello@goooodstuff.th>`           |
+| `ADMIN_NOTIFICATION_EMAIL`  | No     | Where `host_applied` emails go. Default `admin@goooodstuff.th`                    |
 
 ```bash
-supabase functions deploy notify-host-verification --no-verify-jwt
-supabase functions deploy notify-booking-lifecycle --no-verify-jwt
+bunx wrangler secret put SUPABASE_URL --env dev            # repeat for each name
+bunx wrangler secret put SUPABASE_URL --env production
 ```
 
-Configure production email secrets in Supabase:
+The project must sign access tokens with its JWT signing keys (an asymmetric key in the JWKS). A project that still uses the legacy shared JWT secret has an empty JWKS and every request gets 401.
 
-```bash
-supabase secrets set RESEND_API_KEY="re_your_api_key"
-supabase secrets set RESEND_FROM_EMAIL="Goooodstuff <hello@goooodstuff.th>"
-supabase secrets set EMAIL_FROM="Goooodstuff <hello@goooodstuff.th>"
-supabase secrets set ADMIN_NOTIFICATION_EMAIL="admin@goooodstuff.th"
-```
+Local development: run `supabase start` or point at a dev project, put the same names in a git-ignored `.dev.vars` file, then run `bunx wrangler dev` (port 8787) next to `bun run dev`. Vite proxies `/api` to the Worker.
 
 ### 3. Promote a Platform Admin User (for `/admin` Host Verification)
 

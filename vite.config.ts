@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
   return {
     base,
     plugins: [react(), tailwindcss()],
+    // `wrangler dev` serves the Worker routes on 8787
+    server: { proxy: { '/api': 'http://localhost:8787' } },
     build: {
       rolldownOptions: {
         output: {

@@ -6,6 +6,7 @@ import {
   type StudioVerificationStatus,
 } from '../lib/supabase';
 import type { EmailMessage, EmailTransport } from '../lib/emailTransport';
+import { postNotification } from '../lib/notificationApi';
 
 export type HostVerificationEvent =
   | 'host_applied'
@@ -40,7 +41,7 @@ export interface StudioServiceOptions {
 
 export interface NotificationDispatchResult {
   sent: boolean;
-  mode: 'mock' | 'resend' | 'edge-function' | 'dry-run' | 'skipped';
+  mode: 'mock' | 'resend' | 'worker' | 'dry-run' | 'skipped';
   error?: string;
 }
 
@@ -263,34 +264,26 @@ async function dispatchHostVerificationNotification(
   }
 
   try {
-    const { data, error } = await client.functions.invoke<{
-      sent?: boolean;
-      mode?: string;
-    }>('notify-host-verification', {
-      body: payload,
-    });
+    const data = await postNotification<{ sent?: boolean; mode?: string }>(
+      client,
+      'host-verification',
+      payload,
+    );
 
-    if (error) {
-      return {
-        sent: false,
-        mode: 'dry-run',
-        error: error.message,
-      };
-    }
-
-    if (data?.sent) {
-      return { sent: true, mode: 'edge-function' };
+    if (data.sent) {
+      return { sent: true, mode: 'worker' };
     }
 
     return {
       sent: false,
-      mode: data?.mode === 'dry-run' ? 'dry-run' : 'skipped',
+      mode: data.mode === 'dry-run' ? 'dry-run' : 'skipped',
     };
   } catch (err) {
     return {
       sent: false,
       mode: 'dry-run',
-      error: err instanceof Error ? err.message : 'Edge Function unavailable',
+      error:
+        err instanceof Error ? err.message : 'Notification API unavailable',
     };
   }
 }
