@@ -247,3 +247,22 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes slide-in-left {
+  0% {
+    transform: translate(-100%);
+  }
+  to {
+    transform: translate(0);
+  }
+}
+
+.animate-slide-in-left {
+  animation: 0.24s ease-out slide-in-left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-slide-in-left {
+    animation: none;
+  }
+}
