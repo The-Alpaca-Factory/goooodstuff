@@ -36,7 +36,6 @@ export function pickInitialSession(
   return sessions.find(isSessionOpen) ?? sessions[0] ?? null;
 }
 
-/** Session picker for the review and pay steps. */
 export function pickCheckoutSession(
   sessions: Session[],
   params: URLSearchParams

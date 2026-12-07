@@ -33,7 +33,7 @@ import { PaySummaryBar } from '../components/booking/PaySummaryBar';
 import { PromptPayQrCard } from '../components/booking/PromptPayQrCard';
 import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
 import type { Session } from '../types';
-import { useLiveListing } from '../hooks/useLiveListing';
+import { useLiveListing } from '../components/booking/useLiveListing';
 import { isSafeQrImageUrl } from '../utils/url';
 import {
   createListingNavState,

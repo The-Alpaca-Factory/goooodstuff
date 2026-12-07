@@ -9,7 +9,7 @@ import {
 import { ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
-import { useLiveListing } from '../hooks/useLiveListing';
+import { useLiveListing } from '../components/booking/useLiveListing';
 import { BookingCalendar } from '../components/booking/BookingCalendar';
 import {
   CheckoutListingNotFound,

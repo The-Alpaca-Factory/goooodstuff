@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { fetchPublishedListingBySlug } from '../services/listingsService';
-import type { Listing } from '../types';
+import { fetchPublishedListingBySlug } from '../../services/listingsService';
+import type { Listing } from '../../types';
 
 export function useLiveListing(
   slug: string | undefined,
