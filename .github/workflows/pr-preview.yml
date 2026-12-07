@@ -1,4 +1,4 @@
-name: PR preview
+name: PR preview build
 
 on:
   pull_request:
@@ -9,23 +9,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-preview-${{ github.event.pull_request.number }}
+  group: pr-preview-build-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# Runs pull request code, so it gets no secrets. pr-preview-upload.yml uploads the build from main.
 jobs:
-  preview:
-    # Fork pull requests cannot read the secrets.
+  build:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    # The preview environment holds no database URL, so unmerged code cannot migrate goooodstuff-dev.
-    environment:
-      name: preview
-      url: ${{ steps.upload.outputs.url }}
     env:
-      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
     steps:
@@ -38,9 +30,6 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
 
-      - name: Check that every value points at the dev Supabase project
-        run: node scripts/check-deploy-env.ts --no-db
-
       # Same checks as the quality gate, so a preview exists only for code that passes it.
       - name: Lint
         run: bun run lint
@@ -49,39 +38,9 @@ jobs:
       - name: Build
         run: bun run build
 
-      - name: Upload preview version
-        id: upload
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          bunx wrangler versions upload --env dev --preview-alias "pr-$PR_NUMBER" \
-            --message "PR #$PR_NUMBER $GITHUB_SHA"
-          url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // empty' "$WRANGLER_OUTPUT_FILE_PATH")
-          if [ -z "$url" ]; then
-            echo "::error::Wrangler returned no preview alias URL."
-            exit 1
-          fi
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-
-      - name: Post or update the preview comment
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          URL: ${{ steps.upload.outputs.url }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          marker='<!-- pr-preview -->'
-          body="$marker
-          **Preview:** $URL
-
-          Built from $HEAD_SHA with the \`goooodstuff-dev\` Supabase project."
-          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
-            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n1)
-          if [ -n "$id" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
-          else
-            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
-          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-dist
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error

@@ -104,7 +104,7 @@ The app runs on Cloudflare Workers with static assets (`wrangler.jsonc`, `public
 | Environment | Trigger | Worker | Supabase project | GitHub environment |
 | --- | --- | --- | --- | --- |
 | Dev | Push to `main` (`.github/workflows/deploy-dev.yml`) | `goooodstuff-dev` | `goooodstuff-dev` | `dev` |
-| PR preview | Pull request to `main` from this repo (`.github/workflows/pr-preview.yml`) | `goooodstuff-dev` version, alias `pr-<number>` | `goooodstuff-dev` | `preview` |
+| PR preview | Pull request to `main` from this repo (`pr-preview.yml`, then `pr-preview-upload.yml`) | `goooodstuff-dev` version, alias `pr-<number>` | `goooodstuff-dev` | `preview` |
 | Production | `Deploy production` with a `v*` tag (#119) | `goooodstuff` | `goooodstuff-prod` | `production` |
 
 The environments are isolated: separate Workers, Supabase projects, Cloudflare API tokens and GitHub environments. Never put a production value in `dev` or at repo level.
@@ -120,7 +120,7 @@ Each GitHub environment needs:
 | `VITE_SUPABASE_URL` | Variable | `https://<ref>.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | Variable | That project's public anon key |
 
-The `preview` environment has every value above except `SUPABASE_DB_URL`, so a pull request never applies migrations. It uses the dev Cloudflare token and dev Supabase values. Each push to a pull request uploads a new version to the same `pr-<number>` alias and updates one comment with the URL.
+PR previews run in two steps. `pr-preview.yml` builds the pull request with the repo-level dev `VITE_SUPABASE_*` values and gets no secrets. `pr-preview-upload.yml` runs from `main` (`workflow_run`), so a pull request cannot change it. It checks that the build talks only to `SUPABASE_PROJECT_REF`, uploads `dist/` as a version of the dev Worker at the alias `pr-<number>`, and updates one comment with the URL. The `preview` environment is limited to `main` and holds only `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `SUPABASE_PROJECT_REF`. It has no `SUPABASE_DB_URL`, so a preview never applies migrations. A change to `pr-preview-upload.yml` takes effect only after it merges.
 
 A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/check-deploy-env.ts`), applies migrations, builds and runs `wrangler deploy --env <environment>`. Roll back with `wrangler rollback --env <environment>`. Migrations never roll back, so keep them backward-compatible.
 

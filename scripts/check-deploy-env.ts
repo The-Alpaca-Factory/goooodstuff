@@ -34,14 +34,10 @@ function dbUrlRef(dbUrl: string): string | undefined {
 }
 
 // Errors never include values: they end up in public CI logs.
-export function checkDeployEnv(
-  env: DeployEnv,
-  { requireDbUrl = true }: { requireDbUrl?: boolean } = {},
-): string[] {
-  const required = ['SUPABASE_PROJECT_REF', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'] as const;
-  const missing = [...required, ...(requireDbUrl ? (['SUPABASE_DB_URL'] as const) : [])].filter(
-    (key) => !env[key]?.trim(),
-  );
+export function checkDeployEnv(env: DeployEnv): string[] {
+  const missing = (
+    ['SUPABASE_PROJECT_REF', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_DB_URL'] as const
+  ).filter((key) => !env[key]?.trim());
   if (missing.length > 0) return missing.map((key) => `${key} is not set.`);
 
   const ref = env.SUPABASE_PROJECT_REF!.trim();
@@ -62,7 +58,7 @@ export function checkDeployEnv(
     errors.push('VITE_SUPABASE_ANON_KEY belongs to a different project.');
   }
 
-  if (requireDbUrl && dbUrlRef(env.SUPABASE_DB_URL!.trim()) !== ref) {
+  if (dbUrlRef(env.SUPABASE_DB_URL!.trim()) !== ref) {
     errors.push('SUPABASE_DB_URL does not point at SUPABASE_PROJECT_REF.');
   }
 
@@ -70,7 +66,7 @@ export function checkDeployEnv(
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const errors = checkDeployEnv(process.env, { requireDbUrl: !process.argv.includes('--no-db') });
+  const errors = checkDeployEnv(process.env);
   for (const error of errors) console.error(`::error::${error}`);
   if (errors.length > 0) process.exit(1);
   console.log('Deploy environment points at one Supabase project.');

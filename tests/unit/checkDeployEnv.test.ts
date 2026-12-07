@@ -36,12 +36,6 @@ describe('checkDeployEnv', () => {
     ).toEqual([]);
   });
 
-  it('skips the database URL when the run applies no migrations', () => {
-    const previewEnv = { ...devEnv, SUPABASE_DB_URL: undefined };
-    expect(checkDeployEnv(previewEnv, { requireDbUrl: false })).toEqual([]);
-    expect(checkDeployEnv({}, { requireDbUrl: false })).toHaveLength(3);
-  });
-
   it('reports every missing value', () => {
     expect(checkDeployEnv({})).toHaveLength(4);
   });
