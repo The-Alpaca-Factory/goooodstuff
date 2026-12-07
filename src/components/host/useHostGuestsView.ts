@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import type { HostGuestBooking } from '../services/hostGuestsService';
-import type { Listing, Session } from '../types';
+import type { HostGuestBooking } from '../../services/hostGuestsService';
+import type { Listing, Session } from '../../types';
 import {
   collectSessionDates,
   computeGuestSummaryStats,
@@ -11,7 +11,7 @@ import {
   searchGuestBookings,
   type GuestBooking,
   type HostStatusFilter,
-} from '../utils/hostGuestsBuckets';
+} from '../../utils/hostGuestsBuckets';
 
 interface GuestsViewInput {
   listing: Listing | null | undefined;

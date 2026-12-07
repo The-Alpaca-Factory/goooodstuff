@@ -33,8 +33,8 @@ import {
   GuestsSignInRequired,
 } from '../../components/host/HostGuestsStateScreens';
 import { HostTransferSlipModal } from '../../components/host/HostTransferSlipModal';
-import { useHostGuestsLiveList } from '../../hooks/useHostGuestsLiveList';
-import { useHostGuestsView } from '../../hooks/useHostGuestsView';
+import { useHostGuestsLiveList } from '../../components/host/useHostGuestsLiveList';
+import { useHostGuestsView } from '../../components/host/useHostGuestsView';
 import { buildGuestListCsv } from '../../utils/guestListCsv';
 import { copyTextToClipboard, downloadCsvFile } from '../../utils/guestListFileActions';
 import type { GuestBooking, HostStatusFilter } from '../../utils/hostGuestsBuckets';

@@ -8,7 +8,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
-      // Fall back to textarea copy below
+      // Clipboard API can reject without a user gesture or on insecure origins
     }
   }
 

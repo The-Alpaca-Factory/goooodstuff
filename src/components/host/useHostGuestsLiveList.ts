@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isSupabaseConfigured } from '../lib/supabase';
-import type { useAuth } from '../store/auth';
-import { fetchMyListingBySlug } from '../services/hostListingsService';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import type { User } from '@supabase/supabase-js';
+import { fetchMyListingBySlug } from '../../services/hostListingsService';
 import {
   fetchListingBookingsForHost,
   type HostGuestBooking,
-} from '../services/hostGuestsService';
-import type { Listing } from '../types';
+} from '../../services/hostGuestsService';
+import type { Listing } from '../../types';
 
 interface LiveListOptions {
   slug: string | undefined;
   authLoading: boolean;
-  user: ReturnType<typeof useAuth>['user'];
+  user: User | null;
 }
 
 export function useHostGuestsLiveList({
