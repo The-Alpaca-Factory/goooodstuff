@@ -1,0 +1,335 @@
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Loader2,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Sparkles,
+  Store,
+  User,
+  XCircle,
+} from 'lucide-react';
+import type { StudioApplication } from '../../services/studioService';
+import { ALL_CATEGORIES } from '../../data/listings';
+import type { ListingCategory } from '../../types';
+import {
+  formatStudioTimestamp,
+  getStatusBadgeConfig,
+} from '../../utils/studioApplicationDisplay';
+import { CategoryIcon } from '../CategoryIcon';
+
+const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
+
+interface StudioApplicationCardProps {
+  studio: StudioApplication;
+  isBusy: boolean;
+  isRejectOpen: boolean;
+  rejectionDraft: string;
+  rejectionError: string | null;
+  onApprove: () => void;
+  onStartReject: () => void;
+  onCancelReject: () => void;
+  onConfirmReject: () => void;
+  onRejectionDraftChange: (value: string) => void;
+}
+
+export function StudioApplicationCard({
+  studio,
+  isBusy,
+  isRejectOpen,
+  rejectionDraft,
+  rejectionError,
+  onApprove,
+  onStartReject,
+  onCancelReject,
+  onConfirmReject,
+  onRejectionDraftChange,
+}: StudioApplicationCardProps) {
+  const statusBadge = getStatusBadgeConfig(studio.verification_status);
+  const contact = studio.owner.contact_phone_or_line?.trim();
+  const contactLooksLikePhone = Boolean(contact) && /^[+\d]/.test(contact ?? '');
+
+  return (
+    <article
+      key={studio.id}
+      className="rounded-3xl border border-border bg-white p-4 shadow-xs"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ink text-brand">
+              <Store size={15} strokeWidth={2.2} aria-hidden="true" />
+            </span>
+            <h2 className="truncate text-[16px] font-extrabold leading-tight text-foreground">
+              {studio.name}
+            </h2>
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11.5px] font-semibold text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-foreground">
+              <MapPin size={11} strokeWidth={2.3} aria-hidden="true" />
+              {studio.primary_neighborhood}
+            </span>
+
+            <span className="inline-flex items-center gap-1">
+              <Clock size={11} strokeWidth={2.2} aria-hidden="true" />
+              {formatStudioTimestamp(studio.created_at)}
+            </span>
+
+            {studio.draftListingCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-foreground">
+                <FileText size={11} strokeWidth={2.2} aria-hidden="true" />
+                {studio.draftListingCount}{' '}
+                {studio.draftListingCount === 1
+                  ? 'draft'
+                  : 'drafts'}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider ${statusBadge.className}`}
+        >
+          {statusBadge.label}
+        </span>
+      </div>
+
+      <div className="mt-3.5 space-y-1.5 rounded-2xl bg-secondary/55 px-3.5 py-3 text-[12.5px]">
+        <div className="flex items-center gap-2 text-foreground">
+          <User
+            size={13}
+            strokeWidth={2.2}
+            className="shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span className="font-bold">
+            {studio.owner.display_name.trim() || 'Unnamed Host'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 text-muted-foreground">
+          <Mail
+            size={13}
+            strokeWidth={2.2}
+            className="shrink-0"
+            aria-hidden="true"
+          />
+          <span className="truncate">
+            {studio.owner.email || 'No email on profile'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 text-muted-foreground">
+          {contactLooksLikePhone ? (
+            <Phone
+              size={13}
+              strokeWidth={2.2}
+              className="shrink-0"
+              aria-hidden="true"
+            />
+          ) : (
+            <MessageCircle
+              size={13}
+              strokeWidth={2.2}
+              className="shrink-0"
+              aria-hidden="true"
+            />
+          )}
+          <span className="truncate">
+            {contact || 'No Thai phone or LINE ID'}
+          </span>
+        </div>
+      </div>
+
+      {(studio.teaching_categories.length > 0 ||
+        studio.custom_categories.length > 0) && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {studio.teaching_categories.map((cat) => (
+            <span
+              key={`cat-${studio.id}-${cat}`}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-white px-2.5 py-1 text-[11.5px] font-bold text-foreground"
+            >
+              {VALID_CATEGORIES.has(cat) && (
+                <CategoryIcon
+                  category={cat as ListingCategory}
+                  size={11}
+                  strokeWidth={2.3}
+                />
+              )}
+              <span>{cat}</span>
+            </span>
+          ))}
+
+          {studio.custom_categories.map((custom) => (
+            <span
+              key={`custom-${studio.id}-${custom}`}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--ink)]/15 bg-secondary px-2.5 py-1 text-[11.5px] font-bold text-foreground"
+            >
+              <Sparkles
+                size={11}
+                strokeWidth={2.3}
+                className="text-success"
+                aria-hidden="true"
+              />
+              <span>{custom}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
+        {studio.bio.trim() || 'No studio bio provided yet.'}
+      </p>
+
+      {studio.verification_status === 'rejected' &&
+        studio.rejection_note && (
+          <div className="mt-3 rounded-2xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-[12.5px] leading-snug">
+            <p className="font-bold text-destructive">
+              Rejection note
+            </p>
+            <p className="mt-0.5 text-foreground">
+              {studio.rejection_note}
+            </p>
+          </div>
+        )}
+
+      {studio.verification_status === 'approved' &&
+        studio.verified_at && (
+          <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-success">
+            <CheckCircle2 size={14} aria-hidden="true" />
+            <span>
+              Verified {formatStudioTimestamp(studio.verified_at)}
+            </span>
+          </div>
+        )}
+
+      {studio.verification_status === 'pending' && (
+        <div className="mt-4">
+          {!isRejectOpen ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={onApprove}
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[var(--brand)] px-4 text-[13px] font-extrabold uppercase tracking-wider text-[var(--brand-foreground)] shadow-xs transition hover:brightness-95 active:scale-[0.98] disabled:opacity-50"
+              >
+                {isBusy ? (
+                  <Loader2
+                    size={15}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Check
+                    size={15}
+                    strokeWidth={2.8}
+                    aria-hidden="true"
+                  />
+                )}
+                <span>Approve</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={onStartReject}
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-border bg-white px-4 text-[13px] font-extrabold uppercase tracking-wider text-foreground transition hover:border-destructive/50 hover:text-destructive active:scale-[0.98] disabled:opacity-50"
+              >
+                <XCircle
+                  size={15}
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <span>Reject</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5 rounded-2xl border border-border bg-secondary/45 p-3">
+              <label
+                htmlFor={`reject-note-${studio.id}`}
+                className="block text-[12px] font-bold text-foreground"
+              >
+                Rejection note{' '}
+                <span className="text-destructive">*</span>
+              </label>
+              <textarea
+                id={`reject-note-${studio.id}`}
+                rows={3}
+                value={rejectionDraft}
+                onChange={(e) => onRejectionDraftChange(e.target.value)}
+                placeholder="Explain what the Host should update (e.g. add studio bio or Bangkok neighborhood details)..."
+                autoFocus
+                className="w-full resize-none rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13.5px] leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
+              />
+              {rejectionError && (
+                <p
+                  role="alert"
+                  className="text-[12px] font-medium text-destructive"
+                >
+                  {rejectionError}
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={onCancelReject}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-white px-3 text-[12.5px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={onConfirmReject}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-destructive px-3 text-[12.5px] font-extrabold uppercase tracking-wider text-white transition hover:opacity-95 active:scale-[0.98] disabled:opacity-50"
+                >
+                  {isBusy ? (
+                    <Loader2
+                      size={14}
+                      className="animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <span>Confirm Reject</span>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {studio.verification_status === 'rejected' && (
+        <div className="mt-4">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={onApprove}
+            className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[var(--brand)] px-4 text-[13px] font-extrabold uppercase tracking-wider text-[var(--brand-foreground)] shadow-xs transition hover:brightness-95 active:scale-[0.98] disabled:opacity-50"
+          >
+            {isBusy ? (
+              <Loader2
+                size={15}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <Check
+                size={15}
+                strokeWidth={2.8}
+                aria-hidden="true"
+              />
+            )}
+            <span>Approve</span>
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
