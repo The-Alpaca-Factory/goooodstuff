@@ -67,7 +67,7 @@ export interface ResendTransportOptions {
 }
 
 export function createResendEmailTransport(
-  options: ResendTransportOptions
+  options: ResendTransportOptions,
 ): EmailTransport {
   const {
     apiKey,
@@ -97,7 +97,7 @@ export function createResendEmailTransport(
       if (!response.ok) {
         const bodyText = await response.text().catch(() => '');
         throw new Error(
-          `Resend API error (${response.status}): ${bodyText || response.statusText}`
+          `Resend API error (${response.status}): ${bodyText || response.statusText}`,
         );
       }
 

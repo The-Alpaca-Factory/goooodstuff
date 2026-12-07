@@ -21,9 +21,7 @@ export function DateGuestsSection({
 }: DateGuestsSectionProps) {
   return (
     <section aria-label="Participants">
-      <h2 className="text-[15px] font-bold text-foreground">
-        Guests
-      </h2>
+      <h2 className="text-[15px] font-bold text-foreground">Guests</h2>
       <div className="mt-3 flex items-center justify-between rounded-3xl border border-border bg-card px-4 py-4">
         <div>
           <p className="text-[15px] font-bold text-foreground">People</p>

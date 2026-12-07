@@ -19,7 +19,7 @@ interface ReviewsListProps {
   hasReviewed?: boolean;
   onSubmitReview?: (
     rating: number,
-    comment: string
+    comment: string,
   ) => Promise<{ error: string | null }>;
 }
 
@@ -70,11 +70,7 @@ export function ReviewsList({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2">
-          <Star
-            size={17}
-            className="fill-star text-star"
-            aria-hidden="true"
-          />
+          <Star size={17} className="fill-star text-star" aria-hidden="true" />
           <span className="text-[15px] font-bold text-foreground">
             {reviewCount > 0
               ? `${rating.toFixed(1)} · ${reviewCount} ${
@@ -148,10 +144,7 @@ export function ReviewsList({
           </div>
 
           <div className="mt-3.5">
-            <label
-              htmlFor="listing-review-comment"
-              className="sr-only"
-            >
+            <label htmlFor="listing-review-comment" className="sr-only">
               Review comment (optional)
             </label>
             <textarea
@@ -209,7 +202,8 @@ export function ReviewsList({
             <MessageSquare size={18} aria-hidden="true" />
           </div>
           <p className="mt-3 text-[14px] font-semibold leading-relaxed text-foreground">
-            No reviews yet — Be the first verified guest to share your experience
+            No reviews yet — Be the first verified guest to share your
+            experience
           </p>
         </div>
       ) : (

@@ -20,10 +20,7 @@ import { DateGuestsSection } from '../components/booking/DateGuestsSection';
 import { SessionTimePicker } from '../components/booking/SessionTimePicker';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
-import {
-  createListingNavState,
-  getListingOrigin,
-} from '../utils/navigation';
+import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import {
   isSessionOpen,
   pickInitialSession,
@@ -42,12 +39,12 @@ export default function BookingDatePage() {
   const { liveListing, fetchingListing } = useLiveListing(
     slug,
     storeListing,
-    isSupabaseConfigured
+    isSupabaseConfigured,
   );
   const listing = liveListing ?? storeListing;
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
-    [listing]
+    [listing],
   );
   const hasLiveSessions = sessions.length > 0;
 
@@ -63,7 +60,7 @@ export default function BookingDatePage() {
 
   const initialSession = useMemo<Session | null>(
     () => pickInitialSession(sessions, searchParams),
-    [sessions, searchParams]
+    [sessions, searchParams],
   );
 
   const initialDate = useMemo(() => {
@@ -102,7 +99,7 @@ export default function BookingDatePage() {
     if (!listing || !listing.youthAllowed) return 0;
     const raw = Number.parseInt(
       searchParams.get('youth') ?? searchParams.get('youths') ?? '0',
-      10
+      10,
     );
     if (Number.isNaN(raw)) return 0;
     return Math.max(0, Math.min(listing.maxGroupSize, raw));
@@ -131,7 +128,7 @@ export default function BookingDatePage() {
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedTime, setSelectedTime] = useState(initialTime);
   const [selectedSessionId, setSelectedSessionId] = useState<string>(
-    initialSession?.id ?? ''
+    initialSession?.id ?? '',
   );
   const [people, setPeople] = useState(initialPeople);
 
@@ -144,10 +141,8 @@ export default function BookingDatePage() {
 
   const sessionsForDate = useMemo(
     () =>
-      hasLiveSessions
-        ? sessions.filter((s) => s.dateIso === selectedDate)
-        : [],
-    [hasLiveSessions, sessions, selectedDate]
+      hasLiveSessions ? sessions.filter((s) => s.dateIso === selectedDate) : [],
+    [hasLiveSessions, sessions, selectedDate],
   );
 
   const selectedSession = useMemo<Session | null>(() => {
@@ -158,13 +153,19 @@ export default function BookingDatePage() {
     }
     return (
       sessionsForDate.find(
-        (s) => s.startTime === selectedTime && isSessionOpen(s)
+        (s) => s.startTime === selectedTime && isSessionOpen(s),
       ) ??
       sessionsForDate.find(isSessionOpen) ??
       sessionsForDate[0] ??
       null
     );
-  }, [hasLiveSessions, sessions, selectedSessionId, sessionsForDate, selectedTime]);
+  }, [
+    hasLiveSessions,
+    sessions,
+    selectedSessionId,
+    sessionsForDate,
+    selectedTime,
+  ]);
 
   const maxSelectableSeats = useMemo(() => {
     if (!listing) return 1;
@@ -172,7 +173,7 @@ export default function BookingDatePage() {
       if (!isSessionOpen(selectedSession)) return 0;
       return Math.max(
         1,
-        Math.min(listing.maxGroupSize, selectedSession.remainingSeats)
+        Math.min(listing.maxGroupSize, selectedSession.remainingSeats),
       );
     }
     return Math.max(1, listing.maxGroupSize);
@@ -207,7 +208,8 @@ export default function BookingDatePage() {
     setSelectedDate(isoDate);
     if (hasLiveSessions) {
       const nextSessions = sessions.filter((s) => s.dateIso === isoDate);
-      const preferred = nextSessions.find(isSessionOpen) ?? nextSessions[0] ?? null;
+      const preferred =
+        nextSessions.find(isSessionOpen) ?? nextSessions[0] ?? null;
       setSelectedSessionId(preferred?.id ?? '');
       setSelectedTime(preferred?.startTime ?? '');
       return;
@@ -230,7 +232,8 @@ export default function BookingDatePage() {
   const hasBookableSelection = hasLiveSessions
     ? Boolean(selectedSession && isSessionOpen(selectedSession))
     : Boolean(selectedDate && selectedTime);
-  const canContinue = hasBookableSelection && people >= 1 && people <= maxSelectableSeats;
+  const canContinue =
+    hasBookableSelection && people >= 1 && people <= maxSelectableSeats;
 
   const handleContinue = () => {
     if (requiresSignIn) {
@@ -241,7 +244,7 @@ export default function BookingDatePage() {
 
     const preservedYouth = Math.min(
       initialYouth,
-      initialAdults > 0 ? Math.max(0, people - 1) : people
+      initialAdults > 0 ? Math.max(0, people - 1) : people,
     );
     const nextAdults = people - preservedYouth;
     const qs = new URLSearchParams({

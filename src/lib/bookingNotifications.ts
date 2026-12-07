@@ -43,10 +43,12 @@ export interface BookingNotificationContext {
 
 export type BookingNotifier = (
   event: BookingLifecycleEvent,
-  booking: NotifiableBooking
+  booking: NotifiableBooking,
 ) => Promise<void>;
 
-export function createEdgeFunctionNotifier(client: SupabaseClient): BookingNotifier {
+export function createEdgeFunctionNotifier(
+  client: SupabaseClient,
+): BookingNotifier {
   return async (event, booking) => {
     const { data, error } = await client.functions.invoke(
       'notify-booking-lifecycle',
@@ -61,7 +63,7 @@ export function createEdgeFunctionNotifier(client: SupabaseClient): BookingNotif
             ? { cancelReason: booking.cancel_reason }
             : {}),
         },
-      }
+      },
     );
     if (error) {
       throw new Error(error.message);
@@ -72,7 +74,7 @@ export function createEdgeFunctionNotifier(client: SupabaseClient): BookingNotif
       (data as { ok?: boolean }).ok === false
     ) {
       throw new Error(
-        (data as { error?: string }).error ?? 'Notification failed'
+        (data as { error?: string }).error ?? 'Notification failed',
       );
     }
   };
@@ -100,7 +102,7 @@ function formatSeatsSummary(adults: number, youths: number): string {
 
 export function buildSlipUploadedHostEmail(
   booking: NotifiableBooking,
-  context: { hostEmail: string; listingTitle: string }
+  context: { hostEmail: string; listingTitle: string },
 ): EmailMessage {
   const subject = `New Transfer Slip to review · ${context.listingTitle}`;
   const total = `฿${booking.total.toLocaleString('en-US')}`;
@@ -123,7 +125,7 @@ export function buildBookingApprovedGuestEmail(
     sessionDateLabel?: string | null;
     sessionTimeLabel?: string | null;
     meetingPoint?: string | null;
-  }
+  },
 ): EmailMessage {
   const subject = `Your booking is confirmed · ${context.listingTitle}`;
   const total = `฿${booking.total.toLocaleString('en-US')}`;
@@ -162,11 +164,15 @@ export function buildBookingRejectedGuestEmail(
     listingSlug?: string | null;
     studioName?: string | null;
     rejectionReason?: string | null;
-  }
+  },
 ): EmailMessage {
   const subject = `Transfer Slip rejected · ${context.listingTitle}`;
   const studioLabel = context.studioName?.trim() || 'The host';
-  const reason = (context.rejectionReason ?? booking.rejection_reason ?? '').trim();
+  const reason = (
+    context.rejectionReason ??
+    booking.rejection_reason ??
+    ''
+  ).trim();
   const bookAgainPath = context.listingSlug
     ? `/listings/${context.listingSlug}/book`
     : null;
@@ -198,7 +204,7 @@ export function buildSlipOverdueHostEmail(
     listingTitle: string;
     sessionDateLabel?: string | null;
     sessionTimeLabel?: string | null;
-  }
+  },
 ): EmailMessage {
   const subject = `Reminder: Transfer Slip waiting over 12 hours · ${context.listingTitle}`;
   const total = `฿${booking.total.toLocaleString('en-US')}`;
@@ -230,7 +236,7 @@ export function buildGuestCancelledHostEmail(
     guestContact?: string | null;
     sessionDateLabel?: string | null;
     sessionTimeLabel?: string | null;
-  }
+  },
 ): EmailMessage {
   const subject = `Guest cancelled · ${context.listingTitle}`;
   const total = `฿${booking.total.toLocaleString('en-US')}`;
@@ -238,7 +244,11 @@ export function buildGuestCancelledHostEmail(
   const sessionBits = [context.sessionDateLabel, context.sessionTimeLabel]
     .filter(Boolean)
     .join(' at ');
-  const guestContact = (context.guestContact ?? booking.guest_contact ?? '').trim();
+  const guestContact = (
+    context.guestContact ??
+    booking.guest_contact ??
+    ''
+  ).trim();
 
   const lines = [
     `${booking.guest_name} cancelled their booking (${seats}, ticket ${booking.ticket_code}) for ${context.listingTitle}.`,
@@ -275,7 +285,7 @@ export function buildSessionCancelledGuestEmail(
     sessionDateLabel?: string | null;
     sessionTimeLabel?: string | null;
     cancelReason?: string | null;
-  }
+  },
 ): EmailMessage {
   const subject = `Session cancelled · ${context.listingTitle}`;
   const studioLabel = context.studioName?.trim() || 'The host';
@@ -315,7 +325,7 @@ export function buildBookingRefundedGuestEmail(
     studioName?: string | null;
     sessionDateLabel?: string | null;
     sessionTimeLabel?: string | null;
-  }
+  },
 ): EmailMessage {
   const subject = `Refund confirmed · ${context.listingTitle}`;
   const studioLabel = context.studioName?.trim() || 'The host';
@@ -344,27 +354,31 @@ export function buildBookingRefundedGuestEmail(
 export function createTransportNotifier(
   transport: EmailTransport,
   resolveContext: (
-    booking: NotifiableBooking
-  ) => Promise<BookingNotificationContext>
+    booking: NotifiableBooking,
+  ) => Promise<BookingNotificationContext>,
 ): BookingNotifier {
   return async (event, booking) => {
     const context = await resolveContext(booking);
     switch (event) {
       case 'slip_uploaded': {
         if (!context.hostEmail) {
-          throw new Error('Host email unavailable for slip_uploaded notification');
+          throw new Error(
+            'Host email unavailable for slip_uploaded notification',
+          );
         }
         await transport.send(
           buildSlipUploadedHostEmail(booking, {
             hostEmail: context.hostEmail,
             listingTitle: context.listingTitle,
-          })
+          }),
         );
         return;
       }
       case 'booking_approved': {
         if (!context.guestEmail) {
-          throw new Error('Guest email unavailable for booking_approved notification');
+          throw new Error(
+            'Guest email unavailable for booking_approved notification',
+          );
         }
         await transport.send(
           buildBookingApprovedGuestEmail(booking, {
@@ -374,13 +388,15 @@ export function createTransportNotifier(
             sessionDateLabel: context.sessionDateLabel,
             sessionTimeLabel: context.sessionTimeLabel,
             meetingPoint: context.meetingPoint,
-          })
+          }),
         );
         return;
       }
       case 'booking_rejected': {
         if (!context.guestEmail) {
-          throw new Error('Guest email unavailable for booking_rejected notification');
+          throw new Error(
+            'Guest email unavailable for booking_rejected notification',
+          );
         }
         await transport.send(
           buildBookingRejectedGuestEmail(booking, {
@@ -388,14 +404,17 @@ export function createTransportNotifier(
             listingTitle: context.listingTitle,
             listingSlug: context.listingSlug,
             studioName: context.studioName,
-            rejectionReason: context.rejectionReason ?? booking.rejection_reason,
-          })
+            rejectionReason:
+              context.rejectionReason ?? booking.rejection_reason,
+          }),
         );
         return;
       }
       case 'slip_overdue': {
         if (!context.hostEmail) {
-          throw new Error('Host email unavailable for slip_overdue notification');
+          throw new Error(
+            'Host email unavailable for slip_overdue notification',
+          );
         }
         await transport.send(
           buildSlipOverdueHostEmail(booking, {
@@ -403,13 +422,15 @@ export function createTransportNotifier(
             listingTitle: context.listingTitle,
             sessionDateLabel: context.sessionDateLabel,
             sessionTimeLabel: context.sessionTimeLabel,
-          })
+          }),
         );
         return;
       }
       case 'guest_cancelled': {
         if (!context.hostEmail) {
-          throw new Error('Host email unavailable for guest_cancelled notification');
+          throw new Error(
+            'Host email unavailable for guest_cancelled notification',
+          );
         }
         await transport.send(
           buildGuestCancelledHostEmail(booking, {
@@ -418,13 +439,15 @@ export function createTransportNotifier(
             guestContact: context.guestContact ?? booking.guest_contact,
             sessionDateLabel: context.sessionDateLabel,
             sessionTimeLabel: context.sessionTimeLabel,
-          })
+          }),
         );
         return;
       }
       case 'session_cancelled': {
         if (!context.guestEmail) {
-          throw new Error('Guest email unavailable for session_cancelled notification');
+          throw new Error(
+            'Guest email unavailable for session_cancelled notification',
+          );
         }
         await transport.send(
           buildSessionCancelledGuestEmail(booking, {
@@ -434,13 +457,15 @@ export function createTransportNotifier(
             sessionDateLabel: context.sessionDateLabel,
             sessionTimeLabel: context.sessionTimeLabel,
             cancelReason: context.cancelReason ?? booking.cancel_reason,
-          })
+          }),
         );
         return;
       }
       case 'booking_refunded': {
         if (!context.guestEmail) {
-          throw new Error('Guest email unavailable for booking_refunded notification');
+          throw new Error(
+            'Guest email unavailable for booking_refunded notification',
+          );
         }
         await transport.send(
           buildBookingRefundedGuestEmail(booking, {
@@ -449,7 +474,7 @@ export function createTransportNotifier(
             studioName: context.studioName,
             sessionDateLabel: context.sessionDateLabel,
             sessionTimeLabel: context.sessionTimeLabel,
-          })
+          }),
         );
         return;
       }

@@ -20,8 +20,8 @@ export function VerificationPendingNotice() {
       >
         <Clock size={16} className="mt-0.5 shrink-0 text-amber-700" />
         <p className="font-semibold">
-          Host Verification pending — you can draft workshops now and
-          publish once approved
+          Host Verification pending — you can draft workshops now and publish
+          once approved
         </p>
       </div>
     </div>
@@ -40,18 +40,13 @@ export function VerificationRejectedNotice({
         className="rounded-2xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-[12px] leading-relaxed text-foreground"
       >
         <div className="flex items-start gap-2.5">
-          <ShieldAlert
-            size={16}
-            className="mt-0.5 shrink-0 text-destructive"
-          />
+          <ShieldAlert size={16} className="mt-0.5 shrink-0 text-destructive" />
           <div className="min-w-0 flex-1">
             <p className="font-bold text-destructive">
               Host Verification needs updates
             </p>
             {rejectionNote && (
-              <p className="mt-1 text-foreground/85">
-                {rejectionNote}
-              </p>
+              <p className="mt-1 text-foreground/85">{rejectionNote}</p>
             )}
             <Link
               to="/onboarding/host"
@@ -114,8 +109,8 @@ export function HostSignInPrompt() {
           Sign in to manage your Studio
         </h2>
         <p className="mx-auto mt-3 max-w-[280px] text-[14px] leading-relaxed text-muted-foreground">
-          Sign in to draft workshops, manage sessions, and track guest
-          bookings in Bangkok.
+          Sign in to draft workshops, manage sessions, and track guest bookings
+          in Bangkok.
         </p>
         <Link
           to="/login"
@@ -140,8 +135,8 @@ export function HostStudioOnboardingPrompt() {
           Set up your Studio first
         </h2>
         <p className="mx-auto mt-3 max-w-[285px] text-[14px] leading-relaxed text-muted-foreground">
-          Tell us your Studio name and Bangkok neighborhood to start
-          drafting workshops.
+          Tell us your Studio name and Bangkok neighborhood to start drafting
+          workshops.
         </p>
         <Link
           to="/onboarding/host"
@@ -177,8 +172,8 @@ export function HostFirstListingPrompt() {
           Host your first workshop
         </h2>
         <p className="mx-auto mt-3 max-w-[285px] text-[14px] leading-relaxed text-muted-foreground">
-          Create a Bangkok experience and publish it live to Discover.
-          Manage sessions and check in guests right from your phone.
+          Create a Bangkok experience and publish it live to Discover. Manage
+          sessions and check in guests right from your phone.
         </p>
 
         <Link

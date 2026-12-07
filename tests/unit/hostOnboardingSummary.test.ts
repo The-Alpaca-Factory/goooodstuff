@@ -11,7 +11,7 @@ describe('buildHostSummaryPills', () => {
     const { visiblePills, remainingCount } = buildHostSummaryPills(
       'Ari',
       [first, second],
-      ['Pottery']
+      ['Pottery'],
     );
     expect(visiblePills).toEqual([
       { kind: 'area', label: 'Ari' },
@@ -26,7 +26,7 @@ describe('buildHostSummaryPills', () => {
     const { visiblePills, remainingCount } = buildHostSummaryPills(
       'Thonglor',
       [],
-      ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+      ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
     );
     expect(visiblePills).toHaveLength(5);
     expect(visiblePills[0]).toEqual({ kind: 'area', label: 'Thonglor' });

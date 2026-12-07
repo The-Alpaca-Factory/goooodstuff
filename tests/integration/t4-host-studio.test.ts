@@ -24,7 +24,7 @@ const TINY_PNG_BYTES = Buffer.from(TINY_PNG_BASE64, 'base64');
 
 function futureSessionRange(daysAhead: number, hourUtc = 7, durationHours = 2) {
   const start = new Date(
-    Date.now() + daysAhead * 24 * 60 * 60 * 1000 + hourUtc * 60 * 60 * 1000
+    Date.now() + daysAhead * 24 * 60 * 60 * 1000 + hourUtc * 60 * 60 * 1000,
   );
   start.setUTCMinutes(0, 0, 0);
   const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
@@ -92,20 +92,23 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     }
     pendingStudioId = pendingStudio.id;
 
-    const { data: approvedStudio, error: approvedErr } = await approvedHost.client
-      .from('studios')
-      .insert({
-        owner_id: approvedHost.id,
-        name: 'สตูดิโออารีย์ · Ari Craft Collective',
-        bio: 'Verified Bangkok host studio.',
-        primary_neighborhood: 'Ari',
-        teaching_categories: ['Craft', 'Other'],
-        custom_categories: ['ปั้นเซรามิกมือ'],
-      })
-      .select('id')
-      .single();
+    const { data: approvedStudio, error: approvedErr } =
+      await approvedHost.client
+        .from('studios')
+        .insert({
+          owner_id: approvedHost.id,
+          name: 'สตูดิโออารีย์ · Ari Craft Collective',
+          bio: 'Verified Bangkok host studio.',
+          primary_neighborhood: 'Ari',
+          teaching_categories: ['Craft', 'Other'],
+          custom_categories: ['ปั้นเซรามิกมือ'],
+        })
+        .select('id')
+        .single();
     if (approvedErr || !approvedStudio) {
-      throw new Error(`Failed creating approved studio: ${approvedErr?.message}`);
+      throw new Error(
+        `Failed creating approved studio: ${approvedErr?.message}`,
+      );
     }
     approvedStudioId = approvedStudio.id;
 
@@ -144,7 +147,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
       'listing-covers',
       coverBlob,
       'studio-cover.png',
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(coverRes.error).toBeNull();
     expect(coverRes.url).toBeTruthy();
@@ -158,7 +161,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
       'promptpay-qrs',
       TINY_PNG_DATA_URL,
       'promptpay-qr.png',
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(qrRes.error).toBeNull();
     expect(qrRes.url).toBeTruthy();
@@ -208,11 +211,16 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         maxGroupSize: 6,
         cancellationPolicy: 'free_24h',
         images: [{ url: uploadedCoverUrl, alt: 'Cover' }],
-        about: { intro: 'Draft intro', steps: [], included: [], goodToKnow: [] },
+        about: {
+          intro: 'Draft intro',
+          steps: [],
+          included: [],
+          goodToKnow: [],
+        },
         status: 'published',
         sessions: [{ ...sessionTime, capacity: 6 }],
       },
-      { client: pendingHost.client }
+      { client: pendingHost.client },
     );
     expect(publishAttempt.listing).toBeNull();
     expect(publishAttempt.error).toMatch(/Host Verification/i);
@@ -230,11 +238,16 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         maxGroupSize: 8,
         cancellationPolicy: 'free_24h',
         images: [{ url: uploadedCoverUrl, alt: 'Cover' }],
-        about: { intro: 'Draft intro', steps: [], included: [], goodToKnow: [] },
+        about: {
+          intro: 'Draft intro',
+          steps: [],
+          included: [],
+          goodToKnow: [],
+        },
         status: 'paused',
         sessions: [{ ...sessionTime, capacity: 8 }],
       },
-      { client: pendingHost.client }
+      { client: pendingHost.client },
     );
     expect(draftRes.error).toBeNull();
     expect(draftRes.listing).not.toBeNull();
@@ -249,15 +262,15 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     expect(myStudioRes.error).toBeNull();
     expect(myStudioRes.studio?.id).toBe(pendingStudioId);
     expect(myStudioRes.studio?.verification_status).toBe('pending');
-    expect(myStudioRes.listings.some((l) => l.id === pendingDraftListingId)).toBe(
-      true
-    );
+    expect(
+      myStudioRes.listings.some((l) => l.id === pendingDraftListingId),
+    ).toBe(true);
 
     // Unverified Host CANNOT toggle draft to published
     const toggleRes = await toggleListingStatus(
       pendingDraftListingId,
       'published',
-      { client: pendingHost.client }
+      { client: pendingHost.client },
     );
     expect(toggleRes.listing).toBeNull();
     expect(toggleRes.error).toMatch(/Host Verification/i);
@@ -293,7 +306,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         status: 'published',
         sessions: [{ ...sessionTime1, capacity: 10 }],
       },
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(freeRes.error).toBeNull();
     expect(freeRes.listing).not.toBeNull();
@@ -317,12 +330,17 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         maxGroupSize: 8,
         cancellationPolicy: 'non_refundable',
         images: [{ url: uploadedCoverUrl, alt: 'Cover' }],
-        about: { intro: 'Tufting intro', steps: [], included: [], goodToKnow: [] },
+        about: {
+          intro: 'Tufting intro',
+          steps: [],
+          included: [],
+          goodToKnow: [],
+        },
         promptPayQr: null,
         status: 'published',
         sessions: [{ ...sessionTime1, capacity: 8 }],
       },
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(paidNoQrPublish.listing).toBeNull();
     expect(paidNoQrPublish.error).toMatch(/Static PromptPay QR/i);
@@ -340,12 +358,17 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         maxGroupSize: 6,
         cancellationPolicy: 'non_refundable',
         images: [{ url: uploadedCoverUrl, alt: 'Cover' }],
-        about: { intro: 'Draft intro', steps: [], included: [], goodToKnow: [] },
+        about: {
+          intro: 'Draft intro',
+          steps: [],
+          included: [],
+          goodToKnow: [],
+        },
         promptPayQr: null,
         status: 'paused',
         sessions: [{ ...sessionTime1, capacity: 6 }],
       },
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(paidDraftRes.error).toBeNull();
     expect(paidDraftRes.listing?.status).toBe('paused');
@@ -355,7 +378,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     const publishDraftWithoutQr = await toggleListingStatus(
       paidPausedListingId,
       'published',
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(publishDraftWithoutQr.listing).toBeNull();
     expect(publishDraftWithoutQr.error).toMatch(/Static PromptPay QR/i);
@@ -376,7 +399,9 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         images: [{ url: uploadedCoverUrl, alt: 'Stoneware cover' }],
         about: {
           intro: 'Hands-on wheel throwing.',
-          steps: [{ title: 'Centering', description: 'Learn to center stoneware.' }],
+          steps: [
+            { title: 'Centering', description: 'Learn to center stoneware.' },
+          ],
           included: ['Clay & firing'],
           goodToKnow: ['Wear comfy sleeves'],
         },
@@ -391,7 +416,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
           { ...sessionTime2, capacity: 8 },
         ],
       },
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(paidPubRes.error).toBeNull();
     expect(paidPubRes.listing).not.toBeNull();
@@ -414,7 +439,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     const crossToggle = await toggleListingStatus(
       paidPublishedListingId,
       'paused',
-      { client: otherHost.client }
+      { client: otherHost.client },
     );
     expect(crossToggle.listing).toBeNull();
     expect(crossToggle.error).toBeTruthy();
@@ -422,7 +447,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     // Cleanly fetch own listing by slug
     const fetchedBySlug = await fetchMyListingBySlug(
       `t4-${runSuffix}-paid-with-qr`,
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(fetchedBySlug.error).toBeNull();
     expect(fetchedBySlug.listing?.id).toBe(paidPublishedListingId);
@@ -476,7 +501,12 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         maxGroupSize: 2,
         cancellationPolicy: 'non_refundable',
         images: [{ url: uploadedCoverUrl, alt: 'Stoneware cover' }],
-        about: { intro: 'Hands-on wheel throwing.', steps: [], included: [], goodToKnow: [] },
+        about: {
+          intro: 'Hands-on wheel throwing.',
+          steps: [],
+          included: [],
+          goodToKnow: [],
+        },
         promptPayQr: { qrImageUrl: uploadedQrUrl },
         status: 'published',
         sessions: [
@@ -494,7 +524,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
           },
         ],
       },
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(lowerCapRes.listing).toBeNull();
     expect(lowerCapRes.error).toMatch(/already booked/i);
@@ -513,7 +543,12 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         maxGroupSize: 6,
         cancellationPolicy: 'non_refundable',
         images: [{ url: uploadedCoverUrl, alt: 'Stoneware cover' }],
-        about: { intro: 'Hands-on wheel throwing.', steps: [], included: [], goodToKnow: [] },
+        about: {
+          intro: 'Hands-on wheel throwing.',
+          steps: [],
+          included: [],
+          goodToKnow: [],
+        },
         promptPayQr: { qrImageUrl: uploadedQrUrl },
         status: 'published',
         sessions: [
@@ -525,7 +560,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
           },
         ],
       },
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(removeBookedRes.listing).toBeNull();
     expect(removeBookedRes.error).toMatch(/Cannot remove/i);
@@ -551,7 +586,12 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         maxGroupSize: 5,
         cancellationPolicy: 'non_refundable',
         images: [{ url: uploadedCoverUrl, alt: 'Stoneware cover' }],
-        about: { intro: 'Updated intro.', steps: [], included: [], goodToKnow: [] },
+        about: {
+          intro: 'Updated intro.',
+          steps: [],
+          included: [],
+          goodToKnow: [],
+        },
         promptPayQr: { qrImageUrl: uploadedQrUrl },
         status: 'published',
         sessions: [
@@ -563,11 +603,11 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
           },
         ],
       },
-      { client: approvedHost.client }
+      { client: approvedHost.client },
     );
     expect(validUpdateRes.error).toBeNull();
     expect(validUpdateRes.listing?.title).toBe(
-      'Bangkok Stoneware Wheel Lab (Updated)'
+      'Bangkok Stoneware Wheel Lab (Updated)',
     );
     expect(validUpdateRes.listing?.sessions?.length).toBe(1);
     expect(validUpdateRes.listing?.sessions?.[0]?.capacity).toBe(5);

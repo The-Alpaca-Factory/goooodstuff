@@ -149,7 +149,9 @@ export function LocationFields({
                 aria-label="Custom neighborhood name"
                 aria-invalid={Boolean(neighborhoodError)}
                 aria-describedby={
-                  neighborhoodError ? 'host-custom-neighborhood-error' : undefined
+                  neighborhoodError
+                    ? 'host-custom-neighborhood-error'
+                    : undefined
                 }
                 className={`w-full rounded-2xl border bg-white py-3 pl-10 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                   neighborhoodError

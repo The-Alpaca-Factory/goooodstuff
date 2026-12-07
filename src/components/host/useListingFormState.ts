@@ -64,82 +64,86 @@ export function useListingFormState({
       ? existingListing.images.slice(0, 3)
       : defaultCoverImage.url
         ? [defaultCoverImage]
-        : []
+        : [],
   );
   const [title, setTitle] = useState(existingListing?.title ?? '');
   const [category, setCategory] = useState<ListingCategory>(
-    existingListing?.category ?? defaultCategory
+    existingListing?.category ?? defaultCategory,
   );
   const [customCategoryLabel, setCustomCategoryLabel] = useState<string>(
     existingListing
       ? existingListing.category === 'Other'
         ? (existingListing.customCategoryLabel ?? '')
         : ''
-      : defaultCustomCategoryLabel
+      : defaultCustomCategoryLabel,
   );
   const [hostName, setHostName] = useState(
-    existingListing?.hostName ?? defaultStudioName
+    existingListing?.hostName ?? defaultStudioName,
   );
   const [hostBio, setHostBio] = useState(
-    existingListing?.hostBio ?? defaultHostBio
+    existingListing?.hostBio ?? defaultHostBio,
   );
   const [tagline, setTagline] = useState(existingListing?.tagline ?? '');
   const [level, setLevel] = useState(
-    existingListing?.level ?? 'Beginner friendly'
+    existingListing?.level ?? 'Beginner friendly',
   );
   const [neighborhood, setNeighborhood] = useState(initialNeighborhood);
-  const [isOtherNeighborhood, setIsOtherNeighborhood] = useState(initialIsOther);
+  const [isOtherNeighborhood, setIsOtherNeighborhood] =
+    useState(initialIsOther);
   const [customNeighborhood, setCustomNeighborhood] = useState(
-    initialIsOther ? initialNeighborhood : ''
+    initialIsOther ? initialNeighborhood : '',
   );
   const [meetingPoint, setMeetingPoint] = useState(
-    existingListing?.meetingPoint ?? ''
+    existingListing?.meetingPoint ?? '',
   );
   const [meetingNote, setMeetingNote] = useState(
-    existingListing?.meetingNote ?? ''
+    existingListing?.meetingNote ?? '',
   );
   const [priceStr, setPriceStr] = useState(
-    String(existingListing?.price ?? 850)
+    String(existingListing?.price ?? 850),
   );
   const [youthAllowed, setYouthAllowed] = useState(
-    existingListing?.youthAllowed ?? true
+    existingListing?.youthAllowed ?? true,
   );
   const [durationHours, setDurationHours] = useState(
-    existingListing?.durationHours ?? 2
+    existingListing?.durationHours ?? 2,
   );
   const [maxGroupSize, setMaxGroupSize] = useState(
-    existingListing?.maxGroupSize ?? 8
+    existingListing?.maxGroupSize ?? 8,
   );
   const [cancellationPolicy, setCancellationPolicy] =
     useState<CancellationPolicy>(() =>
-      resolveInitialCancellationPolicy(existingListing)
+      resolveInitialCancellationPolicy(existingListing),
     );
-  const [sessionTimes, setSessionTimes] = useState<Record<string, string[]>>(() =>
-    existingListing ? extractEditableSessionTimes(existingListing) : buildDefaultSessionTimes()
+  const [sessionTimes, setSessionTimes] = useState<Record<string, string[]>>(
+    () =>
+      existingListing
+        ? extractEditableSessionTimes(existingListing)
+        : buildDefaultSessionTimes(),
   );
   const [promptPayQr, setPromptPayQr] = useState<PromptPayQrConfig | null>(() =>
-    existingListing?.promptPayQr ? { ...existingListing.promptPayQr } : null
+    existingListing?.promptPayQr ? { ...existingListing.promptPayQr } : null,
   );
 
   const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
   const [steps, setSteps] = useState<ListingAboutStep[]>(() =>
     existingListing?.about.steps?.length
       ? existingListing.about.steps.map((s) => ({ ...s }))
-      : DEFAULT_STEPS.map((s) => ({ ...s }))
+      : DEFAULT_STEPS.map((s) => ({ ...s })),
   );
   const [included, setIncluded] = useState<string[]>(() =>
     existingListing?.about.included?.length
       ? [...existingListing.about.included]
-      : [...DEFAULT_INCLUDED]
+      : [...DEFAULT_INCLUDED],
   );
   const [takeHome, setTakeHome] = useState(
     existingListing?.about.takeHome ??
-      'Your finished piece & printed studio guide'
+      'Your finished piece & printed studio guide',
   );
   const [goodToKnow, setGoodToKnow] = useState<string[]>(() =>
     existingListing?.about.goodToKnow?.length
       ? [...existingListing.about.goodToKnow]
-      : [...DEFAULT_GOOD_TO_KNOW]
+      : [...DEFAULT_GOOD_TO_KNOW],
   );
 
   const [errors, setErrors] = useState<FormErrors>({});
@@ -147,7 +151,7 @@ export function useListingFormState({
   useEffect(() => {
     if (!isEditMode && activeStudio) {
       setHostName((prev) =>
-        prev === 'Panisara Studio' || !prev.trim() ? activeStudio.name : prev
+        prev === 'Panisara Studio' || !prev.trim() ? activeStudio.name : prev,
       );
       setHostBio((prev) => (prev ? prev : activeStudio.bio || ''));
     }
@@ -161,18 +165,18 @@ export function useListingFormState({
       setCustomCategoryLabel(
         existingListing.category === 'Other'
           ? (existingListing.customCategoryLabel ?? '')
-          : ''
+          : '',
       );
       setHostName(existingListing.hostName);
       setHostBio(existingListing.hostBio ?? '');
       setTagline(existingListing.tagline);
       setLevel(existingListing.level ?? 'Beginner friendly');
       const matchedPreset = findPresetNeighborhood(
-        existingListing.neighborhood
+        existingListing.neighborhood,
       );
       const nextIsOther = !matchedPreset;
       setNeighborhood(
-        matchedPreset ? matchedPreset.name : existingListing.neighborhood
+        matchedPreset ? matchedPreset.name : existingListing.neighborhood,
       );
       setIsOtherNeighborhood(nextIsOther);
       setCustomNeighborhood(nextIsOther ? existingListing.neighborhood : '');
@@ -185,23 +189,23 @@ export function useListingFormState({
       setCancellationPolicy(resolveInitialCancellationPolicy(existingListing));
       setSessionTimes(extractEditableSessionTimes(existingListing));
       setPromptPayQr(
-        existingListing.promptPayQr ? { ...existingListing.promptPayQr } : null
+        existingListing.promptPayQr ? { ...existingListing.promptPayQr } : null,
       );
       setSteps(
         existingListing.about.steps?.length
           ? existingListing.about.steps.map((s) => ({ ...s }))
-          : DEFAULT_STEPS.map((s) => ({ ...s }))
+          : DEFAULT_STEPS.map((s) => ({ ...s })),
       );
       setIncluded(
         existingListing.about.included?.length
           ? [...existingListing.about.included]
-          : [...DEFAULT_INCLUDED]
+          : [...DEFAULT_INCLUDED],
       );
       setTakeHome(existingListing.about.takeHome ?? '');
       setGoodToKnow(
         existingListing.about.goodToKnow?.length
           ? [...existingListing.about.goodToKnow]
-          : [...DEFAULT_GOOD_TO_KNOW]
+          : [...DEFAULT_GOOD_TO_KNOW],
       );
       setErrors({});
       setSubmitError(null);
@@ -209,32 +213,58 @@ export function useListingFormState({
   }, [isEditMode, existingListing, setSubmitError]);
 
   return {
-    images, setImages,
-    title, setTitle,
-    category, setCategory,
-    customCategoryLabel, setCustomCategoryLabel,
-    hostName, setHostName,
-    hostBio, setHostBio,
-    tagline, setTagline,
-    level, setLevel,
-    neighborhood, setNeighborhood,
-    isOtherNeighborhood, setIsOtherNeighborhood,
-    customNeighborhood, setCustomNeighborhood,
-    meetingPoint, setMeetingPoint,
-    meetingNote, setMeetingNote,
-    priceStr, setPriceStr,
-    youthAllowed, setYouthAllowed,
-    durationHours, setDurationHours,
-    maxGroupSize, setMaxGroupSize,
-    cancellationPolicy, setCancellationPolicy,
-    sessionTimes, setSessionTimes,
-    promptPayQr, setPromptPayQr,
-    showKnowDetails, setShowKnowDetails,
-    steps, setSteps,
-    included, setIncluded,
-    takeHome, setTakeHome,
-    goodToKnow, setGoodToKnow,
-    errors, setErrors,
+    images,
+    setImages,
+    title,
+    setTitle,
+    category,
+    setCategory,
+    customCategoryLabel,
+    setCustomCategoryLabel,
+    hostName,
+    setHostName,
+    hostBio,
+    setHostBio,
+    tagline,
+    setTagline,
+    level,
+    setLevel,
+    neighborhood,
+    setNeighborhood,
+    isOtherNeighborhood,
+    setIsOtherNeighborhood,
+    customNeighborhood,
+    setCustomNeighborhood,
+    meetingPoint,
+    setMeetingPoint,
+    meetingNote,
+    setMeetingNote,
+    priceStr,
+    setPriceStr,
+    youthAllowed,
+    setYouthAllowed,
+    durationHours,
+    setDurationHours,
+    maxGroupSize,
+    setMaxGroupSize,
+    cancellationPolicy,
+    setCancellationPolicy,
+    sessionTimes,
+    setSessionTimes,
+    promptPayQr,
+    setPromptPayQr,
+    showKnowDetails,
+    setShowKnowDetails,
+    steps,
+    setSteps,
+    included,
+    setIncluded,
+    takeHome,
+    setTakeHome,
+    goodToKnow,
+    setGoodToKnow,
+    errors,
+    setErrors,
   };
 }
 

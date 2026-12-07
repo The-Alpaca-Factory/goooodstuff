@@ -20,8 +20,8 @@ export function BookingsSignInPrompt() {
         Sign in for your Tickets
       </h2>
       <p className="mt-2 max-w-[270px] text-[14px] leading-relaxed text-muted-foreground">
-        View your confirmed Bookings, check-in QR Tickets, and past
-        sessions across devices.
+        View your confirmed Bookings, check-in QR Tickets, and past sessions
+        across devices.
       </p>
       <Link
         to="/login?redirect=%2Fbookings"
@@ -87,8 +87,8 @@ export function BookingsEmptyTab({ activeTab }: { activeTab: BookingTab }) {
             No bookings yet
           </h2>
           <p className="mt-2 max-w-[260px] text-[14px] leading-relaxed text-muted-foreground">
-            Once you book a listing it will show up here with the date,
-            time, meeting point, and your Ticket.
+            Once you book a listing it will show up here with the date, time,
+            meeting point, and your Ticket.
           </p>
           <Link
             to="/discover"

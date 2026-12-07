@@ -38,7 +38,10 @@ import { useHostGuestsView } from '../../components/host/useHostGuestsView';
 import { buildGuestListCsv } from '../../utils/guestListCsv';
 import { copyTextToClipboard } from '../../utils/browserActions';
 import { downloadCsvFile } from '../../utils/guestListFileActions';
-import type { GuestBooking, HostStatusFilter } from '../../utils/hostGuestsBuckets';
+import type {
+  GuestBooking,
+  HostStatusFilter,
+} from '../../utils/hostGuestsBuckets';
 
 export default function HostGuestsPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -65,7 +68,7 @@ export default function HostGuestsPage() {
   const [sessionToCancel, setSessionToCancel] = useState<Session | null>(null);
   const [sessionCancelReason, setSessionCancelReason] = useState('');
   const [sessionCancelError, setSessionCancelError] = useState<string | null>(
-    null
+    null,
   );
   const [cancellingSession, setCancellingSession] = useState(false);
 
@@ -113,7 +116,13 @@ export default function HostGuestsPage() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [bookingToCancel, slipBooking, sessionToCancel, cancellingSession, busyBookingId]);
+  }, [
+    bookingToCancel,
+    slipBooking,
+    sessionToCancel,
+    cancellingSession,
+    busyBookingId,
+  ]);
 
   const listing = isSupabaseConfigured ? liveListing : localListing;
 
@@ -156,7 +165,7 @@ export default function HostGuestsPage() {
     setSlipLoading(true);
     const { signedUrl, error } = await createTransferSlipSignedUrl(
       booking.transferSlipPath,
-      300
+      300,
     );
     setSlipLoading(false);
 
@@ -182,14 +191,14 @@ export default function HostGuestsPage() {
     }
 
     showToast(
-      `Approved ${booking.guestName?.trim() || 'Guest'} · Ticket unlocked`
+      `Approved ${booking.guestName?.trim() || 'Guest'} · Ticket unlocked`,
     );
     await loadLiveGuestList({ silent: true });
   };
 
   const handleRejectBooking = async (
     booking: HostGuestBooking,
-    reason: string
+    reason: string,
   ): Promise<boolean> => {
     setBusyBookingId(booking.id);
     const res = await rejectHostBooking(booking.id, reason);
@@ -205,7 +214,7 @@ export default function HostGuestsPage() {
     }
 
     showToast(
-      `Rejected ${booking.guestName?.trim() || 'Guest'} · Seats released`
+      `Rejected ${booking.guestName?.trim() || 'Guest'} · Seats released`,
     );
     await loadLiveGuestList({ silent: true });
     return true;
@@ -248,7 +257,7 @@ export default function HostGuestsPage() {
     }
 
     showToast(
-      `Marked ${booking.guestName?.trim() || 'Guest'} refunded · Guest notified`
+      `Marked ${booking.guestName?.trim() || 'Guest'} refunded · Guest notified`,
     );
     await loadLiveGuestList({ silent: true });
   };
@@ -278,7 +287,7 @@ export default function HostGuestsPage() {
     showToast(
       affected > 0
         ? `Session cancelled · ${affected} ${affected === 1 ? 'guest' : 'guests'} notified`
-        : 'Session cancelled'
+        : 'Session cancelled',
     );
     await loadLiveGuestList({ silent: true });
   };
@@ -301,7 +310,7 @@ export default function HostGuestsPage() {
     const csv = buildGuestListCsv(filteredBookings);
     const copied = await copyTextToClipboard(csv);
     showToast(
-      copied ? 'Guest list CSV copied' : 'Could not copy CSV to clipboard'
+      copied ? 'Guest list CSV copied' : 'Could not copy CSV to clipboard',
     );
   };
 
@@ -312,7 +321,7 @@ export default function HostGuestsPage() {
     }
     downloadCsvFile(
       buildGuestListCsv(filteredBookings),
-      `${listing.slug}-guests.csv`
+      `${listing.slug}-guests.csv`,
     );
     showToast('Exported guest list CSV');
   };

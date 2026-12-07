@@ -27,14 +27,14 @@ export interface AuthContextValue {
   sendEmailOtp: (email: string) => Promise<{ error: string | null }>;
   verifyEmailOtp: (
     email: string,
-    token: string
+    token: string,
   ) => Promise<{ error: string | null }>;
   signInWithGoogle: () => Promise<{ error: string | null }>;
   signOutAuth: () => Promise<void>;
   refreshProfileAndStudio: () => Promise<void>;
   saveProfileToDb: (patch: ProfileDbPatch) => Promise<{ error: string | null }>;
   saveStudioToDb: (
-    input: StudioDbUpsertInput
+    input: StudioDbUpsertInput,
   ) => Promise<{ error: string | null }>;
 }
 export const AuthContext = createContext<AuthContextValue | null>(null);

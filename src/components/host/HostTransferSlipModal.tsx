@@ -113,9 +113,7 @@ export function HostTransferSlipModal({
                   <p className="text-[13px] font-semibold text-foreground">
                     Could not load Transfer Slip
                   </p>
-                  <p className="text-[12px] text-muted-foreground">
-                    {error}
-                  </p>
+                  <p className="text-[12px] text-muted-foreground">{error}</p>
                   <button
                     type="button"
                     onClick={() => onRetry()}
@@ -171,9 +169,7 @@ export function HostTransferSlipModal({
                     onClick={() => onConfirmReject()}
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-destructive px-3.5 py-2 text-[12px] font-bold text-white hover:brightness-95 disabled:opacity-50"
                   >
-                    {busy && (
-                      <Loader2 size={13} className="animate-spin" />
-                    )}
+                    {busy && <Loader2 size={13} className="animate-spin" />}
                     Confirm Reject
                   </button>
                   <button

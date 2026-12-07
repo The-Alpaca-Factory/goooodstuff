@@ -25,81 +25,81 @@ export function ListingFormFooter({
   onSubmit,
 }: ListingFormFooterProps) {
   return (
-  <footer className="shrink-0 border-t border-border bg-background/95 px-5 pb-5 pt-3 backdrop-blur-xs">
-    {!isStudioApproved && (
-      <div className="mb-2.5 flex items-start gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-snug text-amber-950">
-        <Clock size={14} className="mt-0.5 shrink-0 text-amber-700" />
-        <span>
-          {studioVerificationStatus === 'rejected'
-            ? 'Host Verification needs updates before publishing. Click SAVE to keep your draft or update your Studio in Host Onboarding.'
-            : 'Host Verification pending — click SAVE to draft now. Publishing unlocks once approved.'}
-        </span>
-      </div>
-    )}
-
-    {submitError && (
-      <div
-        role="alert"
-        className="mb-2.5 flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12px] font-semibold text-destructive"
-      >
-        <AlertCircle size={15} className="mt-0.5 shrink-0" />
-        <span>{submitError}</span>
-      </div>
-    )}
-
-    {errorCount > 0 && (
-      <p className="mb-2.5 text-center text-[12px] font-semibold text-destructive">
-        Please fix {errorCount} highlighted{' '}
-        {errorCount === 1 ? 'field' : 'fields'} above to continue.
-      </p>
-    )}
-
-    <div className="flex items-center gap-2.5">
-      {isEditMode && listingStatus !== 'paused' ? (
-        <>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={onCancel}
-            className="gs-btn flex-[0.85] border border-border bg-background px-4 text-[13px] text-foreground hover:bg-secondary disabled:opacity-50"
-          >
-            CANCEL
-          </button>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => void onSubmit('published')}
-            className="gs-btn flex-[1.35] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:opacity-50"
-          >
-            {isSubmitting ? 'SAVING...' : 'SAVE CHANGES'}
-          </button>
-        </>
-      ) : (
-        <>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => void onSubmit('paused')}
-            className="gs-btn flex-[0.9] border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary disabled:opacity-50"
-          >
-            {isSubmitting ? 'SAVING...' : 'SAVE'}
-          </button>
-          <button
-            type="button"
-            disabled={isSubmitting || !isStudioApproved}
-            title={
-              !isStudioApproved
-                ? 'Host Verification approval is required before publishing'
-                : undefined
-            }
-            onClick={() => void onSubmit('published')}
-            className="gs-btn flex-[1.3] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {isSubmitting ? 'PUBLISHING...' : 'PUBLISH WORKSHOP'}
-          </button>
-        </>
+    <footer className="shrink-0 border-t border-border bg-background/95 px-5 pb-5 pt-3 backdrop-blur-xs">
+      {!isStudioApproved && (
+        <div className="mb-2.5 flex items-start gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-snug text-amber-950">
+          <Clock size={14} className="mt-0.5 shrink-0 text-amber-700" />
+          <span>
+            {studioVerificationStatus === 'rejected'
+              ? 'Host Verification needs updates before publishing. Click SAVE to keep your draft or update your Studio in Host Onboarding.'
+              : 'Host Verification pending — click SAVE to draft now. Publishing unlocks once approved.'}
+          </span>
+        </div>
       )}
-    </div>
-  </footer>
+
+      {submitError && (
+        <div
+          role="alert"
+          className="mb-2.5 flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12px] font-semibold text-destructive"
+        >
+          <AlertCircle size={15} className="mt-0.5 shrink-0" />
+          <span>{submitError}</span>
+        </div>
+      )}
+
+      {errorCount > 0 && (
+        <p className="mb-2.5 text-center text-[12px] font-semibold text-destructive">
+          Please fix {errorCount} highlighted{' '}
+          {errorCount === 1 ? 'field' : 'fields'} above to continue.
+        </p>
+      )}
+
+      <div className="flex items-center gap-2.5">
+        {isEditMode && listingStatus !== 'paused' ? (
+          <>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={onCancel}
+              className="gs-btn flex-[0.85] border border-border bg-background px-4 text-[13px] text-foreground hover:bg-secondary disabled:opacity-50"
+            >
+              CANCEL
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => void onSubmit('published')}
+              className="gs-btn flex-[1.35] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:opacity-50"
+            >
+              {isSubmitting ? 'SAVING...' : 'SAVE CHANGES'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => void onSubmit('paused')}
+              className="gs-btn flex-[0.9] border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary disabled:opacity-50"
+            >
+              {isSubmitting ? 'SAVING...' : 'SAVE'}
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting || !isStudioApproved}
+              title={
+                !isStudioApproved
+                  ? 'Host Verification approval is required before publishing'
+                  : undefined
+              }
+              onClick={() => void onSubmit('published')}
+              className="gs-btn flex-[1.3] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {isSubmitting ? 'PUBLISHING...' : 'PUBLISH WORKSHOP'}
+            </button>
+          </>
+        )}
+      </div>
+    </footer>
   );
 }

@@ -80,7 +80,7 @@ export default function HostDashboardPage() {
       setDbListings(result.listings);
       if (result.studio?.id) {
         const summariesRes = await fetchHostStudioBookingSummaries(
-          result.studio.id
+          result.studio.id,
         );
         if (!summariesRes.error) {
           setBookingSummaries(summariesRes.summariesByListingId);
@@ -106,19 +106,19 @@ export default function HostDashboardPage() {
 
   const counts = useMemo(
     () => countListingsByStatus(hostListings),
-    [hostListings]
+    [hostListings],
   );
 
   const filteredListings = useMemo(
     () => filterListingsByStatus(hostListings, filter),
-    [hostListings, filter]
+    [hostListings, filter],
   );
 
   const getGuestMetrics = (listing: Listing) =>
     isSupabaseConfigured
       ? getLiveGuestMetrics(
           listing,
-          listing.id ? bookingSummaries[listing.id] : undefined
+          listing.id ? bookingSummaries[listing.id] : undefined,
         )
       : getLocalGuestMetrics(getBookingsForListing(listing.slug));
 
@@ -137,7 +137,10 @@ export default function HostDashboardPage() {
     const nextStatus = listing.status === 'paused' ? 'published' : 'paused';
     setBusyListingId(listing.id);
 
-    const { listing: updated, error } = await toggleListingStatus(listing.id, nextStatus);
+    const { listing: updated, error } = await toggleListingStatus(
+      listing.id,
+      nextStatus,
+    );
     setBusyListingId(null);
 
     if (error || !updated) {
@@ -148,13 +151,13 @@ export default function HostDashboardPage() {
     }
 
     setDbListings((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item))
+      prev.map((item) => (item.id === updated.id ? updated : item)),
     );
     await refreshPublicListings();
     showToast(
       nextStatus === 'published'
         ? 'Workshop published to Discover'
-        : 'Workshop paused'
+        : 'Workshop paused',
     );
   };
 
@@ -185,7 +188,11 @@ export default function HostDashboardPage() {
     showToast('Workshop deleted');
   };
 
-  const filterTabs: Array<{ id: HostStatusFilter; label: string; count: number }> = [
+  const filterTabs: Array<{
+    id: HostStatusFilter;
+    label: string;
+    count: number;
+  }> = [
     { id: 'all', label: 'All', count: counts.all },
     { id: 'published', label: 'Published', count: counts.published },
     { id: 'paused', label: 'Paused', count: counts.paused },
@@ -194,7 +201,11 @@ export default function HostDashboardPage() {
   const verificationStatus = studio?.verification_status;
   const needsAuth = isSupabaseConfigured && !authLoading && !user;
   const needsStudioOnboarding =
-    isSupabaseConfigured && !authLoading && !loading && Boolean(user) && !studio;
+    isSupabaseConfigured &&
+    !authLoading &&
+    !loading &&
+    Boolean(user) &&
+    !studio;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">

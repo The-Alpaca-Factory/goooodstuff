@@ -31,7 +31,7 @@ describe('formatPaymentMethodLabel', () => {
   it('labels a card with the last 4 digits', () => {
     expect(formatPaymentMethodLabel('card', '4242')).toBe('Card •••• 4242');
     expect(formatPaymentMethodLabel('card', '4111 1111 1111 1234')).toBe(
-      'Card •••• 1234'
+      'Card •••• 1234',
     );
   });
 

@@ -39,7 +39,7 @@ export function GuestOnboardingPage() {
     }
     const valid = new Set<string>(ALL_CATEGORIES);
     const dbInterests = (dbProfile.interests ?? []).filter(
-      (c): c is ListingCategory => valid.has(c)
+      (c): c is ListingCategory => valid.has(c),
     );
     if (dbInterests.length > 0) {
       setInterests(dbInterests);
@@ -67,7 +67,7 @@ export function GuestOnboardingPage() {
     setInterests((prev) =>
       prev.includes(category)
         ? prev.filter((item) => item !== category)
-        : [...prev, category]
+        : [...prev, category],
     );
   };
 
@@ -79,7 +79,7 @@ export function GuestOnboardingPage() {
     setSavedAreas((prev) =>
       prev.includes(area)
         ? prev.filter((item) => item !== area)
-        : [...prev, area]
+        : [...prev, area],
     );
   };
 

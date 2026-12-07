@@ -20,16 +20,22 @@ import {
 // Minimal valid 1x1 PNG binary
 const TINY_PNG_BYTES = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64'
+  'base64',
 );
 
 function makeSlipBlob(mime = 'image/png'): Blob {
   return new Blob([TINY_PNG_BYTES], { type: mime });
 }
 
-function futureIsoRange(daysAhead: number, startHourUtc = 7, durationHours = 2) {
+function futureIsoRange(
+  daysAhead: number,
+  startHourUtc = 7,
+  durationHours = 2,
+) {
   const start = new Date(
-    Date.now() + daysAhead * 24 * 60 * 60 * 1000 + startHourUtc * 60 * 60 * 1000
+    Date.now() +
+      daysAhead * 24 * 60 * 60 * 1000 +
+      startHourUtc * 60 * 60 * 1000,
   );
   const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
   return {
@@ -214,10 +220,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
   afterAll(async () => {
     // 1. Delete bookings first because bookings.session_id uses ON DELETE RESTRICT
     if (createdBookingIds.length > 0) {
-      await adminClient
-        .from('bookings')
-        .delete()
-        .in('id', createdBookingIds);
+      await adminClient.from('bookings').delete().in('id', createdBookingIds);
     }
     if (studioId) {
       await adminClient.from('bookings').delete().eq('studio_id', studioId);
@@ -238,7 +241,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     const upload = await uploadTransferSlip(
       makeSlipBlob('image/png'),
       'kplus-slip.png',
-      guestA.client
+      guestA.client,
     );
     expect(upload.error).toBeNull();
     expect(upload.path).toBeTruthy();
@@ -264,7 +267,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
           hostEmail: hostUser.email,
           listingTitle: 'Wheel-Thrown Matcha Bowl Workshop',
         },
-      }
+      },
     );
 
     expect(res.error).toBeNull();
@@ -334,7 +337,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     const secondSlip = await uploadTransferSlip(
       makeSlipBlob('image/png'),
       'second-slip.png',
-      guestA.client
+      guestA.client,
     );
     expect(secondSlip.error).toBeNull();
     uploadedSlipPaths.push(secondSlip.path!);
@@ -356,7 +359,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
           hostEmail: hostUser.email,
           listingTitle: 'Wheel-Thrown Matcha Bowl Workshop',
         },
-      }
+      },
     );
 
     expect(dupRes.booking).toBeNull();
@@ -406,7 +409,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     const anonSign = await createTransferSlipSignedUrl(
       guestASlipPath,
       60,
-      anonClient
+      anonClient,
     );
     expect(anonSign.signedUrl).toBeNull();
     expect(anonSign.error).toBeTruthy();
@@ -421,7 +424,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     const guestBSign = await createTransferSlipSignedUrl(
       guestASlipPath,
       60,
-      guestB.client
+      guestB.client,
     );
     expect(guestBSign.signedUrl).toBeNull();
     expect(guestBSign.error).toBeTruthy();
@@ -429,16 +432,20 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     // 3. Guest B cannot upload into Guest A's private folder
     const spoofUpload = await guestB.client.storage
       .from(TRANSFER_SLIPS_BUCKET)
-      .upload(`${guestA.id}/spoof-${runSuffix}.png`, makeSlipBlob('image/png'), {
-        contentType: 'image/png',
-      });
+      .upload(
+        `${guestA.id}/spoof-${runSuffix}.png`,
+        makeSlipBlob('image/png'),
+        {
+          contentType: 'image/png',
+        },
+      );
     expect(spoofUpload.error).toBeTruthy();
 
     // 4. Guest A CAN sign & download their own slip
     const guestASign = await createTransferSlipSignedUrl(
       guestASlipPath,
       60,
-      guestA.client
+      guestA.client,
     );
     expect(guestASign.error).toBeNull();
     expect(guestASign.signedUrl).toContain('token=');
@@ -453,7 +460,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     const hostSign = await createTransferSlipSignedUrl(
       guestASlipPath,
       60,
-      hostUser.client
+      hostUser.client,
     );
     expect(hostSign.error).toBeNull();
     expect(hostSign.signedUrl).toContain('token=');
@@ -468,7 +475,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     const guestBSlip = await uploadTransferSlip(
       makeSlipBlob('image/png'),
       'unattached-slip.png',
-      guestB.client
+      guestB.client,
     );
     expect(guestBSlip.error).toBeNull();
     guestBUnattachedSlipPath = guestBSlip.path!;
@@ -490,8 +497,16 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
 
   it('serializes concurrent Seat Hold submissions via SELECT ... FOR UPDATE without overbooking', async () => {
     const [slipB, slipC] = await Promise.all([
-      uploadTransferSlip(makeSlipBlob('image/png'), 'race-b.png', guestB.client),
-      uploadTransferSlip(makeSlipBlob('image/png'), 'race-c.png', guestC.client),
+      uploadTransferSlip(
+        makeSlipBlob('image/png'),
+        'race-b.png',
+        guestB.client,
+      ),
+      uploadTransferSlip(
+        makeSlipBlob('image/png'),
+        'race-c.png',
+        guestC.client,
+      ),
     ]);
     expect(slipB.error).toBeNull();
     expect(slipC.error).toBeNull();
@@ -515,7 +530,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
             hostEmail: hostUser.email,
             listingTitle: 'Wheel-Thrown Matcha Bowl Workshop',
           },
-        }
+        },
       ),
       createPaidBooking(
         {
@@ -533,7 +548,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
             hostEmail: hostUser.email,
             listingTitle: 'Wheel-Thrown Matcha Bowl Workshop',
           },
-        }
+        },
       ),
     ]);
 
@@ -544,7 +559,9 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     expect(failures).toHaveLength(1);
     createdBookingIds.push(successes[0].booking!.id);
 
-    expect(failures[0].error).toMatch(/sold out|no longer open|not enough seats/i);
+    expect(failures[0].error).toMatch(
+      /sold out|no longer open|not enough seats/i,
+    );
     expect(mockEmail.sentMessages).toHaveLength(1);
 
     // Session must now be exactly full (2/2)
@@ -564,7 +581,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     const badMime = await uploadTransferSlip(
       new Blob(['hello world'], { type: 'text/plain' }),
       'not-an-image.txt',
-      guestB.client
+      guestB.client,
     );
     expect(badMime.path).toBeNull();
     expect(badMime.error).toMatch(/jpg, png, or webp/i);
@@ -579,7 +596,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
         guestContact: '082-222-3333',
         transferSlipPath: guestBUnattachedSlipPath,
       },
-      { client: guestB.client, notifier: null }
+      { client: guestB.client, notifier: null },
     );
     expect(overCapRes.booking).toBeNull();
     expect(overCapRes.error).toMatch(/not enough seats/i);
@@ -594,7 +611,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
         guestContact: '082-222-3333',
         transferSlipPath: guestBUnattachedSlipPath,
       },
-      { client: guestB.client, notifier: null }
+      { client: guestB.client, notifier: null },
     );
     expect(freeRes.booking).toBeNull();
     expect(freeRes.error).toMatch(/free listings/i);
@@ -609,7 +626,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
         guestContact: '082-222-3333',
         transferSlipPath: guestASlipPath,
       },
-      { client: guestB.client, notifier: null }
+      { client: guestB.client, notifier: null },
     );
     expect(mismatchRes.booking).toBeNull();
     expect(mismatchRes.error).toMatch(/own private folder/i);

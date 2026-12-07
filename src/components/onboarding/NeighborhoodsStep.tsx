@@ -112,7 +112,9 @@ export function NeighborhoodsStep({
                 </div>
 
                 <div className="mt-3">
-                  <p className="text-[14.5px] font-bold leading-tight">{area}</p>
+                  <p className="text-[14.5px] font-bold leading-tight">
+                    {area}
+                  </p>
                   <p
                     className={`mt-1 text-[11.5px] leading-snug ${
                       selected ? 'text-white/70' : 'text-muted-foreground'

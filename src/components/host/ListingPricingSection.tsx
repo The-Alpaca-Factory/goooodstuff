@@ -24,11 +24,16 @@ export function ListingPricingSection({
   maxBookedSeats,
 }: ListingPricingSectionProps) {
   const {
-    priceStr, setPriceStr,
-    youthAllowed, setYouthAllowed,
-    durationHours, setDurationHours,
-    maxGroupSize, setMaxGroupSize,
-    cancellationPolicy, setCancellationPolicy,
+    priceStr,
+    setPriceStr,
+    youthAllowed,
+    setYouthAllowed,
+    durationHours,
+    setDurationHours,
+    maxGroupSize,
+    setMaxGroupSize,
+    cancellationPolicy,
+    setCancellationPolicy,
     errors,
   } = form;
   const { isFreeListing, isPaidListing, youthPreviewPrice } =
@@ -86,7 +91,7 @@ export function ListingPricingSection({
                 clearError(
                   ...(Math.round(num) === 0
                     ? (['price', 'promptPayQr'] as const)
-                    : (['price'] as const))
+                    : (['price'] as const)),
                 );
               }
             }}

@@ -39,7 +39,8 @@ export function SessionTimePicker({
       {hasLiveSessions ? (
         sessionsForDate.length === 0 ? (
           <p className="mt-3 rounded-2xl border border-border bg-card px-4 py-3 text-[13px] text-muted-foreground">
-            No upcoming sessions on this date. Pick a highlighted day on the calendar.
+            No upcoming sessions on this date. Pick a highlighted day on the
+            calendar.
           </p>
         ) : (
           <div className="mt-3 flex flex-wrap gap-2.5">

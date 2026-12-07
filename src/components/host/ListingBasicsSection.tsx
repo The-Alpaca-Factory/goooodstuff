@@ -22,20 +22,25 @@ export function ListingBasicsSection({
   clearError,
 }: ListingBasicsSectionProps) {
   const {
-    title, setTitle,
-    category, setCategory,
-    customCategoryLabel, setCustomCategoryLabel,
-    hostName, setHostName,
-    hostBio, setHostBio,
-    tagline, setTagline,
-    level, setLevel,
+    title,
+    setTitle,
+    category,
+    setCategory,
+    customCategoryLabel,
+    setCustomCategoryLabel,
+    hostName,
+    setHostName,
+    hostBio,
+    setHostBio,
+    tagline,
+    setTagline,
+    level,
+    setLevel,
     errors,
   } = form;
   return (
     <section ref={sectionRef} className="space-y-4">
-      <h2 className="gs-title text-[24px] text-foreground">
-        Workshop basics
-      </h2>
+      <h2 className="gs-title text-[24px] text-foreground">Workshop basics</h2>
 
       <div>
         <label
@@ -155,9 +160,7 @@ export function ListingBasicsSection({
               placeholder="Enter workshop category (e.g. Perfume Making, ปั้นเซรามิก)"
               aria-invalid={Boolean(errors.customCategory)}
               aria-describedby={
-                errors.customCategory
-                  ? 'host-custom-category-error'
-                  : undefined
+                errors.customCategory ? 'host-custom-category-error' : undefined
               }
               className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                 errors.customCategory

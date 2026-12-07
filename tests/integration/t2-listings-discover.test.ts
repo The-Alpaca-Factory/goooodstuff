@@ -11,9 +11,15 @@ import {
   fetchPublishedListings,
 } from '../../src/services/listingsService';
 
-function futureIsoRange(daysAhead: number, startHourUtc = 7, durationHours = 2) {
+function futureIsoRange(
+  daysAhead: number,
+  startHourUtc = 7,
+  durationHours = 2,
+) {
   const start = new Date(
-    Date.now() + daysAhead * 24 * 60 * 60 * 1000 + startHourUtc * 60 * 60 * 1000
+    Date.now() +
+      daysAhead * 24 * 60 * 60 * 1000 +
+      startHourUtc * 60 * 60 * 1000,
   );
   const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
   return {
@@ -192,7 +198,10 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     // Pending studio CANNOT promote paused draft to published
     const { error: promoteErr } = await pendingHost.client
       .from('listings')
-      .update({ status: 'published', promptpay_qr_url: 'https://example.com/qr.png' })
+      .update({
+        status: 'published',
+        promptpay_qr_url: 'https://example.com/qr.png',
+      })
       .eq('id', pendingDraftListingId);
     expect(promoteErr).not.toBeNull();
 
@@ -322,7 +331,8 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
         duration_hours: 2.5,
         max_group_size: 6,
         cancellation_policy: 'non_refundable',
-        promptpay_qr_url: 'https://storage.example.com/promptpay/ari-makers.png',
+        promptpay_qr_url:
+          'https://storage.example.com/promptpay/ari-makers.png',
         promptpay_account_name: 'Ari Makers Lab',
         promptpay_id: '081-234-5678',
         rating_avg: 4.95,
@@ -462,7 +472,7 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     expect(anonErr).toBeNull();
     const anonIds = (anonListings ?? []).map((row) => row.id).sort();
     expect(anonIds).toEqual(
-      [approvedFreeListingId, approvedPaidListingId].sort()
+      [approvedFreeListingId, approvedPaidListingId].sort(),
     );
 
     // Other authenticated Guest sees the exact same public boundary
@@ -473,7 +483,7 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     expect(guestErr).toBeNull();
     const guestIds = (guestListings ?? []).map((row) => row.id).sort();
     expect(guestIds).toEqual(
-      [approvedFreeListingId, approvedPaidListingId].sort()
+      [approvedFreeListingId, approvedPaidListingId].sort(),
     );
 
     // Anon sees open + full sessions of published listing, NEVER cancelled or paused-listing sessions

@@ -21,20 +21,32 @@ if (changes === null) {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.startsWith('|'))
-    .map((line) => line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim()))
+    .map((line) =>
+      line
+        .replace(/^\|/, '')
+        .replace(/\|$/, '')
+        .split('|')
+        .map((cell) => cell.trim()),
+    )
     .filter((cells) => !cells.every((cell) => /^:?-{3,}:?$/.test(cell)))
     .filter((cells) => cells[0].toLowerCase() !== 'change')
     .filter((cells) => cells.some((cell) => cell !== ''));
 
   if (rows.length === 0) {
-    errors.push('"## Changes and evidence" has no rows. Add one row per change.');
+    errors.push(
+      '"## Changes and evidence" has no rows. Add one row per change.',
+    );
   }
   rows.forEach(([change = '', evidence = ''], i) => {
     if (change === '' || PLACEHOLDER.test(change)) {
-      errors.push(`"## Changes and evidence", row ${i + 1}: the Change cell is empty.`);
+      errors.push(
+        `"## Changes and evidence", row ${i + 1}: the Change cell is empty.`,
+      );
     }
     if (evidence === '' || PLACEHOLDER.test(evidence)) {
-      errors.push(`"## Changes and evidence", row ${i + 1} (${change || 'no change'}): the Evidence cell is empty or a placeholder.`);
+      errors.push(
+        `"## Changes and evidence", row ${i + 1} (${change || 'no change'}): the Evidence cell is empty or a placeholder.`,
+      );
     }
   });
 }
@@ -62,9 +74,15 @@ for (const name of ['Quality gate', 'Checklist']) {
 }
 
 if (errors.length > 0) {
-  console.log('The PR description does not meet .github/pull_request_template.md:\n');
+  console.log(
+    'The PR description does not meet .github/pull_request_template.md:\n',
+  );
   for (const error of errors) console.log(`- ${error}`);
-  console.log('\nEdit the PR description to fix these. The check runs again when you save.');
+  console.log(
+    '\nEdit the PR description to fix these. The check runs again when you save.',
+  );
   process.exit(1);
 }
-console.log('The PR description has evidence for every change, test steps, and every box ticked.');
+console.log(
+  'The PR description has evidence for every change, test steps, and every box ticked.',
+);

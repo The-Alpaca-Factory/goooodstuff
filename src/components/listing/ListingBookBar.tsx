@@ -11,7 +11,11 @@ interface ListingBookBarProps {
   origin: ListingOrigin;
 }
 
-export function ListingBookBar({ price, bookPath, origin }: ListingBookBarProps) {
+export function ListingBookBar({
+  price,
+  bookPath,
+  origin,
+}: ListingBookBarProps) {
   return (
     <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
       <div className="flex items-center gap-4">

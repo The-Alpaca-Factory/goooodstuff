@@ -7,10 +7,7 @@ import {
   type BookingNotifier,
 } from '../lib/bookingNotifications';
 import type { EmailTransport } from '../lib/emailTransport';
-import {
-  extractBangkokDateAndTime,
-  formatDateShort,
-} from '../data/listings';
+import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import {
   mapDbBookingToLiveBooking,
   type DbBookingRow,
@@ -197,7 +194,7 @@ function isSupabaseClientLike(value: unknown): value is SupabaseClient {
 
 function normalizeNotificationOptions(
   emailTransportOrOptions?: EmailTransport | HostNotificationOptions | null,
-  clientOverride?: SupabaseClient | null
+  clientOverride?: SupabaseClient | null,
 ): {
   client: SupabaseClient | null;
   emailTransport: EmailTransport | null | undefined;
@@ -228,7 +225,7 @@ function normalizeNotificationOptions(
 }
 
 function resolveClientArg(
-  clientOrOptions?: SupabaseClient | HostGuestServiceOptions | null
+  clientOrOptions?: SupabaseClient | HostGuestServiceOptions | null,
 ): SupabaseClient | null {
   if (clientOrOptions === null) return null;
   if (isSupabaseClientLike(clientOrOptions)) return clientOrOptions;
@@ -243,7 +240,7 @@ function resolveClientArg(
 export function isOverduePendingSlip(
   status: DbBookingStatus,
   createdAt: string,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
 ): boolean {
   if (status !== 'pending_verification') return false;
   const createdMs = new Date(createdAt).getTime();
@@ -253,7 +250,7 @@ export function isOverduePendingSlip(
 
 export function mapDbHostBookingRow(
   row: DbHostBookingRow,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
 ): HostGuestBooking {
   const base = mapDbBookingToLiveBooking(row);
   const session = unwrapJoin(row.session);
@@ -277,7 +274,7 @@ export function mapDbHostBookingRow(
 async function resolveBookingNotificationContext(
   client: SupabaseClient,
   bookingId: string,
-  overrides?: Partial<BookingNotificationContext>
+  overrides?: Partial<BookingNotificationContext>,
 ): Promise<BookingNotificationContext> {
   const { data } = await client
     .from('bookings')
@@ -314,13 +311,14 @@ async function resolveBookingNotificationContext(
     sessionDateLabel,
     sessionTimeLabel,
     meetingPoint: overrides?.meetingPoint ?? listing?.meeting_point ?? null,
-    rejectionReason: overrides?.rejectionReason ?? row?.rejection_reason ?? null,
+    rejectionReason:
+      overrides?.rejectionReason ?? row?.rejection_reason ?? null,
   };
 }
 
 export async function fetchListingBookingsForHost(
   listingId: string,
-  options?: HostGuestServiceOptions | SupabaseClient | null
+  options?: HostGuestServiceOptions | SupabaseClient | null,
 ): Promise<{ bookings: HostGuestBooking[]; error: string | null }> {
   const client = resolveClientArg(options);
   const nowMs =
@@ -356,7 +354,7 @@ export async function fetchListingBookingsForHost(
 
 export async function fetchHostStudioBookingSummaries(
   studioId: string,
-  options?: HostGuestServiceOptions | SupabaseClient | null
+  options?: HostGuestServiceOptions | SupabaseClient | null,
 ): Promise<{
   summariesByListingId: Record<string, HostListingBookingSummary>;
   error: string | null;
@@ -430,10 +428,14 @@ export async function fetchHostStudioBookingSummaries(
 export async function approveHostBooking(
   bookingId: string,
   emailTransportOrOptions?: EmailTransport | HostNotificationOptions | null,
-  clientOverride?: SupabaseClient | null
+  clientOverride?: SupabaseClient | null,
 ): Promise<HostBookingMutationResult> {
-  const { client, emailTransport, notifier: explicitNotifier, notificationContext } =
-    normalizeNotificationOptions(emailTransportOrOptions, clientOverride);
+  const {
+    client,
+    emailTransport,
+    notifier: explicitNotifier,
+    notificationContext,
+  } = normalizeNotificationOptions(emailTransportOrOptions, clientOverride);
 
   if (!client) {
     return {
@@ -479,8 +481,8 @@ export async function approveHostBooking(
             resolveBookingNotificationContext(
               client,
               booking.id,
-              notificationContext
-            )
+              notificationContext,
+            ),
           )
         : createEdgeFunctionNotifier(client);
 
@@ -513,10 +515,14 @@ export async function rejectHostBooking(
   bookingId: string,
   reason: string,
   emailTransportOrOptions?: EmailTransport | HostNotificationOptions | null,
-  clientOverride?: SupabaseClient | null
+  clientOverride?: SupabaseClient | null,
 ): Promise<HostBookingMutationResult> {
-  const { client, emailTransport, notifier: explicitNotifier, notificationContext } =
-    normalizeNotificationOptions(emailTransportOrOptions, clientOverride);
+  const {
+    client,
+    emailTransport,
+    notifier: explicitNotifier,
+    notificationContext,
+  } = normalizeNotificationOptions(emailTransportOrOptions, clientOverride);
 
   if (!client) {
     return {
@@ -573,7 +579,7 @@ export async function rejectHostBooking(
             resolveBookingNotificationContext(client, booking.id, {
               ...notificationContext,
               rejectionReason: booking.rejection_reason ?? trimmedReason,
-            })
+            }),
           )
         : createEdgeFunctionNotifier(client);
 
@@ -605,7 +611,7 @@ export async function rejectHostBooking(
 
 export async function checkInHostBooking(
   bookingId: string,
-  clientOrOptions?: SupabaseClient | HostGuestServiceOptions | null
+  clientOrOptions?: SupabaseClient | HostGuestServiceOptions | null,
 ): Promise<{ booking: DbBookingRow | null; error: string | null }> {
   const client = resolveClientArg(clientOrOptions);
   if (!client) {
@@ -632,7 +638,7 @@ export async function checkInHostBooking(
 
 export async function addHostWalkInGuest(
   params: AddHostWalkInGuestParams,
-  clientOrOptions?: SupabaseClient | HostGuestServiceOptions | null
+  clientOrOptions?: SupabaseClient | HostGuestServiceOptions | null,
 ): Promise<{ booking: DbBookingRow | null; error: string | null }> {
   const client = resolveClientArg(clientOrOptions);
   if (!client) {
@@ -666,10 +672,14 @@ export async function addHostWalkInGuest(
 export async function sendOverdueSlipReminder(
   booking: OverdueSlipReminderTarget,
   emailTransportOrOptions?: EmailTransport | HostNotificationOptions | null,
-  clientOverride?: SupabaseClient | null
+  clientOverride?: SupabaseClient | null,
 ): Promise<SendOverdueReminderResult> {
-  const { client, emailTransport, notifier: explicitNotifier, notificationContext } =
-    normalizeNotificationOptions(emailTransportOrOptions, clientOverride);
+  const {
+    client,
+    emailTransport,
+    notifier: explicitNotifier,
+    notificationContext,
+  } = normalizeNotificationOptions(emailTransportOrOptions, clientOverride);
 
   const dbStatus =
     ('dbStatus' in booking && booking.dbStatus) ||
@@ -704,11 +714,11 @@ export async function sendOverdueSlipReminder(
     ('guest_name' in booking && booking.guest_name) ||
     'Guest';
   const total =
-    ('totalPrice' in booking && typeof booking.totalPrice === 'number'
+    'totalPrice' in booking && typeof booking.totalPrice === 'number'
       ? booking.totalPrice
       : 'total' in booking && typeof booking.total === 'number'
         ? booking.total
-        : 0);
+        : 0;
 
   const notifier: BookingNotifier | null =
     explicitNotifier !== undefined
@@ -733,7 +743,7 @@ export async function sendOverdueSlipReminder(
                     : null),
                 sessionTimeLabel:
                   notificationContext?.sessionTimeLabel ??
-                  ('time' in booking ? booking.time ?? null : null),
+                  ('time' in booking ? (booking.time ?? null) : null),
               };
             }
 
@@ -741,7 +751,7 @@ export async function sendOverdueSlipReminder(
               return resolveBookingNotificationContext(
                 client,
                 booking.id,
-                notificationContext
+                notificationContext,
               );
             }
 

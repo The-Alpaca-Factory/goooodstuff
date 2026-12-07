@@ -10,7 +10,7 @@ describe('formatStudioTimestamp', () => {
     'returns a dash for %s',
     (value) => {
       expect(formatStudioTimestamp(value)).toBe('—');
-    }
+    },
   );
 
   it('formats a valid ISO date with month, day and year', () => {
@@ -31,8 +31,8 @@ describe('getStatusBadgeConfig', () => {
   it('uses a different style for each status', () => {
     const classes = new Set(
       (['approved', 'rejected', 'pending'] as const).map(
-        (status) => getStatusBadgeConfig(status).className
-      )
+        (status) => getStatusBadgeConfig(status).className,
+      ),
     );
     expect(classes.size).toBe(3);
   });

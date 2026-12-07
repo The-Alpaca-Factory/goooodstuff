@@ -6,7 +6,10 @@ interface LoginGoogleButtonProps {
   onClick: () => void;
 }
 
-export function LoginGoogleButton({ loading, onClick }: LoginGoogleButtonProps) {
+export function LoginGoogleButton({
+  loading,
+  onClick,
+}: LoginGoogleButtonProps) {
   return (
     <button
       type="button"

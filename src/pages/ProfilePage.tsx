@@ -35,12 +35,12 @@ export default function ProfilePage() {
 
   const upcomingCount = useMemo(
     () => bookings.filter((b) => b.status === 'upcoming').length,
-    [bookings]
+    [bookings],
   );
 
   const completedCount = useMemo(
     () => bookings.filter((b) => b.status === 'completed').length,
-    [bookings]
+    [bookings],
   );
 
   const savedListings = useMemo(
@@ -48,7 +48,7 @@ export default function ProfilePage() {
       savedSlugs
         .map((s) => getListing(s))
         .filter((a): a is Listing => Boolean(a)),
-    [savedSlugs, getListing]
+    [savedSlugs, getListing],
   );
 
   const handleToggleInterest = (category: ListingCategory) => {
@@ -58,7 +58,7 @@ export default function ProfilePage() {
     showToast(
       exists
         ? `Removed ${category} from interests`
-        : `Added ${category} to interests`
+        : `Added ${category} to interests`,
     );
   };
 
@@ -69,7 +69,7 @@ export default function ProfilePage() {
     showToast(
       exists
         ? `Removed ${area} from favorite areas`
-        : `Added ${area} to favorite areas`
+        : `Added ${area} to favorite areas`,
     );
   };
 
@@ -82,7 +82,7 @@ export default function ProfilePage() {
 
   const customSavedAreas = useMemo(
     () => getCustomSavedAreas(profile.savedAreas, FAVORITE_NEIGHBORHOODS),
-    [profile.savedAreas]
+    [profile.savedAreas],
   );
 
   const handleSignOut = () => {

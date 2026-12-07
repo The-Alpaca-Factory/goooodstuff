@@ -82,7 +82,7 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     const { data: reloaded, error: reloadError } = await userA.client
       .from('profiles')
       .select(
-        'display_name, contact_phone_or_line, interests, custom_categories, favorite_neighborhoods, onboarding_completed'
+        'display_name, contact_phone_or_line, interests, custom_categories, favorite_neighborhoods, onboarding_completed',
       )
       .eq('id', userA.id)
       .single();
@@ -290,7 +290,8 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     expect(studioB?.verification_status).toBe('pending');
     userBStudioId = studioB!.id;
 
-    const note = 'Please add your studio bio and Bangkok neighborhood details (กรุณาระบุรายละเอียดเพิ่มเติม).';
+    const note =
+      'Please add your studio bio and Bangkok neighborhood details (กรุณาระบุรายละเอียดเพิ่มเติม).';
     const { data: rejected, error: rejectError } = await adminUser.client
       .from('studios')
       .update({
@@ -351,13 +352,19 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     expect(mockHandle.sentMessages[0].to).toBe(userA.email);
 
     // Also verify Resend transport serialization with an injected fetch spy
-    const capturedRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const capturedRequests: Array<{
+      url: string;
+      body: Record<string, unknown>;
+    }> = [];
     const resendTransport = createResendEmailTransport({
       apiKey: 're_test_mock_key',
       fetchImpl: async (input, init) => {
         capturedRequests.push({
           url: String(input),
-          body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>,
+          body: JSON.parse(String(init?.body ?? '{}')) as Record<
+            string,
+            unknown
+          >,
         });
         return new Response(JSON.stringify({ id: 're_msg_123' }), {
           status: 200,

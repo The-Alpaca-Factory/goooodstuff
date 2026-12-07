@@ -1,6 +1,6 @@
 export function formatParticipantsSummary(
   adults: number,
-  youths: number
+  youths: number,
 ): string {
   const parts: string[] = [];
   if (adults > 0) {

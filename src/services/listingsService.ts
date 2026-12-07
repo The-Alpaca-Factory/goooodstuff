@@ -168,7 +168,7 @@ function resolveImageUrl(rawUrl: string): string {
 function parseImages(
   raw: unknown,
   category: ListingCategory,
-  title: string
+  title: string,
 ): ListingImage[] {
   if (Array.isArray(raw)) {
     const parsed: ListingImage[] = [];
@@ -193,10 +193,7 @@ function parseImages(
   return [getPresetPhotoForCategory(category, title)];
 }
 
-function parseAbout(
-  raw: unknown,
-  fallbackIntro: string
-): ListingAbout {
+function parseAbout(raw: unknown, fallbackIntro: string): ListingAbout {
   const obj =
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 
@@ -207,7 +204,9 @@ function parseAbout(
 
   const steps: ListingAboutStep[] = Array.isArray(obj.steps)
     ? obj.steps
-        .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
+        .filter((s): s is Record<string, unknown> =>
+          Boolean(s && typeof s === 'object'),
+        )
         .map((s) => ({
           title: typeof s.title === 'string' ? s.title.trim() : '',
           description:
@@ -275,7 +274,7 @@ function mapDbSession(row: DbSessionRow): Session {
 
 export function mapDbListingToListing(
   row: DbListingRow,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): Listing {
   const studio: DbStudioSummary | null = Array.isArray(row.studio)
     ? (row.studio[0] ?? null)
@@ -318,7 +317,7 @@ export function mapDbListingToListing(
   }
 
   const nextOpenSession = upcomingSessions.find(
-    (s) => s.status === 'open' && s.remainingSeats > 0
+    (s) => s.status === 'open' && s.remainingSeats > 0,
   );
   const nextSession = nextOpenSession ?? upcomingSessions[0];
   const defaultDate =
@@ -373,7 +372,10 @@ export function mapDbListingToListing(
     hostBio,
     price,
     youthPrice: row.youth_allowed
-      ? Math.max(0, Math.round(Number(row.youth_price) || Math.round(price / 2)))
+      ? Math.max(
+          0,
+          Math.round(Number(row.youth_price) || Math.round(price / 2)),
+        )
       : price,
     youthAllowed: Boolean(row.youth_allowed),
     youthNote: row.youth_note?.trim() || undefined,
@@ -398,7 +400,7 @@ export function mapDbListingToListing(
     images: parseImages(row.images, category, row.title),
     about: parseAbout(
       row.about,
-      row.tagline || `Join ${hostName} in ${row.neighborhood}, Bangkok.`
+      row.tagline || `Join ${hostName} in ${row.neighborhood}, Bangkok.`,
     ),
     reviews: [],
     cancellationPolicy: formatCancellationPolicyLabel(cancellationPolicyCode),
@@ -459,7 +461,7 @@ const LISTING_PUBLIC_SELECT = `
 `;
 
 export async function fetchPublishedListings(
-  client: SupabaseClient | null = supabase
+  client: SupabaseClient | null = supabase,
 ): Promise<{ listings: Listing[]; error: string | null }> {
   if (!client) {
     return { listings: [], error: null };
@@ -486,7 +488,7 @@ export async function fetchPublishedListings(
 
 export async function fetchPublishedListingBySlug(
   slug: string,
-  client: SupabaseClient | null = supabase
+  client: SupabaseClient | null = supabase,
 ): Promise<{ listing: Listing | null; error: string | null }> {
   const cleanSlug = slug.trim();
   if (!client || !cleanSlug) {

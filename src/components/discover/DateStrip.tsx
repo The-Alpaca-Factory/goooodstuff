@@ -1,8 +1,5 @@
 import { useMemo } from 'react';
-import {
-  DISCOVER_DATES,
-  createDiscoverDateItem,
-} from '../../data/listings';
+import { DISCOVER_DATES, createDiscoverDateItem } from '../../data/listings';
 import { useAppStore } from '../../store/appStore';
 
 interface DateStripProps {
@@ -42,7 +39,7 @@ export function DateStrip({
         {dateItems.map((item) => {
           const isSelected = selectedDate === item.iso;
           const count = allListings.filter(
-            (a) => (a.slots[item.iso]?.length ?? 0) > 0
+            (a) => (a.slots[item.iso]?.length ?? 0) > 0,
           ).length;
 
           return (

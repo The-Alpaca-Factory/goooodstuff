@@ -6,22 +6,29 @@ interface ListingGuestInfoSectionProps {
   form: ListingFormState;
 }
 
-export function ListingGuestInfoSection({ form }: ListingGuestInfoSectionProps) {
+export function ListingGuestInfoSection({
+  form,
+}: ListingGuestInfoSectionProps) {
   const {
-    showKnowDetails, setShowKnowDetails,
-    steps, setSteps,
-    included, setIncluded,
-    takeHome, setTakeHome,
-    goodToKnow, setGoodToKnow,
+    showKnowDetails,
+    setShowKnowDetails,
+    steps,
+    setSteps,
+    included,
+    setIncluded,
+    takeHome,
+    setTakeHome,
+    goodToKnow,
+    setGoodToKnow,
   } = form;
 
   const updateStep = (
     idx: number,
     field: 'title' | 'description',
-    val: string
+    val: string,
   ) => {
     setSteps((prev) =>
-      prev.map((step, i) => (i === idx ? { ...step, [field]: val } : step))
+      prev.map((step, i) => (i === idx ? { ...step, [field]: val } : step)),
     );
   };
 
@@ -36,7 +43,7 @@ export function ListingGuestInfoSection({ form }: ListingGuestInfoSectionProps) 
   const updateListItem = (
     setter: Dispatch<SetStateAction<string[]>>,
     idx: number,
-    val: string
+    val: string,
   ) => {
     setter((prev) => prev.map((item, i) => (i === idx ? val : item)));
   };
@@ -47,7 +54,7 @@ export function ListingGuestInfoSection({ form }: ListingGuestInfoSectionProps) 
 
   const removeListItem = (
     setter: Dispatch<SetStateAction<string[]>>,
-    idx: number
+    idx: number,
   ) => {
     setter((prev) => prev.filter((_, i) => i !== idx));
   };

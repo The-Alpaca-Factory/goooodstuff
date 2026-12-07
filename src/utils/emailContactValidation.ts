@@ -1,6 +1,6 @@
 export function validateEmailAddress(
   value: string,
-  exampleEmail: string
+  exampleEmail: string,
 ): string | null {
   const trimmed = value.trim();
   if (!trimmed) {
@@ -14,7 +14,7 @@ export function validateEmailAddress(
 
 export function validateEmailOrThaiPhone(
   value: string,
-  exampleEmail: string
+  exampleEmail: string,
 ): string | null {
   const trimmed = value.trim();
   if (!trimmed) {
@@ -33,6 +33,8 @@ export function validateEmailOrThaiPhone(
 
 export function looksLikePhoneContact(value: string): boolean {
   return (
-    value.trim().length > 0 && !value.includes('@') && /^[+\d]/.test(value.trim())
+    value.trim().length > 0 &&
+    !value.includes('@') &&
+    /^[+\d]/.test(value.trim())
   );
 }

@@ -28,7 +28,7 @@ export function useHostListingActions({
       const slug = generateUniqueSlug(
         input.title,
         stateRef.current.hostWorkshops,
-        publicListingsRef.current
+        publicListingsRef.current,
       );
       const created = buildHostListing(slug, input);
       setState((prev) => ({
@@ -38,52 +38,52 @@ export function useHostListingActions({
       showToast(
         created.status === 'paused'
           ? 'Workshop saved as paused'
-          : 'Workshop published to Discover'
+          : 'Workshop published to Discover',
       );
       return created;
     },
-    [showToast, setState, stateRef, publicListingsRef]
+    [showToast, setState, stateRef, publicListingsRef],
   );
 
   const updateHostListing = useCallback(
     (slug: string, input: CreateHostListingInput): Listing | undefined => {
       const existing = stateRef.current.hostWorkshops.find(
-        (w) => w.slug === slug
+        (w) => w.slug === slug,
       );
       if (!existing) return undefined;
       const updated = buildHostListing(slug, input, existing);
       setState((prev) => ({
         ...prev,
         hostWorkshops: prev.hostWorkshops.map((w) =>
-          w.slug === slug ? updated : w
+          w.slug === slug ? updated : w,
         ),
       }));
       showToast('Workshop updated');
       return updated;
     },
-    [showToast, setState, stateRef]
+    [showToast, setState, stateRef],
   );
 
   const toggleHostListingStatus = useCallback(
     (slug: string) => {
       const target = stateRef.current.hostWorkshops.find(
-        (w) => w.slug === slug
+        (w) => w.slug === slug,
       );
       if (!target) return;
       const nextStatus = target.status === 'paused' ? 'published' : 'paused';
       setState((prev) => ({
         ...prev,
         hostWorkshops: prev.hostWorkshops.map((w) =>
-          w.slug === slug ? { ...w, status: nextStatus } : w
+          w.slug === slug ? { ...w, status: nextStatus } : w,
         ),
       }));
       showToast(
         nextStatus === 'published'
           ? 'Workshop published to Discover'
-          : 'Workshop paused — hidden from Discover'
+          : 'Workshop paused — hidden from Discover',
       );
     },
-    [showToast, setState, stateRef]
+    [showToast, setState, stateRef],
   );
 
   const deleteHostListing = useCallback(
@@ -95,7 +95,7 @@ export function useHostListingActions({
       }));
       showToast('Workshop deleted');
     },
-    [showToast, setState]
+    [showToast, setState],
   );
 
   const addWalkInGuest = useCallback(
@@ -103,7 +103,7 @@ export function useHostListingActions({
       const listing =
         publicListingsRef.current.find((l) => l.slug === input.activitySlug) ??
         stateRef.current.hostWorkshops.find(
-          (w) => w.slug === input.activitySlug
+          (w) => w.slug === input.activitySlug,
         );
       const newBooking = buildWalkInBooking(input, listing);
       setState((prev) => ({
@@ -113,11 +113,11 @@ export function useHostListingActions({
       showToast(
         newBooking.checkedIn
           ? `${newBooking.guestName} added & checked in`
-          : `${newBooking.guestName} added to guest list`
+          : `${newBooking.guestName} added to guest list`,
       );
       return newBooking;
     },
-    [showToast, setState, stateRef, publicListingsRef]
+    [showToast, setState, stateRef, publicListingsRef],
   );
 
   const setHostPromptPayQr = useCallback(
@@ -128,10 +128,10 @@ export function useHostListingActions({
         hostPromptPayQr: sanitized,
       }));
       showToast(
-        sanitized ? 'Host PromptPay QR saved' : 'Host PromptPay QR removed'
+        sanitized ? 'Host PromptPay QR saved' : 'Host PromptPay QR removed',
       );
     },
-    [showToast, setState]
+    [showToast, setState],
   );
 
   return {

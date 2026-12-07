@@ -1,6 +1,15 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Compass, LogIn, LogOut, ShieldCheck, Store, Ticket, User, X } from 'lucide-react';
+import {
+  Compass,
+  LogIn,
+  LogOut,
+  ShieldCheck,
+  Store,
+  Ticket,
+  User,
+  X,
+} from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import { GooodStuffLogo } from './Brand';
@@ -20,7 +29,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const isHostActive = pathname === '/host' || pathname.startsWith('/host/');
   const isAdminActive = pathname === '/admin' || pathname.startsWith('/admin/');
   const isAdmin = Boolean(
-    isSupabaseConfigured && user && dbProfile?.is_admin === true
+    isSupabaseConfigured && user && dbProfile?.is_admin === true,
   );
 
   useEffect(() => {
@@ -133,7 +142,10 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 For Hosts
               </p>
-              <nav className="mt-2.5 flex flex-col gap-1.5" aria-label="Host Studio">
+              <nav
+                className="mt-2.5 flex flex-col gap-1.5"
+                aria-label="Host Studio"
+              >
                 <Link
                   to="/host"
                   onClick={onClose}
@@ -178,7 +190,10 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                   Platform Admin
                 </p>
-                <nav className="mt-2.5 flex flex-col gap-1.5" aria-label="Admin">
+                <nav
+                  className="mt-2.5 flex flex-col gap-1.5"
+                  aria-label="Admin"
+                >
                   <Link
                     to="/admin"
                     onClick={onClose}
@@ -230,7 +245,9 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               >
                 <LogOut size={13} strokeWidth={2.1} aria-hidden="true" />
                 <span>
-                  {user ? `Sign Out (${user.email ?? 'Account'})` : 'Welcome / Sign Out'}
+                  {user
+                    ? `Sign Out (${user.email ?? 'Account'})`
+                    : 'Welcome / Sign Out'}
                 </span>
               </Link>
             )}

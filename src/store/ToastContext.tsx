@@ -12,7 +12,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [timer] = useState(() => createToastTimer(setToast));
   const actions = useMemo<ToastActions>(
     () => ({ showToast: timer.show, clearToast: timer.clear }),
-    [timer]
+    [timer],
   );
 
   useEffect(() => timer.clear, [timer]);

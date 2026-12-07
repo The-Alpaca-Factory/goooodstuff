@@ -22,7 +22,7 @@ import { migrateLegacyActivityImageUrl } from '../utils/url';
 type Raw = Record<string, unknown>;
 
 export function sanitizePromptPayQr(
-  raw: unknown
+  raw: unknown,
 ): PromptPayQrConfig | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const candidate = raw as Partial<PromptPayQrConfig>;
@@ -104,7 +104,9 @@ export function sanitizeBooking(raw: unknown): Booking | undefined {
   const id = nonEmptyStr(raw.id);
   const activitySlug = nonEmptyStr(raw.activitySlug);
   const date =
-    typeof raw.date === 'string' && DATE_ISO.test(raw.date) ? raw.date : undefined;
+    typeof raw.date === 'string' && DATE_ISO.test(raw.date)
+      ? raw.date
+      : undefined;
   const time = nonEmptyStr(raw.time);
   if (!id || !activitySlug || !date || !time) return undefined;
 
@@ -172,7 +174,7 @@ function sanitizeAbout(value: unknown): ListingAbout {
     ? about.steps.flatMap((step): ListingAboutStep[] =>
         isObject(step)
           ? [{ title: str(step.title), description: str(step.description) }]
-          : []
+          : [],
       )
     : [];
   const takeHome = optStr(about.takeHome);
@@ -199,7 +201,7 @@ function sanitizeReviews(value: unknown): ListingReview[] {
             text: str(item.text),
           },
         ]
-      : []
+      : [],
   );
 }
 
@@ -242,7 +244,8 @@ export function sanitizeHostWorkshop(raw: unknown): Listing | undefined {
     hostBio: str(raw.hostBio),
     price: num(raw.price),
     youthPrice: num(raw.youthPrice, num(raw.price)),
-    youthAllowed: typeof raw.youthAllowed === 'boolean' ? raw.youthAllowed : false,
+    youthAllowed:
+      typeof raw.youthAllowed === 'boolean' ? raw.youthAllowed : false,
     youthNote: optStr(raw.youthNote),
     budgetTier: oneOf(raw.budgetTier, BUDGET_TIERS, '฿'),
     durationHours: num(raw.durationHours, 2),
@@ -276,7 +279,7 @@ export function sanitizeHostWorkshop(raw: unknown): Listing | undefined {
 
 export function sanitizeList<T>(
   raw: unknown,
-  sanitize: (item: unknown) => T | undefined
+  sanitize: (item: unknown) => T | undefined,
 ): T[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((item) => {

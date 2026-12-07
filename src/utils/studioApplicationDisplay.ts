@@ -27,7 +27,8 @@ export function getStatusBadgeConfig(status: StudioVerificationStatus): {
   if (status === 'rejected') {
     return {
       label: 'Rejected',
-      className: 'border border-destructive/25 bg-destructive/10 text-destructive',
+      className:
+        'border border-destructive/25 bg-destructive/10 text-destructive',
     };
   }
   return {
@@ -37,7 +38,9 @@ export function getStatusBadgeConfig(status: StudioVerificationStatus): {
 }
 
 export function countApplicationsByStatus(
-  applications: ReadonlyArray<{ verification_status: StudioVerificationStatus }>
+  applications: ReadonlyArray<{
+    verification_status: StudioVerificationStatus;
+  }>,
 ): Record<StudioVerificationStatus, number> {
   let pending = 0;
   let approved = 0;

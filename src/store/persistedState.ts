@@ -80,7 +80,7 @@ export function loadInitialState(): PersistedState {
         ? rawProfile.hostBio.trim()
         : undefined;
     const customCategories = sanitizeCustomCategories(
-      rawProfile.customCategories
+      rawProfile.customCategories,
     );
 
     return {

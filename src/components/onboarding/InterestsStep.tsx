@@ -62,7 +62,7 @@ export function InterestsStep({
   const handleContinueClick = () => {
     if (otherSelected && !customInterestText.trim()) {
       setCustomError(
-        'Please tell us what sparks your curiosity, or tap Other again to deselect.'
+        'Please tell us what sparks your curiosity, or tap Other again to deselect.',
       );
       customInputRef.current?.focus();
       return;
@@ -104,7 +104,11 @@ export function InterestsStep({
                         : 'border border-border bg-white text-foreground shadow-2xs'
                     }`}
                   >
-                    <CategoryIcon category={category} size={17} strokeWidth={2.1} />
+                    <CategoryIcon
+                      category={category}
+                      size={17}
+                      strokeWidth={2.1}
+                    />
                   </div>
 
                   <span
@@ -187,7 +191,8 @@ export function InterestsStep({
               htmlFor="guest-onboarding-custom-interest"
               className="mb-1.5 block text-[12.5px] font-bold tracking-tight text-foreground"
             >
-              Custom workshop interest <span className="text-destructive">*</span>
+              Custom workshop interest{' '}
+              <span className="text-destructive">*</span>
             </label>
             <input
               ref={customInputRef}
@@ -231,9 +236,7 @@ export function InterestsStep({
           onClick={handleContinueClick}
           className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_6px_20px_-6px_rgba(62,240,72,0.55)] hover:opacity-95"
         >
-          <span>
-            {count > 0 ? `Continue (${count} selected)` : 'Continue'}
-          </span>
+          <span>{count > 0 ? `Continue (${count} selected)` : 'Continue'}</span>
           <ArrowRight size={17} strokeWidth={2.4} aria-hidden="true" />
         </button>
       </div>

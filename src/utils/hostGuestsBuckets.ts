@@ -22,7 +22,7 @@ export const STATUS_FILTERS: Array<{ id: HostStatusFilter; label: string }> = [
 ];
 
 export function classifyBookingBucket(
-  booking: GuestBooking
+  booking: GuestBooking,
 ): Exclude<HostStatusFilter, 'all'> {
   if (isLiveBooking(booking)) {
     switch (booking.dbStatus) {
@@ -51,7 +51,7 @@ export function isBookingOverdue(booking: GuestBooking): boolean {
 
 export function collectSessionDates(
   listing: Listing,
-  bookings: GuestBooking[]
+  bookings: GuestBooking[],
 ): string[] {
   const dateSet = new Set<string>(Object.keys(listing.slots));
   if (Array.isArray(listing.sessions)) {
@@ -68,7 +68,7 @@ export function collectSessionDates(
 }
 
 export function countBookingsByDate(
-  bookings: GuestBooking[]
+  bookings: GuestBooking[],
 ): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const b of bookings) {
@@ -79,19 +79,19 @@ export function countBookingsByDate(
 
 export function countSessionAffectedBookings(
   session: Session,
-  bookings: HostGuestBooking[]
+  bookings: HostGuestBooking[],
 ): number {
   return bookings.filter(
     (b) =>
       b.sessionId === session.id &&
-      (b.dbStatus === 'confirmed' || b.dbStatus === 'pending_verification')
+      (b.dbStatus === 'confirmed' || b.dbStatus === 'pending_verification'),
   ).length;
 }
 
 export function computeGuestSummaryStats(
   bookings: GuestBooking[],
   listing: Listing | null | undefined,
-  selectedDate: string
+  selectedDate: string,
 ) {
   let bookedSeats = 0;
   let checkedInBookings = 0;
@@ -125,12 +125,12 @@ export function computeGuestSummaryStats(
     const relevantSessions = listing.sessions.filter(
       (s) =>
         s.status !== 'cancelled' &&
-        (selectedDate === 'all' || s.dateIso === selectedDate)
+        (selectedDate === 'all' || s.dateIso === selectedDate),
     );
     if (relevantSessions.length > 0) {
       capacityForScope = relevantSessions.reduce(
         (sum, s) => sum + s.capacity,
-        0
+        0,
       );
     }
   }
@@ -150,7 +150,7 @@ export type GuestSummaryStats = ReturnType<typeof computeGuestSummaryStats>;
 
 export function searchGuestBookings(
   bookings: GuestBooking[],
-  searchQuery: string
+  searchQuery: string,
 ): GuestBooking[] {
   const q = searchQuery.trim().toLowerCase();
   if (!q) return bookings;
@@ -210,7 +210,7 @@ export type StatusCounts = ReturnType<typeof countStatusBuckets>;
 
 export function filterBookingsByStatus(
   bookings: GuestBooking[],
-  statusFilter: HostStatusFilter
+  statusFilter: HostStatusFilter,
 ): GuestBooking[] {
   if (statusFilter === 'all') return bookings;
   return bookings.filter((b) => classifyBookingBucket(b) === statusFilter);

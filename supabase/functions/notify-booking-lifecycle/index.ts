@@ -43,7 +43,10 @@ const EVENTS: BookingLifecycleEvent[] = [
   'slip_overdue',
 ];
 
-const GUEST_TRIGGERED: BookingLifecycleEvent[] = ['slip_uploaded', 'guest_cancelled'];
+const GUEST_TRIGGERED: BookingLifecycleEvent[] = [
+  'slip_uploaded',
+  'guest_cancelled',
+];
 const HOST_TRIGGERED: BookingLifecycleEvent[] = [
   'booking_approved',
   'booking_rejected',
@@ -109,14 +112,19 @@ interface BuiltEmail {
   text: string;
 }
 
-function layout(heading: string, intro: string, rows: Array<[string, string]>, cta?: string): {
+function layout(
+  heading: string,
+  intro: string,
+  rows: Array<[string, string]>,
+  cta?: string,
+): {
   html: string;
   text: string;
 } {
   const rowHtml = rows
     .map(
       ([k, v]) =>
-        `<tr><td style="padding:4px 12px 4px 0;color:#64748b">${escapeHtml(k)}</td><td style="padding:4px 0;font-weight:600">${escapeHtml(v)}</td></tr>`
+        `<tr><td style="padding:4px 12px 4px 0;color:#64748b">${escapeHtml(k)}</td><td style="padding:4px 0;font-weight:600">${escapeHtml(v)}</td></tr>`,
     )
     .join('');
   const html = `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:480px;color:#0f172a">
@@ -141,24 +149,37 @@ function buildEmail(
   event: BookingLifecycleEvent,
   ctx: BookingContext,
   rejectionReason?: string | null,
-  cancelReason?: string | null
+  cancelReason?: string | null,
 ): BuiltEmail | { error: string } {
   const b = ctx.booking;
   const rows: Array<[string, string]> = [
     ['Listing', ctx.listingTitle],
     ['Session', formatBangkok(ctx.startsAt)],
     ['Guest', b.guest_name],
-    ['Seats', `${b.adults} adult${b.adults === 1 ? '' : 's'}${b.youths ? ` + ${b.youths} youth` : ''}`],
+    [
+      'Seats',
+      `${b.adults} adult${b.adults === 1 ? '' : 's'}${b.youths ? ` + ${b.youths} youth` : ''}`,
+    ],
     ['Total', formatThb(b.total)],
     ['Ticket', b.ticket_code],
   ];
 
-  const toHost = (subject: string, heading: string, intro: string, cta?: string) => {
+  const toHost = (
+    subject: string,
+    heading: string,
+    intro: string,
+    cta?: string,
+  ) => {
     if (!ctx.hostEmail) return { error: 'Host email unavailable' };
     const { html, text } = layout(heading, intro, rows, cta);
     return { to: ctx.hostEmail, subject, html, text };
   };
-  const toGuest = (subject: string, heading: string, intro: string, cta?: string) => {
+  const toGuest = (
+    subject: string,
+    heading: string,
+    intro: string,
+    cta?: string,
+  ) => {
     if (!ctx.guestEmail) return { error: 'Guest email unavailable' };
     const { html, text } = layout(heading, intro, rows, cta);
     return { to: ctx.guestEmail, subject, html, text };
@@ -170,26 +191,26 @@ function buildEmail(
         `New Transfer Slip to review · ${ctx.listingTitle}`,
         'New Transfer Slip to review',
         `${b.guest_name} uploaded a PromptPay Transfer Slip for ${ctx.studioName}. Their seats are held until you review it.`,
-        'Open Host Studio to check the slip against your bank statement, then approve or reject it.'
+        'Open Host Studio to check the slip against your bank statement, then approve or reject it.',
       );
     case 'slip_overdue':
       return toHost(
         `Reminder: Transfer Slip waiting over 12 hours · ${ctx.listingTitle}`,
         'Transfer Slip awaiting review',
         `A Transfer Slip from ${b.guest_name} has been waiting more than 12 hours. Their seats stay held until you approve or reject it.`,
-        'Open Host Studio to review it.'
+        'Open Host Studio to review it.',
       );
     case 'guest_cancelled':
       return toHost(
         `Guest cancelled · ${ctx.listingTitle}`,
         'A Guest cancelled their booking',
-        `${b.guest_name} cancelled their booking. The seats have been released.`
+        `${b.guest_name} cancelled their booking. The seats have been released.`,
       );
     case 'booking_approved':
       return toGuest(
         `Your booking is confirmed · ${ctx.listingTitle}`,
         'Your booking is confirmed',
-        `${ctx.studioName} verified your Transfer Slip. Your e-ticket is now ready in the app.`
+        `${ctx.studioName} verified your Transfer Slip. Your e-ticket is now ready in the app.`,
       );
     case 'booking_rejected': {
       const resolvedReason =
@@ -203,7 +224,7 @@ function buildEmail(
         resolvedReason
           ? `${ctx.studioName} could not verify your payment: ${resolvedReason}. Your held seats have been released.`
           : `${ctx.studioName} could not verify your payment. Your held seats have been released.`,
-        bookAgainCta
+        bookAgainCta,
       );
     }
     case 'session_cancelled': {
@@ -213,26 +234,26 @@ function buildEmail(
         'Your session was cancelled',
         reason
           ? `${ctx.studioName} cancelled this session (${reason}). If you paid, the host will arrange your refund.`
-          : `${ctx.studioName} cancelled this session. If you paid, the host will arrange your refund.`
+          : `${ctx.studioName} cancelled this session. If you paid, the host will arrange your refund.`,
       );
     }
     case 'booking_refunded':
       return toGuest(
         `Refund confirmed · ${ctx.listingTitle}`,
         'Your PromptPay refund has been marked sent',
-        `${ctx.studioName} marked your refund of ${formatThb(b.total)} as transferred. Please check your bank account to confirm it arrived.`
+        `${ctx.studioName} marked your refund of ${formatThb(b.total)} as transferred. Please check your bank account to confirm it arrived.`,
       );
   }
 }
 
 async function sendViaResend(
   email: BuiltEmail,
-  event: BookingLifecycleEvent
+  event: BookingLifecycleEvent,
 ): Promise<{ provider: 'resend' | 'dry-run'; id: string }> {
   const apiKey = Deno.env.get('RESEND_API_KEY');
   if (!apiKey) {
     console.log(
-      `[notify-booking-lifecycle] DRY RUN (${event}) → ${email.to}: ${email.subject}`
+      `[notify-booking-lifecycle] DRY RUN (${event}) → ${email.to}: ${email.subject}`,
     );
     return { provider: 'dry-run', id: `dry_run_${Date.now()}` };
   }
@@ -306,7 +327,8 @@ Deno.serve(async (req: Request) => {
       global: { headers: { Authorization: authHeader } },
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: userData, error: userError } = await userClient.auth.getUser();
+    const { data: userData, error: userError } =
+      await userClient.auth.getUser();
     if (userError || !userData.user) {
       return jsonResponse({ error: 'Authentication required' }, 401);
     }
@@ -322,7 +344,7 @@ Deno.serve(async (req: Request) => {
   const { data: booking, error: bookingError } = await admin
     .from('bookings')
     .select(
-      'id, ticket_code, guest_user_id, guest_name, adults, youths, total, studio_id, listing_id, session_id, status, rejection_reason, overdue_reminder_sent_at'
+      'id, ticket_code, guest_user_id, guest_name, adults, youths, total, studio_id, listing_id, session_id, status, rejection_reason, overdue_reminder_sent_at',
     )
     .eq('id', payload.bookingId)
     .maybeSingle();
@@ -364,7 +386,10 @@ Deno.serve(async (req: Request) => {
         ? isOwner || callerIsAdmin
         : false;
     if (!allowed) {
-      return jsonResponse({ error: 'Not allowed to send this notification' }, 403);
+      return jsonResponse(
+        { error: 'Not allowed to send this notification' },
+        403,
+      );
     }
   }
 
@@ -373,7 +398,10 @@ Deno.serve(async (req: Request) => {
     (payload.event === 'slip_uploaded' || payload.event === 'slip_overdue') &&
     booking.status !== 'pending_verification'
   ) {
-    return jsonResponse({ ok: true, skipped: 'booking is not pending verification' });
+    return jsonResponse({
+      ok: true,
+      skipped: 'booking is not pending verification',
+    });
   }
 
   // Prevent duplicate overdue reminder spam
@@ -409,7 +437,7 @@ Deno.serve(async (req: Request) => {
       guestEmail: guestProfile?.email ?? null,
     },
     payload.rejectionReason,
-    payload.cancelReason
+    payload.cancelReason,
   );
 
   if ('error' in email) {
@@ -429,7 +457,7 @@ Deno.serve(async (req: Request) => {
     console.error('[notify-booking-lifecycle] send failed', err);
     return jsonResponse(
       { ok: false, error: err instanceof Error ? err.message : 'Send failed' },
-      502
+      502,
     );
   }
 });

@@ -110,8 +110,8 @@ export function PromptPayQrCard({
               </div>
 
               <p className="mt-2.5 text-center text-[11px] leading-snug text-muted-foreground">
-                Works with K PLUS, SCB EASY, Krungthai NEXT, Bualuang
-                mBanking, or any Thai banking app
+                Works with K PLUS, SCB EASY, Krungthai NEXT, Bualuang mBanking,
+                or any Thai banking app
               </p>
 
               <div

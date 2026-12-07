@@ -23,19 +23,19 @@ export function useBookingActions({ state, setState, stateRef }: Params) {
       });
       return added;
     },
-    [setState]
+    [setState],
   );
 
   const isSaved = useCallback(
     (slug: string): boolean => state.savedSlugs.includes(slug),
-    [state.savedSlugs]
+    [state.savedSlugs],
   );
 
   const createBooking = useCallback(
     (data: CreateBookingInput): Booking => {
       const newBooking = buildBooking(
         data,
-        stateRef.current.profile.name || 'Guest'
+        stateRef.current.profile.name || 'Guest',
       );
       setState((prev) => ({
         ...prev,
@@ -43,7 +43,7 @@ export function useBookingActions({ state, setState, stateRef }: Params) {
       }));
       return newBooking;
     },
-    [setState, stateRef]
+    [setState, stateRef],
   );
 
   const cancelBooking = useCallback(
@@ -51,11 +51,11 @@ export function useBookingActions({ state, setState, stateRef }: Params) {
       setState((prev) => ({
         ...prev,
         bookings: prev.bookings.map((b) =>
-          b.id === id ? { ...b, status: 'cancelled' } : b
+          b.id === id ? { ...b, status: 'cancelled' } : b,
         ),
       }));
     },
-    [setState]
+    [setState],
   );
 
   const checkInBooking = useCallback(
@@ -70,11 +70,11 @@ export function useBookingActions({ state, setState, stateRef }: Params) {
                 checkedIn: true,
                 checkedInAt: new Date().toISOString(),
               }
-            : b
+            : b,
         ),
       }));
     },
-    [setState]
+    [setState],
   );
 
   const getBookingById = useCallback(
@@ -82,7 +82,7 @@ export function useBookingActions({ state, setState, stateRef }: Params) {
       if (!id) return undefined;
       return state.bookings.find((b) => b.id === id);
     },
-    [state.bookings]
+    [state.bookings],
   );
 
   const getBookingsForListing = useCallback(
@@ -90,7 +90,7 @@ export function useBookingActions({ state, setState, stateRef }: Params) {
       state.bookings
         .filter((b) => b.activitySlug === slug)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [state.bookings]
+    [state.bookings],
   );
 
   return {

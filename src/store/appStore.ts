@@ -33,7 +33,7 @@ export interface AppStoreContextValue {
   createHostListing: (input: CreateHostListingInput) => Listing;
   updateHostListing: (
     slug: string,
-    input: CreateHostListingInput
+    input: CreateHostListingInput,
   ) => Listing | undefined;
   toggleHostListingStatus: (slug: string) => void;
   deleteHostListing: (slug: string) => void;

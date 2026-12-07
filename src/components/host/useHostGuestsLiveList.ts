@@ -68,7 +68,7 @@ export function useHostGuestsLiveList({
 
       setLoadingLive(false);
     },
-    [slug, authLoading, user]
+    [slug, authLoading, user],
   );
 
   useEffect(() => {

@@ -16,8 +16,7 @@ export function FreeListingNotice({
         This is a free (฿0) listing
       </p>
       <p className="mt-1 text-[12px] text-muted-foreground">
-        No PromptPay transfer is needed — confirm directly on the review
-        step.
+        No PromptPay transfer is needed — confirm directly on the review step.
       </p>
       <Link
         to={reviewUrl}

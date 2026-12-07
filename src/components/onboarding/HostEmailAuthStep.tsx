@@ -49,11 +49,7 @@ export function HostEmailAuthStep({
         </p>
 
         {!otpSent ? (
-          <form
-            onSubmit={onSendOtp}
-            noValidate
-            className="mt-6 space-y-4"
-          >
+          <form onSubmit={onSendOtp} noValidate className="mt-6 space-y-4">
             <div>
               <label
                 htmlFor="host-auth-email"
@@ -142,11 +138,7 @@ export function HostEmailAuthStep({
             </button>
           </form>
         ) : (
-          <form
-            onSubmit={onVerifyOtp}
-            noValidate
-            className="mt-6 space-y-4"
-          >
+          <form onSubmit={onVerifyOtp} noValidate className="mt-6 space-y-4">
             {authInfo && (
               <div className="rounded-2xl border border-border bg-secondary/55 px-4 py-3 text-[13px] font-medium text-foreground">
                 {authInfo}

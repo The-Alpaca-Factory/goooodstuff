@@ -110,7 +110,7 @@ function escapeHtml(value: string): string {
 
 function normalizeOwner(
   rawOwner: StudioOwnerSummary | StudioOwnerSummary[] | null | undefined,
-  fallbackOwnerId: string
+  fallbackOwnerId: string,
 ): StudioOwnerSummary {
   const candidate = Array.isArray(rawOwner) ? rawOwner[0] : rawOwner;
   if (candidate) {
@@ -145,7 +145,7 @@ function cleanStringList(items?: string[]): string[] {
 }
 
 export function buildHostVerificationEmail(
-  payload: HostVerificationEmailPayload
+  payload: HostVerificationEmailPayload,
 ): EmailMessage | null {
   const safeStudio = escapeHtml(payload.studioName);
   const safeOwnerName = escapeHtml(payload.ownerName?.trim() || 'Host');
@@ -215,7 +215,9 @@ export function buildHostVerificationEmail(
     };
   }
 
-  const note = payload.rejectionNote?.trim() || 'Please update your Studio details and resubmit.';
+  const note =
+    payload.rejectionNote?.trim() ||
+    'Please update your Studio details and resubmit.';
   return {
     to: recipient,
     subject: `Action needed for your Goooodstuff Studio "${payload.studioName}"`,
@@ -241,7 +243,7 @@ export function buildHostVerificationEmail(
 async function dispatchHostVerificationNotification(
   client: SupabaseClient,
   payload: HostVerificationEmailPayload,
-  emailTransport?: EmailTransport
+  emailTransport?: EmailTransport,
 ): Promise<NotificationDispatchResult> {
   if (emailTransport) {
     const message = buildHostVerificationEmail(payload);
@@ -295,7 +297,7 @@ async function dispatchHostVerificationNotification(
 
 async function fetchDraftListingCounts(
   client: SupabaseClient,
-  studioIds: string[]
+  studioIds: string[],
 ): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   if (studioIds.length === 0) return counts;
@@ -324,7 +326,7 @@ async function fetchDraftListingCounts(
 }
 
 export async function fetchMyStudio(
-  options?: StudioServiceOptions
+  options?: StudioServiceOptions,
 ): Promise<FetchMyStudioResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -358,7 +360,7 @@ export async function fetchMyStudio(
 
 export async function submitHostApplication(
   input: SubmitHostApplicationInput,
-  options?: StudioServiceOptions
+  options?: StudioServiceOptions,
 ): Promise<SubmitHostApplicationResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -390,7 +392,8 @@ export async function submitHostApplication(
       studio: null,
       isUpdate: false,
       notification: { sent: false, mode: 'skipped' },
-      error: authError?.message || 'Please sign in to submit your Host application.',
+      error:
+        authError?.message || 'Please sign in to submit your Host application.',
     };
   }
 
@@ -490,7 +493,7 @@ export async function submitHostApplication(
       customCategories: savedStudio.custom_categories,
       isResubmission: existing?.verification_status === 'rejected',
     },
-    options?.emailTransport
+    options?.emailTransport,
   );
 
   return {
@@ -503,7 +506,7 @@ export async function submitHostApplication(
 
 export async function listStudioApplications(
   statusFilter?: StudioVerificationStatus,
-  options?: StudioServiceOptions
+  options?: StudioServiceOptions,
 ): Promise<ListStudioApplicationsResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -541,7 +544,7 @@ export async function listStudioApplications(
   let query = client
     .from('studios')
     .select(
-      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)'
+      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)',
     )
     .order('created_at', { ascending: false });
 
@@ -558,7 +561,7 @@ export async function listStudioApplications(
   const rows = (data ?? []) as StudioWithOwnerRow[];
   const draftCounts = await fetchDraftListingCounts(
     client,
-    rows.map((row) => row.id)
+    rows.map((row) => row.id),
   );
 
   const applications: StudioApplication[] = rows.map((row) => {
@@ -575,7 +578,7 @@ export async function listStudioApplications(
 
 export async function approveStudio(
   studioId: string,
-  options?: StudioServiceOptions
+  options?: StudioServiceOptions,
 ): Promise<ModerateStudioResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -603,7 +606,7 @@ export async function approveStudio(
     })
     .eq('id', studioId)
     .select(
-      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)'
+      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)',
     )
     .maybeSingle<StudioWithOwnerRow>();
 
@@ -619,7 +622,8 @@ export async function approveStudio(
     return {
       studio: null,
       notification: { sent: false, mode: 'skipped' },
-      error: 'Forbidden: only platform admins can approve studios (or studio not found).',
+      error:
+        'Forbidden: only platform admins can approve studios (or studio not found).',
     };
   }
 
@@ -642,7 +646,7 @@ export async function approveStudio(
       ownerName: owner.display_name,
       adminEmail: getConfiguredAdminEmail(options?.adminEmail),
     },
-    options?.emailTransport
+    options?.emailTransport,
   );
 
   return {
@@ -655,7 +659,7 @@ export async function approveStudio(
 export async function rejectStudio(
   studioId: string,
   rejectionNote: string,
-  options?: StudioServiceOptions
+  options?: StudioServiceOptions,
 ): Promise<ModerateStudioResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -692,7 +696,7 @@ export async function rejectStudio(
     })
     .eq('id', studioId)
     .select(
-      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)'
+      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)',
     )
     .maybeSingle<StudioWithOwnerRow>();
 
@@ -708,7 +712,8 @@ export async function rejectStudio(
     return {
       studio: null,
       notification: { sent: false, mode: 'skipped' },
-      error: 'Forbidden: only platform admins can reject studios (or studio not found).',
+      error:
+        'Forbidden: only platform admins can reject studios (or studio not found).',
     };
   }
 
@@ -732,7 +737,7 @@ export async function rejectStudio(
       adminEmail: getConfiguredAdminEmail(options?.adminEmail),
       rejectionNote: cleanNote,
     },
-    options?.emailTransport
+    options?.emailTransport,
   );
 
   return {

@@ -20,7 +20,7 @@ describe('buildContactUpdate', () => {
       phone: '081-234-5678',
     });
     expect(buildContactUpdate('Nok', 'Nok', '+66 81 234 5678').phone).toBe(
-      '+66 81 234 5678'
+      '+66 81 234 5678',
     );
     expect('phone' in buildContactUpdate('Nok', 'Nok', '@lineid')).toBe(false);
   });
@@ -59,8 +59,8 @@ describe('getCustomSavedAreas', () => {
     expect(
       getCustomSavedAreas(
         ['Ari', ' ari ', 'Thonglor', 'Bang Rak'],
-        ['Ari', 'Thonglor']
-      )
+        ['Ari', 'Thonglor'],
+      ),
     ).toEqual(['Bang Rak']);
   });
 });
@@ -69,10 +69,10 @@ describe('getStudioVerificationLabel', () => {
   it('labels each status', () => {
     expect(getStudioVerificationLabel('approved')).toBe('Verified Studio');
     expect(getStudioVerificationLabel('rejected')).toBe(
-      'Studio Verification Needs Update'
+      'Studio Verification Needs Update',
     );
     expect(getStudioVerificationLabel('pending')).toBe(
-      'Studio Pending Verification'
+      'Studio Pending Verification',
     );
   });
 });

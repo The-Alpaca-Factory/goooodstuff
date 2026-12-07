@@ -92,10 +92,10 @@ export function PromptPayQrUploader({
   const [isProcessing, setIsProcessing] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [draftAccountName, setDraftAccountName] = useState(
-    value?.accountName ?? ''
+    value?.accountName ?? '',
   );
   const [draftPromptPayId, setDraftPromptPayId] = useState(
-    value?.promptPayId ?? ''
+    value?.promptPayId ?? '',
   );
 
   // Keep local inputs synchronized when value changes externally (e.g. modal open / edit sync)
@@ -103,10 +103,10 @@ export function PromptPayQrUploader({
     const incomingName = value?.accountName ?? '';
     const incomingId = value?.promptPayId ?? '';
     setDraftAccountName((prev) =>
-      prev.trim() === incomingName ? prev : incomingName
+      prev.trim() === incomingName ? prev : incomingName,
     );
     setDraftPromptPayId((prev) =>
-      prev.trim() === incomingId ? prev : incomingId
+      prev.trim() === incomingId ? prev : incomingId,
     );
   }, [value?.qrImageUrl, value?.accountName, value?.promptPayId]);
 
@@ -131,11 +131,12 @@ export function PromptPayQrUploader({
         const uploaded = await uploadListingAsset(
           'promptpay-qrs',
           optimizedDataUrl,
-          file.name
+          file.name,
         );
         if (uploaded.error || !uploaded.url) {
           setUploadError(
-            uploaded.error || 'Failed to upload Static PromptPay QR to storage.'
+            uploaded.error ||
+              'Failed to upload Static PromptPay QR to storage.',
           );
           return;
         }
@@ -148,7 +149,7 @@ export function PromptPayQrUploader({
       });
     } catch (err) {
       setUploadError(
-        err instanceof Error ? err.message : 'Failed to process QR image.'
+        err instanceof Error ? err.message : 'Failed to process QR image.',
       );
     } finally {
       setIsProcessing(false);
@@ -266,7 +267,11 @@ export function PromptPayQrUploader({
           }`}
         >
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-promptpay/10 text-promptpay">
-            {isProcessing ? <RefreshCw size={20} className="animate-spin" /> : <Upload size={20} />}
+            {isProcessing ? (
+              <RefreshCw size={20} className="animate-spin" />
+            ) : (
+              <Upload size={20} />
+            )}
           </div>
           <p className="mt-2.5 text-[14px] font-bold text-foreground">
             {isProcessing

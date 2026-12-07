@@ -16,8 +16,13 @@ interface Params extends Pick<StoreActionRefs, 'stateRef'> {
 }
 
 export function useProfileActions({ setState, stateRef }: Params) {
-  const { isSupabaseConfigured, user, saveProfileToDb, saveStudioToDb, signOutAuth } =
-    useAuth();
+  const {
+    isSupabaseConfigured,
+    user,
+    saveProfileToDb,
+    saveStudioToDb,
+    signOutAuth,
+  } = useAuth();
   const { showToast, clearToast } = useToastActions();
 
   const updateProfile = useCallback(
@@ -59,13 +64,14 @@ export function useProfileActions({ setState, stateRef }: Params) {
         }
       }
     },
-    [isSupabaseConfigured, user, saveProfileToDb, showToast, setState]
+    [isSupabaseConfigured, user, saveProfileToDb, showToast, setState],
   );
 
   const completeSignUpOnboarding = useCallback(
     (input: SignUpOnboardingInput) => {
       const prevProfile = stateRef.current.profile;
-      const cleanName = input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
+      const cleanName =
+        input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
       const cleanContact = input.contact.trim();
       const role: UserRole = input.role === 'host' ? 'host' : 'guest';
       const tagline =
@@ -75,7 +81,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
       const interests = Array.from(new Set(input.interests));
       const customCategories = sanitizeCustomCategories(input.customCategories);
       const savedAreas = Array.from(
-        new Set(input.savedAreas.map((a) => a.trim()).filter(Boolean))
+        new Set(input.savedAreas.map((a) => a.trim()).filter(Boolean)),
       );
       const contactSync = buildContactSync(cleanContact);
 
@@ -113,7 +119,14 @@ export function useProfileActions({ setState, stateRef }: Params) {
       const firstName = cleanName.split(/\s+/)[0] || cleanName;
       showToast(`Welcome to GOOOODSTUFF, ${firstName}!`);
     },
-    [isSupabaseConfigured, user, saveProfileToDb, showToast, setState, stateRef]
+    [
+      isSupabaseConfigured,
+      user,
+      saveProfileToDb,
+      showToast,
+      setState,
+      stateRef,
+    ],
   );
 
   const completeHostOnboarding = useCallback(
@@ -139,7 +152,8 @@ export function useProfileActions({ setState, stateRef }: Params) {
           role: 'host',
           studioName: cleanStudioName,
           hostBio: cleanHostBio,
-          studioVerificationStatus: prev.profile.studioVerificationStatus ?? 'pending',
+          studioVerificationStatus:
+            prev.profile.studioVerificationStatus ?? 'pending',
           savedAreas: [cleanPrimaryArea],
           interests: teachingCategories,
           customCategories,
@@ -177,7 +191,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
       clearToast,
       setState,
       stateRef,
-    ]
+    ],
   );
 
   const loginUser = useCallback(
@@ -217,7 +231,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
 
       showToast(`Welcome back, ${displayName}!`);
     },
-    [showToast, setState, stateRef]
+    [showToast, setState, stateRef],
   );
 
   const signOut = useCallback(() => {

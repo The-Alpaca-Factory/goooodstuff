@@ -42,15 +42,17 @@ export function CelebrationStep({
     ? [
         ...savedAreas.map((label): SummaryPill => ({ kind: 'area', label })),
         ...interests.map((label): SummaryPill => ({ kind: 'interest', label })),
-        ...cleanCustomCategories.map(
-          (label): SummaryPill => ({ kind: 'custom', label })
-        ),
+        ...cleanCustomCategories.map((label): SummaryPill => ({
+          kind: 'custom',
+          label,
+        })),
       ]
     : [
         ...interests.map((label): SummaryPill => ({ kind: 'interest', label })),
-        ...cleanCustomCategories.map(
-          (label): SummaryPill => ({ kind: 'custom', label })
-        ),
+        ...cleanCustomCategories.map((label): SummaryPill => ({
+          kind: 'custom',
+          label,
+        })),
         ...savedAreas.map((label): SummaryPill => ({ kind: 'area', label })),
       ];
   const visiblePills = allPills.slice(0, 5);
@@ -99,7 +101,11 @@ export function CelebrationStep({
                 className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)]/14 px-3 py-1 text-[12px] font-bold text-[var(--brand-foreground)] ring-1 ring-[var(--ink)]/10"
               >
                 {pill.kind === 'interest' ? (
-                  <CategoryIcon category={pill.label} size={12} strokeWidth={2.3} />
+                  <CategoryIcon
+                    category={pill.label}
+                    size={12}
+                    strokeWidth={2.3}
+                  />
                 ) : pill.kind === 'custom' ? (
                   <Sparkles size={11} strokeWidth={2.4} aria-hidden="true" />
                 ) : (

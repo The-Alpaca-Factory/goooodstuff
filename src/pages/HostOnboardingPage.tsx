@@ -91,7 +91,7 @@ export function HostOnboardingPage() {
     }
     const valid = new Set<string>(ALL_CATEGORIES);
     const dbCategories = (dbStudio.teaching_categories ?? []).filter(
-      (cat): cat is ListingCategory => valid.has(cat)
+      (cat): cat is ListingCategory => valid.has(cat),
     );
     if (dbCategories.length > 0) {
       setTeachingCategories(dbCategories);
@@ -125,7 +125,7 @@ export function HostOnboardingPage() {
     setTeachingCategories((prev) =>
       prev.includes(category)
         ? prev.filter((item) => item !== category)
-        : [...prev, category]
+        : [...prev, category],
     );
   };
 
@@ -135,7 +135,10 @@ export function HostOnboardingPage() {
 
   const handleSendOtp = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const validationError = validateEmailAddress(authEmail, 'ploy@goooodstuff.th');
+    const validationError = validateEmailAddress(
+      authEmail,
+      'ploy@goooodstuff.th',
+    );
     if (validationError) {
       setAuthError(validationError);
       return;
@@ -151,7 +154,7 @@ export function HostOnboardingPage() {
     }
     setOtpSent(true);
     setAuthInfo(
-      `We sent a 6-digit verification code to ${authEmail.trim().toLowerCase()}.`
+      `We sent a 6-digit verification code to ${authEmail.trim().toLowerCase()}.`,
     );
   };
 
@@ -215,7 +218,9 @@ export function HostOnboardingPage() {
 
     if (isSupabaseConfigured) {
       if (!user) {
-        setSubmitError('Please sign in first to submit your Studio application.');
+        setSubmitError(
+          'Please sign in first to submit your Studio application.',
+        );
         setStep(1);
         return;
       }
@@ -249,7 +254,8 @@ export function HostOnboardingPage() {
       if (studioRes.error || !studioRes.studio) {
         setSubmitting(false);
         setSubmitError(
-          studioRes.error ?? 'Could not submit your Studio application. Please try again.'
+          studioRes.error ??
+            'Could not submit your Studio application. Please try again.',
         );
         return;
       }
@@ -283,7 +289,7 @@ export function HostOnboardingPage() {
     const { visiblePills, remainingCount } = buildHostSummaryPills(
       cleanPrimaryArea,
       teachingCategories,
-      parsedCustomCategories
+      parsedCustomCategories,
     );
 
     const isApproved = submittedStatus === 'approved';
@@ -291,7 +297,7 @@ export function HostOnboardingPage() {
       showToast(
         isApproved
           ? `Welcome to Host Studio, ${cleanStudio}!`
-          : `${cleanStudio} submitted for Host Verification!`
+          : `${cleanStudio} submitted for Host Verification!`,
       );
     };
 
@@ -352,7 +358,11 @@ export function HostOnboardingPage() {
           role="alert"
           className="mx-6 mt-2 flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/8 px-3.5 py-2.5 text-[12.5px] font-medium text-destructive"
         >
-          <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <AlertCircle
+            size={15}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
           <span>{submitError}</span>
         </div>
       )}

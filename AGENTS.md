@@ -17,21 +17,21 @@ These rules protect the app and the deploy. Follow them on every change.
 
 ## Conventions
 
-| Area | Convention |
-| --- | --- |
-| Pages | One screen per file in `src/pages/`, named `XxxPage.tsx`. |
-| Shared UI | Reusable parts go in `src/components/`. `MobileShell` wraps every screen. |
-| State | All app state lives in `AppStoreContext`. Pages do not call `localStorage` directly. |
-| Data | Mock listings live in `src/data/listings.ts`. Shared types live in `src/types/index.ts`. |
-| Styling | Tailwind CSS v4 with the design tokens in `src/index.css` (`--brand`, `--ink`, `--muted`, `--font-display`, `--font-sans`, `--font-logo`). Use tokens, not raw hex values. |
-| Icons | `lucide-react` only. |
-| Comments | No verbose comments. Write a comment only to explain why: a reason, constraint or workaround that the code cannot show. Keep it to one line. Do not write comments that repeat what the code does, commented-out code, or change history (git keeps it). |
-| Layout | Mobile-first. Check each screen at about 390 px wide. |
-| Locale | Bangkok context. Prices in THB. Thai phone number formats. |
-| Commits | Conventional Commits: `<type>(<optional-scope>): <description>`, first line at most 100 characters. Example: `feat(booking): add time slot picker`. |
-| Branches | `<type>/<issue-number>-<kebab-case-description>`. Example: `feat/12-booking-time-slots`. Never commit on `main`. |
-| Types | `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `assets`. The same list applies to commits and branches. |
-| Docs | When you add or change a route, update the routes table in `README.md`. |
+| Area      | Convention                                                                                                                                                                                                                                               |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pages     | One screen per file in `src/pages/`, named `XxxPage.tsx`.                                                                                                                                                                                                |
+| Shared UI | Reusable parts go in `src/components/`. `MobileShell` wraps every screen.                                                                                                                                                                                |
+| State     | All app state lives in `AppStoreContext`. Pages do not call `localStorage` directly.                                                                                                                                                                     |
+| Data      | Mock listings live in `src/data/listings.ts`. Shared types live in `src/types/index.ts`.                                                                                                                                                                 |
+| Styling   | Tailwind CSS v4 with the design tokens in `src/index.css` (`--brand`, `--ink`, `--muted`, `--font-display`, `--font-sans`, `--font-logo`). Use tokens, not raw hex values.                                                                               |
+| Icons     | `lucide-react` only.                                                                                                                                                                                                                                     |
+| Comments  | No verbose comments. Write a comment only to explain why: a reason, constraint or workaround that the code cannot show. Keep it to one line. Do not write comments that repeat what the code does, commented-out code, or change history (git keeps it). |
+| Layout    | Mobile-first. Check each screen at about 390 px wide.                                                                                                                                                                                                    |
+| Locale    | Bangkok context. Prices in THB. Thai phone number formats.                                                                                                                                                                                               |
+| Commits   | Conventional Commits: `<type>(<optional-scope>): <description>`, first line at most 100 characters. Example: `feat(booking): add time slot picker`.                                                                                                      |
+| Branches  | `<type>/<issue-number>-<kebab-case-description>`. Example: `feat/12-booking-time-slots`. Never commit on `main`.                                                                                                                                         |
+| Types     | `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `assets`. The same list applies to commits and branches.                                                                                                   |
+| Docs      | When you add or change a route, update the routes table in `README.md`.                                                                                                                                                                                  |
 
 ## Quality gate
 

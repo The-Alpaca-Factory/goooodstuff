@@ -6,7 +6,10 @@ export function generateTicketCode(): string {
 }
 
 export function generateBookingId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
     return crypto.randomUUID();
   }
   return `bk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -25,7 +28,7 @@ export function slugifyTitle(title: string): string {
 export function generateUniqueSlug(
   title: string,
   existingListings: Listing[],
-  publicListings: Listing[] = []
+  publicListings: Listing[] = [],
 ): string {
   const base = slugifyTitle(title);
   const taken = new Set<string>([

@@ -105,7 +105,7 @@ export function toListingReview(item: ListingReviewItem): ListingReview {
 
 export async function fetchListingReviews(
   listingId: string,
-  client: SupabaseClient | null = supabase
+  client: SupabaseClient | null = supabase,
 ): Promise<{ reviews: ListingReviewItem[]; error: string | null }> {
   const cleanListingId = listingId.trim();
   if (!client || !cleanListingId) {
@@ -115,7 +115,7 @@ export async function fetchListingReviews(
   const { data, error } = await client
     .from('reviews')
     .select(
-      'id, listing_id, booking_id, user_id, reviewer_name, rating, comment, created_at'
+      'id, listing_id, booking_id, user_id, reviewer_name, rating, comment, created_at',
     )
     .eq('listing_id', cleanListingId)
     .order('created_at', { ascending: false });
@@ -133,7 +133,7 @@ export async function fetchListingReviews(
 
 export async function getReviewEligibility(
   listingId: string,
-  client: SupabaseClient | null = supabase
+  client: SupabaseClient | null = supabase,
 ): Promise<{ eligibility: ReviewEligibility; error: string | null }> {
   const cleanListingId = listingId.trim();
   if (!client || !cleanListingId) {
@@ -174,7 +174,9 @@ export async function getReviewEligibility(
       .maybeSingle<{ id: string }>(),
     client
       .from('bookings')
-      .select('id, status, checked_in_at, created_at, session:sessions ( ends_at )')
+      .select(
+        'id, status, checked_in_at, created_at, session:sessions ( ends_at )',
+      )
       .eq('listing_id', cleanListingId)
       .eq('guest_user_id', userId)
       .in('status', ['checked_in', 'confirmed'])
@@ -221,7 +223,8 @@ export async function getReviewEligibility(
   }
 
   const nowMs = Date.now();
-  const bookingRows = (bookingsRes.data ?? []) as unknown as DbEligibilityBookingRow[];
+  const bookingRows = (bookingsRes.data ??
+    []) as unknown as DbEligibilityBookingRow[];
 
   const checkedInBooking = bookingRows.find((b) => b.status === 'checked_in');
   if (checkedInBooking) {
@@ -274,7 +277,7 @@ export async function submitListingReview(
   listingId: string,
   rating: number,
   comment = '',
-  client: SupabaseClient | null = supabase
+  client: SupabaseClient | null = supabase,
 ): Promise<{ review: ListingReviewItem | null; error: string | null }> {
   const cleanListingId = listingId.trim();
   if (!client) {
@@ -285,8 +288,15 @@ export async function submitListingReview(
   }
 
   const roundedRating = Math.round(rating);
-  if (!Number.isFinite(roundedRating) || roundedRating < 1 || roundedRating > 5) {
-    return { review: null, error: 'Please choose a rating between 1 and 5 stars.' };
+  if (
+    !Number.isFinite(roundedRating) ||
+    roundedRating < 1 ||
+    roundedRating > 5
+  ) {
+    return {
+      review: null,
+      error: 'Please choose a rating between 1 and 5 stars.',
+    };
   }
 
   const { data, error } = await client.rpc('submit_listing_review', {

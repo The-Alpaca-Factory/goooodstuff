@@ -6,7 +6,7 @@ export interface RatingOverride {
 
 export function resolveDisplayedRating(
   listing: { id?: string; rating: number; reviewCount: number },
-  override: RatingOverride | null
+  override: RatingOverride | null,
 ): { rating: number; reviewCount: number } {
   const useOverride = override && override.listingId === listing.id;
   return {
@@ -17,7 +17,7 @@ export function resolveDisplayedRating(
 
 export function averageRatingOverride(
   listingId: string,
-  reviews: Array<{ rating: number }>
+  reviews: Array<{ rating: number }>,
 ): RatingOverride | null {
   if (reviews.length === 0) return null;
   const count = reviews.length;

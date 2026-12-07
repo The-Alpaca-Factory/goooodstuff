@@ -87,7 +87,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
         client: hostA.client,
         emailTransport: mockEmail.transport,
         adminEmail: adminNotificationEmail,
-      }
+      },
     );
 
     expect(submitRes.error).toBeNull();
@@ -137,7 +137,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
         client: hostB.client,
         emailTransport: mockEmail.transport,
         adminEmail: adminNotificationEmail,
-      }
+      },
     );
 
     expect(submitB.error).toBeNull();
@@ -179,7 +179,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
       {
         client: guestUser.client,
         emailTransport: mockEmail.transport,
-      }
+      },
     );
     expect(guestRejectRes.error).not.toBeNull();
     expect(guestRejectRes.studio).toBeNull();
@@ -210,10 +210,10 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     expect(pendingRes.error).toBeNull();
 
     const hostAEntry = pendingRes.applications.find(
-      (app) => app.id === hostAStudioId
+      (app) => app.id === hostAStudioId,
     );
     const hostBEntry = pendingRes.applications.find(
-      (app) => app.id === hostBStudioId
+      (app) => app.id === hostBStudioId,
     );
 
     expect(hostAEntry).toBeDefined();
@@ -314,7 +314,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
         client: hostB.client,
         emailTransport: mockEmail.transport,
         adminEmail: adminNotificationEmail,
-      }
+      },
     );
 
     expect(updateRes.error).toBeNull();
@@ -323,7 +323,9 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     expect(updateRes.studio?.bio).toContain('BTS Thong Lo');
     expect(mockEmail.sentMessages).toHaveLength(1);
     expect(mockEmail.sentMessages[0].to).toBe(adminNotificationEmail);
-    expect(mockEmail.sentMessages[0].subject).toContain('Updated Host Verification');
+    expect(mockEmail.sentMessages[0].subject).toContain(
+      'Updated Host Verification',
+    );
 
     // Admin sees Host B in rejected filter and approves upon reconsideration
     const rejectedList = await listStudioApplications('rejected', {
@@ -331,7 +333,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     });
     expect(rejectedList.error).toBeNull();
     expect(rejectedList.applications.some((s) => s.id === hostBStudioId)).toBe(
-      true
+      true,
     );
 
     mockEmail.clear();

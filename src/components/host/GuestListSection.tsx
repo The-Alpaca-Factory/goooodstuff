@@ -46,8 +46,8 @@ export function GuestListSection({
             No guests yet
           </h2>
           <p className="mx-auto mt-2 max-w-[280px] text-[13px] leading-relaxed text-muted-foreground">
-            Guests who book on Discover will appear here automatically, or
-            add a walk-in guest.
+            Guests who book on Discover will appear here automatically, or add a
+            walk-in guest.
           </p>
 
           <div className="mt-6 flex flex-col items-center gap-3">
@@ -77,8 +77,7 @@ export function GuestListSection({
             No matching guests
           </h2>
           <p className="mx-auto mt-1.5 max-w-[260px] text-[13px] text-muted-foreground">
-            Try switching the session date, status tab, or clearing your
-            search.
+            Try switching the session date, status tab, or clearing your search.
           </p>
           <button
             type="button"

@@ -1,13 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import {
-  Check,
-  ImagePlus,
-  Images,
-  Link2,
-  Star,
-  Upload,
-  X,
-} from 'lucide-react';
+import { Check, ImagePlus, Images, Link2, Star, Upload, X } from 'lucide-react';
 import { PRESET_COVER_PHOTOS } from '../../data/listings';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { uploadListingAsset } from '../../services/hostListingsService';
@@ -86,7 +78,9 @@ export function CoverPhotoPicker({
   const [activeTab, setActiveTab] = useState<PickerTab>('preset');
   const [urlInput, setUrlInput] = useState('');
   const [captionInput, setCaptionInput] = useState('');
-  const [urlStatus, setUrlStatus] = useState<'idle' | 'loading' | 'valid' | 'error'>('idle');
+  const [urlStatus, setUrlStatus] = useState<
+    'idle' | 'loading' | 'valid' | 'error'
+  >('idle');
   const [urlFeedback, setUrlFeedback] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -157,7 +151,9 @@ export function CoverPhotoPicker({
       return;
     }
     if (urlStatus === 'error') {
-      setUrlFeedback('Image preview failed to load. Check the URL and try again.');
+      setUrlFeedback(
+        'Image preview failed to load. Check the URL and try again.',
+      );
       return;
     }
     if (images.some((img) => img.url === trimmedUrl)) {
@@ -202,17 +198,19 @@ export function CoverPhotoPicker({
         const uploaded = await uploadListingAsset(
           'listing-covers',
           dataUrl,
-          file.name
+          file.name,
         );
         if (uploaded.error || !uploaded.url) {
           setUploadError(
-            uploaded.error || 'Failed to upload cover photo to storage.'
+            uploaded.error || 'Failed to upload cover photo to storage.',
           );
           return;
         }
         finalUrl = uploaded.url;
       }
-      const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+      const cleanName = file.name
+        .replace(/\.[^.]+$/, '')
+        .replace(/[-_]+/g, ' ');
       onChange([
         ...images,
         {
@@ -222,7 +220,7 @@ export function CoverPhotoPicker({
       ]);
     } catch (err) {
       setUploadError(
-        err instanceof Error ? err.message : 'Failed to process image.'
+        err instanceof Error ? err.message : 'Failed to process image.',
       );
     } finally {
       setIsUploading(false);
@@ -335,7 +333,9 @@ export function CoverPhotoPicker({
             </div>
             <div className="grid max-h-[216px] grid-cols-3 gap-2 overflow-y-auto pr-0.5">
               {presetPhotos.map((photo) => {
-                const selectedIdx = images.findIndex((i) => i.url === photo.url);
+                const selectedIdx = images.findIndex(
+                  (i) => i.url === photo.url,
+                );
                 const isSelected = selectedIdx >= 0;
                 const disabled = !isSelected && !canAddMore;
 
