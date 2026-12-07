@@ -78,7 +78,6 @@ export interface BookingRow {
   session_id: string;
   status: string;
   rejection_reason: string | null;
-  cancel_reason: string | null;
   overdue_reminder_sent_at: string | null;
 }
 
@@ -87,6 +86,7 @@ interface BookingContext {
   listingTitle: string;
   listingSlug: string | null;
   startsAt: string;
+  sessionCancelReason: string | null;
   studioName: string;
   hostEmail: string | null;
   hostName: string;
@@ -213,7 +213,7 @@ function buildEmail(
       );
     }
     case 'session_cancelled': {
-      const reason = b.cancel_reason?.trim() || '';
+      const reason = ctx.sessionCancelReason?.trim() || '';
       return toGuest(
         `Session cancelled · ${ctx.listingTitle}`,
         'Your session was cancelled',
@@ -303,14 +303,21 @@ export async function handleBookingLifecycle(
   const db = ctx.userClient;
 
   // RLS decides what the caller can see: a booking they cannot read looks the same as a missing one
-  const { data: booking } = await db
+  const { data: booking, error: bookingError } = await db
     .from('bookings')
     .select(
-      'id, ticket_code, guest_user_id, guest_name, adults, youths, total, studio_id, listing_id, session_id, status, rejection_reason, cancel_reason, overdue_reminder_sent_at',
+      'id, ticket_code, guest_user_id, guest_name, adults, youths, total, studio_id, listing_id, session_id, status, rejection_reason, overdue_reminder_sent_at',
     )
     .eq('id', payload.bookingId)
     .maybeSingle<BookingRow>();
 
+  if (bookingError) {
+    console.error(
+      '[notify-booking-lifecycle] booking read failed',
+      bookingError,
+    );
+    return jsonResponse({ error: 'Could not read the booking' }, 500);
+  }
   if (!booking) {
     return jsonResponse(
       { error: 'Not allowed to send this notification' },
@@ -341,9 +348,9 @@ export async function handleBookingLifecycle(
       .maybeSingle<{ title: string; slug: string }>(),
     db
       .from('sessions')
-      .select('starts_at')
+      .select('starts_at, cancel_reason')
       .eq('id', booking.session_id)
-      .maybeSingle<{ starts_at: string }>(),
+      .maybeSingle<{ starts_at: string; cancel_reason: string | null }>(),
   ]);
 
   if (!studio) {
@@ -397,6 +404,7 @@ export async function handleBookingLifecycle(
     listingTitle: listing?.title ?? 'your listing',
     listingSlug: listing?.slug ?? null,
     startsAt: session?.starts_at ?? new Date().toISOString(),
+    sessionCancelReason: session?.cancel_reason ?? null,
     studioName: studio.name,
     hostEmail: hostProfile?.email ?? null,
     hostName: hostProfile?.display_name ?? 'Host',
