@@ -11,14 +11,37 @@ import type {
   ListingImage,
   ListingReview,
   PaymentMethod,
+  PromptPayQrConfig,
   Session,
   TimeOfDay,
 } from '../types';
 import { ALL_CATEGORIES } from '../data/listings';
 import { normalizePaymentMethod } from '../utils/payment';
-import { sanitizePromptPayQr } from './persistedState';
 
 type Raw = Record<string, unknown>;
+
+export function sanitizePromptPayQr(
+  raw: unknown
+): PromptPayQrConfig | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const candidate = raw as Partial<PromptPayQrConfig>;
+  const qrImageUrl =
+    typeof candidate.qrImageUrl === 'string' ? candidate.qrImageUrl.trim() : '';
+  if (!qrImageUrl) return undefined;
+  const accountName =
+    typeof candidate.accountName === 'string' && candidate.accountName.trim()
+      ? candidate.accountName.trim()
+      : undefined;
+  const promptPayId =
+    typeof candidate.promptPayId === 'string' && candidate.promptPayId.trim()
+      ? candidate.promptPayId.trim()
+      : undefined;
+  return {
+    qrImageUrl,
+    ...(accountName ? { accountName } : {}),
+    ...(promptPayId ? { promptPayId } : {}),
+  };
+}
 
 const BOOKING_TABS: BookingTab[] = ['upcoming', 'completed', 'cancelled'];
 const SAVED_PAYMENT_METHODS: (PaymentMethod | LegacyPaymentMethod)[] = [
@@ -124,7 +147,8 @@ function sanitizeSlots(value: unknown): Record<string, string[]> {
   if (!isObject(value)) return {};
   const slots: Record<string, string[]> = {};
   for (const [date, times] of Object.entries(value)) {
-    if (DATE_ISO.test(date)) slots[date] = strList(times);
+    const list = strList(times);
+    if (DATE_ISO.test(date) && list.length > 0) slots[date] = list;
   }
   return slots;
 }
@@ -200,7 +224,7 @@ export function sanitizeHostWorkshop(raw: unknown): Listing | undefined {
     : undefined;
   const promptPayQr = sanitizePromptPayQr(raw.promptPayQr);
 
-  return {
+  const workshop: Listing = {
     ...raw,
     id: optStr(raw.id),
     studioId: optStr(raw.studioId),
@@ -244,7 +268,8 @@ export function sanitizeHostWorkshop(raw: unknown): Listing | undefined {
     level: optStr(raw.level),
     createdAt: optStr(raw.createdAt),
     promptPayQr,
-  } as Listing;
+  };
+  return workshop;
 }
 
 export function sanitizeList<T>(

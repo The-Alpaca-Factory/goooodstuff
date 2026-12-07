@@ -5,7 +5,14 @@ import type {
   PromptPayQrConfig,
   UserRole,
 } from '../types';
-import { sanitizeBooking, sanitizeHostWorkshop, sanitizeList } from './savedItems';
+import {
+  sanitizeBooking,
+  sanitizeHostWorkshop,
+  sanitizeList,
+  sanitizePromptPayQr,
+} from './savedItems';
+
+export { sanitizePromptPayQr };
 
 export function sanitizeCustomCategories(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
@@ -48,28 +55,6 @@ export const DEFAULT_STATE: PersistedState = {
   hostWorkshops: [],
   hostPromptPayQr: null,
 };
-export function sanitizePromptPayQr(
-  raw: unknown
-): PromptPayQrConfig | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const candidate = raw as Partial<PromptPayQrConfig>;
-  const qrImageUrl =
-    typeof candidate.qrImageUrl === 'string' ? candidate.qrImageUrl.trim() : '';
-  if (!qrImageUrl) return undefined;
-  const accountName =
-    typeof candidate.accountName === 'string' && candidate.accountName.trim()
-      ? candidate.accountName.trim()
-      : undefined;
-  const promptPayId =
-    typeof candidate.promptPayId === 'string' && candidate.promptPayId.trim()
-      ? candidate.promptPayId.trim()
-      : undefined;
-  return {
-    qrImageUrl,
-    ...(accountName ? { accountName } : {}),
-    ...(promptPayId ? { promptPayId } : {}),
-  };
-}
 export function loadInitialState(): PersistedState {
   if (typeof window === 'undefined') return DEFAULT_STATE;
   try {
