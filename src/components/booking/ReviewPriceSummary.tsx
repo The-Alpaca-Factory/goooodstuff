@@ -1,0 +1,108 @@
+import { ShieldAlert, ShieldCheck } from 'lucide-react';
+import { formatPrice } from '../../data/listings';
+
+interface ReviewPriceSummaryProps {
+  safeAdults: number;
+  youths: number;
+  adultTotal: number;
+  youthTotal: number;
+  total: number;
+  isFreeListing: boolean;
+}
+
+export function ReviewPriceSummary({
+  safeAdults,
+  youths,
+  adultTotal,
+  youthTotal,
+  total,
+  isFreeListing,
+}: ReviewPriceSummaryProps) {
+  return (
+    <section className="rounded-3xl border border-border bg-card px-4 py-4">
+      <div className="space-y-2 text-[14px]">
+        {youths > 0 && (
+          <>
+            {safeAdults > 0 && (
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span>Adult × {safeAdults}</span>
+                <span className="font-medium tabular-nums">
+                  {formatPrice(adultTotal)}
+                </span>
+              </div>
+            )}
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span>Youth × {youths}</span>
+              <span className="font-medium tabular-nums">
+                {formatPrice(youthTotal)}
+              </span>
+            </div>
+          </>
+        )}
+        <div className="flex items-center justify-between text-muted-foreground">
+          <span>Subtotal</span>
+          <span className="font-medium tabular-nums">
+            {formatPrice(total)}
+          </span>
+        </div>
+      </div>
+
+      <div className="my-3 border-t border-border" />
+
+      <div className="flex items-center justify-between">
+        <span className="text-[16px] font-bold text-foreground">Total</span>
+        <span className="text-[19px] font-bold tabular-nums text-foreground">
+          {formatPrice(total)}
+        </span>
+      </div>
+
+      {isFreeListing && (
+        <p className="mt-2 text-[12px] font-medium text-muted-foreground">
+          No payment required — your Ticket is issued immediately upon confirmation.
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function ReviewCancellationNotice({
+  isNonRefundable,
+}: {
+  isNonRefundable: boolean;
+}) {
+  const copy = isNonRefundable
+    ? 'Non-refundable booking. Once confirmed, this booking cannot be refunded.'
+    : 'Free cancellation up to 24 hours before start time. After that the booking is non-refundable.';
+
+  return (
+    <div
+      className={`flex items-start gap-3 rounded-2xl px-4 py-3.5 ${
+        isNonRefundable
+          ? 'border border-amber-500/25 bg-amber-500/10'
+          : 'bg-secondary'
+      }`}
+    >
+      {isNonRefundable ? (
+        <ShieldAlert
+          size={18}
+          className="mt-0.5 shrink-0 text-amber-800"
+          aria-hidden="true"
+        />
+      ) : (
+        <ShieldCheck
+          size={18}
+          className="mt-0.5 shrink-0 text-foreground"
+          aria-hidden="true"
+        />
+      )}
+      <div className="min-w-0">
+        <p className="text-[12px] font-bold uppercase tracking-wider text-foreground/75">
+          Cancellation Policy
+        </p>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-foreground/85">
+          {copy}
+        </p>
+      </div>
+    </div>
+  );
+}

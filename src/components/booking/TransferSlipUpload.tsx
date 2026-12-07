@@ -1,0 +1,150 @@
+import type { ChangeEvent, RefObject } from 'react';
+import {
+  AlertCircle,
+  ImagePlus,
+  Loader2,
+  Lock,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
+import { formatBytes, type PreparedSlip } from '../../utils/transferSlip';
+
+interface TransferSlipUploadProps {
+  totalGuests: number;
+  hostName: string;
+  preparedSlip: PreparedSlip | null;
+  processingSlip: boolean;
+  slipError: string | null;
+  isSubmitting: boolean;
+  fileInputRef: RefObject<HTMLInputElement | null>;
+  onFileChange: (e: ChangeEvent<HTMLInputElement>) => void;
+  onRemove: () => void;
+}
+
+export function TransferSlipUpload({
+  totalGuests,
+  hostName,
+  preparedSlip,
+  processingSlip,
+  slipError,
+  isSubmitting,
+  fileInputRef,
+  onFileChange,
+  onRemove,
+}: TransferSlipUploadProps) {
+  return (
+    <section
+      aria-label="Upload Transfer Slip"
+      className="rounded-[24px] border border-border bg-card p-4 shadow-2xs"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h2 className="text-[14px] font-bold text-foreground">
+            Upload Transfer Slip
+          </h2>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
+            Required to hold your{' '}
+            {totalGuests === 1 ? 'seat' : `${totalGuests} seats`} while the
+            Host verifies payment
+          </p>
+        </div>
+        <span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+          Required
+        </span>
+      </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/*"
+        onChange={onFileChange}
+        className="sr-only"
+        aria-label="Choose Transfer Slip image"
+      />
+
+      {processingSlip ? (
+        <div className="mt-3 flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-secondary/45 py-8 text-center">
+          <Loader2
+            size={22}
+            className="animate-spin text-muted-foreground"
+            aria-hidden="true"
+          />
+          <p className="text-[12px] font-semibold text-muted-foreground">
+            Optimizing slip for fast upload…
+          </p>
+        </div>
+      ) : preparedSlip ? (
+        <div className="mt-3 space-y-2.5">
+          <div className="relative overflow-hidden rounded-2xl border border-border bg-secondary/30 p-2">
+            <img
+              src={preparedSlip.previewUrl}
+              alt="Uploaded Transfer Slip preview"
+              className="mx-auto max-h-64 w-auto rounded-xl object-contain"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-secondary/70 px-3 py-2 text-[12px]">
+            <span className="min-w-0 truncate font-semibold text-foreground">
+              {preparedSlip.filename}
+            </span>
+            <span className="shrink-0 font-mono text-[11px] font-bold text-muted-foreground">
+              {formatBytes(preparedSlip.sizeBytes)}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isSubmitting}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
+            >
+              <RefreshCw size={13} aria-hidden="true" />
+              Replace Slip
+            </button>
+            <button
+              type="button"
+              onClick={onRemove}
+              disabled={isSubmitting}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-destructive/25 bg-background px-3 py-2 text-[12px] font-bold text-destructive transition hover:bg-destructive/5 active:scale-[0.98] disabled:opacity-50"
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="mt-3 flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-secondary/35 px-4 py-6 text-center transition hover:border-ink/40 hover:bg-secondary/60 active:scale-[0.99]"
+        >
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-foreground shadow-2xs">
+            <ImagePlus size={20} aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-[13px] font-bold text-foreground">
+              Tap to upload bank Transfer Slip
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Screenshot from your banking app · JPG, PNG, or WebP (max 5 MB)
+            </p>
+          </div>
+        </button>
+      )}
+
+      <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <Lock size={12} className="shrink-0" aria-hidden="true" />
+        Stored privately — only you and {hostName} can view your
+        slip.
+      </p>
+
+      {slipError && (
+        <p className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-destructive">
+          <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
+          {slipError}
+        </p>
+      )}
+    </section>
+  );
+}

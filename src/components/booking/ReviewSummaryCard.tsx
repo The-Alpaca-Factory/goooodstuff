@@ -1,0 +1,87 @@
+import { Link } from 'react-router-dom';
+import { Pencil } from 'lucide-react';
+import { formatDateShort, formatPrice } from '../../data/listings';
+import type { Listing, Session } from '../../types';
+import type { ListingNavState } from '../../utils/navigation';
+
+interface ReviewSummaryCardProps {
+  listing: Listing;
+  selectedDate: string;
+  selectedTime: string;
+  selectedSession: Session | null;
+  isSessionSoldOut: boolean;
+  isFreeListing: boolean;
+  editUrl: string;
+  navState: ListingNavState;
+}
+
+export function ReviewSummaryCard({
+  listing,
+  selectedDate,
+  selectedTime,
+  selectedSession,
+  isSessionSoldOut,
+  isFreeListing,
+  editUrl,
+  navState,
+}: ReviewSummaryCardProps) {
+  return (
+    <section className="rounded-3xl border border-border bg-card p-4">
+      <div className="flex items-center gap-3.5">
+        <img
+          src={listing.images[0]?.url}
+          alt={listing.title}
+          className="h-16 w-16 shrink-0 rounded-2xl object-cover"
+        />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[16px] font-bold text-foreground">
+            {listing.title}
+          </h2>
+          <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+            {listing.hostName} · {listing.meetingPoint}
+          </p>
+          <p className="mt-1 text-[14px] font-bold text-foreground">
+            {formatPrice(listing.price)}{' '}
+            {!isFreeListing && (
+              <span className="text-xs font-medium text-muted-foreground">
+                / adult
+              </span>
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="my-3.5 border-t border-border" />
+
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[14px] font-bold text-foreground">
+            {formatDateShort(selectedDate)} · {selectedTime}
+          </p>
+          {selectedSession && (
+            <p
+              className={`mt-0.5 text-[12px] font-semibold ${
+                isSessionSoldOut ? 'text-destructive' : 'text-muted-foreground'
+              }`}
+            >
+              {isSessionSoldOut
+                ? 'Sold out'
+                : `${selectedSession.remainingSeats} ${
+                    selectedSession.remainingSeats === 1 ? 'seat' : 'seats'
+                  } left`}
+            </p>
+          )}
+        </div>
+        <Link
+          to={editUrl}
+          state={navState}
+          replace
+          className="inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground underline underline-offset-4 transition hover:opacity-75"
+        >
+          <Pencil size={13} aria-hidden="true" />
+          Edit
+        </Link>
+      </div>
+    </section>
+  );
+}

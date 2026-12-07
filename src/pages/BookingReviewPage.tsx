@@ -1,56 +1,40 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Link,
   useLocation,
   useNavigate,
   useParams,
   useSearchParams,
 } from 'react-router-dom';
-import {
-  AlertCircle,
-  ArrowLeft,
-  Loader2,
-  Lock,
-  MessageSquare,
-  Minus,
-  Pencil,
-  Phone,
-  Plus,
-  ShieldAlert,
-  ShieldCheck,
-  User as UserIcon,
-} from 'lucide-react';
-import {
-  formatDateShort,
-  formatPrice,
-} from '../data/listings';
+import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
+import { useLiveListing } from '../hooks/useLiveListing';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { createFreeBooking } from '../services/bookingsService';
-import type { Listing, Session } from '../types';
+import {
+  CheckoutListingNotFound,
+  CheckoutLoading,
+} from '../components/booking/CheckoutListingStates';
+import { ReviewFooter } from '../components/booking/ReviewFooter';
+import { ReviewGuestDetailsForm } from '../components/booking/ReviewGuestDetailsForm';
+import { ReviewGuestsSection } from '../components/booking/ReviewGuestsSection';
+import {
+  ReviewCancellationNotice,
+  ReviewPriceSummary,
+} from '../components/booking/ReviewPriceSummary';
+import { ReviewSummaryCard } from '../components/booking/ReviewSummaryCard';
+import { SignInNotice } from '../components/booking/SignInNotice';
+import type { Session } from '../types';
 import {
   createListingNavState,
   getListingOrigin,
 } from '../utils/navigation';
-
-function resolveInitialContact(
-  dbContact: string | null | undefined,
-  profileContact: string | undefined,
-  profilePhone: string | undefined,
-  isSupabaseConfigured: boolean
-): string {
-  const fromDb = dbContact?.trim();
-  if (fromDb) return fromDb;
-  const fromProfile = profileContact?.trim();
-  if (fromProfile && !fromProfile.includes('@')) {
-    return fromProfile;
-  }
-  if (!isSupabaseConfigured && profilePhone?.trim()) {
-    return profilePhone.trim();
-  }
-  return '';
-}
+import { resolveInitialContact } from '../utils/bookingContact';
+import {
+  pickCheckoutDate,
+  pickCheckoutSession,
+  pickCheckoutTime,
+} from '../utils/bookingSessionSelection';
 
 export default function BookingReviewPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -76,33 +60,11 @@ export default function BookingReviewPage() {
   } = useAuth();
 
   const storeListing = getListing(slug);
-  const [liveListing, setLiveListing] = useState<Listing | null>(null);
-  const [fetchingListing, setFetchingListing] = useState<boolean>(
-    isSupabaseConfigured && !storeListing
+  const { liveListing, setLiveListing, fetchingListing } = useLiveListing(
+    slug,
+    storeListing,
+    isSupabaseConfigured
   );
-
-  useEffect(() => {
-    if (!isSupabaseConfigured || !slug) {
-      setLiveListing(null);
-      setFetchingListing(false);
-      return;
-    }
-
-    let cancelled = false;
-    setFetchingListing(!storeListing);
-
-    fetchPublishedListingBySlug(slug).then(({ listing }) => {
-      if (cancelled) return;
-      if (listing) {
-        setLiveListing(listing);
-      }
-      setFetchingListing(false);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isSupabaseConfigured, slug, storeListing]);
 
   const listing = liveListing ?? storeListing;
   const sessions = useMemo(
@@ -110,44 +72,24 @@ export default function BookingReviewPage() {
     [listing]
   );
 
-  const selectedSession = useMemo<Session | null>(() => {
-    if (sessions.length === 0) return null;
-    const paramSessionId = searchParams.get('sessionId');
-    if (paramSessionId) {
-      const exact = sessions.find((s) => s.id === paramSessionId);
-      if (exact) return exact;
-    }
-    const paramDate = searchParams.get('date');
-    const paramTime = searchParams.get('time');
-    if (paramDate && paramTime) {
-      const matched = sessions.find(
-        (s) => s.dateIso === paramDate && s.startTime === paramTime
-      );
-      if (matched) return matched;
-    }
-    return (
-      sessions.find((s) => s.status === 'open' && s.remainingSeats > 0) ??
-      sessions[0] ??
-      null
-    );
-  }, [sessions, searchParams]);
+  const selectedSession = useMemo<Session | null>(
+    () => pickCheckoutSession(sessions, searchParams),
+    [sessions, searchParams]
+  );
 
-  const selectedDate = useMemo(() => {
-    if (selectedSession) return selectedSession.dateIso;
-    if (!listing) return '';
-    const d = searchParams.get('date');
-    if (d && listing.slots[d]?.length) return d;
-    return listing.defaultDate;
-  }, [selectedSession, listing, searchParams]);
+  const selectedDate = useMemo(
+    () =>
+      listing ? pickCheckoutDate(listing, selectedSession, searchParams) : '',
+    [selectedSession, listing, searchParams]
+  );
 
-  const selectedTime = useMemo(() => {
-    if (selectedSession) return selectedSession.startTime;
-    if (!listing) return '';
-    const t = searchParams.get('time');
-    const sessionTimes = listing.slots[selectedDate] ?? [];
-    if (t && sessionTimes.includes(t)) return t;
-    return sessionTimes[0] ?? listing.defaultTime;
-  }, [selectedSession, listing, searchParams, selectedDate]);
+  const selectedTime = useMemo(
+    () =>
+      listing
+        ? pickCheckoutTime(listing, selectedSession, selectedDate, searchParams)
+        : '',
+    [selectedSession, listing, searchParams, selectedDate]
+  );
 
   const [adults, setAdults] = useState(() => {
     const parsed = Number.parseInt(searchParams.get('adults') ?? '1', 10);
@@ -242,30 +184,11 @@ export default function BookingReviewPage() {
   }, [maxGuests, adults, youths]);
 
   if ((fetchingListing || listingsLoading) && !listing) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
-        <Loader2 size={24} className="animate-spin text-muted-foreground" />
-        <p className="text-sm font-medium text-muted-foreground">
-          Loading booking details…
-        </p>
-      </div>
-    );
+    return <CheckoutLoading message="Loading booking details…" />;
   }
 
   if (!listing) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-        <h1 className="gs-title text-3xl text-foreground">
-          Listing not found
-        </h1>
-        <Link
-          to="/discover"
-          className="gs-btn mt-6 w-full max-w-[260px] bg-brand px-6 text-brand-foreground"
-        >
-          Back to Discover
-        </Link>
-      </div>
-    );
+    return <CheckoutListingNotFound />;
   }
 
   const safeAdults = adults + youths === 0 ? 1 : adults;
@@ -284,9 +207,6 @@ export default function BookingReviewPage() {
   const loginRedirectUrl = `/login?redirect=${encodeURIComponent(currentUrl)}`;
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
-  const cancellationCopy = isNonRefundable
-    ? 'Non-refundable booking. Once confirmed, this booking cannot be refunded.'
-    : 'Free cancellation up to 24 hours before start time. After that the booking is non-refundable.';
 
   const editParams = new URLSearchParams({
     date: selectedDate,
@@ -451,357 +371,69 @@ export default function BookingReviewPage() {
 
       <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-8 pt-2">
         {requiresSignIn && (
-          <div className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-2xs">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
-              <Lock size={15} aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[13.5px] font-bold text-foreground">
-                Sign in to confirm your booking
-              </p>
-              <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
-                Your Ticket will be saved to your account so you can access it anytime.
-              </p>
-            </div>
-          </div>
+          <SignInNotice
+            title="Sign in to confirm your booking"
+            description="Your Ticket will be saved to your account so you can access it anytime."
+          />
         )}
 
-        <section className="rounded-3xl border border-border bg-card p-4">
-          <div className="flex items-center gap-3.5">
-            <img
-              src={listing.images[0]?.url}
-              alt={listing.title}
-              className="h-16 w-16 shrink-0 rounded-2xl object-cover"
-            />
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-[16px] font-bold text-foreground">
-                {listing.title}
-              </h2>
-              <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                {listing.hostName} · {listing.meetingPoint}
-              </p>
-              <p className="mt-1 text-[14px] font-bold text-foreground">
-                {formatPrice(listing.price)}{' '}
-                {!isFreeListing && (
-                  <span className="text-xs font-medium text-muted-foreground">
-                    / adult
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
+        <ReviewSummaryCard
+          listing={listing}
+          selectedDate={selectedDate}
+          selectedTime={selectedTime}
+          selectedSession={selectedSession}
+          isSessionSoldOut={isSessionSoldOut}
+          isFreeListing={isFreeListing}
+          editUrl={`/listings/${listing.slug}/book?${editParams.toString()}`}
+          navState={createListingNavState(origin)}
+        />
 
-          <div className="my-3.5 border-t border-border" />
+        <ReviewGuestsSection
+          listing={listing}
+          safeAdults={safeAdults}
+          youths={youths}
+          totalGuests={totalGuests}
+          maxGuests={maxGuests}
+          isFreeListing={isFreeListing}
+          isSessionSoldOut={isSessionSoldOut}
+          onDecreaseAdults={() =>
+            setAdults((a) => (a + youths > 1 && a > 0 ? a - 1 : a))
+          }
+          onIncreaseAdults={() =>
+            setAdults((a) => (totalGuests < maxGuests ? a + 1 : a))
+          }
+          onDecreaseYouths={() =>
+            setYouths((y) => (safeAdults + y > 1 && y > 0 ? y - 1 : y))
+          }
+          onIncreaseYouths={() =>
+            setYouths((y) => (totalGuests < maxGuests ? y + 1 : y))
+          }
+        />
 
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[14px] font-bold text-foreground">
-                {formatDateShort(selectedDate)} · {selectedTime}
-              </p>
-              {selectedSession && (
-                <p
-                  className={`mt-0.5 text-[12px] font-semibold ${
-                    isSessionSoldOut ? 'text-destructive' : 'text-muted-foreground'
-                  }`}
-                >
-                  {isSessionSoldOut
-                    ? 'Sold out'
-                    : `${selectedSession.remainingSeats} ${
-                        selectedSession.remainingSeats === 1 ? 'seat' : 'seats'
-                      } left`}
-                </p>
-              )}
-            </div>
-            <Link
-              to={`/listings/${listing.slug}/book?${editParams.toString()}`}
-              state={createListingNavState(origin)}
-              replace
-              className="inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground underline underline-offset-4 transition hover:opacity-75"
-            >
-              <Pencil size={13} aria-hidden="true" />
-              Edit
-            </Link>
-          </div>
-        </section>
+        <ReviewGuestDetailsForm
+          hostName={listing.hostName}
+          guestName={guestName}
+          guestContact={guestContact}
+          guestNote={guestNote}
+          contactError={contactError}
+          onGuestNameChange={setGuestName}
+          onGuestContactChange={(value) => {
+            setGuestContact(value);
+            if (contactError) setContactError(null);
+          }}
+          onGuestNoteChange={setGuestNote}
+        />
 
-        <section aria-label="Guests">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-[15px] font-bold text-foreground">Guests</h2>
-            <span className="text-xs font-medium text-muted-foreground">
-              {totalGuests} / {Math.max(1, maxGuests)} max
-            </span>
-          </div>
+        <ReviewPriceSummary
+          safeAdults={safeAdults}
+          youths={youths}
+          adultTotal={adultTotal}
+          youthTotal={youthTotal}
+          total={total}
+          isFreeListing={isFreeListing}
+        />
 
-          <div className="mt-3 space-y-4 rounded-3xl border border-border bg-card px-4 py-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[15px] font-bold text-foreground">
-                  Adult (18+)
-                </p>
-                <p className="text-[13px] text-muted-foreground">
-                  {isFreeListing ? 'Free' : `${formatPrice(listing.price)} each`}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setAdults((a) => (a + youths > 1 && a > 0 ? a - 1 : a))
-                  }
-                  disabled={safeAdults <= 0 || totalGuests <= 1 || isSessionSoldOut}
-                  aria-label="Decrease adults"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-35"
-                >
-                  <Minus size={16} />
-                </button>
-                <span
-                  className="min-w-[1.5rem] text-center text-[16px] font-bold tabular-nums text-foreground"
-                  aria-live="polite"
-                >
-                  {safeAdults}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setAdults((a) => (totalGuests < maxGuests ? a + 1 : a))
-                  }
-                  disabled={totalGuests >= maxGuests || isSessionSoldOut}
-                  aria-label="Increase adults"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-35"
-                >
-                  <Plus size={16} />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[15px] font-bold text-foreground">
-                  Youth (8–17)
-                </p>
-                <p className="text-[13px] text-muted-foreground">
-                  {listing.youthAllowed
-                    ? isFreeListing
-                      ? 'Free'
-                      : `${formatPrice(listing.youthPrice)} each`
-                    : listing.youthNote ?? 'Adults only'}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setYouths((y) => (safeAdults + y > 1 && y > 0 ? y - 1 : y))
-                  }
-                  disabled={
-                    !listing.youthAllowed ||
-                    youths <= 0 ||
-                    totalGuests <= 1 ||
-                    isSessionSoldOut
-                  }
-                  aria-label="Decrease youth"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-35"
-                >
-                  <Minus size={16} />
-                </button>
-                <span
-                  className="min-w-[1.5rem] text-center text-[16px] font-bold tabular-nums text-foreground"
-                  aria-live="polite"
-                >
-                  {youths}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setYouths((y) => (totalGuests < maxGuests ? y + 1 : y))
-                  }
-                  disabled={
-                    !listing.youthAllowed ||
-                    totalGuests >= maxGuests ||
-                    isSessionSoldOut
-                  }
-                  aria-label="Increase youth"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-35"
-                >
-                  <Plus size={16} />
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section aria-label="Guest details" className="space-y-3">
-          <h2 className="text-[15px] font-bold text-foreground">
-            Your contact details
-          </h2>
-
-          <div className="space-y-3.5 rounded-3xl border border-border bg-card p-4">
-            <div>
-              <label
-                htmlFor="booking-guest-name"
-                className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold text-foreground"
-              >
-                <UserIcon size={13} aria-hidden="true" />
-                Guest name
-              </label>
-              <input
-                id="booking-guest-name"
-                type="text"
-                value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
-                placeholder="Your name for the guest list"
-                className="h-11 w-full rounded-2xl border border-border bg-white px-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="booking-guest-contact"
-                className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold text-foreground"
-              >
-                <Phone size={13} aria-hidden="true" />
-                Thai Phone Number or LINE ID{' '}
-                <span className="text-destructive" aria-hidden="true">
-                  *
-                </span>
-              </label>
-              <input
-                id="booking-guest-contact"
-                type="text"
-                required
-                value={guestContact}
-                onChange={(e) => {
-                  setGuestContact(e.target.value);
-                  if (contactError) setContactError(null);
-                }}
-                placeholder="081-234-5678 or @yourlineid"
-                aria-invalid={Boolean(contactError)}
-                aria-describedby={
-                  contactError ? 'booking-contact-error' : 'booking-contact-hint'
-                }
-                className={`h-11 w-full rounded-2xl border bg-white px-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 ${
-                  contactError
-                    ? 'border-destructive focus:border-destructive focus:ring-destructive/15'
-                    : 'border-border focus:border-[var(--ink)] focus:ring-[var(--ink)]/10'
-                }`}
-              />
-              {contactError ? (
-                <p
-                  id="booking-contact-error"
-                  role="alert"
-                  className="mt-1.5 text-[12px] font-medium text-destructive"
-                >
-                  {contactError}
-                </p>
-              ) : (
-                <p
-                  id="booking-contact-hint"
-                  className="mt-1 text-[11.5px] text-muted-foreground"
-                >
-                  Shared only with {listing.hostName} for session updates or directions.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="booking-guest-note"
-                className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold text-foreground"
-              >
-                <MessageSquare size={13} aria-hidden="true" />
-                Note for the Host{' '}
-                <span className="font-normal text-muted-foreground">
-                  (optional)
-                </span>
-              </label>
-              <textarea
-                id="booking-guest-note"
-                rows={2}
-                maxLength={280}
-                value={guestNote}
-                onChange={(e) => setGuestNote(e.target.value)}
-                placeholder="Dietary notes, skill level, or anything the Host should know"
-                className="w-full resize-none rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
-              />
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-3xl border border-border bg-card px-4 py-4">
-          <div className="space-y-2 text-[14px]">
-            {youths > 0 && (
-              <>
-                {safeAdults > 0 && (
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span>Adult × {safeAdults}</span>
-                    <span className="font-medium tabular-nums">
-                      {formatPrice(adultTotal)}
-                    </span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span>Youth × {youths}</span>
-                  <span className="font-medium tabular-nums">
-                    {formatPrice(youthTotal)}
-                  </span>
-                </div>
-              </>
-            )}
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span>Subtotal</span>
-              <span className="font-medium tabular-nums">
-                {formatPrice(total)}
-              </span>
-            </div>
-          </div>
-
-          <div className="my-3 border-t border-border" />
-
-          <div className="flex items-center justify-between">
-            <span className="text-[16px] font-bold text-foreground">Total</span>
-            <span className="text-[19px] font-bold tabular-nums text-foreground">
-              {formatPrice(total)}
-            </span>
-          </div>
-
-          {isFreeListing && (
-            <p className="mt-2 text-[12px] font-medium text-muted-foreground">
-              No payment required — your Ticket is issued immediately upon confirmation.
-            </p>
-          )}
-        </section>
-
-        <div
-          className={`flex items-start gap-3 rounded-2xl px-4 py-3.5 ${
-            isNonRefundable
-              ? 'border border-amber-500/25 bg-amber-500/10'
-              : 'bg-secondary'
-          }`}
-        >
-          {isNonRefundable ? (
-            <ShieldAlert
-              size={18}
-              className="mt-0.5 shrink-0 text-amber-800"
-              aria-hidden="true"
-            />
-          ) : (
-            <ShieldCheck
-              size={18}
-              className="mt-0.5 shrink-0 text-foreground"
-              aria-hidden="true"
-            />
-          )}
-          <div className="min-w-0">
-            <p className="text-[12px] font-bold uppercase tracking-wider text-foreground/75">
-              Cancellation Policy
-            </p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-foreground/85">
-              {cancellationCopy}
-            </p>
-          </div>
-        </div>
+        <ReviewCancellationNotice isNonRefundable={isNonRefundable} />
 
         {submitError && (
           <div
@@ -814,29 +446,13 @@ export default function BookingReviewPage() {
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
-        <button
-          type="button"
-          disabled={submitting || (!requiresSignIn && isSessionSoldOut)}
-          onClick={handlePrimaryCta}
-          className="gs-btn w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:opacity-55"
-        >
-          {submitting ? (
-            <>
-              <Loader2 size={17} className="animate-spin" aria-hidden="true" />
-              <span>CONFIRMING…</span>
-            </>
-          ) : requiresSignIn ? (
-            'SIGN IN TO BOOK'
-          ) : isSessionSoldOut ? (
-            'SESSION SOLD OUT'
-          ) : isFreeListing ? (
-            'CONFIRM FREE BOOKING'
-          ) : (
-            'PROCEED TO PAYMENT'
-          )}
-        </button>
-      </div>
+      <ReviewFooter
+        submitting={submitting}
+        requiresSignIn={requiresSignIn}
+        isSessionSoldOut={isSessionSoldOut}
+        isFreeListing={isFreeListing}
+        onPrimaryAction={handlePrimaryCta}
+      />
     </div>
   );
 }
