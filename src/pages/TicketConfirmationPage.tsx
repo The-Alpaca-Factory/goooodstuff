@@ -15,6 +15,7 @@ import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import {
   fetchBookingById,
+  getBookingStatusDisplay,
   isLiveBooking,
   type LiveBooking,
 } from '../services/bookingsService';
@@ -23,6 +24,8 @@ import {
   guestCancelBooking,
 } from '../services/cancellationService';
 import { TicketCard } from '../components/booking/TicketCard';
+import { TicketCheckInQr } from '../components/booking/TicketCheckInQr';
+import { getTicketState } from '../utils/ticketState';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { createListingNavState } from '../utils/navigation';
 import type { Booking } from '../types';
@@ -184,6 +187,7 @@ export default function TicketConfirmationPage() {
   const isSupabaseBooking =
     isLiveBooking(booking) && booking.source === 'supabase';
   const live = isLiveBooking(booking) ? booking : null;
+  const ticketState = getTicketState(booking);
   const cancelEligibility =
     isSupabaseBooking && live ? getGuestCancellationEligibility(live) : null;
 
@@ -241,6 +245,19 @@ export default function TicketConfirmationPage() {
 
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         <TicketCard booking={booking} />
+
+        {getBookingStatusDisplay(booking).isTicketIssued && (
+          <TicketCheckInQr
+            bookingId={booking.id}
+            ticketCode={booking.ticketCode}
+            state={ticketState}
+            onSimulateScan={
+              !isSupabaseBooking && ticketState === 'valid'
+                ? handleCheckIn
+                : undefined
+            }
+          />
+        )}
 
         {isSupabaseBooking && live?.dbStatus === 'cancelled_refund_pending' && (
           <div
