@@ -4,6 +4,7 @@
  * Idempotently seeds a verified dev Host/Studio and 6 realistic Bangkok Listings
  * with upcoming Bangkok-time open Sessions so Discover has live Postgres data.
  */
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
@@ -35,12 +36,26 @@ const DEV_STUDIO_NAME = 'Bangkok Makers Collective';
 const DEV_STUDIO_BIO =
   'Independent Bangkok craftspeople, chefs, and guides hosting small-group workshops across Ari, Phrom Phong, Thonglor, Sathorn, Talad Noi, and Bang Krachao.';
 
-// Placeholder Static PromptPay QR data URI for dev/QA testing
-const DEV_PROMPTPAY_QR_URL =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" fill="#ffffff"/><rect x="16" y="16" width="208" height="208" rx="16" fill="#f8fafc" stroke="#0d1117" stroke-width="4"/><text x="120" y="112" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="700" fill="#0d1117">PromptPay QR</text><text x="120" y="140" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#475569">Dev Static QR</text></svg>',
-  );
+// promptpay_qr_url must be https (listings_promptpay_qr_url_safe), so the placeholder lives in Storage
+const DEV_PROMPTPAY_QR_FILE = path.resolve(
+  process.cwd(),
+  'scripts/assets/dev-promptpay-qr.png',
+);
+
+async function uploadDevPromptPayQr(hostUserId: string): Promise<string> {
+  const objectPath = `${hostUserId}/dev-promptpay-qr.png`;
+  const { error } = await admin.storage
+    .from('promptpay-qrs')
+    .upload(objectPath, await readFile(DEV_PROMPTPAY_QR_FILE), {
+      contentType: 'image/png',
+      upsert: true,
+    });
+  if (error) {
+    throw new Error(`Failed to upload dev PromptPay QR: ${error.message}`);
+  }
+  return admin.storage.from('promptpay-qrs').getPublicUrl(objectPath).data
+    .publicUrl;
+}
 
 function getBangkokDateOffsetIso(daysFromToday: number): string {
   const now = new Date();
@@ -671,6 +686,8 @@ async function main() {
 
   console.log(`Verified dev studio ready: ${studio.name} (${studio.id})`);
 
+  const promptPayQrUrl = await uploadDevPromptPayQr(hostUserId);
+
   let totalSessions = 0;
 
   for (const spec of SEED_LISTINGS) {
@@ -697,7 +714,7 @@ async function main() {
           cancellation_policy: spec.cancellation_policy,
           images: spec.images,
           about: spec.about,
-          promptpay_qr_url: spec.price > 0 ? DEV_PROMPTPAY_QR_URL : null,
+          promptpay_qr_url: spec.price > 0 ? promptPayQrUrl : null,
           promptpay_account_name: DEV_STUDIO_NAME,
           promptpay_id: '081-999-0042',
           status: 'published',
