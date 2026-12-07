@@ -5,6 +5,14 @@ import type {
   PromptPayQrConfig,
   UserRole,
 } from '../types';
+import {
+  sanitizeBooking,
+  sanitizeHostWorkshop,
+  sanitizeList,
+  sanitizePromptPayQr,
+} from './savedItems';
+
+export { sanitizePromptPayQr };
 
 export function sanitizeCustomCategories(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
@@ -47,28 +55,6 @@ export const DEFAULT_STATE: PersistedState = {
   hostWorkshops: [],
   hostPromptPayQr: null,
 };
-export function sanitizePromptPayQr(
-  raw: unknown
-): PromptPayQrConfig | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const candidate = raw as Partial<PromptPayQrConfig>;
-  const qrImageUrl =
-    typeof candidate.qrImageUrl === 'string' ? candidate.qrImageUrl.trim() : '';
-  if (!qrImageUrl) return undefined;
-  const accountName =
-    typeof candidate.accountName === 'string' && candidate.accountName.trim()
-      ? candidate.accountName.trim()
-      : undefined;
-  const promptPayId =
-    typeof candidate.promptPayId === 'string' && candidate.promptPayId.trim()
-      ? candidate.promptPayId.trim()
-      : undefined;
-  return {
-    qrImageUrl,
-    ...(accountName ? { accountName } : {}),
-    ...(promptPayId ? { promptPayId } : {}),
-  };
-}
 export function loadInitialState(): PersistedState {
   if (typeof window === 'undefined') return DEFAULT_STATE;
   try {
@@ -98,7 +84,7 @@ export function loadInitialState(): PersistedState {
     );
 
     return {
-      bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
+      bookings: sanitizeList(parsed.bookings, sanitizeBooking),
       savedSlugs: Array.isArray(parsed.savedSlugs) ? parsed.savedSlugs : [],
       profile: {
         ...DEFAULT_PROFILE,
@@ -118,9 +104,7 @@ export function loadInitialState(): PersistedState {
           ? rawProfile.savedAreas
           : DEFAULT_PROFILE.savedAreas,
       },
-      hostWorkshops: Array.isArray(parsed.hostWorkshops)
-        ? parsed.hostWorkshops
-        : [],
+      hostWorkshops: sanitizeList(parsed.hostWorkshops, sanitizeHostWorkshop),
       hostPromptPayQr: sanitizePromptPayQr(parsed.hostPromptPayQr) ?? null,
     };
   } catch {
