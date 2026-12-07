@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildDefaultSessionTimes,
+  buildListingSubmissionFields,
+  derivePriceInfo,
+  extractEditableSessionTimes,
+  getBookedCountsBySessionTime,
+  getFirstErrorSection,
+  getMaxBookedSeats,
+  resolveInitialCancellationPolicy,
+  validateListingForm,
+  type ListingFormValues,
+} from '../../src/utils/listingForm';
+import type { Listing } from '../../src/types';
+
+const validValues: ListingFormValues = {
+  images: [{ url: 'a.jpg', alt: 'a' }],
+  title: 'Matcha Lab',
+  category: 'Craft',
+  customCategoryLabel: '',
+  neighborhood: 'Ari',
+  isOtherNeighborhood: false,
+  customNeighborhood: '',
+  meetingPoint: 'Front door',
+  priceStr: '850',
+  sessionTimes: { '2026-12-08': ['10:00'] },
+  promptPayQr: { qrImageUrl: 'qr.png' } as ListingFormValues['promptPayQr'],
+};
+
+function listing(overrides: Record<string, unknown>): Listing {
+  return overrides as unknown as Listing;
+}
+
+describe('derivePriceInfo', () => {
+  it('treats blank and negative input as invalid', () => {
+    expect(derivePriceInfo('').isPriceValid).toBe(false);
+    expect(derivePriceInfo('-5').isPriceValid).toBe(false);
+    expect(derivePriceInfo('abc').isPriceValid).toBe(false);
+  });
+
+  it('detects free and paid listings', () => {
+    expect(derivePriceInfo('0').isFreeListing).toBe(true);
+    expect(derivePriceInfo('0.4').isFreeListing).toBe(true);
+    const paid = derivePriceInfo('851');
+    expect(paid.isPaidListing).toBe(true);
+    expect(paid.youthPreviewPrice).toBe(426);
+  });
+});
+
+describe('validateListingForm', () => {
+  it('accepts a complete paid listing', () => {
+    expect(validateListingForm(validValues, 'published')).toEqual({});
+  });
+
+  it('reports every missing required field', () => {
+    const errors = validateListingForm(
+      {
+        ...validValues,
+        images: [],
+        title: ' ',
+        category: 'Other',
+        neighborhood: '',
+        meetingPoint: '',
+        priceStr: '',
+        sessionTimes: { '2026-12-08': [] },
+      },
+      'paused'
+    );
+    expect(Object.keys(errors).sort()).toEqual(
+      ['customCategory', 'images', 'meetingPoint', 'neighborhood', 'price', 'slots', 'title'].sort()
+    );
+  });
+
+  it('uses the custom neighborhood when Other is selected', () => {
+    const errors = validateListingForm(
+      { ...validValues, isOtherNeighborhood: true, customNeighborhood: ' ' },
+      'paused'
+    );
+    expect(errors.neighborhood).toBeDefined();
+  });
+
+  it('requires a PromptPay QR only when publishing a paid listing', () => {
+    const noQr = { ...validValues, promptPayQr: null };
+    expect(validateListingForm(noQr, 'published').promptPayQr).toBeDefined();
+    expect(validateListingForm(noQr, 'paused').promptPayQr).toBeUndefined();
+    expect(
+      validateListingForm({ ...noQr, priceStr: '0' }, 'published').promptPayQr
+    ).toBeUndefined();
+  });
+});
+
+describe('getFirstErrorSection', () => {
+  it('follows the page order', () => {
+    expect(getFirstErrorSection({})).toBeNull();
+    expect(getFirstErrorSection({ promptPayQr: 'x', slots: 'x' })).toBe('schedule');
+    expect(getFirstErrorSection({ customCategory: 'x', price: 'x' })).toBe('basics');
+    expect(getFirstErrorSection({ meetingPoint: 'x', images: 'x' })).toBe('photos');
+    expect(getFirstErrorSection({ meetingPoint: 'x', price: 'x' })).toBe('location');
+    expect(getFirstErrorSection({ price: 'x' })).toBe('pricing');
+    expect(getFirstErrorSection({ promptPayQr: 'x' })).toBe('promptPay');
+  });
+});
+
+describe('session time helpers', () => {
+  it('builds default session times on at least one date', () => {
+    const times = buildDefaultSessionTimes();
+    expect(Object.keys(times).length).toBeGreaterThan(0);
+  });
+
+  it('derives editable times from sessions and skips cancelled ones', () => {
+    const result = extractEditableSessionTimes(
+      listing({
+        slots: {},
+        sessions: [
+          { dateIso: '2026-12-08', startTime: '14:00', status: 'open', bookedSeats: 0 },
+          { dateIso: '2026-12-08', startTime: '10:00', status: 'open', bookedSeats: 0 },
+          { dateIso: '2026-12-08', startTime: '10:00', status: 'open', bookedSeats: 0 },
+          { dateIso: '2026-12-09', startTime: '09:00', status: 'cancelled', bookedSeats: 0 },
+        ],
+      })
+    );
+    expect(result).toEqual({ '2026-12-08': ['10:00', '14:00'] });
+  });
+
+  it('falls back to slots when there are no sessions', () => {
+    const result = extractEditableSessionTimes(
+      listing({ slots: { '2026-12-10': ['11:00'] }, sessions: [] })
+    );
+    expect(result).toEqual({ '2026-12-10': ['11:00'] });
+  });
+
+  it('counts booked seats per session and the maximum', () => {
+    const sessions = listing({
+      sessions: [
+        { dateIso: '2026-12-08', startTime: '10:00', status: 'open', bookedSeats: 3 },
+        { dateIso: '2026-12-08', startTime: '14:00', status: 'open', bookedSeats: 0 },
+        { dateIso: '2026-12-09', startTime: '10:00', status: 'cancelled', bookedSeats: 9 },
+        { dateIso: '2026-12-10', startTime: '10:00', status: 'open', bookedSeats: 5 },
+      ],
+    }).sessions;
+    expect(getBookedCountsBySessionTime(sessions)).toEqual({
+      '2026-12-08|10:00': 3,
+      '2026-12-10|10:00': 5,
+    });
+    expect(getMaxBookedSeats(sessions)).toBe(5);
+    expect(getMaxBookedSeats(undefined)).toBe(0);
+  });
+});
+
+describe('resolveInitialCancellationPolicy', () => {
+  it('defaults to free cancellation', () => {
+    expect(resolveInitialCancellationPolicy()).toBe('free_24h');
+  });
+
+  it('reads the policy code or the label text', () => {
+    expect(
+      resolveInitialCancellationPolicy(
+        listing({ cancellationPolicyCode: 'non_refundable', cancellationPolicy: '' })
+      )
+    ).toBe('non_refundable');
+    expect(
+      resolveInitialCancellationPolicy(listing({ cancellationPolicy: 'Non-refundable' }))
+    ).toBe('non_refundable');
+    expect(
+      resolveInitialCancellationPolicy(listing({ cancellationPolicy: '24h free' }))
+    ).toBe('free_24h');
+  });
+});
+
+describe('buildListingSubmissionFields', () => {
+  const base = {
+    neighborhoodText: ' Ari ',
+    category: 'Craft' as const,
+    customCategoryLabel: '',
+    tagline: '',
+    hostName: '',
+    defaultStudioName: 'Clay Studio',
+    title: ' Pots ',
+    parsedPrice: 850.4,
+    youthAllowed: true,
+    steps: [
+      { title: ' ', description: '' },
+      { title: 'Intro', description: '' },
+    ],
+    included: [' tea ', ' '],
+    takeHome: ' ',
+    goodToKnow: [' arrive early ', ''],
+  };
+
+  it('fills defaults and cleans lists', () => {
+    const r = buildListingSubmissionFields(base);
+    expect(r.cleanNeighborhood).toBe('Ari');
+    expect(r.roundedPrice).toBe(850);
+    expect(r.resolvedTagline).toBe('Hands-on craft workshop in Ari.');
+    expect(r.resolvedYouthNote).toBe('50% off for ages 8–17');
+    expect(r.cleanAbout).toEqual({
+      intro: 'Join Clay Studio for a small-group Pots experience in Ari.',
+      steps: [{ title: 'Intro', description: '' }],
+      included: ['tea'],
+      takeHome: undefined,
+      goodToKnow: ['arrive early'],
+    });
+  });
+
+  it('uses the custom category, Bangkok fallback and youth notes', () => {
+    const r = buildListingSubmissionFields({
+      ...base,
+      neighborhoodText: ' ',
+      category: 'Other',
+      customCategoryLabel: ' Perfume ',
+      parsedPrice: 0,
+      tagline: ' Nice ',
+    });
+    expect(r.cleanNeighborhood).toBe('Bangkok');
+    expect(r.cleanCustomCategoryLabel).toBe('Perfume');
+    expect(r.resolvedTagline).toBe('Nice');
+    expect(r.resolvedYouthNote).toBe('Free for ages 8–17');
+    expect(
+      buildListingSubmissionFields({ ...base, youthAllowed: false }).resolvedYouthNote
+    ).toBe('Adults only (18+)');
+  });
+});
