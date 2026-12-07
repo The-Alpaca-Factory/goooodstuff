@@ -33,7 +33,7 @@ describe('isSafeQrImageUrl', () => {
 
 describe('isSafeListingImageUrl', () => {
   it.each([
-    '/images/activities/pottery-1.png',
+    '/images/activities/pottery-1.webp',
     'https://images.example.com/cover.jpg',
     'data:image/webp;base64,UklGR',
   ])('accepts %s', (url) => {

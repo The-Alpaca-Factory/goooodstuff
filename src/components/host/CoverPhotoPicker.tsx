@@ -357,6 +357,8 @@ export function CoverPhotoPicker({
                       src={photo.url}
                       alt={photo.alt}
                       loading="lazy"
+                      width={1200}
+                      height={900}
                       className="h-full w-full object-cover"
                     />
                     {isSelected && (

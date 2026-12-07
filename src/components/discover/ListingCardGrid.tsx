@@ -127,6 +127,8 @@ export function ListingCardGrid({
                   src={heroImage.url}
                   alt={heroImage.alt}
                   loading="lazy"
+                  width={1200}
+                  height={900}
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                 />
               )}
