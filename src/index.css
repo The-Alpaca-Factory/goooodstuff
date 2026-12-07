@@ -250,28 +250,11 @@
   animation: 0.24s ease-out slide-in-left;
 }
 
-@keyframes swipe-hint {
-  0%,
-  to {
-    opacity: 0.5;
-    transform: translateY(2px);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
-
-.gs-swipe-hint {
-  animation: 1.8s ease-in-out infinite swipe-hint;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-hill-breathe,
   .animate-flag-wave,
   .animate-cat-run,
-  .animate-slide-in-left,
-  .gs-swipe-hint {
+  .animate-slide-in-left {
     animation: none;
   }
 }
