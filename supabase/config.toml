@@ -406,9 +406,8 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 project_id = "xjeajscouihnnsoytfkd"
 
 [remotes.goooodstuff-dev.auth]
-site_url = "https://the-alpaca-factory.github.io/goooodstuff/"
+site_url = "https://goooodstuff-dev.skye-huansuriya.workers.dev/"
 additional_redirect_urls = [
-  "https://the-alpaca-factory.github.io/goooodstuff/**",
   "https://goooodstuff-dev.skye-huansuriya.workers.dev/**",
   "http://localhost:5173/**",
   "http://127.0.0.1:5173/**",

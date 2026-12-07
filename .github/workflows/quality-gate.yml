@@ -31,5 +31,3 @@ jobs:
         run: bun run test
       - name: Build (type check + build)
         run: bun run build
-      - name: Build with GitHub Pages base path
-        run: VITE_BASE_PATH=/goooodstuff/ bun run build
