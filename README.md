@@ -104,6 +104,7 @@ The app runs on Cloudflare Workers with static assets (`wrangler.jsonc`, `public
 | Environment | Trigger | Worker | Supabase project | GitHub environment |
 | --- | --- | --- | --- | --- |
 | Dev | Push to `main` (`.github/workflows/deploy-dev.yml`) | `goooodstuff-dev` | `goooodstuff-dev` | `dev` |
+| PR preview | Pull request to `main` from this repo (`.github/workflows/pr-preview.yml`) | `goooodstuff-dev` version, alias `pr-<number>` | `goooodstuff-dev` | `preview` |
 | Production | `Deploy production` with a `v*` tag (#119) | `goooodstuff` | `goooodstuff-prod` | `production` |
 
 The environments are isolated: separate Workers, Supabase projects, Cloudflare API tokens and GitHub environments. Never put a production value in `dev` or at repo level.
@@ -118,6 +119,8 @@ Each GitHub environment needs:
 | `SUPABASE_PROJECT_REF` | Variable | That project's ref |
 | `VITE_SUPABASE_URL` | Variable | `https://<ref>.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | Variable | That project's public anon key |
+
+The `preview` environment has every value above except `SUPABASE_DB_URL`, so a pull request never applies migrations. It uses the dev Cloudflare token and dev Supabase values. Each push to a pull request uploads a new version to the same `pr-<number>` alias and updates one comment with the URL.
 
 A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/check-deploy-env.ts`), applies migrations, builds and runs `wrangler deploy --env <environment>`. Roll back with `wrangler rollback --env <environment>`. Migrations never roll back, so keep them backward-compatible.
 
