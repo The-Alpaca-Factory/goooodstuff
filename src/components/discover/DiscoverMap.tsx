@@ -1,5 +1,6 @@
 import { CategoryIcon } from '../CategoryIcon';
 import { formatPrice } from '../../data/listings';
+import { mapPinTopPercent } from '../../utils/mapPinPosition';
 import type { Listing } from '../../types';
 
 interface DiscoverMapProps {
@@ -86,7 +87,7 @@ export function DiscoverMap({
             aria-label={`${listing.title}, ${listing.category}, ${formatPrice(listing.price)}`}
             style={{
               left: `${listing.mapPos.x}%`,
-              top: `${listing.mapPos.y}%`,
+              top: `${mapPinTopPercent(listing.mapPos.y)}%`,
             }}
             className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 shadow-md transition-all ${
               selected

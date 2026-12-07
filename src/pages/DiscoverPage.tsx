@@ -334,7 +334,14 @@ export function DiscoverPage() {
           </div>
 
           <div className="shrink-0">
-            <SortDropdown value={sortBy} onChange={setSortBy} align="right" />
+            <SortDropdown
+              value={sortBy}
+              onChange={setSortBy}
+              align="right"
+              onOpen={() =>
+                setSnap((current) => (current === 'collapsed' ? 'mid' : current))
+              }
+            />
           </div>
         </div>
 

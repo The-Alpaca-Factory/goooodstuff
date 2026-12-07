@@ -32,11 +32,15 @@ export function ResultsSheet({
     card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [selectedSlug, snap]);
 
-  const finishDrag = (clientY: number) => {
-    const start = startY.current;
+  const resetDrag = () => {
     startY.current = null;
     setDragging(false);
     setDragOffset(0);
+  };
+
+  const finishDrag = (clientY: number) => {
+    const start = startY.current;
+    resetDrag();
     if (start === null) return;
     onSnapChange(nextSnapFromDrag(snap, clientY - start));
   };
@@ -56,6 +60,7 @@ export function ResultsSheet({
         tabIndex={0}
         aria-label="Drag to resize the activity list"
         onPointerDown={(e) => {
+          if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           startY.current = e.clientY;
           setDragging(true);
@@ -65,7 +70,8 @@ export function ResultsSheet({
           setDragOffset(e.clientY - startY.current);
         }}
         onPointerUp={(e) => finishDrag(e.clientY)}
-        onPointerCancel={(e) => finishDrag(e.clientY)}
+        // Some browsers report clientY 0 on cancel, so never snap from it.
+        onPointerCancel={resetDrag}
         onKeyDown={(e) => {
           const next = nextSnapFromKey(snap, e.key);
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
