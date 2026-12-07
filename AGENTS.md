@@ -1,17 +1,19 @@
 # Goooodstuff
 
-A mobile-first React 19 + Vite proof of concept (POC) for finding and booking activities in Bangkok. It has no backend: all state lives in `localStorage`. Every push to `main` deploys to GitHub Pages at `/goooodstuff/`.
+A mobile-first React 19 + Vite proof of concept (POC) for finding and booking activities in Bangkok. It has no backend: all state lives in `localStorage`. Every push to `main` deploys to the dev environment (a Cloudflare Worker) and to GitHub Pages at `/goooodstuff/`. Production deploys only from a release tag.
 
 ## Project rules
 
 These rules protect the app and the deploy. Follow them on every change.
 
 1. **Pass the quality gate before you say a task is done.** See [Quality gate](#quality-gate).
-2. **Treat `main` as production.** Each push to `main` deploys to GitHub Pages. Work on a branch. Merge only after the quality gate passes.
+2. **Treat `main` as dev.** Each push to `main` deploys to the dev environment (`.github/workflows/deploy-dev.yml`) and to GitHub Pages. Production deploys only from a release tag (#119). Work on a branch. Merge only after the quality gate passes.
 3. **Never hard-code a root path.** The deploy builds with `VITE_BASE_PATH=/goooodstuff/`. Use router links for routes and `import.meta.env.BASE_URL` for assets. Keep `BrowserRouter basename={import.meta.env.BASE_URL}` in `src/App.tsx`.
 4. **Do not break saved state.** The `localStorage` key is `goooodstuff_poc_v1` (`src/store/AppStoreContext.tsx`). If the stored state shape changes, read old values safely (see `src/utils/payment.ts`) or change the key to `goooodstuff_poc_v2`.
 5. **Use `src/utils/navigation.ts` for back navigation.** Pass `createListingNavState(...)` when you open a listing, and read it with `getListingOrigin(...)`. Do not use `navigate(-1)` in the listing or booking flow, because it can loop between the listing and booking steps in the browser history.
 6. **No backend, no secrets, no real payments.** The PromptPay QR and Card payments are mock flows. Every `VITE_*` value is public in the bundle.
+7. **Keep migrations backward-compatible.** A deploy applies migrations before the new frontend goes live, so the frontend that is live must keep working on the new schema.
+8. **Keep environments isolated.** Dev and production use separate Workers, Supabase projects and GitHub environments (`docs/adr/0006-dev-on-merge-production-on-release-tag.md`). Never put a production value in the `dev` environment or at repo level.
 
 ## Conventions
 

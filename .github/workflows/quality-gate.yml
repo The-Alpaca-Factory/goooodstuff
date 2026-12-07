@@ -3,13 +3,15 @@ name: Quality gate
 on:
   pull_request:
     branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: quality-gate-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # A deploy calls this workflow too: never cancel a gate that a deploy waits on.
+  group: quality-gate-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
