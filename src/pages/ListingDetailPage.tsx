@@ -354,7 +354,7 @@ export default function ListingDetailPage() {
                     <span className="inline-flex items-center gap-1 font-bold text-foreground">
                       <Star
                         size={14}
-                        className="fill-[#22c55e] text-[#22c55e]"
+                        className="fill-star text-star"
                         aria-hidden="true"
                       />
                       {displayedRating > 0 && displayedReviewCount > 0
@@ -528,7 +528,7 @@ export default function ListingDetailPage() {
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand/20">
                       <Star
                         size={15}
-                        className="fill-[#22c55e] text-[#22c55e]"
+                        className="fill-star text-star"
                       />
                     </span>
                     <div>
@@ -576,7 +576,7 @@ export default function ListingDetailPage() {
                     <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-foreground shadow-2xs">
                       <BadgeCheck
                         size={13}
-                        className="text-[#16a34a]"
+                        className="text-positive"
                         aria-hidden="true"
                       />
                       Verified Studio

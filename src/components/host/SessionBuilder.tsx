@@ -256,7 +256,7 @@ export function SessionBuilder({
                     sessionTimeCount > 0
                       ? isSelected
                         ? 'bg-[var(--brand)]'
-                        : 'bg-[#18c83a]'
+                        : 'bg-available'
                       : 'bg-transparent'
                   }`}
                 />
@@ -333,7 +333,7 @@ export function SessionBuilder({
                     {count > 0 && (
                       <span
                         className={`mt-0.5 h-1 w-1 rounded-full ${
-                          isSelected ? 'bg-[var(--brand)]' : 'bg-[#18c83a]'
+                          isSelected ? 'bg-[var(--brand)]' : 'bg-available'
                         }`}
                       />
                     )}

@@ -471,7 +471,7 @@ export function HostOnboardingPage() {
             <Store
               size={13}
               strokeWidth={2.3}
-              className="text-[#18a832]"
+              className="text-success"
               aria-hidden="true"
             />
             <span>Host · Step {step} of 3</span>

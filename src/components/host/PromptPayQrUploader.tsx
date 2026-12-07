@@ -198,7 +198,7 @@ export function PromptPayQrUploader({
 
       {hasQr && value ? (
         <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-2xs">
-          <div className="flex items-center justify-between bg-[#113566] px-4 py-2 text-white">
+          <div className="flex items-center justify-between bg-promptpay px-4 py-2 text-white">
             <div className="flex items-center gap-1.5">
               <QrCode size={13} className="text-sky-300" aria-hidden="true" />
               <span className="text-[10px] font-bold uppercase tracking-[0.14em]">
@@ -260,11 +260,11 @@ export function PromptPayQrUploader({
           type="button"
           disabled={isProcessing}
           onClick={() => fileInputRef.current?.click()}
-          className={`flex w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed bg-card px-4 py-6 text-center transition hover:border-[#113566]/50 hover:bg-secondary/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`flex w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed bg-card px-4 py-6 text-center transition hover:border-promptpay/50 hover:bg-secondary/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${
             error ? 'border-destructive' : 'border-border'
           }`}
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#113566]/10 text-[#113566]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-promptpay/10 text-promptpay">
             {isProcessing ? <RefreshCw size={20} className="animate-spin" /> : <Upload size={20} />}
           </div>
           <p className="mt-2.5 text-[14px] font-bold text-foreground">

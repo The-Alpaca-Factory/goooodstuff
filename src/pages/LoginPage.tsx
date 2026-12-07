@@ -311,11 +311,11 @@ export function LoginPage() {
                 className="mt-7 space-y-4"
               >
                 {statusMessage && (
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-[#18a832]/25 bg-[#18a832]/8 px-3.5 py-3 text-[12.5px] font-medium leading-snug text-foreground">
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-success/25 bg-success/8 px-3.5 py-3 text-[12.5px] font-medium leading-snug text-foreground">
                     <CheckCircle2
                       size={16}
                       strokeWidth={2.2}
-                      className="mt-0.5 shrink-0 text-[#18a832]"
+                      className="mt-0.5 shrink-0 text-success"
                       aria-hidden="true"
                     />
                     <span>{statusMessage}</span>
@@ -507,7 +507,7 @@ export function LoginPage() {
                 <Sparkles
                   size={14}
                   strokeWidth={2.2}
-                  className="mt-0.5 shrink-0 text-[#18a832]"
+                  className="mt-0.5 shrink-0 text-success"
                   aria-hidden="true"
                 />
                 <span>

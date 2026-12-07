@@ -213,7 +213,7 @@ export function AccountStep({
             <ShieldCheck
               size={14}
               strokeWidth={2.2}
-              className="shrink-0 text-[#18a832]"
+              className="shrink-0 text-success"
               aria-hidden="true"
             />
             <span>

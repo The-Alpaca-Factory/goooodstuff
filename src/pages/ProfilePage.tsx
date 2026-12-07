@@ -164,9 +164,9 @@ export default function ProfilePage() {
           </h2>
           <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-[11.5px] font-bold text-foreground">
             {isHost ? (
-              <Store size={12} strokeWidth={2.2} className="text-[#16a34a]" aria-hidden="true" />
+              <Store size={12} strokeWidth={2.2} className="text-positive" aria-hidden="true" />
             ) : (
-              <Compass size={12} strokeWidth={2.2} className="text-[#16a34a]" aria-hidden="true" />
+              <Compass size={12} strokeWidth={2.2} className="text-positive" aria-hidden="true" />
             )}
             <span>{roleLabel}</span>
           </div>
@@ -185,7 +185,7 @@ export default function ProfilePage() {
                 strokeWidth={2.2}
                 className={
                   profile.studioVerificationStatus === 'approved'
-                    ? 'text-[#16a34a]'
+                    ? 'text-positive'
                     : 'text-amber-600'
                 }
                 aria-hidden="true"
@@ -498,7 +498,7 @@ export default function ProfilePage() {
                       <span className="inline-flex items-center gap-0.5 font-semibold text-foreground">
                         <Star
                           size={11}
-                          className="fill-[#22c55e] text-[#22c55e]"
+                          className="fill-star text-star"
                           aria-hidden="true"
                         />
                         {listing.rating.toFixed(1)}

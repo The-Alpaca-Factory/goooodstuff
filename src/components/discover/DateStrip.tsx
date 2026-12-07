@@ -73,7 +73,7 @@ export function DateStrip({
                   count > 0
                     ? isSelected
                       ? 'bg-[var(--brand)]'
-                      : 'bg-[#18c83a]'
+                      : 'bg-available'
                     : 'bg-transparent'
                 }`}
               />

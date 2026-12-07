@@ -61,7 +61,7 @@ export function NeighborhoodsStep({
               <Compass
                 size={14}
                 strokeWidth={2.2}
-                className="text-[#18a832]"
+                className="text-success"
                 aria-hidden="true"
               />
             )}

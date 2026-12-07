@@ -680,7 +680,7 @@ export default function BookingPayPage() {
         <section aria-label="Payment method" className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#113566]/10 text-[#113566]">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-promptpay/10 text-promptpay">
                 <QrCode size={14} aria-hidden="true" />
               </span>
               <h2 className="text-[14px] font-bold text-foreground">
@@ -693,7 +693,7 @@ export default function BookingPayPage() {
           </div>
 
           <div className="overflow-hidden rounded-[24px] border border-border bg-card shadow-xs">
-            <div className="flex items-center justify-between bg-[#113566] px-4 py-2.5 text-white">
+            <div className="flex items-center justify-between bg-promptpay px-4 py-2.5 text-white">
               <div className="flex items-center gap-2">
                 <span
                   className="flex h-6 w-6 items-center justify-center rounded-md bg-white/15 text-sky-300"
@@ -705,7 +705,7 @@ export default function BookingPayPage() {
                   THAI QR PAYMENT
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-extrabold tracking-tight text-[#113566]">
+              <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-extrabold tracking-tight text-promptpay">
                 <span
                   className="inline-block h-1.5 w-1.5 rounded-full bg-sky-500"
                   aria-hidden="true"
@@ -727,7 +727,7 @@ export default function BookingPayPage() {
                     </div>
                   </div>
 
-                  <div className="mt-3 rounded-2xl border border-[#113566]/15 bg-[#113566]/5 px-3.5 py-2.5 text-center text-[12px] leading-snug text-[#113566]">
+                  <div className="mt-3 rounded-2xl border border-promptpay/15 bg-promptpay/5 px-3.5 py-2.5 text-center text-[12px] leading-snug text-promptpay">
                     Scan in your banking app and enter{' '}
                     <strong className="font-extrabold tabular-nums">
                       {formatPrice(totalPrice)}
@@ -791,7 +791,7 @@ export default function BookingPayPage() {
                         {copiedId ? (
                           <Check
                             size={13}
-                            className="text-[#16a34a]"
+                            className="text-positive"
                             aria-hidden="true"
                           />
                         ) : (
@@ -839,7 +839,7 @@ export default function BookingPayPage() {
           ) : (
             <ShieldCheck
               size={16}
-              className="mt-0.5 shrink-0 text-[#117a24]"
+              className="mt-0.5 shrink-0 text-success-foreground"
               aria-hidden="true"
             />
           )}

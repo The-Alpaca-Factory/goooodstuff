@@ -72,7 +72,7 @@ export function ReviewsList({
         <div className="flex items-center gap-2">
           <Star
             size={17}
-            className="fill-[#22c55e] text-[#22c55e]"
+            className="fill-star text-star"
             aria-hidden="true"
           />
           <span className="text-[15px] font-bold text-foreground">
@@ -138,7 +138,7 @@ export function ReviewsList({
                     size={20}
                     className={
                       filled
-                        ? 'fill-[#22c55e] text-[#22c55e] transition-colors'
+                        ? 'fill-star text-star transition-colors'
                         : 'fill-transparent text-muted-foreground/50 transition-colors'
                     }
                   />
@@ -241,7 +241,7 @@ export function ReviewsList({
                             size={12}
                             className={
                               starNum <= filledStars
-                                ? 'fill-[#22c55e] text-[#22c55e]'
+                                ? 'fill-star text-star'
                                 : 'fill-border text-border'
                             }
                           />

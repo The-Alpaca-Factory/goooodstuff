@@ -550,7 +550,7 @@ export default function HostDashboardPage() {
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] font-bold text-brand-foreground">
-                                <span className="h-1.5 w-1.5 rounded-full bg-[#19c42e]" />
+                                <span className="h-1.5 w-1.5 rounded-full bg-published" />
                                 Published
                               </span>
                             )}
@@ -566,7 +566,7 @@ export default function HostDashboardPage() {
                             </span>
 
                             {Boolean(listing.promptPayQr?.qrImageUrl) && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#113566]/10 px-2 py-0.5 text-[11px] font-bold text-[#113566]">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-promptpay/10 px-2 py-0.5 text-[11px] font-bold text-promptpay">
                                 <QrCode size={10} />
                                 PromptPay QR
                               </span>
@@ -621,7 +621,7 @@ export default function HostDashboardPage() {
                             size={14}
                             className={
                               checkedInGuests > 0
-                                ? 'text-[#16a34a]'
+                                ? 'text-positive'
                                 : 'text-muted-foreground'
                             }
                           />

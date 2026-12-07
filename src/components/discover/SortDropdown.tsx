@@ -110,7 +110,7 @@ export function SortDropdown({
                   <Check
                     size={15}
                     strokeWidth={2.4}
-                    className="text-[#18c83a]"
+                    className="text-available"
                     aria-hidden="true"
                   />
                 )}

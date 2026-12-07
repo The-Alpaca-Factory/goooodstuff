@@ -59,7 +59,7 @@ function StatusPill({ booking }: { booking: Booking | LiveBooking }) {
 
   if (live?.dbStatus === 'refunded') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#18a832]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#117a24]">
+      <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-0.5 text-[11px] font-bold text-success-foreground">
         <CheckCircle2 size={11} aria-hidden="true" />
         Refunded
       </span>
@@ -69,7 +69,7 @@ function StatusPill({ booking }: { booking: Booking | LiveBooking }) {
   const toneClass = (() => {
     switch (status.tone) {
       case 'confirmed':
-        return 'bg-[#18a832]/12 text-[#117a24]';
+        return 'bg-success/12 text-success-foreground';
       case 'checked_in':
         return 'bg-ink text-brand';
       case 'pending':
@@ -509,7 +509,7 @@ export default function BookingsPage() {
                   {live?.dbStatus === 'refunded' && (
                     <div
                       role="status"
-                      className="mt-3 flex items-start gap-2 rounded-2xl border border-[#18a832]/25 bg-[#18a832]/8 px-3.5 py-2.5 text-[12px] font-medium leading-relaxed text-[#117a24]"
+                      className="mt-3 flex items-start gap-2 rounded-2xl border border-success/25 bg-success/8 px-3.5 py-2.5 text-[12px] font-medium leading-relaxed text-success-foreground"
                     >
                       <CheckCircle2
                         size={14}
