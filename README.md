@@ -11,7 +11,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 - **Package manager**: Bun (Bun installs packages and runs scripts; `tsc` and `vite` still run on Node.js)
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
-- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-assets`, `promptpay-qrs`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
+- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-covers`, `promptpay-qrs`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
 - **Transactional Email**: Resend REST API (with automatic dry-run fallback when `RESEND_API_KEY` is unset)
 - **Testing**: Vitest unit tests (`bun run test`) + Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
@@ -57,7 +57,7 @@ bun run test:e2e
 
 ### 1. Supabase Database Migrations & Storage Buckets
 
-Link your Supabase project and push all migrations (`202612060001` through `202612060008`), which provision tables, RLS policies, atomic RPCs, and the three Storage buckets (`listing-assets`, `promptpay-qrs`, and private `transfer-slips`):
+Link your Supabase project and push every migration in `supabase/migrations/`, which provision tables, RLS policies, atomic RPCs, and the three Storage buckets (`listing-covers`, `promptpay-qrs`, and private `transfer-slips`):
 
 ```bash
 supabase link --project-ref <YOUR_PROJECT_REF>
@@ -102,7 +102,7 @@ The project must sign access tokens with its JWT signing keys (an asymmetric key
 
 Local development: run `supabase start` or point at a dev project, put the same names in a git-ignored `.dev.vars` file, then run `bunx wrangler dev` (port 8787) next to `bun run dev`. Vite proxies `/api` to the Worker.
 
-**Limits and headers.** Every `/api/*` request must be `POST` with `Content-Type: application/json` (415 otherwise) and a body of at most 8 KB (413 otherwise). Each signed-in user may make 10 API calls a minute (the `NOTIFY_RATE_LIMITER` binding in `wrangler.jsonc`), then gets 429 with `Retry-After: 60`. API responses send `Cache-Control: no-store` and `Content-Security-Policy: default-src 'none'`. Security headers for the app itself, including its Content-Security-Policy, are in `public/_headers`. If the app starts loading a new outside origin (a font, an image host, an API), add it to that policy, or the browser blocks it.
+**Limits and headers.** Every `/api/*` request must be `POST` with `Content-Type: application/json` (415 otherwise) and a body of at most 8 KB (413 otherwise). Each signed-in user may make about 10 API calls a minute (the `NOTIFY_RATE_LIMITER` binding in `wrangler.jsonc`), then gets 429 with `Retry-After: 60`. The limit is approximate and counted per Cloudflare location. Do not add a `placement` hint: on dev, with `placement.region` set, the limiter never returned 429. API responses send `Cache-Control: no-store` and `Content-Security-Policy: default-src 'none'`. Security headers for the app itself, including its Content-Security-Policy, are in `public/_headers`. If the app starts loading a new outside origin (a font, an image host, an API), add it to that policy, or the browser blocks it.
 
 **Logs and traces.** Workers Logs and Traces are on for every environment (`observability` in `wrangler.jsonc`). Open the Worker in the Cloudflare dashboard, then **Observability**, or stream live logs with `bunx wrangler tail --env dev`. The Worker logs one JSON object per line through `worker/log.ts`. Never log email addresses, tokens or request bodies.
 
