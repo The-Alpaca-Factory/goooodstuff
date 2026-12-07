@@ -177,23 +177,20 @@
 @keyframes hill-breathe {
   0%,
   100% {
-    transform: translateY(0px);
+    transform: translateY(0) rotate(0deg);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translateY(-5px) rotate(0.6deg);
   }
 }
 
 @keyframes flag-wave {
   0%,
   100% {
-    transform: rotate(0deg) skewY(0deg);
+    transform: rotate(-7deg) skewY(2deg);
   }
-  35% {
-    transform: rotate(-4deg) skewY(2.5deg);
-  }
-  70% {
-    transform: rotate(2.5deg) skewY(-1.5deg);
+  50% {
+    transform: rotate(6deg) skewY(-3deg);
   }
 }
 
@@ -203,8 +200,15 @@
 
 .animate-flag-wave {
   transform-box: fill-box;
-  transform-origin: 0% 50%;
-  animation: flag-wave 2.4s ease-in-out infinite;
+  transform-origin: 10% 88%;
+  animation: flag-wave 1.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hill-breathe,
+  .animate-flag-wave {
+    animation: none;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {
