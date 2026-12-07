@@ -1,18 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import {
-  AlertCircle,
-  ArrowLeft,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Loader2,
-  Minus,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+import { Loader2, Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuth } from '../../store/auth';
 import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
@@ -22,147 +10,36 @@ import {
   fetchMyListingBySlug,
   updateListingWithSessions,
 } from '../../services/hostListingsService';
+import { formatCancellationPolicyLabel } from '../../data/listings';
+import { ListingBasicsSection } from '../../components/host/ListingBasicsSection';
+import { ListingFormFooter } from '../../components/host/ListingFormFooter';
+import { ListingFormHeader } from '../../components/host/ListingFormHeader';
+import { ListingGuestInfoSection } from '../../components/host/ListingGuestInfoSection';
+import { ListingLocationSection } from '../../components/host/ListingLocationSection';
+import { ListingPhotosSection } from '../../components/host/ListingPhotosSection';
+import { ListingPricingSection } from '../../components/host/ListingPricingSection';
+import { ListingPromptPaySection } from '../../components/host/ListingPromptPaySection';
+import { ListingScheduleSection } from '../../components/host/ListingScheduleSection';
+import { useListingFormState } from '../../components/host/useListingFormState';
 import {
-  ALL_CATEGORIES,
-  DISCOVER_DATES,
-  PRESET_COVER_PHOTOS,
-  formatCancellationPolicyLabel,
-  formatPrice,
-} from '../../data/listings';
-import { CategoryIcon } from '../../components/CategoryIcon';
-import { CoverPhotoPicker } from '../../components/host/CoverPhotoPicker';
+  getNeighborhoodMapPos,
+  isPresetNeighborhood,
+} from '../../utils/neighborhoods';
 import {
-  LocationFields,
-} from '../../components/host/LocationFields';
-import { getNeighborhoodMapPos } from '../../utils/neighborhoods';
-import { findPresetNeighborhood } from '../../utils/neighborhoods';
-import { isPresetNeighborhood } from '../../utils/neighborhoods';
-import { PromptPayQrUploader } from '../../components/host/PromptPayQrUploader';
-import { SessionBuilder } from '../../components/host/SessionBuilder';
+  buildListingSubmissionFields,
+  derivePriceInfo,
+  getBookedCountsBySessionTime,
+  getFirstErrorSection,
+  getMaxBookedSeats,
+  resolveListingFormDefaults,
+  validateListingForm,
+  type FormErrors,
+} from '../../utils/listingForm';
 import type {
-  Listing,
-  ListingAboutStep,
-  ListingCategory,
-  ListingImage,
-  CancellationPolicy,
   CreateHostListingInput,
-  PromptPayQrConfig,
+  Listing,
   ListingStatus,
 } from '../../types';
-
-const SKILL_LEVELS = ['Beginner friendly', 'All levels', 'Intermediate'] as const;
-
-const DURATION_OPTIONS = [
-  { hours: 1, label: '1 hr' },
-  { hours: 1.5, label: '1.5 hrs' },
-  { hours: 2, label: '2 hrs' },
-  { hours: 3, label: '3 hrs' },
-  { hours: 4, label: '4 hrs' },
-];
-
-const CANCELLATION_OPTIONS: Array<{
-  value: CancellationPolicy;
-  label: string;
-  helper: string;
-}> = [
-  {
-    value: 'free_24h',
-    label: '24h Free Cancellation',
-    helper: 'Guests can self-cancel up to 24 hours before session start.',
-  },
-  {
-    value: 'non_refundable',
-    label: 'Non-refundable',
-    helper: 'Bookings are final once confirmed — no self-cancellation refunds.',
-  },
-];
-
-function buildDefaultSessionTimes(): Record<string, string[]> {
-  const firstDate = DISCOVER_DATES[1]?.iso ?? DISCOVER_DATES[0]?.iso ?? '2026-12-07';
-  const secondDate = DISCOVER_DATES[3]?.iso ?? DISCOVER_DATES[2]?.iso ?? firstDate;
-  if (secondDate === firstDate) {
-    return { [firstDate]: ['10:00', '14:00'] };
-  }
-  return {
-    [firstDate]: ['14:00'],
-    [secondDate]: ['10:00'],
-  };
-}
-
-function extractEditableSessionTimes(listing: Listing): Record<string, string[]> {
-  if (Array.isArray(listing.sessions) && listing.sessions.length > 0) {
-    const derived: Record<string, string[]> = {};
-    for (const session of listing.sessions) {
-      if (session.status === 'cancelled') continue;
-      if (!derived[session.dateIso]) {
-        derived[session.dateIso] = [];
-      }
-      if (!derived[session.dateIso].includes(session.startTime)) {
-        derived[session.dateIso].push(session.startTime);
-      }
-    }
-    for (const key of Object.keys(derived)) {
-      derived[key].sort();
-    }
-    if (Object.keys(derived).length > 0) {
-      return derived;
-    }
-  }
-  return { ...listing.slots };
-}
-
-function resolveInitialCancellationPolicy(
-  listing?: Listing
-): CancellationPolicy {
-  if (!listing) return 'free_24h';
-  if (listing.cancellationPolicyCode === 'non_refundable') {
-    return 'non_refundable';
-  }
-  if (/non-refundable/i.test(listing.cancellationPolicy)) {
-    return 'non_refundable';
-  }
-  return 'free_24h';
-}
-
-const DEFAULT_STEPS: ListingAboutStep[] = [
-  {
-    title: 'Welcome & intro',
-    description:
-      'Settle in with iced tea, meet the group, and get an overview of tools and materials.',
-  },
-  {
-    title: 'Hands-on session',
-    description:
-      'Guided step-by-step practice at your own pace with 1-on-1 tips from your host.',
-  },
-  {
-    title: 'Wrap-up & share',
-    description:
-      'Finish your creation, snap photos, and take home everything you made.',
-  },
-];
-
-const DEFAULT_INCLUDED = [
-  'All materials, tools & studio apron',
-  'Chilled Thai herbal tea & light snacks',
-  'Step-by-step guidance from your host',
-];
-
-const DEFAULT_GOOD_TO_KNOW = [
-  'Complete beginners welcome — no prior experience needed',
-  'Please arrive 10 minutes before your session starts',
-];
-
-interface FormErrors {
-  images?: string;
-  title?: string;
-  customCategory?: string;
-  neighborhood?: string;
-  meetingPoint?: string;
-  price?: string;
-  slots?: string;
-  promptPayQr?: string;
-}
 
 export default function HostListingFormPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -238,132 +115,44 @@ export default function HostListingFormPage() {
   const isStudioApproved =
     !isSupabaseConfigured || studioVerificationStatus === 'approved';
 
-  const defaultStudioName =
-    activeStudio?.name?.trim() ||
-    profile.studioName?.trim() ||
-    (profile.name?.trim() ? `${profile.name.trim()}'s Studio` : 'Panisara Studio');
+  const defaults = resolveListingFormDefaults(profile, activeStudio);
+  const { defaultStudioName } = defaults;
 
-  const defaultHostBio = activeStudio?.bio?.trim() || profile.hostBio?.trim() || '';
-
-  const presetInterests = (profile.interests ?? []).filter((cat) =>
-    ALL_CATEGORIES.includes(cat)
-  );
-  const firstCustomProfileCategory =
-    profile.customCategories?.[0]?.trim() || '';
-  const shouldPrefillOtherCategory =
-    presetInterests.length === 0 && Boolean(firstCustomProfileCategory);
-
-  const defaultCategory: ListingCategory = shouldPrefillOtherCategory
-    ? 'Other'
-    : (presetInterests[0] ?? 'Craft');
-  const defaultCustomCategoryLabel = shouldPrefillOtherCategory
-    ? firstCustomProfileCategory
-    : '';
-
-  const defaultNeighborhood =
-    activeStudio?.primary_neighborhood?.trim() ||
-    profile.savedAreas?.[0]?.trim() ||
-    'Ari';
-
-  const initialNeighborhoodRaw =
-    existingListing?.neighborhood ?? defaultNeighborhood;
-  const initialMatchedPreset = findPresetNeighborhood(initialNeighborhoodRaw);
-  const initialIsOther = !initialMatchedPreset;
-  const initialNeighborhood = initialMatchedPreset
-    ? initialMatchedPreset.name
-    : initialNeighborhoodRaw;
-
-  const defaultCoverImage = useMemo<ListingImage>(() => {
-    const first = PRESET_COVER_PHOTOS[0];
-    return first
-      ? { url: first.url, alt: first.alt, caption: first.caption }
-      : { url: '', alt: 'Workshop cover' };
-  }, []);
-
-  const [images, setImages] = useState<ListingImage[]>(() =>
-    existingListing
-      ? existingListing.images.slice(0, 3)
-      : defaultCoverImage.url
-        ? [defaultCoverImage]
-        : []
-  );
-  const [title, setTitle] = useState(existingListing?.title ?? '');
-  const [category, setCategory] = useState<ListingCategory>(
-    existingListing?.category ?? defaultCategory
-  );
-  const [customCategoryLabel, setCustomCategoryLabel] = useState<string>(
-    existingListing
-      ? existingListing.category === 'Other'
-        ? (existingListing.customCategoryLabel ?? '')
-        : ''
-      : defaultCustomCategoryLabel
-  );
-  const [hostName, setHostName] = useState(
-    existingListing?.hostName ?? defaultStudioName
-  );
-  const [hostBio, setHostBio] = useState(
-    existingListing?.hostBio ?? defaultHostBio
-  );
-  const [tagline, setTagline] = useState(existingListing?.tagline ?? '');
-  const [level, setLevel] = useState(
-    existingListing?.level ?? 'Beginner friendly'
-  );
-  const [neighborhood, setNeighborhood] = useState(initialNeighborhood);
-  const [isOtherNeighborhood, setIsOtherNeighborhood] = useState(initialIsOther);
-  const [customNeighborhood, setCustomNeighborhood] = useState(
-    initialIsOther ? initialNeighborhood : ''
-  );
-  const [meetingPoint, setMeetingPoint] = useState(
-    existingListing?.meetingPoint ?? ''
-  );
-  const [meetingNote, setMeetingNote] = useState(
-    existingListing?.meetingNote ?? ''
-  );
-  const [priceStr, setPriceStr] = useState(
-    String(existingListing?.price ?? 850)
-  );
-  const [youthAllowed, setYouthAllowed] = useState(
-    existingListing?.youthAllowed ?? true
-  );
-  const [durationHours, setDurationHours] = useState(
-    existingListing?.durationHours ?? 2
-  );
-  const [maxGroupSize, setMaxGroupSize] = useState(
-    existingListing?.maxGroupSize ?? 8
-  );
-  const [cancellationPolicy, setCancellationPolicy] =
-    useState<CancellationPolicy>(() =>
-      resolveInitialCancellationPolicy(existingListing)
-    );
-  const [sessionTimes, setSessionTimes] = useState<Record<string, string[]>>(() =>
-    existingListing ? extractEditableSessionTimes(existingListing) : buildDefaultSessionTimes()
-  );
-  const [promptPayQr, setPromptPayQr] = useState<PromptPayQrConfig | null>(() =>
-    existingListing?.promptPayQr ? { ...existingListing.promptPayQr } : null
-  );
-
-  const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
-  const [steps, setSteps] = useState<ListingAboutStep[]>(() =>
-    existingListing?.about.steps?.length
-      ? existingListing.about.steps.map((s) => ({ ...s }))
-      : DEFAULT_STEPS.map((s) => ({ ...s }))
-  );
-  const [included, setIncluded] = useState<string[]>(() =>
-    existingListing?.about.included?.length
-      ? [...existingListing.about.included]
-      : [...DEFAULT_INCLUDED]
-  );
-  const [takeHome, setTakeHome] = useState(
-    existingListing?.about.takeHome ??
-      'Your finished piece & printed studio guide'
-  );
-  const [goodToKnow, setGoodToKnow] = useState<string[]>(() =>
-    existingListing?.about.goodToKnow?.length
-      ? [...existingListing.about.goodToKnow]
-      : [...DEFAULT_GOOD_TO_KNOW]
-  );
-
-  const [errors, setErrors] = useState<FormErrors>({});
+  const form = useListingFormState({
+    existingListing,
+    isEditMode,
+    activeStudio,
+    defaults,
+    setSubmitError,
+  });
+  const {
+    images,
+    title,
+    category,
+    customCategoryLabel,
+    hostName,
+    hostBio,
+    tagline,
+    level,
+    neighborhood,
+    isOtherNeighborhood,
+    customNeighborhood,
+    meetingPoint,
+    meetingNote,
+    priceStr,
+    youthAllowed,
+    durationHours,
+    maxGroupSize,
+    cancellationPolicy,
+    sessionTimes,
+    promptPayQr,
+    steps,
+    included,
+    takeHome,
+    goodToKnow,
+    errors,
+    setErrors,
+  } = form;
 
   // Section refs for smooth scroll to first validation error
   const photosRef = useRef<HTMLElement>(null);
@@ -375,25 +164,15 @@ export default function HostListingFormPage() {
   const customCategoryInputRef = useRef<HTMLInputElement>(null);
   const shouldFocusCustomCategoryRef = useRef(false);
 
-  const bookedCountsBySessionTime = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const s of existingListing?.sessions ?? []) {
-      if (s.status === 'cancelled') continue;
-      if (s.bookedSeats > 0) {
-        map[`${s.dateIso}|${s.startTime}`] = s.bookedSeats;
-      }
-    }
-    return map;
-  }, [existingListing?.sessions]);
+  const bookedCountsBySessionTime = useMemo(
+    () => getBookedCountsBySessionTime(existingListing?.sessions),
+    [existingListing?.sessions]
+  );
 
-  const maxBookedSeats = useMemo(() => {
-    let max = 0;
-    for (const s of existingListing?.sessions ?? []) {
-      if (s.status === 'cancelled') continue;
-      if (s.bookedSeats > max) max = s.bookedSeats;
-    }
-    return max;
-  }, [existingListing?.sessions]);
+  const maxBookedSeats = useMemo(
+    () => getMaxBookedSeats(existingListing?.sessions),
+    [existingListing?.sessions]
+  );
 
   useEffect(() => {
     if (category === 'Other' && shouldFocusCustomCategoryRef.current) {
@@ -401,70 +180,6 @@ export default function HostListingFormPage() {
       customCategoryInputRef.current?.focus();
     }
   }, [category]);
-
-  useEffect(() => {
-    if (!isEditMode && activeStudio) {
-      setHostName((prev) =>
-        prev === 'Panisara Studio' || !prev.trim() ? activeStudio.name : prev
-      );
-      setHostBio((prev) => (prev ? prev : activeStudio.bio || ''));
-    }
-  }, [isEditMode, activeStudio]);
-
-  useEffect(() => {
-    if (isEditMode && existingListing) {
-      setImages(existingListing.images.slice(0, 3));
-      setTitle(existingListing.title);
-      setCategory(existingListing.category);
-      setCustomCategoryLabel(
-        existingListing.category === 'Other'
-          ? (existingListing.customCategoryLabel ?? '')
-          : ''
-      );
-      setHostName(existingListing.hostName);
-      setHostBio(existingListing.hostBio ?? '');
-      setTagline(existingListing.tagline);
-      setLevel(existingListing.level ?? 'Beginner friendly');
-      const matchedPreset = findPresetNeighborhood(
-        existingListing.neighborhood
-      );
-      const nextIsOther = !matchedPreset;
-      setNeighborhood(
-        matchedPreset ? matchedPreset.name : existingListing.neighborhood
-      );
-      setIsOtherNeighborhood(nextIsOther);
-      setCustomNeighborhood(nextIsOther ? existingListing.neighborhood : '');
-      setMeetingPoint(existingListing.meetingPoint);
-      setMeetingNote(existingListing.meetingNote ?? '');
-      setPriceStr(String(existingListing.price));
-      setYouthAllowed(existingListing.youthAllowed);
-      setDurationHours(existingListing.durationHours);
-      setMaxGroupSize(existingListing.maxGroupSize);
-      setCancellationPolicy(resolveInitialCancellationPolicy(existingListing));
-      setSessionTimes(extractEditableSessionTimes(existingListing));
-      setPromptPayQr(
-        existingListing.promptPayQr ? { ...existingListing.promptPayQr } : null
-      );
-      setSteps(
-        existingListing.about.steps?.length
-          ? existingListing.about.steps.map((s) => ({ ...s }))
-          : DEFAULT_STEPS.map((s) => ({ ...s }))
-      );
-      setIncluded(
-        existingListing.about.included?.length
-          ? [...existingListing.about.included]
-          : [...DEFAULT_INCLUDED]
-      );
-      setTakeHome(existingListing.about.takeHome ?? '');
-      setGoodToKnow(
-        existingListing.about.goodToKnow?.length
-          ? [...existingListing.about.goodToKnow]
-          : [...DEFAULT_GOOD_TO_KNOW]
-      );
-      setErrors({});
-      setSubmitError(null);
-    }
-  }, [isEditMode, existingListing]);
 
   if (loadingInitial) {
     return (
@@ -500,76 +215,36 @@ export default function HostListingFormPage() {
     );
   }
 
-  const parsedPrice = priceStr.trim() === '' ? Number.NaN : Number(priceStr);
-  const isPriceValid =
-    !Number.isNaN(parsedPrice) && Number.isFinite(parsedPrice) && parsedPrice >= 0;
-  const isFreeListing = isPriceValid && Math.round(parsedPrice) === 0;
-  const isPaidListing = isPriceValid && Math.round(parsedPrice) > 0;
-  const youthPreviewPrice = isPaidListing ? Math.round(parsedPrice / 2) : 0;
+  const { parsedPrice } = derivePriceInfo(priceStr);
 
-  const hasValidSessionTime = Object.values(sessionTimes).some(
-    (times) => Array.isArray(times) && times.length > 0
-  );
-
-  const validate = (targetStatus: ListingStatus): FormErrors => {
-    const next: FormErrors = {};
-    if (images.length === 0) {
-      next.images = 'Add at least 1 cover photo.';
-    }
-    if (!title.trim()) {
-      next.title = 'Enter a workshop title.';
-    }
-    if (category === 'Other' && !customCategoryLabel.trim()) {
-      next.customCategory = 'Enter a custom workshop category.';
-    }
-    const activeNeighborhood = isOtherNeighborhood
-      ? customNeighborhood.trim()
-      : neighborhood.trim();
-    if (!activeNeighborhood) {
-      next.neighborhood = 'Enter a Bangkok neighborhood.';
-    }
-    if (!meetingPoint.trim()) {
-      next.meetingPoint = 'Enter a meeting point so guests know where to go.';
-    }
-    if (!isPriceValid) {
-      next.price = 'Enter ฿0 for a free workshop or a valid THB price.';
-    }
-    if (!hasValidSessionTime) {
-      next.slots = 'Add at least 1 date with 1 start time.';
-    }
-    if (
-      targetStatus === 'published' &&
-      isPaidListing &&
-      !promptPayQr?.qrImageUrl?.trim()
-    ) {
-      next.promptPayQr =
-        'Upload your Static PromptPay QR before publishing a paid workshop (or click SAVE to keep as a draft).';
-    }
-    return next;
+  const clearError = (...keys: Array<keyof FormErrors>) => {
+    setErrors((prev) => {
+      const copy = { ...prev };
+      for (const key of keys) delete copy[key];
+      return copy;
+    });
   };
 
   const scrollToFirstError = (nextErrors: FormErrors) => {
-    if (nextErrors.images) {
-      photosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (nextErrors.title || nextErrors.customCategory) {
-      basicsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      if (!nextErrors.title && nextErrors.customCategory) {
-        customCategoryInputRef.current?.focus();
-      }
-    } else if (nextErrors.neighborhood || nextErrors.meetingPoint) {
-      locationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (nextErrors.price) {
-      pricingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (nextErrors.slots) {
-      scheduleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (nextErrors.promptPayQr) {
-      promptPayRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const section = getFirstErrorSection(nextErrors);
+    const refs = {
+      photos: photosRef,
+      basics: basicsRef,
+      location: locationRef,
+      pricing: pricingRef,
+      schedule: scheduleRef,
+      promptPay: promptPayRef,
+    };
+    if (!section) return;
+    refs[section].current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (section === 'basics' && !nextErrors.title && nextErrors.customCategory) {
+      customCategoryInputRef.current?.focus();
     }
   };
 
   const handleSubmit = async (targetStatus: ListingStatus) => {
     setSubmitError(null);
-    const nextErrors = validate(targetStatus);
+    const nextErrors = validateListingForm(form, targetStatus);
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
@@ -577,10 +252,28 @@ export default function HostListingFormPage() {
       return;
     }
 
-    const cleanTagline = tagline.trim();
-    const cleanNeighborhood =
-      (isOtherNeighborhood ? customNeighborhood : neighborhood).trim() ||
-      'Bangkok';
+    const {
+      cleanNeighborhood,
+      cleanCustomCategoryLabel,
+      roundedPrice,
+      cleanAbout,
+      resolvedTagline,
+      resolvedYouthNote,
+    } = buildListingSubmissionFields({
+      neighborhoodText: isOtherNeighborhood ? customNeighborhood : neighborhood,
+      category,
+      customCategoryLabel,
+      tagline,
+      hostName,
+      defaultStudioName,
+      title,
+      parsedPrice,
+      youthAllowed,
+      steps,
+      included,
+      takeHome,
+      goodToKnow,
+    });
     const resolvedMapPos = getNeighborhoodMapPos(
       cleanNeighborhood,
       isEditMode &&
@@ -589,33 +282,6 @@ export default function HostListingFormPage() {
         ? existingListing.mapPos
         : { x: 50, y: 50 }
     );
-
-    const cleanCustomCategoryLabel =
-      category === 'Other' ? customCategoryLabel.trim() || undefined : undefined;
-    const effectiveCategoryLabel = cleanCustomCategoryLabel || category;
-    const roundedPrice = Math.max(0, Math.round(parsedPrice));
-
-    const cleanAbout = {
-      intro:
-        cleanTagline ||
-        `Join ${hostName.trim() || defaultStudioName} for a small-group ${title.trim()} experience in ${cleanNeighborhood}.`,
-      steps: steps.filter(
-        (s) => s.title.trim().length > 0 || s.description.trim().length > 0
-      ),
-      included: included.map((i) => i.trim()).filter(Boolean),
-      takeHome: takeHome.trim() || undefined,
-      goodToKnow: goodToKnow.map((g) => g.trim()).filter(Boolean),
-    };
-
-    const resolvedTagline =
-      cleanTagline ||
-      `Hands-on ${effectiveCategoryLabel.toLowerCase()} workshop in ${cleanNeighborhood}.`;
-
-    const resolvedYouthNote = youthAllowed
-      ? roundedPrice === 0
-        ? 'Free for ages 8–17'
-        : '50% off for ages 8–17'
-      : 'Adults only (18+)';
 
     if (isSupabaseConfigured) {
       setIsSubmitting(true);
@@ -705,950 +371,82 @@ export default function HostListingFormPage() {
     navigate('/host');
   };
 
-  const updateStep = (
-    idx: number,
-    field: 'title' | 'description',
-    val: string
-  ) => {
-    setSteps((prev) =>
-      prev.map((step, i) => (i === idx ? { ...step, [field]: val } : step))
-    );
-  };
-
-  const addStep = () => {
-    setSteps((prev) => [...prev, { title: '', description: '' }]);
-  };
-
-  const removeStep = (idx: number) => {
-    setSteps((prev) => prev.filter((_, i) => i !== idx));
-  };
-
-  const updateListItem = (
-    setter: React.Dispatch<React.SetStateAction<string[]>>,
-    idx: number,
-    val: string
-  ) => {
-    setter((prev) => prev.map((item, i) => (i === idx ? val : item)));
-  };
-
-  const addListItem = (setter: React.Dispatch<React.SetStateAction<string[]>>) => {
-    setter((prev) => [...prev, '']);
-  };
-
-  const removeListItem = (
-    setter: React.Dispatch<React.SetStateAction<string[]>>,
-    idx: number
-  ) => {
-    setter((prev) => prev.filter((_, i) => i !== idx));
-  };
-
-  const errorCount = Object.keys(errors).length;
-  const activePolicyMeta =
-    CANCELLATION_OPTIONS.find((opt) => opt.value === cancellationPolicy) ??
-    CANCELLATION_OPTIONS[0];
-  const minAllowedGroupSize = Math.max(1, maxBookedSeats || 2);
-
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      <header className="flex shrink-0 items-center justify-between border-b border-border/70 bg-background px-5 pb-3 pt-5">
-        <button
-          type="button"
-          onClick={() => navigate('/host')}
-          aria-label="Back to Host Studio"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
-        >
-          <ArrowLeft size={18} />
-        </button>
-
-        <h1 className="gs-title text-[26px] text-foreground">
-          {isEditMode ? 'Edit Workshop' : 'New Workshop'}
-        </h1>
-
-        <span
-          className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-            isEditMode
-              ? existingListing?.status === 'paused'
-                ? 'bg-slate-100 text-slate-600'
-                : 'bg-brand/20 text-brand-foreground'
-              : 'bg-secondary text-muted-foreground'
-          }`}
-        >
-          {isEditMode
-            ? existingListing?.status === 'paused'
-              ? 'Paused'
-              : 'Live'
-            : 'Draft'}
-        </span>
-      </header>
+      <ListingFormHeader
+        isEditMode={isEditMode}
+        listingStatus={existingListing?.status}
+        onBack={() => navigate('/host')}
+      />
 
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-5">
-        <section ref={photosRef} className="space-y-3">
-          <div className="flex items-baseline justify-between">
-            <h2 className="gs-title text-[24px] text-foreground">
-              Cover photos
-            </h2>
-            <span className="text-[11px] font-semibold text-muted-foreground">
-              1–3 photos
-            </span>
-          </div>
-          <CoverPhotoPicker
-            images={images}
-            onChange={(next) => {
-              setImages(next);
-              if (next.length > 0 && errors.images) {
-                setErrors((prev) => {
-                  const copy = { ...prev };
-                  delete copy.images;
-                  return copy;
-                });
-              }
-            }}
-            error={errors.images}
-          />
-        </section>
+        <ListingPhotosSection
+          sectionRef={photosRef}
+          form={form}
+          clearError={clearError}
+        />
 
         <div className="h-px bg-border/70" />
 
-        <section ref={basicsRef} className="space-y-4">
-          <h2 className="gs-title text-[24px] text-foreground">
-            Workshop basics
-          </h2>
-
-          <div>
-            <label
-              htmlFor="host-workshop-title"
-              className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-            >
-              Title <span className="text-destructive">*</span>
-            </label>
-            <input
-              id="host-workshop-title"
-              type="text"
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                if (e.target.value.trim() && errors.title) {
-                  setErrors((prev) => {
-                    const copy = { ...prev };
-                    delete copy.title;
-                    return copy;
-                  });
-                }
-              }}
-              placeholder="e.g. Matcha Whisking Lab"
-              className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-[15px] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
-                errors.title
-                  ? 'border-destructive focus:border-destructive'
-                  : 'border-border focus:border-ink'
-              }`}
-            />
-            {errors.title && (
-              <p className="mt-1.5 text-[12px] font-semibold text-destructive">
-                {errors.title}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-              Category
-            </span>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {ALL_CATEGORIES.map((cat) => {
-                const active = category === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => {
-                      setCategory(cat);
-                      if (errors.customCategory) {
-                        setErrors((prev) => {
-                          const copy = { ...prev };
-                          delete copy.customCategory;
-                          return copy;
-                        });
-                      }
-                    }}
-                    aria-pressed={active}
-                    className={`flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
-                      active
-                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                    }`}
-                  >
-                    <CategoryIcon
-                      category={cat}
-                      size={15}
-                      className={
-                        active ? 'text-[var(--brand)]' : 'text-muted-foreground'
-                      }
-                    />
-                    <span>{cat}</span>
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() => {
-                  shouldFocusCustomCategoryRef.current = true;
-                  setCategory('Other');
-                  if (category === 'Other') {
-                    customCategoryInputRef.current?.focus();
-                  }
-                }}
-                aria-pressed={category === 'Other'}
-                className={`col-span-3 flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
-                  category === 'Other'
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                    : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                }`}
-              >
-                <CategoryIcon
-                  category="Other"
-                  size={15}
-                  className={
-                    category === 'Other'
-                      ? 'text-[var(--brand)]'
-                      : 'text-muted-foreground'
-                  }
-                />
-                <span>Other</span>
-              </button>
-            </div>
-
-            {category === 'Other' && (
-              <div className="mt-3">
-                <label
-                  htmlFor="host-custom-category"
-                  className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-                >
-                  Custom category <span className="text-destructive">*</span>
-                </label>
-                <input
-                  ref={customCategoryInputRef}
-                  id="host-custom-category"
-                  type="text"
-                  value={customCategoryLabel}
-                  onChange={(e) => {
-                    setCustomCategoryLabel(e.target.value);
-                    if (e.target.value.trim() && errors.customCategory) {
-                      setErrors((prev) => {
-                        const copy = { ...prev };
-                        delete copy.customCategory;
-                        return copy;
-                      });
-                    }
-                  }}
-                  placeholder="Enter workshop category (e.g. Perfume Making, ปั้นเซรามิก)"
-                  aria-invalid={Boolean(errors.customCategory)}
-                  aria-describedby={
-                    errors.customCategory
-                      ? 'host-custom-category-error'
-                      : undefined
-                  }
-                  className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
-                    errors.customCategory
-                      ? 'border-destructive focus:border-destructive'
-                      : 'border-border focus:border-ink'
-                  }`}
-                />
-                {errors.customCategory && (
-                  <p
-                    id="host-custom-category-error"
-                    role="alert"
-                    className="mt-1.5 text-[12px] font-semibold text-destructive"
-                  >
-                    {errors.customCategory}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="host-studio-name"
-              className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-            >
-              Host / Studio name
-            </label>
-            <input
-              id="host-studio-name"
-              type="text"
-              value={hostName}
-              onChange={(e) => setHostName(e.target.value)}
-              placeholder="e.g. Ari Clay Studio"
-              className="mt-1.5 w-full rounded-2xl border border-border bg-white px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="host-studio-bio"
-              className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-            >
-              Host / Studio bio
-            </label>
-            <textarea
-              id="host-studio-bio"
-              rows={2}
-              value={hostBio}
-              onChange={(e) => setHostBio(e.target.value)}
-              placeholder="A quick intro about you or your studio shown on the workshop page."
-              className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="host-tagline"
-              className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-            >
-              Short tagline
-            </label>
-            <textarea
-              id="host-tagline"
-              rows={2}
-              value={tagline}
-              onChange={(e) => setTagline(e.target.value)}
-              placeholder="1–2 sentences describing the vibe and what guests will make or taste."
-              className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-            />
-          </div>
-
-          <div>
-            <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-              Skill level
-            </span>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {SKILL_LEVELS.map((opt) => {
-                const active = level === opt;
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setLevel(opt)}
-                    aria-pressed={active}
-                    className={`rounded-full border px-3.5 py-2 text-[12px] font-bold transition active:scale-95 ${
-                      active
-                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                    }`}
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+        <ListingBasicsSection
+          sectionRef={basicsRef}
+          customCategoryInputRef={customCategoryInputRef}
+          shouldFocusCustomCategoryRef={shouldFocusCustomCategoryRef}
+          form={form}
+          clearError={clearError}
+        />
 
         <div className="h-px bg-border/70" />
 
-        <section ref={locationRef} className="space-y-4">
-          <h2 className="gs-title text-[24px] text-foreground">Location</h2>
-          <LocationFields
-            neighborhood={neighborhood}
-            isOtherSelected={isOtherNeighborhood}
-            customNeighborhood={customNeighborhood}
-            meetingPoint={meetingPoint}
-            meetingNote={meetingNote}
-            neighborhoodError={errors.neighborhood}
-            meetingPointError={errors.meetingPoint}
-            onSelectPresetNeighborhood={(presetName) => {
-              setIsOtherNeighborhood(false);
-              setNeighborhood(presetName);
-              if (errors.neighborhood) {
-                setErrors((prev) => {
-                  const copy = { ...prev };
-                  delete copy.neighborhood;
-                  return copy;
-                });
-              }
-            }}
-            onSelectOtherNeighborhood={() => {
-              setIsOtherNeighborhood(true);
-              setNeighborhood(customNeighborhood);
-              if (errors.neighborhood) {
-                setErrors((prev) => {
-                  const copy = { ...prev };
-                  delete copy.neighborhood;
-                  return copy;
-                });
-              }
-            }}
-            onChangeCustomNeighborhood={(val) => {
-              setCustomNeighborhood(val);
-              setNeighborhood(val);
-              if (val.trim() && errors.neighborhood) {
-                setErrors((prev) => {
-                  const copy = { ...prev };
-                  delete copy.neighborhood;
-                  return copy;
-                });
-              }
-            }}
-            onChangeMeetingPoint={(val) => {
-              setMeetingPoint(val);
-              if (val.trim() && errors.meetingPoint) {
-                setErrors((prev) => {
-                  const copy = { ...prev };
-                  delete copy.meetingPoint;
-                  return copy;
-                });
-              }
-            }}
-            onChangeMeetingNote={setMeetingNote}
-          />
-        </section>
+        <ListingLocationSection
+          sectionRef={locationRef}
+          form={form}
+          clearError={clearError}
+        />
 
         <div className="h-px bg-border/70" />
 
-        <section ref={pricingRef} className="space-y-4">
-          <h2 className="gs-title text-[24px] text-foreground">
-            Pricing &amp; group size
-          </h2>
-
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="host-price"
-                className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-              >
-                Price per adult (THB) <span className="text-destructive">*</span>
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setPriceStr('0');
-                  setErrors((prev) => {
-                    const copy = { ...prev };
-                    delete copy.price;
-                    delete copy.promptPayQr;
-                    return copy;
-                  });
-                }}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition active:scale-95 ${
-                  isFreeListing
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
-                    : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                }`}
-              >
-                Set Free (฿0)
-              </button>
-            </div>
-            <div className="relative mt-1.5">
-              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[16px] font-extrabold text-foreground">
-                ฿
-              </span>
-              <input
-                id="host-price"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={50}
-                value={priceStr}
-                onChange={(e) => {
-                  setPriceStr(e.target.value);
-                  const raw = e.target.value.trim();
-                  const num = raw === '' ? Number.NaN : Number(raw);
-                  if (!Number.isNaN(num) && num >= 0) {
-                    setErrors((prev) => {
-                      const copy = { ...prev };
-                      delete copy.price;
-                      if (Math.round(num) === 0) {
-                        delete copy.promptPayQr;
-                      }
-                      return copy;
-                    });
-                  }
-                }}
-                placeholder="0 for free, or 850"
-                className={`w-full rounded-2xl border bg-white py-3 pl-9 pr-4 text-[16px] font-bold text-foreground focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
-                  errors.price
-                    ? 'border-destructive focus:border-destructive'
-                    : 'border-border focus:border-ink'
-                }`}
-              />
-            </div>
-
-            {isFreeListing && (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[12px] font-bold text-emerald-700">
-                <ShieldCheck size={13} />
-                <span>Free · auto-confirms without PromptPay</span>
-              </p>
-            )}
-
-            {errors.price && (
-              <p className="mt-1.5 text-[12px] font-semibold text-destructive">
-                {errors.price}
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between gap-3 rounded-3xl border border-border bg-secondary/50 px-4 py-3.5">
-            <div className="min-w-0">
-              <p className="text-[13px] font-bold text-foreground">
-                {isFreeListing
-                  ? 'Allow Youth (8–17)'
-                  : 'Allow Youth (8–17) at 50% off'}
-              </p>
-              <p className="mt-0.5 text-[12px] text-muted-foreground">
-                {youthAllowed
-                  ? isFreeListing
-                    ? 'Youth ticket: Free for ages 8–17'
-                    : isPaidListing
-                      ? `Youth ticket: ${formatPrice(youthPreviewPrice)} per guest`
-                      : 'Set an adult price to calculate youth ticket'
-                  : 'Adults only (18+)'}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={youthAllowed}
-              aria-label="Allow Youth ages 8 to 17"
-              onClick={() => setYouthAllowed((v) => !v)}
-              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-                youthAllowed ? 'bg-brand' : 'bg-border'
-              }`}
-            >
-              <span
-                className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
-                  youthAllowed ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
-            </button>
-          </div>
-
-          <div>
-            <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-              Duration
-            </span>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {DURATION_OPTIONS.map((opt) => {
-                const active = durationHours === opt.hours;
-                return (
-                  <button
-                    key={opt.hours}
-                    type="button"
-                    onClick={() => setDurationHours(opt.hours)}
-                    aria-pressed={active}
-                    className={`rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
-                      active
-                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between rounded-3xl border border-border bg-card px-4 py-3">
-            <div>
-              <p className="text-[13px] font-bold text-foreground">
-                Max group size
-              </p>
-              <p className="text-[12px] text-muted-foreground">
-                {maxBookedSeats > 0
-                  ? `Min ${maxBookedSeats} (booked seats) · up to 30`
-                  : 'Guests per session (2–30)'}
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setMaxGroupSize((n) => Math.max(minAllowedGroupSize, n - 1))
-                }
-                disabled={maxGroupSize <= minAllowedGroupSize}
-                aria-label="Decrease max group size"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-40"
-              >
-                <Minus size={15} />
-              </button>
-              <span className="min-w-[2rem] text-center text-[16px] font-extrabold text-foreground">
-                {maxGroupSize}
-              </span>
-              <button
-                type="button"
-                onClick={() => setMaxGroupSize((n) => Math.min(30, n + 1))}
-                disabled={maxGroupSize >= 30}
-                aria-label="Increase max group size"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-ink bg-ink text-ink-foreground transition hover:opacity-90 active:scale-95 disabled:opacity-40"
-              >
-                <Plus size={15} />
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-              Cancellation Policy
-            </span>
-            <div
-              className="mt-2 grid grid-cols-2 gap-2"
-              role="radiogroup"
-              aria-label="Cancellation Policy"
-            >
-              {CANCELLATION_OPTIONS.map((opt) => {
-                const active = cancellationPolicy === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setCancellationPolicy(opt.value)}
-                    className={`rounded-2xl border px-3 py-2.5 text-center text-[12px] font-bold transition active:scale-95 ${
-                      active
-                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-1.5 text-[12px] text-muted-foreground">
-              {activePolicyMeta.helper}
-            </p>
-          </div>
-        </section>
+        <ListingPricingSection
+          sectionRef={pricingRef}
+          form={form}
+          clearError={clearError}
+          maxBookedSeats={maxBookedSeats}
+        />
 
         <div className="h-px bg-border/70" />
 
-        <section ref={scheduleRef} className="space-y-3">
-          <h2 className="gs-title text-[24px] text-foreground">
-            Schedule &amp; sessions
-          </h2>
-          <SessionBuilder
-            sessionTimes={sessionTimes}
-            bookedCountsBySessionTime={bookedCountsBySessionTime}
-            onChange={(next) => {
-              setSessionTimes(next);
-              const valid = Object.values(next).some((t) => t.length > 0);
-              if (valid && errors.slots) {
-                setErrors((prev) => {
-                  const copy = { ...prev };
-                  delete copy.slots;
-                  return copy;
-                });
-              }
-            }}
-            error={errors.slots}
-          />
-        </section>
+        <ListingScheduleSection
+          sectionRef={scheduleRef}
+          form={form}
+          clearError={clearError}
+          bookedCountsBySessionTime={bookedCountsBySessionTime}
+        />
 
         <div className="h-px bg-border/70" />
 
-        <section
-          ref={promptPayRef}
-          className="space-y-3"
-          aria-label="Static PromptPay Checkout QR"
-        >
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="gs-title text-[24px] text-foreground">
-              PromptPay checkout QR
-            </h2>
-            <span
-              className={`text-[11px] font-semibold ${
-                isPaidListing ? 'text-foreground' : 'text-emerald-700'
-              }`}
-            >
-              {isPaidListing
-                ? 'Required to publish · Optional for drafts'
-                : 'Optional · Free listing'}
-            </span>
-          </div>
-
-          <PromptPayQrUploader
-            value={promptPayQr}
-            onChange={(next) => {
-              setPromptPayQr(next);
-              if (next?.qrImageUrl && errors.promptPayQr) {
-                setErrors((prev) => {
-                  const copy = { ...prev };
-                  delete copy.promptPayQr;
-                  return copy;
-                });
-              }
-            }}
-            accountNamePlaceholder={hostName.trim() || defaultStudioName}
-            idPrefix="workshop-promptpay-qr"
-            error={errors.promptPayQr}
-            hintText={
-              isFreeListing
-                ? 'Not required for free (฿0) workshops — guests confirm immediately without a PromptPay transfer.'
-                : 'Shown as a Static PromptPay QR on checkout — guests scan and transfer directly to your account.'
-            }
-          />
-        </section>
+        <ListingPromptPaySection
+          sectionRef={promptPayRef}
+          form={form}
+          clearError={clearError}
+          defaultStudioName={defaultStudioName}
+        />
 
         <div className="h-px bg-border/70" />
 
-        <section className="rounded-3xl border border-border bg-secondary/40 p-4">
-          <button
-            type="button"
-            onClick={() => setShowKnowDetails((v) => !v)}
-            aria-expanded={showKnowDetails}
-            className="flex w-full items-center justify-between text-left"
-          >
-            <div>
-              <h2 className="gs-title text-[22px] text-foreground">
-                What guests should know
-              </h2>
-              <p className="mt-0.5 text-[12px] text-muted-foreground">
-                Pre-filled with editable steps, inclusions &amp; tips
-              </p>
-            </div>
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-card text-foreground shadow-xs">
-              {showKnowDetails ? (
-                <ChevronUp size={16} />
-              ) : (
-                <ChevronDown size={16} />
-              )}
-            </span>
-          </button>
-
-          {showKnowDetails && (
-            <div className="mt-4 space-y-5 border-t border-border/70 pt-4">
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                    What will I do?
-                  </span>
-                  <button
-                    type="button"
-                    onClick={addStep}
-                    className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-bold text-foreground shadow-xs hover:bg-secondary"
-                  >
-                    <Plus size={12} />
-                    Add step
-                  </button>
-                </div>
-
-                {steps.map((step, idx) => (
-                  <div
-                    key={`step-${idx}`}
-                    className="space-y-2 rounded-2xl border border-border bg-card p-3"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand/25 text-[11px] font-extrabold text-brand-foreground">
-                        {idx + 1}
-                      </span>
-                      <input
-                        type="text"
-                        value={step.title}
-                        onChange={(e) => updateStep(idx, 'title', e.target.value)}
-                        placeholder="Step title"
-                        className="min-w-0 flex-1 rounded-xl border border-border bg-white px-2.5 py-1.5 text-[13px] font-semibold text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-                      />
-                      {steps.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeStep(idx)}
-                          aria-label={`Remove step ${idx + 1}`}
-                          className="p-1 text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
-                    <input
-                      type="text"
-                      value={step.description}
-                      onChange={(e) =>
-                        updateStep(idx, 'description', e.target.value)
-                      }
-                      placeholder="Short description of this step"
-                      className="w-full rounded-xl border border-border bg-white px-3 py-1.5 text-[12px] text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                    What&apos;s included?
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => addListItem(setIncluded)}
-                    className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-bold text-foreground shadow-xs hover:bg-secondary"
-                  >
-                    <Plus size={12} />
-                    Add item
-                  </button>
-                </div>
-                {included.map((item, idx) => (
-                  <div key={`inc-${idx}`} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={item}
-                      onChange={(e) =>
-                        updateListItem(setIncluded, idx, e.target.value)
-                      }
-                      placeholder="Included item"
-                      className="min-w-0 flex-1 rounded-2xl border border-border bg-white px-3.5 py-2 text-[13px] text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-                    />
-                    {included.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeListItem(setIncluded, idx)}
-                        aria-label={`Remove included item ${idx + 1}`}
-                        className="p-1.5 text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="host-take-home"
-                  className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-                >
-                  What will I take home?
-                </label>
-                <input
-                  id="host-take-home"
-                  type="text"
-                  value={takeHome}
-                  onChange={(e) => setTakeHome(e.target.value)}
-                  placeholder="e.g. Two handmade bowls or printed recipe cards"
-                  className="mt-1.5 w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                    Good to know
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => addListItem(setGoodToKnow)}
-                    className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-bold text-foreground shadow-xs hover:bg-secondary"
-                  >
-                    <Plus size={12} />
-                    Add tip
-                  </button>
-                </div>
-                {goodToKnow.map((item, idx) => (
-                  <div key={`gtk-${idx}`} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={item}
-                      onChange={(e) =>
-                        updateListItem(setGoodToKnow, idx, e.target.value)
-                      }
-                      placeholder="Helpful note for guests"
-                      className="min-w-0 flex-1 rounded-2xl border border-border bg-white px-3.5 py-2 text-[13px] text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-                    />
-                    {goodToKnow.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeListItem(setGoodToKnow, idx)}
-                        aria-label={`Remove note ${idx + 1}`}
-                        className="p-1.5 text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
+        <ListingGuestInfoSection form={form} />
       </div>
 
-      <footer className="shrink-0 border-t border-border bg-background/95 px-5 pb-5 pt-3 backdrop-blur-xs">
-        {!isStudioApproved && (
-          <div className="mb-2.5 flex items-start gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-snug text-amber-950">
-            <Clock size={14} className="mt-0.5 shrink-0 text-amber-700" />
-            <span>
-              {studioVerificationStatus === 'rejected'
-                ? 'Host Verification needs updates before publishing. Click SAVE to keep your draft or update your Studio in Host Onboarding.'
-                : 'Host Verification pending — click SAVE to draft now. Publishing unlocks once approved.'}
-            </span>
-          </div>
-        )}
-
-        {submitError && (
-          <div
-            role="alert"
-            className="mb-2.5 flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12px] font-semibold text-destructive"
-          >
-            <AlertCircle size={15} className="mt-0.5 shrink-0" />
-            <span>{submitError}</span>
-          </div>
-        )}
-
-        {errorCount > 0 && (
-          <p className="mb-2.5 text-center text-[12px] font-semibold text-destructive">
-            Please fix {errorCount} highlighted{' '}
-            {errorCount === 1 ? 'field' : 'fields'} above to continue.
-          </p>
-        )}
-
-        <div className="flex items-center gap-2.5">
-          {isEditMode && existingListing?.status !== 'paused' ? (
-            <>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => navigate('/host')}
-                className="gs-btn flex-[0.85] border border-border bg-background px-4 text-[13px] text-foreground hover:bg-secondary disabled:opacity-50"
-              >
-                CANCEL
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => void handleSubmit('published')}
-                className="gs-btn flex-[1.35] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:opacity-50"
-              >
-                {isSubmitting ? 'SAVING...' : 'SAVE CHANGES'}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => void handleSubmit('paused')}
-                className="gs-btn flex-[0.9] border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary disabled:opacity-50"
-              >
-                {isSubmitting ? 'SAVING...' : 'SAVE'}
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting || !isStudioApproved}
-                title={
-                  !isStudioApproved
-                    ? 'Host Verification approval is required before publishing'
-                    : undefined
-                }
-                onClick={() => void handleSubmit('published')}
-                className="gs-btn flex-[1.3] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {isSubmitting ? 'PUBLISHING...' : 'PUBLISH WORKSHOP'}
-              </button>
-            </>
-          )}
-        </div>
-      </footer>
+      <ListingFormFooter
+        isStudioApproved={isStudioApproved}
+        studioVerificationStatus={studioVerificationStatus}
+        submitError={submitError}
+        errorCount={Object.keys(errors).length}
+        isEditMode={isEditMode}
+        listingStatus={existingListing?.status}
+        isSubmitting={isSubmitting}
+        onCancel={() => navigate('/host')}
+        onSubmit={handleSubmit}
+      />
     </div>
   );
 }
