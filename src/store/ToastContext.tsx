@@ -9,7 +9,7 @@ import {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<string | null>(null);
 
-  const timer = useMemo(() => createToastTimer(setToast), []);
+  const [timer] = useState(() => createToastTimer(setToast));
   const actions = useMemo<ToastActions>(
     () => ({ showToast: timer.show, clearToast: timer.clear }),
     [timer]
