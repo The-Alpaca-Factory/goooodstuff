@@ -10,6 +10,7 @@ interface ResultsSheetProps {
   snap: SheetSnap;
   onSnapChange: (snap: SheetSnap) => void;
   selectedSlug: string | null;
+  scrollRequest: number;
   children: ReactNode;
 }
 
@@ -17,6 +18,7 @@ export function ResultsSheet({
   snap,
   onSnapChange,
   selectedSlug,
+  scrollRequest,
   children,
 }: ResultsSheetProps) {
   const [dragOffset, setDragOffset] = useState(0);
@@ -29,14 +31,14 @@ export function ResultsSheet({
     snapRef.current = snap;
   }, [snap]);
 
-  // Only a selection change scrolls; a snap change alone must not move the list (it would hide the Sort menu).
+  // Only a selection change or a pin tap scrolls; a snap change alone must not move the list (it would hide the Sort menu).
   useEffect(() => {
     if (!selectedSlug || snapRef.current === 'collapsed') return;
     const card = scrollRef.current?.querySelector<HTMLElement>(
       `[data-listing-slug="${CSS.escape(selectedSlug)}"]`
     );
     card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [selectedSlug]);
+  }, [selectedSlug, scrollRequest]);
 
   const resetDrag = () => {
     startY.current = null;

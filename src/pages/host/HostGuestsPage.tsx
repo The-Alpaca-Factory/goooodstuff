@@ -36,7 +36,8 @@ import { HostTransferSlipModal } from '../../components/host/HostTransferSlipMod
 import { useHostGuestsLiveList } from '../../components/host/useHostGuestsLiveList';
 import { useHostGuestsView } from '../../components/host/useHostGuestsView';
 import { buildGuestListCsv } from '../../utils/guestListCsv';
-import { copyTextToClipboard, downloadCsvFile } from '../../utils/guestListFileActions';
+import { copyTextToClipboard } from '../../utils/browserActions';
+import { downloadCsvFile } from '../../utils/guestListFileActions';
 import type { GuestBooking, HostStatusFilter } from '../../utils/hostGuestsBuckets';
 
 export default function HostGuestsPage() {

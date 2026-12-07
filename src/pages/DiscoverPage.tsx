@@ -86,6 +86,7 @@ export function DiscoverPage() {
   const [dateOpen, setDateOpen] = useState(false);
 
   const [snap, setSnap] = useState<SheetSnap>('collapsed');
+  const [scrollRequest, setScrollRequest] = useState(0);
 
   const [search, setSearch] = useState('');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -112,6 +113,7 @@ export function DiscoverPage() {
 
   const handlePinSelect = (slug: string) => {
     setPickedSlug(slug);
+    setScrollRequest((n) => n + 1);
     setSnap((current) => (current === 'collapsed' ? 'mid' : current));
   };
 
@@ -378,6 +380,7 @@ export function DiscoverPage() {
           snap={snap}
           onSnapChange={setSnap}
           selectedSlug={selectedSlug}
+          scrollRequest={scrollRequest}
         >
         <div className="mb-3.5 flex items-end justify-between gap-3">
           <div className="min-w-0">
