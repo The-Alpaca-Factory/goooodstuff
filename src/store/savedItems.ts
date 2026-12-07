@@ -17,6 +17,7 @@ import type {
 } from '../types';
 import { ALL_CATEGORIES } from '../data/listings';
 import { normalizePaymentMethod } from '../utils/payment';
+import { migrateLegacyActivityImageUrl } from '../utils/url';
 
 type Raw = Record<string, unknown>;
 
@@ -113,7 +114,7 @@ export function sanitizeBooking(raw: unknown): Booking | undefined {
     ticketCode: str(raw.ticketCode, id),
     activitySlug,
     activityTitle: str(raw.activityTitle),
-    activityImage: str(raw.activityImage),
+    activityImage: migrateLegacyActivityImageUrl(str(raw.activityImage)),
     category: category(raw.category),
     customCategoryLabel: optStr(raw.customCategoryLabel),
     neighborhood: str(raw.neighborhood),
@@ -157,8 +158,9 @@ function sanitizeImages(value: unknown): ListingImage[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item): ListingImage[] => {
     if (!isObject(item)) return [];
-    const url = nonEmptyStr(item.url);
-    if (!url) return [];
+    const rawUrl = nonEmptyStr(item.url);
+    if (!rawUrl) return [];
+    const url = migrateLegacyActivityImageUrl(rawUrl);
     const caption = optStr(item.caption);
     return [{ url, alt: str(item.alt), ...(caption ? { caption } : {}) }];
   });

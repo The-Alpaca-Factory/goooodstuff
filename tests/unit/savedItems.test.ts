@@ -44,6 +44,13 @@ describe('sanitizeBooking', () => {
     expect(booking?.notes).toBeUndefined();
   });
 
+  it('rewrites a saved PNG activity photo to WebP', () => {
+    const booking = sanitizeBooking(
+      makeBooking({ activityImage: '/goooodstuff/images/activities/yoga-1.png' })
+    );
+    expect(booking?.activityImage).toBe('/goooodstuff/images/activities/yoga-1.webp');
+  });
+
   it('keeps legacy payment methods for their labels', () => {
     for (const method of ['card', 'apple-pay', 'paypal'] as const) {
       expect(sanitizeBooking(makeBooking({ paymentMethod: method }))?.paymentMethod).toBe(
@@ -57,6 +64,15 @@ describe('sanitizeHostWorkshop', () => {
   it('keeps a valid workshop with no change', () => {
     const workshop = makeWorkshop();
     expect(roundTrip(sanitizeHostWorkshop(workshop))).toEqual(workshop);
+  });
+
+  it('rewrites saved PNG activity photos to WebP', () => {
+    const workshop = sanitizeHostWorkshop(
+      makeWorkshop({
+        images: [{ url: '/images/activities/wine-2.png', alt: 'Wine' }],
+      })
+    );
+    expect(workshop?.images[0].url).toBe('/images/activities/wine-2.webp');
   });
 
   it('drops a workshop without a slug, title or image', () => {
