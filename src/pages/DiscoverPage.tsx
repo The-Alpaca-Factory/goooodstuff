@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { Calendar, Menu, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ALL_CATEGORIES, formatDateShort } from '../data/listings';
 import { useAppStore } from '../store/appStore';
+import { useAuth } from '../store/auth';
+import { isUserSignedIn } from '../utils/authStatus';
 import { getPersonalizationScore } from '../utils/personalization';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { NavDrawer } from '../components/NavDrawer';
@@ -30,10 +32,18 @@ export function DiscoverPage() {
     profile,
   } = useAppStore();
 
+  const { isSupabaseConfigured, user } = useAuth();
+  const signedIn = isUserSignedIn({
+    isSupabaseConfigured,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
+
   const hasPersonalizationPrefs =
-    profile.interests.length > 0 ||
-    (profile.customCategories?.length ?? 0) > 0 ||
-    profile.savedAreas.length > 0;
+    signedIn &&
+    (profile.interests.length > 0 ||
+      (profile.customCategories?.length ?? 0) > 0 ||
+      profile.savedAreas.length > 0);
 
   const hasOtherCategoryListings = useMemo(
     () => allListings.some((listing) => listing.category === 'Other'),

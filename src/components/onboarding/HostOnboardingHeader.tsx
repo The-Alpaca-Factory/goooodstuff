@@ -1,7 +1,8 @@
 import { ArrowLeft, Store } from 'lucide-react';
 
 interface HostOnboardingHeaderProps {
-  step: 1 | 2 | 3;
+  step: number;
+  totalSteps: number;
   showSkip: boolean;
   onBack: () => void;
   onSkip: () => void;
@@ -9,11 +10,13 @@ interface HostOnboardingHeaderProps {
 
 export function HostOnboardingHeader({
   step,
+  totalSteps,
   showSkip,
   onBack,
   onSkip,
 }: HostOnboardingHeaderProps) {
-  const progressPercent = step === 1 ? 33 : step === 2 ? 66 : 100;
+  const safeTotal = Math.max(1, totalSteps);
+  const progressPercent = Math.round((step / safeTotal) * 100);
 
   return (
     <header className="shrink-0 px-5 pb-3 pt-5">
@@ -34,7 +37,9 @@ export function HostOnboardingHeader({
             className="text-success"
             aria-hidden="true"
           />
-          <span>Host · Step {step} of 3</span>
+          <span>
+            Host · Step {step} of {safeTotal}
+          </span>
         </span>
 
         {showSkip ? (
@@ -55,7 +60,7 @@ export function HostOnboardingHeader({
         aria-label="Host sign up progress"
         aria-valuenow={step}
         aria-valuemin={1}
-        aria-valuemax={3}
+        aria-valuemax={safeTotal}
         className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
       >
         <div

@@ -3,6 +3,7 @@ import type {
   UserProfile,
   Listing,
   PromptPayQrConfig,
+  StudioAddress,
   UserRole,
 } from '../types';
 import {
@@ -29,6 +30,23 @@ export function sanitizeCustomCategories(raw: unknown): string[] | undefined {
   }
   return cleaned.length > 0 ? cleaned : undefined;
 }
+function sanitizeStudioAddress(raw: unknown): StudioAddress | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const line1 = typeof obj.line1 === 'string' ? obj.line1.trim() : '';
+  const line2 = typeof obj.line2 === 'string' ? obj.line2.trim() : '';
+  const city = typeof obj.city === 'string' ? obj.city.trim() : '';
+  const postalCode =
+    typeof obj.postalCode === 'string' ? obj.postalCode.trim() : '';
+  if (!line1 && !city && !postalCode) return undefined;
+  return {
+    line1,
+    ...(line2 ? { line2 } : {}),
+    city,
+    postalCode,
+  };
+}
+
 export const STORAGE_KEY = 'goooodstuff_poc_v1';
 export interface PersistedState {
   bookings: Booking[];
@@ -75,6 +93,7 @@ export function loadInitialState(): PersistedState {
       typeof rawProfile.studioName === 'string' && rawProfile.studioName.trim()
         ? rawProfile.studioName.trim()
         : undefined;
+    const studioAddress = sanitizeStudioAddress(rawProfile.studioAddress);
     const hostBio =
       typeof rawProfile.hostBio === 'string' && rawProfile.hostBio.trim()
         ? rawProfile.hostBio.trim()
@@ -93,6 +112,7 @@ export function loadInitialState(): PersistedState {
         isAuthenticated: Boolean(rawProfile.isAuthenticated),
         ...(contact ? { contact } : { contact: undefined }),
         ...(studioName ? { studioName } : { studioName: undefined }),
+        ...(studioAddress ? { studioAddress } : {}),
         ...(hostBio ? { hostBio } : { hostBio: undefined }),
         interests: Array.isArray(rawProfile.interests)
           ? rawProfile.interests

@@ -11,6 +11,7 @@ export interface CelebrationStepProps {
   customCategories?: string[];
   savedAreas: string[];
   onPrimaryAction: () => void;
+  primaryActionLabel?: string;
   onSecondaryAction?: () => void;
   onExploreDiscover?: () => void;
 }
@@ -28,19 +29,19 @@ export function CelebrationStep({
   customCategories = [],
   savedAreas,
   onPrimaryAction,
+  primaryActionLabel,
   onSecondaryAction,
   onExploreDiscover,
 }: CelebrationStepProps) {
   const firstName = name.trim().split(/\s+/)[0] || 'Explorer';
   const isHost = role === 'host';
-  const displayStudio = studioName?.trim() || firstName;
+  const displayStudio = studioName?.trim() || `${firstName}'s Studio`;
   const cleanCustomCategories = customCategories
     .map((item) => item.trim())
     .filter(Boolean);
 
   const allPills: SummaryPill[] = isHost
     ? [
-        ...savedAreas.map((label): SummaryPill => ({ kind: 'area', label })),
         ...interests.map((label): SummaryPill => ({ kind: 'interest', label })),
         ...cleanCustomCategories.map((label): SummaryPill => ({
           kind: 'custom',
@@ -61,27 +62,26 @@ export function CelebrationStep({
   const secondaryHandler = onSecondaryAction ?? onExploreDiscover;
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto bg-[var(--brand)] px-6 pb-8 pt-8 text-[var(--brand-foreground)]">
-      <div className="mt-1 flex shrink-0 flex-col items-center">
+    <main className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto bg-[var(--brand)] px-6 pb-10 pt-11 text-[var(--brand-foreground)]">
+      <div className="flex shrink-0 flex-col items-center">
         <GooodStuffLogo color="white" size="md" showTagline />
       </div>
 
-      <div className="my-auto flex flex-col items-center py-2">
-        <CatOnHillIllustration className="h-auto w-[238px] max-w-full" />
+      <div className="my-auto flex flex-col items-center py-4">
+        <CatOnHillIllustration className="h-auto w-[210px] max-w-full" />
 
-        <h1 className="gs-title mt-2 text-center text-[38px] leading-[1.02] text-[var(--brand-foreground)]">
-          {isHost
-            ? `Ready to host, ${displayStudio}!`
-            : `You're in, ${firstName}!`}
+        <h1 className="gs-title mt-3 text-center text-[40px] leading-[1.05] text-[var(--brand-foreground)]">
+          You&apos;re in, {firstName}!
         </h1>
 
         {isHost ? (
-          <p className="mt-2.5 max-w-[310px] text-center text-[14.5px] font-bold leading-[1.45] tracking-[-0.01em] text-[var(--brand-foreground)]">
-            Create your first workshop, add your PromptPay QR, and go live on
-            Discover.
+          <p className="mt-3 max-w-[310px] text-center text-[14px] font-bold leading-[1.45] text-[var(--brand-foreground)]">
+            {displayStudio}
+            <br />
+            is up and running on Goooodstuff
           </p>
         ) : (
-          <p className="mt-2.5 text-center text-[15px] font-bold leading-[1.42] tracking-[-0.01em] text-[var(--brand-foreground)]">
+          <p className="mt-3 text-center text-[14px] font-bold leading-[1.45] text-[var(--brand-foreground)]">
             Follow your curiosity.
             <br />
             See where it takes you.
@@ -93,17 +93,17 @@ export function CelebrationStep({
             aria-label={
               isHost ? 'Your studio summary' : 'Your selected preferences'
             }
-            className="mt-4 flex max-w-[340px] flex-wrap items-center justify-center gap-1.5"
+            className="mt-3.5 flex max-w-[340px] flex-wrap items-center justify-center gap-2"
           >
             {visiblePills.map((pill) => (
               <span
                 key={`${pill.kind}-${pill.label}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)]/14 px-3 py-1 text-[12px] font-bold text-[var(--brand-foreground)] ring-1 ring-[var(--ink)]/10"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)]/12 px-3 py-1 text-[11px] font-semibold text-success-foreground"
               >
                 {pill.kind === 'interest' ? (
                   <CategoryIcon
                     category={pill.label}
-                    size={12}
+                    size={11}
                     strokeWidth={2.3}
                   />
                 ) : pill.kind === 'custom' ? (
@@ -116,7 +116,7 @@ export function CelebrationStep({
             ))}
 
             {remainingCount > 0 && (
-              <span className="inline-flex items-center rounded-full bg-[var(--ink)]/20 px-2.5 py-1 text-[12px] font-bold text-[var(--brand-foreground)]">
+              <span className="inline-flex items-center rounded-full bg-[var(--ink)]/16 px-2.5 py-1 text-[11px] font-semibold text-success-foreground">
                 +{remainingCount} more
               </span>
             )}
@@ -128,17 +128,20 @@ export function CelebrationStep({
         <button
           type="button"
           onClick={onPrimaryAction}
-          className="gs-btn w-full bg-[var(--ink)] text-[var(--ink-foreground)] shadow-lg hover:opacity-95"
+          className="gs-btn w-full bg-[var(--ink)] text-[var(--ink-foreground)] shadow-[0_7px_14px_rgba(16,20,22,0.18)] hover:opacity-95"
         >
-          <span>{isHost ? 'Create First Workshop' : 'Start Exploring'}</span>
-          <ArrowRight size={17} strokeWidth={2.4} aria-hidden="true" />
+          <span>
+            {primaryActionLabel ??
+              (isHost ? 'CREATE MY WORKSHOP' : 'START EXPLORING')}
+          </span>
+          <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
 
         {isHost && secondaryHandler && (
           <button
             type="button"
             onClick={secondaryHandler}
-            className="py-1 text-[13.5px] font-bold text-[var(--brand-foreground)] underline decoration-[var(--brand-foreground)]/60 decoration-2 underline-offset-4 transition hover:opacity-80"
+            className="cursor-pointer py-1 text-[13.5px] font-bold text-[var(--brand-foreground)] underline decoration-[var(--brand-foreground)]/60 decoration-2 underline-offset-4 transition hover:opacity-80"
           >
             Go to Host Studio
           </button>

@@ -20,6 +20,7 @@ import { DateGuestsSection } from '../components/booking/DateGuestsSection';
 import { SessionTimePicker } from '../components/booking/SessionTimePicker';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
+import { buildLoginRedirectUrl, requiresUserSignIn } from '../utils/authStatus';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import {
   isSessionOpen,
@@ -32,7 +33,7 @@ export default function BookingDatePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
-  const { getListing, listingsLoading } = useAppStore();
+  const { getListing, listingsLoading, profile } = useAppStore();
   const { isSupabaseConfigured, authLoading, user } = useAuth();
 
   const storeListing = getListing(slug);
@@ -200,9 +201,14 @@ export default function BookingDatePage() {
   }
 
   const sessionStartTimes = listing.slots[selectedDate] ?? [];
-  const requiresSignIn = isSupabaseConfigured && !authLoading && !user;
+  const requiresSignIn = requiresUserSignIn({
+    isSupabaseConfigured,
+    authLoading,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
   const currentUrl = `${location.pathname}${location.search}`;
-  const loginRedirectUrl = `/login?redirect=${encodeURIComponent(currentUrl)}`;
+  const loginRedirectUrl = buildLoginRedirectUrl(currentUrl);
 
   const handleSelectDate = (isoDate: string) => {
     setSelectedDate(isoDate);
@@ -236,12 +242,6 @@ export default function BookingDatePage() {
     hasBookableSelection && people >= 1 && people <= maxSelectableSeats;
 
   const handleContinue = () => {
-    if (requiresSignIn) {
-      navigate(loginRedirectUrl, { state: { from: currentUrl } });
-      return;
-    }
-    if (!canContinue) return;
-
     const preservedYouth = Math.min(
       initialYouth,
       initialAdults > 0 ? Math.max(0, people - 1) : people,
@@ -256,6 +256,16 @@ export default function BookingDatePage() {
     if (selectedSession) {
       qs.set('sessionId', selectedSession.id);
     }
+
+    if (requiresSignIn) {
+      const targetBookUrl = `/listings/${listing.slug}/book?${qs.toString()}`;
+      navigate(buildLoginRedirectUrl(targetBookUrl), {
+        state: { from: targetBookUrl },
+      });
+      return;
+    }
+    if (!canContinue) return;
+
     navigate(`/listings/${listing.slug}/review?${qs.toString()}`, {
       state: createListingNavState(origin),
     });

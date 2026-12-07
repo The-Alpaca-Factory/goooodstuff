@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import { ALL_CATEGORIES } from '../../data/listings';
+import { parseCustomCategories } from '../../utils/personalization';
 import { CategoryIcon } from '../CategoryIcon';
 import type { ListingCategory } from '../../types';
 
@@ -11,16 +12,16 @@ export interface HostCategoriesStepProps {
   onToggleCategory: (category: ListingCategory) => void;
   onToggleOther: () => void;
   onChangeCustomCategoryText: (value: string) => void;
-  onFinish: () => void;
+  onContinue: () => void;
 }
 
 const HOST_CATEGORY_DESCRIPTIONS: Record<ListingCategory, string> = {
-  Craft: 'Pottery, tufting & making',
-  Food: 'Cooking classes & tastings',
-  Culture: 'Guided walks & heritage',
-  Wellness: 'Yoga, breathwork & sound',
-  Outdoor: 'Kayaking & nature outings',
-  Social: 'Supper clubs & wine socials',
+  Craft: 'Pottery & making',
+  Food: 'Cooking & tastings',
+  Culture: 'Heritage & walks',
+  Wellness: 'Yoga & movement',
+  Outdoor: 'Kayaks & nature',
+  Social: 'Wine & meetups',
   Other: 'Custom workshop category',
 };
 
@@ -31,7 +32,7 @@ export function HostCategoriesStep({
   onToggleCategory,
   onToggleOther,
   onChangeCustomCategoryText,
-  onFinish,
+  onContinue,
 }: HostCategoriesStepProps) {
   const [customError, setCustomError] = useState<string | null>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
@@ -44,6 +45,14 @@ export function HostCategoriesStep({
     }
   }, [otherSelected]);
 
+  const customCount = otherSelected
+    ? parseCustomCategories(customCategoryText).length
+    : 0;
+  const hasSelection =
+    selectedCategories.length > 0 || (otherSelected && customCount > 0);
+  const canContinue =
+    hasSelection && (!otherSelected || customCategoryText.trim().length > 0);
+
   const handleToggleOther = () => {
     if (!otherSelected) {
       shouldFocusRef.current = true;
@@ -53,7 +62,7 @@ export function HostCategoriesStep({
     onToggleOther();
   };
 
-  const handleFinishClick = () => {
+  const handleContinueClick = () => {
     if (otherSelected && !customCategoryText.trim()) {
       setCustomError(
         'Please describe your workshop type, or tap Other again to deselect.',
@@ -61,21 +70,22 @@ export function HostCategoriesStep({
       customInputRef.current?.focus();
       return;
     }
+    if (!hasSelection) return;
     setCustomError(null);
-    onFinish();
+    onContinue();
   };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 overflow-y-auto px-6 pb-6 pt-3">
-        <h1 className="gs-title text-[36px] leading-[1.03] text-foreground">
-          What kind of workshops will you host?
+      <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
+        <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
+          What type of workshop do you offer?
         </h1>
-        <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">
-          Pick one or more categories — you can always add others later.
+        <p className="mt-2 text-[14px] leading-[1.4] text-muted-foreground">
+          You can edit this later in your studio settings.
         </p>
 
-        <div className="mt-5 grid grid-cols-2 gap-2.5">
+        <div className="mt-6 grid grid-cols-2 gap-2.5">
           {ALL_CATEGORIES.map((category) => {
             const selected = selectedCategories.includes(category);
             return (
@@ -84,10 +94,10 @@ export function HostCategoriesStep({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onToggleCategory(category)}
-                className={`group flex cursor-pointer flex-col justify-between rounded-2xl border p-3.5 text-left transition-all duration-150 active:scale-[0.97] ${
+                className={`group flex min-h-[112px] cursor-pointer flex-col justify-between rounded-2xl border p-3.5 text-left transition-all duration-150 active:scale-[0.97] ${
                   selected
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-[0_12px_24px_-14px_rgba(18,19,24,0.45)]'
-                    : 'border-border bg-white text-foreground shadow-2xs hover:border-[var(--ink)]/40'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
+                    : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -95,13 +105,13 @@ export function HostCategoriesStep({
                     className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
                       selected
                         ? 'bg-white/12 text-[var(--brand)]'
-                        : 'border border-border bg-white text-foreground shadow-2xs'
+                        : 'border border-border bg-card text-foreground'
                     }`}
                   >
                     <CategoryIcon
                       category={category}
-                      size={17}
-                      strokeWidth={2.1}
+                      size={18}
+                      strokeWidth={2}
                     />
                   </div>
 
@@ -110,19 +120,19 @@ export function HostCategoriesStep({
                     className={`flex h-5 w-5 items-center justify-center rounded-full transition-all ${
                       selected
                         ? 'bg-[var(--brand)] text-[var(--brand-foreground)]'
-                        : 'border border-border bg-white'
+                        : 'border border-border bg-card'
                     }`}
                   >
                     {selected && <Check size={12} strokeWidth={3} />}
                   </span>
                 </div>
 
-                <div className="mt-2.5">
-                  <p className="text-[14.5px] font-bold leading-tight">
+                <div className="mt-1.5">
+                  <p className="text-[13px] font-bold leading-[1.4]">
                     {category}
                   </p>
                   <p
-                    className={`mt-0.5 text-[11.5px] leading-snug ${
+                    className={`text-[11px] leading-[1.4] ${
                       selected ? 'text-white/70' : 'text-muted-foreground'
                     }`}
                   >
@@ -137,10 +147,10 @@ export function HostCategoriesStep({
             type="button"
             aria-pressed={otherSelected}
             onClick={handleToggleOther}
-            className={`group col-span-2 flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all duration-150 active:scale-[0.985] ${
+            className={`group col-span-2 flex min-h-[66px] cursor-pointer items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all duration-150 active:scale-[0.985] ${
               otherSelected
-                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-[0_12px_24px_-14px_rgba(18,19,24,0.45)]'
-                : 'border-border bg-white text-foreground shadow-2xs hover:border-[var(--ink)]/40'
+                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
+                : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
             }`}
           >
             <div className="flex items-center gap-3">
@@ -148,20 +158,20 @@ export function HostCategoriesStep({
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
                   otherSelected
                     ? 'bg-white/12 text-[var(--brand)]'
-                    : 'border border-border bg-white text-foreground shadow-2xs'
+                    : 'border border-border bg-card text-foreground'
                 }`}
               >
-                <Sparkles size={17} strokeWidth={2.1} aria-hidden="true" />
+                <Sparkles size={18} strokeWidth={2} aria-hidden="true" />
               </div>
 
               <div>
-                <p className="text-[14.5px] font-bold leading-tight">Other</p>
+                <p className="text-[13px] font-bold leading-[1.4]">Other</p>
                 <p
-                  className={`mt-0.5 text-[11.5px] leading-snug ${
+                  className={`text-[11px] leading-[1.4] ${
                     otherSelected ? 'text-white/70' : 'text-muted-foreground'
                   }`}
                 >
-                  Something else — tell us what you host
+                  Something else you&apos;d love to try
                 </p>
               </div>
             </div>
@@ -171,7 +181,7 @@ export function HostCategoriesStep({
               className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-all ${
                 otherSelected
                   ? 'bg-[var(--brand)] text-[var(--brand-foreground)]'
-                  : 'border border-border bg-white'
+                  : 'border border-border bg-card'
               }`}
             >
               {otherSelected && <Check size={12} strokeWidth={3} />}
@@ -183,7 +193,7 @@ export function HostCategoriesStep({
           <div className="mt-3">
             <label
               htmlFor="host-onboarding-custom-category"
-              className="mb-1.5 block text-[12.5px] font-bold tracking-tight text-foreground"
+              className="mb-1.5 block text-[13px] font-bold text-foreground"
             >
               Your workshop type <span className="text-destructive">*</span>
             </label>
@@ -204,10 +214,10 @@ export function HostCategoriesStep({
                   ? 'host-onboarding-custom-category-error'
                   : undefined
               }
-              className={`h-13 w-full rounded-2xl border bg-white px-4 text-[14.5px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
+              className={`h-14 w-full rounded-2xl border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
                 customError
-                  ? 'border-destructive focus:border-destructive focus:ring-destructive/15'
-                  : 'border-border focus:border-[var(--ink)] focus:ring-[var(--ink)]/10'
+                  ? 'border-destructive focus:border-destructive'
+                  : 'border-border focus:border-2 focus:border-[var(--ink)]/60'
               }`}
             />
             {customError && (
@@ -223,14 +233,19 @@ export function HostCategoriesStep({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border/60 bg-background/95 px-6 pb-7 pt-4 backdrop-blur-sm">
+      <div className="shrink-0 border-t border-border/70 bg-background px-6 pb-10 pt-4">
         <button
           type="button"
-          onClick={handleFinishClick}
-          className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_6px_20px_-6px_rgba(62,240,72,0.55)] hover:opacity-95"
+          disabled={!canContinue}
+          onClick={handleContinueClick}
+          className={`gs-btn w-full ${
+            canContinue
+              ? 'bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_7px_14px_rgba(0,220,60,0.18)] hover:opacity-95'
+              : 'bg-border text-muted-foreground opacity-100!'
+          }`}
         >
-          <span>Finish Host Setup</span>
-          <ArrowRight size={17} strokeWidth={2.4} aria-hidden="true" />
+          <span>CONTINUE</span>
+          <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
       </div>
     </div>
