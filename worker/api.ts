@@ -1,17 +1,22 @@
 import { createClient } from '@supabase/supabase-js';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { readBearerToken, verifyAccessToken } from './auth';
 import { jsonResponse, MAX_BODY_BYTES } from './http';
-import { log } from './log';
+import { errorFields, log } from './log';
 import { handleBookingLifecycle } from './routes/bookingLifecycle';
 import { handleHostVerification } from './routes/hostVerification';
 import type { Env, RouteContext } from './types';
 
-const ROUTES: Record<
-  string,
-  (req: Request, ctx: RouteContext) => Promise<Response>
-> = {
+type RouteHandler = (req: Request, ctx: RouteContext) => Promise<Response>;
+
+const ROUTES: Record<string, RouteHandler> = {
   '/api/notify/host-verification': handleHostVerification,
   '/api/notify/booking-lifecycle': handleBookingLifecycle,
+};
+
+type ApiEnv = {
+  Bindings: Env;
+  Variables: { body: string; token: string; userId: string };
 };
 
 // Reads at most `limit` bytes, so a large body never sits in memory; null means it was too large
@@ -44,71 +49,115 @@ async function readBodyWithLimit(
   return new TextDecoder().decode(bytes);
 }
 
-export async function handleApiRequest(
-  req: Request,
-  env: Env,
-): Promise<Response> {
-  const path = new URL(req.url).pathname;
-  const handler = ROUTES[path];
-  if (!handler) {
-    return jsonResponse({ error: 'Not found' }, 404);
-  }
-  if (req.method !== 'POST') {
+const postJsonOnly: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  if (c.req.method !== 'POST') {
     return jsonResponse({ error: 'Method not allowed' }, 405, {
       Allow: 'POST',
     });
   }
-  const contentType = req.headers.get('Content-Type') ?? '';
-  if (!/^application\/json\b/i.test(contentType)) {
+  if (!/^application\/json\b/i.test(c.req.header('Content-Type') ?? '')) {
     return jsonResponse(
       { error: 'Content-Type must be application/json' },
       415,
     );
   }
-  const body = await readBodyWithLimit(req, MAX_BODY_BYTES);
+  const body = await readBodyWithLimit(c.req.raw, MAX_BODY_BYTES);
   if (body === null) {
     return jsonResponse({ error: 'Request body is too large' }, 413);
   }
-  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-    log('error', 'api not configured', { path });
+  c.set('body', body);
+  await next();
+};
+
+const requireConfig: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  if (!c.env.SUPABASE_URL || !c.env.SUPABASE_ANON_KEY) {
+    log('error', 'api not configured', { path: c.req.path });
     return jsonResponse({ error: 'Function is not configured' }, 500);
   }
+  await next();
+};
 
-  const token = readBearerToken(req);
+const requireUser: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  const token = readBearerToken(c.req.raw);
   const userId = token
-    ? await verifyAccessToken(token, env.SUPABASE_URL)
+    ? await verifyAccessToken(token, c.env.SUPABASE_URL)
     : null;
   if (!token || !userId) {
     return jsonResponse({ error: 'Authentication required' }, 401);
   }
+  c.set('token', token);
+  c.set('userId', userId);
+  await next();
+};
 
-  if (env.NOTIFY_RATE_LIMITER) {
-    const { success } = await env.NOTIFY_RATE_LIMITER.limit({ key: userId });
+const rateLimitPerUser: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  const limiter = c.env.NOTIFY_RATE_LIMITER;
+  if (limiter) {
+    const userId = c.get('userId');
+    const { success } = await limiter.limit({ key: userId });
     if (!success) {
-      log('warn', 'rate limited', { path, userId });
+      log('warn', 'rate limited', { path: c.req.path, userId });
       return jsonResponse({ error: 'Too many requests' }, 429, {
         'Retry-After': '60',
       });
     }
   }
+  await next();
+};
 
-  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
-  const clientOptions = {
-    auth: { persistSession: false, autoRefreshToken: false },
-  };
-  return handler(
-    new Request(req.url, { method: 'POST', headers: req.headers, body }),
-    {
-      env,
-      userId,
-      userClient: createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
-        ...clientOptions,
-        global: { headers: { Authorization: `Bearer ${token}` } },
+function runRoute(handler: RouteHandler): MiddlewareHandler<ApiEnv> {
+  return (c) => {
+    const { env } = c;
+    const token = c.get('token');
+    const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+    const clientOptions = {
+      auth: { persistSession: false, autoRefreshToken: false },
+    };
+    return handler(
+      new Request(c.req.url, {
+        method: 'POST',
+        headers: c.req.raw.headers,
+        body: c.get('body'),
       }),
-      createServiceClient: serviceKey
-        ? () => createClient(env.SUPABASE_URL, serviceKey, clientOptions)
-        : null,
-      fetch: (input, init) => fetch(input, init),
-    },
+      {
+        env,
+        userId: c.get('userId'),
+        userClient: createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+          ...clientOptions,
+          global: { headers: { Authorization: `Bearer ${token}` } },
+        }),
+        createServiceClient: serviceKey
+          ? () => createClient(env.SUPABASE_URL, serviceKey, clientOptions)
+          : null,
+        fetch: (input, init) => fetch(input, init),
+      },
+    );
+  };
+}
+
+export const app = new Hono<ApiEnv>();
+
+for (const [path, handler] of Object.entries(ROUTES)) {
+  app.all(
+    path,
+    postJsonOnly,
+    requireConfig,
+    requireUser,
+    rateLimitPerUser,
+    runRoute(handler),
   );
+}
+
+app.notFound(() => jsonResponse({ error: 'Not found' }, 404));
+
+app.onError((err, c) => {
+  log('error', 'unhandled api error', {
+    path: c.req.path,
+    ...errorFields(err),
+  });
+  return jsonResponse({ error: 'Internal error' }, 500);
+});
+
+export function handleApiRequest(req: Request, env: Env): Promise<Response> {
+  return Promise.resolve(app.fetch(req, env));
 }
