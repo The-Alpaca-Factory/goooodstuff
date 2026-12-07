@@ -10,6 +10,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "preview": "vite preview",
+    "cf-typegen": "wrangler types",
     "seed:dev": "node scripts/seed-dev.ts",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",

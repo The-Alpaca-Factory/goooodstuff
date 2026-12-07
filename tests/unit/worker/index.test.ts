@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { handleApiRequest } from '../../../worker/index';
+import { handleApiRequest } from '../../../worker/api';
 
 const env = {
   SUPABASE_URL: 'https://proj.supabase.co',
   SUPABASE_ANON_KEY: 'anon',
 };
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 function request(path: string, init?: RequestInit) {
   return new Request(`https://example.test${path}`, init);
@@ -13,7 +15,11 @@ function request(path: string, init?: RequestInit) {
 describe('handleApiRequest', () => {
   it('returns 401 when there is no token', async () => {
     const res = await handleApiRequest(
-      request('/api/notify/booking-lifecycle', { method: 'POST', body: '{}' }),
+      request('/api/notify/booking-lifecycle', {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: '{}',
+      }),
       env,
     );
     expect(res.status).toBe(401);
@@ -23,7 +29,7 @@ describe('handleApiRequest', () => {
     const res = await handleApiRequest(
       request('/api/notify/host-verification', {
         method: 'POST',
-        headers: { Authorization: 'Bearer nope' },
+        headers: { ...JSON_HEADERS, Authorization: 'Bearer nope' },
         body: '{}',
       }),
       env,
@@ -49,7 +55,11 @@ describe('handleApiRequest', () => {
 
   it('returns 500 when the Supabase settings are missing', async () => {
     const res = await handleApiRequest(
-      request('/api/notify/host-verification', { method: 'POST', body: '{}' }),
+      request('/api/notify/host-verification', {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: '{}',
+      }),
       { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' },
     );
     expect(res.status).toBe(500);

@@ -25,6 +25,8 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - name: Worker types match wrangler.jsonc
+        run: bunx wrangler types --check
       - name: Lint
         run: bun run lint
       - name: Format check

@@ -1,5 +1,6 @@
 import type { Env, RouteContext } from '../types';
 import { escapeHtml, jsonResponse } from '../http';
+import { log, resendErrorName } from '../log';
 
 export type HostVerificationEvent =
   | 'host_applied'
@@ -257,10 +258,9 @@ export async function handleHostVerification(
     ctx.env.RESEND_FROM_EMAIL?.trim() || 'Goooodstuff <hello@goooodstuff.th>';
 
   if (!resendApiKey) {
-    console.info('[notify-host-verification][dry-run]', {
+    log('info', 'notification dry run', {
+      route: 'host-verification',
       event: payload.event,
-      to: email.to,
-      subject: email.subject,
     });
     return jsonResponse({
       sent: false,
@@ -289,10 +289,11 @@ export async function handleHostVerification(
   });
 
   if (!resendResponse.ok) {
-    const errorBody = await resendResponse.text().catch(() => '');
-    console.error('[notify-host-verification][resend-error]', {
+    log('error', 'resend error', {
+      route: 'host-verification',
+      event: payload.event,
       status: resendResponse.status,
-      body: errorBody,
+      resendError: await resendErrorName(resendResponse),
     });
     return jsonResponse(
       {

@@ -1,9 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export interface Env {
-  SUPABASE_URL: string;
-  SUPABASE_ANON_KEY: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
+// Bindings and required secrets come from `wrangler types`; the Resend values are optional, so they are not in secrets.required
+export interface Env extends Cloudflare.Env {
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
   EMAIL_FROM?: string;
