@@ -420,6 +420,11 @@ client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 skip_nonce_check = false
 
+# Unconfirmed sign-ups would let anyone pre-register a victim's email before their Google sign-in links to it.
+[remotes.goooodstuff-dev.auth.email]
+enable_confirmations = true
+secure_password_change = true
+
 [remotes.goooodstuff-dev.auth.sms]
 enable_confirmations = true
 
