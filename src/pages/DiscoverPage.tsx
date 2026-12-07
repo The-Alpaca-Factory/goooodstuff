@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   Calendar,
   Menu,
-  RefreshCw,
   Search,
   SlidersHorizontal,
   X,
@@ -13,137 +12,22 @@ import { getPersonalizationScore } from '../utils/personalization';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { NavDrawer } from '../components/NavDrawer';
 import { ListingCardGrid } from '../components/discover/ListingCardGrid';
+import { ListingGridSkeleton } from '../components/discover/ListingGridSkeleton';
+import { ListingsLoadError } from '../components/discover/ListingsLoadError';
 import { DateStrip } from '../components/discover/DateStrip';
 import {
   FiltersSheet,
 } from '../components/discover/FiltersSheet';
 import { EMPTY_SHEET_FILTERS } from '../utils/discoverFilters';
 import { type SheetFilters } from '../utils/discoverFilters';
+import {
+  countActiveFilters,
+  filterDiscoverListings,
+  sortDiscoverListings,
+  summarizeCategories,
+} from '../utils/discoverListingQuery';
 import { SortDropdown } from '../components/discover/SortDropdown';
-import type {
-  Listing,
-  ListingCategory,
-  SortOption,
-  UserProfile,
-} from '../types';
-
-const NEAR_ME_MAX_KM = 3.0;
-
-function getSoonestKey(listing: Listing, selectedDate: string | null): string {
-  if (selectedDate && listing.slots[selectedDate]?.length) {
-    return `${selectedDate} ${listing.slots[selectedDate][0]}`;
-  }
-  if (listing.nextSession) {
-    return `${listing.nextSession.dateIso} ${listing.nextSession.startTime}`;
-  }
-  const dates = Object.keys(listing.slots).sort();
-  if (dates.length > 0) {
-    const firstDate = dates[0];
-    const firstTime = listing.slots[firstDate]?.[0] ?? listing.defaultTime;
-    return `${firstDate} ${firstTime}`;
-  }
-  return `9999-12-31 ${listing.defaultTime}`;
-}
-
-function filterListingsList(
-  all: Listing[],
-  search: string,
-  selectedDate: string | null,
-  sheetFilters: SheetFilters
-): Listing[] {
-  const query = search.trim().toLowerCase();
-
-  return all.filter((listing) => {
-    if (query) {
-      const haystack = [
-        listing.title,
-        listing.neighborhood,
-        listing.category,
-        listing.customCategoryLabel ?? '',
-        listing.meetingPoint,
-        listing.hostName,
-        listing.tagline,
-      ]
-        .join(' ')
-        .toLowerCase();
-      if (!haystack.includes(query)) return false;
-    }
-
-    if (selectedDate) {
-      const daySessionTimes = listing.slots[selectedDate];
-      if (!daySessionTimes || daySessionTimes.length === 0) return false;
-    }
-
-    if (
-      sheetFilters.categories.length > 0 &&
-      !sheetFilters.categories.includes(listing.category)
-    ) {
-      return false;
-    }
-
-    if (sheetFilters.where === 'near-me' && listing.distanceKm > NEAR_ME_MAX_KM) {
-      return false;
-    }
-
-    if (
-      sheetFilters.timeOfDay.length > 0 &&
-      !sheetFilters.timeOfDay.includes(listing.timeOfDay)
-    ) {
-      return false;
-    }
-
-    if (
-      sheetFilters.budgetTiers.length > 0 &&
-      !sheetFilters.budgetTiers.includes(listing.budgetTier)
-    ) {
-      return false;
-    }
-
-    if (
-      sheetFilters.durationBuckets.length > 0 &&
-      !sheetFilters.durationBuckets.includes(listing.durationBucket)
-    ) {
-      return false;
-    }
-
-    return true;
-  });
-}
-
-function sortListingsList(
-  list: Listing[],
-  sortBy: SortOption,
-  selectedDate: string | null,
-  profile: UserProfile
-): Listing[] {
-  const copy = [...list];
-  switch (sortBy) {
-    case 'for-you':
-      return copy.sort((a, b) => {
-        const scoreDiff =
-          getPersonalizationScore(b, profile).score -
-          getPersonalizationScore(a, profile).score;
-        if (scoreDiff !== 0) return scoreDiff;
-        const ratingDiff = b.rating - a.rating;
-        if (ratingDiff !== 0) return ratingDiff;
-        const hostDiff = (b.isHostCreated ? 1 : 0) - (a.isHostCreated ? 1 : 0);
-        if (hostDiff !== 0) return hostDiff;
-        return b.reviewCount - a.reviewCount;
-      });
-    case 'top-rated':
-      return copy.sort(
-        (a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount
-      );
-    case 'price-low':
-      return copy.sort((a, b) => a.price - b.price);
-    case 'soonest':
-      return copy.sort((a, b) =>
-        getSoonestKey(a, selectedDate).localeCompare(
-          getSoonestKey(b, selectedDate)
-        )
-      );
-  }
-}
+import type { ListingCategory, SortOption } from '../types';
 
 export function DiscoverPage() {
   const {
@@ -183,13 +67,13 @@ export function DiscoverPage() {
   );
 
   const filteredListings = useMemo(() => {
-    const matching = filterListingsList(
+    const matching = filterDiscoverListings(
       allListings,
       search,
       selectedDate,
       sheetFilters
     );
-    return sortListingsList(matching, sortBy, selectedDate, profile);
+    return sortDiscoverListings(matching, sortBy, selectedDate, profile);
   }, [allListings, search, selectedDate, sheetFilters, sortBy, profile]);
 
   const matchedSlugs = useMemo(() => {
@@ -210,19 +94,14 @@ export function DiscoverPage() {
 
   const getMatchCountForDraft = useCallback(
     (draft: SheetFilters) =>
-      filterListingsList(allListings, search, selectedDate, draft).length,
+      filterDiscoverListings(allListings, search, selectedDate, draft).length,
     [allListings, search, selectedDate]
   );
 
-  const activeFilterCount = useMemo(() => {
-    return (
-      sheetFilters.categories.length +
-      (sheetFilters.where === 'near-me' ? 1 : 0) +
-      sheetFilters.timeOfDay.length +
-      sheetFilters.budgetTiers.length +
-      sheetFilters.durationBuckets.length
-    );
-  }, [sheetFilters]);
+  const activeFilterCount = useMemo(
+    () => countActiveFilters(sheetFilters),
+    [sheetFilters]
+  );
 
   const hasActiveFilters = Boolean(
     search.trim() || selectedDate || activeFilterCount > 0
@@ -253,12 +132,7 @@ export function DiscoverPage() {
   };
 
   const dateHeading = selectedDate ? formatDateShort(selectedDate) : 'Any date';
-  const categorySummary =
-    sheetFilters.categories.length === 0
-      ? 'All listings'
-      : sheetFilters.categories.length === 1
-        ? sheetFilters.categories[0]
-        : sheetFilters.categories.join(', ');
+  const categorySummary = summarizeCategories(sheetFilters.categories);
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden bg-background">
@@ -434,45 +308,12 @@ export function DiscoverPage() {
         </div>
 
         {listingsLoading ? (
-          <div
-            className="grid grid-cols-2 gap-3.5"
-            aria-label="Loading listings"
-            aria-busy="true"
-          >
-            {Array.from({ length: 4 }).map((_, idx) => (
-              <div
-                key={`skeleton-${idx}`}
-                className="flex flex-col overflow-hidden rounded-[24px] bg-secondary/75"
-              >
-                <div className="aspect-[4/3] w-full animate-pulse rounded-[22px] bg-border/60" />
-                <div className="space-y-2 px-3 pb-3 pt-2.5">
-                  <div className="h-4 w-4/5 animate-pulse rounded bg-border/70" />
-                  <div className="h-3 w-3/5 animate-pulse rounded bg-border/50" />
-                  <div className="mt-2 flex items-center justify-between">
-                    <div className="h-3.5 w-12 animate-pulse rounded bg-border/60" />
-                    <div className="h-3 w-10 animate-pulse rounded bg-border/50" />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <ListingGridSkeleton />
         ) : listingsError ? (
-          <div className="flex flex-col items-center justify-center rounded-3xl border border-border bg-secondary/50 px-6 py-12 text-center">
-            <h3 className="gs-title text-2xl text-foreground">
-              Couldn&apos;t load listings
-            </h3>
-            <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
-              {listingsError}
-            </p>
-            <button
-              type="button"
-              onClick={() => void refreshPublicListings()}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-[var(--ink-foreground)] transition hover:opacity-90 active:scale-95"
-            >
-              <RefreshCw size={13} />
-              <span>Retry</span>
-            </button>
-          </div>
+          <ListingsLoadError
+            message={listingsError}
+            onRetry={() => void refreshPublicListings()}
+          />
         ) : (
           <ListingCardGrid
             listings={filteredListings}

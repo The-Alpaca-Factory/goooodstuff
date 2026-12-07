@@ -1,0 +1,97 @@
+import { CalendarDays, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { formatDateShort } from '../../data/listings';
+import {
+  createListingNavState,
+  type ListingOrigin,
+} from '../../utils/navigation';
+import type { Listing } from '../../types';
+
+interface UpcomingSessionsProps {
+  sessions: NonNullable<Listing['sessions']>;
+  bookPath: string;
+  origin: ListingOrigin;
+}
+
+export function UpcomingSessions({
+  sessions,
+  bookPath,
+  origin,
+}: UpcomingSessionsProps) {
+  return (
+    <section
+      aria-label="Upcoming sessions"
+      className="rounded-2xl border border-border bg-card p-4"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <CalendarDays
+            size={15}
+            className="text-foreground"
+            aria-hidden="true"
+          />
+          <h2 className="text-[14px] font-bold text-foreground">
+            Upcoming sessions
+          </h2>
+        </div>
+        <span className="text-[11px] font-semibold text-muted-foreground">
+          Bangkok time (ICT)
+        </span>
+      </div>
+
+      <div className="mt-3 space-y-2">
+        {sessions.slice(0, 4).map((session) => {
+          const isFull =
+            session.status === 'full' ||
+            session.remainingSeats <= 0;
+          const sessionBookUrl = `${bookPath}?date=${encodeURIComponent(
+            session.dateIso
+          )}&time=${encodeURIComponent(session.startTime)}`;
+
+          return isFull ? (
+            <div
+              key={session.id}
+              className="flex items-center justify-between gap-3 rounded-xl bg-secondary/70 px-3.5 py-2.5 opacity-70"
+            >
+              <div>
+                <p className="text-[13px] font-bold text-foreground">
+                  {formatDateShort(session.dateIso)}
+                </p>
+                <p className="text-[12px] text-muted-foreground">
+                  {session.startTime} – {session.endTime}
+                </p>
+              </div>
+              <span className="rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
+                Sold out
+              </span>
+            </div>
+          ) : (
+            <Link
+              key={session.id}
+              to={sessionBookUrl}
+              state={createListingNavState(origin)}
+              className="flex items-center justify-between gap-3 rounded-xl border border-border bg-white px-3.5 py-2.5 transition hover:border-[var(--ink)]/40 active:scale-[0.99]"
+            >
+              <div>
+                <p className="text-[13px] font-bold text-foreground">
+                  {formatDateShort(session.dateIso)}
+                </p>
+                <p className="text-[12px] text-muted-foreground">
+                  {session.startTime} – {session.endTime}
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/20 px-2.5 py-1 text-[11px] font-bold text-foreground">
+                <span>
+                  {session.remainingSeats} of {session.capacity}{' '}
+                  {session.remainingSeats === 1 ? 'seat' : 'seats'}{' '}
+                  left
+                </span>
+                <ChevronRight size={13} />
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
