@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // A deploy without --env lands on dev, never on production.
+  "name": "goooodstuff-dev",
+  "compatibility_date": "2026-12-07",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": true,
+  "preview_urls": true,
+  "env": {
+    "dev": {
+      "name": "goooodstuff-dev"
+    },
+    "production": {
+      "name": "goooodstuff",
+      "preview_urls": false
+    }
+  }
+}

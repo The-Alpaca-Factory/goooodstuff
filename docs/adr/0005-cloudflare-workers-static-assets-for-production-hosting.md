@@ -31,6 +31,8 @@ THB amounts use about 33 THB per USD. Check the rate and the vendor price pages 
 
 ## Environments
 
+> Replaced by `docs/adr/0006-dev-on-merge-production-on-release-tag.md`: a push to `main` now deploys to dev, and production deploys only from a release tag.
+
 | Environment | Trigger | URL | Supabase project |
 | --- | --- | --- | --- |
 | Preview | Each pull request to `main`, after the `Quality gate` passes | `pr-<n>-goooodstuff.<account>.workers.dev` | Staging project |

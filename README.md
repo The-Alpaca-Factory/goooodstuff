@@ -97,22 +97,31 @@ set is_admin = true
 where email = 'founder@goooodstuff.th';
 ```
 
-### 4. Root `/` Production Hosting (Cloudflare Pages or Vercel)
+### 4. Hosting and environments
 
-The app builds for root `/` by default (`VITE_BASE_PATH` omitted) with native SPA fallback routing and security headers preconfigured:
+The app runs on Cloudflare Workers with static assets (`wrangler.jsonc`, `public/_headers`). See `docs/adr/0005-cloudflare-workers-static-assets-for-production-hosting.md` and `docs/adr/0006-dev-on-merge-production-on-release-tag.md`.
 
-| Provider | Config Files | Build Command | Output Dir |
-| --- | --- | --- | --- |
-| **Cloudflare Pages** | `public/_redirects`, `public/_headers` | `bun run build` | `dist` |
-| **Vercel** | `vercel.json` | `bun run build` | `dist` |
+| Environment | Trigger | Worker | Supabase project | GitHub environment |
+| --- | --- | --- | --- | --- |
+| Dev | Push to `main` (`.github/workflows/deploy-dev.yml`) | `goooodstuff-dev` | `goooodstuff-dev` | `dev` |
+| Production | `Deploy production` with a `v*` tag (#119) | `goooodstuff` | `goooodstuff-prod` | `production` |
 
-Set these **Environment Variables** in Cloudflare Pages or Vercel (never expose `SUPABASE_SERVICE_ROLE_KEY` to the frontend):
+The environments are isolated: separate Workers, Supabase projects, Cloudflare API tokens and GitHub environments. Never put a production value in `dev` or at repo level.
 
-- `VITE_SUPABASE_URL` — Your Supabase project URL (`https://<ref>.supabase.co`)
-- `VITE_SUPABASE_ANON_KEY` — Your Supabase public anon key
-- `VITE_ADMIN_NOTIFICATION_EMAIL` *(optional)* — Admin inbox for new Host Verification notifications
+Each GitHub environment needs:
 
-> **GitHub Pages preview**: `.github/workflows/deploy-pages.yml` continues to support subdirectory preview builds (`VITE_BASE_PATH=/goooodstuff/`) and automatically passes optional repository `vars`/`secrets` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) when configured.
+| Name | Kind | Value |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Secret | A token from the **Edit Cloudflare Workers** template, one per environment |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret | The organisation's Cloudflare account ID |
+| `SUPABASE_DB_URL` | Secret | That project's Postgres connection string, with its database password |
+| `SUPABASE_PROJECT_REF` | Variable | That project's ref |
+| `VITE_SUPABASE_URL` | Variable | `https://<ref>.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | Variable | That project's public anon key |
+
+A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/check-deploy-env.ts`), applies migrations, builds and runs `wrangler deploy --env <environment>`. Roll back with `wrangler rollback --env <environment>`. Migrations never roll back, so keep them backward-compatible.
+
+> **GitHub Pages**: `.github/workflows/deploy-pages.yml` still deploys `main` to `/goooodstuff/` with the repo-level `VITE_SUPABASE_*` values (dev values only) until #64 retires it.
 
 ## Routes
 
@@ -146,4 +155,4 @@ Read [`AGENTS.md`](AGENTS.md) before you change anything. It applies to people a
 - The git hooks in `.githooks/`. `bun install` turns them on. If they do not run, run `bun run prepare`.
 - The pull request template and the evidence that each change needs.
 
-`main` deploys on every push, so work on a branch and open a pull request.
+`main` deploys to dev on every push, so work on a branch and open a pull request.
