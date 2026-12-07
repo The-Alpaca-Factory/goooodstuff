@@ -1,0 +1,179 @@
+import { AlertTriangle, RefreshCw, Users } from 'lucide-react';
+import { formatDateShort, formatPrice } from '../../data/listings';
+import type { Listing } from '../../types';
+import type {
+  GuestSummaryStats,
+  HostStatusFilter,
+} from '../../utils/hostGuestsBuckets';
+
+interface GuestSummaryPanelProps {
+  listing: Listing;
+  summaryStats: GuestSummaryStats;
+  selectedDate: string;
+  statusFilter: HostStatusFilter;
+  onStatusFilterChange: (filter: HostStatusFilter) => void;
+}
+
+export function GuestSummaryPanel({
+  listing,
+  summaryStats,
+  selectedDate,
+  statusFilter,
+  onStatusFilterChange,
+}: GuestSummaryPanelProps) {
+  const isPaused = listing.status === 'paused';
+
+  return (
+    <>
+      {summaryStats.overdueCount > 0 && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-orange-300 bg-orange-50 px-3.5 py-3 text-[12px] text-orange-950"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle
+              size={16}
+              className="mt-0.5 shrink-0 text-orange-600"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-bold">
+                {summaryStats.overdueCount} overdue Transfer{' '}
+                {summaryStats.overdueCount === 1 ? 'Slip' : 'Slips'} (&gt;12h)
+              </p>
+              <p className="mt-0.5 text-[11px] text-orange-900/80">
+                Seats stay held until you approve or reject. Review now to
+                keep guests updated.
+              </p>
+            </div>
+          </div>
+          {statusFilter !== 'pending' && (
+            <button
+              type="button"
+              onClick={() => onStatusFilterChange('pending')}
+              className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-95"
+            >
+              Review
+            </button>
+          )}
+        </div>
+      )}
+  
+      {summaryStats.refundPendingCount > 0 && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-[12px] text-amber-950"
+        >
+          <div className="flex items-start gap-2">
+            <RefreshCw
+              size={15}
+              className="mt-0.5 shrink-0 text-amber-700"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-bold">
+                {summaryStats.refundPendingCount} PromptPay{' '}
+                {summaryStats.refundPendingCount === 1
+                  ? 'refund pending'
+                  : 'refunds pending'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-amber-900/80">
+                Transfer funds to the Guest&apos;s PromptPay contact, then tap
+                Mark Refunded.
+              </p>
+            </div>
+          </div>
+          {statusFilter !== 'refund_pending' && (
+            <button
+              type="button"
+              onClick={() => onStatusFilterChange('refund_pending')}
+              className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-95"
+            >
+              View
+            </button>
+          )}
+        </div>
+      )}
+  
+      <section
+        aria-label="Workshop guest summary"
+        className="rounded-3xl border border-border bg-card p-4 shadow-2xs"
+      >
+        <div className="flex items-center gap-3">
+          {listing.images[0]?.url ? (
+            <img
+              src={listing.images[0].url}
+              alt={listing.title}
+              className="h-12 w-12 shrink-0 rounded-2xl object-cover"
+            />
+          ) : (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-muted-foreground">
+              <Users size={18} />
+            </div>
+          )}
+  
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="truncate text-[15px] font-bold text-foreground">
+                {listing.title}
+              </h2>
+              <span
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  isPaused
+                    ? 'bg-secondary text-muted-foreground'
+                    : 'bg-brand/20 text-brand-foreground'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isPaused ? 'bg-muted-foreground' : 'bg-brand-foreground'
+                  }`}
+                  aria-hidden="true"
+                />
+                {isPaused ? 'Paused' : 'Published'}
+              </span>
+            </div>
+            <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+              {listing.neighborhood} · {formatPrice(listing.price)} / adult
+              {selectedDate !== 'all'
+                ? ` · ${formatDateShort(selectedDate)}`
+                : ''}
+            </p>
+          </div>
+        </div>
+  
+        <div className="mt-3.5 grid grid-cols-3 gap-2">
+          <div className="rounded-2xl bg-secondary px-3 py-2.5">
+            <p className="text-[11px] font-semibold text-muted-foreground">
+              Booked Seats
+            </p>
+            <p className="mt-1 flex items-baseline gap-1 text-[18px] font-bold tabular-nums leading-none text-foreground">
+              <span>{summaryStats.bookedSeats}</span>
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                / {summaryStats.capacityForScope}
+              </span>
+            </p>
+          </div>
+  
+          <div className="rounded-2xl bg-secondary px-3 py-2.5">
+            <p className="text-[11px] font-semibold text-muted-foreground">
+              Checked In
+            </p>
+            <p className="mt-1 text-[18px] font-bold tabular-nums leading-none text-foreground">
+              {summaryStats.checkedInBookings}
+            </p>
+          </div>
+  
+          <div className="rounded-2xl bg-secondary px-3 py-2.5">
+            <p className="text-[11px] font-semibold text-muted-foreground">
+              Revenue
+            </p>
+            <p className="mt-1 truncate text-[17px] font-bold tabular-nums leading-none text-foreground">
+              {formatPrice(summaryStats.revenue)}
+            </p>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
