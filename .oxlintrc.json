@@ -3,12 +3,7 @@
   "plugins": ["typescript", "unicorn", "oxc"],
   "categories": { "correctness": "error" },
   "env": { "browser": true, "node": true, "es2022": true },
-  "ignorePatterns": [
-    "dist/",
-    "playwright-report/",
-    "test-results/",
-    "supabase/functions/"
-  ],
+  "ignorePatterns": ["dist/", "playwright-report/", "test-results/"],
   "overrides": [
     {
       "files": ["src/**/*.{ts,tsx}"],
