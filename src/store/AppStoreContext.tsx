@@ -38,6 +38,7 @@ import {
   STORAGE_KEY,
   type PersistedState,
 } from './persistedState';
+import { useToastActions } from './toast';
 import { AppStoreContext, type AppStoreContextValue } from './appStore';
 
 const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -277,8 +278,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
   const [listingsError, setListingsError] = useState<string | null>(null);
 
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
+  const { showToast, clearToast } = useToastActions();
   const isFirstPersistRef = useRef(true);
 
   const refreshPublicListings = useCallback(async () => {
@@ -308,25 +308,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     void refreshPublicListings();
   }, [isSupabaseConfigured, refreshPublicListings]);
-
-  const clearToast = useCallback(() => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = null;
-    }
-    setToast(null);
-  }, []);
-
-  const showToast = useCallback((msg: string) => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    setToast(msg);
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, 2600);
-  }, []);
 
   useEffect(() => {
     if (!isSupabaseConfigured || authLoading) return;
@@ -406,14 +387,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     isFirstPersistRef.current = false;
   }, [state, showToast]);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
 
   const publishedHostListings = useMemo(
     () => state.hostWorkshops.filter((w) => w.status !== 'paused'),
@@ -936,7 +909,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       listingsError,
       refreshPublicListings,
       hostPromptPayQr: state.hostPromptPayQr,
-      toast,
       getListing,
       toggleSave,
       isSaved,
@@ -970,7 +942,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       listingsError,
       refreshPublicListings,
       state.hostPromptPayQr,
-      toast,
       getListing,
       toggleSave,
       isSaved,

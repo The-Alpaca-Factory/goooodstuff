@@ -7,6 +7,7 @@ import {
   useParams,
 } from 'react-router-dom';
 import { AuthProvider } from './store/AuthContext';
+import { ToastProvider } from './store/ToastContext';
 import { AppStoreProvider } from './store/AppStoreContext';
 import { MobileShell } from './components/MobileShell';
 import { ToastHost } from './components/ToastHost';
@@ -53,36 +54,38 @@ function LegacyListingRedirect() {
 export default function App() {
   return (
     <AuthProvider>
-      <AppStoreProvider>
-        <BrowserRouter basename={import.meta.env.BASE_URL}>
-          <MobileShell>
-            <Routes>
-              <Route path="/" element={<WelcomePage />} />
-              <Route path="/onboarding" element={<OnboardingPage />} />
-              <Route path="/onboarding/explore" element={<GuestOnboardingPage />} />
-              <Route path="/onboarding/host" element={<HostOnboardingPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/discover" element={<DiscoverPage />} />
-              <Route path="/listings/:slug" element={<ListingDetailPage />} />
-              <Route path="/listings/:slug/book" element={<BookingDatePage />} />
-              <Route path="/listings/:slug/review" element={<BookingReviewPage />} />
-              <Route path="/listings/:slug/pay" element={<BookingPayPage />} />
-              <Route path="/activity/:slug" element={<LegacyListingRedirect />} />
-              <Route path="/activity/:slug/:sub" element={<LegacyListingRedirect />} />
-              <Route path="/booking/:id/ticket" element={<TicketConfirmationPage />} />
-              <Route path="/bookings" element={<BookingsPage />} />
-              <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/host" element={<HostDashboardPage />} />
-              <Route path="/host/new" element={<HostListingFormPage />} />
-              <Route path="/host/:slug/edit" element={<HostListingFormPage />} />
-              <Route path="/host/:slug/guests" element={<HostGuestsPage />} />
-              <Route path="/admin" element={<AdminVerificationPage />} />
-              <Route path="*" element={<Navigate to="/discover" replace />} />
-            </Routes>
-            <ToastHost />
-          </MobileShell>
-        </BrowserRouter>
-      </AppStoreProvider>
+      <ToastProvider>
+        <AppStoreProvider>
+          <BrowserRouter basename={import.meta.env.BASE_URL}>
+            <MobileShell>
+              <Routes>
+                <Route path="/" element={<WelcomePage />} />
+                <Route path="/onboarding" element={<OnboardingPage />} />
+                <Route path="/onboarding/explore" element={<GuestOnboardingPage />} />
+                <Route path="/onboarding/host" element={<HostOnboardingPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/discover" element={<DiscoverPage />} />
+                <Route path="/listings/:slug" element={<ListingDetailPage />} />
+                <Route path="/listings/:slug/book" element={<BookingDatePage />} />
+                <Route path="/listings/:slug/review" element={<BookingReviewPage />} />
+                <Route path="/listings/:slug/pay" element={<BookingPayPage />} />
+                <Route path="/activity/:slug" element={<LegacyListingRedirect />} />
+                <Route path="/activity/:slug/:sub" element={<LegacyListingRedirect />} />
+                <Route path="/booking/:id/ticket" element={<TicketConfirmationPage />} />
+                <Route path="/bookings" element={<BookingsPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/host" element={<HostDashboardPage />} />
+                <Route path="/host/new" element={<HostListingFormPage />} />
+                <Route path="/host/:slug/edit" element={<HostListingFormPage />} />
+                <Route path="/host/:slug/guests" element={<HostGuestsPage />} />
+                <Route path="/admin" element={<AdminVerificationPage />} />
+                <Route path="*" element={<Navigate to="/discover" replace />} />
+              </Routes>
+              <ToastHost />
+            </MobileShell>
+          </BrowserRouter>
+        </AppStoreProvider>
+      </ToastProvider>
     </AuthProvider>
   );
 }
