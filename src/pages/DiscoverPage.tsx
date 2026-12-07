@@ -33,6 +33,7 @@ import {
   summarizeCategories,
 } from '../utils/discoverListingQuery';
 import { SortDropdown } from '../components/discover/SortDropdown';
+import { buildDiscoverOrigin, isValidSlug } from '../utils/navigation';
 import { parseDiscoverView, type DiscoverView } from '../utils/swipeFeed';
 import type { SheetSnap } from '../utils/resultsSheetSnap';
 import type { ListingCategory, SortOption } from '../types';
@@ -64,15 +65,27 @@ export function DiscoverPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const view = parseDiscoverView(searchParams.get('view'));
-  const setView = (next: DiscoverView) =>
-    setSearchParams(next === 'swipe' ? { view: 'swipe' } : {}, { replace: true });
+  const [pickedSlug, setPickedSlugState] = useState<string | null>(() => {
+    const at = searchParams.get('at');
+    return isValidSlug(at) ? at : null;
+  });
+
+  // Replace keeps the picked listing in the URL so browser back returns to it without extra history entries.
+  const syncUrl = (nextView: DiscoverView, at: string | null) => {
+    const query = buildDiscoverOrigin(nextView, at).split('?')[1] ?? '';
+    setSearchParams(new URLSearchParams(query), { replace: true });
+  };
+  const setPickedSlug = (slug: string | null) => {
+    setPickedSlugState(slug);
+    syncUrl(view, slug);
+  };
+  const setView = (next: DiscoverView) => syncUrl(next, pickedSlug);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
 
   const [snap, setSnap] = useState<SheetSnap>('collapsed');
-  const [pickedSlug, setPickedSlug] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -312,7 +325,9 @@ export function DiscoverPage() {
       <div
         role="group"
         aria-label="Discover view"
-        className="flex shrink-0 justify-center px-4 py-2"
+        className={`relative z-20 flex shrink-0 items-center px-4 py-2 ${
+          view === 'swipe' ? 'justify-between' : 'justify-center'
+        }`}
       >
         <div className="inline-flex rounded-full border border-border bg-secondary p-0.5">
           {(
@@ -337,6 +352,9 @@ export function DiscoverPage() {
             </button>
           ))}
         </div>
+        {view === 'swipe' && (
+          <SortDropdown value={sortBy} onChange={setSortBy} align="right" />
+        )}
       </div>
 
       <main className="relative flex-1 overflow-hidden">

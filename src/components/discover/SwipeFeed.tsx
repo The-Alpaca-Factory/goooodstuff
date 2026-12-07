@@ -3,9 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowUp, Heart, Share2, SearchX } from 'lucide-react';
 import { formatPrice } from '../../data/listings';
 import { useAppStore } from '../../store/appStore';
+import { copyTextToClipboard } from '../../utils/browserActions';
 import { getListingCategoryLabel } from '../../utils/category';
 import { getSessionLabelForDate } from '../../utils/listingSessionLabel';
-import { createListingNavState, getListingPath } from '../../utils/navigation';
+import {
+  buildDiscoverOrigin,
+  createListingNavState,
+  getListingPath,
+} from '../../utils/navigation';
 import {
   buildListingShareUrl,
   indexOfSlug,
@@ -88,7 +93,7 @@ export function SwipeFeed({
       if (navigator.share) {
         await navigator.share({ title: listing.title, url });
       } else {
-        await navigator.clipboard.writeText(url);
+        await copyTextToClipboard(url);
         showToast('Link copied');
       }
     } catch (error) {
@@ -100,7 +105,7 @@ export function SwipeFeed({
 
   const open = (slug: string) =>
     navigate(getListingPath(slug), {
-      state: createListingNavState('/discover?view=swipe'),
+      state: createListingNavState(buildDiscoverOrigin('swipe', slug)),
     });
 
   return (

@@ -5,7 +5,11 @@ import { getSessionLabelForDate } from '../../utils/listingSessionLabel';
 import { CategoryIcon } from '../CategoryIcon';
 import { getListingCategoryLabel } from '../../utils/category';
 import type { Listing } from '../../types';
-import { createListingNavState, getListingPath } from '../../utils/navigation';
+import {
+  buildDiscoverOrigin,
+  createListingNavState,
+  getListingPath,
+} from '../../utils/navigation';
 
 interface ListingCardGridProps {
   listings: Listing[];
@@ -101,14 +105,14 @@ export function ListingCardGrid({
             data-listing-slug={listing.slug}
             onClick={() =>
               navigate(listingUrl, {
-                state: createListingNavState('/discover'),
+                state: createListingNavState(buildDiscoverOrigin('map', selectedSlug)),
               })
             }
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 navigate(listingUrl, {
-                  state: createListingNavState('/discover'),
+                  state: createListingNavState(buildDiscoverOrigin('map', selectedSlug)),
                 });
               }
             }}
