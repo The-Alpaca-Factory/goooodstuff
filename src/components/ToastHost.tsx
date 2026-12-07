@@ -1,7 +1,7 @@
-import { useAppStore } from '../store/appStore';
+import { useToast } from '../store/toast';
 
 export function ToastHost() {
-  const { toast } = useAppStore();
+  const { toast } = useToast();
 
   if (!toast) return null;
 

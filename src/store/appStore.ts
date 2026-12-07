@@ -22,7 +22,6 @@ export interface AppStoreContextValue {
   listingsError: string | null;
   refreshPublicListings: () => Promise<void>;
   hostPromptPayQr: PromptPayQrConfig | null;
-  toast: string | null;
   getListing: (slug: string | undefined) => Listing | undefined;
   toggleSave: (slug: string) => boolean;
   isSaved: (slug: string) => boolean;
