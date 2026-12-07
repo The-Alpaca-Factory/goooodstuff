@@ -132,17 +132,17 @@ const SEED_LISTINGS: SeedListingSpec[] = [
     review_count: 128,
     images: [
       {
-        url: '/images/activities/pottery-1.png',
+        url: '/images/activities/pottery-1.webp',
         alt: 'Hands shaping wet stoneware clay on a pottery wheel in sunlit studio',
         caption: 'Guided centering and pulling on your own electric wheel',
       },
       {
-        url: '/images/activities/pottery-2.png',
+        url: '/images/activities/pottery-2.webp',
         alt: 'Finished ceramic mugs and bowls drying on wooden studio shelves',
         caption: 'Pick your favorite glaze from 12 house-mixed finishes',
       },
       {
-        url: '/images/activities/pottery-3.png',
+        url: '/images/activities/pottery-3.webp',
         alt: 'Cozy leafy ceramic studio in Ari with aprons and clay tools',
         caption: 'Small-group studio tucked down quiet Soi Ari 4',
       },
@@ -214,17 +214,17 @@ const SEED_LISTINGS: SeedListingSpec[] = [
     review_count: 214,
     images: [
       {
-        url: '/images/activities/cooking-1.png',
+        url: '/images/activities/cooking-1.webp',
         alt: 'Fresh Thai herbs, mortar and pestle, and vibrant green curry ingredients on a wooden counter',
         caption: 'Pound aromatic curry paste from scratch in a granite mortar',
       },
       {
-        url: '/images/activities/cooking-2.png',
+        url: '/images/activities/cooking-2.webp',
         alt: 'Bangkok local morning market stalls overflowing with chilies, galangal, and kaffir lime',
         caption: 'Guided herb & spice tasting walk through the local market',
       },
       {
-        url: '/images/activities/cooking-3.png',
+        url: '/images/activities/cooking-3.webp',
         alt: 'Three freshly plated Thai dishes served family-style at a warm dining table',
         caption: 'Sit down together for the three-course meal you cooked',
       },
@@ -290,17 +290,17 @@ const SEED_LISTINGS: SeedListingSpec[] = [
     review_count: 96,
     images: [
       {
-        url: '/images/activities/wine-1.png',
+        url: '/images/activities/wine-1.webp',
         alt: 'Amber skin-contact and natural red wines poured in candlelight at a cozy wooden bar',
         caption: 'Curated flight of 4 natural wines — pét-nat, orange, chilled red & wild white',
       },
       {
-        url: '/images/activities/wine-2.png',
+        url: '/images/activities/wine-2.webp',
         alt: 'Friends clinking wine glasses around an artisanal cheese and sourdough grazing board',
         caption: 'Designed for solo goers and friends looking to meet new people',
       },
       {
-        url: '/images/activities/wine-3.png',
+        url: '/images/activities/wine-3.webp',
         alt: 'Warmly lit Thonglor loft with vinyl turntable and bottles lined along wooden shelves',
         caption: 'All-vinyl listening set all evening in our Soi 10 loft',
       },
@@ -363,17 +363,17 @@ const SEED_LISTINGS: SeedListingSpec[] = [
     review_count: 173,
     images: [
       {
-        url: '/images/activities/yoga-1.png',
+        url: '/images/activities/yoga-1.webp',
         alt: 'Small group practicing sunset yoga on a wooden rooftop overlooking Bangkok skyline',
         caption: 'Unwind as the sky turns amber and pink over Sathorn',
       },
       {
-        url: '/images/activities/yoga-2.png',
+        url: '/images/activities/yoga-2.webp',
         alt: 'Yoga mats, cork blocks, and chilled herbal towels laid out on a breezy terrace',
         caption: 'Manduka mats, cork blocks, and cold lemongrass towels provided',
       },
       {
-        url: '/images/activities/yoga-3.png',
+        url: '/images/activities/yoga-3.webp',
         alt: 'Relaxing evening savasana with warm string lights and city skyline at dusk',
         caption: 'Closing breathwork and singing-bowl savasana under the city lights',
       },
@@ -433,17 +433,17 @@ const SEED_LISTINGS: SeedListingSpec[] = [
     review_count: 84,
     images: [
       {
-        url: '/images/activities/heritage-1.png',
+        url: '/images/activities/heritage-1.webp',
         alt: 'Sunlit narrow alley in Talad Noi with vintage shophouses, murals, and potted plants',
         caption: 'Wander 200-year-old riverside lanes before the midday heat',
       },
       {
-        url: '/images/activities/heritage-2.png',
+        url: '/images/activities/heritage-2.webp',
         alt: 'Traditional Chinese courtyard mansion and ornate red shrine doorway in Bangkok Old Town',
         caption: 'Step inside tucked-away family courtyards & heritage shrines',
       },
       {
-        url: '/images/activities/heritage-3.png',
+        url: '/images/activities/heritage-3.webp',
         alt: 'Traditional iced Thai coffee and warm pastry served on a wooden counter in an old shophouse',
         caption: 'Tasting stops for charcoal-roasted coffee & handmade sesame puffs',
       },
@@ -505,17 +505,17 @@ const SEED_LISTINGS: SeedListingSpec[] = [
     review_count: 141,
     images: [
       {
-        url: '/images/activities/kayak-1.png',
+        url: '/images/activities/kayak-1.webp',
         alt: 'Kayakers paddling quietly along a lush green palm-lined canal in Bang Krachao at morning light',
         caption: 'Glide beneath nipa palms just 15 minutes from central Bangkok',
       },
       {
-        url: '/images/activities/kayak-2.png',
+        url: '/images/activities/kayak-2.webp',
         alt: 'Traditional wooden stilt houses and tropical gardens beside calm emerald water',
         caption: 'Spot kingfishers, water monitors, and riverside stilted gardens',
       },
       {
-        url: '/images/activities/kayak-3.png',
+        url: '/images/activities/kayak-3.webp',
         alt: 'Fresh young coconuts and tropical fruit served at a shaded canal-side deck',
         caption: 'Mid-paddle stop for chilled Nam Hom coconut & canal-side snacks',
       },

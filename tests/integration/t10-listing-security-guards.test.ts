@@ -143,7 +143,7 @@ describe('Listing security guards (#58 safe URLs, #59 server-computed ratings)',
         ...baseListing('safe-cover'),
         images: [
           { url: 'https://images.example.com/cover.jpg', alt: 'Cover' },
-          { url: '/images/activities/pottery-1.png', alt: 'Pottery' },
+          { url: '/images/activities/pottery-1.webp', alt: 'Pottery' },
         ],
       })
       .select('id')

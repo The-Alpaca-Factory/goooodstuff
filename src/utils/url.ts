@@ -22,3 +22,10 @@ export function isSafeListingImageUrl(raw: string): boolean {
   if (url.startsWith('data:image/')) return SAFE_DATA_IMAGE.test(url);
   return isSafeQrImageUrl(url);
 }
+
+const LEGACY_ACTIVITY_PNG = /^(\/(?:[^/\s]+\/)*images\/activities\/[a-z0-9-]+)\.png$/;
+
+// Preset photos were PNG before #18; saved listings and bookings still hold the old path.
+export function migrateLegacyActivityImageUrl(url: string): string {
+  return url.replace(LEGACY_ACTIVITY_PNG, '$1.webp');
+}

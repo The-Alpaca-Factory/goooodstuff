@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeListingImageUrl, isSafeQrImageUrl } from '../../src/utils/url';
+import {
+  isSafeListingImageUrl,
+  isSafeQrImageUrl,
+  migrateLegacyActivityImageUrl,
+} from '../../src/utils/url';
+
+describe('migrateLegacyActivityImageUrl', () => {
+  it.each([
+    ['/images/activities/pottery-1.png', '/images/activities/pottery-1.webp'],
+    ['/goooodstuff/images/activities/kayak-3.png', '/goooodstuff/images/activities/kayak-3.webp'],
+  ])('rewrites %s', (input, expected) => {
+    expect(migrateLegacyActivityImageUrl(input)).toBe(expected);
+  });
+
+  it.each([
+    '/images/activities/pottery-1.webp',
+    '/images/other/pottery-1.png',
+    'https://x.test/images/activities/pottery-1.png',
+    'data:image/png;base64,iVBORw0KGgo=',
+  ])('leaves %s unchanged', (input) => {
+    expect(migrateLegacyActivityImageUrl(input)).toBe(input);
+  });
+});
 
 describe('isSafeQrImageUrl', () => {
   it.each([
@@ -33,7 +55,7 @@ describe('isSafeQrImageUrl', () => {
 
 describe('isSafeListingImageUrl', () => {
   it.each([
-    '/images/activities/pottery-1.png',
+    '/images/activities/pottery-1.webp',
     'https://images.example.com/cover.jpg',
     'data:image/webp;base64,UklGR',
   ])('accepts %s', (url) => {
