@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getTicketState } from '../../src/utils/ticketState';
+import { canCheckIn, getTicketState } from '../../src/utils/ticketState';
 
 const booking = { date: '2026-08-20', time: '14:00' };
 const start = Date.parse('2026-08-20T14:00:00+07:00');
@@ -36,5 +36,25 @@ describe('getTicketState', () => {
     expect(
       getTicketState({ ...booking, checkedInAt: '2026-08-20T15:00:00Z' }, start)
     ).toBe('checked-in');
+  });
+});
+
+describe('canCheckIn', () => {
+  it('allows a valid local ticket', () => {
+    expect(canCheckIn(booking, false, start)).toBe(true);
+  });
+
+  it('blocks an expired local ticket', () => {
+    expect(canCheckIn(booking, false, start + 24 * HOUR)).toBe(false);
+  });
+
+  it('blocks a checked-in ticket', () => {
+    expect(canCheckIn({ ...booking, checkedIn: true }, false, start)).toBe(
+      false
+    );
+  });
+
+  it('blocks a Supabase booking', () => {
+    expect(canCheckIn(booking, true, start)).toBe(false);
   });
 });

@@ -19,3 +19,11 @@ export function getTicketState(
   if (Number.isNaN(start)) return 'valid';
   return now >= start + TICKET_VALID_MS ? 'expired' : 'valid';
 }
+
+export function canCheckIn(
+  booking: Pick<Booking, 'date' | 'time' | 'checkedIn' | 'checkedInAt'>,
+  isSupabaseBooking: boolean,
+  now: number = Date.now()
+): boolean {
+  return !isSupabaseBooking && getTicketState(booking, now) === 'valid';
+}
