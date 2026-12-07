@@ -15,7 +15,11 @@
     },
     "production": {
       "name": "goooodstuff",
-      "preview_urls": false
+      "preview_urls": false,
+      "observability": {
+        "enabled": true,
+        "traces": { "enabled": true }
+      }
     }
   }
 }
