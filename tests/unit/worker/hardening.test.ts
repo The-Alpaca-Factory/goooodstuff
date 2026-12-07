@@ -6,9 +6,12 @@ vi.mock('../../../worker/auth', () => ({
   verifyAccessToken: async () => 'user-1',
 }));
 
-vi.mock('../../../worker/routes/hostVerification', () => ({
-  handleHostVerification: vi.fn(async (req: Request) =>
-    Response.json({ echoed: await req.json() }),
+vi.mock('../../../worker/routes/hostVerification', async (importActual) => ({
+  ...(await importActual<
+    typeof import('../../../worker/routes/hostVerification')
+  >()),
+  handleHostVerification: vi.fn(async (payload: unknown) =>
+    Response.json({ echoed: payload }),
   ),
 }));
 
@@ -68,13 +71,34 @@ describe('API hardening', () => {
     expect(handleHostVerification).not.toHaveBeenCalled();
   });
 
-  it('passes a body within the limit to the route unchanged', async () => {
+  it('passes a valid body within the limit to the route as a parsed payload', async () => {
+    const res = await handleApiRequest(
+      post('{"event":"host_applied","studioId":"s1"}', {
+        'Content-Type': 'application/json; charset=utf-8',
+      }),
+      envWith(true).env,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      echoed: { event: 'host_applied', studioId: 's1', isResubmission: false },
+    });
+  });
+
+  it('returns 400 with the route message for malformed JSON', async () => {
+    const res = await handleApiRequest(post('{nope'), envWith(true).env);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Invalid JSON request body' });
+    expect(handleHostVerification).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 with the route message for an invalid payload', async () => {
     const res = await handleApiRequest(
       post('{"event":"host_applied"}'),
       envWith(true).env,
     );
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ echoed: { event: 'host_applied' } });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'studioId is required.' });
+    expect(handleHostVerification).not.toHaveBeenCalled();
   });
 
   it('rate-limits per signed-in user and returns 429', async () => {
@@ -100,7 +124,10 @@ describe('API hardening', () => {
   it('turns an uncaught error into a JSON 500 and a structured error log', async () => {
     vi.mocked(handleHostVerification).mockRejectedValueOnce(new Error('boom'));
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const res = await worker.fetch(post('{}'), envWith(true).env);
+    const res = await worker.fetch(
+      post('{"event":"host_applied","studioId":"s1"}'),
+      envWith(true).env,
+    );
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: 'Internal error' });
     const line = JSON.parse(String(errorLog.mock.calls[0][0]));

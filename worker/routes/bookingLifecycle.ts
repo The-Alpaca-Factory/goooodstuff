@@ -11,7 +11,7 @@ export type BookingLifecycleEvent =
   | 'booking_refunded'
   | 'slip_overdue';
 
-interface NotifyPayload {
+export interface NotifyPayload {
   event: BookingLifecycleEvent;
   bookingId: string;
 }
@@ -274,24 +274,29 @@ async function sendViaResend(
   return { provider: 'resend', id: data.id ?? `resend_${Date.now()}` };
 }
 
-export async function handleBookingLifecycle(
-  req: Request,
-  ctx: RouteContext,
-): Promise<Response> {
-  let payload: NotifyPayload;
-  try {
-    payload = (await req.json()) as NotifyPayload;
-  } catch {
-    return jsonResponse({ error: 'Invalid JSON body' }, 400);
-  }
-
-  if (!payload?.event || !EVENTS.includes(payload.event)) {
-    return jsonResponse({ error: 'Unknown or missing event' }, 400);
+export function parseBookingLifecyclePayload(
+  value: unknown,
+): NotifyPayload | string {
+  const payload = value as Partial<NotifyPayload> | null;
+  if (
+    !payload?.event ||
+    !EVENTS.includes(payload.event as BookingLifecycleEvent)
+  ) {
+    return 'Unknown or missing event';
   }
   if (!payload.bookingId || typeof payload.bookingId !== 'string') {
-    return jsonResponse({ error: 'bookingId is required' }, 400);
+    return 'bookingId is required';
   }
+  return {
+    event: payload.event as BookingLifecycleEvent,
+    bookingId: payload.bookingId,
+  };
+}
 
+export async function handleBookingLifecycle(
+  payload: NotifyPayload,
+  ctx: RouteContext,
+) {
   // slip_overdue is a scheduled system job, never a user request
   if (payload.event === 'slip_overdue') {
     return jsonResponse(

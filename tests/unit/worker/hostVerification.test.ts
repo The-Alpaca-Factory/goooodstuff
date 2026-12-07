@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handleHostVerification } from '../../../worker/routes/hostVerification';
-import { makeContext, postJson } from './fakes';
+import {
+  handleHostVerification,
+  parseHostVerificationPayload,
+} from '../../../worker/routes/hostVerification';
+import { makeContext } from './fakes';
 
 const studio = {
   id: 's1',
@@ -22,8 +25,13 @@ const profiles = [
   { id: 'admin', email: 'admin@x.com', display_name: 'Admin', is_admin: true },
   { id: 'other', email: 'other@x.com', display_name: 'Other', is_admin: false },
 ];
-const call = (body: unknown, ctx: ReturnType<typeof makeContext>) =>
-  handleHostVerification(postJson(body), ctx);
+// Goes through the same parse step as the route, so a bad body fails like it does over HTTP
+const call = async (body: unknown, ctx: ReturnType<typeof makeContext>) => {
+  const payload = parseHostVerificationPayload(body);
+  return typeof payload === 'string'
+    ? Response.json({ error: payload }, { status: 400 })
+    : handleHostVerification(payload, ctx);
+};
 
 function as(userId: string, studioOverride = {}, extra = {}) {
   return makeContext({
