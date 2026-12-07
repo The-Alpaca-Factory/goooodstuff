@@ -417,6 +417,7 @@ project_id = "xjeajscouihnnsoytfkd"
 site_url = "https://the-alpaca-factory.github.io/goooodstuff/"
 additional_redirect_urls = [
   "https://the-alpaca-factory.github.io/goooodstuff/**",
+  "https://goooodstuff-dev.skye-huansuriya.workers.dev/**",
   "http://localhost:5173/**",
   "http://127.0.0.1:5173/**",
 ]
