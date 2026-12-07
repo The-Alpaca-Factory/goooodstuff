@@ -6,24 +6,28 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router-dom';
-import { ArrowLeft, Loader2, Lock, Minus, Plus } from 'lucide-react';
-import {
-  formatDateShort,
-  formatPrice,
-} from '../data/listings';
+import { ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
-import { fetchPublishedListingBySlug } from '../services/listingsService';
+import { useLiveListing } from '../components/booking/useLiveListing';
 import { BookingCalendar } from '../components/booking/BookingCalendar';
-import type { Listing, Session } from '../types';
+import {
+  CheckoutListingNotFound,
+  CheckoutLoading,
+} from '../components/booking/CheckoutListingStates';
+import { DateFooter } from '../components/booking/DateFooter';
+import { DateGuestsSection } from '../components/booking/DateGuestsSection';
+import { SessionTimePicker } from '../components/booking/SessionTimePicker';
+import { SignInNotice } from '../components/booking/SignInNotice';
+import type { Session } from '../types';
 import {
   createListingNavState,
   getListingOrigin,
 } from '../utils/navigation';
-
-function isSessionOpen(session: Session): boolean {
-  return session.status === 'open' && session.remainingSeats > 0;
-}
+import {
+  isSessionOpen,
+  pickInitialSession,
+} from '../utils/bookingSessionSelection';
 
 export default function BookingDatePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -35,34 +39,11 @@ export default function BookingDatePage() {
   const { isSupabaseConfigured, authLoading, user } = useAuth();
 
   const storeListing = getListing(slug);
-  const [liveListing, setLiveListing] = useState<Listing | null>(null);
-  const [fetchingListing, setFetchingListing] = useState<boolean>(
-    isSupabaseConfigured && !storeListing
+  const { liveListing, fetchingListing } = useLiveListing(
+    slug,
+    storeListing,
+    isSupabaseConfigured
   );
-
-  useEffect(() => {
-    if (!isSupabaseConfigured || !slug) {
-      setLiveListing(null);
-      setFetchingListing(false);
-      return;
-    }
-
-    let cancelled = false;
-    setFetchingListing(!storeListing);
-
-    fetchPublishedListingBySlug(slug).then(({ listing }) => {
-      if (cancelled) return;
-      if (listing) {
-        setLiveListing(listing);
-      }
-      setFetchingListing(false);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isSupabaseConfigured, slug, storeListing]);
-
   const listing = liveListing ?? storeListing;
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
@@ -80,34 +61,10 @@ export default function BookingDatePage() {
       .sort();
   }, [listing, hasLiveSessions, sessions]);
 
-  const initialSession = useMemo<Session | null>(() => {
-    if (!hasLiveSessions) return null;
-    const paramSessionId = searchParams.get('sessionId');
-    if (paramSessionId) {
-      const matched = sessions.find((s) => s.id === paramSessionId);
-      if (matched) return matched;
-    }
-
-    const paramDate = searchParams.get('date');
-    const paramTime = searchParams.get('time');
-    if (paramDate && paramTime) {
-      const exact = sessions.find(
-        (s) => s.dateIso === paramDate && s.startTime === paramTime
-      );
-      if (exact) return exact;
-    }
-    if (paramDate) {
-      const onDateOpen = sessions.find(
-        (s) => s.dateIso === paramDate && isSessionOpen(s)
-      );
-      if (onDateOpen) return onDateOpen;
-      const onDateAny = sessions.find((s) => s.dateIso === paramDate);
-      if (onDateAny) return onDateAny;
-    }
-
-    const firstOpen = sessions.find(isSessionOpen);
-    return firstOpen ?? sessions[0] ?? null;
-  }, [hasLiveSessions, sessions, searchParams]);
+  const initialSession = useMemo<Session | null>(
+    () => pickInitialSession(sessions, searchParams),
+    [sessions, searchParams]
+  );
 
   const initialDate = useMemo(() => {
     if (!listing) return '';
@@ -228,32 +185,16 @@ export default function BookingDatePage() {
   }, [maxSelectableSeats, people]);
 
   if ((fetchingListing || listingsLoading) && !listing) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
-        <Loader2 size={24} className="animate-spin text-muted-foreground" />
-        <p className="text-sm font-medium text-muted-foreground">
-          Loading upcoming sessions…
-        </p>
-      </div>
-    );
+    return <CheckoutLoading message="Loading upcoming sessions…" />;
   }
 
   if (!listing) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-        <h1 className="gs-title text-3xl text-foreground">
-          Listing not found
-        </h1>
+      <CheckoutListingNotFound>
         <p className="mt-2 text-sm text-muted-foreground">
           We couldn&apos;t find this listing to schedule a booking.
         </p>
-        <Link
-          to="/discover"
-          className="gs-btn mt-6 w-full max-w-[260px] bg-brand px-6 text-brand-foreground"
-        >
-          Back to Discover
-        </Link>
-      </div>
+      </CheckoutListingNotFound>
     );
   }
 
@@ -345,26 +286,18 @@ export default function BookingDatePage() {
 
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-3">
         {requiresSignIn && (
-          <div className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-2xs">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
-              <Lock size={15} aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[13.5px] font-bold text-foreground">
-                Sign in to book your seats
-              </p>
-              <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
-                You&apos;ll need a Goooodstuff account to confirm your booking and receive your Ticket.
-              </p>
-              <Link
-                to={loginRedirectUrl}
-                state={{ from: currentUrl }}
-                className="mt-2 inline-flex text-[12.5px] font-bold text-foreground underline decoration-[var(--brand)] decoration-2 underline-offset-4"
-              >
-                Sign in now →
-              </Link>
-            </div>
-          </div>
+          <SignInNotice
+            title="Sign in to book your seats"
+            description="You'll need a Goooodstuff account to confirm your booking and receive your Ticket."
+          >
+            <Link
+              to={loginRedirectUrl}
+              state={{ from: currentUrl }}
+              className="mt-2 inline-flex text-[12.5px] font-bold text-foreground underline decoration-[var(--brand)] decoration-2 underline-offset-4"
+            >
+              Sign in now →
+            </Link>
+          </SignInNotice>
         )}
 
         <BookingCalendar
@@ -374,166 +307,38 @@ export default function BookingDatePage() {
           onSelectDate={handleSelectDate}
         />
 
-        <section aria-label="Available times">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-[15px] font-bold text-foreground">
-              Available times
-            </h2>
-            {selectedDate && (
-              <span className="text-xs font-medium text-muted-foreground">
-                {formatDateShort(selectedDate)} · ICT
-              </span>
-            )}
-          </div>
+        <SessionTimePicker
+          selectedDate={selectedDate}
+          hasLiveSessions={hasLiveSessions}
+          sessionsForDate={sessionsForDate}
+          selectedSession={selectedSession}
+          onSelectSession={handleSelectSession}
+          sessionStartTimes={sessionStartTimes}
+          selectedTime={selectedTime}
+          onSelectTime={setSelectedTime}
+        />
 
-          {hasLiveSessions ? (
-            sessionsForDate.length === 0 ? (
-              <p className="mt-3 rounded-2xl border border-border bg-card px-4 py-3 text-[13px] text-muted-foreground">
-                No upcoming sessions on this date. Pick a highlighted day on the calendar.
-              </p>
-            ) : (
-              <div className="mt-3 flex flex-wrap gap-2.5">
-                {sessionsForDate.map((session) => {
-                  const open = isSessionOpen(session);
-                  const active = open && selectedSession?.id === session.id;
-                  const seatsText = !open
-                    ? 'Sold out'
-                    : session.remainingSeats === 1
-                      ? '1 seat left'
-                      : `${session.remainingSeats} seats left`;
-
-                  return (
-                    <button
-                      key={session.id}
-                      type="button"
-                      disabled={!open}
-                      onClick={() => handleSelectSession(session)}
-                      aria-pressed={active}
-                      className={`flex flex-col items-start rounded-2xl border px-4 py-2.5 text-left transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-55 ${
-                        active
-                          ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                          : open
-                            ? 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                            : 'border-border/70 bg-secondary/70 text-muted-foreground'
-                      }`}
-                    >
-                      <span className="text-[14px] font-bold leading-tight">
-                        {session.startTime}
-                      </span>
-                      <span
-                        className={`mt-0.5 text-[11px] font-semibold ${
-                          active
-                            ? 'text-[var(--brand)]'
-                            : !open
-                              ? 'text-destructive'
-                              : session.remainingSeats <= 2
-                                ? 'text-amber-700'
-                                : 'text-muted-foreground'
-                        }`}
-                      >
-                        {seatsText}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )
-          ) : (
-            <div className="mt-3 flex flex-wrap gap-2.5">
-              {sessionStartTimes.map((sessionTime) => {
-                const active = sessionTime === selectedTime;
-                return (
-                  <button
-                    key={sessionTime}
-                    type="button"
-                    onClick={() => setSelectedTime(sessionTime)}
-                    aria-pressed={active}
-                    className={`rounded-full border px-5 py-2.5 text-[14px] font-bold transition active:scale-95 ${
-                      active
-                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                    }`}
-                  >
-                    {sessionTime}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        <section aria-label="Participants">
-          <h2 className="text-[15px] font-bold text-foreground">
-            Guests
-          </h2>
-          <div className="mt-3 flex items-center justify-between rounded-3xl border border-border bg-card px-4 py-4">
-            <div>
-              <p className="text-[15px] font-bold text-foreground">People</p>
-              <p className="mt-0.5 text-[13px] text-muted-foreground">
-                {selectedSession
-                  ? isSessionOpen(selectedSession)
-                    ? `${selectedSession.remainingSeats} ${
-                        selectedSession.remainingSeats === 1 ? 'seat' : 'seats'
-                      } left · ${listing.groupSizeLabel.toLowerCase()}`
-                    : 'This session is sold out'
-                  : `Small group · ${listing.groupSizeLabel.toLowerCase()}`}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setPeople((p) => Math.max(1, p - 1))}
-                disabled={people <= 1 || maxSelectableSeats < 1}
-                aria-label="Decrease guests"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
-              >
-                <Minus size={16} />
-              </button>
-              <span
-                className="min-w-[1.5rem] text-center text-[16px] font-bold tabular-nums text-foreground"
-                aria-live="polite"
-              >
-                {people}
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  setPeople((p) => Math.min(maxSelectableSeats, p + 1))
-                }
-                disabled={people >= maxSelectableSeats || maxSelectableSeats < 1}
-                aria-label="Increase guests"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
-              >
-                <Plus size={16} />
-              </button>
-            </div>
-          </div>
-        </section>
+        <DateGuestsSection
+          listing={listing}
+          selectedSession={selectedSession}
+          people={people}
+          maxSelectableSeats={maxSelectableSeats}
+          onDecrease={() => setPeople((p) => Math.max(1, p - 1))}
+          onIncrease={() =>
+            setPeople((p) => Math.min(maxSelectableSeats, p + 1))
+          }
+        />
       </div>
 
-      <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
-        <div className="flex items-center gap-4">
-          <div className="min-w-0 shrink-0">
-            <p className="text-[20px] font-bold leading-tight text-foreground">
-              {formatPrice(total)}
-            </p>
-            <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-              {selectedDate ? formatDateShort(selectedDate) : 'Select date'}
-              {selectedTime ? ` · ${selectedTime}` : ''} · {people}{' '}
-              {people === 1 ? 'person' : 'people'}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={!requiresSignIn && !canContinue}
-            onClick={handleContinue}
-            className="gs-btn flex-1 bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:opacity-50"
-          >
-            {requiresSignIn ? 'SIGN IN TO CONTINUE' : 'CONTINUE'}
-          </button>
-        </div>
-      </div>
+      <DateFooter
+        total={total}
+        selectedDate={selectedDate}
+        selectedTime={selectedTime}
+        people={people}
+        requiresSignIn={requiresSignIn}
+        canContinue={canContinue}
+        onContinue={handleContinue}
+      />
     </div>
   );
 }
