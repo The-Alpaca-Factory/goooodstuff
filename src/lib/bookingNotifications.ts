@@ -4,8 +4,9 @@ import {
   type EmailMessage,
   type EmailTransport,
 } from './emailTransport';
+import { postNotification } from './notificationApi';
 
-// Recipients resolve server-side in the Edge Function, so Guests never see the Host's email
+// Recipients resolve server-side in the Worker, so Guests never see the Host's email
 export type BookingLifecycleEvent =
   | 'slip_uploaded'
   | 'booking_approved'
@@ -46,36 +47,18 @@ export type BookingNotifier = (
   booking: NotifiableBooking,
 ) => Promise<void>;
 
-export function createEdgeFunctionNotifier(
-  client: SupabaseClient,
-): BookingNotifier {
+export function createWorkerNotifier(client: SupabaseClient): BookingNotifier {
   return async (event, booking) => {
-    const { data, error } = await client.functions.invoke(
-      'notify-booking-lifecycle',
+    const data = await postNotification<{ ok?: boolean; error?: string }>(
+      client,
+      'booking-lifecycle',
       {
-        body: {
-          event,
-          bookingId: booking.id,
-          ...(booking.rejection_reason
-            ? { rejectionReason: booking.rejection_reason }
-            : {}),
-          ...(booking.cancel_reason
-            ? { cancelReason: booking.cancel_reason }
-            : {}),
-        },
+        event,
+        bookingId: booking.id,
       },
     );
-    if (error) {
-      throw new Error(error.message);
-    }
-    if (
-      data &&
-      typeof data === 'object' &&
-      (data as { ok?: boolean }).ok === false
-    ) {
-      throw new Error(
-        (data as { error?: string }).error ?? 'Notification failed',
-      );
+    if (data.ok === false) {
+      throw new Error(data.error ?? 'Notification failed');
     }
   };
 }

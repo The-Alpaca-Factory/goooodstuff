@@ -6,6 +6,7 @@ import {
   type StudioVerificationStatus,
 } from '../lib/supabase';
 import type { EmailMessage, EmailTransport } from '../lib/emailTransport';
+import { postNotification } from '../lib/notificationApi';
 
 export type HostVerificationEvent =
   | 'host_applied'
@@ -40,7 +41,7 @@ export interface StudioServiceOptions {
 
 export interface NotificationDispatchResult {
   sent: boolean;
-  mode: 'mock' | 'resend' | 'edge-function' | 'dry-run' | 'skipped';
+  mode: 'mock' | 'resend' | 'worker' | 'dry-run' | 'skipped';
   error?: string;
 }
 
@@ -73,6 +74,7 @@ interface StudioWithOwnerRow extends StudioRow {
 
 interface HostVerificationEmailPayload {
   event: HostVerificationEvent;
+  studioId: string;
   studioName: string;
   ownerEmail: string | null;
   ownerName?: string;
@@ -263,34 +265,31 @@ async function dispatchHostVerificationNotification(
   }
 
   try {
-    const { data, error } = await client.functions.invoke<{
-      sent?: boolean;
-      mode?: string;
-    }>('notify-host-verification', {
-      body: payload,
-    });
+    // The Worker reads the Studio, recipient and note from the database, so only ids go over the wire
+    const data = await postNotification<{ sent?: boolean; mode?: string }>(
+      client,
+      'host-verification',
+      {
+        event: payload.event,
+        studioId: payload.studioId,
+        isResubmission: payload.isResubmission,
+      },
+    );
 
-    if (error) {
-      return {
-        sent: false,
-        mode: 'dry-run',
-        error: error.message,
-      };
-    }
-
-    if (data?.sent) {
-      return { sent: true, mode: 'edge-function' };
+    if (data.sent) {
+      return { sent: true, mode: 'worker' };
     }
 
     return {
       sent: false,
-      mode: data?.mode === 'dry-run' ? 'dry-run' : 'skipped',
+      mode: data.mode === 'dry-run' ? 'dry-run' : 'skipped',
     };
   } catch (err) {
     return {
       sent: false,
       mode: 'dry-run',
-      error: err instanceof Error ? err.message : 'Edge Function unavailable',
+      error:
+        err instanceof Error ? err.message : 'Notification API unavailable',
     };
   }
 }
@@ -484,6 +483,7 @@ export async function submitHostApplication(
     client,
     {
       event: 'host_applied',
+      studioId: savedStudio.id,
       studioName: savedStudio.name,
       ownerEmail,
       ownerName,
@@ -641,6 +641,7 @@ export async function approveStudio(
     client,
     {
       event: 'host_approved',
+      studioId: application.id,
       studioName: application.name,
       ownerEmail: owner.email,
       ownerName: owner.display_name,
@@ -731,6 +732,7 @@ export async function rejectStudio(
     client,
     {
       event: 'host_rejected',
+      studioId: application.id,
       studioName: application.name,
       ownerEmail: owner.email,
       ownerName: owner.display_name,

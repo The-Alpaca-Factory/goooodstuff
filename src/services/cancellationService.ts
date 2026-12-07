@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase as defaultSupabase } from '../lib/supabase';
 import {
-  createEdgeFunctionNotifier,
+  createWorkerNotifier,
   createTransportNotifier,
   type BookingNotificationContext,
   type BookingNotifier,
@@ -352,7 +352,7 @@ export async function guestCancelBooking(
                 notificationContext?.guestContact ?? booking.guest_contact,
             }),
           )
-        : createEdgeFunctionNotifier(client);
+        : createWorkerNotifier(client);
 
   if (notifier) {
     try {
@@ -461,7 +461,7 @@ export async function hostCancelSession(
                 cancelReason: trimmedReason,
               }),
             )
-          : createEdgeFunctionNotifier(client);
+          : createWorkerNotifier(client);
 
     if (!notifier) continue;
 
@@ -563,7 +563,7 @@ export async function hostMarkBookingRefunded(
                 notificationContext,
               ),
             )
-          : createEdgeFunctionNotifier(client);
+          : createWorkerNotifier(client);
 
     if (notifier) {
       try {

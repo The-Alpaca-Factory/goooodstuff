@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import {
-  createEdgeFunctionNotifier,
+  createWorkerNotifier,
   createTransportNotifier,
   type BookingNotifier,
 } from '../lib/bookingNotifications';
@@ -773,7 +773,7 @@ export async function createPaidBooking(
             options.emailTransport,
             async () => options.notificationContext!,
           )
-        : createEdgeFunctionNotifier(client);
+        : createWorkerNotifier(client);
 
   if (notifier) {
     try {

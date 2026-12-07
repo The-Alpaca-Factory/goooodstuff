@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase as defaultSupabase } from '../lib/supabase';
 import {
-  createEdgeFunctionNotifier,
+  createWorkerNotifier,
   createTransportNotifier,
   type BookingNotificationContext,
   type BookingNotifier,
@@ -484,7 +484,7 @@ export async function approveHostBooking(
               notificationContext,
             ),
           )
-        : createEdgeFunctionNotifier(client);
+        : createWorkerNotifier(client);
 
   if (notifier) {
     try {
@@ -581,7 +581,7 @@ export async function rejectHostBooking(
               rejectionReason: booking.rejection_reason ?? trimmedReason,
             }),
           )
-        : createEdgeFunctionNotifier(client);
+        : createWorkerNotifier(client);
 
   if (notifier) {
     try {
@@ -761,7 +761,7 @@ export async function sendOverdueSlipReminder(
             };
           })
         : client
-          ? createEdgeFunctionNotifier(client)
+          ? createWorkerNotifier(client)
           : null;
 
   if (!notifier) {
