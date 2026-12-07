@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Server Code on Cloudflare Workers, Data and Auth on Supabase
