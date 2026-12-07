@@ -14,6 +14,8 @@ import { NavDrawer } from '../components/NavDrawer';
 import { ListingCardGrid } from '../components/discover/ListingCardGrid';
 import { ListingGridSkeleton } from '../components/discover/ListingGridSkeleton';
 import { ListingsLoadError } from '../components/discover/ListingsLoadError';
+import { DiscoverMap } from '../components/discover/DiscoverMap';
+import { ResultsSheet } from '../components/discover/ResultsSheet';
 import { DateStrip } from '../components/discover/DateStrip';
 import {
   FiltersSheet,
@@ -27,6 +29,7 @@ import {
   summarizeCategories,
 } from '../utils/discoverListingQuery';
 import { SortDropdown } from '../components/discover/SortDropdown';
+import type { SheetSnap } from '../utils/resultsSheetSnap';
 import type { ListingCategory, SortOption } from '../types';
 
 export function DiscoverPage() {
@@ -58,6 +61,9 @@ export function DiscoverPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
 
+  const [snap, setSnap] = useState<SheetSnap>('collapsed');
+  const [pickedSlug, setPickedSlug] = useState<string | null>(null);
+
   const [search, setSearch] = useState('');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [sheetFilters, setSheetFilters] =
@@ -75,6 +81,21 @@ export function DiscoverPage() {
     );
     return sortDiscoverListings(matching, sortBy, selectedDate, profile);
   }, [allListings, search, selectedDate, sheetFilters, sortBy, profile]);
+
+  // A pin that a filter removed must not stay selected.
+  const selectedSlug = filteredListings.some((l) => l.slug === pickedSlug)
+    ? pickedSlug
+    : null;
+
+  const handlePinSelect = (slug: string) => {
+    setPickedSlug(slug);
+    setSnap((current) => (current === 'collapsed' ? 'mid' : current));
+  };
+
+  const handleShowOnMap = (slug: string) => {
+    setPickedSlug(slug);
+    setSnap('collapsed');
+  };
 
   const matchedSlugs = useMemo(() => {
     const set = new Set<string>();
@@ -278,7 +299,17 @@ export function DiscoverPage() {
         </div>
       </div>
 
-      <main className="flex-1 overflow-y-auto px-4 pb-8 pt-3.5">
+      <main className="relative flex-1 overflow-hidden">
+        <DiscoverMap
+          listings={filteredListings}
+          selectedSlug={selectedSlug}
+          onSelect={handlePinSelect}
+        />
+        <ResultsSheet
+          snap={snap}
+          onSnapChange={setSnap}
+          selectedSlug={selectedSlug}
+        >
         <div className="mb-3.5 flex items-end justify-between gap-3">
           <div className="min-w-0">
             <h2 className="gs-title text-[22px] leading-tight text-foreground">
@@ -303,7 +334,14 @@ export function DiscoverPage() {
           </div>
 
           <div className="shrink-0">
-            <SortDropdown value={sortBy} onChange={setSortBy} align="right" />
+            <SortDropdown
+              value={sortBy}
+              onChange={setSortBy}
+              align="right"
+              onOpen={() =>
+                setSnap((current) => (current === 'collapsed' ? 'mid' : current))
+              }
+            />
           </div>
         </div>
 
@@ -320,9 +358,12 @@ export function DiscoverPage() {
             selectedDate={selectedDate}
             matchedSlugs={showForYouContext ? matchedSlugs : undefined}
             hasActiveFilters={hasActiveFilters}
+            selectedSlug={selectedSlug}
+            onShowOnMap={handleShowOnMap}
             onResetFilters={handleResetAllFilters}
           />
         )}
+        </ResultsSheet>
       </main>
 
       <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />

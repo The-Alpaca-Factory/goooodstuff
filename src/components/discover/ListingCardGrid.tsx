@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { SearchX, Sparkles, Star } from 'lucide-react';
+import { MapPin, SearchX, Sparkles, Star } from 'lucide-react';
 import { formatPrice, formatSessionBadge } from '../../data/listings';
 import { CategoryIcon } from '../CategoryIcon';
 import { getListingCategoryLabel } from '../../utils/category';
@@ -11,6 +11,8 @@ interface ListingCardGridProps {
   selectedDate: string | null;
   matchedSlugs?: Set<string>;
   hasActiveFilters?: boolean;
+  selectedSlug?: string | null;
+  onShowOnMap?: (slug: string) => void;
   onResetFilters: () => void;
 }
 
@@ -57,6 +59,8 @@ export function ListingCardGrid({
   selectedDate,
   matchedSlugs,
   hasActiveFilters = true,
+  selectedSlug = null,
+  onShowOnMap,
   onResetFilters,
 }: ListingCardGridProps) {
   const navigate = useNavigate();
@@ -103,6 +107,7 @@ export function ListingCardGrid({
         return (
           <article
             key={listing.slug}
+            data-listing-slug={listing.slug}
             onClick={() =>
               navigate(listingUrl, {
                 state: createListingNavState('/discover'),
@@ -119,7 +124,9 @@ export function ListingCardGrid({
             role="button"
             tabIndex={0}
             aria-label={`${listing.title} in ${listing.neighborhood}, ${formatPrice(listing.price)}`}
-            className="group flex cursor-pointer flex-col overflow-hidden rounded-[24px] bg-secondary/75 transition-all duration-200 hover:bg-secondary active:scale-[0.985]"
+            className={`group flex cursor-pointer flex-col overflow-hidden rounded-[24px] bg-secondary/75 transition-all duration-200 hover:bg-secondary active:scale-[0.985] ${
+              listing.slug === selectedSlug ? 'ring-2 ring-[var(--brand)]' : ''
+            }`}
           >
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[22px] bg-slate-200">
               {heroImage?.url && (
@@ -142,6 +149,20 @@ export function ListingCardGrid({
                   strokeWidth={2}
                 />
               </span>
+              {onShowOnMap && (
+                <button
+                  type="button"
+                  aria-label={`Show ${listing.title} on the map`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onShowOnMap(listing.slug);
+                  }}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-foreground shadow-xs transition active:scale-95"
+                >
+                  <MapPin size={15} strokeWidth={2} aria-hidden="true" />
+                </button>
+              )}
               {matchedSlugs?.has(listing.slug) && (
                 <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[var(--ink)]/85 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-xs backdrop-blur-xs">
                   <span

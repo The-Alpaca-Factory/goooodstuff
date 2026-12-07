@@ -123,7 +123,7 @@ Set these **Environment Variables** in Cloudflare Pages or Vercel (never expose 
 | `/onboarding/explore` | 3-step Guest onboarding (profile, interests, favorite Bangkok neighborhoods) |
 | `/onboarding/host` | 3-step Host onboarding & **Studio** application for **Host Verification** |
 | `/login` | Sign in with Email OTP / Magic Link / Password or Google OAuth |
-| `/discover` | Public **Discover** feed with live search, category chips, date strip, filters, and `For You` personalization |
+| `/discover` | Public **Discover** map of Bangkok with activity pins and a draggable results panel (search, category chips, date strip, filters, `For You` personalization) |
 | `/listings/:slug` | **Listing** detail with photo gallery, metrics, *About* sheet, and verified **Reviews** (`/activity/:slug` redirects here) |
 | `/listings/:slug/book` | Step 1 — Live **Session** date/time and seat count selector |
 | `/listings/:slug/review` | Step 2 — Seat breakdown, total, **Cancellation Policy**, and Thai Phone/LINE contact |

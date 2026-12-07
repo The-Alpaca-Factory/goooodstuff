@@ -7,12 +7,14 @@ interface SortDropdownProps {
   value: SortOption;
   onChange: (next: SortOption) => void;
   align?: 'left' | 'right';
+  onOpen?: () => void;
 }
 
 export function SortDropdown({
   value,
   onChange,
   align = 'right',
+  onOpen,
 }: SortDropdownProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -48,7 +50,10 @@ export function SortDropdown({
     <div ref={containerRef} className="relative inline-block">
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen((prev) => !prev);
+        }}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Sort activities: ${currentLabel}`}
