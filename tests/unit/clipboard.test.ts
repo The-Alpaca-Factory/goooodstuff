@@ -38,4 +38,59 @@ describe('copyTextToClipboard', () => {
     });
     expect(await copyTextToClipboard('x')).toBe(false);
   });
+
+  describe('execCommand fallback', () => {
+    const stubDom = (execCommand: () => boolean) => {
+      const removeChild = vi.fn();
+      const textarea = {
+        style: {},
+        setAttribute: vi.fn(),
+        focus: vi.fn(),
+        select: vi.fn(),
+      };
+      vi.stubGlobal('document', {
+        createElement: () => textarea,
+        body: { appendChild: vi.fn(), removeChild },
+        execCommand,
+      });
+      return { removeChild, textarea };
+    };
+
+    it('returns true when the Clipboard API is missing and execCommand succeeds', async () => {
+      vi.stubGlobal('navigator', {});
+      stubDom(() => true);
+      expect(await copyTextToClipboard('x')).toBe(true);
+    });
+
+    it('returns true when the Clipboard API rejects and execCommand succeeds', async () => {
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      });
+      stubDom(() => true);
+      expect(await copyTextToClipboard('x')).toBe(true);
+    });
+
+    it('removes the textarea after success', async () => {
+      vi.stubGlobal('navigator', {});
+      const { removeChild, textarea } = stubDom(() => true);
+      await copyTextToClipboard('x');
+      expect(removeChild).toHaveBeenCalledWith(textarea);
+    });
+
+    it('removes the textarea after execCommand returns false', async () => {
+      vi.stubGlobal('navigator', {});
+      const { removeChild, textarea } = stubDom(() => false);
+      expect(await copyTextToClipboard('x')).toBe(false);
+      expect(removeChild).toHaveBeenCalledWith(textarea);
+    });
+
+    it('removes the textarea after execCommand throws', async () => {
+      vi.stubGlobal('navigator', {});
+      const { removeChild, textarea } = stubDom(() => {
+        throw new Error('boom');
+      });
+      expect(await copyTextToClipboard('x')).toBe(false);
+      expect(removeChild).toHaveBeenCalledWith(textarea);
+    });
+  });
 });

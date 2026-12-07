@@ -222,14 +222,16 @@ export default function BookingPayPage() {
   const handleCopyPromptPayId = async () => {
     if (!staticPromptPay?.promptPayId) return;
     const copied = await copyTextToClipboard(staticPromptPay.promptPayId);
+    if (copyIdTimerRef.current !== null) {
+      window.clearTimeout(copyIdTimerRef.current);
+      copyIdTimerRef.current = null;
+    }
     if (!copied) {
+      setCopiedId(false);
       showToast('Could not copy the PromptPay ID');
       return;
     }
     setCopiedId(true);
-    if (copyIdTimerRef.current !== null) {
-      window.clearTimeout(copyIdTimerRef.current);
-    }
     copyIdTimerRef.current = window.setTimeout(() => {
       setCopiedId(false);
     }, 1800);

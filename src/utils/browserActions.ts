@@ -12,21 +12,25 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     }
   }
 
+  let textarea: HTMLTextAreaElement | null = null;
+  let appended = false;
   try {
-    const textarea = document.createElement('textarea');
+    textarea = document.createElement('textarea');
     textarea.value = text;
     textarea.setAttribute('readonly', '');
     textarea.style.position = 'fixed';
     textarea.style.top = '-9999px';
     textarea.style.left = '-9999px';
     document.body.appendChild(textarea);
+    appended = true;
     textarea.focus();
     textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
+    return document.execCommand('copy');
   } catch {
     return false;
+  } finally {
+    // Remove even if execCommand throws, so no stray textarea stays in the DOM
+    if (appended && textarea) document.body.removeChild(textarea);
   }
 }
 
