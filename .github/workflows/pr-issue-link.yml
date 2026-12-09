@@ -14,6 +14,8 @@ concurrency:
 
 jobs:
   issue-link:
+    # Dependabot PRs have no issue or evidence; the quality gate still checks them.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Check the PR description for an issue reference

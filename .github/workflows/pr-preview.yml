@@ -15,7 +15,10 @@ concurrency:
 # Runs pull request code, so it gets no secrets. pr-preview-upload.yml uploads the build from main.
 jobs:
   build:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Runs that Dependabot triggers get no secrets, so the upload step would fail.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     env:
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
