@@ -47,7 +47,7 @@ jobs:
 
       # Wrangler and its config come from main; the pull request supplies only static files.
       - if: steps.current.outputs.run
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: steps.current.outputs.run
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
