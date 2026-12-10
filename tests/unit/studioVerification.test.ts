@@ -12,6 +12,7 @@ import {
   getSafeExternalHttpUrl,
   getVerificationSubmissionRejection,
   normalizeVerificationNote,
+  resolveVerificationContactPrefill,
   validateStudioVerificationInput,
   validateVerificationLink,
 } from '../../src/utils/studioVerification';
@@ -277,6 +278,64 @@ describe('normalizeVerificationNote and validateStudioVerificationInput', () => 
     expect(getVerificationSubmissionRejection('unverified')).toBeNull();
     expect(getVerificationSubmissionRejection('rejected')).toBeNull();
     expect(getVerificationSubmissionRejection(undefined)).toBeNull();
+  });
+});
+
+describe('resolveVerificationContactPrefill', () => {
+  it('reads dbContact directly in Supabase mode without falling back to local email', () => {
+    expect(
+      resolveVerificationContactPrefill({
+        isSupabaseConfigured: true,
+        dbContact: ' 089-111-2233 ',
+        localContact: 'ploy@example.com',
+      }),
+    ).toBe('089-111-2233');
+
+    expect(
+      resolveVerificationContactPrefill({
+        isSupabaseConfigured: true,
+        dbContact: null,
+        localContact: 'ploy@example.com',
+      }),
+    ).toBe('');
+
+    expect(
+      resolveVerificationContactPrefill({
+        isSupabaseConfigured: true,
+        dbContact: '   ',
+        localContact: '081-234-5678',
+      }),
+    ).toBe('');
+  });
+
+  it('keeps phone and @line_id in local mode while skipping email addresses', () => {
+    expect(
+      resolveVerificationContactPrefill({
+        isSupabaseConfigured: false,
+        localContact: ' 081-234-5678 ',
+      }),
+    ).toBe('081-234-5678');
+
+    expect(
+      resolveVerificationContactPrefill({
+        isSupabaseConfigured: false,
+        localContact: ' @ariclay_bkk ',
+      }),
+    ).toBe('@ariclay_bkk');
+
+    expect(
+      resolveVerificationContactPrefill({
+        isSupabaseConfigured: false,
+        localContact: 'panisara@example.com',
+      }),
+    ).toBe('');
+
+    expect(
+      resolveVerificationContactPrefill({
+        isSupabaseConfigured: false,
+        localContact: undefined,
+      }),
+    ).toBe('');
   });
 });
 

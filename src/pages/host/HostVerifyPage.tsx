@@ -39,6 +39,7 @@ import {
 } from '../../utils/studioApplicationDisplay';
 import {
   getSafeExternalHttpUrl,
+  resolveVerificationContactPrefill,
   validateStudioVerificationInput,
 } from '../../utils/studioVerification';
 import { CategoryIcon } from '../../components/CategoryIcon';
@@ -148,10 +149,10 @@ export function HostVerifyPage() {
         verificationNote: activeStudio.verification_note ?? null,
         rejectionNote: activeStudio.rejection_note ?? null,
         verifiedAt: activeStudio.verified_at ?? null,
-        contact:
-          dbProfile?.contact_phone_or_line?.trim() ||
-          profile.contact?.trim() ||
-          '',
+        contact: resolveVerificationContactPrefill({
+          isSupabaseConfigured: true,
+          dbContact: dbProfile?.contact_phone_or_line,
+        }),
       };
     }
 
@@ -167,7 +168,10 @@ export function HostVerifyPage() {
       verificationNote: profile.studioVerificationNote ?? null,
       rejectionNote: profile.studioRejectionNote ?? null,
       verifiedAt: null,
-      contact: profile.contact?.trim() || '',
+      contact: resolveVerificationContactPrefill({
+        isSupabaseConfigured: false,
+        localContact: profile.contact,
+      }),
     };
   }, [activeStudio, dbProfile, hasLocalStudio, profile]);
 

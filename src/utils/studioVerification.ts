@@ -4,6 +4,24 @@ import type {
   UserProfile,
 } from '../types';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function resolveVerificationContactPrefill(options: {
+  isSupabaseConfigured: boolean;
+  dbContact?: string | null;
+  localContact?: string | null;
+}): string {
+  if (options.isSupabaseConfigured) {
+    return options.dbContact?.trim() || '';
+  }
+
+  const cleanLocalContact = options.localContact?.trim() || '';
+  if (!cleanLocalContact || EMAIL_PATTERN.test(cleanLocalContact)) {
+    return '';
+  }
+  return cleanLocalContact;
+}
+
 export function getSafeExternalHttpUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
