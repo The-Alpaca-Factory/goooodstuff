@@ -49,10 +49,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         # Deploys call the gate as workflow_call, so they always apply the migrations.
         run: |
-          if [ "$EVENT" != "pull_request" ] || ! git diff --quiet "$BASE_SHA" HEAD -- supabase/ .github/workflows/quality-gate.yml; then
+          if [ "$EVENT" != "pull_request" ] || ! git diff --quiet "$BASE_SHA" HEAD -- supabase/ src/services/ tests/integration/ .github/workflows/quality-gate.yml; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "No change in supabase/ or this workflow, skipping."
+            echo "No change in supabase/, src/services/, tests/integration/ or this workflow, skipping."
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.changes.outputs.run == 'true'
@@ -68,3 +68,24 @@ jobs:
       - name: Lint the database
         if: steps.changes.outputs.run == 'true'
         run: supabase db lint --level error --fail-on error
+      - if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - if: steps.changes.outputs.run == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - if: steps.changes.outputs.run == 'true'
+        run: bun install --frozen-lockfile
+      - name: Integration tests against the local Supabase
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          if [ -z "${API_URL:-}" ] || [ -z "${ANON_KEY:-}" ] || [ -z "${SERVICE_ROLE_KEY:-}" ]; then
+            echo "::error::supabase status did not print API_URL, ANON_KEY and SERVICE_ROLE_KEY. Names it printed:"
+            supabase status -o env | cut -d= -f1
+            exit 1
+          fi
+          VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_ANON_KEY="$ANON_KEY" \
+            SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" bun run test:integration
