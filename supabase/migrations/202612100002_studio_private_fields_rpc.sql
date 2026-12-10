@@ -24,5 +24,6 @@ as $$
     and (s.owner_id = auth.uid() or public.is_admin());
 $$;
 
-revoke all on function public.get_studio_private_fields(uuid[]) from public;
+-- Supabase grants EXECUTE to anon directly, so revoking from public alone leaves it callable.
+revoke all on function public.get_studio_private_fields(uuid[]) from public, anon;
 grant execute on function public.get_studio_private_fields(uuid[]) to authenticated;
