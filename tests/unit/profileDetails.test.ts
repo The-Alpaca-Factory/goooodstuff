@@ -71,6 +71,7 @@ describe('getStudioVerificationLabel', () => {
     expect(getStudioVerificationLabel('rejected')).toBe(
       'Studio Verification Needs Update',
     );
+    expect(getStudioVerificationLabel('unverified')).toBe('Unverified Studio');
     expect(getStudioVerificationLabel('pending')).toBe(
       'Studio Pending Verification',
     );

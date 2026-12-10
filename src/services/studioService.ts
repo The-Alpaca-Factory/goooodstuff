@@ -460,7 +460,7 @@ export async function submitHostApplication(
         primary_neighborhood: cleanNeighborhood,
         teaching_categories: cleanTeachingCategories,
         custom_categories: cleanCustomCategories,
-        verification_status: 'pending',
+        verification_status: 'unverified',
       })
       .select('*')
       .single<StudioRow>();

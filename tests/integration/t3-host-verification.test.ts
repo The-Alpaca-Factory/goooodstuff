@@ -68,7 +68,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     await registry.cleanupAll();
   });
 
-  it('submits a newly signed-up User Studio application as pending and dispatches an admin notification via emailTransport', async () => {
+  it('creates a new Studio as unverified via submitHostApplication and transitions to pending with verification_link', async () => {
     mockEmail.clear();
 
     const beforeRes = await fetchMyStudio({ client: hostA.client });
@@ -99,7 +99,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
       primary_neighborhood: 'Ari',
       teaching_categories: ['Craft'],
       custom_categories: ['Wheel Throwing', 'Glazing'],
-      verification_status: 'pending',
+      verification_status: 'unverified',
       rejection_note: null,
       verified_at: null,
     });
@@ -118,13 +118,29 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
       value: 'host_applied',
     });
 
-    // Host A can fetch their own pending Studio
+    // Host A can fetch their own unverified Studio
     const myStudioRes = await fetchMyStudio({ client: hostA.client });
     expect(myStudioRes.error).toBeNull();
     expect(myStudioRes.studio?.id).toBe(hostAStudioId);
-    expect(myStudioRes.studio?.verification_status).toBe('pending');
+    expect(myStudioRes.studio?.verification_status).toBe('unverified');
 
-    // Also submit Host B's Studio for subsequent rejection tests
+    // Host A submits verification via DB update with verification_link -> 'pending'
+    const { data: submittedA, error: submitAError } = await hostA.client
+      .from('studios')
+      .update({
+        verification_status: 'pending',
+        verification_link: 'https://instagram.com/ariclaycollective',
+      })
+      .eq('id', hostAStudioId)
+      .select('verification_status, verification_link')
+      .single();
+    expect(submitAError).toBeNull();
+    expect(submittedA).toEqual({
+      verification_status: 'pending',
+      verification_link: 'https://instagram.com/ariclaycollective',
+    });
+
+    // Also create and submit Host B's Studio for subsequent rejection tests
     const submitB = await submitHostApplication(
       {
         name: 'Thonglor Matcha Lab',
@@ -141,8 +157,20 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     );
 
     expect(submitB.error).toBeNull();
-    expect(submitB.studio?.verification_status).toBe('pending');
+    expect(submitB.studio?.verification_status).toBe('unverified');
     hostBStudioId = submitB.studio!.id;
+
+    const { data: submittedB, error: submitBError } = await hostB.client
+      .from('studios')
+      .update({
+        verification_status: 'pending',
+        verification_link: 'https://instagram.com/thonglormatchalab',
+      })
+      .eq('id', hostBStudioId)
+      .select('verification_status')
+      .single();
+    expect(submitBError).toBeNull();
+    expect(submittedB?.verification_status).toBe('pending');
   });
 
   it('blocks non-admin Users from listing other pending Studios and from calling approveStudio or rejectStudio', async () => {
@@ -327,7 +355,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
       'Updated Host Verification',
     );
 
-    // Admin sees Host B in rejected filter and approves upon reconsideration
+    // Admin sees Host B in rejected filter, then Host B resubmits rejected -> pending and Admin approves
     const rejectedList = await listStudioApplications('rejected', {
       client: adminUser.client,
     });
@@ -335,6 +363,21 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     expect(rejectedList.applications.some((s) => s.id === hostBStudioId)).toBe(
       true,
     );
+
+    const { data: resubmittedB, error: resubmitBError } = await hostB.client
+      .from('studios')
+      .update({
+        verification_status: 'pending',
+        verification_link: 'https://instagram.com/thonglormatcha_atelier',
+      })
+      .eq('id', hostBStudioId)
+      .select('verification_status, rejection_note')
+      .single();
+    expect(resubmitBError).toBeNull();
+    expect(resubmittedB).toEqual({
+      verification_status: 'pending',
+      rejection_note: null,
+    });
 
     mockEmail.clear();
     const reconsiderRes = await approveStudio(hostBStudioId, {

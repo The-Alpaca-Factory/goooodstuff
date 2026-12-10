@@ -195,18 +195,18 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     expect(invalidMimeErr).not.toBeNull();
   });
 
-  it('allows unverified Host to create paused draft listing + sessions, but blocks publishing', async () => {
+  it('allows unverified Host to publish free (฿0) listing and create paid paused draft + sessions, while blocking paid publishing', async () => {
     const sessionTime = futureSessionRange(3, 7, 2);
 
-    // Unverified Host CANNOT publish directly
+    // Unverified Host CANNOT publish a paid listing directly
     const publishAttempt = await createListingWithSessions(
       {
         slug: `t4-${runSuffix}-pending-pub`,
-        title: 'Unverified Publish Attempt',
+        title: 'Unverified Paid Publish Attempt',
         category: 'Craft',
         neighborhood: 'Ari',
         meetingPoint: 'Soi Ari 4',
-        price: 0,
+        price: 850,
         durationHours: 2,
         maxGroupSize: 6,
         cancellationPolicy: 'free_24h',
@@ -217,6 +217,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
           included: [],
           goodToKnow: [],
         },
+        promptPayQr: { qrImageUrl: uploadedQrUrl },
         status: 'published',
         sessions: [{ ...sessionTime, capacity: 6 }],
       },
@@ -225,7 +226,37 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     expect(publishAttempt.listing).toBeNull();
     expect(publishAttempt.error).toMatch(/Host Verification/i);
 
-    // Unverified Host CAN create a paused draft + session
+    // Unverified Host CAN publish a free (฿0) listing without Host Verification or QR
+    const freeUnverifiedRes = await createListingWithSessions(
+      {
+        slug: `t4-${runSuffix}-unverified-free`,
+        title: 'Unverified Studio Free Open Jam',
+        category: 'Craft',
+        neighborhood: 'Ari',
+        meetingPoint: 'Soi Ari 4',
+        price: 0,
+        durationHours: 2,
+        maxGroupSize: 8,
+        cancellationPolicy: 'free_24h',
+        images: [{ url: uploadedCoverUrl, alt: 'Cover' }],
+        about: {
+          intro: 'Free community craft jam.',
+          steps: [],
+          included: [],
+          goodToKnow: [],
+        },
+        promptPayQr: null,
+        status: 'published',
+        sessions: [{ ...sessionTime, capacity: 8 }],
+      },
+      { client: pendingHost.client },
+    );
+    expect(freeUnverifiedRes.error).toBeNull();
+    expect(freeUnverifiedRes.listing).not.toBeNull();
+    expect(freeUnverifiedRes.listing?.status).toBe('published');
+    expect(freeUnverifiedRes.listing?.price).toBe(0);
+
+    // Unverified Host CAN create a paid paused draft + session
     const draftRes = await createListingWithSessions(
       {
         slug: `t4-${runSuffix}-pending-draft`,
@@ -255,18 +286,18 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     expect(draftRes.listing?.sessions?.length).toBe(1);
     pendingDraftListingId = draftRes.listing?.id ?? '';
 
-    // Fetching own studio listings returns pending studio + paused draft
+    // Fetching own studio listings returns unverified studio + drafts
     const myStudioRes = await fetchMyStudioListings({
       client: pendingHost.client,
     });
     expect(myStudioRes.error).toBeNull();
     expect(myStudioRes.studio?.id).toBe(pendingStudioId);
-    expect(myStudioRes.studio?.verification_status).toBe('pending');
+    expect(myStudioRes.studio?.verification_status).toBe('unverified');
     expect(
       myStudioRes.listings.some((l) => l.id === pendingDraftListingId),
     ).toBe(true);
 
-    // Unverified Host CANNOT toggle draft to published
+    // Unverified Host CANNOT toggle paid draft to published
     const toggleRes = await toggleListingStatus(
       pendingDraftListingId,
       'published',
