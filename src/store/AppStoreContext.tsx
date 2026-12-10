@@ -203,6 +203,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const {
     updateProfile,
+    updateStudioProfile,
     completeSignUpOnboarding,
     completeHostOnboarding,
     loginUser,
@@ -236,6 +237,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       addWalkInGuest,
       setHostPromptPayQr,
       updateProfile,
+      updateStudioProfile,
       completeSignUpOnboarding,
       completeHostOnboarding,
       loginUser,
@@ -269,6 +271,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       addWalkInGuest,
       setHostPromptPayQr,
       updateProfile,
+      updateStudioProfile,
       completeSignUpOnboarding,
       completeHostOnboarding,
       loginUser,

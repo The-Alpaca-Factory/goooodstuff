@@ -110,6 +110,36 @@ describe('loadInitialState', () => {
       loadInitialStateWithEmptyStore().profile,
     );
   });
+
+  it('preserves valid v1 studioVerificationStatus values and drops invalid ones', () => {
+    for (const status of [
+      'unverified',
+      'pending',
+      'approved',
+      'rejected',
+    ] as const) {
+      save({
+        profile: {
+          name: 'Ploy',
+          role: 'host',
+          studioName: 'Ari Clay',
+          studioVerificationStatus: status,
+        },
+      });
+      const state = loadInitialState();
+      expect(state.profile.studioVerificationStatus).toBe(status);
+      expect(state.profile.studioName).toBe('Ari Clay');
+    }
+
+    save({
+      profile: {
+        name: 'Ploy',
+        role: 'host',
+        studioVerificationStatus: 'unknown_legacy_status',
+      },
+    });
+    expect(loadInitialState().profile.studioVerificationStatus).toBeUndefined();
+  });
 });
 
 function loadInitialStateWithEmptyStore() {

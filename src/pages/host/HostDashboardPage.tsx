@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, Plus } from 'lucide-react';
+import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuth } from '../../store/auth';
 import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
@@ -32,10 +32,13 @@ import {
   getLocalGuestMetrics,
   type HostStatusFilter,
 } from '../../utils/hostDashboardMetrics';
+import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
+import { hasHostStudioProfile } from '../../utils/studioProfile';
 import type { Listing } from '../../types';
 
 export default function HostDashboardPage() {
   const {
+    profile,
     hostListings: localHostListings,
     getBookingsForListing,
     toggleHostListingStatus: toggleLocalListingStatus,
@@ -206,6 +209,23 @@ export default function HostDashboardPage() {
     !loading &&
     Boolean(user) &&
     !studio;
+  const isDashboardReady =
+    !loading &&
+    !(isSupabaseConfigured && authLoading) &&
+    !needsAuth &&
+    !needsStudioOnboarding;
+  const hasStudio = hasHostStudioProfile(isSupabaseConfigured, profile, studio);
+  const studioDisplayName = isSupabaseConfigured
+    ? studio?.name
+    : profile.studioName?.trim() || 'Your Studio Profile';
+  const studioNeighborhood = isSupabaseConfigured
+    ? studio?.primary_neighborhood
+    : profile.savedAreas?.[0];
+  const effectiveStatus =
+    (isSupabaseConfigured
+      ? studio?.verification_status
+      : profile.studioVerificationStatus) ?? 'unverified';
+  const statusBadge = getStatusBadgeConfig(effectiveStatus);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
@@ -229,6 +249,45 @@ export default function HostDashboardPage() {
           <span>New</span>
         </Link>
       </header>
+
+      {isDashboardReady && (
+        <div className="shrink-0 px-5 pb-2.5">
+          <Link
+            to="/host/studio"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-2.5 transition hover:bg-secondary/50 active:scale-[0.99]"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
+                <Store size={17} strokeWidth={2} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13.5px] font-bold text-foreground">
+                  {studioDisplayName}
+                </p>
+                <p className="truncate text-[11.5px] font-medium text-muted-foreground">
+                  {hasStudio
+                    ? `${studioNeighborhood || 'Bangkok'} · Studio Profile`
+                    : 'Set up your Studio Profile'}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {hasStudio && (
+                <span
+                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${statusBadge.className}`}
+                >
+                  {statusBadge.label}
+                </span>
+              )}
+              <ChevronRight
+                size={16}
+                className="text-muted-foreground"
+                aria-hidden="true"
+              />
+            </div>
+          </Link>
+        </div>
+      )}
 
       {isSupabaseConfigured && verificationStatus === 'pending' && (
         <VerificationPendingNotice />

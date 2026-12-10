@@ -4,6 +4,7 @@ import type {
   Listing,
   PromptPayQrConfig,
   StudioAddress,
+  StudioVerificationStatus,
   UserRole,
 } from '../types';
 import {
@@ -45,6 +46,25 @@ function sanitizeStudioAddress(raw: unknown): StudioAddress | undefined {
     city,
     postalCode,
   };
+}
+
+const VALID_VERIFICATION_STATUSES = new Set<StudioVerificationStatus>([
+  'unverified',
+  'pending',
+  'approved',
+  'rejected',
+]);
+
+function sanitizeStudioVerificationStatus(
+  raw: unknown,
+): StudioVerificationStatus | undefined {
+  if (
+    typeof raw === 'string' &&
+    VALID_VERIFICATION_STATUSES.has(raw as StudioVerificationStatus)
+  ) {
+    return raw as StudioVerificationStatus;
+  }
+  return undefined;
 }
 
 export const STORAGE_KEY = 'goooodstuff_poc_v1';
@@ -101,6 +121,9 @@ export function loadInitialState(): PersistedState {
     const customCategories = sanitizeCustomCategories(
       rawProfile.customCategories,
     );
+    const studioVerificationStatus = sanitizeStudioVerificationStatus(
+      rawProfile.studioVerificationStatus,
+    );
 
     return {
       bookings: sanitizeList(parsed.bookings, sanitizeBooking),
@@ -114,6 +137,9 @@ export function loadInitialState(): PersistedState {
         ...(studioName ? { studioName } : { studioName: undefined }),
         ...(studioAddress ? { studioAddress } : {}),
         ...(hostBio ? { hostBio } : { hostBio: undefined }),
+        ...(studioVerificationStatus
+          ? { studioVerificationStatus }
+          : { studioVerificationStatus: undefined }),
         interests: Array.isArray(rawProfile.interests)
           ? rawProfile.interests
           : DEFAULT_PROFILE.interests,

@@ -167,7 +167,7 @@ A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/chec
 | `/`                      | Welcome screen with brand mascot, Sign Up / Log In CTAs, and Continue as guest bypass to Discover                                                                |
 | `/onboarding`            | 2-step Sign Up entry (name & email first, then role chooser branching into Guest or Host onboarding)                                                             |
 | `/onboarding/explore`    | Guest onboarding (interests and favorite Bangkok neighborhoods, or name & email first if visited directly)                                                       |
-| `/onboarding/host`       | Host onboarding & **Studio** application for **Host Verification**                                                                                               |
+| `/onboarding/host`       | Host onboarding to create an unverified **Studio** profile (ready to publish free workshops immediately)                                                         |
 | `/login`                 | Sign in with Email OTP / Magic Link / Password or Google OAuth                                                                                                   |
 | `/discover`              | Public **Discover** feed with live search, category chips, date strip, filters, and `For You` personalization                                                    |
 | `/listings/:slug`        | **Listing** detail with photo gallery, metrics, _About_ sheet, and verified **Reviews** (`/activity/:slug` redirects here)                                       |
@@ -178,6 +178,7 @@ A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/chec
 | `/bookings`              | My Bookings (`Upcoming`, `Completed`, `Cancelled`) with >24h self-cancel and refund tracking                                                                     |
 | `/profile`               | User profile, interests, favorite neighborhoods, saved Listings, and Sign Out                                                                                    |
 | `/host`                  | **Host Studio** dashboard with verification status banner and published/paused **Listings**                                                                      |
+| `/host/studio`           | **Studio** profile editor (name, bio, neighborhood, categories) with current **Host Verification** status                                                        |
 | `/host/new`              | Create a **Listing** with cover photos, map pin, pricing, **Cancellation Policy**, **Static PromptPay QR**, and **Sessions**                                     |
 | `/host/:slug/edit`       | Edit an existing **Listing**, schedule, or PromptPay QR                                                                                                          |
 | `/host/:slug/guests`     | **Host** Guest List — inspect signed **Transfer Slips**, Approve/Reject, Check-In, add **Walk-in Guests**, cancel **Session**, **Mark Refunded**, and export CSV |

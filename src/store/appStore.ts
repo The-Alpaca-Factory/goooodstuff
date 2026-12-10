@@ -1,4 +1,6 @@
 import { createContext, useContext } from 'react';
+import type { StudioRow } from '../lib/supabase';
+import type { NormalizedStudioProfileInput } from '../utils/studioProfile';
 import type {
   Booking,
   UserProfile,
@@ -40,6 +42,9 @@ export interface AppStoreContextValue {
   addWalkInGuest: (input: AddWalkInGuestInput) => Booking;
   setHostPromptPayQr: (config: PromptPayQrConfig | null) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
+  updateStudioProfile: (
+    input: NormalizedStudioProfileInput,
+  ) => Promise<{ studio: StudioRow | null; error: string | null }>;
   completeSignUpOnboarding: (input: SignUpOnboardingInput) => void;
   completeHostOnboarding: (input: HostOnboardingInput) => void;
   loginUser: (contact?: string) => void;

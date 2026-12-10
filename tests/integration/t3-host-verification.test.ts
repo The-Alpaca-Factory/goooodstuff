@@ -11,6 +11,7 @@ import {
   listStudioApplications,
   rejectStudio,
   submitHostApplication,
+  updateStudioProfile,
 } from '../../src/services/studioService';
 
 describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Queue', () => {
@@ -103,20 +104,12 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
       rejection_note: null,
       verified_at: null,
     });
-    expect(submitRes.notification).toEqual({ sent: true, mode: 'mock' });
+    expect(submitRes.notification).toEqual({ sent: false, mode: 'skipped' });
 
     hostAStudioId = submitRes.studio!.id;
 
-    // Verify admin notification email was sent via mocked transport
-    expect(mockEmail.sentMessages).toHaveLength(1);
-    const adminAlert = mockEmail.sentMessages[0];
-    expect(adminAlert.to).toBe(adminNotificationEmail);
-    expect(adminAlert.subject).toContain('Ari Clay Collective');
-    expect(adminAlert.html).toContain('Ploy Ari');
-    expect(adminAlert.tags).toContainEqual({
-      name: 'event',
-      value: 'host_applied',
-    });
+    // Onboarding does not auto-apply for verification or send an admin email
+    expect(mockEmail.sentMessages).toHaveLength(0);
 
     // Host A can fetch their own unverified Studio
     const myStudioRes = await fetchMyStudio({ client: hostA.client });
@@ -281,6 +274,46 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     const hostAStudio = await fetchMyStudio({ client: hostA.client });
     expect(hostAStudio.studio?.verification_status).toBe('approved');
     expect(hostAStudio.studio?.verified_at).toBeTruthy();
+
+    // Updating an approved Studio's profile preserves 'approved' status and sends no email
+    mockEmail.clear();
+    const emptyNameUpdate = await updateStudioProfile(
+      {
+        name: '   ',
+        bio: 'Updated bio',
+        primaryNeighborhood: 'Ari',
+        teachingCategories: ['Craft'],
+      },
+      { client: hostA.client },
+    );
+    expect(emptyNameUpdate.studio).toBeNull();
+    expect(emptyNameUpdate.error).toMatch(/studio name is required/i);
+
+    const profileUpdateRes = await updateStudioProfile(
+      {
+        name: 'Ari Clay Collective · Studio',
+        bio: 'Sunlit stoneware studio near BTS Ari Exit 3.',
+        primaryNeighborhood: 'Saphan Khwai',
+        teachingCategories: ['Craft', 'Culture'],
+        customCategories: ['Wheel Throwing', 'Ceramic Glazing'],
+      },
+      {
+        client: hostA.client,
+        emailTransport: mockEmail.transport,
+      },
+    );
+    expect(profileUpdateRes.error).toBeNull();
+    expect(profileUpdateRes.studio).toMatchObject({
+      id: hostAStudioId,
+      name: 'Ari Clay Collective · Studio',
+      bio: 'Sunlit stoneware studio near BTS Ari Exit 3.',
+      primary_neighborhood: 'Saphan Khwai',
+      teaching_categories: ['Craft', 'Culture'],
+      custom_categories: ['Wheel Throwing', 'Ceramic Glazing'],
+      verification_status: 'approved',
+      verified_at: hostAStudio.studio?.verified_at,
+    });
+    expect(mockEmail.sentMessages).toHaveLength(0);
   });
 
   it('requires a non-empty rejection note, rejects a Studio with host email, supports Host detail updates, and allows Admin reconsideration', async () => {
@@ -328,7 +361,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     expect(myRejected.studio?.verification_status).toBe('rejected');
     expect(myRejected.studio?.rejection_note).toBe(note);
 
-    // Host B updates their Studio details via submitHostApplication (resubmission alert to admin)
+    // Host B updates their Studio details via submitHostApplication without sending verification email
     mockEmail.clear();
     const updateRes = await submitHostApplication(
       {
@@ -349,11 +382,8 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     expect(updateRes.isUpdate).toBe(true);
     expect(updateRes.studio?.name).toBe('Thonglor Matcha Atelier');
     expect(updateRes.studio?.bio).toContain('BTS Thong Lo');
-    expect(mockEmail.sentMessages).toHaveLength(1);
-    expect(mockEmail.sentMessages[0].to).toBe(adminNotificationEmail);
-    expect(mockEmail.sentMessages[0].subject).toContain(
-      'Updated Host Verification',
-    );
+    expect(updateRes.notification).toEqual({ sent: false, mode: 'skipped' });
+    expect(mockEmail.sentMessages).toHaveLength(0);
 
     // Admin sees Host B in rejected filter, then Host B resubmits rejected -> pending and Admin approves
     const rejectedList = await listStudioApplications('rejected', {

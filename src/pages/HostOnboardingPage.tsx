@@ -272,9 +272,7 @@ export function HostOnboardingPage() {
 
     if (isSupabaseConfigured) {
       if (!user) {
-        setSubmitError(
-          'Please sign in first to submit your Studio application.',
-        );
+        setSubmitError('Please sign in first to save your Studio Profile.');
         setStep('account');
         return;
       }
@@ -308,7 +306,7 @@ export function HostOnboardingPage() {
         setSubmitting(false);
         setSubmitError(
           studioRes.error ??
-            'Could not submit your Studio application. Please try again.',
+            'Could not save your Studio Profile. Please try again.',
         );
         return;
       }
@@ -339,6 +337,8 @@ export function HostOnboardingPage() {
     const cleanStudio = studioName.trim() || `${firstName}'s Studio`;
     const primaryArea = derivePrimaryAreaFromAddress(studioAddress);
 
+    const readyMessage = `${cleanStudio} Studio Profile created — publish free workshops now or verify later for paid workshops.`;
+
     return (
       <CelebrationStep
         name={firstName}
@@ -349,8 +349,12 @@ export function HostOnboardingPage() {
         savedAreas={[primaryArea]}
         primaryActionLabel="CREATE MY WORKSHOP"
         onPrimaryAction={() => {
-          showToast(`${cleanStudio} is up and running on Goooodstuff!`);
+          showToast(readyMessage);
           navigate('/host/new', { replace: true });
+        }}
+        onSecondaryAction={() => {
+          showToast(readyMessage);
+          navigate('/host', { replace: true });
         }}
       />
     );
