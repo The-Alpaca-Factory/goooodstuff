@@ -83,6 +83,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             isAdmin: false,
             studioId: undefined,
             studioVerificationStatus: undefined,
+            studioVerificationLink: undefined,
+            studioVerificationNote: undefined,
             studioRejectionNote: undefined,
             isAuthenticated: false,
           },
@@ -128,6 +130,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         studioName: dbStudio?.name,
         hostBio: dbStudio?.bio || undefined,
         studioVerificationStatus: dbStudio?.verification_status,
+        studioVerificationLink: dbStudio?.verification_link ?? undefined,
+        studioVerificationNote: dbStudio?.verification_note ?? null,
         studioRejectionNote: dbStudio?.rejection_note ?? null,
         tagline: dbStudio
           ? `${dbStudio.name} · Bangkok host`
@@ -206,6 +210,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     updateStudioProfile,
     completeSignUpOnboarding,
     completeHostOnboarding,
+    submitStudioVerification,
     loginUser,
     signOut,
   } = useProfileActions({ setState, stateRef });
@@ -240,6 +245,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       updateStudioProfile,
       completeSignUpOnboarding,
       completeHostOnboarding,
+      submitStudioVerification,
       loginUser,
       signOut,
       showToast,
@@ -274,6 +280,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       updateStudioProfile,
       completeSignUpOnboarding,
       completeHostOnboarding,
+      submitStudioVerification,
       loginUser,
       signOut,
       showToast,

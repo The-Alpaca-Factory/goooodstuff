@@ -179,10 +179,11 @@ A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/chec
 | `/profile`               | User profile, interests, favorite neighborhoods, saved Listings, and Sign Out                                                                                    |
 | `/host`                  | **Host Studio** dashboard with verification status banner and published/paused **Listings**                                                                      |
 | `/host/studio`           | **Studio** profile editor (name, bio, neighborhood, categories) with current **Host Verification** status                                                        |
+| `/host/verify`           | **Host** Studio verification submission and status screen (unlocks paid **Listings**)                                                                            |
 | `/host/new`              | Create a **Listing** with cover photos, map pin, pricing, **Cancellation Policy**, **Static PromptPay QR**, and **Sessions**                                     |
 | `/host/:slug/edit`       | Edit an existing **Listing**, schedule, or PromptPay QR                                                                                                          |
 | `/host/:slug/guests`     | **Host** Guest List — inspect signed **Transfer Slips**, Approve/Reject, Check-In, add **Walk-in Guests**, cancel **Session**, **Mark Refunded**, and export CSV |
-| `/admin`                 | Platform Admin **Host Verification** queue (approve or reject pending **Studios**)                                                                               |
+| `/admin`                 | Platform Admin **Host Verification** queue (review submitted **Studios** and their verification links)                                                           |
 
 ## Contributing
 

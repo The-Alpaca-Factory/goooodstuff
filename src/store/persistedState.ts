@@ -58,13 +58,17 @@ const VALID_VERIFICATION_STATUSES = new Set<StudioVerificationStatus>([
 function sanitizeStudioVerificationStatus(
   raw: unknown,
 ): StudioVerificationStatus | undefined {
-  if (
-    typeof raw === 'string' &&
+  return typeof raw === 'string' &&
     VALID_VERIFICATION_STATUSES.has(raw as StudioVerificationStatus)
-  ) {
-    return raw as StudioVerificationStatus;
-  }
-  return undefined;
+    ? (raw as StudioVerificationStatus)
+    : undefined;
+}
+
+function sanitizeOptionalNote(raw: unknown): string | null | undefined {
+  if (raw === null) return null;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return trimmed || null;
 }
 
 export const STORAGE_KEY = 'goooodstuff_poc_v1';
@@ -124,6 +128,17 @@ export function loadInitialState(): PersistedState {
     const studioVerificationStatus = sanitizeStudioVerificationStatus(
       rawProfile.studioVerificationStatus,
     );
+    const studioVerificationLink =
+      typeof rawProfile.studioVerificationLink === 'string' &&
+      rawProfile.studioVerificationLink.trim()
+        ? rawProfile.studioVerificationLink.trim()
+        : undefined;
+    const studioVerificationNote = sanitizeOptionalNote(
+      rawProfile.studioVerificationNote,
+    );
+    const studioRejectionNote = sanitizeOptionalNote(
+      rawProfile.studioRejectionNote,
+    );
 
     return {
       bookings: sanitizeList(parsed.bookings, sanitizeBooking),
@@ -140,6 +155,15 @@ export function loadInitialState(): PersistedState {
         ...(studioVerificationStatus
           ? { studioVerificationStatus }
           : { studioVerificationStatus: undefined }),
+        ...(studioVerificationLink
+          ? { studioVerificationLink }
+          : { studioVerificationLink: undefined }),
+        ...(studioVerificationNote !== undefined
+          ? { studioVerificationNote }
+          : { studioVerificationNote: undefined }),
+        ...(studioRejectionNote !== undefined
+          ? { studioRejectionNote }
+          : { studioRejectionNote: undefined }),
         interests: Array.isArray(rawProfile.interests)
           ? rawProfile.interests
           : DEFAULT_PROFILE.interests,

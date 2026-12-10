@@ -21,7 +21,10 @@ import {
 import { AdminAccessRestricted } from '../components/admin/AdminAccessRestricted';
 import { StudioApplicationCard } from '../components/admin/StudioApplicationCard';
 import { StudioApplicationFilterTabs } from '../components/admin/StudioApplicationFilterTabs';
-import { countApplicationsByStatus } from '../utils/studioApplicationDisplay';
+import {
+  countApplicationsByStatus,
+  filterAdminQueueApplications,
+} from '../utils/studioApplicationDisplay';
 
 export function AdminVerificationPage() {
   const { isSupabaseConfigured, authLoading, user, dbProfile } = useAuth();
@@ -51,7 +54,7 @@ export function AdminVerificationPage() {
       setLoadError(error);
       return;
     }
-    setApplications(rows);
+    setApplications(filterAdminQueueApplications(rows));
   }, [isAdmin]);
 
   useEffect(() => {

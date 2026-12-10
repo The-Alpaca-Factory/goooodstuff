@@ -7,6 +7,13 @@ import {
 } from '../lib/supabase';
 import type { EmailMessage, EmailTransport } from '../lib/emailTransport';
 import { createApiClient, readSuccess } from '../lib/notificationApi';
+import type { SubmitStudioVerificationInput } from '../types';
+import {
+  getVerificationSubmissionRejection,
+  validateStudioVerificationInput,
+} from '../utils/studioVerification';
+
+export type { SubmitStudioVerificationInput };
 
 export type HostVerificationEvent =
   | 'host_applied'
@@ -55,6 +62,12 @@ export interface NotificationDispatchResult {
 export interface SubmitHostApplicationResult {
   studio: StudioRow | null;
   isUpdate: boolean;
+  notification: NotificationDispatchResult;
+  error: string | null;
+}
+
+export interface SubmitStudioVerificationResult {
+  studio: StudioRow | null;
   notification: NotificationDispatchResult;
   error: string | null;
 }
@@ -531,6 +544,146 @@ export async function submitHostApplication(
   };
 }
 
+export async function submitStudioVerification(
+  input: SubmitStudioVerificationInput,
+  options?: StudioServiceOptions,
+): Promise<SubmitStudioVerificationResult> {
+  const client = resolveClient(options);
+  if (!client) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: 'Supabase is not configured.',
+    };
+  }
+
+  const validated = validateStudioVerificationInput(input);
+  if (!validated.valid) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: validated.error,
+    };
+  }
+
+  const {
+    data: { user },
+    error: authError,
+  } = await client.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error:
+        authError?.message ||
+        'Please sign in to submit your Studio for verification.',
+    };
+  }
+
+  const [existingStudioRes, profileRes] = await Promise.all([
+    client
+      .from('studios')
+      .select('*')
+      .eq('owner_id', user.id)
+      .maybeSingle<StudioRow>(),
+    client
+      .from('profiles')
+      .select('display_name, email')
+      .eq('id', user.id)
+      .maybeSingle<Pick<ProfileRow, 'display_name' | 'email'>>(),
+  ]);
+
+  if (existingStudioRes.error) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: existingStudioRes.error.message,
+    };
+  }
+
+  const existing = existingStudioRes.data;
+  if (!existing) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: 'Please set up your Studio before submitting for verification.',
+    };
+  }
+
+  const statusError = getVerificationSubmissionRejection(
+    existing.verification_status,
+  );
+  if (statusError) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: statusError,
+    };
+  }
+
+  if (validated.contact) {
+    const { error: contactError } = await client
+      .from('profiles')
+      .update({ contact_phone_or_line: validated.contact })
+      .eq('id', user.id);
+
+    if (contactError) {
+      return {
+        studio: null,
+        notification: { sent: false, mode: 'skipped' },
+        error: contactError.message,
+      };
+    }
+  }
+
+  const { data: savedStudio, error: updateError } = await client
+    .from('studios')
+    .update({
+      verification_link: validated.verificationLink,
+      verification_note: validated.verificationNote,
+      verification_status: 'pending',
+    })
+    .eq('id', existing.id)
+    .eq('owner_id', user.id)
+    .select('*')
+    .single<StudioRow>();
+
+  if (updateError || !savedStudio) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: updateError?.message || 'Could not submit verification request.',
+    };
+  }
+
+  const ownerEmail = profileRes.data?.email ?? user.email ?? null;
+  const ownerName = profileRes.data?.display_name?.trim() || undefined;
+
+  const notification = await dispatchHostVerificationNotification(
+    client,
+    {
+      event: 'host_applied',
+      studioId: savedStudio.id,
+      studioName: savedStudio.name,
+      ownerEmail,
+      ownerName,
+      adminEmail: getConfiguredAdminEmail(options?.adminEmail),
+      primaryNeighborhood: savedStudio.primary_neighborhood,
+      teachingCategories: savedStudio.teaching_categories,
+      customCategories: savedStudio.custom_categories,
+      isResubmission: existing.verification_status === 'rejected',
+    },
+    options?.emailTransport,
+  );
+
+  return {
+    studio: savedStudio,
+    notification,
+    error: null,
+  };
+}
+
 export async function listStudioApplications(
   statusFilter?: StudioVerificationStatus,
   options?: StudioServiceOptions,
@@ -577,6 +730,8 @@ export async function listStudioApplications(
 
   if (statusFilter) {
     query = query.eq('verification_status', statusFilter);
+  } else {
+    query = query.neq('verification_status', 'unverified');
   }
 
   const { data, error } = await query;

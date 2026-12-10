@@ -4,6 +4,7 @@ import { updateStudioProfile as updateStudioProfileService } from '../services/s
 import type {
   HostOnboardingInput,
   SignUpOnboardingInput,
+  SubmitStudioVerificationInput,
   UserProfile,
   UserRole,
 } from '../types';
@@ -14,6 +15,7 @@ import {
 import { useAuth, type ProfileDbPatch } from './auth';
 import { DEFAULT_PROFILE, sanitizeCustomCategories } from './persistedState';
 import { buildContactSync } from './profileOnboarding';
+import { buildLocalVerificationProfilePatch } from '../utils/studioVerification';
 import type { SetPersistedState, StoreActionRefs } from './storeActionDeps';
 import { useToastActions } from './toast';
 
@@ -294,6 +296,29 @@ export function useProfileActions({ setState, stateRef }: Params) {
     [isSupabaseConfigured, user, refreshProfileAndStudio, setState, showToast],
   );
 
+  const submitStudioVerification = useCallback(
+    (input: SubmitStudioVerificationInput): { error: string | null } => {
+      const result = buildLocalVerificationProfilePatch(
+        stateRef.current.profile,
+        input,
+      );
+      if (result.error !== null) {
+        return { error: result.error };
+      }
+
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...result.patch,
+        },
+      }));
+
+      return { error: null };
+    },
+    [setState, stateRef],
+  );
+
   const loginUser = useCallback(
     (contact?: string) => {
       const cleanContact = contact?.trim() || '';
@@ -346,6 +371,8 @@ export function useProfileActions({ setState, stateRef }: Params) {
         isAdmin: false,
         studioId: undefined,
         studioVerificationStatus: undefined,
+        studioVerificationLink: undefined,
+        studioVerificationNote: undefined,
         studioRejectionNote: undefined,
         isAuthenticated: false,
         onboardingCompleted: false,
@@ -359,6 +386,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
     updateStudioProfile,
     completeSignUpOnboarding,
     completeHostOnboarding,
+    submitStudioVerification,
     loginUser,
     signOut,
   };
