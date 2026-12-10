@@ -9,6 +9,7 @@ type ConfigChange = {
 };
 
 export type ConfigDiffReport = {
+  error?: { code?: string; message?: string };
   changes?: ConfigChange[];
   counts?: { total?: number };
 };
@@ -46,8 +47,11 @@ export function summarizeConfigDiff(
     report = undefined;
   }
 
-  if (!report || (exitCode !== 0 && exitCode !== 2)) {
-    const warning = `supabase config diff failed (exit code ${exitCode}). The config drift check did not run.`;
+  if (!report || report.error || (exitCode !== 0 && exitCode !== 2)) {
+    const reason = report?.error
+      ? ` ${report.error.code ?? 'Error'}: ${report.error.message ?? ''}`.trimEnd()
+      : '';
+    const warning = `supabase config diff failed (exit code ${exitCode}).${reason} The config drift check did not run.`;
     return { markdown: `${heading}\n\n${warning}\n`, warning };
   }
 
