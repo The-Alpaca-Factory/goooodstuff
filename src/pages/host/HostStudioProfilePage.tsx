@@ -62,6 +62,9 @@ export default function HostStudioProfilePage() {
   const [saving, setSaving] = useState(false);
 
   const hydratedRef = useRef(false);
+  const lastUserIdRef = useRef<string | null>(null);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
   const customNeighborhoodInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -71,9 +74,16 @@ export default function HostStudioProfilePage() {
     }
     if (authLoading) return;
     if (!user) {
+      lastUserIdRef.current = null;
+      hydratedRef.current = false;
       setStudio(null);
       setLoading(false);
       return;
+    }
+
+    if (lastUserIdRef.current !== user.id) {
+      lastUserIdRef.current = user.id;
+      hydratedRef.current = false;
     }
 
     let cancelled = false;
@@ -88,7 +98,10 @@ export default function HostStudioProfilePage() {
         setStudio(res.studio);
         if (res.studio && !hydratedRef.current) {
           hydratedRef.current = true;
-          const nextForm = buildInitialStudioProfileForm(profile, res.studio);
+          const nextForm = buildInitialStudioProfileForm(
+            profileRef.current,
+            res.studio,
+          );
           setForm(nextForm);
           const isCustom = !isPresetNeighborhood(nextForm.primaryNeighborhood);
           setIsOtherNeighborhood(isCustom);
@@ -101,7 +114,7 @@ export default function HostStudioProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, user, profile]);
+  }, [authLoading, user]);
 
   const needsAuth = isSupabaseConfigured && !authLoading && !user;
   const activeStudio = isSupabaseConfigured ? (studio ?? dbStudio) : null;
@@ -194,6 +207,29 @@ export default function HostStudioProfilePage() {
         <HostStudioLoading />
       ) : needsAuth ? (
         <HostSignInPrompt />
+      ) : loadError && !hasStudio ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-5 pb-10 text-center">
+          <div
+            role="alert"
+            className="w-full rounded-3xl border border-destructive/30 bg-destructive/5 p-6 text-destructive"
+          >
+            <AlertCircle
+              size={24}
+              className="mx-auto mb-2.5"
+              aria-hidden="true"
+            />
+            <p className="text-[14px] font-bold">
+              Could not load your Studio Profile
+            </p>
+            <p className="mt-1 text-[13px]">{loadError}</p>
+            <Link
+              to="/host"
+              className="mt-4 inline-flex items-center justify-center rounded-full bg-[var(--ink)] px-5 py-2.5 text-[12px] font-bold text-[var(--ink-foreground)] transition hover:opacity-90"
+            >
+              Back to Host Studio
+            </Link>
+          </div>
+        </div>
       ) : !hasStudio ? (
         <HostStudioOnboardingPrompt />
       ) : (
