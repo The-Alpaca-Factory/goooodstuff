@@ -147,11 +147,10 @@ interface StudioRecord {
   teaching_categories: string[] | null;
   custom_categories: string[] | null;
   verification_status: string;
-  rejection_note: string | null;
 }
 
 const STUDIO_COLUMNS =
-  'id, owner_id, name, primary_neighborhood, teaching_categories, custom_categories, verification_status, rejection_note';
+  'id, owner_id, name, primary_neighborhood, teaching_categories, custom_categories, verification_status';
 
 export function parseHostVerificationPayload(
   value: unknown,
@@ -232,18 +231,23 @@ export async function handleHostVerification(
     }
 
     // Admins can read every profile under RLS, so no service role is needed here
-    const { data: owner } = await db
-      .from('profiles')
-      .select('email, display_name')
-      .eq('id', studio.owner_id)
-      .maybeSingle<{ email: string | null; display_name: string | null }>();
+    const [{ data: owner }, { data: privateFields }] = await Promise.all([
+      db
+        .from('profiles')
+        .select('email, display_name')
+        .eq('id', studio.owner_id)
+        .maybeSingle<{ email: string | null; display_name: string | null }>(),
+      db
+        .rpc('get_studio_private_fields', { p_studio_ids: [studio.id] })
+        .maybeSingle<{ rejection_note: string | null }>(),
+    ]);
 
     input = {
       event: payload.event,
       studioName: studio.name,
       ownerEmail: owner?.email,
       ownerName: owner?.display_name,
-      rejectionNote: studio.rejection_note,
+      rejectionNote: privateFields?.rejection_note ?? null,
     };
   }
 

@@ -8,10 +8,13 @@ import {
 import type { Session } from '@supabase/supabase-js';
 import {
   isSupabaseConfigured,
+  STUDIO_PUBLIC_COLUMNS,
   supabase,
   type ProfileRow,
+  type StudioPublicRow,
   type StudioRow,
 } from '../lib/supabase';
+import { attachStudioPrivateFieldsToOne } from '../services/studioPrivateFields';
 import {
   AuthContext,
   type AuthContextValue,
@@ -62,16 +65,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .maybeSingle<ProfileRow>(),
         supabase
           .from('studios')
-          .select('*')
+          .select(STUDIO_PUBLIC_COLUMNS)
           .eq('owner_id', userId)
-          .maybeSingle<StudioRow>(),
+          .maybeSingle<StudioPublicRow>(),
       ]);
 
       if (!profileRes.error) {
         setDbProfile(profileRes.data ?? null);
       }
       if (!studioRes.error) {
-        setDbStudio(studioRes.data ?? null);
+        const withPrivate = await attachStudioPrivateFieldsToOne(
+          supabase,
+          studioRes.data,
+        );
+        if (!withPrivate.error) {
+          setDbStudio(withPrivate.row);
+        }
       }
     } finally {
       setHydratedUserId(userId);
@@ -307,15 +316,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             custom_categories: input.custom_categories,
           })
           .eq('owner_id', user.id)
-          .select('*')
-          .single<StudioRow>();
+          .select(STUDIO_PUBLIC_COLUMNS)
+          .single<StudioPublicRow>();
 
         if (error) {
           return { error: error.message };
         }
-        if (data) {
-          setDbStudio(data);
+        const withPrivate = await attachStudioPrivateFieldsToOne(
+          supabase,
+          data,
+        );
+        if (withPrivate.error) {
+          return { error: withPrivate.error };
         }
+        setDbStudio(withPrivate.row);
         return { error: null };
       }
 
@@ -330,15 +344,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           custom_categories: input.custom_categories,
           verification_status: 'unverified',
         })
-        .select('*')
-        .single<StudioRow>();
+        .select(STUDIO_PUBLIC_COLUMNS)
+        .single<StudioPublicRow>();
 
       if (error) {
         return { error: error.message };
       }
-      if (data) {
-        setDbStudio(data);
+      const withPrivate = await attachStudioPrivateFieldsToOne(supabase, data);
+      if (withPrivate.error) {
+        return { error: withPrivate.error };
       }
+      setDbStudio(withPrivate.row);
       return { error: null };
     },
     [user, dbStudio],

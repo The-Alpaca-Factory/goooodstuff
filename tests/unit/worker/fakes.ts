@@ -44,6 +44,23 @@ export function fakeClient(tables: Record<string, Row[]>): SupabaseClient {
       };
       return builder;
     },
+    rpc(name: string, args: { p_studio_ids?: string[] }) {
+      if (name !== 'get_studio_private_fields') {
+        throw new Error(`unexpected rpc ${name}`);
+      }
+      const rows = (tables.studios ?? [])
+        .filter((row) => args.p_studio_ids?.includes(row.id as string))
+        .map((row) => ({
+          studio_id: row.id,
+          verification_link: row.verification_link ?? null,
+          verification_note: row.verification_note ?? null,
+          verification_documents: row.verification_documents ?? [],
+          rejection_note: row.rejection_note ?? null,
+        }));
+      return {
+        maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
+      };
+    },
   } as unknown as SupabaseClient;
 }
 

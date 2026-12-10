@@ -1,6 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
-import { supabase as defaultSupabase, type StudioRow } from '../lib/supabase';
+import {
+  STUDIO_PUBLIC_COLUMNS,
+  supabase as defaultSupabase,
+  type StudioPublicRow,
+  type StudioRow,
+} from '../lib/supabase';
+import { attachStudioPrivateFieldsToOne } from './studioPrivateFields';
 import {
   mapDbListingToListing,
   type DbListingRow,
@@ -607,17 +613,23 @@ export async function fetchMyStudioListings(
     return { studio: null, listings: [], error: null };
   }
 
-  const { data: studio, error: studioError } = await client
+  const { data: publicStudio, error: studioError } = await client
     .from('studios')
-    .select('*')
+    .select(STUDIO_PUBLIC_COLUMNS)
     .eq('owner_id', user.id)
-    .maybeSingle<StudioRow>();
+    .maybeSingle<StudioPublicRow>();
 
   if (studioError) {
     return { studio: null, listings: [], error: studioError.message };
   }
-  if (!studio) {
+  if (!publicStudio) {
     return { studio: null, listings: [], error: null };
+  }
+
+  const { row: studio, error: privateError } =
+    await attachStudioPrivateFieldsToOne(client, publicStudio);
+  if (privateError) {
+    return { studio: null, listings: [], error: privateError };
   }
 
   const { data: listingRows, error: listingsError } = await client
@@ -657,17 +669,23 @@ export async function fetchMyListingBySlug(
     return { studio: null, listing: null, error: authError?.message ?? null };
   }
 
-  const { data: studio, error: studioError } = await client
+  const { data: publicStudio, error: studioError } = await client
     .from('studios')
-    .select('*')
+    .select(STUDIO_PUBLIC_COLUMNS)
     .eq('owner_id', user.id)
-    .maybeSingle<StudioRow>();
+    .maybeSingle<StudioPublicRow>();
 
   if (studioError) {
     return { studio: null, listing: null, error: studioError.message };
   }
-  if (!studio) {
+  if (!publicStudio) {
     return { studio: null, listing: null, error: null };
+  }
+
+  const { row: studio, error: privateError } =
+    await attachStudioPrivateFieldsToOne(client, publicStudio);
+  if (privateError) {
+    return { studio: null, listing: null, error: privateError };
   }
 
   const { data, error } = await client
@@ -714,9 +732,9 @@ export async function createListingWithSessions(
 
   const { data: studio, error: studioError } = await client
     .from('studios')
-    .select('*')
+    .select(STUDIO_PUBLIC_COLUMNS)
     .eq('owner_id', user.id)
-    .maybeSingle<StudioRow>();
+    .maybeSingle<StudioPublicRow>();
 
   if (studioError) {
     return { listing: null, error: studioError.message };
