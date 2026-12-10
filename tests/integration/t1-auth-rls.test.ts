@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createAdminClient,
@@ -9,6 +10,18 @@ import {
   createMockEmailTransport,
   createResendEmailTransport,
 } from '../../src/lib/emailTransport';
+
+async function readPrivateFields(client: SupabaseClient, studioId: string) {
+  const { data, error } = await client
+    .rpc('get_studio_private_fields', { p_studio_ids: [studioId] })
+    .maybeSingle<{
+      verification_link: string | null;
+      verification_note: string | null;
+      rejection_note: string | null;
+    }>();
+  expect(error).toBeNull();
+  return data;
+}
 
 describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam', () => {
   const adminClient = createAdminClient();
@@ -156,7 +169,7 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
         teaching_categories: ['Craft'],
         custom_categories: ['Ceramics'],
       })
-      .select('*')
+      .select('id, verification_status, verified_at')
       .single();
 
     expect(insertError).toBeNull();
@@ -242,13 +255,15 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
         verification_note: 'Check our workshop feed.',
       })
       .eq('id', userAStudioId)
-      .select('id, verification_status, verification_link, verification_note')
+      .select('id, verification_status')
       .single();
 
     expect(submitError).toBeNull();
-    expect(submitted).toMatchObject({
+    expect(submitted).toEqual({
       id: userAStudioId,
       verification_status: 'pending',
+    });
+    expect(await readPrivateFields(userA.client, userAStudioId)).toMatchObject({
       verification_link: 'https://instagram.com/ariclaycollective',
       verification_note: 'Check our workshop feed.',
     });
@@ -357,28 +372,27 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
         rejection_note: note,
       })
       .eq('id', userBStudioId)
-      .select('id, verification_status, rejection_note, verified_at')
+      .select('id, verification_status, verified_at')
       .single();
 
     expect(rejectError).toBeNull();
-    expect(rejected).toMatchObject({
+    expect(rejected).toEqual({
       id: userBStudioId,
       verification_status: 'rejected',
-      rejection_note: note,
       verified_at: null,
     });
 
     // Owner (User B) can see their own rejected studio + note
     const { data: ownerView } = await userB.client
       .from('studios')
-      .select('verification_status, rejection_note')
+      .select('verification_status')
       .eq('id', userBStudioId)
       .single();
 
-    expect(ownerView).toEqual({
-      verification_status: 'rejected',
-      rejection_note: note,
-    });
+    expect(ownerView).toEqual({ verification_status: 'rejected' });
+    expect(
+      (await readPrivateFields(userB.client, userBStudioId))?.rejection_note,
+    ).toBe(note);
 
     // Anon and User A CANNOT see the rejected studio
     const { data: anonRejected } = await anonClient
@@ -411,18 +425,43 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
         verification_link: 'https://instagram.com/thonglormatcha_v2',
       })
       .eq('id', userBStudioId)
-      .select(
-        'verification_status, verification_link, rejection_note, verified_at',
-      )
+      .select('verification_status, verified_at')
       .single();
 
     expect(resubmitError).toBeNull();
     expect(resubmitted).toEqual({
       verification_status: 'pending',
-      verification_link: 'https://instagram.com/thonglormatcha_v2',
-      rejection_note: null,
       verified_at: null,
     });
+    expect(await readPrivateFields(userB.client, userBStudioId)).toMatchObject({
+      verification_link: 'https://instagram.com/thonglormatcha_v2',
+      rejection_note: null,
+    });
+  });
+
+  it('denies private Host Verification columns to anon and other Users, even on a visible Studio', async () => {
+    for (const client of [anonClient, userB.client]) {
+      for (const columns of [
+        '*',
+        'verification_link',
+        'verification_note',
+        'verification_documents',
+        'rejection_note',
+      ]) {
+        const { error } = await client
+          .from('studios')
+          .select(columns)
+          .eq('id', userAStudioId);
+        expect(error?.code).toBe('42501');
+      }
+    }
+
+    const { data: publicView, error: publicError } = await anonClient
+      .from('studios')
+      .select('id, name, verification_status')
+      .eq('id', userAStudioId);
+    expect(publicError).toBeNull();
+    expect(publicView).toHaveLength(1);
   });
 
   it('provides an injectable mocked Resend email transport seam for transactional notifications', async () => {
