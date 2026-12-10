@@ -32,6 +32,9 @@ const AdminVerificationPage = lazy(
   () => import('./pages/AdminVerificationPage'),
 );
 const HostDashboardPage = lazy(() => import('./pages/host/HostDashboardPage'));
+const HostStudioProfilePage = lazy(
+  () => import('./pages/host/HostStudioProfilePage'),
+);
 const HostListingFormPage = lazy(
   () => import('./pages/host/HostListingFormPage'),
 );
@@ -123,6 +126,10 @@ export default function App() {
                   <Route path="/bookings" element={<BookingsPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="/host" element={<HostDashboardPage />} />
+                  <Route
+                    path="/host/studio"
+                    element={<HostStudioProfilePage />}
+                  />
                   <Route path="/host/new" element={<HostListingFormPage />} />
                   <Route
                     path="/host/:slug/edit"

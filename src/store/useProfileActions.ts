@@ -1,10 +1,16 @@
 import { useCallback } from 'react';
+import type { StudioRow } from '../lib/supabase';
+import { updateStudioProfile as updateStudioProfileService } from '../services/studioService';
 import type {
   HostOnboardingInput,
   SignUpOnboardingInput,
   UserProfile,
   UserRole,
 } from '../types';
+import {
+  applyStudioProfileUpdateToUserProfile,
+  type NormalizedStudioProfileInput,
+} from '../utils/studioProfile';
 import { useAuth, type ProfileDbPatch } from './auth';
 import { DEFAULT_PROFILE, sanitizeCustomCategories } from './persistedState';
 import { buildContactSync } from './profileOnboarding';
@@ -21,6 +27,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
     user,
     saveProfileToDb,
     saveStudioToDb,
+    refreshProfileAndStudio,
     signOutAuth,
   } = useAuth();
   const { showToast, clearToast } = useToastActions();
@@ -177,7 +184,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
           ...(cleanStudioAddress ? { studioAddress: cleanStudioAddress } : {}),
           hostBio: cleanHostBio,
           studioVerificationStatus:
-            prev.profile.studioVerificationStatus ?? 'pending',
+            prev.profile.studioVerificationStatus ?? 'unverified',
           savedAreas: [cleanPrimaryArea],
           interests: teachingCategories,
           customCategories,
@@ -219,6 +226,72 @@ export function useProfileActions({ setState, stateRef }: Params) {
       setState,
       stateRef,
     ],
+  );
+
+  const updateStudioProfile = useCallback(
+    async (
+      input: NormalizedStudioProfileInput,
+    ): Promise<{ studio: StudioRow | null; error: string | null }> => {
+      const cleanName = input.name.trim();
+      if (!cleanName) {
+        return { studio: null, error: 'Studio name is required.' };
+      }
+
+      const normalized: NormalizedStudioProfileInput = {
+        name: cleanName,
+        bio: input.bio.trim(),
+        primaryNeighborhood: input.primaryNeighborhood.trim() || 'Ari',
+        teachingCategories: Array.from(new Set(input.teachingCategories)),
+        customCategories:
+          sanitizeCustomCategories(input.customCategories) ?? [],
+      };
+
+      if (isSupabaseConfigured) {
+        if (!user) {
+          return {
+            studio: null,
+            error: 'Please sign in to update your Studio profile.',
+          };
+        }
+
+        const res = await updateStudioProfileService({
+          name: normalized.name,
+          bio: normalized.bio,
+          primaryNeighborhood: normalized.primaryNeighborhood,
+          teachingCategories: normalized.teachingCategories,
+          customCategories: normalized.customCategories,
+        });
+
+        if (res.error || !res.studio) {
+          return {
+            studio: null,
+            error: res.error ?? 'Could not update your Studio profile.',
+          };
+        }
+
+        await refreshProfileAndStudio();
+        setState((prev) => ({
+          ...prev,
+          profile: applyStudioProfileUpdateToUserProfile(
+            prev.profile,
+            normalized,
+          ),
+        }));
+        showToast('Studio profile saved');
+        return { studio: res.studio, error: null };
+      }
+
+      setState((prev) => ({
+        ...prev,
+        profile: applyStudioProfileUpdateToUserProfile(
+          prev.profile,
+          normalized,
+        ),
+      }));
+      showToast('Studio profile saved');
+      return { studio: null, error: null };
+    },
+    [isSupabaseConfigured, user, refreshProfileAndStudio, setState, showToast],
   );
 
   const loginUser = useCallback(
@@ -283,6 +356,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
 
   return {
     updateProfile,
+    updateStudioProfile,
     completeSignUpOnboarding,
     completeHostOnboarding,
     loginUser,

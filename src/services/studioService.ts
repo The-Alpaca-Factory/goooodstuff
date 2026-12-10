@@ -21,6 +21,13 @@ export interface SubmitHostApplicationInput {
   customCategories?: string[];
 }
 
+export type UpdateStudioProfileInput = SubmitHostApplicationInput;
+
+export interface UpdateStudioProfileResult {
+  studio: StudioRow | null;
+  error: string | null;
+}
+
 export interface StudioOwnerSummary {
   id: string;
   display_name: string;
@@ -357,6 +364,65 @@ export async function fetchMyStudio(
   return { studio: data ?? null, error: null };
 }
 
+function normalizeStudioWriteFields(input: UpdateStudioProfileInput) {
+  return {
+    name: input.name.trim(),
+    bio: input.bio?.trim() ?? '',
+    primary_neighborhood: input.primaryNeighborhood.trim() || 'Ari',
+    teaching_categories: cleanStringList(input.teachingCategories),
+    custom_categories: cleanStringList(input.customCategories),
+  };
+}
+
+export async function updateStudioProfile(
+  input: UpdateStudioProfileInput,
+  options?: StudioServiceOptions,
+): Promise<UpdateStudioProfileResult> {
+  const client = resolveClient(options);
+  if (!client) {
+    return { studio: null, error: 'Supabase is not configured.' };
+  }
+
+  const fields = normalizeStudioWriteFields(input);
+  if (!fields.name) {
+    return { studio: null, error: 'Studio name is required.' };
+  }
+
+  const {
+    data: { user },
+    error: authError,
+  } = await client.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      studio: null,
+      error:
+        authError?.message || 'Please sign in to update your Studio profile.',
+    };
+  }
+
+  // verification_status is omitted so approved/pending/rejected status stays intact
+  const { data, error } = await client
+    .from('studios')
+    .update(fields)
+    .eq('owner_id', user.id)
+    .select('*')
+    .maybeSingle<StudioRow>();
+
+  if (error) {
+    return { studio: null, error: error.message };
+  }
+
+  if (!data) {
+    return {
+      studio: null,
+      error: 'Studio not found. Complete Host onboarding first.',
+    };
+  }
+
+  return { studio: data, error: null };
+}
+
 export async function submitHostApplication(
   input: SubmitHostApplicationInput,
   options?: StudioServiceOptions,
@@ -371,8 +437,8 @@ export async function submitHostApplication(
     };
   }
 
-  const cleanName = input.name.trim();
-  if (!cleanName) {
+  const fields = normalizeStudioWriteFields(input);
+  if (!fields.name) {
     return {
       studio: null,
       isUpdate: false,
@@ -392,27 +458,15 @@ export async function submitHostApplication(
       isUpdate: false,
       notification: { sent: false, mode: 'skipped' },
       error:
-        authError?.message || 'Please sign in to submit your Host application.',
+        authError?.message || 'Please sign in to save your Studio profile.',
     };
   }
 
-  const cleanBio = input.bio?.trim() ?? '';
-  const cleanNeighborhood = input.primaryNeighborhood.trim() || 'Ari';
-  const cleanTeachingCategories = cleanStringList(input.teachingCategories);
-  const cleanCustomCategories = cleanStringList(input.customCategories);
-
-  const [existingStudioRes, profileRes] = await Promise.all([
-    client
-      .from('studios')
-      .select('*')
-      .eq('owner_id', user.id)
-      .maybeSingle<StudioRow>(),
-    client
-      .from('profiles')
-      .select('display_name, email')
-      .eq('id', user.id)
-      .maybeSingle<Pick<ProfileRow, 'display_name' | 'email'>>(),
-  ]);
+  const existingStudioRes = await client
+    .from('studios')
+    .select('id')
+    .eq('owner_id', user.id)
+    .maybeSingle<Pick<StudioRow, 'id'>>();
 
   if (existingStudioRes.error) {
     return {
@@ -424,19 +478,11 @@ export async function submitHostApplication(
   }
 
   const existing = existingStudioRes.data;
-  let savedStudio: StudioRow | null;
 
   if (existing) {
-    // verification_status is guarded by a DB trigger, so owners can update details even after rejection
     const { data, error } = await client
       .from('studios')
-      .update({
-        name: cleanName,
-        bio: cleanBio,
-        primary_neighborhood: cleanNeighborhood,
-        teaching_categories: cleanTeachingCategories,
-        custom_categories: cleanCustomCategories,
-      })
+      .update(fields)
       .eq('owner_id', user.id)
       .select('*')
       .single<StudioRow>();
@@ -449,57 +495,38 @@ export async function submitHostApplication(
         error: error.message,
       };
     }
-    savedStudio = data;
-  } else {
-    const { data, error } = await client
-      .from('studios')
-      .insert({
-        owner_id: user.id,
-        name: cleanName,
-        bio: cleanBio,
-        primary_neighborhood: cleanNeighborhood,
-        teaching_categories: cleanTeachingCategories,
-        custom_categories: cleanCustomCategories,
-        verification_status: 'unverified',
-      })
-      .select('*')
-      .single<StudioRow>();
 
-    if (error) {
-      return {
-        studio: null,
-        isUpdate: false,
-        notification: { sent: false, mode: 'skipped' },
-        error: error.message,
-      };
-    }
-    savedStudio = data;
+    return {
+      studio: data,
+      isUpdate: true,
+      notification: { sent: false, mode: 'skipped' },
+      error: null,
+    };
   }
 
-  const ownerEmail = profileRes.data?.email ?? user.email ?? null;
-  const ownerName = profileRes.data?.display_name?.trim() || undefined;
+  const { data, error } = await client
+    .from('studios')
+    .insert({
+      owner_id: user.id,
+      ...fields,
+      verification_status: 'unverified',
+    })
+    .select('*')
+    .single<StudioRow>();
 
-  const notification = await dispatchHostVerificationNotification(
-    client,
-    {
-      event: 'host_applied',
-      studioId: savedStudio.id,
-      studioName: savedStudio.name,
-      ownerEmail,
-      ownerName,
-      adminEmail: getConfiguredAdminEmail(options?.adminEmail),
-      primaryNeighborhood: savedStudio.primary_neighborhood,
-      teachingCategories: savedStudio.teaching_categories,
-      customCategories: savedStudio.custom_categories,
-      isResubmission: existing?.verification_status === 'rejected',
-    },
-    options?.emailTransport,
-  );
+  if (error) {
+    return {
+      studio: null,
+      isUpdate: false,
+      notification: { sent: false, mode: 'skipped' },
+      error: error.message,
+    };
+  }
 
   return {
-    studio: savedStudio,
-    isUpdate: Boolean(existing),
-    notification,
+    studio: data,
+    isUpdate: false,
+    notification: { sent: false, mode: 'skipped' },
     error: null,
   };
 }
