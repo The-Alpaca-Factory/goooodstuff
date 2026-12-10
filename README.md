@@ -145,14 +145,16 @@ PR previews run in two steps. `pr-preview.yml` builds the pull request with the 
 
 The `dev` environment also needs these secrets for the config drift check:
 
-| Name                                      | Kind   | Value                                                                                                                      |
-| ----------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `SUPABASE_ACCESS_TOKEN`                   | Secret | A project-scoped token for `goooodstuff-dev` only, with Read only on Auth, Data API, Realtime, Storage and database config |
-| `SUPABASE_AUTH_SMTP_USER`                 | Secret | The Brevo SMTP login set in the dev project's dashboard                                                                    |
-| `SUPABASE_AUTH_SMTP_ADMIN_EMAIL`          | Secret | The SMTP sender address set in the dev project's dashboard                                                                 |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Secret | The Google OAuth client ID set in the dev project's dashboard                                                              |
+| Name                                      | Kind   | Value                                                                                        |
+| ----------------------------------------- | ------ | -------------------------------------------------------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN`                   | Secret | A project-scoped token for `goooodstuff-dev` only, Read only on the permissions listed below |
+| `SUPABASE_AUTH_SMTP_USER`                 | Secret | The Brevo SMTP login set in the dev project's dashboard                                      |
+| `SUPABASE_AUTH_SMTP_ADMIN_EMAIL`          | Secret | The SMTP sender address set in the dev project's dashboard                                   |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Secret | The Google OAuth client ID set in the dev project's dashboard                                |
 
 After the smoke check, `deploy-dev.yml` runs `supabase config diff` against the dev project. It writes any difference between `supabase/config.toml` and the hosted settings to the job summary and raises a warning, but never fails the deploy. Values of SMTP settings and credentials are hidden, because the repo is public. The SMTP password and Google secret are masked by the API and not compared, so they need no secret. CI never runs `supabase config push`, and the token has no write access. To fix drift, update `config.toml` to match the dashboard, or revert the dashboard change.
+
+`config diff` reads one endpoint, `GET /v2/projects/{ref}/config`, which needs these token permissions at Read only: Project settings, Database, Database config, Network restrictions, Connection pooling, SSL enforcement, Auth config, Data API config, Realtime config and Storage config ([permission table](https://supabase.com/docs/guides/platform/personal-access-tokens)). Leave everything else at No access. Database Read only also allows read-only SQL, so the token can read dev data; it can never write. A token's permissions cannot be edited: to change them or renew it, generate a new token and replace the secret.
 
 A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/check-deploy-env.ts`), applies migrations, builds and runs `wrangler deploy --env <environment>`. Roll back with `wrangler rollback --env <environment>`. Migrations never roll back, so keep them backward-compatible.
 
