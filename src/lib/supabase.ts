@@ -38,6 +38,18 @@ export interface StudioRow {
   updated_at: string;
 }
 
+export type StudioPrivateField =
+  | 'verification_link'
+  | 'verification_note'
+  | 'verification_documents'
+  | 'rejection_note';
+
+export type StudioPublicRow = Omit<StudioRow, StudioPrivateField>;
+
+// Anon and non-owners cannot SELECT the private columns; owners and admins read them via studioPrivateFields.ts.
+export const STUDIO_PUBLIC_COLUMNS =
+  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, created_at, updated_at';
+
 const supabaseUrl =
   (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
 const supabaseAnonKey =

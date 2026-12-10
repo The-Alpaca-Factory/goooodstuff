@@ -294,6 +294,7 @@ describe('studioService onboarding and profile updates', () => {
     const mockClient = {
       auth: { getUser },
       from,
+      rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
     } as unknown as SupabaseClient;
 
     const res = await updateStudioProfile(
@@ -357,6 +358,7 @@ describe('studioService onboarding and profile updates', () => {
     const mockClient = {
       auth: { getUser },
       from,
+      rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
     } as unknown as SupabaseClient;
 
     const res = await submitHostApplication(

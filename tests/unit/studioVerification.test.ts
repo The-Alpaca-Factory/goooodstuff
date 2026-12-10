@@ -204,6 +204,19 @@ function makeFakeSupabaseClient(state: FakeClientState): SupabaseClient {
         }),
     },
     from,
+    rpc: (_name: string, args: { p_studio_ids: string[] }) => {
+      const rows = [state.studio, ...(state.listRows ?? [])]
+        .filter((row): row is StudioRow => Boolean(row))
+        .filter((row) => args.p_studio_ids.includes(row.id))
+        .map((row) => ({
+          studio_id: row.id,
+          verification_link: row.verification_link,
+          verification_note: row.verification_note,
+          verification_documents: row.verification_documents,
+          rejection_note: row.rejection_note,
+        }));
+      return Promise.resolve({ data: rows, error: null });
+    },
   } as unknown as SupabaseClient;
 }
 

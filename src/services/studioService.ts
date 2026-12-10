@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  STUDIO_PUBLIC_COLUMNS,
   supabase as defaultSupabase,
   type ProfileRow,
+  type StudioPublicRow,
   type StudioRow,
   type StudioVerificationStatus,
 } from '../lib/supabase';
@@ -12,6 +14,10 @@ import {
   getVerificationSubmissionRejection,
   validateStudioVerificationInput,
 } from '../utils/studioVerification';
+import {
+  attachStudioPrivateFields,
+  attachStudioPrivateFieldsToOne,
+} from './studioPrivateFields';
 
 export type { SubmitStudioVerificationInput };
 
@@ -88,7 +94,7 @@ export interface ModerateStudioResult {
   error: string | null;
 }
 
-interface StudioWithOwnerRow extends StudioRow {
+interface StudioWithOwnerRow extends StudioPublicRow {
   owner: StudioOwnerSummary | StudioOwnerSummary[] | null;
 }
 
@@ -366,15 +372,16 @@ export async function fetchMyStudio(
 
   const { data, error } = await client
     .from('studios')
-    .select('*')
+    .select(STUDIO_PUBLIC_COLUMNS)
     .eq('owner_id', user.id)
-    .maybeSingle<StudioRow>();
+    .maybeSingle<StudioPublicRow>();
 
   if (error) {
     return { studio: null, error: error.message };
   }
 
-  return { studio: data ?? null, error: null };
+  const withPrivate = await attachStudioPrivateFieldsToOne(client, data);
+  return { studio: withPrivate.row, error: withPrivate.error };
 }
 
 function normalizeStudioWriteFields(input: UpdateStudioProfileInput) {
@@ -419,8 +426,8 @@ export async function updateStudioProfile(
     .from('studios')
     .update(fields)
     .eq('owner_id', user.id)
-    .select('*')
-    .maybeSingle<StudioRow>();
+    .select(STUDIO_PUBLIC_COLUMNS)
+    .maybeSingle<StudioPublicRow>();
 
   if (error) {
     return { studio: null, error: error.message };
@@ -433,7 +440,8 @@ export async function updateStudioProfile(
     };
   }
 
-  return { studio: data, error: null };
+  const withPrivate = await attachStudioPrivateFieldsToOne(client, data);
+  return { studio: withPrivate.row, error: withPrivate.error };
 }
 
 export async function submitHostApplication(
@@ -497,8 +505,8 @@ export async function submitHostApplication(
       .from('studios')
       .update(fields)
       .eq('owner_id', user.id)
-      .select('*')
-      .single<StudioRow>();
+      .select(STUDIO_PUBLIC_COLUMNS)
+      .single<StudioPublicRow>();
 
     if (error) {
       return {
@@ -509,11 +517,12 @@ export async function submitHostApplication(
       };
     }
 
+    const withPrivate = await attachStudioPrivateFieldsToOne(client, data);
     return {
-      studio: data,
+      studio: withPrivate.row,
       isUpdate: true,
       notification: { sent: false, mode: 'skipped' },
-      error: null,
+      error: withPrivate.error,
     };
   }
 
@@ -524,8 +533,8 @@ export async function submitHostApplication(
       ...fields,
       verification_status: 'unverified',
     })
-    .select('*')
-    .single<StudioRow>();
+    .select(STUDIO_PUBLIC_COLUMNS)
+    .single<StudioPublicRow>();
 
   if (error) {
     return {
@@ -536,11 +545,12 @@ export async function submitHostApplication(
     };
   }
 
+  const withPrivate = await attachStudioPrivateFieldsToOne(client, data);
   return {
-    studio: data,
+    studio: withPrivate.row,
     isUpdate: false,
     notification: { sent: false, mode: 'skipped' },
-    error: null,
+    error: withPrivate.error,
   };
 }
 
@@ -584,9 +594,9 @@ export async function submitStudioVerification(
   const [existingStudioRes, profileRes] = await Promise.all([
     client
       .from('studios')
-      .select('*')
+      .select(STUDIO_PUBLIC_COLUMNS)
       .eq('owner_id', user.id)
-      .maybeSingle<StudioRow>(),
+      .maybeSingle<StudioPublicRow>(),
     client
       .from('profiles')
       .select('display_name, email')
@@ -646,8 +656,8 @@ export async function submitStudioVerification(
     })
     .eq('id', existing.id)
     .eq('owner_id', user.id)
-    .select('*')
-    .single<StudioRow>();
+    .select(STUDIO_PUBLIC_COLUMNS)
+    .single<StudioPublicRow>();
 
   if (updateError || !savedStudio) {
     return {
@@ -656,6 +666,8 @@ export async function submitStudioVerification(
       error: updateError?.message || 'Could not submit verification request.',
     };
   }
+
+  const withPrivate = await attachStudioPrivateFieldsToOne(client, savedStudio);
 
   const ownerEmail = profileRes.data?.email ?? user.email ?? null;
   const ownerName = profileRes.data?.display_name?.trim() || undefined;
@@ -678,9 +690,9 @@ export async function submitStudioVerification(
   );
 
   return {
-    studio: savedStudio,
+    studio: withPrivate.row,
     notification,
-    error: null,
+    error: withPrivate.error,
   };
 }
 
@@ -724,7 +736,7 @@ export async function listStudioApplications(
   let query = client
     .from('studios')
     .select(
-      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)',
+      `${STUDIO_PUBLIC_COLUMNS}, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)`,
     )
     .order('created_at', { ascending: false });
 
@@ -741,12 +753,19 @@ export async function listStudioApplications(
   }
 
   const rows = (data ?? []) as StudioWithOwnerRow[];
-  const draftCounts = await fetchDraftListingCounts(
-    client,
-    rows.map((row) => row.id),
-  );
+  const [draftCounts, withPrivate] = await Promise.all([
+    fetchDraftListingCounts(
+      client,
+      rows.map((row) => row.id),
+    ),
+    attachStudioPrivateFields(client, rows),
+  ]);
 
-  const applications: StudioApplication[] = rows.map((row) => {
+  if (withPrivate.error) {
+    return { applications: [], error: withPrivate.error };
+  }
+
+  const applications: StudioApplication[] = withPrivate.rows.map((row) => {
     const { owner: rawOwner, ...studioFields } = row;
     return {
       ...studioFields,
@@ -788,7 +807,7 @@ export async function approveStudio(
     })
     .eq('id', studioId)
     .select(
-      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)',
+      `${STUDIO_PUBLIC_COLUMNS}, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)`,
     )
     .maybeSingle<StudioWithOwnerRow>();
 
@@ -809,9 +828,12 @@ export async function approveStudio(
     };
   }
 
-  const { owner: rawOwner, ...studioFields } = data;
+  const [draftCounts, withPrivate] = await Promise.all([
+    fetchDraftListingCounts(client, [data.id]),
+    attachStudioPrivateFieldsToOne(client, data),
+  ]);
+  const { owner: rawOwner, ...studioFields } = withPrivate.row;
   const owner = normalizeOwner(rawOwner, data.owner_id);
-  const draftCounts = await fetchDraftListingCounts(client, [data.id]);
 
   const application: StudioApplication = {
     ...studioFields,
@@ -879,7 +901,7 @@ export async function rejectStudio(
     })
     .eq('id', studioId)
     .select(
-      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)',
+      `${STUDIO_PUBLIC_COLUMNS}, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)`,
     )
     .maybeSingle<StudioWithOwnerRow>();
 
@@ -900,9 +922,12 @@ export async function rejectStudio(
     };
   }
 
-  const { owner: rawOwner, ...studioFields } = data;
+  const [draftCounts, withPrivate] = await Promise.all([
+    fetchDraftListingCounts(client, [data.id]),
+    attachStudioPrivateFieldsToOne(client, data),
+  ]);
+  const { owner: rawOwner, ...studioFields } = withPrivate.row;
   const owner = normalizeOwner(rawOwner, data.owner_id);
-  const draftCounts = await fetchDraftListingCounts(client, [data.id]);
 
   const application: StudioApplication = {
     ...studioFields,

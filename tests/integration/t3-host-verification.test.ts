@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createAdminClient,
+  createAnonClient,
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
@@ -495,5 +496,30 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     expect(reconsiderRes.studio?.verified_at).toBeTruthy();
     expect(mockEmail.sentMessages).toHaveLength(1);
     expect(mockEmail.sentMessages[0].to).toBe(hostB.email);
+  });
+  it('returns private Host Verification fields only to the Studio owner and admins via get_studio_private_fields', async () => {
+    const args = { p_studio_ids: [hostAStudioId] };
+
+    const owner = await hostA.client.rpc('get_studio_private_fields', args);
+    expect(owner.error).toBeNull();
+    expect(owner.data).toHaveLength(1);
+    expect(owner.data?.[0]).toMatchObject({ studio_id: hostAStudioId });
+    expect(owner.data?.[0].verification_link).toMatch(/^https?:\/\//);
+
+    const admin = await adminUser.client.rpc('get_studio_private_fields', args);
+    expect(admin.error).toBeNull();
+    expect(admin.data).toHaveLength(1);
+
+    for (const other of [hostB, guestUser]) {
+      const res = await other.client.rpc('get_studio_private_fields', args);
+      expect(res.error).toBeNull();
+      expect(res.data).toEqual([]);
+    }
+
+    const anon = await createAnonClient().rpc(
+      'get_studio_private_fields',
+      args,
+    );
+    expect(anon.error).not.toBeNull();
   });
 });
