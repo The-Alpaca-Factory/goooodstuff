@@ -66,3 +66,20 @@ jobs:
         run: node scripts/smoke-check.ts "$DEPLOYMENT_URL"
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
+
+      # Read-only: warns about dashboard changes that a later `supabase config push` would revert.
+      - name: Check Supabase config drift
+        continue-on-error: true
+        run: |
+          status=0
+          supabase config diff --remote="$SUPABASE_PROJECT_REF" --output-format json --exit-code \
+            > "$RUNNER_TEMP/config-diff.json" || status=$?
+          node scripts/config-drift-summary.ts "$RUNNER_TEMP/config-diff.json" "$status"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_AUTH_SMTP_USER: ${{ secrets.SUPABASE_AUTH_SMTP_USER }}
+          SUPABASE_AUTH_SMTP_ADMIN_EMAIL: ${{ secrets.SUPABASE_AUTH_SMTP_ADMIN_EMAIL }}
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID }}
+          # The API masks these, so config diff never compares them.
+          SUPABASE_AUTH_SMTP_PASS: masked-not-compared
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: masked-not-compared
