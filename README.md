@@ -145,6 +145,19 @@ PR previews run in two steps. `pr-preview.yml` builds the pull request with the 
 
 A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/check-deploy-env.ts`), applies migrations, builds and runs `wrangler deploy --env <environment>`. Roll back with `wrangler rollback --env <environment>`. Migrations never roll back, so keep them backward-compatible.
 
+### Release to production
+
+1. Create the release from `main`: `gh release create vX.Y.Z --target main --generate-notes`.
+2. Start the deploy from that tag: `gh workflow run deploy-prod.yml --ref vX.Y.Z -f tag=vX.Y.Z`. The run must start from the tag, because the `production` environment accepts only `v*` tags.
+3. The run checks that the tag matches `v*` and is on `main`, runs the quality gate on the tag, then waits for a reviewer to approve the `production` environment.
+4. After approval it checks the production values, applies migrations to `goooodstuff-prod`, builds and deploys the `goooodstuff` Worker.
+
+### Roll back production
+
+- Fast: `bunx wrangler rollback --env production` returns the Worker to the previous version.
+- Durable: run `Deploy production` with the previous tag.
+- Migrations never roll back automatically. Fix a bad migration with a new forward migration.
+
 > **GitHub Pages**: the app no longer deploys there. `.github/workflows/deploy-pages.yml` serves only `.github/pages-redirect/`, which sends old `https://the-alpaca-factory.github.io/goooodstuff/...` links to the same path on the dev Worker.
 
 ## Routes
