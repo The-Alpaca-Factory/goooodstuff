@@ -143,6 +143,17 @@ Each GitHub environment needs:
 
 PR previews run in two steps. `pr-preview.yml` builds the pull request with the repo-level dev `VITE_SUPABASE_*` values and gets no secrets. `pr-preview-upload.yml` runs from `main` (`workflow_run`), so a pull request cannot change it. It checks that the build talks only to `SUPABASE_PROJECT_REF`, uploads `dist/` as a version of the dev Worker at the alias `pr-<number>`, and updates one comment with the URL. The `preview` environment is limited to `main` and holds only `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `SUPABASE_PROJECT_REF`. It has no `SUPABASE_DB_URL`, so a preview never applies migrations. When a pull request changes `supabase/migrations/`, the preview comment warns that the preview runs on the current dev schema. Supabase branching (one database per pull request) was not chosen: it costs extra per branch and would need a secret in a job that pull request code can influence. Test schema changes locally with `supabase start` and `supabase db reset`. A change to `pr-preview-upload.yml` takes effect only after it merges.
 
+The `dev` environment also needs these secrets for the config drift check:
+
+| Name                                      | Kind   | Value                                                                                                                      |
+| ----------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN`                   | Secret | A project-scoped token for `goooodstuff-dev` only, with Read only on Auth, Data API, Realtime, Storage and database config |
+| `SUPABASE_AUTH_SMTP_USER`                 | Secret | The Brevo SMTP login set in the dev project's dashboard                                                                    |
+| `SUPABASE_AUTH_SMTP_ADMIN_EMAIL`          | Secret | The SMTP sender address set in the dev project's dashboard                                                                 |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Secret | The Google OAuth client ID set in the dev project's dashboard                                                              |
+
+After the smoke check, `deploy-dev.yml` runs `supabase config diff` against the dev project. It writes any difference between `supabase/config.toml` and the hosted settings to the job summary and raises a warning, but never fails the deploy. Values of SMTP settings and credentials are hidden, because the repo is public. The SMTP password and Google secret are masked by the API and not compared, so they need no secret. CI never runs `supabase config push`, and the token has no write access. To fix drift, update `config.toml` to match the dashboard, or revert the dashboard change.
+
 A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/check-deploy-env.ts`), applies migrations, builds and runs `wrangler deploy --env <environment>`. Roll back with `wrangler rollback --env <environment>`. Migrations never roll back, so keep them backward-compatible.
 
 ### Release to production
