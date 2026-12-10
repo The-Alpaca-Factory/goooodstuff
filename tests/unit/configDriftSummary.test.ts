@@ -46,6 +46,17 @@ describe('summarizeConfigDiff', () => {
           remote: 'remote-id',
         },
         {
+          path: ['auth', 'external', 'github'],
+          class: 'remote_only',
+          remote: { enabled: true, client_id: 'gh-id', secret: 'gh-secret' },
+        },
+        {
+          path: ['auth', 'hook', 'send_email', 'secrets'],
+          class: 'update',
+          local: 'v1,whsec_local',
+          remote: 'v1,whsec_remote',
+        },
+        {
           path: ['auth', 'rate_limit', 'email_sent'],
           class: 'update',
           local: 30,
@@ -54,7 +65,9 @@ describe('summarizeConfigDiff', () => {
       ]),
       2,
     );
-    expect(summary.markdown).not.toMatch(/example\.com|local-id|remote-id/);
+    expect(summary.markdown).not.toMatch(
+      /example\.com|local-id|remote-id|gh-|whsec/,
+    );
     expect(summary.markdown).toContain(
       '| `auth.rate_limit.email_sent` | update | `30` | `2` |',
     );

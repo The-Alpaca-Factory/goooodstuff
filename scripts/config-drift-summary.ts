@@ -17,10 +17,14 @@ export type DriftSummary = { markdown: string; warning?: string };
 
 // The repo is public, so job summaries must not show logins, addresses or keys.
 const SENSITIVE_KEY =
-  /^(user|admin_email|pass|password|secret|client_id|.*_key|.*token|.*_sid|allowed_cidrs.*)$/i;
+  /^(smtp|user|admin_email|pass|password|secrets?|.*_secret|client_id|.*_key|.*token|.*_sid|allowed_cidrs.*)$/i;
 
-function isSensitive(path: string[]): boolean {
-  return path.includes('smtp') || SENSITIVE_KEY.test(path.at(-1) ?? '');
+function isSensitive(change: ConfigChange): boolean {
+  // Objects and arrays can nest credentials, e.g. a whole OAuth provider block.
+  const nested = [change.local, change.remote].some(
+    (value) => typeof value === 'object' && value !== null,
+  );
+  return nested || change.path.some((segment) => SENSITIVE_KEY.test(segment));
 }
 
 function formatValue(value: unknown): string {
@@ -53,7 +57,7 @@ export function summarizeConfigDiff(
   }
 
   const rows = changes.map((change) => {
-    const hidden = isSensitive(change.path);
+    const hidden = isSensitive(change);
     const local = hidden ? '_(hidden)_' : formatValue(change.local);
     const remote = hidden ? '_(hidden)_' : formatValue(change.remote);
     return `| \`${change.path.join('.')}\` | ${change.class} | ${local} | ${remote} |`;
