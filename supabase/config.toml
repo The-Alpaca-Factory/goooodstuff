@@ -427,6 +427,20 @@ skip_nonce_check = false
 [remotes.goooodstuff-dev.auth.email]
 enable_confirmations = true
 secure_password_change = true
+max_frequency = "1m0s"
+
+# Built-in email only reaches team members; the address and login stay out of this public repo.
+[remotes.goooodstuff-dev.auth.email.smtp]
+enabled = true
+host = "smtp-relay.brevo.com"
+port = 587
+user = "env(SUPABASE_AUTH_SMTP_USER)"
+pass = "env(SUPABASE_AUTH_SMTP_PASS)"
+admin_email = "env(SUPABASE_AUTH_SMTP_ADMIN_EMAIL)"
+sender_name = "Goooodstuff"
+
+[remotes.goooodstuff-dev.auth.rate_limit]
+email_sent = 30
 
 [remotes.goooodstuff-dev.auth.sms]
 enable_confirmations = true
