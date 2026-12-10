@@ -35,3 +35,36 @@ jobs:
         run: bun run test
       - name: Build (type check + build)
         run: bun run build
+
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check for schema changes
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # Deploys call the gate as workflow_call, so they always apply the migrations.
+        run: |
+          if [ "$EVENT" != "pull_request" ] || ! git diff --quiet "$BASE_SHA" HEAD -- supabase/ .github/workflows/quality-gate.yml; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No change in supabase/ or this workflow, skipping."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.run == 'true'
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0
+      - name: Start local Supabase
+        if: steps.changes.outputs.run == 'true'
+        run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta
+      - name: Apply every migration from scratch
+        if: steps.changes.outputs.run == 'true'
+        run: supabase db reset
+      - name: Lint the database
+        if: steps.changes.outputs.run == 'true'
+        run: supabase db lint --level error --fail-on error
