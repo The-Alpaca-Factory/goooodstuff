@@ -48,7 +48,7 @@ bun run test            # unit tests in tests/unit/ (Vitest)
 bun run build           # type check (strict, no unused locals or parameters) + build
 ```
 
-`bun run test` runs only the unit tests. It does not run the integration tests in `tests/integration/`, because they need a live Supabase. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the linter, the format check, the unit tests and the build on every pull request to `main`.
+`bun run test` runs only the unit tests. It does not run the integration tests in `tests/integration/`, because they need a live Supabase. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the linter, the format check, the unit tests and the build on every pull request to `main`. Its `migrations` job starts a local Supabase, applies every migration from scratch with `supabase db reset`, and runs `supabase db lint --level error`. On a pull request it runs only when `supabase/` or the workflow changes. When a deploy calls the gate, it always runs. To run the same check locally: `supabase start`, then `supabase db reset` and `supabase db lint --level error --fail-on error`.
 
 ### Git hooks
 
