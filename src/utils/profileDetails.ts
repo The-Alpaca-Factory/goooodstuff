@@ -48,9 +48,8 @@ export function getCustomSavedAreas(
 export function getStudioVerificationLabel(
   status: StudioVerificationStatus,
 ): string {
-  return status === 'approved'
-    ? 'Verified Studio'
-    : status === 'rejected'
-      ? 'Studio Verification Needs Update'
-      : 'Studio Pending Verification';
+  if (status === 'approved') return 'Verified Studio';
+  if (status === 'rejected') return 'Studio Verification Needs Update';
+  if (status === 'unverified') return 'Unverified Studio';
+  return 'Studio Pending Verification';
 }

@@ -31,6 +31,12 @@ export function getStatusBadgeConfig(status: StudioVerificationStatus): {
         'border border-destructive/25 bg-destructive/10 text-destructive',
     };
   }
+  if (status === 'unverified') {
+    return {
+      label: 'Unverified',
+      className: 'border border-border bg-secondary text-muted-foreground',
+    };
+  }
   return {
     label: 'Pending',
     className: 'border border-amber-500/30 bg-amber-50 text-amber-800',
@@ -42,13 +48,15 @@ export function countApplicationsByStatus(
     verification_status: StudioVerificationStatus;
   }>,
 ): Record<StudioVerificationStatus, number> {
+  let unverified = 0;
   let pending = 0;
   let approved = 0;
   let rejected = 0;
   for (const app of applications) {
     if (app.verification_status === 'approved') approved += 1;
     else if (app.verification_status === 'rejected') rejected += 1;
+    else if (app.verification_status === 'unverified') unverified += 1;
     else pending += 1;
   }
-  return { pending, approved, rejected };
+  return { unverified, pending, approved, rejected };
 }

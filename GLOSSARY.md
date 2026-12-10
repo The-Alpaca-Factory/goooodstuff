@@ -29,7 +29,7 @@ The area of the app where a **Host** manages their **Studio**, **Listings**, **S
 _Avoid_: Host dashboard, CRM, Host portal
 
 **Host Verification**:
-One-time platform approval of a **Host** and **Studio** required before their **Listings** can be published publicly on Discover.
+Optional one-time platform approval of a **Host** and **Studio** required before publishing paid (`price > 0`) **Listings** on Discover. Unverified **Studios** can publish free (`฿0`) **Listings** immediately.
 
 ### Offerings & Scheduling
 

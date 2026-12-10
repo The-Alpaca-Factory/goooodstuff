@@ -460,6 +460,18 @@ const LISTING_PUBLIC_SELECT = `
   )
 `;
 
+function extractStudio(studio: DbListingRow['studio']): DbStudioSummary | null {
+  return Array.isArray(studio) ? (studio[0] ?? null) : (studio ?? null);
+}
+
+function isPubliclyVisibleListingRow(row: DbListingRow): boolean {
+  const studio = extractStudio(row.studio);
+  return (
+    row.status === 'published' &&
+    (Number(row.price) === 0 || studio?.verification_status === 'approved')
+  );
+}
+
 export async function fetchPublishedListings(
   client: SupabaseClient | null = supabase,
 ): Promise<{ listings: Listing[]; error: string | null }> {
@@ -471,7 +483,6 @@ export async function fetchPublishedListings(
     .from('listings')
     .select(LISTING_PUBLIC_SELECT)
     .eq('status', 'published')
-    .eq('studio.verification_status', 'approved')
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -479,7 +490,9 @@ export async function fetchPublishedListings(
   }
 
   const now = new Date();
-  const rows = (data ?? []) as unknown as DbListingRow[];
+  const rows = ((data ?? []) as unknown as DbListingRow[]).filter(
+    isPubliclyVisibleListingRow,
+  );
   return {
     listings: rows.map((row) => mapDbListingToListing(row, now)),
     error: null,
@@ -500,19 +513,19 @@ export async function fetchPublishedListingBySlug(
     .select(LISTING_PUBLIC_SELECT)
     .eq('slug', cleanSlug)
     .eq('status', 'published')
-    .eq('studio.verification_status', 'approved')
     .maybeSingle();
 
   if (error) {
     return { listing: null, error: error.message };
   }
 
-  if (!data) {
+  const row = data as unknown as DbListingRow | null;
+  if (!row || !isPubliclyVisibleListingRow(row)) {
     return { listing: null, error: null };
   }
 
   return {
-    listing: mapDbListingToListing(data as unknown as DbListingRow, new Date()),
+    listing: mapDbListingToListing(row, new Date()),
     error: null,
   };
 }

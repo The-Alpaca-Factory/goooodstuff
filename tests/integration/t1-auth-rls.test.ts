@@ -145,7 +145,7 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     expect(checkProfile?.is_admin).toBe(false);
   });
 
-  it('allows User A to create a pending Studio and edit their own Studio name and bio', async () => {
+  it('allows User A to create an unverified Studio and edit their own Studio name and bio', async () => {
     const { data: inserted, error: insertError } = await userA.client
       .from('studios')
       .insert({
@@ -155,13 +155,12 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
         primary_neighborhood: 'Ari',
         teaching_categories: ['Craft'],
         custom_categories: ['Ceramics'],
-        verification_status: 'pending',
       })
       .select('*')
       .single();
 
     expect(insertError).toBeNull();
-    expect(inserted?.verification_status).toBe('pending');
+    expect(inserted?.verification_status).toBe('unverified');
     expect(inserted?.verified_at).toBeNull();
     userAStudioId = inserted!.id;
 
@@ -180,18 +179,29 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     expect(updated).toEqual({
       name: 'Ari Clay Collective · สตูดิโอดินเผา',
       bio: 'Handbuilding and stoneware glazing in Soi Ari 4.',
-      verification_status: 'pending',
+      verification_status: 'unverified',
     });
   });
 
-  it('blocks non-admin Users from self-approving or inserting pre-approved Studios', async () => {
-    // User A cannot self-approve their existing studio
+  it('blocks non-admin Users from self-approving or inserting directly as pending or approved Studios', async () => {
+    // User A cannot self-approve their unverified studio
     const { error: selfApproveError } = await userA.client
       .from('studios')
       .update({ verification_status: 'approved' })
       .eq('id', userAStudioId);
 
     expect(selfApproveError).not.toBeNull();
+
+    // User B cannot insert a studio directly as pending
+    const { error: prePendingInsertError } = await userB.client
+      .from('studios')
+      .insert({
+        owner_id: userB.id,
+        name: 'Premature Pending Studio',
+        verification_status: 'pending',
+      });
+
+    expect(prePendingInsertError).not.toBeNull();
 
     // User B cannot insert a studio directly as approved
     const { error: preApprovedInsertError } = await userB.client
@@ -203,6 +213,45 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
       });
 
     expect(preApprovedInsertError).not.toBeNull();
+  });
+
+  it('requires a non-empty verification_link when submitting an unverified Studio for verification', async () => {
+    const { error: nullLinkError } = await userA.client
+      .from('studios')
+      .update({
+        verification_status: 'pending',
+        verification_link: null,
+      })
+      .eq('id', userAStudioId);
+    expect(nullLinkError).not.toBeNull();
+
+    const { error: blankLinkError } = await userA.client
+      .from('studios')
+      .update({
+        verification_status: 'pending',
+        verification_link: '   ',
+      })
+      .eq('id', userAStudioId);
+    expect(blankLinkError).not.toBeNull();
+
+    const { data: submitted, error: submitError } = await userA.client
+      .from('studios')
+      .update({
+        verification_status: 'pending',
+        verification_link: 'https://instagram.com/ariclaycollective',
+        verification_note: 'Check our workshop feed.',
+      })
+      .eq('id', userAStudioId)
+      .select('id, verification_status, verification_link, verification_note')
+      .single();
+
+    expect(submitError).toBeNull();
+    expect(submitted).toMatchObject({
+      id: userAStudioId,
+      verification_status: 'pending',
+      verification_link: 'https://instagram.com/ariclaycollective',
+      verification_note: 'Check our workshop feed.',
+    });
   });
 
   it('hides pending Studios from anon and other Users until an Admin approves them', async () => {
@@ -273,7 +322,7 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     expect(userBApproved?.verification_status).toBe('approved');
   });
 
-  it('allows an Admin to reject a Studio with rejection_note while keeping rejected Studios hidden from anon and other Users', async () => {
+  it('allows an Admin to reject a Studio with rejection_note, keeps it hidden, and lets the owner resubmit rejected -> pending', async () => {
     const { data: studioB, error: insertError } = await userB.client
       .from('studios')
       .insert({
@@ -287,8 +336,17 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
       .single();
 
     expect(insertError).toBeNull();
-    expect(studioB?.verification_status).toBe('pending');
+    expect(studioB?.verification_status).toBe('unverified');
     userBStudioId = studioB!.id;
+
+    const { error: submitBError } = await userB.client
+      .from('studios')
+      .update({
+        verification_status: 'pending',
+        verification_link: 'https://instagram.com/thonglormatcha',
+      })
+      .eq('id', userBStudioId);
+    expect(submitBError).toBeNull();
 
     const note =
       'Please add your studio bio and Bangkok neighborhood details (กรุณาระบุรายละเอียดเพิ่มเติม).';
@@ -334,6 +392,37 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
       .select('id')
       .eq('id', userBStudioId);
     expect(userARejected).toEqual([]);
+
+    // Resubmitting rejected -> pending still requires a non-empty verification_link
+    const { error: resubmitNoLinkError } = await userB.client
+      .from('studios')
+      .update({
+        verification_status: 'pending',
+        verification_link: '',
+      })
+      .eq('id', userBStudioId);
+    expect(resubmitNoLinkError).not.toBeNull();
+
+    // Resubmitting rejected -> pending with a valid verification_link clears rejection_note and verified_at
+    const { data: resubmitted, error: resubmitError } = await userB.client
+      .from('studios')
+      .update({
+        verification_status: 'pending',
+        verification_link: 'https://instagram.com/thonglormatcha_v2',
+      })
+      .eq('id', userBStudioId)
+      .select(
+        'verification_status, verification_link, rejection_note, verified_at',
+      )
+      .single();
+
+    expect(resubmitError).toBeNull();
+    expect(resubmitted).toEqual({
+      verification_status: 'pending',
+      verification_link: 'https://instagram.com/thonglormatcha_v2',
+      rejection_note: null,
+      verified_at: null,
+    });
   });
 
   it('provides an injectable mocked Resend email transport seam for transactional notifications', async () => {

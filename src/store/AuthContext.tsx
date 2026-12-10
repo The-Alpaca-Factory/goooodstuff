@@ -328,7 +328,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           primary_neighborhood: input.primary_neighborhood,
           teaching_categories: input.teaching_categories,
           custom_categories: input.custom_categories,
-          verification_status: 'pending',
+          verification_status: 'unverified',
         })
         .select('*')
         .single<StudioRow>();

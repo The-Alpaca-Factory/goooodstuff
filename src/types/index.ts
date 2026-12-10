@@ -268,7 +268,11 @@ export interface HostOnboardingInput {
   customCategories?: string[];
 }
 
-export type StudioVerificationStatus = 'pending' | 'approved' | 'rejected';
+export type StudioVerificationStatus =
+  | 'unverified'
+  | 'pending'
+  | 'approved'
+  | 'rejected';
 
 export interface UserProfile {
   id?: string;

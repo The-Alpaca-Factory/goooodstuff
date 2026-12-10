@@ -1,6 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-export type StudioVerificationStatus = 'pending' | 'approved' | 'rejected';
+export type StudioVerificationStatus =
+  | 'unverified'
+  | 'pending'
+  | 'approved'
+  | 'rejected';
 
 export interface ProfileRow {
   id: string;
@@ -25,6 +29,9 @@ export interface StudioRow {
   teaching_categories: string[];
   custom_categories: string[];
   verification_status: StudioVerificationStatus;
+  verification_link: string | null;
+  verification_note: string | null;
+  verification_documents: unknown[];
   rejection_note: string | null;
   verified_at: string | null;
   created_at: string;
