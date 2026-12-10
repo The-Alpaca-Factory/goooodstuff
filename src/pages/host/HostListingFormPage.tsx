@@ -27,10 +27,12 @@ import {
 } from '../../utils/neighborhoods';
 import {
   buildListingSubmissionFields,
+  canPublishListing,
   derivePriceInfo,
   getBookedCountsBySessionTime,
   getFirstErrorSection,
   getMaxBookedSeats,
+  isPaidPublishBlocked,
   resolveListingFormDefaults,
   validateListingForm,
   type FormErrors,
@@ -39,6 +41,7 @@ import type {
   CreateHostListingInput,
   Listing,
   ListingStatus,
+  StudioVerificationStatus,
 } from '../../types';
 
 export default function HostListingFormPage() {
@@ -111,10 +114,10 @@ export default function HostListingFormPage() {
     : localListing;
 
   const activeStudio = dbStudioState ?? dbStudio;
-  const studioVerificationStatus =
-    activeStudio?.verification_status ?? profile.studioVerificationStatus;
-  const isStudioApproved =
-    !isSupabaseConfigured || studioVerificationStatus === 'approved';
+  const studioVerificationStatus: StudioVerificationStatus =
+    (isSupabaseConfigured
+      ? activeStudio?.verification_status
+      : profile.studioVerificationStatus) ?? 'unverified';
 
   const defaults = resolveListingFormDefaults(profile, activeStudio);
   const { defaultStudioName } = defaults;
@@ -217,6 +220,10 @@ export default function HostListingFormPage() {
   }
 
   const { parsedPrice } = derivePriceInfo(priceStr);
+  const paidPublishBlocked = isPaidPublishBlocked(
+    parsedPrice,
+    studioVerificationStatus,
+  );
 
   const clearError = (...keys: Array<keyof FormErrors>) => {
     setErrors((prev) => {
@@ -252,6 +259,18 @@ export default function HostListingFormPage() {
 
   const handleSubmit = async (targetStatus: ListingStatus) => {
     setSubmitError(null);
+
+    if (
+      targetStatus === 'published' &&
+      !canPublishListing(parsedPrice, studioVerificationStatus) &&
+      paidPublishBlocked
+    ) {
+      setSubmitError(
+        'Host Verification is required before publishing a paid workshop. Verify your Studio or save as a draft.',
+      );
+      return;
+    }
+
     const nextErrors = validateListingForm(form, targetStatus);
     setErrors(nextErrors);
 
@@ -421,6 +440,7 @@ export default function HostListingFormPage() {
           form={form}
           clearError={clearError}
           maxBookedSeats={maxBookedSeats}
+          paidPublishBlocked={paidPublishBlocked}
         />
 
         <div className="h-px bg-border/70" />
@@ -447,7 +467,7 @@ export default function HostListingFormPage() {
       </div>
 
       <ListingFormFooter
-        isStudioApproved={isStudioApproved}
+        paidPublishBlocked={paidPublishBlocked}
         studioVerificationStatus={studioVerificationStatus}
         submitError={submitError}
         errorCount={Object.keys(errors).length}
