@@ -101,6 +101,14 @@ jobs:
           **Preview:** $URL
 
           Built from $HEAD_SHA with the \`goooodstuff-dev\` Supabase project."
+          # Previews never apply PR migrations (#135), so warn when the PR changes the schema.
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename')
+          if grep -q '^supabase/migrations/' <<< "$files"; then
+            body="$body
+
+          > [!WARNING]
+          > This pull request changes \`supabase/migrations/\`, but the preview runs on the current dev schema without those migrations. Parts of the preview may not work. Test schema changes locally with \`supabase start\` and \`supabase db reset\`."
+          fi
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
             --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n1)
           if [ -n "$id" ]; then
