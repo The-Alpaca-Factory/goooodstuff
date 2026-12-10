@@ -150,7 +150,7 @@ A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/chec
 1. Create the release from `main`: `gh release create vX.Y.Z --target main --generate-notes`.
 2. Start the deploy from that tag: `gh workflow run deploy-prod.yml --ref vX.Y.Z -f tag=vX.Y.Z`. The run must start from the tag, because the `production` environment accepts only `v*` tags.
 3. The run checks that the tag matches `v*` and is on `main`, runs the quality gate on the tag, then waits for a reviewer to approve the `production` environment.
-4. After approval it checks the production values, applies migrations to `goooodstuff-prod`, builds and deploys the `goooodstuff` Worker.
+4. After approval it checks the production values, applies migrations to `goooodstuff-prod`, builds, deploys the `goooodstuff` Worker and runs `scripts/smoke-check.ts` against it.
 
 ### Roll back production
 
