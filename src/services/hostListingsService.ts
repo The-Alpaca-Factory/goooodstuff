@@ -162,7 +162,7 @@ export function formatHostListingError(
   if (!msg) return 'Something went wrong while saving your listing.';
 
   if (/approved Host Verification/i.test(msg)) {
-    return 'Host Verification must be approved before publishing a listing. You can save it as a draft for now.';
+    return 'Host Verification must be approved before publishing a paid workshop. Free (฿0) workshops can be published immediately, or you can save this paid workshop as a draft.';
   }
   if (/Static PromptPay QR/i.test(msg)) {
     return 'Paid listings require an uploaded Static PromptPay QR before publishing. Upload your QR or save as a draft.';

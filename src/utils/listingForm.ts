@@ -8,6 +8,7 @@ import type {
   ListingImage,
   ListingStatus,
   PromptPayQrConfig,
+  StudioVerificationStatus,
   UserProfile,
 } from '../types';
 
@@ -171,6 +172,23 @@ export function derivePriceInfo(priceStr: string) {
     isPaidListing,
     youthPreviewPrice,
   };
+}
+
+export function isPaidPublishBlocked(
+  price: number,
+  studioVerificationStatus?: StudioVerificationStatus,
+): boolean {
+  if (!Number.isFinite(price) || price < 0) return false;
+  return Math.round(price) > 0 && studioVerificationStatus !== 'approved';
+}
+
+export function canPublishListing(
+  price: number,
+  studioVerificationStatus?: StudioVerificationStatus,
+): boolean {
+  if (!Number.isFinite(price) || price < 0) return false;
+  if (Math.round(price) === 0) return true;
+  return studioVerificationStatus === 'approved';
 }
 
 export function hasAnySessionTime(

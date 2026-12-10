@@ -22,6 +22,7 @@ import {
   HostSignInPrompt,
   HostStudioLoading,
   HostStudioOnboardingPrompt,
+  VerificationOptionalNotice,
   VerificationPendingNotice,
   VerificationRejectedNotice,
 } from '../../components/host/HostDashboardNotices';
@@ -201,7 +202,6 @@ export default function HostDashboardPage() {
     { id: 'paused', label: 'Paused', count: counts.paused },
   ];
 
-  const verificationStatus = studio?.verification_status;
   const needsAuth = isSupabaseConfigured && !authLoading && !user;
   const needsStudioOnboarding =
     isSupabaseConfigured &&
@@ -289,12 +289,22 @@ export default function HostDashboardPage() {
         </div>
       )}
 
-      {isSupabaseConfigured && verificationStatus === 'pending' && (
+      {isDashboardReady && hasStudio && effectiveStatus === 'unverified' && (
+        <VerificationOptionalNotice />
+      )}
+
+      {isDashboardReady && hasStudio && effectiveStatus === 'pending' && (
         <VerificationPendingNotice />
       )}
 
-      {isSupabaseConfigured && verificationStatus === 'rejected' && (
-        <VerificationRejectedNotice rejectionNote={studio?.rejection_note} />
+      {isDashboardReady && hasStudio && effectiveStatus === 'rejected' && (
+        <VerificationRejectedNotice
+          rejectionNote={
+            isSupabaseConfigured
+              ? studio?.rejection_note
+              : profile.studioRejectionNote
+          }
+        />
       )}
 
       {actionError && (

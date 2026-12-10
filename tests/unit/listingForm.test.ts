@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDefaultSessionTimes,
   buildListingSubmissionFields,
+  canPublishListing,
   derivePriceInfo,
   extractEditableSessionTimes,
   getBookedCountsBySessionTime,
   getFirstErrorSection,
   getMaxBookedSeats,
+  isPaidPublishBlocked,
   resolveInitialCancellationPolicy,
   validateListingForm,
   type ListingFormValues,
@@ -282,5 +284,44 @@ describe('buildListingSubmissionFields', () => {
       buildListingSubmissionFields({ ...base, youthAllowed: false })
         .resolvedYouthNote,
     ).toBe('Adults only (18+)');
+  });
+});
+
+describe('publish gating helpers', () => {
+  it('allows free workshops to publish for every verification status', () => {
+    for (const status of [
+      undefined,
+      'unverified',
+      'pending',
+      'rejected',
+      'approved',
+    ] as const) {
+      expect(canPublishListing(0, status)).toBe(true);
+      expect(canPublishListing(0.4, status)).toBe(true);
+      expect(isPaidPublishBlocked(0, status)).toBe(false);
+    }
+  });
+
+  it('blocks paid workshops from publishing unless approved', () => {
+    for (const status of [
+      undefined,
+      'unverified',
+      'pending',
+      'rejected',
+    ] as const) {
+      expect(canPublishListing(850, status)).toBe(false);
+      expect(isPaidPublishBlocked(850, status)).toBe(true);
+      expect(isPaidPublishBlocked(1, status)).toBe(true);
+    }
+
+    expect(canPublishListing(850, 'approved')).toBe(true);
+    expect(isPaidPublishBlocked(850, 'approved')).toBe(false);
+  });
+
+  it('does not flag invalid or negative prices as paid-blocked', () => {
+    expect(canPublishListing(Number.NaN, 'unverified')).toBe(false);
+    expect(canPublishListing(-10, 'approved')).toBe(false);
+    expect(isPaidPublishBlocked(Number.NaN, 'unverified')).toBe(false);
+    expect(isPaidPublishBlocked(-10, 'unverified')).toBe(false);
   });
 });
