@@ -80,4 +80,20 @@ describe('summarizeConfigDiff', () => {
     );
     expect(summary.markdown).not.toContain('Unauthorized');
   });
+
+  it('includes the CLI error so a failed check can be fixed', () => {
+    const summary = summarizeConfigDiff(
+      JSON.stringify({
+        _tag: 'Error',
+        error: {
+          code: 'ConfigDiffReadStatusError',
+          message: 'Authentication failed.',
+        },
+      }),
+      1,
+    );
+    expect(summary.warning).toBe(
+      'supabase config diff failed (exit code 1). ConfigDiffReadStatusError: Authentication failed. The config drift check did not run.',
+    );
+  });
 });
