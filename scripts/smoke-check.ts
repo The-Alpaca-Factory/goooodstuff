@@ -88,7 +88,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const error of errors) console.error(`::error::${error}`);
   if (errors.length > 0) {
     console.error(
-      `Smoke check failed for ${url}. The deploy is live. To roll back, run: bunx wrangler rollback --env dev`,
+      `Smoke check failed for ${url}. The deploy is live. To roll back, run: bunx wrangler rollback --env ${process.env.WRANGLER_ENV ?? 'dev'}`,
     );
     process.exit(1);
   }
