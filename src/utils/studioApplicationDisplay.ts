@@ -60,3 +60,9 @@ export function countApplicationsByStatus(
   }
   return { unverified, pending, approved, rejected };
 }
+
+export function filterAdminQueueApplications<
+  T extends { verification_status: StudioVerificationStatus },
+>(applications: ReadonlyArray<T>): T[] {
+  return applications.filter((app) => app.verification_status !== 'unverified');
+}

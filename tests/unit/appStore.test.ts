@@ -140,6 +140,39 @@ describe('loadInitialState', () => {
     });
     expect(loadInitialState().profile.studioVerificationStatus).toBeUndefined();
   });
+
+  it('loads saved studio verification fields and ignores invalid ones', () => {
+    save({
+      profile: {
+        role: 'host',
+        studioName: 'Ari Clay',
+        studioVerificationStatus: 'pending',
+        studioVerificationLink: ' https://instagram.com/ariclay ',
+        studioVerificationNote: '  Weekend studio  ',
+        studioRejectionNote: null,
+      },
+    });
+    const valid = loadInitialState();
+    expect(valid.profile.studioVerificationStatus).toBe('pending');
+    expect(valid.profile.studioVerificationLink).toBe(
+      'https://instagram.com/ariclay',
+    );
+    expect(valid.profile.studioVerificationNote).toBe('Weekend studio');
+    expect(valid.profile.studioRejectionNote).toBeNull();
+
+    save({
+      profile: {
+        role: 'host',
+        studioVerificationStatus: 'bogus',
+        studioVerificationLink: '   ',
+        studioVerificationNote: '   ',
+      },
+    });
+    const invalid = loadInitialState();
+    expect(invalid.profile.studioVerificationStatus).toBeUndefined();
+    expect(invalid.profile.studioVerificationLink).toBeUndefined();
+    expect(invalid.profile.studioVerificationNote).toBeNull();
+  });
 });
 
 function loadInitialStateWithEmptyStore() {

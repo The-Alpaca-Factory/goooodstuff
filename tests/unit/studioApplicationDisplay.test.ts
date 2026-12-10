@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   countApplicationsByStatus,
+  filterAdminQueueApplications,
   formatStudioTimestamp,
   getStatusBadgeConfig,
 } from '../../src/utils/studioApplicationDisplay';
@@ -63,5 +64,17 @@ describe('countApplicationsByStatus', () => {
       approved: 1,
       rejected: 1,
     });
+  });
+});
+
+describe('filterAdminQueueApplications', () => {
+  it('excludes unverified studios and keeps pending, approved, and rejected', () => {
+    const filtered = filterAdminQueueApplications([
+      { id: '1', verification_status: 'unverified' },
+      { id: '2', verification_status: 'pending' },
+      { id: '3', verification_status: 'approved' },
+      { id: '4', verification_status: 'rejected' },
+    ]);
+    expect(filtered.map((item) => item.id)).toEqual(['2', '3', '4']);
   });
 });

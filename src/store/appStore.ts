@@ -11,6 +11,7 @@ import type {
   AddWalkInGuestInput,
   SignUpOnboardingInput,
   HostOnboardingInput,
+  SubmitStudioVerificationInput,
 } from '../types';
 
 export interface AppStoreContextValue {
@@ -47,6 +48,9 @@ export interface AppStoreContextValue {
   ) => Promise<{ studio: StudioRow | null; error: string | null }>;
   completeSignUpOnboarding: (input: SignUpOnboardingInput) => void;
   completeHostOnboarding: (input: HostOnboardingInput) => void;
+  submitStudioVerification: (input: SubmitStudioVerificationInput) => {
+    error: string | null;
+  };
   loginUser: (contact?: string) => void;
   signOut: () => void;
   showToast: (msg: string) => void;

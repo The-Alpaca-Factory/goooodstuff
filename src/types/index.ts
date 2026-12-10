@@ -274,6 +274,12 @@ export type StudioVerificationStatus =
   | 'approved'
   | 'rejected';
 
+export interface SubmitStudioVerificationInput {
+  verificationLink: string;
+  verificationNote?: string | null;
+  contact?: string;
+}
+
 export interface UserProfile {
   id?: string;
   name: string;
@@ -288,6 +294,8 @@ export interface UserProfile {
   studioAddress?: StudioAddress;
   hostBio?: string;
   studioVerificationStatus?: StudioVerificationStatus;
+  studioVerificationLink?: string;
+  studioVerificationNote?: string | null;
   studioRejectionNote?: string | null;
   isAuthenticated?: boolean;
   interests: ListingCategory[];

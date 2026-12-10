@@ -35,6 +35,7 @@ const HostDashboardPage = lazy(() => import('./pages/host/HostDashboardPage'));
 const HostStudioProfilePage = lazy(
   () => import('./pages/host/HostStudioProfilePage'),
 );
+const HostVerifyPage = lazy(() => import('./pages/host/HostVerifyPage'));
 const HostListingFormPage = lazy(
   () => import('./pages/host/HostListingFormPage'),
 );
@@ -130,6 +131,7 @@ export default function App() {
                     path="/host/studio"
                     element={<HostStudioProfilePage />}
                   />
+                  <Route path="/host/verify" element={<HostVerifyPage />} />
                   <Route path="/host/new" element={<HostListingFormPage />} />
                   <Route
                     path="/host/:slug/edit"

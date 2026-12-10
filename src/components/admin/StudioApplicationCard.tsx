@@ -2,7 +2,9 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  ExternalLink,
   FileText,
+  Globe,
   Loader2,
   Mail,
   MapPin,
@@ -20,6 +22,7 @@ import {
   formatStudioTimestamp,
   getStatusBadgeConfig,
 } from '../../utils/studioApplicationDisplay';
+import { getSafeExternalHttpUrl } from '../../utils/studioVerification';
 import { CategoryIcon } from '../CategoryIcon';
 
 const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
@@ -53,6 +56,8 @@ export function StudioApplicationCard({
   const contact = studio.owner.contact_phone_or_line?.trim();
   const contactLooksLikePhone =
     Boolean(contact) && /^[+\d]/.test(contact ?? '');
+  const safeVerificationLink = getSafeExternalHttpUrl(studio.verification_link);
+  const verificationNote = studio.verification_note?.trim() ?? '';
 
   return (
     <article
@@ -184,6 +189,51 @@ export function StudioApplicationCard({
       <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
         {studio.bio.trim() || 'No studio bio provided yet.'}
       </p>
+
+      {(safeVerificationLink ||
+        studio.verification_link ||
+        verificationNote) && (
+        <div className="mt-3 space-y-2 rounded-2xl border border-border bg-secondary/45 px-3.5 py-2.5 text-[12.5px]">
+          {safeVerificationLink ? (
+            <div className="flex min-w-0 items-center gap-2">
+              <Globe
+                size={13}
+                strokeWidth={2.2}
+                className="shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <a
+                href={safeVerificationLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-w-0 flex-1 items-center gap-1 font-semibold text-foreground underline underline-offset-2 transition hover:text-ink/75"
+              >
+                <span className="truncate">{safeVerificationLink}</span>
+                <ExternalLink
+                  size={12}
+                  strokeWidth={2.2}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
+              </a>
+            </div>
+          ) : studio.verification_link ? (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Globe size={13} strokeWidth={2.2} aria-hidden="true" />
+              <span>Invalid or unsafe Studio link</span>
+            </div>
+          ) : null}
+
+          {verificationNote && (
+            <div className="text-[12.5px] leading-snug text-foreground">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Host note
+              </p>
+              <p className="mt-0.5 text-foreground/90">{verificationNote}</p>
+            </div>
+          )}
+        </div>
+      )}
 
       {studio.verification_status === 'rejected' && studio.rejection_note && (
         <div className="mt-3 rounded-2xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-[12.5px] leading-snug">
