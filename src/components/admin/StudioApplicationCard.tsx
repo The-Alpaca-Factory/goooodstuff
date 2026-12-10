@@ -2,7 +2,9 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  ExternalLink,
   FileText,
+  Globe,
   Loader2,
   Mail,
   MapPin,
@@ -20,6 +22,7 @@ import {
   formatStudioTimestamp,
   getStatusBadgeConfig,
 } from '../../utils/studioApplicationDisplay';
+import { getSafeExternalHttpUrl } from '../../utils/studioVerification';
 import { CategoryIcon } from '../CategoryIcon';
 
 const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
@@ -51,7 +54,10 @@ export function StudioApplicationCard({
 }: StudioApplicationCardProps) {
   const statusBadge = getStatusBadgeConfig(studio.verification_status);
   const contact = studio.owner.contact_phone_or_line?.trim();
-  const contactLooksLikePhone = Boolean(contact) && /^[+\d]/.test(contact ?? '');
+  const contactLooksLikePhone =
+    Boolean(contact) && /^[+\d]/.test(contact ?? '');
+  const safeVerificationLink = getSafeExternalHttpUrl(studio.verification_link);
+  const verificationNote = studio.verification_note?.trim() ?? '';
 
   return (
     <article
@@ -84,9 +90,7 @@ export function StudioApplicationCard({
               <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-foreground">
                 <FileText size={11} strokeWidth={2.2} aria-hidden="true" />
                 {studio.draftListingCount}{' '}
-                {studio.draftListingCount === 1
-                  ? 'draft'
-                  : 'drafts'}
+                {studio.draftListingCount === 1 ? 'draft' : 'drafts'}
               </span>
             )}
           </div>
@@ -186,27 +190,64 @@ export function StudioApplicationCard({
         {studio.bio.trim() || 'No studio bio provided yet.'}
       </p>
 
-      {studio.verification_status === 'rejected' &&
-        studio.rejection_note && (
-          <div className="mt-3 rounded-2xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-[12.5px] leading-snug">
-            <p className="font-bold text-destructive">
-              Rejection note
-            </p>
-            <p className="mt-0.5 text-foreground">
-              {studio.rejection_note}
-            </p>
-          </div>
-        )}
+      {(safeVerificationLink ||
+        studio.verification_link ||
+        verificationNote) && (
+        <div className="mt-3 space-y-2 rounded-2xl border border-border bg-secondary/45 px-3.5 py-2.5 text-[12.5px]">
+          {safeVerificationLink ? (
+            <div className="flex min-w-0 items-center gap-2">
+              <Globe
+                size={13}
+                strokeWidth={2.2}
+                className="shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <a
+                href={safeVerificationLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-w-0 flex-1 items-center gap-1 font-semibold text-foreground underline underline-offset-2 transition hover:text-ink/75"
+              >
+                <span className="truncate">{safeVerificationLink}</span>
+                <ExternalLink
+                  size={12}
+                  strokeWidth={2.2}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
+              </a>
+            </div>
+          ) : studio.verification_link ? (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Globe size={13} strokeWidth={2.2} aria-hidden="true" />
+              <span>Invalid or unsafe Studio link</span>
+            </div>
+          ) : null}
 
-      {studio.verification_status === 'approved' &&
-        studio.verified_at && (
-          <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-success">
-            <CheckCircle2 size={14} aria-hidden="true" />
-            <span>
-              Verified {formatStudioTimestamp(studio.verified_at)}
-            </span>
-          </div>
-        )}
+          {verificationNote && (
+            <div className="text-[12.5px] leading-snug text-foreground">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Host note
+              </p>
+              <p className="mt-0.5 text-foreground/90">{verificationNote}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {studio.verification_status === 'rejected' && studio.rejection_note && (
+        <div className="mt-3 rounded-2xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-[12.5px] leading-snug">
+          <p className="font-bold text-destructive">Rejection note</p>
+          <p className="mt-0.5 text-foreground">{studio.rejection_note}</p>
+        </div>
+      )}
+
+      {studio.verification_status === 'approved' && studio.verified_at && (
+        <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-success">
+          <CheckCircle2 size={14} aria-hidden="true" />
+          <span>Verified {formatStudioTimestamp(studio.verified_at)}</span>
+        </div>
+      )}
 
       {studio.verification_status === 'pending' && (
         <div className="mt-4">
@@ -225,11 +266,7 @@ export function StudioApplicationCard({
                     aria-hidden="true"
                   />
                 ) : (
-                  <Check
-                    size={15}
-                    strokeWidth={2.8}
-                    aria-hidden="true"
-                  />
+                  <Check size={15} strokeWidth={2.8} aria-hidden="true" />
                 )}
                 <span>Approve</span>
               </button>
@@ -240,11 +277,7 @@ export function StudioApplicationCard({
                 onClick={onStartReject}
                 className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-border bg-white px-4 text-[13px] font-extrabold uppercase tracking-wider text-foreground transition hover:border-destructive/50 hover:text-destructive active:scale-[0.98] disabled:opacity-50"
               >
-                <XCircle
-                  size={15}
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                />
+                <XCircle size={15} strokeWidth={2.2} aria-hidden="true" />
                 <span>Reject</span>
               </button>
             </div>
@@ -254,8 +287,7 @@ export function StudioApplicationCard({
                 htmlFor={`reject-note-${studio.id}`}
                 className="block text-[12px] font-bold text-foreground"
               >
-                Rejection note{' '}
-                <span className="text-destructive">*</span>
+                Rejection note <span className="text-destructive">*</span>
               </label>
               <textarea
                 id={`reject-note-${studio.id}`}
@@ -314,17 +346,9 @@ export function StudioApplicationCard({
             className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[var(--brand)] px-4 text-[13px] font-extrabold uppercase tracking-wider text-[var(--brand-foreground)] shadow-xs transition hover:brightness-95 active:scale-[0.98] disabled:opacity-50"
           >
             {isBusy ? (
-              <Loader2
-                size={15}
-                className="animate-spin"
-                aria-hidden="true"
-              />
+              <Loader2 size={15} className="animate-spin" aria-hidden="true" />
             ) : (
-              <Check
-                size={15}
-                strokeWidth={2.8}
-                aria-hidden="true"
-              />
+              <Check size={15} strokeWidth={2.8} aria-hidden="true" />
             )}
             <span>Approve</span>
           </button>

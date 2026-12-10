@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   countApplicationsByStatus,
+  filterAdminQueueApplications,
   formatStudioTimestamp,
   getStatusBadgeConfig,
 } from '../../src/utils/studioApplicationDisplay';
@@ -10,7 +11,7 @@ describe('formatStudioTimestamp', () => {
     'returns a dash for %s',
     (value) => {
       expect(formatStudioTimestamp(value)).toBe('—');
-    }
+    },
   );
 
   it('formats a valid ISO date with month, day and year', () => {
@@ -25,22 +26,24 @@ describe('getStatusBadgeConfig', () => {
   it('labels each status', () => {
     expect(getStatusBadgeConfig('approved').label).toBe('Approved');
     expect(getStatusBadgeConfig('rejected').label).toBe('Rejected');
+    expect(getStatusBadgeConfig('unverified').label).toBe('Unverified');
     expect(getStatusBadgeConfig('pending').label).toBe('Pending');
   });
 
   it('uses a different style for each status', () => {
     const classes = new Set(
-      (['approved', 'rejected', 'pending'] as const).map(
-        (status) => getStatusBadgeConfig(status).className
-      )
+      (['approved', 'rejected', 'unverified', 'pending'] as const).map(
+        (status) => getStatusBadgeConfig(status).className,
+      ),
     );
-    expect(classes.size).toBe(3);
+    expect(classes.size).toBe(4);
   });
 });
 
 describe('countApplicationsByStatus', () => {
   it('returns zero counts for an empty list', () => {
     expect(countApplicationsByStatus([])).toEqual({
+      unverified: 0,
       pending: 0,
       approved: 0,
       rejected: 0,
@@ -49,11 +52,29 @@ describe('countApplicationsByStatus', () => {
 
   it('counts each status', () => {
     const counts = countApplicationsByStatus([
+      { verification_status: 'unverified' },
       { verification_status: 'pending' },
       { verification_status: 'approved' },
       { verification_status: 'pending' },
       { verification_status: 'rejected' },
     ]);
-    expect(counts).toEqual({ pending: 2, approved: 1, rejected: 1 });
+    expect(counts).toEqual({
+      unverified: 1,
+      pending: 2,
+      approved: 1,
+      rejected: 1,
+    });
+  });
+});
+
+describe('filterAdminQueueApplications', () => {
+  it('excludes unverified studios and keeps pending, approved, and rejected', () => {
+    const filtered = filterAdminQueueApplications([
+      { id: '1', verification_status: 'unverified' },
+      { id: '2', verification_status: 'pending' },
+      { id: '3', verification_status: 'approved' },
+      { id: '4', verification_status: 'rejected' },
+    ]);
+    expect(filtered.map((item) => item.id)).toEqual(['2', '3', '4']);
   });
 });

@@ -64,7 +64,9 @@ describe('copyTextToClipboard', () => {
 
     it('returns true when the Clipboard API rejects and execCommand succeeds', async () => {
       vi.stubGlobal('navigator', {
-        clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+        clipboard: {
+          writeText: vi.fn().mockRejectedValue(new Error('denied')),
+        },
       });
       stubDom(() => true);
       expect(await copyTextToClipboard('x')).toBe(true);

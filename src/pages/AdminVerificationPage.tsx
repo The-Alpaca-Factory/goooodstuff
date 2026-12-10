@@ -21,7 +21,10 @@ import {
 import { AdminAccessRestricted } from '../components/admin/AdminAccessRestricted';
 import { StudioApplicationCard } from '../components/admin/StudioApplicationCard';
 import { StudioApplicationFilterTabs } from '../components/admin/StudioApplicationFilterTabs';
-import { countApplicationsByStatus } from '../utils/studioApplicationDisplay';
+import {
+  countApplicationsByStatus,
+  filterAdminQueueApplications,
+} from '../utils/studioApplicationDisplay';
 
 export function AdminVerificationPage() {
   const { isSupabaseConfigured, authLoading, user, dbProfile } = useAuth();
@@ -36,7 +39,7 @@ export function AdminVerificationPage() {
 
   const [busyStudioId, setBusyStudioId] = useState<string | null>(null);
   const [rejectingStudioId, setRejectingStudioId] = useState<string | null>(
-    null
+    null,
   );
   const [rejectionDraft, setRejectionDraft] = useState('');
   const [rejectionError, setRejectionError] = useState<string | null>(null);
@@ -51,7 +54,7 @@ export function AdminVerificationPage() {
       setLoadError(error);
       return;
     }
-    setApplications(rows);
+    setApplications(filterAdminQueueApplications(rows));
   }, [isAdmin]);
 
   useEffect(() => {
@@ -65,12 +68,12 @@ export function AdminVerificationPage() {
 
   const counts = useMemo(
     () => countApplicationsByStatus(applications),
-    [applications]
+    [applications],
   );
 
   const filteredApplications = useMemo(
     () => applications.filter((app) => app.verification_status === filter),
-    [applications, filter]
+    [applications, filter],
   );
 
   const handleApprove = async (studio: StudioApplication) => {
@@ -85,7 +88,7 @@ export function AdminVerificationPage() {
     }
 
     setApplications((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item))
+      prev.map((item) => (item.id === updated.id ? updated : item)),
     );
     if (rejectingStudioId === studio.id) {
       setRejectingStudioId(null);
@@ -112,7 +115,7 @@ export function AdminVerificationPage() {
     const cleanNote = rejectionDraft.trim();
     if (!cleanNote) {
       setRejectionError(
-        'Please enter a short note explaining what the Host should update.'
+        'Please enter a short note explaining what the Host should update.',
       );
       return;
     }
@@ -128,7 +131,7 @@ export function AdminVerificationPage() {
     }
 
     setApplications((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item))
+      prev.map((item) => (item.id === updated.id ? updated : item)),
     );
     setRejectingStudioId(null);
     setRejectionDraft('');

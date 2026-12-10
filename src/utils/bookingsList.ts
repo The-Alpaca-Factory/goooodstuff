@@ -2,7 +2,7 @@ import type { BookingStatusDisplay } from '../services/bookingsService';
 import type { BookingTab } from '../types';
 
 export function countBookingsByTab(
-  bookings: Array<{ status: BookingTab }>
+  bookings: Array<{ status: BookingTab }>,
 ): Record<BookingTab, number> {
   return {
     upcoming: bookings.filter((b) => b.status === 'upcoming').length,
@@ -13,7 +13,7 @@ export function countBookingsByTab(
 
 export function filterBookingsByTab<T extends { status: BookingTab }>(
   bookings: T[],
-  tab: BookingTab
+  tab: BookingTab,
 ): T[] {
   return bookings.filter((b) => b.status === tab);
 }

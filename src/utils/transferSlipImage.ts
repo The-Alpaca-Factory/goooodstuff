@@ -19,7 +19,9 @@ export function compressSlipImage(file: File): Promise<PreparedSlip> {
       const img = new Image();
       img.onerror = () =>
         reject(
-          new Error('Please choose a valid JPG, PNG, or WebP Transfer Slip image.')
+          new Error(
+            'Please choose a valid JPG, PNG, or WebP Transfer Slip image.',
+          ),
         );
       img.onload = () => {
         const { naturalWidth: w, naturalHeight: h } = img;
@@ -70,7 +72,7 @@ export function compressSlipImage(file: File): Promise<PreparedSlip> {
             });
           },
           'image/jpeg',
-          SLIP_JPEG_QUALITY
+          SLIP_JPEG_QUALITY,
         );
       };
       img.src = src;

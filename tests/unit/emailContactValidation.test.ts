@@ -10,7 +10,7 @@ const EXAMPLE = 'ploy@goooodstuff.th';
 describe('validateEmailAddress', () => {
   it('asks for an address when the value is blank', () => {
     expect(validateEmailAddress('   ', EXAMPLE)).toBe(
-      'Please enter your email address.'
+      'Please enter your email address.',
     );
   });
 
@@ -18,27 +18,30 @@ describe('validateEmailAddress', () => {
     expect(validateEmailAddress('  ploy@goooodstuff.th ', EXAMPLE)).toBeNull();
   });
 
-  it.each(['ploy', 'ploy@', 'ploy@goooodstuff', 'ploy@goooodstuff.t', 'a b@c.th'])(
-    'rejects %s and shows the example address',
-    (value) => {
-      expect(validateEmailAddress(value, EXAMPLE)).toBe(
-        'Please enter a valid email address (e.g. ploy@goooodstuff.th).'
-      );
-    }
-  );
+  it.each([
+    'ploy',
+    'ploy@',
+    'ploy@goooodstuff',
+    'ploy@goooodstuff.t',
+    'a b@c.th',
+  ])('rejects %s and shows the example address', (value) => {
+    expect(validateEmailAddress(value, EXAMPLE)).toBe(
+      'Please enter a valid email address (e.g. ploy@goooodstuff.th).',
+    );
+  });
 });
 
 describe('validateEmailOrThaiPhone', () => {
   it('asks for a value when blank', () => {
     expect(validateEmailOrThaiPhone('', EXAMPLE)).toBe(
-      'Please enter your email or Thai phone number.'
+      'Please enter your email or Thai phone number.',
     );
   });
 
   it('validates as an email when the value has an @', () => {
     expect(validateEmailOrThaiPhone('ploy@goooodstuff.th', EXAMPLE)).toBeNull();
     expect(validateEmailOrThaiPhone('ploy@bad', EXAMPLE)).toBe(
-      'Please enter a valid email address (e.g. ploy@goooodstuff.th).'
+      'Please enter a valid email address (e.g. ploy@goooodstuff.th).',
     );
   });
 
@@ -46,12 +49,12 @@ describe('validateEmailOrThaiPhone', () => {
     'accepts the phone number %s',
     (value) => {
       expect(validateEmailOrThaiPhone(value, EXAMPLE)).toBeNull();
-    }
+    },
   );
 
   it.each(['1234567', '081-abc-5678', 'hello'])('rejects %s', (value) => {
     expect(validateEmailOrThaiPhone(value, EXAMPLE)).toBe(
-      'Enter a valid email or Thai phone number (at least 8 digits).'
+      'Enter a valid email or Thai phone number (at least 8 digits).',
     );
   });
 });

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import {
-  createEdgeFunctionNotifier,
+  createWorkerNotifier,
   createTransportNotifier,
   type BookingNotifier,
 } from '../lib/bookingNotifications';
@@ -160,7 +160,13 @@ export interface BookingStatusDisplay {
   code: DbBookingStatus | BookingTab;
   label: string;
   shortLabel: string;
-  tone: 'confirmed' | 'pending' | 'checked_in' | 'warning' | 'destructive' | 'neutral';
+  tone:
+    | 'confirmed'
+    | 'pending'
+    | 'checked_in'
+    | 'warning'
+    | 'destructive'
+    | 'neutral';
   isTicketIssued: boolean;
 }
 
@@ -199,7 +205,7 @@ function resolveImageUrl(rawUrl: string): string {
 function extractCoverImage(
   rawImages: unknown,
   category: ListingCategory,
-  title: string
+  title: string,
 ): string {
   if (Array.isArray(rawImages)) {
     for (const item of rawImages) {
@@ -216,7 +222,7 @@ function extractCoverImage(
 function computeDurationLabel(
   durationHoursRaw: number | string | undefined,
   startsAt?: string,
-  endsAt?: string
+  endsAt?: string,
 ): string {
   let hours = Number(durationHoursRaw);
   if ((!hours || Number.isNaN(hours)) && startsAt && endsAt) {
@@ -251,11 +257,14 @@ export function mapDbStatusToTabStatus(status: DbBookingStatus): BookingTab {
 }
 
 export function isLiveBooking(booking: Booking): booking is LiveBooking {
-  return 'dbStatus' in booking && typeof (booking as LiveBooking).dbStatus === 'string';
+  return (
+    'dbStatus' in booking &&
+    typeof (booking as LiveBooking).dbStatus === 'string'
+  );
 }
 
 export function getBookingStatusDisplay(
-  booking: Booking | LiveBooking
+  booking: Booking | LiveBooking,
 ): BookingStatusDisplay {
   if (isLiveBooking(booking)) {
     switch (booking.dbStatus) {
@@ -346,7 +355,9 @@ export function getBookingStatusDisplay(
   }
 }
 
-export function formatBookingPaymentLabel(booking: Booking | LiveBooking): string {
+export function formatBookingPaymentLabel(
+  booking: Booking | LiveBooking,
+): string {
   if (isLiveBooking(booking)) {
     switch (booking.dbPaymentMethod) {
       case 'free':
@@ -396,7 +407,7 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
     durationLabel: computeDurationLabel(
       listing?.duration_hours,
       startsAt,
-      endsAt
+      endsAt,
     ),
     adults: row.adults,
     youths: row.youths,
@@ -484,7 +495,7 @@ const BOOKING_DETAIL_SELECT = `
 
 export async function createFreeBooking(
   params: CreateFreeBookingParams,
-  client: SupabaseClient | null = supabase
+  client: SupabaseClient | null = supabase,
 ): Promise<{ booking: DbBookingRow | null; error: string | null }> {
   if (!client) {
     return { booking: null, error: 'Supabase is not configured.' };
@@ -504,7 +515,10 @@ export async function createFreeBooking(
   }
 
   if (!data) {
-    return { booking: null, error: 'Unable to create booking. Please try again.' };
+    return {
+      booking: null,
+      error: 'Unable to create booking. Please try again.',
+    };
   }
 
   return {
@@ -514,12 +528,18 @@ export async function createFreeBooking(
 }
 
 function randomShortHex(bytes = 6): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.getRandomValues === 'function'
+  ) {
     const arr = new Uint8Array(bytes);
     crypto.getRandomValues(arr);
     return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
   }
-  return Math.random().toString(16).slice(2, 2 + bytes * 2).padEnd(bytes * 2, '0');
+  return Math.random()
+    .toString(16)
+    .slice(2, 2 + bytes * 2)
+    .padEnd(bytes * 2, '0');
 }
 
 function slipDataUrlToBlob(dataUrl: string): { blob: Blob; mimeType: string } {
@@ -574,7 +594,11 @@ function formatTransferSlipError(raw: string): string {
   if (lower.includes('mime') || lower.includes('invalid type')) {
     return 'Please upload a JPG, PNG, or WebP image of your Transfer Slip.';
   }
-  if (lower.includes('size') || lower.includes('payload too large') || lower.includes('413')) {
+  if (
+    lower.includes('size') ||
+    lower.includes('payload too large') ||
+    lower.includes('413')
+  ) {
     return 'Transfer Slip image must be 5 MB or smaller.';
   }
   return raw;
@@ -583,7 +607,7 @@ function formatTransferSlipError(raw: string): string {
 export async function uploadTransferSlip(
   fileOrBlob: File | Blob | string,
   filename: string,
-  client: SupabaseClient | null = supabase
+  client: SupabaseClient | null = supabase,
 ): Promise<UploadTransferSlipResult> {
   if (!client) {
     return { path: null, error: 'Supabase is not configured.' };
@@ -597,7 +621,9 @@ export async function uploadTransferSlip(
   if (authError || !user) {
     return {
       path: null,
-      error: authError?.message || 'Please sign in before uploading a Transfer Slip.',
+      error:
+        authError?.message ||
+        'Please sign in before uploading a Transfer Slip.',
     };
   }
 
@@ -617,7 +643,8 @@ export async function uploadTransferSlip(
   } catch (err) {
     return {
       path: null,
-      error: err instanceof Error ? err.message : 'Invalid Transfer Slip image.',
+      error:
+        err instanceof Error ? err.message : 'Invalid Transfer Slip image.',
     };
   }
 
@@ -669,7 +696,7 @@ export async function uploadTransferSlip(
 export async function createTransferSlipSignedUrl(
   slipPath: string,
   expiresInSeconds = 300,
-  client: SupabaseClient | null = supabase
+  client: SupabaseClient | null = supabase,
 ): Promise<{ signedUrl: string | null; error: string | null }> {
   const cleanPath = slipPath.trim();
   if (!client || !cleanPath) {
@@ -683,7 +710,8 @@ export async function createTransferSlipSignedUrl(
   if (error || !data?.signedUrl) {
     return {
       signedUrl: null,
-      error: error?.message ?? 'Unable to generate signed URL for Transfer Slip.',
+      error:
+        error?.message ?? 'Unable to generate signed URL for Transfer Slip.',
     };
   }
 
@@ -692,7 +720,7 @@ export async function createTransferSlipSignedUrl(
 
 export async function createPaidBooking(
   params: CreatePaidBookingParams,
-  options?: CreatePaidBookingOptions
+  options?: CreatePaidBookingOptions,
 ): Promise<CreatePaidBookingResult> {
   const client = options?.client !== undefined ? options.client : supabase;
   if (!client) {
@@ -743,9 +771,9 @@ export async function createPaidBooking(
       : options?.emailTransport && options?.notificationContext
         ? createTransportNotifier(
             options.emailTransport,
-            async () => options.notificationContext!
+            async () => options.notificationContext!,
           )
-        : createEdgeFunctionNotifier(client);
+        : createWorkerNotifier(client);
 
   if (notifier) {
     try {
@@ -773,7 +801,7 @@ export async function createPaidBooking(
 }
 
 export async function fetchMyBookings(
-  client: SupabaseClient | null = supabase
+  client: SupabaseClient | null = supabase,
 ): Promise<{ bookings: LiveBooking[]; error: string | null }> {
   if (!client) {
     return { bookings: [], error: null };
@@ -810,7 +838,7 @@ export async function fetchMyBookings(
 
 export async function fetchBookingById(
   bookingId: string,
-  client: SupabaseClient | null = supabase
+  client: SupabaseClient | null = supabase,
 ): Promise<{ booking: LiveBooking | null; error: string | null }> {
   const cleanId = bookingId.trim();
   if (!client || !cleanId) {

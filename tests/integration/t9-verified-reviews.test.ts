@@ -15,7 +15,7 @@ import {
 
 function isoRangeOffset(
   daysOffset: number,
-  durationHours = 2
+  durationHours = 2,
 ): { starts_at: string; ends_at: string } {
   const start = new Date(Date.now() + daysOffset * 24 * 60 * 60 * 1000);
   const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
@@ -186,10 +186,10 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     }
 
     const futureRow = sessions.find(
-      (s) => new Date(s.starts_at).getTime() > Date.now()
+      (s) => new Date(s.starts_at).getTime() > Date.now(),
     );
     const pastRow = sessions.find(
-      (s) => new Date(s.starts_at).getTime() <= Date.now()
+      (s) => new Date(s.starts_at).getTime() <= Date.now(),
     );
     if (!futureRow || !pastRow) {
       throw new Error('Could not resolve future and past sessions');
@@ -224,7 +224,9 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       });
 
     if (checkedInBookErr || !checkedInBooking) {
-      throw new Error(`Checked-in booking failed: ${checkedInBookErr?.message}`);
+      throw new Error(
+        `Checked-in booking failed: ${checkedInBookErr?.message}`,
+      );
     }
     checkedInBookingId = (checkedInBooking as { id: string }).id;
     createdBookingIds.push(checkedInBookingId);
@@ -232,7 +234,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     // Host checks in checkedInGuest via real host_check_in_booking RPC
     const { error: checkInErr } = await hostUser.client.rpc(
       'host_check_in_booking',
-      { p_booking_id: checkedInBookingId }
+      { p_booking_id: checkedInBookingId },
     );
     if (checkInErr) {
       throw new Error(`Host check-in failed: ${checkInErr.message}`);
@@ -361,7 +363,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       listingId,
       5,
       'Should not work',
-      anonClient
+      anonClient,
     );
     expect(review).toBeNull();
     expect(error).toBeTruthy();
@@ -381,18 +383,18 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       expect(elig.error, `eligibility error for ${label}`).toBeNull();
       expect(elig.eligibility.canSubmit, `canSubmit for ${label}`).toBe(false);
       expect(elig.eligibility.hasReviewed, `hasReviewed for ${label}`).toBe(
-        false
+        false,
       );
 
       const res = await submitListingReview(
         listingId,
         5,
         `Attempt by ${label}`,
-        user.client
+        user.client,
       );
       expect(res.review, `review should be null for ${label}`).toBeNull();
       expect(res.error, `error expected for ${label}`).toMatch(
-        /verified guests|checked in|completed/i
+        /verified guests|checked in|completed/i,
       );
     }
 
@@ -437,7 +439,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
         p_listing_id: listingId,
         p_rating: 0,
         p_comment: 'Too low',
-      }
+      },
     );
     expect(zeroErr).toBeTruthy();
 
@@ -447,7 +449,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
         p_listing_id: listingId,
         p_rating: 6,
         p_comment: 'Too high',
-      }
+      },
     );
     expect(sixErr).toBeTruthy();
   });
@@ -455,7 +457,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
   it('allows a checked_in Guest to submit a 5-star UTF-8 review, updates rating_avg to 5.00 & review_count = 1, and blocks duplicate reviews', async () => {
     const beforeElig = await getReviewEligibility(
       listingId,
-      checkedInGuest.client
+      checkedInGuest.client,
     );
     expect(beforeElig.error).toBeNull();
     expect(beforeElig.eligibility.canSubmit).toBe(true);
@@ -468,7 +470,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       listingId,
       5,
       thaiEnglishComment,
-      checkedInGuest.client
+      checkedInGuest.client,
     );
 
     expect(error).toBeNull();
@@ -494,7 +496,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     // Eligibility now shows already reviewed
     const afterElig = await getReviewEligibility(
       listingId,
-      checkedInGuest.client
+      checkedInGuest.client,
     );
     expect(afterElig.error).toBeNull();
     expect(afterElig.eligibility.canSubmit).toBe(false);
@@ -506,7 +508,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       listingId,
       4,
       'Trying to review twice',
-      checkedInGuest.client
+      checkedInGuest.client,
     );
     expect(dupRes.review).toBeNull();
     expect(dupRes.error).toMatch(/already reviewed/i);
@@ -523,7 +525,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
   it('allows a 2nd Guest with a past confirmed Session (ends_at <= now()) to submit a 4-star review and updates rating_avg to 4.50 & review_count = 2', async () => {
     const elig = await getReviewEligibility(
       listingId,
-      pastConfirmedGuest.client
+      pastConfirmedGuest.client,
     );
     expect(elig.error).toBeNull();
     expect(elig.eligibility.canSubmit).toBe(true);
@@ -534,7 +536,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       listingId,
       4,
       'Great studio vibe in Ari, slightly cozy space but lovely glaze options.',
-      pastConfirmedGuest.client
+      pastConfirmedGuest.client,
     );
 
     expect(error).toBeNull();
@@ -567,7 +569,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
 
     const { listing, error: listingErr } = await fetchPublishedListingBySlug(
       listingSlug,
-      anonClient
+      anonClient,
     );
     expect(listingErr).toBeNull();
     expect(listing).not.toBeNull();

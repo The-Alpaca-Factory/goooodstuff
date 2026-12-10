@@ -54,12 +54,17 @@ describe('filterDiscoverListings', () => {
 
   it('returns everything for empty filters', () => {
     expect(
-      filterDiscoverListings(all, '', null, EMPTY_SHEET_FILTERS)
+      filterDiscoverListings(all, '', null, EMPTY_SHEET_FILTERS),
     ).toHaveLength(2);
   });
 
   it('matches search text case-insensitively', () => {
-    const res = filterDiscoverListings(all, '  RIVER ', null, EMPTY_SHEET_FILTERS);
+    const res = filterDiscoverListings(
+      all,
+      '  RIVER ',
+      null,
+      EMPTY_SHEET_FILTERS,
+    );
     expect(res.map((l) => l.slug)).toEqual(['walk']);
   });
 
@@ -68,7 +73,7 @@ describe('filterDiscoverListings', () => {
       all,
       '',
       '2026-08-22',
-      EMPTY_SHEET_FILTERS
+      EMPTY_SHEET_FILTERS,
     );
     expect(res.map((l) => l.slug)).toEqual(['walk']);
   });
@@ -129,7 +134,7 @@ describe('filter summaries', () => {
         ...EMPTY_SHEET_FILTERS,
         categories: ['Craft', 'Outdoors'],
         where: 'near-me',
-      })
+      }),
     ).toBe(3);
   });
 

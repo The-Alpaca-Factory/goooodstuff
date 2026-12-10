@@ -3,31 +3,97 @@ name: Quality gate
 on:
   pull_request:
     branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to check, for example a release tag. Defaults to the caller's ref.
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: quality-gate-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # A deploy calls this workflow too: never cancel a gate that a deploy waits on.
+  group: quality-gate-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - name: Worker types match wrangler.jsonc
+        run: bunx wrangler types --check
       - name: Lint
         run: bun run lint
+      - name: Format check
+        run: bun run format:check
       - name: Unit tests
         run: bun run test
       - name: Build (type check + build)
         run: bun run build
-      - name: Build with GitHub Pages base path
-        run: VITE_BASE_PATH=/goooodstuff/ bun run build
+
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - name: Check for schema changes
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # Deploys call the gate as workflow_call, so they always apply the migrations.
+        run: |
+          if [ "$EVENT" != "pull_request" ] || ! git diff --quiet "$BASE_SHA" HEAD -- supabase/ src/services/ tests/integration/ .github/workflows/quality-gate.yml; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No change in supabase/, src/services/, tests/integration/ or this workflow, skipping."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.run == 'true'
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0
+      - name: Start local Supabase
+        if: steps.changes.outputs.run == 'true'
+        run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta
+      - name: Apply every migration from scratch
+        if: steps.changes.outputs.run == 'true'
+        run: supabase db reset
+      - name: Lint the database
+        if: steps.changes.outputs.run == 'true'
+        run: supabase db lint --level error --fail-on error
+      - if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - if: steps.changes.outputs.run == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - if: steps.changes.outputs.run == 'true'
+        run: bun install --frozen-lockfile
+      - name: Integration tests against the local Supabase
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          if [ -z "${API_URL:-}" ] || [ -z "${ANON_KEY:-}" ] || [ -z "${SERVICE_ROLE_KEY:-}" ]; then
+            echo "::error::supabase status did not print API_URL, ANON_KEY and SERVICE_ROLE_KEY. Names it printed:"
+            supabase status -o env | cut -d= -f1
+            exit 1
+          fi
+          VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_ANON_KEY="$ANON_KEY" \
+            SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" bun run test:integration

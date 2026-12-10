@@ -12,9 +12,15 @@ import {
   fetchMyBookings,
 } from '../../src/services/bookingsService';
 
-function futureIsoRange(daysAhead: number, startHourUtc = 7, durationHours = 2) {
+function futureIsoRange(
+  daysAhead: number,
+  startHourUtc = 7,
+  durationHours = 2,
+) {
   const start = new Date(
-    Date.now() + daysAhead * 24 * 60 * 60 * 1000 + startHourUtc * 60 * 60 * 1000
+    Date.now() +
+      daysAhead * 24 * 60 * 60 * 1000 +
+      startHourUtc * 60 * 60 * 1000,
   );
   const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
   return {
@@ -148,7 +154,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
 
     if (snapListingErr || !snapListing) {
       throw new Error(
-        `Setup snapshot listing failed: ${snapListingErr?.message}`
+        `Setup snapshot listing failed: ${snapListingErr?.message}`,
       );
     }
     snapshotListingId = snapListing.id;
@@ -232,10 +238,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
   afterAll(async () => {
     // Delete bookings first because bookings.session_id uses ON DELETE RESTRICT
     if (createdBookingIds.length > 0) {
-      await adminClient
-        .from('bookings')
-        .delete()
-        .in('id', createdBookingIds);
+      await adminClient.from('bookings').delete().in('id', createdBookingIds);
     }
     if (studioId) {
       await adminClient.from('bookings').delete().eq('studio_id', studioId);
@@ -253,7 +256,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         guestContact: '081-555-0199',
         guestNote: 'Bringing extra watercolor pens',
       },
-      guestA.client
+      guestA.client,
     );
 
     expect(error).toBeNull();
@@ -298,7 +301,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
 
     // Service readers return mapped LiveBooking with canonical slug & confirmed status
     const { bookings: myBookings, error: myErr } = await fetchMyBookings(
-      guestA.client
+      guestA.client,
     );
     expect(myErr).toBeNull();
     const matched = myBookings.find((b) => b.id === booking!.id);
@@ -310,7 +313,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
 
     const { booking: byId, error: byIdErr } = await fetchBookingById(
       booking!.id,
-      guestA.client
+      guestA.client,
     );
     expect(byIdErr).toBeNull();
     expect(byId?.id).toBe(booking!.id);
@@ -326,7 +329,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         guestName: 'Nok Guest A',
         guestContact: '@nokline',
       },
-      guestA.client
+      guestA.client,
     );
 
     expect(error).toBeNull();
@@ -352,7 +355,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
     const { data: persisted, error: readErr } = await guestA.client
       .from('bookings')
       .select(
-        'unit_price_snapshot, youth_price_snapshot, subtotal, total, cancellation_policy_snapshot'
+        'unit_price_snapshot, youth_price_snapshot, subtotal, total, cancellation_policy_snapshot',
       )
       .eq('id', booking!.id)
       .single();
@@ -375,7 +378,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         guestName: 'Beam Guest B',
         guestContact: '089-111-2222',
       },
-      guestB.client
+      guestB.client,
     );
     expect(overCap.booking).toBeNull();
     expect(overCap.error).toMatch(/not enough seats|remaining/i);
@@ -389,7 +392,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         guestName: 'Beam Guest B',
         guestContact: '089-111-2222',
       },
-      guestB.client
+      guestB.client,
     );
     expect(paidAttempt.booking).toBeNull();
     expect(paidAttempt.error).toMatch(/paid listings|promptpay/i);
@@ -403,7 +406,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         guestName: 'Beam Guest B',
         guestContact: '   ',
       },
-      guestB.client
+      guestB.client,
     );
     expect(missingContact.booking).toBeNull();
     expect(missingContact.error).toMatch(/phone|line/i);
@@ -417,7 +420,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         guestName: 'Anon User',
         guestContact: '089-000-0000',
       },
-      anonClient
+      anonClient,
     );
     expect(anonAttempt.booking).toBeNull();
     expect(anonAttempt.error).not.toBeNull();
@@ -434,7 +437,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
           guestName: 'Nok Guest A',
           guestContact: '081-555-0199',
         },
-        guestA.client
+        guestA.client,
       ),
       createFreeBooking(
         {
@@ -444,7 +447,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
           guestName: 'Beam Guest B',
           guestContact: '082-555-0299',
         },
-        guestB.client
+        guestB.client,
       ),
       createFreeBooking(
         {
@@ -454,12 +457,16 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
           guestName: 'Ploy Guest C',
           guestContact: '083-555-0399',
         },
-        guestC.client
+        guestC.client,
       ),
     ]);
 
-    const successes = results.filter((r) => r.booking !== null && r.error === null);
-    const failures = results.filter((r) => r.booking === null && r.error !== null);
+    const successes = results.filter(
+      (r) => r.booking !== null && r.error === null,
+    );
+    const failures = results.filter(
+      (r) => r.booking === null && r.error !== null,
+    );
 
     for (const s of successes) {
       createdBookingIds.push(s.booking!.id);
@@ -467,11 +474,13 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
 
     expect(successes).toHaveLength(2);
     expect(failures).toHaveLength(1);
-    expect(failures[0].error).toMatch(/sold out|not enough seats|no longer open/i);
+    expect(failures[0].error).toMatch(
+      /sold out|not enough seats|no longer open/i,
+    );
 
     // Ticket codes must be unique
     expect(successes[0].booking!.ticket_code).not.toBe(
-      successes[1].booking!.ticket_code
+      successes[1].booking!.ticket_code,
     );
 
     // Session booked_seats must equal capacity (2) and status must be 'full'
@@ -495,7 +504,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         guestName: 'Late Guest',
         guestContact: '084-555-0499',
       },
-      guestA.client
+      guestA.client,
     );
     expect(afterFull.booking).toBeNull();
     expect(afterFull.error).toMatch(/sold out|no longer open/i);
@@ -527,7 +536,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
 
     const { booking: guestBServiceRead } = await fetchBookingById(
       guestABookingId,
-      guestB.client
+      guestB.client,
     );
     expect(guestBServiceRead).toBeNull();
 

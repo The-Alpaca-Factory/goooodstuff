@@ -1,35 +1,37 @@
 # Goooodstuff
 
-A mobile-first React 19 + Vite proof of concept (POC) for finding and booking activities in Bangkok. It has no backend: all state lives in `localStorage`. Every push to `main` deploys to GitHub Pages at `/goooodstuff/`.
+A mobile-first React 19 + Vite proof of concept (POC) for finding and booking activities in Bangkok. It has no backend: all state lives in `localStorage`. Every push to `main` deploys to the dev environment (a Cloudflare Worker). Production deploys only from a release tag.
 
 ## Project rules
 
 These rules protect the app and the deploy. Follow them on every change.
 
 1. **Pass the quality gate before you say a task is done.** See [Quality gate](#quality-gate).
-2. **Treat `main` as production.** Each push to `main` deploys to GitHub Pages. Work on a branch. Merge only after the quality gate passes.
-3. **Never hard-code a root path.** The deploy builds with `VITE_BASE_PATH=/goooodstuff/`. Use router links for routes and `import.meta.env.BASE_URL` for assets. Keep `BrowserRouter basename={import.meta.env.BASE_URL}` in `src/App.tsx`.
+2. **Treat `main` as dev.** Each push to `main` deploys to the dev environment (`.github/workflows/deploy-dev.yml`). Production deploys only from a release tag (#119). Work on a branch. Merge only after the quality gate passes.
+3. **Never hard-code a root path.** Every deploy serves the app at `/`, but the base path stays configurable through `VITE_BASE_PATH`. Use router links for routes and `import.meta.env.BASE_URL` for assets. Keep `BrowserRouter basename={import.meta.env.BASE_URL}` in `src/App.tsx`.
 4. **Do not break saved state.** The `localStorage` key is `goooodstuff_poc_v1` (`src/store/AppStoreContext.tsx`). If the stored state shape changes, read old values safely (see `src/utils/payment.ts`) or change the key to `goooodstuff_poc_v2`.
 5. **Use `src/utils/navigation.ts` for back navigation.** Pass `createListingNavState(...)` when you open a listing, and read it with `getListingOrigin(...)`. Do not use `navigate(-1)` in the listing or booking flow, because it can loop between the listing and booking steps in the browser history.
 6. **No backend, no secrets, no real payments.** The PromptPay QR and Card payments are mock flows. Every `VITE_*` value is public in the bundle.
+7. **Keep migrations backward-compatible.** A deploy applies migrations before the new frontend goes live, so the frontend that is live must keep working on the new schema.
+8. **Keep environments isolated.** Dev and production use separate Workers, Supabase projects and GitHub environments (`docs/adr/0006-dev-on-merge-production-on-release-tag.md`). Never put a production value in the `dev` environment or at repo level.
 
 ## Conventions
 
-| Area | Convention |
-| --- | --- |
-| Pages | One screen per file in `src/pages/`, named `XxxPage.tsx`. |
-| Shared UI | Reusable parts go in `src/components/`. `MobileShell` wraps every screen. |
-| State | All app state lives in `AppStoreContext`. Pages do not call `localStorage` directly. |
-| Data | Mock listings live in `src/data/listings.ts`. Shared types live in `src/types/index.ts`. |
-| Styling | Tailwind CSS v4 with the design tokens in `src/index.css` (`--brand`, `--ink`, `--muted`, `--font-display`, `--font-sans`, `--font-logo`). Use tokens, not raw hex values. |
-| Icons | `lucide-react` only. |
-| Comments | No verbose comments. Write a comment only to explain why: a reason, constraint or workaround that the code cannot show. Keep it to one line. Do not write comments that repeat what the code does, commented-out code, or change history (git keeps it). |
-| Layout | Mobile-first. Check each screen at about 390 px wide. |
-| Locale | Bangkok context. Prices in THB. Thai phone number formats. |
-| Commits | Conventional Commits: `<type>(<optional-scope>): <description>`, first line at most 100 characters. Example: `feat(booking): add time slot picker`. |
-| Branches | `<type>/<issue-number>-<kebab-case-description>`. Example: `feat/12-booking-time-slots`. Never commit on `main`. |
-| Types | `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `assets`. The same list applies to commits and branches. |
-| Docs | When you add or change a route, update the routes table in `README.md`. |
+| Area      | Convention                                                                                                                                                                                                                                               |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pages     | One screen per file in `src/pages/`, named `XxxPage.tsx`.                                                                                                                                                                                                |
+| Shared UI | Reusable parts go in `src/components/`. `MobileShell` wraps every screen.                                                                                                                                                                                |
+| State     | All app state lives in `AppStoreContext`. Pages do not call `localStorage` directly.                                                                                                                                                                     |
+| Data      | Mock listings live in `src/data/listings.ts`. Shared types live in `src/types/index.ts`.                                                                                                                                                                 |
+| Styling   | Tailwind CSS v4 with the design tokens in `src/index.css` (`--brand`, `--ink`, `--muted`, `--font-display`, `--font-sans`, `--font-logo`). Use tokens, not raw hex values.                                                                               |
+| Icons     | `lucide-react` only.                                                                                                                                                                                                                                     |
+| Comments  | No verbose comments. Write a comment only to explain why: a reason, constraint or workaround that the code cannot show. Keep it to one line. Do not write comments that repeat what the code does, commented-out code, or change history (git keeps it). |
+| Layout    | Mobile-first. Check each screen at about 390 px wide.                                                                                                                                                                                                    |
+| Locale    | Bangkok context. Prices in THB. Thai phone number formats.                                                                                                                                                                                               |
+| Commits   | Conventional Commits: `<type>(<optional-scope>): <description>`, first line at most 100 characters. Example: `feat(booking): add time slot picker`.                                                                                                      |
+| Branches  | `<type>/<issue-number>-<kebab-case-description>`. Example: `feat/12-booking-time-slots`. Never commit on `main`.                                                                                                                                         |
+| Types     | `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `assets`. The same list applies to commits and branches.                                                                                                   |
+| Docs      | When you add or change a route, update the routes table in `README.md`.                                                                                                                                                                                  |
 
 ## Quality gate
 
@@ -40,13 +42,13 @@ A change is done only when all of these pass.
 Run these commands. Each must exit with code 0.
 
 ```bash
-bun run lint                                   # ESLint, including the React hooks rules
-bun run test                                   # unit tests in tests/unit/ (Vitest)
-bun run build                                  # type check (strict, no unused locals or parameters) + build
-VITE_BASE_PATH=/goooodstuff/ bun run build     # same build as the GitHub Pages deploy
+bun run lint            # Oxlint, including the React hooks rules
+bun run format:check    # Oxfmt; run `bun run format` to fix
+bun run test            # unit tests in tests/unit/ (Vitest)
+bun run build           # type check (strict, no unused locals or parameters) + build
 ```
 
-`bun run test` runs only the unit tests. It does not run the integration tests in `tests/integration/`, because they need a live Supabase. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the linter, the unit tests and both builds on every pull request to `main`.
+`bun run test` runs only the unit tests. The integration tests in `tests/integration/` need a Supabase. To run them locally, run `supabase start`, copy `API_URL`, `ANON_KEY` and `SERVICE_ROLE_KEY` from `supabase status -o env` into `.env.local` as `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`, then run `bun run test:integration`. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the linter, the format check, the unit tests and the build on every pull request to `main`. Its `migrations` job starts a local Supabase, applies every migration from scratch with `supabase db reset`, runs `supabase db lint --level error`, then runs the integration tests against that local database. On a pull request it runs only when `supabase/`, `src/services/`, `tests/integration/` or the workflow changes. When a deploy calls the gate, it always runs. To run the same check locally: `supabase start`, then `supabase db reset` and `supabase db lint --level error --fail-on error`.
 
 ### Git hooks
 

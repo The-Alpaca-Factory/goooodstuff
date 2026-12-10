@@ -4,7 +4,10 @@ import type { Listing, SortOption, UserProfile } from '../types';
 
 const NEAR_ME_MAX_KM = 3.0;
 
-export function getSoonestKey(listing: Listing, selectedDate: string | null): string {
+export function getSoonestKey(
+  listing: Listing,
+  selectedDate: string | null,
+): string {
   if (selectedDate && listing.slots[selectedDate]?.length) {
     return `${selectedDate} ${listing.slots[selectedDate][0]}`;
   }
@@ -24,7 +27,7 @@ export function filterDiscoverListings(
   all: Listing[],
   search: string,
   selectedDate: string | null,
-  sheetFilters: SheetFilters
+  sheetFilters: SheetFilters,
 ): Listing[] {
   const query = search.trim().toLowerCase();
 
@@ -56,7 +59,10 @@ export function filterDiscoverListings(
       return false;
     }
 
-    if (sheetFilters.where === 'near-me' && listing.distanceKm > NEAR_ME_MAX_KM) {
+    if (
+      sheetFilters.where === 'near-me' &&
+      listing.distanceKm > NEAR_ME_MAX_KM
+    ) {
       return false;
     }
 
@@ -89,7 +95,7 @@ export function sortDiscoverListings(
   list: Listing[],
   sortBy: SortOption,
   selectedDate: string | null,
-  profile: UserProfile
+  profile: UserProfile,
 ): Listing[] {
   const copy = [...list];
   switch (sortBy) {
@@ -107,15 +113,15 @@ export function sortDiscoverListings(
       });
     case 'top-rated':
       return copy.sort(
-        (a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount
+        (a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount,
       );
     case 'price-low':
       return copy.sort((a, b) => a.price - b.price);
     case 'soonest':
       return copy.sort((a, b) =>
         getSoonestKey(a, selectedDate).localeCompare(
-          getSoonestKey(b, selectedDate)
-        )
+          getSoonestKey(b, selectedDate),
+        ),
       );
   }
 }

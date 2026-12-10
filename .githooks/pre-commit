@@ -6,7 +6,7 @@ types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|assets'
 branch=$(git symbolic-ref --short -q HEAD) || exit 0
 
 if [ "$branch" = "main" ]; then
-  echo "pre-commit: do not commit on main. Every push to main deploys to GitHub Pages." >&2
+  echo "pre-commit: do not commit on main. Every push to main deploys to dev." >&2
   echo "  Create a branch first: git switch -c <type>/<description>" >&2
   exit 1
 fi

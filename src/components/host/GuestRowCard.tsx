@@ -26,7 +26,10 @@ interface GuestRowCardProps {
   isBusy?: boolean;
   onCheckIn: (booking: Booking | HostGuestBooking) => void;
   onApprove?: (booking: HostGuestBooking) => void;
-  onReject?: (booking: HostGuestBooking, reason: string) => Promise<boolean> | void;
+  onReject?: (
+    booking: HostGuestBooking,
+    reason: string,
+  ) => Promise<boolean> | void;
   onMarkRefunded?: (booking: HostGuestBooking) => void;
   onViewSlip?: (booking: HostGuestBooking) => void;
   onRequestCancel?: (booking: Booking) => void;
@@ -67,7 +70,7 @@ function formatCheckedInTime(iso?: string): string | null {
 }
 
 function isHostGuestBooking(
-  booking: Booking | HostGuestBooking
+  booking: Booking | HostGuestBooking,
 ): booking is HostGuestBooking {
   return isLiveBooking(booking);
 }
@@ -84,9 +87,9 @@ export function GuestRowCard({
 }: GuestRowCardProps) {
   const [rejectFormOpen, setRejectFormOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [rejectValidationError, setRejectValidationError] = useState<string | null>(
-    null
-  );
+  const [rejectValidationError, setRejectValidationError] = useState<
+    string | null
+  >(null);
 
   const liveBooking = isHostGuestBooking(booking) ? booking : null;
   const guestName = booking.guestName?.trim() || 'Guest';
@@ -106,7 +109,8 @@ export function GuestRowCard({
   const checkedInTime = formatCheckedInTime(booking.checkedInAt);
   const partySummary = formatPartySummary(booking.adults, booking.youths);
 
-  const isPendingVerification = liveBooking?.dbStatus === 'pending_verification';
+  const isPendingVerification =
+    liveBooking?.dbStatus === 'pending_verification';
   const isConfirmed = liveBooking
     ? liveBooking.dbStatus === 'confirmed'
     : booking.status === 'upcoming';
@@ -121,13 +125,17 @@ export function GuestRowCard({
     : booking.status === 'cancelled';
   const isInactive = isRejected || isPlainCancelled || isRefunded;
   const isOverdueSlip = Boolean(liveBooking?.isOverdueSlip);
-  const refundedTime = formatCheckedInTime(liveBooking?.refundedAt ?? undefined);
+  const refundedTime = formatCheckedInTime(
+    liveBooking?.refundedAt ?? undefined,
+  );
 
   const handleConfirmReject = async () => {
     if (!liveBooking || !onReject) return;
     const trimmed = rejectReason.trim();
     if (!trimmed) {
-      setRejectValidationError('Please enter a reason for rejecting this slip.');
+      setRejectValidationError(
+        'Please enter a reason for rejecting this slip.',
+      );
       return;
     }
     setRejectValidationError(null);
@@ -291,7 +299,9 @@ export function GuestRowCard({
 
         <span
           className={`shrink-0 text-[13px] font-bold tabular-nums ${
-            isInactive ? 'text-muted-foreground line-through' : 'text-foreground'
+            isInactive
+              ? 'text-muted-foreground line-through'
+              : 'text-foreground'
           }`}
         >
           {formatPrice(booking.totalPrice)}
@@ -358,7 +368,8 @@ export function GuestRowCard({
       {isRefundPending && (
         <div className="mt-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-950">
           <p className="font-bold">
-            Transfer {formatPrice(booking.totalPrice)} PromptPay refund to Guest:
+            Transfer {formatPrice(booking.totalPrice)} PromptPay refund to
+            Guest:
           </p>
           <p className="mt-1 font-mono text-[13px] font-bold text-foreground">
             {contact || 'Check guest details'}
@@ -394,7 +405,11 @@ export function GuestRowCard({
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-brand px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground shadow-2xs transition hover:brightness-[0.97] active:scale-[0.98] disabled:opacity-50"
               >
                 {isBusy ? (
-                  <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                  <Loader2
+                    size={15}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
                 ) : (
                   <Check size={15} strokeWidth={2.75} aria-hidden="true" />
                 )}
@@ -503,7 +518,11 @@ export function GuestRowCard({
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-brand px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground shadow-2xs transition hover:brightness-[0.97] active:scale-[0.98] disabled:opacity-50"
             >
               {isBusy ? (
-                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                <Loader2
+                  size={15}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
               ) : (
                 <CheckCircle2 size={15} aria-hidden="true" />
               )}

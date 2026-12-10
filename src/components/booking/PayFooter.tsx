@@ -56,9 +56,7 @@ export function PayFooter({
           ) : (
             <>
               <Upload size={16} className="shrink-0" aria-hidden="true" />
-              <span>
-                SUBMIT TRANSFER SLIP · {formatPrice(totalPrice)}
-              </span>
+              <span>SUBMIT TRANSFER SLIP · {formatPrice(totalPrice)}</span>
             </>
           )}
         </button>

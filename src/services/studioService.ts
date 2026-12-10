@@ -6,6 +6,14 @@ import {
   type StudioVerificationStatus,
 } from '../lib/supabase';
 import type { EmailMessage, EmailTransport } from '../lib/emailTransport';
+import { createApiClient, readSuccess } from '../lib/notificationApi';
+import type { SubmitStudioVerificationInput } from '../types';
+import {
+  getVerificationSubmissionRejection,
+  validateStudioVerificationInput,
+} from '../utils/studioVerification';
+
+export type { SubmitStudioVerificationInput };
 
 export type HostVerificationEvent =
   | 'host_applied'
@@ -18,6 +26,13 @@ export interface SubmitHostApplicationInput {
   primaryNeighborhood: string;
   teachingCategories: string[];
   customCategories?: string[];
+}
+
+export type UpdateStudioProfileInput = SubmitHostApplicationInput;
+
+export interface UpdateStudioProfileResult {
+  studio: StudioRow | null;
+  error: string | null;
 }
 
 export interface StudioOwnerSummary {
@@ -40,13 +55,19 @@ export interface StudioServiceOptions {
 
 export interface NotificationDispatchResult {
   sent: boolean;
-  mode: 'mock' | 'resend' | 'edge-function' | 'dry-run' | 'skipped';
+  mode: 'mock' | 'resend' | 'worker' | 'dry-run' | 'skipped';
   error?: string;
 }
 
 export interface SubmitHostApplicationResult {
   studio: StudioRow | null;
   isUpdate: boolean;
+  notification: NotificationDispatchResult;
+  error: string | null;
+}
+
+export interface SubmitStudioVerificationResult {
+  studio: StudioRow | null;
   notification: NotificationDispatchResult;
   error: string | null;
 }
@@ -73,6 +94,7 @@ interface StudioWithOwnerRow extends StudioRow {
 
 interface HostVerificationEmailPayload {
   event: HostVerificationEvent;
+  studioId: string;
   studioName: string;
   ownerEmail: string | null;
   ownerName?: string;
@@ -110,7 +132,7 @@ function escapeHtml(value: string): string {
 
 function normalizeOwner(
   rawOwner: StudioOwnerSummary | StudioOwnerSummary[] | null | undefined,
-  fallbackOwnerId: string
+  fallbackOwnerId: string,
 ): StudioOwnerSummary {
   const candidate = Array.isArray(rawOwner) ? rawOwner[0] : rawOwner;
   if (candidate) {
@@ -145,7 +167,7 @@ function cleanStringList(items?: string[]): string[] {
 }
 
 export function buildHostVerificationEmail(
-  payload: HostVerificationEmailPayload
+  payload: HostVerificationEmailPayload,
 ): EmailMessage | null {
   const safeStudio = escapeHtml(payload.studioName);
   const safeOwnerName = escapeHtml(payload.ownerName?.trim() || 'Host');
@@ -215,7 +237,9 @@ export function buildHostVerificationEmail(
     };
   }
 
-  const note = payload.rejectionNote?.trim() || 'Please update your Studio details and resubmit.';
+  const note =
+    payload.rejectionNote?.trim() ||
+    'Please update your Studio details and resubmit.';
   return {
     to: recipient,
     subject: `Action needed for your Goooodstuff Studio "${payload.studioName}"`,
@@ -241,7 +265,7 @@ export function buildHostVerificationEmail(
 async function dispatchHostVerificationNotification(
   client: SupabaseClient,
   payload: HostVerificationEmailPayload,
-  emailTransport?: EmailTransport
+  emailTransport?: EmailTransport,
 ): Promise<NotificationDispatchResult> {
   if (emailTransport) {
     const message = buildHostVerificationEmail(payload);
@@ -261,41 +285,38 @@ async function dispatchHostVerificationNotification(
   }
 
   try {
-    const { data, error } = await client.functions.invoke<{
-      sent?: boolean;
-      mode?: string;
-    }>('notify-host-verification', {
-      body: payload,
-    });
+    // The Worker reads the Studio, recipient and note from the database, so only ids go over the wire
+    const data = await readSuccess(
+      await createApiClient(client).api.notify['host-verification'].$post({
+        json: {
+          event: payload.event,
+          studioId: payload.studioId,
+          isResubmission: payload.isResubmission,
+        },
+      }),
+    );
 
-    if (error) {
-      return {
-        sent: false,
-        mode: 'dry-run',
-        error: error.message,
-      };
-    }
-
-    if (data?.sent) {
-      return { sent: true, mode: 'edge-function' };
+    if (data.sent) {
+      return { sent: true, mode: 'worker' };
     }
 
     return {
       sent: false,
-      mode: data?.mode === 'dry-run' ? 'dry-run' : 'skipped',
+      mode: data.mode === 'dry-run' ? 'dry-run' : 'skipped',
     };
   } catch (err) {
     return {
       sent: false,
       mode: 'dry-run',
-      error: err instanceof Error ? err.message : 'Edge Function unavailable',
+      error:
+        err instanceof Error ? err.message : 'Notification API unavailable',
     };
   }
 }
 
 async function fetchDraftListingCounts(
   client: SupabaseClient,
-  studioIds: string[]
+  studioIds: string[],
 ): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   if (studioIds.length === 0) return counts;
@@ -324,7 +345,7 @@ async function fetchDraftListingCounts(
 }
 
 export async function fetchMyStudio(
-  options?: StudioServiceOptions
+  options?: StudioServiceOptions,
 ): Promise<FetchMyStudioResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -356,9 +377,68 @@ export async function fetchMyStudio(
   return { studio: data ?? null, error: null };
 }
 
+function normalizeStudioWriteFields(input: UpdateStudioProfileInput) {
+  return {
+    name: input.name.trim(),
+    bio: input.bio?.trim() ?? '',
+    primary_neighborhood: input.primaryNeighborhood.trim() || 'Ari',
+    teaching_categories: cleanStringList(input.teachingCategories),
+    custom_categories: cleanStringList(input.customCategories),
+  };
+}
+
+export async function updateStudioProfile(
+  input: UpdateStudioProfileInput,
+  options?: StudioServiceOptions,
+): Promise<UpdateStudioProfileResult> {
+  const client = resolveClient(options);
+  if (!client) {
+    return { studio: null, error: 'Supabase is not configured.' };
+  }
+
+  const fields = normalizeStudioWriteFields(input);
+  if (!fields.name) {
+    return { studio: null, error: 'Studio name is required.' };
+  }
+
+  const {
+    data: { user },
+    error: authError,
+  } = await client.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      studio: null,
+      error:
+        authError?.message || 'Please sign in to update your Studio profile.',
+    };
+  }
+
+  // verification_status is omitted so approved/pending/rejected status stays intact
+  const { data, error } = await client
+    .from('studios')
+    .update(fields)
+    .eq('owner_id', user.id)
+    .select('*')
+    .maybeSingle<StudioRow>();
+
+  if (error) {
+    return { studio: null, error: error.message };
+  }
+
+  if (!data) {
+    return {
+      studio: null,
+      error: 'Studio not found. Complete Host onboarding first.',
+    };
+  }
+
+  return { studio: data, error: null };
+}
+
 export async function submitHostApplication(
   input: SubmitHostApplicationInput,
-  options?: StudioServiceOptions
+  options?: StudioServiceOptions,
 ): Promise<SubmitHostApplicationResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -370,8 +450,8 @@ export async function submitHostApplication(
     };
   }
 
-  const cleanName = input.name.trim();
-  if (!cleanName) {
+  const fields = normalizeStudioWriteFields(input);
+  if (!fields.name) {
     return {
       studio: null,
       isUpdate: false,
@@ -390,14 +470,116 @@ export async function submitHostApplication(
       studio: null,
       isUpdate: false,
       notification: { sent: false, mode: 'skipped' },
-      error: authError?.message || 'Please sign in to submit your Host application.',
+      error:
+        authError?.message || 'Please sign in to save your Studio profile.',
     };
   }
 
-  const cleanBio = input.bio?.trim() ?? '';
-  const cleanNeighborhood = input.primaryNeighborhood.trim() || 'Ari';
-  const cleanTeachingCategories = cleanStringList(input.teachingCategories);
-  const cleanCustomCategories = cleanStringList(input.customCategories);
+  const existingStudioRes = await client
+    .from('studios')
+    .select('id')
+    .eq('owner_id', user.id)
+    .maybeSingle<Pick<StudioRow, 'id'>>();
+
+  if (existingStudioRes.error) {
+    return {
+      studio: null,
+      isUpdate: false,
+      notification: { sent: false, mode: 'skipped' },
+      error: existingStudioRes.error.message,
+    };
+  }
+
+  const existing = existingStudioRes.data;
+
+  if (existing) {
+    const { data, error } = await client
+      .from('studios')
+      .update(fields)
+      .eq('owner_id', user.id)
+      .select('*')
+      .single<StudioRow>();
+
+    if (error) {
+      return {
+        studio: null,
+        isUpdate: true,
+        notification: { sent: false, mode: 'skipped' },
+        error: error.message,
+      };
+    }
+
+    return {
+      studio: data,
+      isUpdate: true,
+      notification: { sent: false, mode: 'skipped' },
+      error: null,
+    };
+  }
+
+  const { data, error } = await client
+    .from('studios')
+    .insert({
+      owner_id: user.id,
+      ...fields,
+      verification_status: 'unverified',
+    })
+    .select('*')
+    .single<StudioRow>();
+
+  if (error) {
+    return {
+      studio: null,
+      isUpdate: false,
+      notification: { sent: false, mode: 'skipped' },
+      error: error.message,
+    };
+  }
+
+  return {
+    studio: data,
+    isUpdate: false,
+    notification: { sent: false, mode: 'skipped' },
+    error: null,
+  };
+}
+
+export async function submitStudioVerification(
+  input: SubmitStudioVerificationInput,
+  options?: StudioServiceOptions,
+): Promise<SubmitStudioVerificationResult> {
+  const client = resolveClient(options);
+  if (!client) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: 'Supabase is not configured.',
+    };
+  }
+
+  const validated = validateStudioVerificationInput(input);
+  if (!validated.valid) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: validated.error,
+    };
+  }
+
+  const {
+    data: { user },
+    error: authError,
+  } = await client.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error:
+        authError?.message ||
+        'Please sign in to submit your Studio for verification.',
+    };
+  }
 
   const [existingStudioRes, profileRes] = await Promise.all([
     client
@@ -415,63 +597,64 @@ export async function submitHostApplication(
   if (existingStudioRes.error) {
     return {
       studio: null,
-      isUpdate: false,
       notification: { sent: false, mode: 'skipped' },
       error: existingStudioRes.error.message,
     };
   }
 
   const existing = existingStudioRes.data;
-  let savedStudio: StudioRow | null;
+  if (!existing) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: 'Please set up your Studio before submitting for verification.',
+    };
+  }
 
-  if (existing) {
-    // verification_status is guarded by a DB trigger, so owners can update details even after rejection
-    const { data, error } = await client
-      .from('studios')
-      .update({
-        name: cleanName,
-        bio: cleanBio,
-        primary_neighborhood: cleanNeighborhood,
-        teaching_categories: cleanTeachingCategories,
-        custom_categories: cleanCustomCategories,
-      })
-      .eq('owner_id', user.id)
-      .select('*')
-      .single<StudioRow>();
+  const statusError = getVerificationSubmissionRejection(
+    existing.verification_status,
+  );
+  if (statusError) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: statusError,
+    };
+  }
 
-    if (error) {
+  if (validated.contact) {
+    const { error: contactError } = await client
+      .from('profiles')
+      .update({ contact_phone_or_line: validated.contact })
+      .eq('id', user.id);
+
+    if (contactError) {
       return {
         studio: null,
-        isUpdate: true,
         notification: { sent: false, mode: 'skipped' },
-        error: error.message,
+        error: contactError.message,
       };
     }
-    savedStudio = data;
-  } else {
-    const { data, error } = await client
-      .from('studios')
-      .insert({
-        owner_id: user.id,
-        name: cleanName,
-        bio: cleanBio,
-        primary_neighborhood: cleanNeighborhood,
-        teaching_categories: cleanTeachingCategories,
-        custom_categories: cleanCustomCategories,
-        verification_status: 'pending',
-      })
-      .select('*')
-      .single<StudioRow>();
+  }
 
-    if (error) {
-      return {
-        studio: null,
-        isUpdate: false,
-        notification: { sent: false, mode: 'skipped' },
-        error: error.message,
-      };
-    }
-    savedStudio = data;
+  const { data: savedStudio, error: updateError } = await client
+    .from('studios')
+    .update({
+      verification_link: validated.verificationLink,
+      verification_note: validated.verificationNote,
+      verification_status: 'pending',
+    })
+    .eq('id', existing.id)
+    .eq('owner_id', user.id)
+    .select('*')
+    .single<StudioRow>();
+
+  if (updateError || !savedStudio) {
+    return {
+      studio: null,
+      notification: { sent: false, mode: 'skipped' },
+      error: updateError?.message || 'Could not submit verification request.',
+    };
   }
 
   const ownerEmail = profileRes.data?.email ?? user.email ?? null;
@@ -481,6 +664,7 @@ export async function submitHostApplication(
     client,
     {
       event: 'host_applied',
+      studioId: savedStudio.id,
       studioName: savedStudio.name,
       ownerEmail,
       ownerName,
@@ -488,14 +672,13 @@ export async function submitHostApplication(
       primaryNeighborhood: savedStudio.primary_neighborhood,
       teachingCategories: savedStudio.teaching_categories,
       customCategories: savedStudio.custom_categories,
-      isResubmission: existing?.verification_status === 'rejected',
+      isResubmission: existing.verification_status === 'rejected',
     },
-    options?.emailTransport
+    options?.emailTransport,
   );
 
   return {
     studio: savedStudio,
-    isUpdate: Boolean(existing),
     notification,
     error: null,
   };
@@ -503,7 +686,7 @@ export async function submitHostApplication(
 
 export async function listStudioApplications(
   statusFilter?: StudioVerificationStatus,
-  options?: StudioServiceOptions
+  options?: StudioServiceOptions,
 ): Promise<ListStudioApplicationsResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -541,12 +724,14 @@ export async function listStudioApplications(
   let query = client
     .from('studios')
     .select(
-      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)'
+      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)',
     )
     .order('created_at', { ascending: false });
 
   if (statusFilter) {
     query = query.eq('verification_status', statusFilter);
+  } else {
+    query = query.neq('verification_status', 'unverified');
   }
 
   const { data, error } = await query;
@@ -558,7 +743,7 @@ export async function listStudioApplications(
   const rows = (data ?? []) as StudioWithOwnerRow[];
   const draftCounts = await fetchDraftListingCounts(
     client,
-    rows.map((row) => row.id)
+    rows.map((row) => row.id),
   );
 
   const applications: StudioApplication[] = rows.map((row) => {
@@ -575,7 +760,7 @@ export async function listStudioApplications(
 
 export async function approveStudio(
   studioId: string,
-  options?: StudioServiceOptions
+  options?: StudioServiceOptions,
 ): Promise<ModerateStudioResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -603,7 +788,7 @@ export async function approveStudio(
     })
     .eq('id', studioId)
     .select(
-      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)'
+      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)',
     )
     .maybeSingle<StudioWithOwnerRow>();
 
@@ -619,7 +804,8 @@ export async function approveStudio(
     return {
       studio: null,
       notification: { sent: false, mode: 'skipped' },
-      error: 'Forbidden: only platform admins can approve studios (or studio not found).',
+      error:
+        'Forbidden: only platform admins can approve studios (or studio not found).',
     };
   }
 
@@ -637,12 +823,13 @@ export async function approveStudio(
     client,
     {
       event: 'host_approved',
+      studioId: application.id,
       studioName: application.name,
       ownerEmail: owner.email,
       ownerName: owner.display_name,
       adminEmail: getConfiguredAdminEmail(options?.adminEmail),
     },
-    options?.emailTransport
+    options?.emailTransport,
   );
 
   return {
@@ -655,7 +842,7 @@ export async function approveStudio(
 export async function rejectStudio(
   studioId: string,
   rejectionNote: string,
-  options?: StudioServiceOptions
+  options?: StudioServiceOptions,
 ): Promise<ModerateStudioResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -692,7 +879,7 @@ export async function rejectStudio(
     })
     .eq('id', studioId)
     .select(
-      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)'
+      '*, owner:profiles!studios_owner_id_fkey(id, display_name, email, contact_phone_or_line)',
     )
     .maybeSingle<StudioWithOwnerRow>();
 
@@ -708,7 +895,8 @@ export async function rejectStudio(
     return {
       studio: null,
       notification: { sent: false, mode: 'skipped' },
-      error: 'Forbidden: only platform admins can reject studios (or studio not found).',
+      error:
+        'Forbidden: only platform admins can reject studios (or studio not found).',
     };
   }
 
@@ -726,13 +914,14 @@ export async function rejectStudio(
     client,
     {
       event: 'host_rejected',
+      studioId: application.id,
       studioName: application.name,
       ownerEmail: owner.email,
       ownerName: owner.display_name,
       adminEmail: getConfiguredAdminEmail(options?.adminEmail),
       rejectionNote: cleanNote,
     },
-    options?.emailTransport
+    options?.emailTransport,
   );
 
   return {

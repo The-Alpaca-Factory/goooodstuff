@@ -10,14 +10,18 @@ const MAX_VISIBLE_PILLS = 5;
 export function buildHostSummaryPills(
   primaryArea: string,
   teachingCategories: ListingCategory[],
-  customCategories: string[]
+  customCategories: string[],
 ): { visiblePills: SummaryPill[]; remainingCount: number } {
   const allPills: SummaryPill[] = [
     { kind: 'area', label: primaryArea },
-    ...teachingCategories.map(
-      (label): SummaryPill => ({ kind: 'interest', label })
-    ),
-    ...customCategories.map((label): SummaryPill => ({ kind: 'custom', label })),
+    ...teachingCategories.map((label): SummaryPill => ({
+      kind: 'interest',
+      label,
+    })),
+    ...customCategories.map((label): SummaryPill => ({
+      kind: 'custom',
+      label,
+    })),
   ];
   const visiblePills = allPills.slice(0, MAX_VISIBLE_PILLS);
   const remainingCount = Math.max(0, allPills.length - visiblePills.length);

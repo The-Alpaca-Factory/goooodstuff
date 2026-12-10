@@ -4,12 +4,42 @@ import {
   Clock,
   Loader2,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Store,
   Plus,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+
+export function VerificationOptionalNotice() {
+  return (
+    <div className="shrink-0 px-5 pb-2.5">
+      <div
+        role="status"
+        className="flex items-start gap-2.5 rounded-2xl border border-border bg-secondary/60 px-3.5 py-3 text-[12px] leading-relaxed text-foreground"
+      >
+        <ShieldCheck
+          size={16}
+          className="mt-0.5 shrink-0 text-muted-foreground"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">
+            Hosting paid workshops? Verify your Studio to unlock paid listings —
+            free (฿0) workshops can be published anytime.
+          </p>
+          <Link
+            to="/host/verify"
+            className="mt-1.5 inline-flex items-center gap-1 font-bold text-ink underline underline-offset-2 hover:opacity-80"
+          >
+            <span>Verify your Studio</span>
+            <ArrowRight size={12} />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function VerificationPendingNotice() {
   return (
@@ -19,10 +49,19 @@ export function VerificationPendingNotice() {
         className="flex items-start gap-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-3 text-[12px] leading-relaxed text-amber-950"
       >
         <Clock size={16} className="mt-0.5 shrink-0 text-amber-700" />
-        <p className="font-semibold">
-          Host Verification pending — you can draft workshops now and
-          publish once approved
-        </p>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">
+            Host Verification pending — you can publish free (฿0) workshops now.
+            Paid (&gt; ฿0) workshops unlock after approval.
+          </p>
+          <Link
+            to="/host/verify"
+            className="mt-1.5 inline-flex items-center gap-1 font-bold text-amber-950 underline underline-offset-2 hover:opacity-80"
+          >
+            <span>View verification status</span>
+            <ArrowRight size={12} />
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -40,24 +79,23 @@ export function VerificationRejectedNotice({
         className="rounded-2xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-[12px] leading-relaxed text-foreground"
       >
         <div className="flex items-start gap-2.5">
-          <ShieldAlert
-            size={16}
-            className="mt-0.5 shrink-0 text-destructive"
-          />
+          <ShieldAlert size={16} className="mt-0.5 shrink-0 text-destructive" />
           <div className="min-w-0 flex-1">
             <p className="font-bold text-destructive">
               Host Verification needs updates
             </p>
+            <p className="mt-0.5 text-foreground/85">
+              You can publish free (฿0) workshops now. Paid (&gt; ฿0) workshops
+              unlock after approval.
+            </p>
             {rejectionNote && (
-              <p className="mt-1 text-foreground/85">
-                {rejectionNote}
-              </p>
+              <p className="mt-1 text-foreground/85">{rejectionNote}</p>
             )}
             <Link
-              to="/onboarding/host"
+              to="/host/verify"
               className="mt-2 inline-flex items-center gap-1 font-bold text-ink underline underline-offset-2 hover:opacity-80"
             >
-              <span>Update Studio in Host Onboarding</span>
+              <span>Update verification details</span>
               <ArrowRight size={12} />
             </Link>
           </div>
@@ -114,8 +152,8 @@ export function HostSignInPrompt() {
           Sign in to manage your Studio
         </h2>
         <p className="mx-auto mt-3 max-w-[280px] text-[14px] leading-relaxed text-muted-foreground">
-          Sign in to draft workshops, manage sessions, and track guest
-          bookings in Bangkok.
+          Sign in to draft workshops, manage sessions, and track guest bookings
+          in Bangkok.
         </p>
         <Link
           to="/login"
@@ -140,8 +178,8 @@ export function HostStudioOnboardingPrompt() {
           Set up your Studio first
         </h2>
         <p className="mx-auto mt-3 max-w-[285px] text-[14px] leading-relaxed text-muted-foreground">
-          Tell us your Studio name and Bangkok neighborhood to start
-          drafting workshops.
+          Tell us your Studio name and Bangkok neighborhood to start drafting
+          workshops.
         </p>
         <Link
           to="/onboarding/host"
@@ -177,8 +215,8 @@ export function HostFirstListingPrompt() {
           Host your first workshop
         </h2>
         <p className="mx-auto mt-3 max-w-[285px] text-[14px] leading-relaxed text-muted-foreground">
-          Create a Bangkok experience and publish it live to Discover.
-          Manage sessions and check in guests right from your phone.
+          Create a Bangkok experience and publish it live to Discover. Manage
+          sessions and check in guests right from your phone.
         </p>
 
         <Link

@@ -11,7 +11,7 @@ function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) {
     throw new Error(
-      `Missing required env var ${name}. Populate .env.local with Supabase credentials before running integration tests.`
+      `Missing required env var ${name}. Populate .env.local with Supabase credentials before running integration tests.`,
     );
   }
   return value;
@@ -19,7 +19,9 @@ function requireEnv(name: string): string {
 
 export const SUPABASE_URL = requireEnv('VITE_SUPABASE_URL');
 export const SUPABASE_ANON_KEY = requireEnv('VITE_SUPABASE_ANON_KEY');
-export const SUPABASE_SERVICE_ROLE_KEY = requireEnv('SUPABASE_SERVICE_ROLE_KEY');
+export const SUPABASE_SERVICE_ROLE_KEY = requireEnv(
+  'SUPABASE_SERVICE_ROLE_KEY',
+);
 
 const CLIENT_OPTIONS = {
   auth: {
@@ -72,7 +74,7 @@ export class TestUserRegistry {
 
     if (createError || !created.user) {
       throw new Error(
-        `Failed to create test user (${options.label}): ${createError?.message ?? 'unknown error'}`
+        `Failed to create test user (${options.label}): ${createError?.message ?? 'unknown error'}`,
       );
     }
 
@@ -87,7 +89,7 @@ export class TestUserRegistry {
 
       if (promoteError) {
         throw new Error(
-          `Failed to promote test admin (${options.label}): ${promoteError.message}`
+          `Failed to promote test admin (${options.label}): ${promoteError.message}`,
         );
       }
     }
@@ -100,7 +102,7 @@ export class TestUserRegistry {
 
     if (signInError) {
       throw new Error(
-        `Failed to sign in test user (${options.label}): ${signInError.message}`
+        `Failed to sign in test user (${options.label}): ${signInError.message}`,
       );
     }
 

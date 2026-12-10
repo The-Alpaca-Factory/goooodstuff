@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, Plus } from 'lucide-react';
+import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuth } from '../../store/auth';
 import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
@@ -22,6 +22,7 @@ import {
   HostSignInPrompt,
   HostStudioLoading,
   HostStudioOnboardingPrompt,
+  VerificationOptionalNotice,
   VerificationPendingNotice,
   VerificationRejectedNotice,
 } from '../../components/host/HostDashboardNotices';
@@ -32,10 +33,13 @@ import {
   getLocalGuestMetrics,
   type HostStatusFilter,
 } from '../../utils/hostDashboardMetrics';
+import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
+import { hasHostStudioProfile } from '../../utils/studioProfile';
 import type { Listing } from '../../types';
 
 export default function HostDashboardPage() {
   const {
+    profile,
     hostListings: localHostListings,
     getBookingsForListing,
     toggleHostListingStatus: toggleLocalListingStatus,
@@ -80,7 +84,7 @@ export default function HostDashboardPage() {
       setDbListings(result.listings);
       if (result.studio?.id) {
         const summariesRes = await fetchHostStudioBookingSummaries(
-          result.studio.id
+          result.studio.id,
         );
         if (!summariesRes.error) {
           setBookingSummaries(summariesRes.summariesByListingId);
@@ -106,19 +110,19 @@ export default function HostDashboardPage() {
 
   const counts = useMemo(
     () => countListingsByStatus(hostListings),
-    [hostListings]
+    [hostListings],
   );
 
   const filteredListings = useMemo(
     () => filterListingsByStatus(hostListings, filter),
-    [hostListings, filter]
+    [hostListings, filter],
   );
 
   const getGuestMetrics = (listing: Listing) =>
     isSupabaseConfigured
       ? getLiveGuestMetrics(
           listing,
-          listing.id ? bookingSummaries[listing.id] : undefined
+          listing.id ? bookingSummaries[listing.id] : undefined,
         )
       : getLocalGuestMetrics(getBookingsForListing(listing.slug));
 
@@ -137,7 +141,10 @@ export default function HostDashboardPage() {
     const nextStatus = listing.status === 'paused' ? 'published' : 'paused';
     setBusyListingId(listing.id);
 
-    const { listing: updated, error } = await toggleListingStatus(listing.id, nextStatus);
+    const { listing: updated, error } = await toggleListingStatus(
+      listing.id,
+      nextStatus,
+    );
     setBusyListingId(null);
 
     if (error || !updated) {
@@ -148,13 +155,13 @@ export default function HostDashboardPage() {
     }
 
     setDbListings((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item))
+      prev.map((item) => (item.id === updated.id ? updated : item)),
     );
     await refreshPublicListings();
     showToast(
       nextStatus === 'published'
         ? 'Workshop published to Discover'
-        : 'Workshop paused'
+        : 'Workshop paused',
     );
   };
 
@@ -185,16 +192,40 @@ export default function HostDashboardPage() {
     showToast('Workshop deleted');
   };
 
-  const filterTabs: Array<{ id: HostStatusFilter; label: string; count: number }> = [
+  const filterTabs: Array<{
+    id: HostStatusFilter;
+    label: string;
+    count: number;
+  }> = [
     { id: 'all', label: 'All', count: counts.all },
     { id: 'published', label: 'Published', count: counts.published },
     { id: 'paused', label: 'Paused', count: counts.paused },
   ];
 
-  const verificationStatus = studio?.verification_status;
   const needsAuth = isSupabaseConfigured && !authLoading && !user;
   const needsStudioOnboarding =
-    isSupabaseConfigured && !authLoading && !loading && Boolean(user) && !studio;
+    isSupabaseConfigured &&
+    !authLoading &&
+    !loading &&
+    Boolean(user) &&
+    !studio;
+  const isDashboardReady =
+    !loading &&
+    !(isSupabaseConfigured && authLoading) &&
+    !needsAuth &&
+    !needsStudioOnboarding;
+  const hasStudio = hasHostStudioProfile(isSupabaseConfigured, profile, studio);
+  const studioDisplayName = isSupabaseConfigured
+    ? studio?.name
+    : profile.studioName?.trim() || 'Your Studio Profile';
+  const studioNeighborhood = isSupabaseConfigured
+    ? studio?.primary_neighborhood
+    : profile.savedAreas?.[0];
+  const effectiveStatus =
+    (isSupabaseConfigured
+      ? studio?.verification_status
+      : profile.studioVerificationStatus) ?? 'unverified';
+  const statusBadge = getStatusBadgeConfig(effectiveStatus);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
@@ -219,12 +250,61 @@ export default function HostDashboardPage() {
         </Link>
       </header>
 
-      {isSupabaseConfigured && verificationStatus === 'pending' && (
+      {isDashboardReady && (
+        <div className="shrink-0 px-5 pb-2.5">
+          <Link
+            to="/host/studio"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-2.5 transition hover:bg-secondary/50 active:scale-[0.99]"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
+                <Store size={17} strokeWidth={2} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13.5px] font-bold text-foreground">
+                  {studioDisplayName}
+                </p>
+                <p className="truncate text-[11.5px] font-medium text-muted-foreground">
+                  {hasStudio
+                    ? `${studioNeighborhood || 'Bangkok'} · Studio Profile`
+                    : 'Set up your Studio Profile'}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {hasStudio && (
+                <span
+                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${statusBadge.className}`}
+                >
+                  {statusBadge.label}
+                </span>
+              )}
+              <ChevronRight
+                size={16}
+                className="text-muted-foreground"
+                aria-hidden="true"
+              />
+            </div>
+          </Link>
+        </div>
+      )}
+
+      {isDashboardReady && hasStudio && effectiveStatus === 'unverified' && (
+        <VerificationOptionalNotice />
+      )}
+
+      {isDashboardReady && hasStudio && effectiveStatus === 'pending' && (
         <VerificationPendingNotice />
       )}
 
-      {isSupabaseConfigured && verificationStatus === 'rejected' && (
-        <VerificationRejectedNotice rejectionNote={studio?.rejection_note} />
+      {isDashboardReady && hasStudio && effectiveStatus === 'rejected' && (
+        <VerificationRejectedNotice
+          rejectionNote={
+            isSupabaseConfigured
+              ? studio?.rejection_note
+              : profile.studioRejectionNote
+          }
+        />
       )}
 
       {actionError && (

@@ -1,8 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  extractBangkokDateAndTime,
-  formatDateShort,
-} from '../data/listings';
+import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import { supabase as defaultSupabase, type StudioRow } from '../lib/supabase';
 import {
   mapDbListingToListing,
@@ -135,29 +132,37 @@ const HOST_LISTING_SELECT = `
   )
 `;
 
-function resolveClient(options?: HostListingServiceOptions): SupabaseClient | null {
+function resolveClient(
+  options?: HostListingServiceOptions,
+): SupabaseClient | null {
   return options?.client ?? defaultSupabase;
 }
 
 function randomShortHex(length = 6): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.getRandomValues === 'function'
+  ) {
     const bytes = new Uint8Array(Math.ceil(length / 2));
     crypto.getRandomValues(bytes);
     return Array.from(bytes, (b) => b.toString(16).padStart(2, '0'))
       .join('')
       .slice(0, length);
   }
-  return Math.random().toString(16).slice(2, 2 + length).padEnd(length, '0');
+  return Math.random()
+    .toString(16)
+    .slice(2, 2 + length)
+    .padEnd(length, '0');
 }
 
 export function formatHostListingError(
-  rawMessage: string | null | undefined
+  rawMessage: string | null | undefined,
 ): string {
   const msg = rawMessage?.trim() ?? '';
   if (!msg) return 'Something went wrong while saving your listing.';
 
   if (/approved Host Verification/i.test(msg)) {
-    return 'Host Verification must be approved before publishing a listing. You can save it as a draft for now.';
+    return 'Host Verification must be approved before publishing a paid workshop. Free (฿0) workshops can be published immediately, or you can save this paid workshop as a draft.';
   }
   if (/Static PromptPay QR/i.test(msg)) {
     return 'Paid listings require an uploaded Static PromptPay QR before publishing. Upload your QR or save as a draft.';
@@ -182,7 +187,10 @@ export function formatHostListingError(
   return msg;
 }
 
-export function dataUrlToBlob(dataUrl: string): { blob: Blob; mimeType: string } {
+export function dataUrlToBlob(dataUrl: string): {
+  blob: Blob;
+  mimeType: string;
+} {
   const trimmed = dataUrl.trim();
   const match = /^data:([^;,]+);base64,([\s\S]+)$/.exec(trimmed);
   if (!match) {
@@ -230,8 +238,7 @@ function sanitizeAssetFilename(filename: string, mimeType: string): string {
 
   const mimeExt = extensionForMime(mimeType);
   const safeExt =
-    mimeExt ||
-    (/^\.[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : '.jpg');
+    mimeExt || (/^\.[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : '.jpg');
 
   return `${safeStem}${safeExt}`;
 }
@@ -240,7 +247,7 @@ export async function uploadListingAsset(
   bucket: ListingAssetBucket,
   fileOrBlob: File | Blob | string,
   filename: string,
-  options?: HostListingServiceOptions
+  options?: HostListingServiceOptions,
 ): Promise<UploadListingAssetResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -339,7 +346,7 @@ function slugifyListingTitle(title: string): string {
 export function buildSessionRangesFromSessionTimes(
   sessionTimes: Record<string, string[]>,
   durationHours: number,
-  capacity: number
+  capacity: number,
 ): HostSessionInput[] {
   const safeDuration = Math.max(0.5, Number(durationHours) || 2);
   const safeCapacity = Math.max(1, Math.round(Number(capacity) || 8));
@@ -349,7 +356,9 @@ export function buildSessionRangesFromSessionTimes(
 
   const sortedDates = Object.keys(sessionTimes).sort();
   for (const dateIso of sortedDates) {
-    const times = Array.isArray(sessionTimes[dateIso]) ? [...sessionTimes[dateIso]].sort() : [];
+    const times = Array.isArray(sessionTimes[dateIso])
+      ? [...sessionTimes[dateIso]].sort()
+      : [];
     for (const rawTime of times) {
       const time = rawTime.trim();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso) || !/^\d{2}:\d{2}$/.test(time)) {
@@ -383,7 +392,10 @@ function normalizeDesiredSessions(input: HostListingInput): HostSessionInput[] {
         id: s.id,
         startsAt: new Date(s.startsAt).toISOString(),
         endsAt: new Date(s.endsAt).toISOString(),
-        capacity: Math.max(1, Math.round(Number(s.capacity) || input.maxGroupSize || 8)),
+        capacity: Math.max(
+          1,
+          Math.round(Number(s.capacity) || input.maxGroupSize || 8),
+        ),
         status: s.status ?? 'open',
       }))
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
@@ -393,7 +405,7 @@ function normalizeDesiredSessions(input: HostListingInput): HostSessionInput[] {
     return buildSessionRangesFromSessionTimes(
       input.slots,
       input.durationHours,
-      input.maxGroupSize
+      input.maxGroupSize,
     );
   }
 
@@ -402,7 +414,7 @@ function normalizeDesiredSessions(input: HostListingInput): HostSessionInput[] {
 
 async function resolveImagesForStorage(
   images: ListingImage[],
-  options?: HostListingServiceOptions
+  options?: HostListingServiceOptions,
 ): Promise<{ images: ListingImage[]; error: string | null }> {
   const resolved: ListingImage[] = [];
   for (let i = 0; i < images.length; i++) {
@@ -415,7 +427,7 @@ async function resolveImagesForStorage(
         'listing-covers',
         trimmedUrl,
         `cover-${i + 1}.jpg`,
-        options
+        options,
       );
       if (upload.error || !upload.url) {
         return {
@@ -441,7 +453,7 @@ async function resolveImagesForStorage(
 
 async function resolvePromptPayQrForStorage(
   promptPayQr: PromptPayQrConfig | null | undefined,
-  options?: HostListingServiceOptions
+  options?: HostListingServiceOptions,
 ): Promise<{ promptPayQr: PromptPayQrConfig | null; error: string | null }> {
   const rawUrl = promptPayQr?.qrImageUrl?.trim() ?? '';
   if (!rawUrl) {
@@ -454,7 +466,7 @@ async function resolvePromptPayQrForStorage(
       'promptpay-qrs',
       rawUrl,
       'promptpay-qr.png',
-      options
+      options,
     );
     if (upload.error || !upload.url) {
       return {
@@ -482,7 +494,7 @@ async function resolvePromptPayQrForStorage(
 function buildListingDbPayload(
   input: HostListingInput,
   images: ListingImage[],
-  promptPayQr: PromptPayQrConfig | null
+  promptPayQr: PromptPayQrConfig | null,
 ) {
   const cleanTitle = input.title.trim();
   const cleanPrice = Math.max(0, Math.round(Number(input.price) || 0));
@@ -491,14 +503,18 @@ function buildListingDbPayload(
     ? Math.max(
         0,
         Math.round(
-          input.youthPrice !== undefined ? input.youthPrice : Math.round(cleanPrice / 2)
-        )
+          input.youthPrice !== undefined
+            ? input.youthPrice
+            : Math.round(cleanPrice / 2),
+        ),
       )
     : cleanPrice;
   const durationHours = Math.max(0.5, Number(input.durationHours) || 2);
   const maxGroupSize = Math.max(1, Math.round(Number(input.maxGroupSize) || 8));
   const cancellationPolicy: CancellationPolicy =
-    input.cancellationPolicy === 'non_refundable' ? 'non_refundable' : 'free_24h';
+    input.cancellationPolicy === 'non_refundable'
+      ? 'non_refundable'
+      : 'free_24h';
   const customCategoryLabel =
     input.category === 'Other'
       ? input.customCategoryLabel?.trim() || null
@@ -530,13 +546,17 @@ function buildListingDbPayload(
     about: {
       intro: input.about.intro?.trim() ?? '',
       steps: (input.about.steps ?? []).filter(
-        (s) => s.title.trim().length > 0 || s.description.trim().length > 0
+        (s) => s.title.trim().length > 0 || s.description.trim().length > 0,
       ),
-      included: (input.about.included ?? []).map((i) => i.trim()).filter(Boolean),
+      included: (input.about.included ?? [])
+        .map((i) => i.trim())
+        .filter(Boolean),
       ...(input.about.takeHome?.trim()
         ? { takeHome: input.about.takeHome.trim() }
         : {}),
-      goodToKnow: (input.about.goodToKnow ?? []).map((g) => g.trim()).filter(Boolean),
+      goodToKnow: (input.about.goodToKnow ?? [])
+        .map((g) => g.trim())
+        .filter(Boolean),
     },
     promptpay_qr_url: promptPayQr?.qrImageUrl ?? null,
     promptpay_account_name: promptPayQr?.accountName ?? null,
@@ -547,7 +567,7 @@ function buildListingDbPayload(
 
 async function fetchListingById(
   client: SupabaseClient,
-  listingId: string
+  listingId: string,
 ): Promise<{ listing: Listing | null; error: string | null }> {
   const { data, error } = await client
     .from('listings')
@@ -568,7 +588,7 @@ async function fetchListingById(
 }
 
 export async function fetchMyStudioListings(
-  options?: HostListingServiceOptions
+  options?: HostListingServiceOptions,
 ): Promise<FetchMyStudioListingsResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -620,7 +640,7 @@ export async function fetchMyStudioListings(
 
 export async function fetchMyListingBySlug(
   slug: string,
-  options?: HostListingServiceOptions
+  options?: HostListingServiceOptions,
 ): Promise<FetchMyListingResult> {
   const client = resolveClient(options);
   const cleanSlug = slug.trim();
@@ -673,7 +693,7 @@ export async function fetchMyListingBySlug(
 
 export async function createListingWithSessions(
   input: HostListingInput,
-  options?: HostListingServiceOptions
+  options?: HostListingServiceOptions,
 ): Promise<HostListingMutationResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -704,7 +724,8 @@ export async function createListingWithSessions(
   if (!studio) {
     return {
       listing: null,
-      error: 'Complete Host onboarding to create your Studio before adding listings.',
+      error:
+        'Complete Host onboarding to create your Studio before adding listings.',
     };
   }
 
@@ -725,7 +746,7 @@ export async function createListingWithSessions(
   const payload = buildListingDbPayload(
     input,
     resolvedImagesRes.images,
-    resolvedQrRes.promptPayQr
+    resolvedQrRes.promptPayQr,
   );
 
   let insertedId: string | null = null;
@@ -795,7 +816,7 @@ export async function createListingWithSessions(
 export async function updateListingWithSessions(
   listingId: string,
   input: HostListingInput,
-  options?: HostListingServiceOptions
+  options?: HostListingServiceOptions,
 ): Promise<HostListingMutationResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -832,7 +853,8 @@ export async function updateListingWithSessions(
     }
   }
 
-  const toUpdate: Array<{ existing: DbSessionRow; desired: HostSessionInput }> = [];
+  const toUpdate: Array<{ existing: DbSessionRow; desired: HostSessionInput }> =
+    [];
   const toInsert: HostSessionInput[] = [];
   const matchedIds = new Set<string>();
 
@@ -893,7 +915,7 @@ export async function updateListingWithSessions(
   const payload = buildListingDbPayload(
     input,
     resolvedImagesRes.images,
-    resolvedQrRes.promptPayQr
+    resolvedQrRes.promptPayQr,
   );
 
   const { data: updatedListing, error: updateListingError } = await client
@@ -922,7 +944,7 @@ export async function updateListingWithSessions(
         ? 'cancelled'
         : existing.booked_seats >= desired.capacity
           ? 'full'
-          : desired.status ?? 'open';
+          : (desired.status ?? 'open');
 
     const { error: rpcError } = await client.rpc('host_update_session', {
       p_session_id: existing.id,
@@ -948,7 +970,7 @@ export async function updateListingWithSessions(
         ends_at: s.endsAt,
         capacity: s.capacity,
         status: s.status ?? 'open',
-      }))
+      })),
     );
 
     if (insertError) {
@@ -965,7 +987,7 @@ export async function updateListingWithSessions(
       .delete()
       .in(
         'id',
-        toDelete.map((s) => s.id)
+        toDelete.map((s) => s.id),
       );
 
     if (deleteError) {
@@ -982,7 +1004,7 @@ export async function updateListingWithSessions(
 export async function updateSessionCapacity(
   sessionId: string,
   capacity: number,
-  options?: HostListingServiceOptions
+  options?: HostListingServiceOptions,
 ): Promise<UpdateSessionCapacityResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -1010,7 +1032,7 @@ export async function updateSessionCapacity(
 export async function toggleListingStatus(
   listingId: string,
   nextStatus: ListingStatus,
-  options?: HostListingServiceOptions
+  options?: HostListingServiceOptions,
 ): Promise<HostListingMutationResult> {
   const client = resolveClient(options);
   if (!client) {
@@ -1047,7 +1069,7 @@ export async function toggleListingStatus(
 
 export async function deleteListing(
   listingId: string,
-  options?: HostListingServiceOptions
+  options?: HostListingServiceOptions,
 ): Promise<{ error: string | null }> {
   const client = resolveClient(options);
   if (!client) {
@@ -1058,10 +1080,7 @@ export async function deleteListing(
     return { error: 'Listing ID is required.' };
   }
 
-  const { error } = await client
-    .from('listings')
-    .delete()
-    .eq('id', listingId);
+  const { error } = await client.from('listings').delete().eq('id', listingId);
 
   if (error) {
     return { error: formatHostListingError(error.message) };

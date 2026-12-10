@@ -1,6 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-export type StudioVerificationStatus = 'pending' | 'approved' | 'rejected';
+export type StudioVerificationStatus =
+  | 'unverified'
+  | 'pending'
+  | 'approved'
+  | 'rejected';
 
 export interface ProfileRow {
   id: string;
@@ -25,17 +29,22 @@ export interface StudioRow {
   teaching_categories: string[];
   custom_categories: string[];
   verification_status: StudioVerificationStatus;
+  verification_link: string | null;
+  verification_note: string | null;
+  verification_documents: unknown[];
   rejection_note: string | null;
   verified_at: string | null;
   created_at: string;
   updated_at: string;
 }
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
+const supabaseUrl =
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
+const supabaseAnonKey =
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
 
 export const isSupabaseConfigured: boolean = Boolean(
-  supabaseUrl && supabaseAnonKey
+  supabaseUrl && supabaseAnonKey,
 );
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured

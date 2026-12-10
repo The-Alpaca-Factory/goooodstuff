@@ -1,28 +1,31 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { parseCustomCategories } from '../utils/personalization';
 import { useAuth } from '../store/auth';
 import { ALL_CATEGORIES } from '../data/listings';
-import type { ListingCategory } from '../types';
-import type { StudioVerificationStatus } from '../lib/supabase';
+import type { ListingCategory, StudioAddress } from '../types';
 import { submitHostApplication } from '../services/studioService';
 import { validateEmailAddress } from '../utils/emailContactValidation';
+import { getHostFirstName } from '../utils/hostOnboardingSummary';
+import { readOnboardingDraft } from '../utils/onboardingDraft';
 import {
-  buildHostSummaryPills,
-  getHostFirstName,
-} from '../utils/hostOnboardingSummary';
-import { AccountStep } from '../components/onboarding/AccountStep';
-import { HostStudioStep } from '../components/onboarding/HostStudioStep';
+  derivePrimaryAreaFromAddress,
+  formatStudioAddress,
+} from '../utils/studioAddress';
+import { CelebrationStep } from '../components/onboarding/CelebrationStep';
 import { HostCategoriesStep } from '../components/onboarding/HostCategoriesStep';
 import { HostEmailAuthStep } from '../components/onboarding/HostEmailAuthStep';
-import { HostApplicationSentStep } from '../components/onboarding/HostApplicationSentStep';
-import { HostOnboardingHeader } from '../components/onboarding/HostOnboardingHeader';
+import { HostLocationStep } from '../components/onboarding/HostLocationStep';
+import { HostStudioNameStep } from '../components/onboarding/HostStudioNameStep';
+import { NameStep } from '../components/onboarding/NameStep';
+import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 
-type HostStep = 1 | 2 | 3 | 4;
+type HostStep = 'account' | 'studioName' | 'categories' | 'location' | 'done';
 
 export function HostOnboardingPage() {
+  const location = useLocation();
   const navigate = useNavigate();
   const { completeHostOnboarding, clearToast, showToast } = useAppStore();
   const {
@@ -41,19 +44,37 @@ export function HostOnboardingPage() {
   const hydratedProfileRef = useRef(false);
   const hydratedStudioRef = useRef(false);
 
-  const [step, setStep] = useState<HostStep>(1);
-  const [name, setName] = useState('');
-  const [contact, setContact] = useState('');
+  const initialDraft = readOnboardingDraft(location.state);
+  const initialName =
+    initialDraft?.name?.trim() || dbProfile?.display_name?.trim() || '';
+  const initialEmail =
+    initialDraft?.email?.trim() ||
+    user?.email?.trim() ||
+    dbProfile?.email?.trim() ||
+    '';
+
+  const [includeAccountStep] = useState<boolean>(
+    () => (isSupabaseConfigured && !user) || !initialName,
+  );
+  const [step, setStep] = useState<HostStep>(() =>
+    (isSupabaseConfigured && !user) || !initialName ? 'account' : 'studioName',
+  );
+  const [name, setName] = useState(initialName);
+  const [email, setEmail] = useState(initialEmail);
   const [studioName, setStudioName] = useState('');
-  const [primaryArea, setPrimaryArea] = useState('Ari');
-  const [hostBio, setHostBio] = useState('');
   const [teachingCategories, setTeachingCategories] = useState<
     ListingCategory[]
   >([]);
   const [otherCategorySelected, setOtherCategorySelected] = useState(false);
   const [customCategoryText, setCustomCategoryText] = useState('');
+  const [studioAddress, setStudioAddress] = useState<StudioAddress>({
+    line1: '',
+    line2: '',
+    city: '',
+    postalCode: '',
+  });
 
-  const [authEmail, setAuthEmail] = useState('');
+  const [authEmail, setAuthEmail] = useState(initialEmail);
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [authSubmitting, setAuthSubmitting] = useState(false);
@@ -63,19 +84,21 @@ export function HostOnboardingPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submittedStatus, setSubmittedStatus] =
-    useState<StudioVerificationStatus>('pending');
 
   useEffect(() => {
     if (!dbProfile || hydratedProfileRef.current) return;
     hydratedProfileRef.current = true;
-    if (dbProfile.display_name.trim()) {
+    if (!name && dbProfile.display_name.trim()) {
       setName(dbProfile.display_name.trim());
     }
-    if (dbProfile.contact_phone_or_line?.trim()) {
-      setContact(dbProfile.contact_phone_or_line.trim());
+    const dbEmail = user?.email?.trim() || dbProfile.email?.trim() || '';
+    if (!email && dbEmail) {
+      setEmail(dbEmail);
     }
-  }, [dbProfile]);
+    if (!authEmail && dbEmail) {
+      setAuthEmail(dbEmail);
+    }
+  }, [dbProfile, user, name, email, authEmail]);
 
   useEffect(() => {
     if (!dbStudio || hydratedStudioRef.current) return;
@@ -83,15 +106,15 @@ export function HostOnboardingPage() {
     if (dbStudio.name.trim()) {
       setStudioName(dbStudio.name.trim());
     }
-    if (dbStudio.primary_neighborhood.trim()) {
-      setPrimaryArea(dbStudio.primary_neighborhood.trim());
-    }
-    if (dbStudio.bio.trim()) {
-      setHostBio(dbStudio.bio.trim());
+    if (dbStudio.primary_neighborhood.trim() && !studioAddress.city) {
+      setStudioAddress((prev) => ({
+        ...prev,
+        city: prev.city || dbStudio.primary_neighborhood.trim(),
+      }));
     }
     const valid = new Set<string>(ALL_CATEGORIES);
     const dbCategories = (dbStudio.teaching_categories ?? []).filter(
-      (cat): cat is ListingCategory => valid.has(cat)
+      (cat): cat is ListingCategory => valid.has(cat),
     );
     if (dbCategories.length > 0) {
       setTeachingCategories(dbCategories);
@@ -100,11 +123,11 @@ export function HostOnboardingPage() {
       setOtherCategorySelected(true);
       setCustomCategoryText(dbStudio.custom_categories.join(', '));
     }
-    setSubmittedStatus(dbStudio.verification_status);
-  }, [dbStudio]);
+  }, [dbStudio, studioAddress.city]);
 
   const handleBack = () => {
-    if (step === 1) {
+    setSubmitError(null);
+    if (step === 'account') {
       if (otpSent && isSupabaseConfigured && !user) {
         setOtpSent(false);
         setOtpCode('');
@@ -112,12 +135,37 @@ export function HostOnboardingPage() {
         setAuthInfo(null);
         return;
       }
-      navigate('/onboarding');
+      navigate('/onboarding', {
+        state: {
+          step: 'role',
+          name,
+          email,
+          authMethod: initialDraft?.authMethod,
+        },
+      });
       return;
     }
-    if (step > 1 && step <= 3) {
-      setSubmitError(null);
-      setStep((prev) => (prev - 1) as HostStep);
+    if (step === 'studioName') {
+      if (includeAccountStep) {
+        setStep('account');
+      } else {
+        navigate('/onboarding', {
+          state: {
+            step: 'role',
+            name,
+            email,
+            authMethod: initialDraft?.authMethod,
+          },
+        });
+      }
+      return;
+    }
+    if (step === 'categories') {
+      setStep('studioName');
+      return;
+    }
+    if (step === 'location') {
+      setStep('categories');
     }
   };
 
@@ -125,17 +173,16 @@ export function HostOnboardingPage() {
     setTeachingCategories((prev) =>
       prev.includes(category)
         ? prev.filter((item) => item !== category)
-        : [...prev, category]
+        : [...prev, category],
     );
-  };
-
-  const handleToggleOtherCategory = () => {
-    setOtherCategorySelected((prev) => !prev);
   };
 
   const handleSendOtp = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const validationError = validateEmailAddress(authEmail, 'ploy@goooodstuff.th');
+    const validationError = validateEmailAddress(
+      authEmail,
+      'ploy@goooodstuff.th',
+    );
     if (validationError) {
       setAuthError(validationError);
       return;
@@ -151,7 +198,7 @@ export function HostOnboardingPage() {
     }
     setOtpSent(true);
     setAuthInfo(
-      `We sent a 6-digit verification code to ${authEmail.trim().toLowerCase()}.`
+      `We sent a 6-digit verification code to ${authEmail.trim().toLowerCase()}.`,
     );
   };
 
@@ -170,7 +217,14 @@ export function HostOnboardingPage() {
       setAuthError(error);
       return;
     }
+    const verifiedEmail = authEmail.trim().toLowerCase();
+    if (!email.trim()) {
+      setEmail(verifiedEmail);
+    }
     showToast('Email verified — continue setting up your Studio!');
+    if (name.trim()) {
+      setStep('studioName');
+    }
   };
 
   const handleResendOtp = async () => {
@@ -195,28 +249,31 @@ export function HostOnboardingPage() {
     }
   };
 
-  const cleanPrimaryArea = primaryArea.trim() || 'Ari';
   const parsedCustomCategories = otherCategorySelected
     ? parseCustomCategories(customCategoryText)
     : [];
 
-  const handleFinishHostSetup = async (skipCustom = false) => {
+  const handleFinishHostSetup = async () => {
     if (submitting) return;
-    const customCategories = skipCustom ? [] : parsedCustomCategories;
-    if (skipCustom) {
-      setOtherCategorySelected(false);
-      setCustomCategoryText('');
-    }
 
     const cleanName = name.trim();
-    const cleanContact = contact.trim();
+    const cleanEmail = email.trim();
     const cleanStudioName = studioName.trim();
-    const cleanBio = hostBio.trim();
+    const cleanAddress: StudioAddress = {
+      line1: studioAddress.line1.trim(),
+      ...(studioAddress.line2?.trim()
+        ? { line2: studioAddress.line2.trim() }
+        : {}),
+      city: studioAddress.city.trim(),
+      postalCode: studioAddress.postalCode.trim(),
+    };
+    const primaryArea = derivePrimaryAreaFromAddress(cleanAddress);
+    const formattedAddress = formatStudioAddress(cleanAddress);
 
     if (isSupabaseConfigured) {
       if (!user) {
-        setSubmitError('Please sign in first to submit your Studio application.');
-        setStep(1);
+        setSubmitError('Please sign in first to save your Studio Profile.');
+        setStep('account');
         return;
       }
 
@@ -225,10 +282,9 @@ export function HostOnboardingPage() {
 
       const profileRes = await saveProfileToDb({
         display_name: cleanName,
-        contact_phone_or_line: cleanContact || null,
         interests: teachingCategories,
-        custom_categories: customCategories,
-        favorite_neighborhoods: [cleanPrimaryArea],
+        custom_categories: parsedCustomCategories,
+        favorite_neighborhoods: [primaryArea],
         onboarding_completed: true,
       });
 
@@ -240,94 +296,94 @@ export function HostOnboardingPage() {
 
       const studioRes = await submitHostApplication({
         name: cleanStudioName,
-        bio: cleanBio,
-        primaryNeighborhood: cleanPrimaryArea,
+        bio: formattedAddress,
+        primaryNeighborhood: primaryArea,
         teachingCategories,
-        customCategories,
+        customCategories: parsedCustomCategories,
       });
 
       if (studioRes.error || !studioRes.studio) {
         setSubmitting(false);
         setSubmitError(
-          studioRes.error ?? 'Could not submit your Studio application. Please try again.'
+          studioRes.error ??
+            'Could not save your Studio Profile. Please try again.',
         );
         return;
       }
 
-      setSubmittedStatus(studioRes.studio.verification_status);
       await refreshProfileAndStudio();
       setSubmitting(false);
       clearToast();
-      setStep(4);
+      setStep('done');
       return;
     }
 
-    // Graceful local fallback when Supabase env vars are not configured
     completeHostOnboarding({
       name: cleanName,
-      contact: cleanContact,
+      email: cleanEmail,
       studioName: cleanStudioName,
-      hostBio: cleanBio || undefined,
-      primaryArea: cleanPrimaryArea,
+      hostBio: formattedAddress || undefined,
+      primaryArea,
+      studioAddress: cleanAddress,
       teachingCategories,
-      customCategories,
+      customCategories: parsedCustomCategories,
     });
-    setSubmittedStatus('pending');
     clearToast();
-    setStep(4);
+    setStep('done');
   };
 
-  if (step === 4) {
+  if (step === 'done') {
     const firstName = getHostFirstName(name);
-    const cleanStudio = studioName.trim() || firstName;
-    const { visiblePills, remainingCount } = buildHostSummaryPills(
-      cleanPrimaryArea,
-      teachingCategories,
-      parsedCustomCategories
-    );
+    const cleanStudio = studioName.trim() || `${firstName}'s Studio`;
+    const primaryArea = derivePrimaryAreaFromAddress(studioAddress);
 
-    const isApproved = submittedStatus === 'approved';
-    const triggerWelcomeToast = () => {
-      showToast(
-        isApproved
-          ? `Welcome to Host Studio, ${cleanStudio}!`
-          : `${cleanStudio} submitted for Host Verification!`
-      );
-    };
+    const readyMessage = `${cleanStudio} Studio Profile created — publish free workshops now or verify later for paid workshops.`;
 
     return (
-      <HostApplicationSentStep
-        cleanStudio={cleanStudio}
-        isApproved={isApproved}
-        visiblePills={visiblePills}
-        remainingCount={remainingCount}
-        onCreateFirstWorkshop={() => {
-          triggerWelcomeToast();
+      <CelebrationStep
+        name={firstName}
+        role="host"
+        studioName={cleanStudio}
+        interests={teachingCategories}
+        customCategories={parsedCustomCategories}
+        savedAreas={[primaryArea]}
+        primaryActionLabel="CREATE MY WORKSHOP"
+        onPrimaryAction={() => {
+          showToast(readyMessage);
           navigate('/host/new', { replace: true });
         }}
-        onGoToHostStudio={() => {
-          triggerWelcomeToast();
+        onSecondaryAction={() => {
+          showToast(readyMessage);
           navigate('/host', { replace: true });
         }}
       />
     );
   }
 
-  const showSkip = step === 3 && !submitting;
+  const progressPercent =
+    step === 'account'
+      ? 33
+      : step === 'studioName'
+        ? 65
+        : step === 'categories'
+          ? 76
+          : 100;
   const needsAuthOnStep1 = isSupabaseConfigured && !user;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      <HostOnboardingHeader
-        step={step}
-        showSkip={showSkip}
+      <OnboardingHeader
         onBack={handleBack}
-        onSkip={() => {
-          void handleFinishHostSetup(true);
-        }}
+        backLabel={
+          step === 'studioName' && !includeAccountStep
+            ? 'Back to choose your path'
+            : 'Previous step'
+        }
+        progressPercent={progressPercent}
+        progressLabel="Host sign up progress"
       />
 
-      {step === 2 &&
+      {step === 'studioName' &&
         dbStudio?.verification_status === 'rejected' &&
         dbStudio.rejection_note && (
           <div className="mx-6 mt-1 flex items-start gap-2.5 rounded-2xl border border-destructive/25 bg-destructive/5 px-3.5 py-3 text-[12.5px] leading-snug text-foreground">
@@ -352,12 +408,16 @@ export function HostOnboardingPage() {
           role="alert"
           className="mx-6 mt-2 flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/8 px-3.5 py-2.5 text-[12.5px] font-medium text-destructive"
         >
-          <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <AlertCircle
+            size={15}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
           <span>{submitError}</span>
         </div>
       )}
 
-      {step === 1 &&
+      {step === 'account' &&
         (authLoading && isSupabaseConfigured ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
             <Loader2
@@ -401,57 +461,44 @@ export function HostOnboardingPage() {
             }}
           />
         ) : (
-          <AccountStep
-            variant="host"
+          <NameStep
             name={name}
-            contact={contact}
             onChangeName={setName}
-            onChangeContact={setContact}
-            onContinue={() => setStep(2)}
+            onContinue={() => setStep('studioName')}
           />
         ))}
 
-      {step === 2 && (
-        <HostStudioStep
+      {step === 'studioName' && (
+        <HostStudioNameStep
           studioName={studioName}
-          primaryArea={primaryArea}
-          hostBio={hostBio}
           onChangeStudioName={setStudioName}
-          onChangePrimaryArea={setPrimaryArea}
-          onChangeHostBio={setHostBio}
-          onContinue={() => setStep(3)}
+          onContinue={() => setStep('categories')}
         />
       )}
 
-      {step === 3 && (
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <HostCategoriesStep
-            selectedCategories={teachingCategories}
-            otherSelected={otherCategorySelected}
-            customCategoryText={customCategoryText}
-            onToggleCategory={handleToggleCategory}
-            onToggleOther={handleToggleOtherCategory}
-            onChangeCustomCategoryText={setCustomCategoryText}
-            onFinish={() => {
-              void handleFinishHostSetup(false);
-            }}
-          />
-          {submitting && (
-            <div
-              aria-live="polite"
-              className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-background/85 backdrop-blur-xs"
-            >
-              <Loader2
-                size={28}
-                className="animate-spin text-[var(--ink)]"
-                aria-hidden="true"
-              />
-              <p className="mt-3 text-[14px] font-bold text-foreground">
-                Submitting your Studio for Host Verification...
-              </p>
-            </div>
-          )}
-        </div>
+      {step === 'categories' && (
+        <HostCategoriesStep
+          selectedCategories={teachingCategories}
+          otherSelected={otherCategorySelected}
+          customCategoryText={customCategoryText}
+          onToggleCategory={handleToggleCategory}
+          onToggleOther={() => setOtherCategorySelected((prev) => !prev)}
+          onChangeCustomCategoryText={setCustomCategoryText}
+          onContinue={() => setStep('location')}
+        />
+      )}
+
+      {step === 'location' && (
+        <HostLocationStep
+          address={studioAddress}
+          submitting={submitting}
+          onChangeAddress={(patch) =>
+            setStudioAddress((prev) => ({ ...prev, ...patch }))
+          }
+          onFinish={() => {
+            void handleFinishHostSetup();
+          }}
+        />
       )}
     </div>
   );

@@ -41,9 +41,7 @@ export function ReviewGuestsSection({
       <div className="mt-3 space-y-4 rounded-3xl border border-border bg-card px-4 py-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[15px] font-bold text-foreground">
-              Adult (18+)
-            </p>
+            <p className="text-[15px] font-bold text-foreground">Adult (18+)</p>
             <p className="text-[13px] text-muted-foreground">
               {isFreeListing ? 'Free' : `${formatPrice(listing.price)} each`}
             </p>
@@ -87,7 +85,7 @@ export function ReviewGuestsSection({
                 ? isFreeListing
                   ? 'Free'
                   : `${formatPrice(listing.youthPrice)} each`
-                : listing.youthNote ?? 'Adults only'}
+                : (listing.youthNote ?? 'Adults only')}
             </p>
           </div>
 

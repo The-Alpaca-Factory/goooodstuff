@@ -24,7 +24,7 @@ import {
 
 const TINY_PNG_BYTES = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64'
+  'base64',
 );
 
 function makeSlipBlob(mime = 'image/png'): Blob {
@@ -214,13 +214,13 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     }
 
     free24hPaidListingId = listings.find((l) =>
-      l.slug.includes('wheel-throwing-24h')
+      l.slug.includes('wheel-throwing-24h'),
     )!.id;
     nonRefundablePaidListingId = listings.find((l) =>
-      l.slug.includes('raku-non-refundable')
+      l.slug.includes('raku-non-refundable'),
     )!.id;
     freeZeroListingId = listings.find((l) =>
-      l.slug.includes('open-studio-free')
+      l.slug.includes('open-studio-free'),
     )!.id;
 
     // 3. Create Sessions
@@ -284,37 +284,34 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     }
 
     reopenSessionId = sessions.find(
-      (s) => s.listing_id === free24hPaidListingId && s.capacity === 2
+      (s) => s.listing_id === free24hPaidListingId && s.capacity === 2,
     )!.id;
     within24hSessionId = sessions.find(
-      (s) => s.listing_id === free24hPaidListingId && s.capacity === 4
+      (s) => s.listing_id === free24hPaidListingId && s.capacity === 4,
     )!.id;
     nonRefundableGuestSessionId = sessions.find(
-      (s) => s.listing_id === nonRefundablePaidListingId && s.capacity === 4
+      (s) => s.listing_id === nonRefundablePaidListingId && s.capacity === 4,
     )!.id;
     freeZeroGuestCancelSessionId = sessions.find(
       (s) =>
         s.listing_id === freeZeroListingId &&
         new Date(s.starts_at).getTime() ===
-          new Date(rFreeZeroGuest.starts_at).getTime()
+          new Date(rFreeZeroGuest.starts_at).getTime(),
     )!.id;
     hostCancelNonRefSessionId = sessions.find(
-      (s) => s.listing_id === nonRefundablePaidListingId && s.capacity === 6
+      (s) => s.listing_id === nonRefundablePaidListingId && s.capacity === 6,
     )!.id;
     hostCancelFreeSessionId = sessions.find(
       (s) =>
         s.listing_id === freeZeroListingId &&
         new Date(s.starts_at).getTime() ===
-          new Date(rHostCancelFree.starts_at).getTime()
+          new Date(rHostCancelFree.starts_at).getTime(),
     )!.id;
   });
 
   afterAll(async () => {
     if (createdBookingIds.length > 0) {
-      await adminClient
-        .from('bookings')
-        .delete()
-        .in('id', createdBookingIds);
+      await adminClient.from('bookings').delete().in('id', createdBookingIds);
     }
     if (studioId) {
       await adminClient.from('bookings').delete().eq('studio_id', studioId);
@@ -331,7 +328,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     const res = await uploadTransferSlip(
       makeSlipBlob('image/png'),
       filename,
-      user.client
+      user.client,
     );
     expect(res.error).toBeNull();
     expect(res.path).toBeTruthy();
@@ -351,16 +348,16 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         guestContact: '089-123-4567 / LINE @ploy_bkk',
         transferSlipPath: slipPath,
       },
-      { client: guestA.client, notifier: null }
+      { client: guestA.client, notifier: null },
     );
     expect(paidRes.error).toBeNull();
     const paidBookingId = paidRes.booking!.id;
     createdBookingIds.push(paidBookingId);
 
-    const approveRes = await approveHostBooking(
-      paidBookingId,
-      { client: hostUser.client, notifier: null }
-    );
+    const approveRes = await approveHostBooking(paidBookingId, {
+      client: hostUser.client,
+      notifier: null,
+    });
     expect(approveRes.error).toBeNull();
     expect(approveRes.booking?.status).toBe('confirmed');
 
@@ -373,10 +370,10 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     expect(fullSession?.status).toBe('full');
 
     // 2. Unrelated Guest B and anon cannot cancel Guest A's booking
-    const rivalGuestCancel = await guestCancelBooking(
-      paidBookingId,
-      { client: guestB.client, notifier: null }
-    );
+    const rivalGuestCancel = await guestCancelBooking(paidBookingId, {
+      client: guestB.client,
+      notifier: null,
+    });
     expect(rivalGuestCancel.booking).toBeNull();
     expect(rivalGuestCancel.error).toMatch(/forbidden|only the booking guest/i);
 
@@ -387,16 +384,13 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
 
     // 3. Guest A self-cancels >24h before start
     const mockEmail = createMockEmailTransport();
-    const cancelRes = await guestCancelBooking(
-      paidBookingId,
-      {
-        client: guestA.client,
-        emailTransport: mockEmail.transport,
-        notificationContext: {
-          hostEmail: hostUser.email,
-        },
-      }
-    );
+    const cancelRes = await guestCancelBooking(paidBookingId, {
+      client: guestA.client,
+      emailTransport: mockEmail.transport,
+      notificationContext: {
+        hostEmail: hostUser.email,
+      },
+    });
 
     expect(cancelRes.error).toBeNull();
     expect(cancelRes.booking?.status).toBe('cancelled_refund_pending');
@@ -417,17 +411,19 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     expect(mockEmail.sentMessages).toHaveLength(1);
     const hostMsg = mockEmail.sentMessages[0];
     expect(hostMsg.to).toBe(hostUser.email);
-    expect(hostMsg.subject).toContain('Ekkamai Wheel Throwing (24h Free Cancel)');
+    expect(hostMsg.subject).toContain(
+      'Ekkamai Wheel Throwing (24h Free Cancel)',
+    );
     expect(hostMsg.text).toContain('089-123-4567 / LINE @ploy_bkk');
     expect(hostMsg.text).toContain('฿2,400');
     expect(hostMsg.text).toContain(cancelRes.booking!.ticket_code);
     expect(hostMsg.tags).toEqual([{ name: 'event', value: 'guest_cancelled' }]);
 
     // 4. Re-cancelling an already cancelled booking is rejected cleanly
-    const repeatCancel = await guestCancelBooking(
-      paidBookingId,
-      { client: guestA.client, notifier: null }
-    );
+    const repeatCancel = await guestCancelBooking(paidBookingId, {
+      client: guestA.client,
+      notifier: null,
+    });
     expect(repeatCancel.booking).toBeNull();
     expect(repeatCancel.error).toMatch(/only upcoming bookings/i);
 
@@ -440,16 +436,16 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         guestName: 'Ploy Guest A',
         guestContact: '089-123-4567',
       },
-      guestA.client
+      guestA.client,
     );
     expect(freeRes.error).toBeNull();
     const freeBookingId = freeRes.booking!.id;
     createdBookingIds.push(freeBookingId);
 
-    const freeCancelRes = await guestCancelBooking(
-      freeBookingId,
-      { client: guestA.client, notifier: null }
-    );
+    const freeCancelRes = await guestCancelBooking(freeBookingId, {
+      client: guestA.client,
+      notifier: null,
+    });
     expect(freeCancelRes.error).toBeNull();
     expect(freeCancelRes.booking?.status).toBe('cancelled');
     expect(freeCancelRes.booking?.cancelled_at).toBeTruthy();
@@ -475,13 +471,13 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         guestContact: '089-123-4567',
         transferSlipPath: slipNonRef,
       },
-      { client: guestA.client, notifier: null }
+      { client: guestA.client, notifier: null },
     );
     expect(nonRefBookingRes.error).toBeNull();
     const nonRefBookingId = nonRefBookingRes.booking!.id;
     createdBookingIds.push(nonRefBookingId);
     expect(nonRefBookingRes.booking?.cancellation_policy_snapshot).toBe(
-      'non_refundable'
+      'non_refundable',
     );
 
     await approveHostBooking(nonRefBookingId, {
@@ -496,10 +492,10 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
       .eq('id', nonRefundablePaidListingId);
     expect(policyUpdateErr).toBeNull();
 
-    const nonRefCancelAttempt = await guestCancelBooking(
-      nonRefBookingId,
-      { client: guestA.client, notifier: null }
-    );
+    const nonRefCancelAttempt = await guestCancelBooking(nonRefBookingId, {
+      client: guestA.client,
+      notifier: null,
+    });
     expect(nonRefCancelAttempt.booking).toBeNull();
     expect(nonRefCancelAttempt.error).toMatch(/non-refundable/i);
 
@@ -528,7 +524,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         guestContact: '082-111-2222',
         transferSlipPath: slipWithin24h,
       },
-      { client: guestB.client, notifier: null }
+      { client: guestB.client, notifier: null },
     );
     expect(within24hBookingRes.error).toBeNull();
     const within24hBookingId = within24hBookingRes.booking!.id;
@@ -539,10 +535,10 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
       notifier: null,
     });
 
-    const within24hAttempt = await guestCancelBooking(
-      within24hBookingId,
-      { client: guestB.client, notifier: null }
-    );
+    const within24hAttempt = await guestCancelBooking(within24hBookingId, {
+      client: guestB.client,
+      notifier: null,
+    });
     expect(within24hAttempt.booking).toBeNull();
     expect(within24hAttempt.error).toMatch(/24 hours/i);
 
@@ -552,7 +548,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         dbStatus: 'confirmed',
         cancellationPolicySnapshot: 'non_refundable',
         startsAt: hoursFromNowRange(72).starts_at,
-      })
+      }),
     ).toEqual({ canCancel: false, reasonLabel: 'Non-refundable' });
 
     expect(
@@ -560,7 +556,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         dbStatus: 'confirmed',
         cancellationPolicySnapshot: 'free_24h',
         startsAt: hoursFromNowRange(12).starts_at,
-      })
+      }),
     ).toEqual({
       canCancel: false,
       reasonLabel: 'Within 24h cutoff — non-refundable',
@@ -571,7 +567,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         dbStatus: 'confirmed',
         cancellationPolicySnapshot: 'free_24h',
         startsAt: hoursFromNowRange(48).starts_at,
-      })
+      }),
     ).toEqual({ canCancel: true, reasonLabel: null });
   });
 
@@ -589,7 +585,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         guestContact: '089-123-4567',
         transferSlipPath: slipA,
       },
-      { client: guestA.client, notifier: null }
+      { client: guestA.client, notifier: null },
     );
     expect(bookingARes.error).toBeNull();
     const bookingAId = bookingARes.booking!.id;
@@ -610,7 +606,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         guestContact: '082-111-2222',
         transferSlipPath: slipB,
       },
-      { client: guestB.client, notifier: null }
+      { client: guestB.client, notifier: null },
     );
     expect(bookingBRes.error).toBeNull();
     const bookingBId = bookingBRes.booking!.id;
@@ -620,7 +616,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     const rivalHostCancel = await hostCancelSession(
       hostCancelNonRefSessionId,
       'Unauthorized cancel attempt',
-      { client: otherHostUser.client, notifier: null }
+      { client: otherHostUser.client, notifier: null },
     );
     expect(rivalHostCancel.bookings).toHaveLength(0);
     expect(rivalHostCancel.error).toMatch(/forbidden|owning studio host/i);
@@ -628,9 +624,11 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     const guestAttemptHostCancel = await hostCancelSession(
       hostCancelNonRefSessionId,
       'Guest trying to cancel session',
-      { client: guestA.client, notifier: null }
+      { client: guestA.client, notifier: null },
     );
-    expect(guestAttemptHostCancel.error).toMatch(/forbidden|owning studio host/i);
+    expect(guestAttemptHostCancel.error).toMatch(
+      /forbidden|owning studio host/i,
+    );
 
     const anonHostCancel = await anonClient.rpc('host_cancel_session', {
       p_session_id: hostCancelNonRefSessionId,
@@ -653,7 +651,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
       hostCancelNonRefSessionId,
       cancelReason,
       mockEmail.transport,
-      hostUser.client
+      hostUser.client,
     );
 
     expect(cancelSessionRes.error).toBeNull();
@@ -690,7 +688,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     const guestABookings = await fetchMyBookings(guestA.client);
     expect(guestABookings.error).toBeNull();
     const cancelledBookingView = guestABookings.bookings.find(
-      (b) => b.id === bookingAId
+      (b) => b.id === bookingAId,
     );
     expect(cancelledBookingView?.dbStatus).toBe('cancelled_refund_pending');
 
@@ -705,7 +703,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         guestContact: '083-999-0000',
         transferSlipPath: slipC,
       },
-      { client: guestC.client, notifier: null }
+      { client: guestC.client, notifier: null },
     );
     expect(blockedBooking.booking).toBeNull();
     expect(blockedBooking.error).toMatch(/no longer open|sold out/i);
@@ -714,7 +712,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     const repeatSessionCancel = await hostCancelSession(
       hostCancelNonRefSessionId,
       'Duplicate cancel',
-      { client: hostUser.client, notifier: null }
+      { client: hostUser.client, notifier: null },
     );
     expect(repeatSessionCancel.error).toMatch(/already been cancelled/i);
 
@@ -727,7 +725,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         guestName: 'Ken Guest C',
         guestContact: '083-999-0000',
       },
-      guestC.client
+      guestC.client,
     );
     expect(freeGuestRes.error).toBeNull();
     const freeGuestBookingId = freeGuestRes.booking!.id;
@@ -738,7 +736,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
       hostCancelFreeSessionId,
       'Heavy rainstorm in Ekkamai',
       mockFreeEmail.transport,
-      hostUser.client
+      hostUser.client,
     );
     expect(cancelFreeSessionRes.error).toBeNull();
     expect(cancelFreeSessionRes.bookings).toHaveLength(1);
@@ -747,28 +745,31 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     expect(cancelFreeSessionRes.notificationsDispatched).toBe(1);
     expect(mockFreeEmail.sentMessages[0].to).toBe(guestC.email);
     expect(mockFreeEmail.sentMessages[0].text).toContain(
-      'Heavy rainstorm in Ekkamai'
+      'Heavy rainstorm in Ekkamai',
     );
 
     // 6. Host marks Booking A (`cancelled_refund_pending`) as Refunded
     // First verify non-owner Host, Guest, and anon are blocked
-    const rivalMarkRefunded = await hostMarkBookingRefunded(
-      bookingAId,
-      { client: otherHostUser.client, notifier: null }
-    );
+    const rivalMarkRefunded = await hostMarkBookingRefunded(bookingAId, {
+      client: otherHostUser.client,
+      notifier: null,
+    });
     expect(rivalMarkRefunded.booking).toBeNull();
     expect(rivalMarkRefunded.error).toMatch(/forbidden|owning studio host/i);
 
-    const guestMarkRefunded = await hostMarkBookingRefunded(
-      bookingAId,
-      { client: guestA.client, notifier: null }
-    );
+    const guestMarkRefunded = await hostMarkBookingRefunded(bookingAId, {
+      client: guestA.client,
+      notifier: null,
+    });
     expect(guestMarkRefunded.booking).toBeNull();
     expect(guestMarkRefunded.error).toMatch(/forbidden|owning studio host/i);
 
-    const anonMarkRefunded = await anonClient.rpc('host_mark_booking_refunded', {
-      p_booking_id: bookingAId,
-    });
+    const anonMarkRefunded = await anonClient.rpc(
+      'host_mark_booking_refunded',
+      {
+        p_booking_id: bookingAId,
+      },
+    );
     expect(anonMarkRefunded.error).toBeTruthy();
 
     // Owning Host marks refunded -> status = 'refunded', refunded_at set, booking_refunded email sent to Guest A
@@ -776,7 +777,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     const refundRes = await hostMarkBookingRefunded(
       bookingAId,
       mockRefundEmail.transport,
-      hostUser.client
+      hostUser.client,
     );
     expect(refundRes.error).toBeNull();
     expect(refundRes.booking?.status).toBe('refunded');
@@ -795,16 +796,16 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     ]);
 
     // Calling mark refunded again on an already-refunded or free-cancelled booking fails cleanly
-    const repeatRefund = await hostMarkBookingRefunded(
-      bookingAId,
-      { client: hostUser.client, notifier: null }
-    );
+    const repeatRefund = await hostMarkBookingRefunded(bookingAId, {
+      client: hostUser.client,
+      notifier: null,
+    });
     expect(repeatRefund.booking).toBeNull();
     expect(repeatRefund.error).toMatch(/pending refund/i);
 
     const freeRefundAttempt = await hostMarkBookingRefunded(
       freeGuestBookingId,
-      { client: hostUser.client, notifier: null }
+      { client: hostUser.client, notifier: null },
     );
     expect(freeRefundAttempt.booking).toBeNull();
     expect(freeRefundAttempt.error).toMatch(/pending refund/i);

@@ -11,9 +11,15 @@ import {
   fetchPublishedListings,
 } from '../../src/services/listingsService';
 
-function futureIsoRange(daysAhead: number, startHourUtc = 7, durationHours = 2) {
+function futureIsoRange(
+  daysAhead: number,
+  startHourUtc = 7,
+  durationHours = 2,
+) {
   const start = new Date(
-    Date.now() + daysAhead * 24 * 60 * 60 * 1000 + startHourUtc * 60 * 60 * 1000
+    Date.now() +
+      daysAhead * 24 * 60 * 60 * 1000 +
+      startHourUtc * 60 * 60 * 1000,
   );
   const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
   return {
@@ -39,9 +45,11 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
   let rejectedStudioId = '';
 
   let pendingDraftListingId = '';
+  let unverifiedFreeListingId = '';
   let approvedPausedListingId = '';
   let approvedFreeListingId = '';
   let approvedPaidListingId = '';
+  let rejectedFreeListingId = '';
   let rejectedDraftListingId = '';
 
   let openSessionId = '';
@@ -51,6 +59,8 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
 
   const slugPrefix = `t2-${runSuffix}`;
   const freeSlug = `${slugPrefix}-free-sketch`;
+  const unverifiedFreeSlug = `${slugPrefix}-unverified-free`;
+  const rejectedFreeSlug = `${slugPrefix}-rejected-free`;
   const paidSlug = `${slugPrefix}-paid-tufting`;
   const pausedSlug = `${slugPrefix}-approved-paused`;
   const pendingDraftSlug = `${slugPrefix}-pending-draft`;
@@ -79,7 +89,7 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
       isAdmin: true,
     });
 
-    // Create 3 studios via their respective hosts (all start as 'pending')
+    // Create 3 studios via their respective hosts (all start as 'unverified')
     const { data: pendingStudio, error: pendingErr } = await pendingHost.client
       .from('studios')
       .insert({
@@ -156,22 +166,42 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     await registry.cleanupAll();
   });
 
-  it('blocks unverified (pending/rejected) studios from publishing, while allowing paused drafts', async () => {
-    // Pending studio CANNOT insert directly as published
+  it('blocks unverified/rejected studios from publishing paid listings, while allowing published free (price = 0) listings and paused drafts', async () => {
+    // Unverified studio CANNOT insert a paid listing directly as published
     const { error: pendingPublishErr } = await pendingHost.client
       .from('listings')
       .insert({
         studio_id: pendingStudioId,
         slug: `${slugPrefix}-pending-pub`,
-        title: 'Unverified Pottery Class',
+        title: 'Unverified Paid Pottery Class',
         category: 'Craft',
         neighborhood: 'Ari',
-        price: 0,
+        price: 850,
+        promptpay_qr_url: 'https://example.com/qr.png',
         status: 'published',
       });
     expect(pendingPublishErr).not.toBeNull();
 
-    // Pending studio CAN save a paused draft
+    // Unverified studio CAN publish a free (price = 0) listing without Host Verification
+    const { data: unverifiedFree, error: unverifiedFreeErr } =
+      await pendingHost.client
+        .from('listings')
+        .insert({
+          studio_id: pendingStudioId,
+          slug: unverifiedFreeSlug,
+          title: 'Unverified Studio Free Pottery Social',
+          category: 'Craft',
+          neighborhood: 'Ari',
+          price: 0,
+          status: 'published',
+        })
+        .select('id, status, price')
+        .single();
+    expect(unverifiedFreeErr).toBeNull();
+    expect(unverifiedFree).toMatchObject({ status: 'published', price: 0 });
+    unverifiedFreeListingId = unverifiedFree!.id;
+
+    // Unverified studio CAN save a paid paused draft
     const { data: pendingDraft, error: draftErr } = await pendingHost.client
       .from('listings')
       .insert({
@@ -189,26 +219,48 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     expect(pendingDraft?.status).toBe('paused');
     pendingDraftListingId = pendingDraft!.id;
 
-    // Pending studio CANNOT promote paused draft to published
+    // Unverified studio CANNOT promote paid paused draft to published
     const { error: promoteErr } = await pendingHost.client
       .from('listings')
-      .update({ status: 'published', promptpay_qr_url: 'https://example.com/qr.png' })
+      .update({
+        status: 'published',
+        promptpay_qr_url: 'https://example.com/qr.png',
+      })
       .eq('id', pendingDraftListingId);
     expect(promoteErr).not.toBeNull();
 
-    // Rejected studio CANNOT publish either, but CAN save a paused draft
+    // Rejected studio CANNOT publish a paid listing, CAN publish a free listing, and CAN save a paused draft
     const { error: rejectedPubErr } = await rejectedHost.client
       .from('listings')
       .insert({
         studio_id: rejectedStudioId,
         slug: `${slugPrefix}-rejected-pub`,
-        title: 'Rejected Studio Public Attempt',
+        title: 'Rejected Studio Paid Attempt',
         category: 'Social',
         neighborhood: 'Thonglor',
-        price: 0,
+        price: 500,
+        promptpay_qr_url: 'https://example.com/qr.png',
         status: 'published',
       });
     expect(rejectedPubErr).not.toBeNull();
+
+    const { data: rejectedFree, error: rejectedFreeErr } =
+      await rejectedHost.client
+        .from('listings')
+        .insert({
+          studio_id: rejectedStudioId,
+          slug: rejectedFreeSlug,
+          title: 'Rejected Studio Free Community Walk',
+          category: 'Social',
+          neighborhood: 'Thonglor',
+          price: 0,
+          status: 'published',
+        })
+        .select('id, status, price')
+        .single();
+    expect(rejectedFreeErr).toBeNull();
+    expect(rejectedFree).toMatchObject({ status: 'published', price: 0 });
+    rejectedFreeListingId = rejectedFree!.id;
 
     const { data: rejectedDraft, error: rejectedDraftErr } =
       await rejectedHost.client
@@ -322,7 +374,8 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
         duration_hours: 2.5,
         max_group_size: 6,
         cancellation_policy: 'non_refundable',
-        promptpay_qr_url: 'https://storage.example.com/promptpay/ari-makers.png',
+        promptpay_qr_url:
+          'https://storage.example.com/promptpay/ari-makers.png',
         promptpay_account_name: 'Ari Makers Lab',
         promptpay_id: '081-234-5678',
         rating_avg: 4.95,
@@ -445,25 +498,31 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     pausedListingSessionId = pausedSess!.id;
   });
 
-  it('restricts anon and Guest reads strictly to published listings of approved studios and their non-cancelled sessions', async () => {
+  it('restricts anon and Guest reads to published free listings or published listings of approved studios and their non-cancelled sessions', async () => {
     const allTestListingIds = [
+      unverifiedFreeListingId,
       pendingDraftListingId,
       approvedPausedListingId,
       approvedFreeListingId,
       approvedPaidListingId,
+      rejectedFreeListingId,
       rejectedDraftListingId,
     ];
+    const expectedPublicListingIds = [
+      unverifiedFreeListingId,
+      rejectedFreeListingId,
+      approvedFreeListingId,
+      approvedPaidListingId,
+    ].sort();
 
-    // Anon only sees approvedFreeListingId and approvedPaidListingId
+    // Anon sees published free listings (any studio status) and published paid listings (approved studios)
     const { data: anonListings, error: anonErr } = await anonClient
       .from('listings')
       .select('id, slug, status')
       .in('id', allTestListingIds);
     expect(anonErr).toBeNull();
     const anonIds = (anonListings ?? []).map((row) => row.id).sort();
-    expect(anonIds).toEqual(
-      [approvedFreeListingId, approvedPaidListingId].sort()
-    );
+    expect(anonIds).toEqual(expectedPublicListingIds);
 
     // Other authenticated Guest sees the exact same public boundary
     const { data: guestListings, error: guestErr } = await guestUser.client
@@ -472,9 +531,7 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
       .in('id', allTestListingIds);
     expect(guestErr).toBeNull();
     const guestIds = (guestListings ?? []).map((row) => row.id).sort();
-    expect(guestIds).toEqual(
-      [approvedFreeListingId, approvedPaidListingId].sort()
-    );
+    expect(guestIds).toEqual(expectedPublicListingIds);
 
     // Anon sees open + full sessions of published listing, NEVER cancelled or paused-listing sessions
     const allTestSessionIds = [
@@ -506,13 +563,13 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
       .single();
     expect(ownerCancelled?.status).toBe('cancelled');
 
-    // Admin CAN read all 5 listings (including paused, pending, rejected)
+    // Admin CAN read all 7 listings (including paused, unverified, rejected)
     const { data: adminListings, error: adminErr } = await adminUser.client
       .from('listings')
       .select('id')
       .in('id', allTestListingIds);
     expect(adminErr).toBeNull();
-    expect((adminListings ?? []).length).toBe(5);
+    expect((adminListings ?? []).length).toBe(7);
   });
 
   it('maps live Postgres published listings and sessions accurately through listingsService using anon client', async () => {
@@ -521,12 +578,17 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
 
     const paid = listings.find((l) => l.slug === paidSlug);
     const free = listings.find((l) => l.slug === freeSlug);
+    const unverifiedFree = listings.find((l) => l.slug === unverifiedFreeSlug);
+    const rejectedFree = listings.find((l) => l.slug === rejectedFreeSlug);
     const paused = listings.find((l) => l.slug === pausedSlug);
     const pending = listings.find((l) => l.slug === pendingDraftSlug);
 
     expect(paused).toBeUndefined();
     expect(pending).toBeUndefined();
     expect(free).toBeDefined();
+    expect(unverifiedFree).toBeDefined();
+    expect(unverifiedFree?.hostName).toBe('Pending Ari Studio');
+    expect(rejectedFree).toBeDefined();
     expect(paid).toBeDefined();
 
     expect(paid?.title).toBe('Rug Tufting Workshop · ทอพรมอารีย์');
@@ -537,11 +599,16 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     expect(paid?.sessions?.length).toBe(2); // open + full; cancelled excluded
     expect(paid?.remainingSeats).toBe(4); // 6 - 2 on next open session
 
-    // Direct slug fetch works for published and returns null for paused
+    // Direct slug fetch works for published (including unverified studio free listing) and returns null for paused
     const { listing: bySlug, error: bySlugErr } =
       await fetchPublishedListingBySlug(paidSlug, anonClient);
     expect(bySlugErr).toBeNull();
     expect(bySlug?.id).toBe(approvedPaidListingId);
+
+    const { listing: freeBySlug, error: freeBySlugErr } =
+      await fetchPublishedListingBySlug(unverifiedFreeSlug, anonClient);
+    expect(freeBySlugErr).toBeNull();
+    expect(freeBySlug?.id).toBe(unverifiedFreeListingId);
 
     const { listing: hiddenBySlug, error: hiddenErr } =
       await fetchPublishedListingBySlug(pausedSlug, anonClient);

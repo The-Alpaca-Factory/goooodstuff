@@ -34,11 +34,9 @@ import { PromptPayQrCard } from '../components/booking/PromptPayQrCard';
 import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
 import type { Session } from '../types';
 import { useLiveListing } from '../components/booking/useLiveListing';
+import { buildLoginRedirectUrl, requiresUserSignIn } from '../utils/authStatus';
 import { isSafeQrImageUrl } from '../utils/url';
-import {
-  createListingNavState,
-  getListingOrigin,
-} from '../utils/navigation';
+import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import {
   pickCheckoutDate,
   pickCheckoutSession,
@@ -75,7 +73,7 @@ export default function BookingPayPage() {
   const { liveListing, setLiveListing, fetchingListing } = useLiveListing(
     slug,
     storeListing,
-    isSupabaseConfigured
+    isSupabaseConfigured,
   );
 
   const listing = liveListing ?? storeListing;
@@ -86,18 +84,18 @@ export default function BookingPayPage() {
 
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
-    [listing]
+    [listing],
   );
 
   const selectedSession = useMemo<Session | null>(
     () => pickCheckoutSession(sessions, searchParams),
-    [sessions, searchParams]
+    [sessions, searchParams],
   );
 
   const selectedDate = useMemo(
     () =>
       listing ? pickCheckoutDate(listing, selectedSession, searchParams) : '',
-    [selectedSession, listing, searchParams]
+    [selectedSession, listing, searchParams],
   );
 
   const selectedTime = useMemo(
@@ -105,7 +103,7 @@ export default function BookingPayPage() {
       listing
         ? pickCheckoutTime(listing, selectedSession, selectedDate, searchParams)
         : '',
-    [selectedSession, listing, searchParams, selectedDate]
+    [selectedSession, listing, searchParams, selectedDate],
   );
 
   const adults = useMemo(() => {
@@ -129,7 +127,7 @@ export default function BookingPayPage() {
       searchParams.get('guestContact')?.trim() ||
       dbProfile?.contact_phone_or_line?.trim() ||
       profile.contact?.trim() ||
-      ''
+      '',
   );
   const [copiedId, setCopiedId] = useState(false);
   const [preparedSlip, setPreparedSlip] = useState<PreparedSlip | null>(null);
@@ -166,17 +164,21 @@ export default function BookingPayPage() {
   }
 
   const totalGuests = safeAdults + youths;
-  const totalPrice =
-    safeAdults * listing.price + youths * listing.youthPrice;
+  const totalPrice = safeAdults * listing.price + youths * listing.youthPrice;
   const isFreeListing = listing.price === 0 && totalPrice === 0;
   const isSessionSoldOut = Boolean(
     selectedSession &&
-      (selectedSession.status !== 'open' ||
-        selectedSession.remainingSeats < totalGuests)
+    (selectedSession.status !== 'open' ||
+      selectedSession.remainingSeats < totalGuests),
   );
-  const requiresSignIn = isSupabaseConfigured && !authLoading && !user;
+  const requiresSignIn = requiresUserSignIn({
+    isSupabaseConfigured,
+    authLoading,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
   const currentUrl = `${location.pathname}${location.search}`;
-  const loginRedirectUrl = `/login?redirect=${encodeURIComponent(currentUrl)}`;
+  const loginRedirectUrl = buildLoginRedirectUrl(currentUrl);
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
 
@@ -210,12 +212,12 @@ export default function BookingPayPage() {
     if (!staticPromptPay?.qrImageUrl) return;
     const saved = await savePromptPayQr(
       staticPromptPay.qrImageUrl,
-      listing.slug
+      listing.slug,
     );
     showToast(
       saved
         ? 'PromptPay QR saved'
-        : 'Could not save the PromptPay QR. Take a screenshot instead.'
+        : 'Could not save the PromptPay QR. Take a screenshot instead.',
     );
   };
 
@@ -255,7 +257,7 @@ export default function BookingPayPage() {
       setSlipError(
         err instanceof Error
           ? err.message
-          : 'Could not read that image. Please try another screenshot.'
+          : 'Could not read that image. Please try another screenshot.',
       );
     } finally {
       setProcessingSlip(false);
@@ -287,7 +289,7 @@ export default function BookingPayPage() {
 
     if (!hasStaticPromptPay) {
       setErrorMsg(
-        'This Host has not uploaded a Static PromptPay QR yet. Please choose another listing.'
+        'This Host has not uploaded a Static PromptPay QR yet. Please choose another listing.',
       );
       return;
     }
@@ -295,7 +297,7 @@ export default function BookingPayPage() {
     const trimmedContact = guestContact.trim();
     if (!trimmedContact) {
       setErrorMsg(
-        'Please enter your Thai phone number or LINE ID so the Host can reach you.'
+        'Please enter your Thai phone number or LINE ID so the Host can reach you.',
       );
       return;
     }
@@ -318,12 +320,12 @@ export default function BookingPayPage() {
 
       const upload = await uploadTransferSlip(
         preparedSlip.blob,
-        preparedSlip.filename
+        preparedSlip.filename,
       );
       if (upload.error || !upload.path) {
         setIsSubmitting(false);
         setErrorMsg(
-          upload.error ?? 'Failed to upload Transfer Slip. Please try again.'
+          upload.error ?? 'Failed to upload Transfer Slip. Please try again.',
         );
         return;
       }
@@ -343,10 +345,11 @@ export default function BookingPayPage() {
       if (result.error || !result.booking) {
         setErrorMsg(
           result.error ??
-            'Unable to submit your Transfer Slip right now. Please try again.'
+            'Unable to submit your Transfer Slip right now. Please try again.',
         );
         if (slug) {
-          const { listing: freshListing } = await fetchPublishedListingBySlug(slug);
+          const { listing: freshListing } =
+            await fetchPublishedListingBySlug(slug);
           if (freshListing) setLiveListing(freshListing);
         }
         return;
@@ -359,7 +362,7 @@ export default function BookingPayPage() {
       void refreshProfileAndStudio();
       void refreshPublicListings();
       showToast(
-        'Transfer Slip submitted! Your seats are held while the Host verifies payment.'
+        'Transfer Slip submitted! Your seats are held while the Host verifies payment.',
       );
       navigate(`/booking/${result.booking.id}/ticket`, { replace: true });
       return;
@@ -414,7 +417,7 @@ export default function BookingPayPage() {
               {
                 replace: true,
                 state: createListingNavState(origin),
-              }
+              },
             )
           }
           aria-label="Back to review"
@@ -479,8 +482,8 @@ export default function BookingPayPage() {
         {isSessionSoldOut && (
           <PayAlert>
             This session doesn&apos;t have enough seats left for {totalGuests}{' '}
-            {totalGuests === 1 ? 'guest' : 'guests'}. Go back to choose
-            another session.
+            {totalGuests === 1 ? 'guest' : 'guests'}. Go back to choose another
+            session.
           </PayAlert>
         )}
 

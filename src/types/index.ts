@@ -241,24 +241,44 @@ export interface FilterState {
 
 export interface SignUpOnboardingInput {
   name: string;
-  contact: string;
+  email?: string;
+  contact?: string;
   role: UserRole;
   interests: ListingCategory[];
   customCategories?: string[];
   savedAreas: string[];
 }
 
+export interface StudioAddress {
+  line1: string;
+  line2?: string;
+  city: string;
+  postalCode: string;
+}
+
 export interface HostOnboardingInput {
   name: string;
-  contact: string;
+  email?: string;
+  contact?: string;
   studioName: string;
   hostBio?: string;
   primaryArea: string;
+  studioAddress?: StudioAddress;
   teachingCategories: ListingCategory[];
   customCategories?: string[];
 }
 
-export type StudioVerificationStatus = 'pending' | 'approved' | 'rejected';
+export type StudioVerificationStatus =
+  | 'unverified'
+  | 'pending'
+  | 'approved'
+  | 'rejected';
+
+export interface SubmitStudioVerificationInput {
+  verificationLink: string;
+  verificationNote?: string | null;
+  contact?: string;
+}
 
 export interface UserProfile {
   id?: string;
@@ -271,8 +291,11 @@ export interface UserProfile {
   isAdmin?: boolean;
   studioId?: string;
   studioName?: string;
+  studioAddress?: StudioAddress;
   hostBio?: string;
   studioVerificationStatus?: StudioVerificationStatus;
+  studioVerificationLink?: string;
+  studioVerificationNote?: string | null;
   studioRejectionNote?: string | null;
   isAuthenticated?: boolean;
   interests: ListingCategory[];

@@ -28,6 +28,7 @@ import {
   type RatingOverride,
 } from '../utils/listingRating';
 import type { ListingReview, Listing } from '../types';
+import { requiresUserSignIn } from '../utils/authStatus';
 import { getListingOrigin, getListingPath } from '../utils/navigation';
 
 type DetailTab = 'detail' | 'review';
@@ -42,10 +43,17 @@ export default function ListingDetailPage() {
     refreshPublicListings,
     isSaved,
     toggleSave,
+    profile,
     showToast,
   } = useAppStore();
-  const { user } = useAuth();
+  const { authLoading, user } = useAuth();
   const origin = getListingOrigin(location.state);
+  const requiresSignIn = requiresUserSignIn({
+    isSupabaseConfigured,
+    authLoading,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
 
   const [activeTab, setActiveTab] = useState<DetailTab>(() => {
     const params = new URLSearchParams(location.search);
@@ -58,8 +66,9 @@ export default function ListingDetailPage() {
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [canSubmitReview, setCanSubmitReview] = useState(false);
   const [hasReviewed, setHasReviewed] = useState(false);
-  const [ratingOverride, setRatingOverride] =
-    useState<RatingOverride | null>(null);
+  const [ratingOverride, setRatingOverride] = useState<RatingOverride | null>(
+    null,
+  );
 
   const cachedListing = getListing(slug);
   const listing = cachedListing ?? directListing ?? undefined;
@@ -83,11 +92,13 @@ export default function ListingDetailPage() {
     let cancelled = false;
     setDirectLoading(true);
 
-    void fetchPublishedListingBySlug(slug).then(({ listing: fetchedListing }) => {
-      if (cancelled) return;
-      setDirectListing(fetchedListing);
-      setDirectLoading(false);
-    });
+    void fetchPublishedListingBySlug(slug).then(
+      ({ listing: fetchedListing }) => {
+        if (cancelled) return;
+        setDirectListing(fetchedListing);
+        setDirectLoading(false);
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -138,7 +149,7 @@ export default function ListingDetailPage() {
   const handleSubmitReview = useCallback(
     async (
       rating: number,
-      comment: string
+      comment: string,
     ): Promise<{ error: string | null }> => {
       if (!isSupabaseConfigured || !listingId || !listingSlug) {
         return { error: 'Reviews are not available right now.' };
@@ -147,7 +158,7 @@ export default function ListingDetailPage() {
       const { review, error } = await submitListingReview(
         listingId,
         rating,
-        comment
+        comment,
       );
 
       if (error || !review) {
@@ -187,13 +198,7 @@ export default function ListingDetailPage() {
       showToast('Thank you for your review!');
       return { error: null };
     },
-    [
-      listingId,
-      listingSlug,
-      cachedListing,
-      refreshPublicListings,
-      showToast,
-    ]
+    [listingId, listingSlug, cachedListing, refreshPublicListings, showToast],
   );
 
   if (!listing && (listingsLoading || directLoading)) {
@@ -209,9 +214,7 @@ export default function ListingDetailPage() {
   const bookPath = getListingPath(listing.slug, 'book');
   const { rating: displayedRating, reviewCount: displayedReviewCount } =
     resolveDisplayedRating(listing, ratingOverride);
-  const displayedReviews = isSupabaseConfigured
-    ? liveReviews
-    : listing.reviews;
+  const displayedReviews = isSupabaseConfigured ? liveReviews : listing.reviews;
 
   const handleBack = () => {
     navigate(origin, { replace: true });
@@ -301,6 +304,7 @@ export default function ListingDetailPage() {
                   sessions={upcomingSessions}
                   bookPath={bookPath}
                   origin={origin}
+                  requiresSignIn={requiresSignIn}
                 />
               )}
 
@@ -336,6 +340,7 @@ export default function ListingDetailPage() {
         price={listing.price}
         bookPath={bookPath}
         origin={origin}
+        requiresSignIn={requiresSignIn}
       />
 
       <AboutListingSheet

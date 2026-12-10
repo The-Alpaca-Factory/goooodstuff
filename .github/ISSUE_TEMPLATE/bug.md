@@ -1,13 +1,13 @@
 ---
 name: Bug
 about: Report something in the app that does not work as expected.
-title: "fix: "
+title: 'fix: '
 labels: needs-triage
 ---
 
 ## Steps to reproduce
 
-1. 
+1.
 
 ## Expected result
 

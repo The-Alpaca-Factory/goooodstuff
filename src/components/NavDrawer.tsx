@@ -1,8 +1,18 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Compass, LogIn, LogOut, ShieldCheck, Store, Ticket, User, X } from 'lucide-react';
+import {
+  Compass,
+  LogIn,
+  LogOut,
+  ShieldCheck,
+  Store,
+  Ticket,
+  User,
+  X,
+} from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
+import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
 
 interface NavDrawerProps {
@@ -15,12 +25,19 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { bookings, hostListings, profile, signOut } = useAppStore();
   const { isSupabaseConfigured, user, dbProfile } = useAuth();
 
-  const upcomingCount = bookings.filter((b) => b.status === 'upcoming').length;
+  const signedIn = isUserSignedIn({
+    isSupabaseConfigured,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
+  const upcomingCount = signedIn
+    ? bookings.filter((b) => b.status === 'upcoming').length
+    : 0;
   const hostListingCount = hostListings.length;
   const isHostActive = pathname === '/host' || pathname.startsWith('/host/');
   const isAdminActive = pathname === '/admin' || pathname.startsWith('/admin/');
   const isAdmin = Boolean(
-    isSupabaseConfigured && user && dbProfile?.is_admin === true
+    isSupabaseConfigured && user && dbProfile?.is_admin === true,
   );
 
   useEffect(() => {
@@ -133,7 +150,10 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 For Hosts
               </p>
-              <nav className="mt-2.5 flex flex-col gap-1.5" aria-label="Host Studio">
+              <nav
+                className="mt-2.5 flex flex-col gap-1.5"
+                aria-label="Host Studio"
+              >
                 <Link
                   to="/host"
                   onClick={onClose}
@@ -178,7 +198,10 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                   Platform Admin
                 </p>
-                <nav className="mt-2.5 flex flex-col gap-1.5" aria-label="Admin">
+                <nav
+                  className="mt-2.5 flex flex-col gap-1.5"
+                  aria-label="Admin"
+                >
                   <Link
                     to="/admin"
                     onClick={onClose}
@@ -208,7 +231,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           </div>
 
           <div className="border-t border-border pt-4">
-            {isSupabaseConfigured && !user ? (
+            {!signedIn ? (
               <Link
                 to="/login"
                 onClick={onClose}
@@ -221,16 +244,16 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               <Link
                 to="/"
                 onClick={() => {
-                  if (profile.isAuthenticated || user) {
-                    signOut();
-                  }
+                  signOut();
                   onClose();
                 }}
                 className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95"
               >
                 <LogOut size={13} strokeWidth={2.1} aria-hidden="true" />
                 <span>
-                  {user ? `Sign Out (${user.email ?? 'Account'})` : 'Welcome / Sign Out'}
+                  {user
+                    ? `Sign Out (${user.email ?? 'Account'})`
+                    : `Sign Out (${profile.name || 'Account'})`}
                 </span>
               </Link>
             )}

@@ -5,6 +5,7 @@ import type { UserProfile } from '../../types';
 
 interface ProfileHeroProps {
   profile: UserProfile;
+  isGuest?: boolean;
   upcomingCount: number;
   savedCount: number;
   completedCount: number;
@@ -12,12 +13,13 @@ interface ProfileHeroProps {
 
 export function ProfileHero({
   profile,
+  isGuest = false,
   upcomingCount,
   savedCount,
   completedCount,
 }: ProfileHeroProps) {
-  const isHost = profile.role === 'host';
-  const roleLabel = isHost ? 'Workshop Host' : 'Explorer';
+  const isHost = !isGuest && profile.role === 'host';
+  const roleLabel = isGuest ? 'Guest' : isHost ? 'Workshop Host' : 'Explorer';
 
   return (
     <section className="flex flex-col items-center text-center">
@@ -25,22 +27,32 @@ export function ProfileHero({
         <User size={30} strokeWidth={1.9} />
       </div>
       <h2 className="gs-title mt-4 text-[32px] leading-none text-foreground">
-        {profile.name}
+        {isGuest ? 'Guest' : profile.name}
       </h2>
       <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-[11.5px] font-bold text-foreground">
         {isHost ? (
-          <Store size={12} strokeWidth={2.2} className="text-positive" aria-hidden="true" />
+          <Store
+            size={12}
+            strokeWidth={2.2}
+            className="text-positive"
+            aria-hidden="true"
+          />
         ) : (
-          <Compass size={12} strokeWidth={2.2} className="text-positive" aria-hidden="true" />
+          <Compass
+            size={12}
+            strokeWidth={2.2}
+            className="text-positive"
+            aria-hidden="true"
+          />
         )}
         <span>{roleLabel}</span>
       </div>
       <p className="mt-1.5 text-[13px] font-medium text-muted-foreground">
-        {profile.tagline}
+        {isGuest ? 'Browsing as guest' : profile.tagline}
       </p>
-      {profile.contact && (
+      {!isGuest && (profile.email || profile.contact) && (
         <p className="mt-0.5 text-[12px] font-medium text-muted-foreground/85">
-          {profile.contact}
+          {profile.contact || profile.email}
         </p>
       )}
       {profile.studioVerificationStatus && (

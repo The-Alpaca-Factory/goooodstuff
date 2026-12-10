@@ -8,7 +8,10 @@ import {
 describe('migrateLegacyActivityImageUrl', () => {
   it.each([
     ['/images/activities/pottery-1.png', '/images/activities/pottery-1.webp'],
-    ['/goooodstuff/images/activities/kayak-3.png', '/goooodstuff/images/activities/kayak-3.webp'],
+    [
+      '/goooodstuff/images/activities/kayak-3.png',
+      '/goooodstuff/images/activities/kayak-3.webp',
+    ],
   ])('rewrites %s', (input, expected) => {
     expect(migrateLegacyActivityImageUrl(input)).toBe(expected);
   });
@@ -62,10 +65,12 @@ describe('isSafeListingImageUrl', () => {
     expect(isSafeListingImageUrl(url)).toBe(true);
   });
 
-  it.each(['//example.com/cover.jpg', 'http://example.com/cover.jpg', 'javascript:alert(1)', 'data:text/html,hi'])(
-    'rejects %s',
-    (url) => {
-      expect(isSafeListingImageUrl(url)).toBe(false);
-    }
-  );
+  it.each([
+    '//example.com/cover.jpg',
+    'http://example.com/cover.jpg',
+    'javascript:alert(1)',
+    'data:text/html,hi',
+  ])('rejects %s', (url) => {
+    expect(isSafeListingImageUrl(url)).toBe(false);
+  });
 });

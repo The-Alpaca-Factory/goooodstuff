@@ -1,9 +1,9 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 :root {
-  --font-display: "Instrument Serif", Georgia, serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-logo: "Caveat", cursive;
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-logo: 'Caveat', cursive;
 
   --brand: #3ef048;
   --brand-foreground: #0c170e;
@@ -99,7 +99,6 @@
   }
 }
 
-
 .gs-title {
   font-family: var(--font-display);
   font-weight: 400;
@@ -120,7 +119,9 @@
   letter-spacing: 0.08em;
   cursor: pointer;
   user-select: none;
-  transition: transform 120ms ease, opacity 120ms ease;
+  transition:
+    transform 120ms ease,
+    opacity 120ms ease;
 }
 
 .gs-btn:active {
@@ -250,28 +251,11 @@
   animation: 0.24s ease-out slide-in-left;
 }
 
-@keyframes swipe-hint {
-  0%,
-  to {
-    opacity: 0.5;
-    transform: translateY(2px);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
-
-.gs-swipe-hint {
-  animation: 1.8s ease-in-out infinite swipe-hint;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-hill-breathe,
   .animate-flag-wave,
   .animate-cat-run,
-  .animate-slide-in-left,
-  .gs-swipe-hint {
+  .animate-slide-in-left {
     animation: none;
   }
 }

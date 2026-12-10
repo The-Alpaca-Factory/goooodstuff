@@ -19,7 +19,11 @@ interface AddWalkInModalProps {
   listing: Listing;
   defaultDate?: string;
   onClose: () => void;
-  onAdded?: (info: { date: string; checkedIn: boolean; booking?: Booking }) => void;
+  onAdded?: (info: {
+    date: string;
+    checkedIn: boolean;
+    booking?: Booking;
+  }) => void;
 }
 
 export function AddWalkInModal({
@@ -64,13 +68,19 @@ export function AddWalkInModal({
       if (firstOpen) return firstOpen.dateIso;
     }
     return availableDates[0] ?? listing.defaultDate;
-  }, [defaultDate, availableDates, useSupabaseRpc, liveSessions, listing.defaultDate]);
+  }, [
+    defaultDate,
+    availableDates,
+    useSupabaseRpc,
+    liveSessions,
+    listing.defaultDate,
+  ]);
 
   const [guestName, setGuestName] = useState('');
   const [guestContact, setGuestContact] = useState('');
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedTime, setSelectedTime] = useState(
-    () => listing.slots[initialDate]?.[0] ?? listing.defaultTime
+    () => listing.slots[initialDate]?.[0] ?? listing.defaultTime,
   );
   const [selectedSessionId, setSelectedSessionId] = useState<string>('');
   const [adults, setAdults] = useState(1);
@@ -131,9 +141,9 @@ export function AddWalkInModal({
     : [];
 
   const selectedLiveSession = useSupabaseRpc
-    ? sessionsForSelectedDate.find((s) => s.id === selectedSessionId) ??
+    ? (sessionsForSelectedDate.find((s) => s.id === selectedSessionId) ??
       sessionsForSelectedDate[0] ??
-      null
+      null)
     : null;
 
   const sessionStartTimes =
@@ -156,7 +166,8 @@ export function AddWalkInModal({
 
     if (useSupabaseRpc) {
       const matching = liveSessions.filter((s) => s.dateIso === dateIso);
-      const preferred = matching.find((s) => s.remainingSeats > 0) ?? matching[0];
+      const preferred =
+        matching.find((s) => s.remainingSeats > 0) ?? matching[0];
       setSelectedSessionId(preferred?.id ?? '');
       setSelectedTime(preferred?.startTime ?? listing.defaultTime);
       if (preferred && adults + youth > preferred.remainingSeats) {
@@ -166,7 +177,10 @@ export function AddWalkInModal({
       }
     } else {
       const nextSessionTimes = listing.slots[dateIso] ?? [];
-      if (nextSessionTimes.length > 0 && !nextSessionTimes.includes(selectedTime)) {
+      if (
+        nextSessionTimes.length > 0 &&
+        !nextSessionTimes.includes(selectedTime)
+      ) {
         setSelectedTime(nextSessionTimes[0]);
       } else if (nextSessionTimes.length === 0) {
         setSelectedTime(listing.defaultTime);
@@ -203,7 +217,7 @@ export function AddWalkInModal({
         setSubmitError(
           `Only ${selectedLiveSession.remainingSeats} seat${
             selectedLiveSession.remainingSeats === 1 ? '' : 's'
-          } remaining for this session.`
+          } remaining for this session.`,
         );
         return;
       }
@@ -221,14 +235,16 @@ export function AddWalkInModal({
       setSubmitting(false);
 
       if (error || !booking) {
-        setSubmitError(error || 'Unable to add walk-in guest. Please try again.');
+        setSubmitError(
+          error || 'Unable to add walk-in guest. Please try again.',
+        );
         return;
       }
 
       showToast(
         checkInNow
           ? `Added & checked in ${trimmedName}`
-          : `Added Walk-in Guest ${trimmedName}`
+          : `Added Walk-in Guest ${trimmedName}`,
       );
       onAdded?.({ date: selectedLiveSession.dateIso, checkedIn: checkInNow });
       onClose();
@@ -517,7 +533,9 @@ export function AddWalkInModal({
                       <button
                         type="button"
                         onClick={() =>
-                          setAdults((a) => (totalGuests < maxGuests ? a + 1 : a))
+                          setAdults((a) =>
+                            totalGuests < maxGuests ? a + 1 : a,
+                          )
                         }
                         disabled={submitting || totalGuests >= maxGuests}
                         aria-label="Increase adults"
@@ -542,9 +560,13 @@ export function AddWalkInModal({
                         <button
                           type="button"
                           onClick={() =>
-                            setYouth((y) => (y > 0 && adults + y > 1 ? y - 1 : y))
+                            setYouth((y) =>
+                              y > 0 && adults + y > 1 ? y - 1 : y,
+                            )
                           }
-                          disabled={submitting || youth <= 0 || totalGuests <= 1}
+                          disabled={
+                            submitting || youth <= 0 || totalGuests <= 1
+                          }
                           aria-label="Decrease youth"
                           className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
                         >
@@ -559,7 +581,9 @@ export function AddWalkInModal({
                         <button
                           type="button"
                           onClick={() =>
-                            setYouth((y) => (totalGuests < maxGuests ? y + 1 : y))
+                            setYouth((y) =>
+                              totalGuests < maxGuests ? y + 1 : y,
+                            )
                           }
                           disabled={submitting || totalGuests >= maxGuests}
                           aria-label="Increase youth"

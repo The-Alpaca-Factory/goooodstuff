@@ -1,6 +1,7 @@
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDateShort } from '../../data/listings';
+import { buildLoginRedirectUrl } from '../../utils/authStatus';
 import {
   createListingNavState,
   type ListingOrigin,
@@ -11,12 +12,14 @@ interface UpcomingSessionsProps {
   sessions: NonNullable<Listing['sessions']>;
   bookPath: string;
   origin: ListingOrigin;
+  requiresSignIn?: boolean;
 }
 
 export function UpcomingSessions({
   sessions,
   bookPath,
   origin,
+  requiresSignIn = false,
 }: UpcomingSessionsProps) {
   return (
     <section
@@ -42,10 +45,9 @@ export function UpcomingSessions({
       <div className="mt-3 space-y-2">
         {sessions.slice(0, 4).map((session) => {
           const isFull =
-            session.status === 'full' ||
-            session.remainingSeats <= 0;
+            session.status === 'full' || session.remainingSeats <= 0;
           const sessionBookUrl = `${bookPath}?date=${encodeURIComponent(
-            session.dateIso
+            session.dateIso,
           )}&time=${encodeURIComponent(session.startTime)}`;
 
           return isFull ? (
@@ -68,8 +70,16 @@ export function UpcomingSessions({
           ) : (
             <Link
               key={session.id}
-              to={sessionBookUrl}
-              state={createListingNavState(origin)}
+              to={
+                requiresSignIn
+                  ? buildLoginRedirectUrl(sessionBookUrl)
+                  : sessionBookUrl
+              }
+              state={
+                requiresSignIn
+                  ? { from: sessionBookUrl }
+                  : createListingNavState(origin)
+              }
               className="flex items-center justify-between gap-3 rounded-xl border border-border bg-white px-3.5 py-2.5 transition hover:border-[var(--ink)]/40 active:scale-[0.99]"
             >
               <div>
@@ -83,8 +93,7 @@ export function UpcomingSessions({
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/20 px-2.5 py-1 text-[11px] font-bold text-foreground">
                 <span>
                   {session.remainingSeats} of {session.capacity}{' '}
-                  {session.remainingSeats === 1 ? 'seat' : 'seats'}{' '}
-                  left
+                  {session.remainingSeats === 1 ? 'seat' : 'seats'} left
                 </span>
                 <ChevronRight size={13} />
               </span>

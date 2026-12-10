@@ -23,12 +23,22 @@ const ListingDetailPage = lazy(() => import('./pages/ListingDetailPage'));
 const BookingDatePage = lazy(() => import('./pages/BookingDatePage'));
 const BookingReviewPage = lazy(() => import('./pages/BookingReviewPage'));
 const BookingPayPage = lazy(() => import('./pages/BookingPayPage'));
-const TicketConfirmationPage = lazy(() => import('./pages/TicketConfirmationPage'));
+const TicketConfirmationPage = lazy(
+  () => import('./pages/TicketConfirmationPage'),
+);
 const BookingsPage = lazy(() => import('./pages/BookingsPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
-const AdminVerificationPage = lazy(() => import('./pages/AdminVerificationPage'));
+const AdminVerificationPage = lazy(
+  () => import('./pages/AdminVerificationPage'),
+);
 const HostDashboardPage = lazy(() => import('./pages/host/HostDashboardPage'));
-const HostListingFormPage = lazy(() => import('./pages/host/HostListingFormPage'));
+const HostStudioProfilePage = lazy(
+  () => import('./pages/host/HostStudioProfilePage'),
+);
+const HostVerifyPage = lazy(() => import('./pages/host/HostVerifyPage'));
+const HostListingFormPage = lazy(
+  () => import('./pages/host/HostListingFormPage'),
+);
 const HostGuestsPage = lazy(() => import('./pages/host/HostGuestsPage'));
 
 function PageFallback() {
@@ -76,25 +86,66 @@ export default function App() {
                 <Routes>
                   <Route path="/" element={<WelcomePage />} />
                   <Route path="/onboarding" element={<OnboardingPage />} />
-                  <Route path="/onboarding/explore" element={<GuestOnboardingPage />} />
-                  <Route path="/onboarding/host" element={<HostOnboardingPage />} />
+                  <Route
+                    path="/onboarding/explore"
+                    element={<GuestOnboardingPage />}
+                  />
+                  <Route
+                    path="/onboarding/host"
+                    element={<HostOnboardingPage />}
+                  />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/discover" element={<DiscoverPage />} />
-                  <Route path="/listings/:slug" element={<ListingDetailPage />} />
-                  <Route path="/listings/:slug/book" element={<BookingDatePage />} />
-                  <Route path="/listings/:slug/review" element={<BookingReviewPage />} />
-                  <Route path="/listings/:slug/pay" element={<BookingPayPage />} />
-                  <Route path="/activity/:slug" element={<LegacyListingRedirect />} />
-                  <Route path="/activity/:slug/:sub" element={<LegacyListingRedirect />} />
-                  <Route path="/booking/:id/ticket" element={<TicketConfirmationPage />} />
+                  <Route
+                    path="/listings/:slug"
+                    element={<ListingDetailPage />}
+                  />
+                  <Route
+                    path="/listings/:slug/book"
+                    element={<BookingDatePage />}
+                  />
+                  <Route
+                    path="/listings/:slug/review"
+                    element={<BookingReviewPage />}
+                  />
+                  <Route
+                    path="/listings/:slug/pay"
+                    element={<BookingPayPage />}
+                  />
+                  <Route
+                    path="/activity/:slug"
+                    element={<LegacyListingRedirect />}
+                  />
+                  <Route
+                    path="/activity/:slug/:sub"
+                    element={<LegacyListingRedirect />}
+                  />
+                  <Route
+                    path="/booking/:id/ticket"
+                    element={<TicketConfirmationPage />}
+                  />
                   <Route path="/bookings" element={<BookingsPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="/host" element={<HostDashboardPage />} />
+                  <Route
+                    path="/host/studio"
+                    element={<HostStudioProfilePage />}
+                  />
+                  <Route path="/host/verify" element={<HostVerifyPage />} />
                   <Route path="/host/new" element={<HostListingFormPage />} />
-                  <Route path="/host/:slug/edit" element={<HostListingFormPage />} />
-                  <Route path="/host/:slug/guests" element={<HostGuestsPage />} />
+                  <Route
+                    path="/host/:slug/edit"
+                    element={<HostListingFormPage />}
+                  />
+                  <Route
+                    path="/host/:slug/guests"
+                    element={<HostGuestsPage />}
+                  />
                   <Route path="/admin" element={<AdminVerificationPage />} />
-                  <Route path="*" element={<Navigate to="/discover" replace />} />
+                  <Route
+                    path="*"
+                    element={<Navigate to="/discover" replace />}
+                  />
                 </Routes>
               </Suspense>
               <ToastHost />

@@ -18,48 +18,69 @@ import {
   type ProfileDbPatch,
   type StudioDbUpsertInput,
 } from './auth';
+import { parseSafeRedirectPath } from '../utils/navigation';
+import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
 
-function getRedirectUrl(pathSuffix = 'discover'): string {
+function getRedirectUrl(redirectPath?: string | null): string {
   if (typeof window === 'undefined') return '';
   const base = import.meta.env.BASE_URL || '/';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-  return `${window.location.origin}${normalizedBase}${pathSuffix}`;
+  const safePath = parseSafeRedirectPath(redirectPath);
+  const suffix = safePath ? safePath.replace(/^\/+/, '') : 'discover';
+  return `${window.location.origin}${normalizedBase}${suffix}`;
+}
+
+function getOAuthCallbackUrl(redirectPath?: string | null): string {
+  if (typeof window === 'undefined') return '';
+  return buildOAuthCallbackUrl(
+    window.location.origin,
+    import.meta.env.BASE_URL || '/',
+    redirectPath,
+  );
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
+  const [sessionLoading, setSessionLoading] =
+    useState<boolean>(isSupabaseConfigured);
   const [session, setSession] = useState<Session | null>(null);
   const [dbProfile, setDbProfile] = useState<ProfileRow | null>(null);
   const [dbStudio, setDbStudio] = useState<StudioRow | null>(null);
+  const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
 
   const user = session?.user ?? null;
+  const authLoading =
+    sessionLoading || Boolean(user && hydratedUserId !== user.id);
 
   const hydrateForUser = useCallback(async (userId: string) => {
     if (!supabase) return;
-    const [profileRes, studioRes] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle<ProfileRow>(),
-      supabase
-        .from('studios')
-        .select('*')
-        .eq('owner_id', userId)
-        .maybeSingle<StudioRow>(),
-    ]);
+    try {
+      const [profileRes, studioRes] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle<ProfileRow>(),
+        supabase
+          .from('studios')
+          .select('*')
+          .eq('owner_id', userId)
+          .maybeSingle<StudioRow>(),
+      ]);
 
-    if (!profileRes.error) {
-      setDbProfile(profileRes.data ?? null);
-    }
-    if (!studioRes.error) {
-      setDbStudio(studioRes.data ?? null);
+      if (!profileRes.error) {
+        setDbProfile(profileRes.data ?? null);
+      }
+      if (!studioRes.error) {
+        setDbStudio(studioRes.data ?? null);
+      }
+    } finally {
+      setHydratedUserId(userId);
     }
   }, []);
 
   useEffect(() => {
     if (!supabase) {
-      setAuthLoading(false);
+      setSessionLoading(false);
       return;
     }
 
@@ -76,14 +97,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           setDbProfile(null);
           setDbStudio(null);
+          setHydratedUserId(null);
         }
         if (active) {
-          setAuthLoading(false);
+          setSessionLoading(false);
         }
       })
       .catch(() => {
         if (active) {
-          setAuthLoading(false);
+          setSessionLoading(false);
         }
       });
 
@@ -97,8 +119,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setDbProfile(null);
         setDbStudio(null);
+        setHydratedUserId(null);
       }
-      setAuthLoading(false);
+      setSessionLoading(false);
     });
 
     return () => {
@@ -108,7 +131,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [hydrateForUser]);
 
   const sendEmailOtp = useCallback(
-    async (email: string): Promise<{ error: string | null }> => {
+    async (
+      email: string,
+      redirectPath?: string | null,
+    ): Promise<{ error: string | null }> => {
       if (!supabase) {
         return { error: 'Supabase is not configured.' };
       }
@@ -117,12 +143,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: trimmed,
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: getRedirectUrl('discover'),
+          emailRedirectTo: getRedirectUrl(redirectPath),
         },
       });
       return { error: error ? error.message : null };
     },
-    []
+    [],
   );
 
   const verifyEmailOtp = useCallback(
@@ -146,23 +172,87 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return { error: null };
     },
-    [hydrateForUser]
+    [hydrateForUser],
   );
 
-  const signInWithGoogle = useCallback(async (): Promise<{
-    error: string | null;
-  }> => {
-    if (!supabase) {
-      return { error: 'Supabase is not configured.' };
-    }
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: getRedirectUrl('discover'),
-      },
-    });
-    return { error: error ? error.message : null };
-  }, []);
+  const signInWithPassword = useCallback(
+    async (
+      email: string,
+      password: string,
+    ): Promise<{ error: string | null }> => {
+      if (!supabase) {
+        return { error: 'Supabase is not configured.' };
+      }
+      const trimmedEmail = email.trim().toLowerCase();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      });
+      if (error) {
+        return { error: error.message };
+      }
+      if (data.session?.user) {
+        setSession(data.session);
+        await hydrateForUser(data.session.user.id);
+      }
+      return { error: null };
+    },
+    [hydrateForUser],
+  );
+
+  const updatePassword = useCallback(
+    async (password: string): Promise<{ error: string | null }> => {
+      if (!supabase) {
+        return { error: 'Supabase is not configured.' };
+      }
+      const { error } = await supabase.auth.updateUser({ password });
+      return { error: error ? error.message : null };
+    },
+    [],
+  );
+
+  const sendPasswordResetEmail = useCallback(
+    async (
+      email: string,
+      redirectPath?: string | null,
+    ): Promise<{ error: string | null }> => {
+      if (!supabase) {
+        return { error: 'Supabase is not configured.' };
+      }
+      const trimmedEmail = email.trim().toLowerCase();
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        trimmedEmail,
+        {
+          redirectTo: getOAuthCallbackUrl(redirectPath),
+        },
+      );
+      return { error: error ? error.message : null };
+    },
+    [],
+  );
+
+  const signInWithGoogle = useCallback(
+    async (
+      redirectPath?: string | null,
+    ): Promise<{
+      error: string | null;
+    }> => {
+      if (!supabase) {
+        return { error: 'Supabase is not configured.' };
+      }
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: getOAuthCallbackUrl(redirectPath),
+          queryParams: {
+            prompt: 'select_account',
+          },
+        },
+      });
+      return { error: error ? error.message : null };
+    },
+    [],
+  );
 
   const signOutAuth = useCallback(async () => {
     if (!supabase) return;
@@ -170,6 +260,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setDbProfile(null);
     setDbStudio(null);
+    setHydratedUserId(null);
   }, []);
 
   const refreshProfileAndStudio = useCallback(async () => {
@@ -197,7 +288,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return { error: null };
     },
-    [user]
+    [user],
   );
 
   const saveStudioToDb = useCallback(
@@ -237,7 +328,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           primary_neighborhood: input.primary_neighborhood,
           teaching_categories: input.teaching_categories,
           custom_categories: input.custom_categories,
-          verification_status: 'pending',
+          verification_status: 'unverified',
         })
         .select('*')
         .single<StudioRow>();
@@ -250,7 +341,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return { error: null };
     },
-    [user, dbStudio]
+    [user, dbStudio],
   );
 
   const value = useMemo<AuthContextValue>(
@@ -263,6 +354,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       dbStudio,
       sendEmailOtp,
       verifyEmailOtp,
+      signInWithPassword,
+      updatePassword,
+      sendPasswordResetEmail,
       signInWithGoogle,
       signOutAuth,
       refreshProfileAndStudio,
@@ -277,14 +371,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       dbStudio,
       sendEmailOtp,
       verifyEmailOtp,
+      signInWithPassword,
+      updatePassword,
+      sendPasswordResetEmail,
       signInWithGoogle,
       signOutAuth,
       refreshProfileAndStudio,
       saveProfileToDb,
       saveStudioToDb,
-    ]
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-

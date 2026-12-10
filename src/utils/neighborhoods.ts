@@ -16,21 +16,21 @@ export function isPresetNeighborhood(name: string): boolean {
   const normalized = name.trim().toLowerCase();
   if (!normalized) return false;
   return BANGKOK_NEIGHBORHOODS.some(
-    (preset) => preset.name.toLowerCase() === normalized
+    (preset) => preset.name.toLowerCase() === normalized,
   );
 }
 export function findPresetNeighborhood(
-  name: string
+  name: string,
 ): NeighborhoodPreset | undefined {
   const normalized = name.trim().toLowerCase();
   if (!normalized) return undefined;
   return BANGKOK_NEIGHBORHOODS.find(
-    (preset) => preset.name.toLowerCase() === normalized
+    (preset) => preset.name.toLowerCase() === normalized,
   );
 }
 export function getNeighborhoodMapPos(
   name: string,
-  fallback: { x: number; y: number } = { x: 50, y: 50 }
+  fallback: { x: number; y: number } = { x: 50, y: 50 },
 ): { x: number; y: number } {
   const matched = findPresetNeighborhood(name);
   return matched ? { ...matched.mapPos } : { ...fallback };

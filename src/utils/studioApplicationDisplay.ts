@@ -27,7 +27,14 @@ export function getStatusBadgeConfig(status: StudioVerificationStatus): {
   if (status === 'rejected') {
     return {
       label: 'Rejected',
-      className: 'border border-destructive/25 bg-destructive/10 text-destructive',
+      className:
+        'border border-destructive/25 bg-destructive/10 text-destructive',
+    };
+  }
+  if (status === 'unverified') {
+    return {
+      label: 'Unverified',
+      className: 'border border-border bg-secondary text-muted-foreground',
     };
   }
   return {
@@ -37,15 +44,25 @@ export function getStatusBadgeConfig(status: StudioVerificationStatus): {
 }
 
 export function countApplicationsByStatus(
-  applications: ReadonlyArray<{ verification_status: StudioVerificationStatus }>
+  applications: ReadonlyArray<{
+    verification_status: StudioVerificationStatus;
+  }>,
 ): Record<StudioVerificationStatus, number> {
+  let unverified = 0;
   let pending = 0;
   let approved = 0;
   let rejected = 0;
   for (const app of applications) {
     if (app.verification_status === 'approved') approved += 1;
     else if (app.verification_status === 'rejected') rejected += 1;
+    else if (app.verification_status === 'unverified') unverified += 1;
     else pending += 1;
   }
-  return { pending, approved, rejected };
+  return { unverified, pending, approved, rejected };
+}
+
+export function filterAdminQueueApplications<
+  T extends { verification_status: StudioVerificationStatus },
+>(applications: ReadonlyArray<T>): T[] {
+  return applications.filter((app) => app.verification_status !== 'unverified');
 }

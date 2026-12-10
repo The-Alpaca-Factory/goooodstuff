@@ -3,6 +3,8 @@ import type {
   UserProfile,
   Listing,
   PromptPayQrConfig,
+  StudioAddress,
+  StudioVerificationStatus,
   UserRole,
 } from '../types';
 import {
@@ -29,6 +31,46 @@ export function sanitizeCustomCategories(raw: unknown): string[] | undefined {
   }
   return cleaned.length > 0 ? cleaned : undefined;
 }
+function sanitizeStudioAddress(raw: unknown): StudioAddress | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const line1 = typeof obj.line1 === 'string' ? obj.line1.trim() : '';
+  const line2 = typeof obj.line2 === 'string' ? obj.line2.trim() : '';
+  const city = typeof obj.city === 'string' ? obj.city.trim() : '';
+  const postalCode =
+    typeof obj.postalCode === 'string' ? obj.postalCode.trim() : '';
+  if (!line1 && !city && !postalCode) return undefined;
+  return {
+    line1,
+    ...(line2 ? { line2 } : {}),
+    city,
+    postalCode,
+  };
+}
+
+const VALID_VERIFICATION_STATUSES = new Set<StudioVerificationStatus>([
+  'unverified',
+  'pending',
+  'approved',
+  'rejected',
+]);
+
+function sanitizeStudioVerificationStatus(
+  raw: unknown,
+): StudioVerificationStatus | undefined {
+  return typeof raw === 'string' &&
+    VALID_VERIFICATION_STATUSES.has(raw as StudioVerificationStatus)
+    ? (raw as StudioVerificationStatus)
+    : undefined;
+}
+
+function sanitizeOptionalNote(raw: unknown): string | null | undefined {
+  if (raw === null) return null;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return trimmed || null;
+}
+
 export const STORAGE_KEY = 'goooodstuff_poc_v1';
 export interface PersistedState {
   bookings: Booking[];
@@ -75,12 +117,27 @@ export function loadInitialState(): PersistedState {
       typeof rawProfile.studioName === 'string' && rawProfile.studioName.trim()
         ? rawProfile.studioName.trim()
         : undefined;
+    const studioAddress = sanitizeStudioAddress(rawProfile.studioAddress);
     const hostBio =
       typeof rawProfile.hostBio === 'string' && rawProfile.hostBio.trim()
         ? rawProfile.hostBio.trim()
         : undefined;
     const customCategories = sanitizeCustomCategories(
-      rawProfile.customCategories
+      rawProfile.customCategories,
+    );
+    const studioVerificationStatus = sanitizeStudioVerificationStatus(
+      rawProfile.studioVerificationStatus,
+    );
+    const studioVerificationLink =
+      typeof rawProfile.studioVerificationLink === 'string' &&
+      rawProfile.studioVerificationLink.trim()
+        ? rawProfile.studioVerificationLink.trim()
+        : undefined;
+    const studioVerificationNote = sanitizeOptionalNote(
+      rawProfile.studioVerificationNote,
+    );
+    const studioRejectionNote = sanitizeOptionalNote(
+      rawProfile.studioRejectionNote,
     );
 
     return {
@@ -93,7 +150,20 @@ export function loadInitialState(): PersistedState {
         isAuthenticated: Boolean(rawProfile.isAuthenticated),
         ...(contact ? { contact } : { contact: undefined }),
         ...(studioName ? { studioName } : { studioName: undefined }),
+        ...(studioAddress ? { studioAddress } : {}),
         ...(hostBio ? { hostBio } : { hostBio: undefined }),
+        ...(studioVerificationStatus
+          ? { studioVerificationStatus }
+          : { studioVerificationStatus: undefined }),
+        ...(studioVerificationLink
+          ? { studioVerificationLink }
+          : { studioVerificationLink: undefined }),
+        ...(studioVerificationNote !== undefined
+          ? { studioVerificationNote }
+          : { studioVerificationNote: undefined }),
+        ...(studioRejectionNote !== undefined
+          ? { studioRejectionNote }
+          : { studioRejectionNote: undefined }),
         interests: Array.isArray(rawProfile.interests)
           ? rawProfile.interests
           : DEFAULT_PROFILE.interests,

@@ -12,3 +12,5 @@ test-results/
 # Claude Code local files
 .claude/settings.local.json
 .claude/worktrees/
+.wrangler/
+.dev.vars

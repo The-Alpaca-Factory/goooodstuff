@@ -7,7 +7,7 @@ export interface ToastTimer {
 
 export function createToastTimer(
   setToast: (msg: string | null) => void,
-  durationMs: number = TOAST_DURATION_MS
+  durationMs: number = TOAST_DURATION_MS,
 ): ToastTimer {
   let timer: ReturnType<typeof setTimeout> | null = null;
 

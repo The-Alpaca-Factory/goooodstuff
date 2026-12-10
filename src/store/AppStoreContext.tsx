@@ -34,9 +34,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [publicListings, setPublicListings] = useState<Listing[]>([]);
   const publicListingsRef = useRef(publicListings);
   publicListingsRef.current = publicListings;
-  const [listingsLoading, setListingsLoading] = useState<boolean>(
-    isSupabaseConfigured
-  );
+  const [listingsLoading, setListingsLoading] =
+    useState<boolean>(isSupabaseConfigured);
   const [listingsError, setListingsError] = useState<string | null>(null);
 
   const { showToast, clearToast } = useToastActions();
@@ -84,6 +83,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             isAdmin: false,
             studioId: undefined,
             studioVerificationStatus: undefined,
+            studioVerificationLink: undefined,
+            studioVerificationNote: undefined,
             studioRejectionNote: undefined,
             isAuthenticated: false,
           },
@@ -96,9 +97,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
     const validCategories = new Set<string>(ALL_CATEGORIES);
     const hydratedInterests = (dbProfile.interests ?? []).filter(
-      (item): item is ListingCategory => validCategories.has(item)
+      (item): item is ListingCategory => validCategories.has(item),
     );
-    const hydratedCustom = sanitizeCustomCategories(dbProfile.custom_categories);
+    const hydratedCustom = sanitizeCustomCategories(
+      dbProfile.custom_categories,
+    );
     const hydratedAreas = Array.isArray(dbProfile.favorite_neighborhoods)
       ? dbProfile.favorite_neighborhoods
       : [];
@@ -117,7 +120,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         name: displayName,
         email: dbEmail || prev.profile.email,
         phone:
-          dbContact && /^[+\d]/.test(dbContact) ? dbContact : prev.profile.phone,
+          dbContact && /^[+\d]/.test(dbContact)
+            ? dbContact
+            : prev.profile.phone,
         contact: dbContact ?? (dbEmail || undefined),
         isAdmin: Boolean(dbProfile.is_admin),
         role: dbStudio ? 'host' : 'guest',
@@ -125,6 +130,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         studioName: dbStudio?.name,
         hostBio: dbStudio?.bio || undefined,
         studioVerificationStatus: dbStudio?.verification_status,
+        studioVerificationLink: dbStudio?.verification_link ?? undefined,
+        studioVerificationNote: dbStudio?.verification_note ?? null,
         studioRejectionNote: dbStudio?.rejection_note ?? null,
         tagline: dbStudio
           ? `${dbStudio.name} · Bangkok host`
@@ -151,13 +158,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const publishedHostListings = useMemo(
     () => state.hostWorkshops.filter((w) => w.status !== 'paused'),
-    [state.hostWorkshops]
+    [state.hostWorkshops],
   );
 
   // When Supabase is configured, public Discover loads 100% from Postgres (zero hardcoded samples).
   const allListings = useMemo(
     () => (isSupabaseConfigured ? publicListings : publishedHostListings),
-    [isSupabaseConfigured, publicListings, publishedHostListings]
+    [isSupabaseConfigured, publicListings, publishedHostListings],
   );
 
   const getListing = useCallback(
@@ -171,9 +178,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
       return state.hostWorkshops.find((w) => w.slug === slug);
     },
-    [isSupabaseConfigured, publicListings, state.hostWorkshops]
+    [isSupabaseConfigured, publicListings, state.hostWorkshops],
   );
-
 
   const {
     toggleSave,
@@ -201,8 +207,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const {
     updateProfile,
+    updateStudioProfile,
     completeSignUpOnboarding,
     completeHostOnboarding,
+    submitStudioVerification,
     loginUser,
     signOut,
   } = useProfileActions({ setState, stateRef });
@@ -234,8 +242,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       addWalkInGuest,
       setHostPromptPayQr,
       updateProfile,
+      updateStudioProfile,
       completeSignUpOnboarding,
       completeHostOnboarding,
+      submitStudioVerification,
       loginUser,
       signOut,
       showToast,
@@ -267,13 +277,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       addWalkInGuest,
       setHostPromptPayQr,
       updateProfile,
+      updateStudioProfile,
       completeSignUpOnboarding,
       completeHostOnboarding,
+      submitStudioVerification,
       loginUser,
       signOut,
       showToast,
       clearToast,
-    ]
+    ],
   );
 
   return (
@@ -282,4 +294,3 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     </AppStoreContext.Provider>
   );
 }
-

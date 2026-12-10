@@ -7,7 +7,7 @@ export function isSessionOpen(session: Session): boolean {
 /** Session picker for the date step: also falls back to any session on the requested date. */
 export function pickInitialSession(
   sessions: Session[],
-  params: URLSearchParams
+  params: URLSearchParams,
 ): Session | null {
   if (sessions.length === 0) return null;
   const paramSessionId = params.get('sessionId');
@@ -20,13 +20,13 @@ export function pickInitialSession(
   const paramTime = params.get('time');
   if (paramDate && paramTime) {
     const exact = sessions.find(
-      (s) => s.dateIso === paramDate && s.startTime === paramTime
+      (s) => s.dateIso === paramDate && s.startTime === paramTime,
     );
     if (exact) return exact;
   }
   if (paramDate) {
     const onDateOpen = sessions.find(
-      (s) => s.dateIso === paramDate && isSessionOpen(s)
+      (s) => s.dateIso === paramDate && isSessionOpen(s),
     );
     if (onDateOpen) return onDateOpen;
     const onDateAny = sessions.find((s) => s.dateIso === paramDate);
@@ -38,7 +38,7 @@ export function pickInitialSession(
 
 export function pickCheckoutSession(
   sessions: Session[],
-  params: URLSearchParams
+  params: URLSearchParams,
 ): Session | null {
   if (sessions.length === 0) return null;
   const paramSessionId = params.get('sessionId');
@@ -50,7 +50,7 @@ export function pickCheckoutSession(
   const paramTime = params.get('time');
   if (paramDate && paramTime) {
     const matched = sessions.find(
-      (s) => s.dateIso === paramDate && s.startTime === paramTime
+      (s) => s.dateIso === paramDate && s.startTime === paramTime,
     );
     if (matched) return matched;
   }
@@ -60,7 +60,7 @@ export function pickCheckoutSession(
 export function pickCheckoutDate(
   listing: Listing,
   session: Session | null,
-  params: URLSearchParams
+  params: URLSearchParams,
 ): string {
   if (session) return session.dateIso;
   const d = params.get('date');
@@ -72,7 +72,7 @@ export function pickCheckoutTime(
   listing: Listing,
   session: Session | null,
   date: string,
-  params: URLSearchParams
+  params: URLSearchParams,
 ): string {
   if (session) return session.startTime;
   const t = params.get('time');

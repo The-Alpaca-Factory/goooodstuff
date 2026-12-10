@@ -4,14 +4,14 @@
 
 ## Overview
 
-Goooodstuff connects **Guests** with verified independent **Hosts** and **Studios** running workshops, supper clubs, rooftop sessions, heritage walks, and outdoor outings across Thailand. The Production MVP runs on **React 19 + TypeScript + Vite + Supabase** (Auth, Postgres with Row-Level Security, Storage, and Edge Functions) with direct **Static PromptPay QR** + **Transfer Slip** verification and atomic **Seat Hold** guarantees.
+Goooodstuff connects **Guests** with verified independent **Hosts** and **Studios** running workshops, supper clubs, rooftop sessions, heritage walks, and outdoor outings across Thailand. The Production MVP runs on **React 19 + TypeScript + Vite + Supabase** (Auth, Postgres with Row-Level Security, and Storage) and server code on a **Cloudflare Worker** with direct **Static PromptPay QR** + **Transfer Slip** verification and atomic **Seat Hold** guarantees.
 
 ## Tech Stack
 
 - **Package manager**: Bun (Bun installs packages and runs scripts; `tsc` and `vite` still run on Node.js)
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
-- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-assets`, `promptpay-qrs`, `transfer-slips`) + Edge Functions (`notify-host-verification`, `notify-booking-lifecycle`)
+- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-covers`, `promptpay-qrs`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
 - **Transactional Email**: Resend REST API (with automatic dry-run fallback when `RESEND_API_KEY` is unset)
 - **Testing**: Vitest unit tests (`bun run test`) + Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
@@ -26,10 +26,11 @@ cp .env.example .env.local
 bun run dev
 ```
 
-Lint the code (ESLint with the React hooks rules):
+Lint the code (Oxlint with the React hooks rules) and format it (Oxfmt):
 
 ```bash
 bun run lint
+bun run format        # or `bun run format:check` to check only
 ```
 
 Build for production and preview locally:
@@ -56,7 +57,7 @@ bun run test:e2e
 
 ### 1. Supabase Database Migrations & Storage Buckets
 
-Link your Supabase project and push all migrations (`202612060001` through `202612060008`), which provision tables, RLS policies, atomic RPCs, and the three Storage buckets (`listing-assets`, `promptpay-qrs`, and private `transfer-slips`):
+Link your Supabase project and push every migration in `supabase/migrations/`, which provision tables, RLS policies, atomic RPCs, and the three Storage buckets (`listing-covers`, `promptpay-qrs`, and private `transfer-slips`):
 
 ```bash
 supabase link --project-ref <YOUR_PROJECT_REF>
@@ -69,23 +70,43 @@ Optionally seed sample Bangkok Studios, Listings, and Sessions into a non-produc
 bun run seed:dev
 ```
 
-### 2. Supabase Edge Functions & Email Secrets
+### 2. Worker API routes & secrets
 
-Deploy both transactional notification Edge Functions (internal JWT + RLS authorization is enforced inside `notify-booking-lifecycle`, and both functions fall back to dry-run logging when `RESEND_API_KEY` is unset):
+Transactional emails run in the Worker (`worker/`), not in Supabase Edge Functions. Only `/api/*` runs the Worker first (`run_worker_first` in `wrangler.jsonc`); every other path is a static asset or the SPA.
+
+| Route                                | Who may call it                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/notify/host-verification` | The owner of the Studio (`studioId`) for `host_applied`. Platform Admins only for `host_approved` and `host_rejected`. The Studio, recipient and rejection note come from the database, never from the request.                                                                                                                                                                 |
+| `POST /api/notify/booking-lifecycle` | The booking Guest for `slip_uploaded` and `guest_cancelled`. The Studio owner or a Platform Admin for `booking_approved`, `booking_rejected`, `session_cancelled` and `booking_refunded`. Each event also needs the matching stored booking status, otherwise 409. Reasons come from the stored booking. `slip_overdue` is refused for users (it is for a future Cron Trigger). |
+
+Every route needs `Authorization: Bearer <Supabase access token>`. The Worker checks the token against the project JWKS (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`), then reads bookings with that token, so RLS decides what the caller can see. A missing or invalid token gets 401. A booking the caller cannot read, or an event the caller may not send, gets 403. The service role key is used only to read the Guest and Host emails after that check. Without `RESEND_API_KEY` both routes log a dry run and send nothing.
+
+Set these as Worker secrets, one set per Worker. Use the dev project's values for `goooodstuff-dev` and production values for `goooodstuff`. Never put a production value on `goooodstuff-dev`.
+
+| Name                        | Needed | Value                                                                             |
+| --------------------------- | ------ | --------------------------------------------------------------------------------- |
+| `SUPABASE_URL`              | Yes    | `https://<ref>.supabase.co` of that environment's project                         |
+| `SUPABASE_ANON_KEY`         | Yes    | That project's public anon key                                                    |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes    | That project's service role key (reads recipient emails only)                     |
+| `RESEND_API_KEY`            | No     | Resend API key. Leave it unset for dry-run logging                                |
+| `RESEND_FROM_EMAIL`         | No     | Sender for Host Verification emails. Default `Goooodstuff <hello@goooodstuff.th>` |
+| `EMAIL_FROM`                | No     | Sender for booking emails. Default `Goooodstuff <hello@goooodstuff.th>`           |
+| `ADMIN_NOTIFICATION_EMAIL`  | No     | Where `host_applied` emails go. Default `admin@goooodstuff.th`                    |
 
 ```bash
-supabase functions deploy notify-host-verification --no-verify-jwt
-supabase functions deploy notify-booking-lifecycle --no-verify-jwt
+bunx wrangler secret put SUPABASE_URL --env dev            # repeat for each name
+bunx wrangler secret put SUPABASE_URL --env production
 ```
 
-Configure production email secrets in Supabase:
+The project must sign access tokens with its JWT signing keys (an asymmetric key in the JWKS). A project that still uses the legacy shared JWT secret has an empty JWKS and every request gets 401.
 
-```bash
-supabase secrets set RESEND_API_KEY="re_your_api_key"
-supabase secrets set RESEND_FROM_EMAIL="Goooodstuff <hello@goooodstuff.th>"
-supabase secrets set EMAIL_FROM="Goooodstuff <hello@goooodstuff.th>"
-supabase secrets set ADMIN_NOTIFICATION_EMAIL="admin@goooodstuff.th"
-```
+Local development: run `supabase start` or point at a dev project, put the same names in a git-ignored `.dev.vars` file, then run `bunx wrangler dev` (port 8787) next to `bun run dev`. Vite proxies `/api` to the Worker.
+
+**Limits and headers.** Every `/api/*` request must be `POST` with `Content-Type: application/json` (415 otherwise) and a body of at most 8 KB (413 otherwise). Each signed-in user may make about 10 API calls a minute (the `NOTIFY_RATE_LIMITER` binding in `wrangler.jsonc`), then gets 429 with `Retry-After: 60`. The limit is approximate and counted per Cloudflare location. Do not add a `placement` hint: on dev, with `placement.region` set, the limiter never returned 429. API responses send `Cache-Control: no-store` and `Content-Security-Policy: default-src 'none'`. Security headers for the app itself, including its Content-Security-Policy, are in `public/_headers`. If the app starts loading a new outside origin (a font, an image host, an API), add it to that policy, or the browser blocks it.
+
+**Logs and traces.** Workers Logs and Traces are on for every environment (`observability` in `wrangler.jsonc`). Open the Worker in the Cloudflare dashboard, then **Observability**, or stream live logs with `bunx wrangler tail --env dev`. The Worker logs one JSON object per line through `worker/log.ts`. Never log email addresses, tokens or request bodies.
+
+**Types.** `worker-configuration.d.ts` is generated from `wrangler.jsonc`. After you change bindings or `secrets.required`, run `bun run cf-typegen` and commit the result.
 
 ### 3. Promote a Platform Admin User (for `/admin` Host Verification)
 
@@ -97,45 +118,72 @@ set is_admin = true
 where email = 'founder@goooodstuff.th';
 ```
 
-### 4. Root `/` Production Hosting (Cloudflare Pages or Vercel)
+### 4. Hosting and environments
 
-The app builds for root `/` by default (`VITE_BASE_PATH` omitted) with native SPA fallback routing and security headers preconfigured:
+The app runs on Cloudflare Workers with static assets (`wrangler.jsonc`, `public/_headers`). See `docs/adr/0005-cloudflare-workers-static-assets-for-production-hosting.md` and `docs/adr/0006-dev-on-merge-production-on-release-tag.md`.
 
-| Provider | Config Files | Build Command | Output Dir |
-| --- | --- | --- | --- |
-| **Cloudflare Pages** | `public/_redirects`, `public/_headers` | `bun run build` | `dist` |
-| **Vercel** | `vercel.json` | `bun run build` | `dist` |
+| Environment | Trigger                                                                                | Worker                                         | Supabase project   | GitHub environment |
+| ----------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------ | ------------------ |
+| Dev         | Push to `main` (`.github/workflows/deploy-dev.yml`)                                    | `goooodstuff-dev`                              | `goooodstuff-dev`  | `dev`              |
+| PR preview  | Pull request to `main` from this repo (`pr-preview.yml`, then `pr-preview-upload.yml`) | `goooodstuff-dev` version, alias `pr-<number>` | `goooodstuff-dev`  | `preview`          |
+| Production  | `Deploy production` with a `v*` tag (#119)                                             | `goooodstuff`                                  | `goooodstuff-prod` | `production`       |
 
-Set these **Environment Variables** in Cloudflare Pages or Vercel (never expose `SUPABASE_SERVICE_ROLE_KEY` to the frontend):
+The environments are isolated: separate Workers, Supabase projects, Cloudflare API tokens and GitHub environments. Never put a production value in `dev` or at repo level.
 
-- `VITE_SUPABASE_URL` — Your Supabase project URL (`https://<ref>.supabase.co`)
-- `VITE_SUPABASE_ANON_KEY` — Your Supabase public anon key
-- `VITE_ADMIN_NOTIFICATION_EMAIL` *(optional)* — Admin inbox for new Host Verification notifications
+Each GitHub environment needs:
 
-> **GitHub Pages preview**: `.github/workflows/deploy-pages.yml` continues to support subdirectory preview builds (`VITE_BASE_PATH=/goooodstuff/`) and automatically passes optional repository `vars`/`secrets` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) when configured.
+| Name                     | Kind     | Value                                                                      |
+| ------------------------ | -------- | -------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`   | Secret   | A token from the **Edit Cloudflare Workers** template, one per environment |
+| `CLOUDFLARE_ACCOUNT_ID`  | Secret   | The organisation's Cloudflare account ID                                   |
+| `SUPABASE_DB_URL`        | Secret   | That project's Postgres connection string, with its database password      |
+| `SUPABASE_PROJECT_REF`   | Variable | That project's ref                                                         |
+| `VITE_SUPABASE_URL`      | Variable | `https://<ref>.supabase.co`                                                |
+| `VITE_SUPABASE_ANON_KEY` | Variable | That project's public anon key                                             |
+
+PR previews run in two steps. `pr-preview.yml` builds the pull request with the repo-level dev `VITE_SUPABASE_*` values and gets no secrets. `pr-preview-upload.yml` runs from `main` (`workflow_run`), so a pull request cannot change it. It checks that the build talks only to `SUPABASE_PROJECT_REF`, uploads `dist/` as a version of the dev Worker at the alias `pr-<number>`, and updates one comment with the URL. The `preview` environment is limited to `main` and holds only `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `SUPABASE_PROJECT_REF`. It has no `SUPABASE_DB_URL`, so a preview never applies migrations. When a pull request changes `supabase/migrations/`, the preview comment warns that the preview runs on the current dev schema. Supabase branching (one database per pull request) was not chosen: it costs extra per branch and would need a secret in a job that pull request code can influence. Test schema changes locally with `supabase start` and `supabase db reset`. A change to `pr-preview-upload.yml` takes effect only after it merges.
+
+A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/check-deploy-env.ts`), applies migrations, builds and runs `wrangler deploy --env <environment>`. Roll back with `wrangler rollback --env <environment>`. Migrations never roll back, so keep them backward-compatible.
+
+### Release to production
+
+1. Create the release from `main`: `gh release create vX.Y.Z --target main --generate-notes`.
+2. Start the deploy from that tag: `gh workflow run deploy-prod.yml --ref vX.Y.Z -f tag=vX.Y.Z`. The run must start from the tag, because the `production` environment accepts only `v*` tags.
+3. The run checks that the tag matches `v*` and is on `main`, runs the quality gate on the tag, then waits for a reviewer to approve the `production` environment.
+4. After approval it checks the production values, applies migrations to `goooodstuff-prod`, builds, deploys the `goooodstuff` Worker and runs `scripts/smoke-check.ts` against it.
+
+### Roll back production
+
+- Fast: `bunx wrangler rollback --env production` returns the Worker to the previous version.
+- Durable: run `Deploy production` with the previous tag.
+- Migrations never roll back automatically. Fix a bad migration with a new forward migration.
+
+> **GitHub Pages**: the app no longer deploys there. `.github/workflows/deploy-pages.yml` serves only `.github/pages-redirect/`, which sends old `https://the-alpaca-factory.github.io/goooodstuff/...` links to the same path on the dev Worker.
 
 ## Routes
 
-| Route | Screen |
-| --- | --- |
-| `/` | Welcome screen with brand mascot and Sign Up / Log In CTAs |
-| `/onboarding` | Role chooser branching into Guest or Host onboarding |
-| `/onboarding/explore` | 3-step Guest onboarding (profile, interests, favorite Bangkok neighborhoods) |
-| `/onboarding/host` | 3-step Host onboarding & **Studio** application for **Host Verification** |
-| `/login` | Sign in with Email OTP / Magic Link / Password or Google OAuth |
-| `/discover` | Public **Discover** map of Bangkok with activity pins and a draggable results panel (search, category chips, date strip, filters, `For You` personalization) |
-| `/listings/:slug` | **Listing** detail with photo gallery, metrics, *About* sheet, and verified **Reviews** (`/activity/:slug` redirects here) |
-| `/listings/:slug/book` | Step 1 — Live **Session** date/time and seat count selector |
-| `/listings/:slug/review` | Step 2 — Seat breakdown, total, **Cancellation Policy**, and Thai Phone/LINE contact |
-| `/listings/:slug/pay` | Step 3 — Free `฿0` instant confirmation or paid **Static PromptPay QR** + **Transfer Slip** upload with **Seat Hold** |
-| `/booking/:id/ticket` | Pending Host Verification status screen -> unlocked notched e-**Ticket** (`GS-XXXXX` + QR) once confirmed |
-| `/bookings` | My Bookings (`Upcoming`, `Completed`, `Cancelled`) with >24h self-cancel and refund tracking |
-| `/profile` | User profile, interests, favorite neighborhoods, saved Listings, and Sign Out |
-| `/host` | **Host Studio** dashboard with verification status banner and published/paused **Listings** |
-| `/host/new` | Create a **Listing** with cover photos, map pin, pricing, **Cancellation Policy**, **Static PromptPay QR**, and **Sessions** |
-| `/host/:slug/edit` | Edit an existing **Listing**, schedule, or PromptPay QR |
-| `/host/:slug/guests` | **Host** Guest List — inspect signed **Transfer Slips**, Approve/Reject, Check-In, add **Walk-in Guests**, cancel **Session**, **Mark Refunded**, and export CSV |
-| `/admin` | Platform Admin **Host Verification** queue (approve or reject pending **Studios**) |
+| Route                    | Screen                                                                                                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                      | Welcome screen with brand mascot, Sign Up / Log In CTAs, and Continue as guest bypass to Discover                                                                |
+| `/onboarding`            | 2-step Sign Up entry (name & email first, then role chooser branching into Guest or Host onboarding)                                                             |
+| `/onboarding/explore`    | Guest onboarding (interests and favorite Bangkok neighborhoods, or name & email first if visited directly)                                                       |
+| `/onboarding/host`       | Host onboarding to create an unverified **Studio** profile (ready to publish free workshops immediately)                                                         |
+| `/login`                 | Sign in with Email OTP / Magic Link / Password or Google OAuth                                                                                                   |
+| `/discover`              | Public **Discover** feed with live search, category chips, date strip, filters, and `For You` personalization                                                    |
+| `/listings/:slug`        | **Listing** detail with photo gallery, metrics, _About_ sheet, and verified **Reviews** (`/activity/:slug` redirects here)                                       |
+| `/listings/:slug/book`   | Step 1 — Live **Session** date/time and seat count selector                                                                                                      |
+| `/listings/:slug/review` | Step 2 — Seat breakdown, total, **Cancellation Policy**, and Thai Phone/LINE contact                                                                             |
+| `/listings/:slug/pay`    | Step 3 — Free `฿0` instant confirmation or paid **Static PromptPay QR** + **Transfer Slip** upload with **Seat Hold**                                            |
+| `/booking/:id/ticket`    | Pending Host Verification status screen -> unlocked notched e-**Ticket** (`GS-XXXXX` + QR) once confirmed                                                        |
+| `/bookings`              | My Bookings (`Upcoming`, `Completed`, `Cancelled`) with >24h self-cancel and refund tracking                                                                     |
+| `/profile`               | User profile, interests, favorite neighborhoods, saved Listings, and Sign Out                                                                                    |
+| `/host`                  | **Host Studio** dashboard with verification status banner and published/paused **Listings**                                                                      |
+| `/host/studio`           | **Studio** profile editor (name, bio, neighborhood, categories) with current **Host Verification** status                                                        |
+| `/host/verify`           | **Host** Studio verification submission and status screen (unlocks paid **Listings**)                                                                            |
+| `/host/new`              | Create a **Listing** with cover photos, map pin, pricing, **Cancellation Policy**, **Static PromptPay QR**, and **Sessions**                                     |
+| `/host/:slug/edit`       | Edit an existing **Listing**, schedule, or PromptPay QR                                                                                                          |
+| `/host/:slug/guests`     | **Host** Guest List — inspect signed **Transfer Slips**, Approve/Reject, Check-In, add **Walk-in Guests**, cancel **Session**, **Mark Refunded**, and export CSV |
+| `/admin`                 | Platform Admin **Host Verification** queue (review submitted **Studios** and their verification links)                                                           |
 
 ## Contributing
 
@@ -146,4 +194,4 @@ Read [`AGENTS.md`](AGENTS.md) before you change anything. It applies to people a
 - The git hooks in `.githooks/`. `bun install` turns them on. If they do not run, run `bun run prepare`.
 - The pull request template and the evidence that each change needs.
 
-`main` deploys on every push, so work on a branch and open a pull request.
+`main` deploys to dev on every push, so work on a branch and open a pull request.

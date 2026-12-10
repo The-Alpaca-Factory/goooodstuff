@@ -25,10 +25,8 @@ import {
 import { ReviewSummaryCard } from '../components/booking/ReviewSummaryCard';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
-import {
-  createListingNavState,
-  getListingOrigin,
-} from '../utils/navigation';
+import { buildLoginRedirectUrl, requiresUserSignIn } from '../utils/authStatus';
+import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
 import {
   pickCheckoutDate,
@@ -63,24 +61,24 @@ export default function BookingReviewPage() {
   const { liveListing, setLiveListing, fetchingListing } = useLiveListing(
     slug,
     storeListing,
-    isSupabaseConfigured
+    isSupabaseConfigured,
   );
 
   const listing = liveListing ?? storeListing;
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
-    [listing]
+    [listing],
   );
 
   const selectedSession = useMemo<Session | null>(
     () => pickCheckoutSession(sessions, searchParams),
-    [sessions, searchParams]
+    [sessions, searchParams],
   );
 
   const selectedDate = useMemo(
     () =>
       listing ? pickCheckoutDate(listing, selectedSession, searchParams) : '',
-    [selectedSession, listing, searchParams]
+    [selectedSession, listing, searchParams],
   );
 
   const selectedTime = useMemo(
@@ -88,7 +86,7 @@ export default function BookingReviewPage() {
       listing
         ? pickCheckoutTime(listing, selectedSession, selectedDate, searchParams)
         : '',
-    [selectedSession, listing, searchParams, selectedDate]
+    [selectedSession, listing, searchParams, selectedDate],
   );
 
   const [adults, setAdults] = useState(() => {
@@ -123,13 +121,13 @@ export default function BookingReviewPage() {
         dbProfile?.contact_phone_or_line,
         profile.contact,
         profile.phone,
-        isSupabaseConfigured
+        isSupabaseConfigured,
       )
     );
   });
 
   const [guestNote, setGuestNote] = useState(
-    () => searchParams.get('guestNote') ?? ''
+    () => searchParams.get('guestNote') ?? '',
   );
 
   const [contactError, setContactError] = useState<string | null>(null);
@@ -137,7 +135,8 @@ export default function BookingReviewPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    const dbName = dbProfile?.display_name?.trim() || profile.name?.trim() || '';
+    const dbName =
+      dbProfile?.display_name?.trim() || profile.name?.trim() || '';
     if (!guestName && dbName) {
       setGuestName(dbName);
     }
@@ -148,7 +147,7 @@ export default function BookingReviewPage() {
       dbProfile?.contact_phone_or_line,
       profile.contact,
       profile.phone,
-      isSupabaseConfigured
+      isSupabaseConfigured,
     );
     if (!guestContact && nextContact) {
       setGuestContact(nextContact);
@@ -166,7 +165,7 @@ export default function BookingReviewPage() {
     if (selectedSession) {
       return Math.max(
         0,
-        Math.min(listing.maxGroupSize, selectedSession.remainingSeats)
+        Math.min(listing.maxGroupSize, selectedSession.remainingSeats),
       );
     }
     return Math.max(1, listing.maxGroupSize);
@@ -200,11 +199,16 @@ export default function BookingReviewPage() {
 
   const isSessionSoldOut = Boolean(
     selectedSession &&
-      (selectedSession.status !== 'open' || selectedSession.remainingSeats <= 0)
+    (selectedSession.status !== 'open' || selectedSession.remainingSeats <= 0),
   );
-  const requiresSignIn = isSupabaseConfigured && !authLoading && !user;
+  const requiresSignIn = requiresUserSignIn({
+    isSupabaseConfigured,
+    authLoading,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
   const currentUrl = `${location.pathname}${location.search}`;
-  const loginRedirectUrl = `/login?redirect=${encodeURIComponent(currentUrl)}`;
+  const loginRedirectUrl = buildLoginRedirectUrl(currentUrl);
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
 
@@ -221,7 +225,9 @@ export default function BookingReviewPage() {
   const handleConfirmFreeBooking = async () => {
     const trimmedContact = guestContact.trim();
     if (!trimmedContact) {
-      setContactError('Please enter your Thai phone number or LINE ID so the Host can reach you.');
+      setContactError(
+        'Please enter your Thai phone number or LINE ID so the Host can reach you.',
+      );
       return;
     }
     setContactError(null);
@@ -257,11 +263,13 @@ export default function BookingReviewPage() {
 
       if (error || !booking) {
         setSubmitError(
-          error ?? 'Unable to confirm your booking right now. Please try again.'
+          error ??
+            'Unable to confirm your booking right now. Please try again.',
         );
         // Refresh listing so seat counts stay accurate if sold out concurrently
         if (slug) {
-          const { listing: freshListing } = await fetchPublishedListingBySlug(slug);
+          const { listing: freshListing } =
+            await fetchPublishedListingBySlug(slug);
           if (freshListing) setLiveListing(freshListing);
         }
         return;
@@ -310,7 +318,9 @@ export default function BookingReviewPage() {
   const handleProceedToPayment = () => {
     const trimmedContact = guestContact.trim();
     if (!trimmedContact) {
-      setContactError('Please enter your Thai phone number or LINE ID so the Host can reach you.');
+      setContactError(
+        'Please enter your Thai phone number or LINE ID so the Host can reach you.',
+      );
       return;
     }
     setContactError(null);
@@ -356,10 +366,13 @@ export default function BookingReviewPage() {
         <button
           type="button"
           onClick={() =>
-            navigate(`/listings/${listing.slug}/book?${editParams.toString()}`, {
-              replace: true,
-              state: createListingNavState(origin),
-            })
+            navigate(
+              `/listings/${listing.slug}/book?${editParams.toString()}`,
+              {
+                replace: true,
+                state: createListingNavState(origin),
+              },
+            )
           }
           aria-label="Back to date selection"
           className="absolute left-5 flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
@@ -440,7 +453,11 @@ export default function BookingReviewPage() {
             role="alert"
             className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive/8 px-4 py-3 text-[13px] font-medium text-destructive"
           >
-            <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <AlertCircle
+              size={16}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
             <span>{submitError}</span>
           </div>
         )}

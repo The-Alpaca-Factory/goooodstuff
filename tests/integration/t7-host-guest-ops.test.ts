@@ -28,18 +28,22 @@ import {
 
 const TINY_PNG_BYTES = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64'
+  'base64',
 );
 
 function makeSlipBlob(mime = 'image/png'): Blob {
   return new Blob([TINY_PNG_BYTES], { type: mime });
 }
 
-function futureIsoRange(daysAhead: number, startHourUtc = 7, durationHours = 2) {
+function futureIsoRange(
+  daysAhead: number,
+  startHourUtc = 7,
+  durationHours = 2,
+) {
   const start = new Date(
     Date.now() +
       daysAhead * 24 * 60 * 60 * 1000 +
-      startHourUtc * 60 * 60 * 1000
+      startHourUtc * 60 * 60 * 1000,
   );
   const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
   return {
@@ -219,23 +223,20 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     }
 
     approveSessionId = sessions.find(
-      (s) => s.capacity === 5 && s.status === 'open'
+      (s) => s.capacity === 5 && s.status === 'open',
     )!.id;
     rejectSessionId = sessions.find(
-      (s) => s.capacity === 2 && s.status === 'open'
+      (s) => s.capacity === 2 && s.status === 'open',
     )!.id;
     walkInSessionId = sessions.find(
-      (s) => s.capacity === 3 && s.status === 'open'
+      (s) => s.capacity === 3 && s.status === 'open',
     )!.id;
     cancelledSessionId = sessions.find((s) => s.status === 'cancelled')!.id;
   });
 
   afterAll(async () => {
     if (createdBookingIds.length > 0) {
-      await adminClient
-        .from('bookings')
-        .delete()
-        .in('id', createdBookingIds);
+      await adminClient.from('bookings').delete().in('id', createdBookingIds);
     }
     if (studioId) {
       await adminClient.from('bookings').delete().eq('studio_id', studioId);
@@ -253,7 +254,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     const slipUpload = await uploadTransferSlip(
       makeSlipBlob('image/png'),
       'guest-a-slip.png',
-      guestA.client
+      guestA.client,
     );
     expect(slipUpload.error).toBeNull();
     uploadedSlipPaths.push(slipUpload.path!);
@@ -268,7 +269,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
         transferSlipPath: slipUpload.path!,
         guestNote: 'Bringing my niece',
       },
-      { client: guestA.client, notifier: null }
+      { client: guestA.client, notifier: null },
     );
     expect(createRes.error).toBeNull();
     expect(createRes.booking).toBeTruthy();
@@ -281,7 +282,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     });
     expect(hostListBefore.error).toBeNull();
     const guestARow = hostListBefore.bookings.find(
-      (b) => b.id === guestABookingId
+      (b) => b.id === guestABookingId,
     );
     expect(guestARow).toBeTruthy();
     expect(guestARow?.dbStatus).toBe('pending_verification');
@@ -293,7 +294,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     const signedRes = await createTransferSlipSignedUrl(
       guestARow!.transferSlipPath!,
       120,
-      hostUser.client
+      hostUser.client,
     );
     expect(signedRes.error).toBeNull();
     expect(signedRes.signedUrl).toContain('token=');
@@ -303,7 +304,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     const approveRes = await approveHostBooking(
       guestABookingId,
       mockEmail.transport,
-      hostUser.client
+      hostUser.client,
     );
     expect(approveRes.error).toBeNull();
     expect(approveRes.booking?.status).toBe('confirmed');
@@ -335,13 +336,13 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     expect(guestView.error).toBeNull();
     expect(guestView.booking?.dbStatus).toBe('confirmed');
     expect(getBookingStatusDisplay(guestView.booking!).isTicketIssued).toBe(
-      true
+      true,
     );
 
     // 6. Host checks in Guest A -> status = checked_in with checked_in_at timestamp
     const checkInRes = await checkInHostBooking(
       guestABookingId,
-      hostUser.client
+      hostUser.client,
     );
     expect(checkInRes.error).toBeNull();
     expect(checkInRes.booking?.status).toBe('checked_in');
@@ -350,15 +351,15 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     // 7. Re-checking-in or approving a checked_in booking fails cleanly
     const repeatCheckIn = await checkInHostBooking(
       guestABookingId,
-      hostUser.client
+      hostUser.client,
     );
     expect(repeatCheckIn.booking).toBeNull();
     expect(repeatCheckIn.error).toMatch(/only confirmed bookings/i);
 
-    const repeatApprove = await approveHostBooking(
-      guestABookingId,
-      { client: hostUser.client, notifier: null }
-    );
+    const repeatApprove = await approveHostBooking(guestABookingId, {
+      client: hostUser.client,
+      notifier: null,
+    });
     expect(repeatApprove.booking).toBeNull();
     expect(repeatApprove.error).toMatch(/only pending verification/i);
   });
@@ -368,7 +369,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     const slipB1 = await uploadTransferSlip(
       makeSlipBlob('image/png'),
       'guest-b-slip-1.png',
-      guestB.client
+      guestB.client,
     );
     expect(slipB1.error).toBeNull();
     uploadedSlipPaths.push(slipB1.path!);
@@ -382,7 +383,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
         guestContact: '082-555-6666',
         transferSlipPath: slipB1.path!,
       },
-      { client: guestB.client, notifier: null }
+      { client: guestB.client, notifier: null },
     );
     expect(firstBooking.error).toBeNull();
     guestBBookingId = firstBooking.booking!.id;
@@ -411,7 +412,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
       guestBBookingId,
       rejectionReason,
       mockEmail.transport,
-      hostUser.client
+      hostUser.client,
     );
     expect(rejectRes.error).toBeNull();
     expect(rejectRes.booking?.status).toBe('rejected');
@@ -440,7 +441,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     // Verify Guest B sees rejection_reason on My Bookings
     const guestBBookings = await fetchMyBookings(guestB.client);
     const rejectedInList = guestBBookings.bookings.find(
-      (b) => b.id === guestBBookingId
+      (b) => b.id === guestBBookingId,
     );
     expect(rejectedInList?.dbStatus).toBe('rejected');
     expect(rejectedInList?.rejectionReason).toBe(rejectionReason);
@@ -457,14 +458,14 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     const reReject = await rejectHostBooking(
       guestBBookingId,
       'Duplicate reject attempt',
-      { client: hostUser.client, notifier: null }
+      { client: hostUser.client, notifier: null },
     );
     expect(reReject.booking).toBeNull();
     expect(reReject.error).toMatch(/only pending verification/i);
 
     const checkInRejected = await checkInHostBooking(
       guestBBookingId,
-      hostUser.client
+      hostUser.client,
     );
     expect(checkInRejected.booking).toBeNull();
     expect(checkInRejected.error).toMatch(/only confirmed bookings/i);
@@ -473,7 +474,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     const slipB2 = await uploadTransferSlip(
       makeSlipBlob('image/png'),
       'guest-b-slip-2.png',
-      guestB.client
+      guestB.client,
     );
     expect(slipB2.error).toBeNull();
     uploadedSlipPaths.push(slipB2.path!);
@@ -487,7 +488,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
         guestContact: '082-555-6666',
         transferSlipPath: slipB2.path!,
       },
-      { client: guestB.client, notifier: null }
+      { client: guestB.client, notifier: null },
     );
     expect(freshBooking.error).toBeNull();
     expect(freshBooking.booking?.status).toBe('pending_verification');
@@ -508,7 +509,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
 
     // Backdate created_at by 13 hours using service-role client
     const thirteenHoursAgo = new Date(
-      Date.now() - 13 * 60 * 60 * 1000
+      Date.now() - 13 * 60 * 60 * 1000,
     ).toISOString();
     const { error: backdateErr } = await adminClient
       .from('bookings')
@@ -540,7 +541,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     const reminderRes = await sendOverdueSlipReminder(
       overdueRow!,
       mockEmail.transport,
-      hostUser.client
+      hostUser.client,
     );
     expect(reminderRes.error).toBeNull();
     expect(reminderRes.sent).toBe(true);
@@ -558,7 +559,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
         overdueReminderSentAt: new Date().toISOString(),
       },
       mockEmail.transport,
-      hostUser.client
+      hostUser.client,
     );
     expect(duplicateRes.sent).toBe(false);
     expect(duplicateRes.skipped).toMatch(/already sent/i);
@@ -578,7 +579,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
         youths: 0,
         checkInNow: false,
       },
-      hostUser.client
+      hostUser.client,
     );
     expect(tempWalkIn.error).toBeNull();
     const confirmedId = tempWalkIn.booking!.id;
@@ -601,14 +602,14 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
       const rejectAttempt = await rejectHostBooking(
         pendingId,
         'Unauthorized reject',
-        { client: actor.client, notifier: null }
+        { client: actor.client, notifier: null },
       );
       expect(rejectAttempt.booking, `${actor.name} reject`).toBeNull();
       expect(rejectAttempt.error, `${actor.name} reject error`).toBeTruthy();
 
       const checkInAttempt = await checkInHostBooking(
         confirmedId,
-        actor.client
+        actor.client,
       );
       expect(checkInAttempt.booking, `${actor.name} check-in`).toBeNull();
       expect(checkInAttempt.error, `${actor.name} check-in error`).toBeTruthy();
@@ -621,7 +622,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
           adults: 1,
           youths: 0,
         },
-        actor.client
+        actor.client,
       );
       expect(walkInAttempt.booking, `${actor.name} walk-in`).toBeNull();
       expect(walkInAttempt.error, `${actor.name} walk-in error`).toBeTruthy();
@@ -652,7 +653,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
         guestNote: 'Paid cash at studio desk',
         checkInNow: false,
       },
-      hostUser.client
+      hostUser.client,
     );
     expect(walkInConfirmed.error).toBeNull();
     expect(walkInConfirmed.booking).toBeTruthy();
@@ -677,7 +678,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
         youths: 0,
         checkInNow: false,
       },
-      hostUser.client
+      hostUser.client,
     );
     expect(overCapacity.booking).toBeNull();
     expect(overCapacity.error).toMatch(/not enough seats/i);
@@ -692,7 +693,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
         youths: 0,
         checkInNow: true,
       },
-      hostUser.client
+      hostUser.client,
     );
     expect(walkInCheckedIn.error).toBeNull();
     expect(walkInCheckedIn.booking).toBeTruthy();
@@ -722,7 +723,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
         adults: 1,
         youths: 0,
       },
-      hostUser.client
+      hostUser.client,
     );
     expect(cancelledWalkIn.booking).toBeNull();
     expect(cancelledWalkIn.error).toMatch(/cancelled session/i);

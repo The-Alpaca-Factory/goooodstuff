@@ -153,7 +153,10 @@ enabled = true
 # in emails.
 site_url = "http://localhost:5173"
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["http://localhost:5173/**", "http://127.0.0.1:5173/**"]
+additional_redirect_urls = [
+  "http://localhost:5173/**",
+  "http://127.0.0.1:5173/**",
+]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to the local API URL (http://127.0.0.1:<port>/auth/v1).
@@ -368,8 +371,9 @@ authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
 allow_dynamic_registration = false
 
+# Server code runs in the Cloudflare Worker (ADR 0008), not Edge Functions.
 [edge_runtime]
-enabled = true
+enabled = false
 # Supported request policies: `oneshot`, `per_worker`.
 # `per_worker` (default) — enables hot reload during local development.
 # `oneshot` — fallback mode if hot reload causes issues (e.g. in large repos or with symlinks).
@@ -414,13 +418,37 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 project_id = "xjeajscouihnnsoytfkd"
 
 [remotes.goooodstuff-dev.auth]
-site_url = "https://the-alpaca-factory.github.io/goooodstuff/"
+site_url = "https://goooodstuff-dev.skye-huansuriya.workers.dev/"
 additional_redirect_urls = [
-  "https://the-alpaca-factory.github.io/goooodstuff/**",
   "https://goooodstuff-dev.skye-huansuriya.workers.dev/**",
   "http://localhost:5173/**",
   "http://127.0.0.1:5173/**",
 ]
+
+[remotes.goooodstuff-dev.auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+skip_nonce_check = false
+
+# Unconfirmed sign-ups would let anyone pre-register a victim's email before their Google sign-in links to it.
+[remotes.goooodstuff-dev.auth.email]
+enable_confirmations = true
+secure_password_change = true
+max_frequency = "1m0s"
+
+# Built-in email only reaches team members; the address and login stay out of this public repo.
+[remotes.goooodstuff-dev.auth.email.smtp]
+enabled = true
+host = "smtp-relay.brevo.com"
+port = 587
+user = "env(SUPABASE_AUTH_SMTP_USER)"
+pass = "env(SUPABASE_AUTH_SMTP_PASS)"
+admin_email = "env(SUPABASE_AUTH_SMTP_ADMIN_EMAIL)"
+sender_name = "Goooodstuff"
+
+[remotes.goooodstuff-dev.auth.rate_limit]
+email_sent = 30
 
 [remotes.goooodstuff-dev.auth.sms]
 enable_confirmations = true

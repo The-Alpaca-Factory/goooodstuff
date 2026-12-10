@@ -18,6 +18,7 @@ import {
   type LiveBooking,
 } from '../services/bookingsService';
 import { guestCancelBooking } from '../services/cancellationService';
+import { requiresUserSignIn } from '../utils/authStatus';
 import { countBookingsByTab, filterBookingsByTab } from '../utils/bookingsList';
 import type { Booking, BookingTab } from '../types';
 
@@ -31,6 +32,7 @@ export default function BookingsPage() {
   const navigate = useNavigate();
   const {
     bookings: localBookings,
+    profile,
     checkInBooking,
     cancelBooking,
     showToast,
@@ -85,7 +87,7 @@ export default function BookingsPage() {
 
   const filteredBookings = useMemo(
     () => filterBookingsByTab(bookings, activeTab),
-    [bookings, activeTab]
+    [bookings, activeTab],
   );
 
   const handleCheckIn = (booking: Booking) => {
@@ -115,7 +117,7 @@ export default function BookingsPage() {
       showToast(
         res.booking.status === 'cancelled_refund_pending'
           ? 'Booking cancelled · Host notified to transfer your PromptPay refund'
-          : 'Booking cancelled · Seats released'
+          : 'Booking cancelled · Seats released',
       );
       setActiveTab('cancelled');
       await loadBookings();
@@ -128,7 +130,12 @@ export default function BookingsPage() {
     showToast('Booking cancelled');
   };
 
-  const requiresSignIn = isSupabaseConfigured && !authLoading && !user;
+  const requiresSignIn = requiresUserSignIn({
+    isSupabaseConfigured,
+    authLoading,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">

@@ -96,7 +96,10 @@ export function AboutListingSheet({
               <ul className="mt-3 space-y-2 text-[14px] text-muted-foreground">
                 {about.included.map((item) => (
                   <li key={item} className="flex items-start gap-2">
-                    <span aria-hidden="true" className="font-bold text-foreground/60">
+                    <span
+                      aria-hidden="true"
+                      className="font-bold text-foreground/60"
+                    >
                       ·
                     </span>
                     <span>{item}</span>
@@ -123,7 +126,10 @@ export function AboutListingSheet({
               <ul className="mt-3 space-y-2 text-[14px] text-muted-foreground">
                 {about.goodToKnow.map((item) => (
                   <li key={item} className="flex items-start gap-2">
-                    <span aria-hidden="true" className="font-bold text-foreground/60">
+                    <span
+                      aria-hidden="true"
+                      className="font-bold text-foreground/60"
+                    >
                       ·
                     </span>
                     <span>{item}</span>

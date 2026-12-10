@@ -67,8 +67,7 @@ export function HostCancelSessionModal({
           </h2>
           <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
             <span className="font-semibold text-foreground">
-              {formatDateShort(session.dateIso)} at{' '}
-              {session.startTime}
+              {formatDateShort(session.dateIso)} at {session.startTime}
             </span>{' '}
             will be closed to new bookings.
             {affectedCount > 0 ? (
@@ -77,12 +76,10 @@ export function HostCancelSessionModal({
                 All{' '}
                 <span className="font-semibold text-foreground">
                   {affectedCount} affected{' '}
-                  {affectedCount === 1
-                    ? 'booking'
-                    : 'bookings'}
+                  {affectedCount === 1 ? 'booking' : 'bookings'}
                 </span>{' '}
-                (including non-refundable bookings) will be cancelled and
-                moved to Refund Pending for paid guests.
+                (including non-refundable bookings) will be cancelled and moved
+                to Refund Pending for paid guests.
               </>
             ) : (
               ' No active guest bookings will be affected.'
@@ -145,9 +142,7 @@ export function HostCancelSessionModal({
                   aria-hidden="true"
                 />
               )}
-              {cancelling
-                ? 'CANCELLING SESSION…'
-                : 'CONFIRM CANCEL SESSION'}
+              {cancelling ? 'CANCELLING SESSION…' : 'CONFIRM CANCEL SESSION'}
             </button>
             <button
               type="button"

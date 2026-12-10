@@ -42,8 +42,8 @@ export function GuestSummaryPanel({
                 {summaryStats.overdueCount === 1 ? 'Slip' : 'Slips'} (&gt;12h)
               </p>
               <p className="mt-0.5 text-[11px] text-orange-900/80">
-                Seats stay held until you approve or reject. Review now to
-                keep guests updated.
+                Seats stay held until you approve or reject. Review now to keep
+                guests updated.
               </p>
             </div>
           </div>
@@ -58,7 +58,7 @@ export function GuestSummaryPanel({
           )}
         </div>
       )}
-  
+
       {summaryStats.refundPendingCount > 0 && (
         <div
           role="status"
@@ -94,7 +94,7 @@ export function GuestSummaryPanel({
           )}
         </div>
       )}
-  
+
       <section
         aria-label="Workshop guest summary"
         className="rounded-3xl border border-border bg-card p-4 shadow-2xs"
@@ -111,7 +111,7 @@ export function GuestSummaryPanel({
               <Users size={18} />
             </div>
           )}
-  
+
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <h2 className="truncate text-[15px] font-bold text-foreground">
@@ -141,7 +141,7 @@ export function GuestSummaryPanel({
             </p>
           </div>
         </div>
-  
+
         <div className="mt-3.5 grid grid-cols-3 gap-2">
           <div className="rounded-2xl bg-secondary px-3 py-2.5">
             <p className="text-[11px] font-semibold text-muted-foreground">
@@ -154,7 +154,7 @@ export function GuestSummaryPanel({
               </span>
             </p>
           </div>
-  
+
           <div className="rounded-2xl bg-secondary px-3 py-2.5">
             <p className="text-[11px] font-semibold text-muted-foreground">
               Checked In
@@ -163,7 +163,7 @@ export function GuestSummaryPanel({
               {summaryStats.checkedInBookings}
             </p>
           </div>
-  
+
           <div className="rounded-2xl bg-secondary px-3 py-2.5">
             <p className="text-[11px] font-semibold text-muted-foreground">
               Revenue

@@ -16,10 +16,10 @@ The Supabase project runs in Singapore (`ap-southeast-1`), the nearest Supabase 
 
 ## Cost and backups
 
-| Plan | Price | Fit |
-| --- | --- | --- |
-| Free | THB 0 | Development and previews only. Projects pause after 7 days with no use, and there are no backups. |
-| Pro | From USD 25 (about THB 825) a month for one project, including USD 10 of compute | Production. No pausing, and daily backups kept for 7 days. |
+| Plan | Price                                                                            | Fit                                                                                               |
+| ---- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Free | THB 0                                                                            | Development and previews only. Projects pause after 7 days with no use, and there are no backups. |
+| Pro  | From USD 25 (about THB 825) a month for one project, including USD 10 of compute | Production. No pausing, and daily backups kept for 7 days.                                        |
 
 THB amounts use about 33 THB per USD. Prices were checked on 2026-12-07 at https://supabase.com/pricing. Production must be on Pro before launch. Previews use a separate staging project on the free plan (ADR 0005). #29 covers the restore runbook and any backup beyond 7 days.
 

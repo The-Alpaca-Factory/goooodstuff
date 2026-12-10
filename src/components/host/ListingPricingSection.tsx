@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
-import { Minus, Plus, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Minus, Plus, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { formatPrice } from '../../data/listings';
 import {
   CANCELLATION_OPTIONS,
@@ -15,6 +16,7 @@ interface ListingPricingSectionProps {
   form: ListingFormState;
   clearError: ClearError;
   maxBookedSeats: number;
+  paidPublishBlocked?: boolean;
 }
 
 export function ListingPricingSection({
@@ -22,13 +24,19 @@ export function ListingPricingSection({
   form,
   clearError,
   maxBookedSeats,
+  paidPublishBlocked = false,
 }: ListingPricingSectionProps) {
   const {
-    priceStr, setPriceStr,
-    youthAllowed, setYouthAllowed,
-    durationHours, setDurationHours,
-    maxGroupSize, setMaxGroupSize,
-    cancellationPolicy, setCancellationPolicy,
+    priceStr,
+    setPriceStr,
+    youthAllowed,
+    setYouthAllowed,
+    durationHours,
+    setDurationHours,
+    maxGroupSize,
+    setMaxGroupSize,
+    cancellationPolicy,
+    setCancellationPolicy,
     errors,
   } = form;
   const { isFreeListing, isPaidListing, youthPreviewPrice } =
@@ -86,7 +94,7 @@ export function ListingPricingSection({
                 clearError(
                   ...(Math.round(num) === 0
                     ? (['price', 'promptPayQr'] as const)
-                    : (['price'] as const))
+                    : (['price'] as const)),
                 );
               }
             }}
@@ -104,6 +112,23 @@ export function ListingPricingSection({
             <ShieldCheck size={13} />
             <span>Free · auto-confirms without PromptPay</span>
           </p>
+        )}
+
+        {paidPublishBlocked && (
+          <div className="mt-2 flex items-start gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[12px] font-medium leading-snug text-amber-950">
+            <ShieldAlert size={14} className="mt-0.5 shrink-0 text-amber-700" />
+            <span>
+              Paid workshops require Host Verification before publishing. You
+              can save as a draft, set ฿0 to publish free now, or{' '}
+              <Link
+                to="/host/verify"
+                className="font-bold underline underline-offset-2 hover:opacity-80"
+              >
+                verify your Studio
+              </Link>
+              .
+            </span>
+          </div>
         )}
 
         {errors.price && (

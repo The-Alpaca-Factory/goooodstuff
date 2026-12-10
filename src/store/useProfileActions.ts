@@ -1,13 +1,21 @@
 import { useCallback } from 'react';
+import type { StudioRow } from '../lib/supabase';
+import { updateStudioProfile as updateStudioProfileService } from '../services/studioService';
 import type {
   HostOnboardingInput,
   SignUpOnboardingInput,
+  SubmitStudioVerificationInput,
   UserProfile,
   UserRole,
 } from '../types';
+import {
+  applyStudioProfileUpdateToUserProfile,
+  type NormalizedStudioProfileInput,
+} from '../utils/studioProfile';
 import { useAuth, type ProfileDbPatch } from './auth';
 import { DEFAULT_PROFILE, sanitizeCustomCategories } from './persistedState';
 import { buildContactSync } from './profileOnboarding';
+import { buildLocalVerificationProfilePatch } from '../utils/studioVerification';
 import type { SetPersistedState, StoreActionRefs } from './storeActionDeps';
 import { useToastActions } from './toast';
 
@@ -16,8 +24,14 @@ interface Params extends Pick<StoreActionRefs, 'stateRef'> {
 }
 
 export function useProfileActions({ setState, stateRef }: Params) {
-  const { isSupabaseConfigured, user, saveProfileToDb, saveStudioToDb, signOutAuth } =
-    useAuth();
+  const {
+    isSupabaseConfigured,
+    user,
+    saveProfileToDb,
+    saveStudioToDb,
+    refreshProfileAndStudio,
+    signOutAuth,
+  } = useAuth();
   const { showToast, clearToast } = useToastActions();
 
   const updateProfile = useCallback(
@@ -59,14 +73,16 @@ export function useProfileActions({ setState, stateRef }: Params) {
         }
       }
     },
-    [isSupabaseConfigured, user, saveProfileToDb, showToast, setState]
+    [isSupabaseConfigured, user, saveProfileToDb, showToast, setState],
   );
 
   const completeSignUpOnboarding = useCallback(
     (input: SignUpOnboardingInput) => {
       const prevProfile = stateRef.current.profile;
-      const cleanName = input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
-      const cleanContact = input.contact.trim();
+      const cleanName =
+        input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
+      const cleanEmail = input.email?.trim() || '';
+      const cleanContact = input.contact?.trim() || '';
       const role: UserRole = input.role === 'host' ? 'host' : 'guest';
       const tagline =
         role === 'host'
@@ -75,15 +91,19 @@ export function useProfileActions({ setState, stateRef }: Params) {
       const interests = Array.from(new Set(input.interests));
       const customCategories = sanitizeCustomCategories(input.customCategories);
       const savedAreas = Array.from(
-        new Set(input.savedAreas.map((a) => a.trim()).filter(Boolean))
+        new Set(input.savedAreas.map((a) => a.trim()).filter(Boolean)),
       );
-      const contactSync = buildContactSync(cleanContact);
+      const contactSync = buildContactSync(cleanContact || cleanEmail);
+      const emailPatch: Partial<UserProfile> = cleanEmail
+        ? { email: cleanEmail }
+        : {};
 
       setState((prev) => ({
         ...prev,
         profile: {
           ...prev.profile,
           ...contactSync,
+          ...emailPatch,
           name: cleanName,
           tagline,
           role,
@@ -96,14 +116,17 @@ export function useProfileActions({ setState, stateRef }: Params) {
       }));
 
       if (isSupabaseConfigured && user) {
-        void saveProfileToDb({
+        const dbPatch: ProfileDbPatch = {
           display_name: cleanName,
-          contact_phone_or_line: cleanContact || null,
           interests,
           custom_categories: customCategories ?? [],
           favorite_neighborhoods: savedAreas,
           onboarding_completed: true,
-        }).then(({ error }) => {
+        };
+        if (cleanContact) {
+          dbPatch.contact_phone_or_line = cleanContact;
+        }
+        void saveProfileToDb(dbPatch).then(({ error }) => {
           if (error) {
             showToast('Could not save onboarding profile to Supabase');
           }
@@ -113,7 +136,14 @@ export function useProfileActions({ setState, stateRef }: Params) {
       const firstName = cleanName.split(/\s+/)[0] || cleanName;
       showToast(`Welcome to GOOOODSTUFF, ${firstName}!`);
     },
-    [isSupabaseConfigured, user, saveProfileToDb, showToast, setState, stateRef]
+    [
+      isSupabaseConfigured,
+      user,
+      saveProfileToDb,
+      showToast,
+      setState,
+      stateRef,
+    ],
   );
 
   const completeHostOnboarding = useCallback(
@@ -121,25 +151,42 @@ export function useProfileActions({ setState, stateRef }: Params) {
       const prevProfile = stateRef.current.profile;
       const cleanName =
         input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
-      const cleanContact = input.contact.trim();
+      const cleanEmail = input.email?.trim() || '';
+      const cleanContact = input.contact?.trim() || '';
       const cleanStudioName =
         input.studioName.trim() || `${cleanName}'s Studio`;
       const cleanHostBio = input.hostBio?.trim() || undefined;
       const cleanPrimaryArea = input.primaryArea.trim() || 'Ari';
+      const cleanStudioAddress = input.studioAddress
+        ? {
+            line1: input.studioAddress.line1.trim(),
+            ...(input.studioAddress.line2?.trim()
+              ? { line2: input.studioAddress.line2.trim() }
+              : {}),
+            city: input.studioAddress.city.trim(),
+            postalCode: input.studioAddress.postalCode.trim(),
+          }
+        : undefined;
       const teachingCategories = Array.from(new Set(input.teachingCategories));
       const customCategories = sanitizeCustomCategories(input.customCategories);
-      const contactSync = buildContactSync(cleanContact);
+      const contactSync = buildContactSync(cleanContact || cleanEmail);
+      const emailPatch: Partial<UserProfile> = cleanEmail
+        ? { email: cleanEmail }
+        : {};
 
       setState((prev) => ({
         ...prev,
         profile: {
           ...prev.profile,
           ...contactSync,
+          ...emailPatch,
           name: cleanName,
           role: 'host',
           studioName: cleanStudioName,
+          ...(cleanStudioAddress ? { studioAddress: cleanStudioAddress } : {}),
           hostBio: cleanHostBio,
-          studioVerificationStatus: prev.profile.studioVerificationStatus ?? 'pending',
+          studioVerificationStatus:
+            prev.profile.studioVerificationStatus ?? 'unverified',
           savedAreas: [cleanPrimaryArea],
           interests: teachingCategories,
           customCategories,
@@ -150,14 +197,17 @@ export function useProfileActions({ setState, stateRef }: Params) {
       }));
 
       if (isSupabaseConfigured && user) {
-        void saveProfileToDb({
+        const dbPatch: ProfileDbPatch = {
           display_name: cleanName,
-          contact_phone_or_line: cleanContact || null,
           interests: teachingCategories,
           custom_categories: customCategories ?? [],
           favorite_neighborhoods: [cleanPrimaryArea],
           onboarding_completed: true,
-        });
+        };
+        if (cleanContact) {
+          dbPatch.contact_phone_or_line = cleanContact;
+        }
+        void saveProfileToDb(dbPatch);
         void saveStudioToDb({
           name: cleanStudioName,
           bio: cleanHostBio ?? '',
@@ -177,7 +227,96 @@ export function useProfileActions({ setState, stateRef }: Params) {
       clearToast,
       setState,
       stateRef,
-    ]
+    ],
+  );
+
+  const updateStudioProfile = useCallback(
+    async (
+      input: NormalizedStudioProfileInput,
+    ): Promise<{ studio: StudioRow | null; error: string | null }> => {
+      const cleanName = input.name.trim();
+      if (!cleanName) {
+        return { studio: null, error: 'Studio name is required.' };
+      }
+
+      const normalized: NormalizedStudioProfileInput = {
+        name: cleanName,
+        bio: input.bio.trim(),
+        primaryNeighborhood: input.primaryNeighborhood.trim() || 'Ari',
+        teachingCategories: Array.from(new Set(input.teachingCategories)),
+        customCategories:
+          sanitizeCustomCategories(input.customCategories) ?? [],
+      };
+
+      if (isSupabaseConfigured) {
+        if (!user) {
+          return {
+            studio: null,
+            error: 'Please sign in to update your Studio profile.',
+          };
+        }
+
+        const res = await updateStudioProfileService({
+          name: normalized.name,
+          bio: normalized.bio,
+          primaryNeighborhood: normalized.primaryNeighborhood,
+          teachingCategories: normalized.teachingCategories,
+          customCategories: normalized.customCategories,
+        });
+
+        if (res.error || !res.studio) {
+          return {
+            studio: null,
+            error: res.error ?? 'Could not update your Studio profile.',
+          };
+        }
+
+        await refreshProfileAndStudio();
+        setState((prev) => ({
+          ...prev,
+          profile: applyStudioProfileUpdateToUserProfile(
+            prev.profile,
+            normalized,
+          ),
+        }));
+        showToast('Studio profile saved');
+        return { studio: res.studio, error: null };
+      }
+
+      setState((prev) => ({
+        ...prev,
+        profile: applyStudioProfileUpdateToUserProfile(
+          prev.profile,
+          normalized,
+        ),
+      }));
+      showToast('Studio profile saved');
+      return { studio: null, error: null };
+    },
+    [isSupabaseConfigured, user, refreshProfileAndStudio, setState, showToast],
+  );
+
+  const submitStudioVerification = useCallback(
+    (input: SubmitStudioVerificationInput): { error: string | null } => {
+      const result = buildLocalVerificationProfilePatch(
+        stateRef.current.profile,
+        input,
+      );
+      if (result.error !== null) {
+        return { error: result.error };
+      }
+
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...result.patch,
+        },
+      }));
+
+      return { error: null };
+    },
+    [setState, stateRef],
   );
 
   const loginUser = useCallback(
@@ -217,7 +356,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
 
       showToast(`Welcome back, ${displayName}!`);
     },
-    [showToast, setState, stateRef]
+    [showToast, setState, stateRef],
   );
 
   const signOut = useCallback(() => {
@@ -232,6 +371,8 @@ export function useProfileActions({ setState, stateRef }: Params) {
         isAdmin: false,
         studioId: undefined,
         studioVerificationStatus: undefined,
+        studioVerificationLink: undefined,
+        studioVerificationNote: undefined,
         studioRejectionNote: undefined,
         isAuthenticated: false,
         onboardingCompleted: false,
@@ -242,8 +383,10 @@ export function useProfileActions({ setState, stateRef }: Params) {
 
   return {
     updateProfile,
+    updateStudioProfile,
     completeSignUpOnboarding,
     completeHostOnboarding,
+    submitStudioVerification,
     loginUser,
     signOut,
   };

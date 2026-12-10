@@ -97,7 +97,9 @@ interface IllustrationProps {
 }
 
 // Illustration art: a token adds no value
-export function CatRunningIllustration({ className = 'w-64 h-auto' }: IllustrationProps) {
+export function CatRunningIllustration({
+  className = 'w-64 h-auto',
+}: IllustrationProps) {
   return (
     <svg
       viewBox="0 0 320 200"
@@ -308,7 +310,9 @@ export function CatRunningIllustration({ className = 'w-64 h-auto' }: Illustrati
 }
 
 // Illustration art: a token adds no value
-export function CatOnHillIllustration({ className = 'w-72 h-auto' }: IllustrationProps) {
+export function CatOnHillIllustration({
+  className = 'w-72 h-auto',
+}: IllustrationProps) {
   return (
     <svg
       viewBox="0 0 320 260"

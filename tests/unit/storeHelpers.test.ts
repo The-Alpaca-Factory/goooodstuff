@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildBooking, buildWalkInBooking } from '../../src/store/bookingBuilders';
+import {
+  buildBooking,
+  buildWalkInBooking,
+} from '../../src/store/bookingBuilders';
 import {
   buildHostListing,
   computeBudgetTier,
@@ -18,7 +21,7 @@ import type { CreateHostListingInput } from '../../src/types';
 import { makeWorkshop } from './fixtures';
 
 function makeInput(
-  overrides: Partial<CreateHostListingInput> = {}
+  overrides: Partial<CreateHostListingInput> = {},
 ): CreateHostListingInput {
   return {
     title: '  Clay Night  ',
@@ -87,7 +90,9 @@ describe('listing field helpers', () => {
 
   it('cleans session times and adds a fallback day when none remain', () => {
     expect(
-      normalizeSessionTimes({ '2026-08-21': [' 18:00', '14:00', '14:00', ' '] })
+      normalizeSessionTimes({
+        '2026-08-21': [' 18:00', '14:00', '14:00', ' '],
+      }),
     ).toEqual({ '2026-08-21': ['14:00', '18:00'] });
     const fallback = normalizeSessionTimes({ '': ['10:00'], '2026-08-22': [] });
     expect(Object.values(fallback)).toEqual([['14:00']]);
@@ -126,7 +131,7 @@ describe('buildHostListing', () => {
         maxGroupSize: 0,
         youthAllowed: false,
         mapPos: { x: 500, y: -20 },
-      })
+      }),
     );
     expect(listing.title).toBe('Untitled Workshop');
     expect(listing.price).toBe(0);
@@ -172,7 +177,7 @@ describe('booking builders', () => {
   it('falls back to the profile name and picks the first contact', () => {
     const booking = buildBooking(
       { ...base, guestName: ' ', guestPhone: ' 081 ', guestEmail: 'a@b.co' },
-      'Fallback'
+      'Fallback',
     );
     expect(booking.guestName).toBe('Fallback');
     expect(booking.guestContact).toBe('081');
@@ -193,7 +198,7 @@ describe('booking builders', () => {
         youth: 2,
         checkInNow: true,
       },
-      listing
+      listing,
     );
     expect(booking.guestName).toBe('Walk-in Guest');
     expect(booking.totalPrice).toBe(900 + 2 * 450);
@@ -213,7 +218,7 @@ describe('booking builders', () => {
         adults: 0,
         youth: 3,
       },
-      listing
+      listing,
     );
     expect(booking.adults).toBe(1);
     expect(booking.youths).toBe(0);
