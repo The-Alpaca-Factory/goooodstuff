@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { ALL_CATEGORIES } from '../data/listings';
 import { fetchPublishedListings } from '../services/listingsService';
+import { takeEarlyListings } from '../services/prefetchedListings';
 import { useAuth } from './auth';
 import type { ListingCategory, Listing } from '../types';
 import {
@@ -64,11 +65,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
     setListingsLoading(true);
     setListingsError(null);
-    const { listings, error } = await fetchPublishedListings();
-    if (error) {
-      setListingsError(error);
+    const early = await takeEarlyListings();
+    if (early) {
+      setPublicListings(early);
     } else {
-      setPublicListings(listings);
+      const { listings, error } = await fetchPublishedListings();
+      if (error) {
+        setListingsError(error);
+      } else {
+        setPublicListings(listings);
+      }
     }
     setListingsLoading(false);
   }, [isSupabaseConfigured]);

@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { supabasePreconnect } from './vite-plugins/supabasePreconnect';
+import { earlyListingsFetch } from './vite-plugins/earlyListingsFetch';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
@@ -14,6 +15,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       supabasePreconnect(env.VITE_SUPABASE_URL),
+      earlyListingsFetch(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY),
     ],
     // `wrangler dev` serves the Worker routes on 8787
     server: { proxy: { '/api': 'http://localhost:8787' } },

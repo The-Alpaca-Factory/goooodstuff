@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { LISTING_CARD_SELECT, DISCOVER_PAGE_SIZE } from './listingCardQuery';
 import { migrateLegacyActivityImageUrl } from '../utils/url';
 import {
   ALL_CATEGORIES,
@@ -484,44 +485,6 @@ export function mapDbListingCardToListing(
   };
 }
 
-const DISCOVER_PAGE_SIZE = 50;
-
-const LISTING_CARD_SELECT = `
-  id,
-  studio_id,
-  slug,
-  title,
-  tagline,
-  category,
-  custom_category_label,
-  neighborhood,
-  meeting_point,
-  price,
-  youth_allowed,
-  youth_price,
-  duration_hours,
-  max_group_size,
-  images,
-  status,
-  rating_avg,
-  review_count,
-  created_at,
-  studio:studios!inner (
-    id,
-    name,
-    verification_status
-  ),
-  sessions (
-    id,
-    listing_id,
-    starts_at,
-    ends_at,
-    capacity,
-    booked_seats,
-    status
-  )
-`;
-
 const LISTING_PUBLIC_SELECT = `
   id,
   studio_id,
@@ -609,13 +572,13 @@ export async function fetchPublishedListings(
     return { listings: [], error: error.message };
   }
 
-  const rows = ((data ?? []) as unknown as DbListingCardRow[]).filter(
-    isPubliclyVisibleListingRow,
-  );
-  return {
-    listings: rows.map((row) => mapDbListingCardToListing(row, now)),
-    error: null,
-  };
+  return { listings: mapPublishedListingRows(data, now), error: null };
+}
+
+export function mapPublishedListingRows(data: unknown, now: Date): Listing[] {
+  return ((data ?? []) as DbListingCardRow[])
+    .filter(isPubliclyVisibleListingRow)
+    .map((row) => mapDbListingCardToListing(row, now));
 }
 
 export async function fetchPublishedListingBySlug(
