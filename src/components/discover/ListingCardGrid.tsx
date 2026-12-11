@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { SearchX, Sparkles, Star } from 'lucide-react';
 import { formatPrice, formatSessionBadge } from '../../data/listings';
 import { CategoryIcon } from '../CategoryIcon';
@@ -60,8 +60,6 @@ export function ListingCardGrid({
   hasActiveFilters = true,
   onResetFilters,
 }: ListingCardGridProps) {
-  const navigate = useNavigate();
-
   if (listings.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-3xl bg-secondary/70 px-6 py-12 text-center">
@@ -102,25 +100,11 @@ export function ListingCardGrid({
         const listingUrl = getListingPath(listing.slug);
 
         return (
-          <article
+          <Link
             key={listing.slug}
-            onClick={() =>
-              navigate(listingUrl, {
-                state: createListingNavState('/discover'),
-              })
-            }
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                navigate(listingUrl, {
-                  state: createListingNavState('/discover'),
-                });
-              }
-            }}
-            role="button"
-            tabIndex={0}
-            aria-label={`${listing.title} in ${listing.neighborhood}, ${formatPrice(listing.price)}`}
-            className="group flex cursor-pointer flex-col overflow-hidden rounded-[24px] bg-secondary/75 transition-all duration-200 hover:bg-secondary active:scale-[0.985]"
+            to={listingUrl}
+            state={createListingNavState('/discover')}
+            className="group flex flex-col overflow-hidden rounded-[24px] bg-secondary/75 transition-all duration-200 hover:bg-secondary active:scale-[0.985]"
           >
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[22px] bg-slate-200">
               {heroImage?.url && (
@@ -192,7 +176,7 @@ export function ListingCardGrid({
                 </span>
               </div>
             </div>
-          </article>
+          </Link>
         );
       })}
     </div>
