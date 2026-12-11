@@ -23,7 +23,7 @@ An issue leaves `needs-triage` for `ready-for-agent` or `ready-for-human` only a
 
 Only a maintainer with write access adds `ready-for-agent` or `ready-for-human`, and only after reading the brief. A direct label change is not an exception: the brief is still needed.
 
-The `Triage gate` workflow (`.github/workflows/triage-gate.yml`) enforces this for every agent provider and every person. When one of the two labels is added, it checks that a maintainer (not a bot) added it and that the issue body or a comment holds a complete brief. If either check fails, it removes the label, puts back `needs-triage` and comments with what is missing. The check is `scripts/check-triage-brief.ts`.
+The `Triage gate` workflow (`.github/workflows/triage-gate.yml`) enforces this for every agent provider and every person. When one of the two labels is added, it checks that a maintainer (not a bot) added it and that the issue body or a comment holds a complete brief. If both pass, it removes `needs-triage` and `needs-info`, so the issue keeps one triage state. If either check fails, it removes the label, puts back `needs-triage` and comments with what is missing. The check is `scripts/check-triage-brief.ts`.
 
 The gate checks that the brief is complete, not that the grilling was good. The maintainer who adds the label is responsible for that.
 

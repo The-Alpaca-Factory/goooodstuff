@@ -34,6 +34,7 @@ jobs:
           SENDER: ${{ github.event.sender.login }}
           SENDER_TYPE: ${{ github.event.sender.type }}
           ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
         run: |
           # REST only: a GraphQL outage once left the label on an issue with no brief (#274).
           retry() {
@@ -78,6 +79,12 @@ jobs:
           fi
 
           if [ ! -s "$problems" ]; then
+            # An issue carries one triage state, so the ready label replaces the earlier ones.
+            for earlier in needs-triage needs-info; do
+              case ",$ISSUE_LABELS," in
+                *",$earlier,"*) retry gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/$earlier" --silent ;;
+              esac
+            done
             echo "Issue #$NUMBER has a complete Agent Brief, added by @$SENDER."
             exit 0
           fi
