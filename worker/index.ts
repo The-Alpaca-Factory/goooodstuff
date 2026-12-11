@@ -1,5 +1,6 @@
 import { app } from './api';
 import { DISCOVER_PATH, handleDiscoverRequest } from './discover';
+import { LISTINGS_PREFIX, handleListingRequest } from './listing';
 import type { Env } from './types';
 
 export default {
@@ -8,7 +9,10 @@ export default {
     if (pathname === DISCOVER_PATH) {
       return handleDiscoverRequest(req, env, ctx);
     }
-    // Only /api/* and /discover reach the Worker (run_worker_first), so this is the API.
+    if (pathname.startsWith(LISTINGS_PREFIX)) {
+      return handleListingRequest(req, env, ctx);
+    }
+    // Only /api/*, /discover and /listings/* reach the Worker (run_worker_first), so this is the API.
     return app.fetch(req, env, ctx);
   },
 } satisfies ExportedHandler<Env>;

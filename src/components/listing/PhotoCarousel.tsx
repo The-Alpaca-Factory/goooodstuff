@@ -7,6 +7,10 @@ import {
   Share2,
 } from 'lucide-react';
 import type { ListingImage } from '../../types/index';
+import {
+  LISTING_HERO_SIZES,
+  getActivityImageSrcSet,
+} from '../../utils/responsiveImage';
 
 interface PhotoCarouselProps {
   images: ListingImage[];
@@ -62,6 +66,9 @@ export function PhotoCarousel({
           >
             <img
               src={img.url}
+              srcSet={i === 0 ? getActivityImageSrcSet(img.url) : undefined}
+              sizes={i === 0 ? LISTING_HERO_SIZES : undefined}
+              fetchPriority={i === 0 ? 'high' : undefined}
               alt={img.alt}
               className="h-full w-full object-cover"
               loading={i === 0 ? 'eager' : 'lazy'}
