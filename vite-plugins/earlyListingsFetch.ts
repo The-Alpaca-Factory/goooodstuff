@@ -38,6 +38,14 @@ export function addScriptHashToHeaders(
   return patched === headers ? null : patched;
 }
 
+// The charset meta must stay within the first 1024 bytes, so the script goes after it
+export function insertAfterCharset(html: string, tag: string): string {
+  const charset = /<meta\s+charset=[^>]*>/i.exec(html);
+  if (!charset) return html.replace(/<head[^>]*>/i, (head) => `${head}${tag}`);
+  const end = charset.index + charset[0].length;
+  return `${html.slice(0, end)}${tag}${html.slice(end)}`;
+}
+
 // Starts the public Discover request from the HTML, before the JS bundle downloads (anon key is public)
 export function earlyListingsFetch(
   supabaseUrl: string | undefined,
@@ -53,9 +61,12 @@ export function earlyListingsFetch(
       outDir = config.build.outDir;
       root = config.root;
     },
-    transformIndexHtml() {
-      if (!script) return;
-      return [{ tag: 'script', children: script, injectTo: 'head-prepend' }];
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        if (!script) return;
+        return insertAfterCharset(html, `<script>${script}</script>`);
+      },
     },
     closeBundle() {
       if (!script) return;

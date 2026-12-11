@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { Calendar, Menu, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ALL_CATEGORIES, formatDateShort } from '../data/listings';
 import {
@@ -10,12 +10,9 @@ import { useAuth } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 import { getPersonalizationScore } from '../utils/personalization';
 import { CategoryIcon } from '../components/CategoryIcon';
-import { NavDrawer } from '../components/NavDrawer';
 import { ListingCardGrid } from '../components/discover/ListingCardGrid';
 import { ListingGridSkeleton } from '../components/discover/ListingGridSkeleton';
 import { ListingsLoadError } from '../components/discover/ListingsLoadError';
-import { DateStrip } from '../components/discover/DateStrip';
-import { FiltersSheet } from '../components/discover/FiltersSheet';
 import { EMPTY_SHEET_FILTERS } from '../utils/discoverFilters';
 import { type SheetFilters } from '../utils/discoverFilters';
 import {
@@ -26,6 +23,20 @@ import {
 } from '../utils/discoverListingQuery';
 import { SortDropdown } from '../components/discover/SortDropdown';
 import type { ListingCategory, SortOption } from '../types';
+
+const NavDrawer = lazy(() =>
+  import('../components/NavDrawer').then((m) => ({ default: m.NavDrawer })),
+);
+const DateStrip = lazy(() =>
+  import('../components/discover/DateStrip').then((m) => ({
+    default: m.DateStrip,
+  })),
+);
+const FiltersSheet = lazy(() =>
+  import('../components/discover/FiltersSheet').then((m) => ({
+    default: m.FiltersSheet,
+  })),
+);
 
 export function DiscoverPage() {
   const { allListings, listingsLoading, listingsError } = useListingsSlice();
@@ -183,6 +194,8 @@ export function DiscoverPage() {
           />
           <input
             type="text"
+            id="discover-search"
+            name="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search workshops, studios, areas..."
@@ -225,11 +238,13 @@ export function DiscoverPage() {
       </div>
 
       {dateOpen && (
-        <DateStrip
-          selectedDate={selectedDate}
-          onSelectDate={setSelectedDate}
-          onDone={() => setDateOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <DateStrip
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            onDone={() => setDateOpen(false)}
+          />
+        </Suspense>
       )}
 
       <div
@@ -327,16 +342,24 @@ export function DiscoverPage() {
         )}
       </main>
 
-      <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      {drawerOpen && (
+        <Suspense fallback={null}>
+          <NavDrawer open onClose={() => setDrawerOpen(false)} />
+        </Suspense>
+      )}
 
-      <FiltersSheet
-        open={filtersOpen}
-        filters={sheetFilters}
-        categories={discoverCategories}
-        getMatchCount={getMatchCountForDraft}
-        onApply={(next) => setSheetFilters(next)}
-        onClose={() => setFiltersOpen(false)}
-      />
+      {filtersOpen && (
+        <Suspense fallback={null}>
+          <FiltersSheet
+            open
+            filters={sheetFilters}
+            categories={discoverCategories}
+            getMatchCount={getMatchCountForDraft}
+            onApply={(next) => setSheetFilters(next)}
+            onClose={() => setFiltersOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
