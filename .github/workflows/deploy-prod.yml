@@ -66,6 +66,8 @@ jobs:
     environment:
       name: production
       url: ${{ steps.deploy.outputs.deployment-url }}
+    outputs:
+      url: ${{ steps.deploy.outputs.deployment-url }}
     env:
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
@@ -108,3 +110,15 @@ jobs:
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
           WRANGLER_ENV: production
+
+  notify:
+    needs: deploy
+    permissions:
+      contents: read
+      issues: read
+    uses: ./.github/workflows/notify-discord.yml
+    with:
+      kind: release
+      tag: ${{ inputs.tag }}
+      app_url: ${{ needs.deploy.outputs.url }}
+    secrets: inherit
