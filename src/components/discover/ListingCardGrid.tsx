@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { prefetchListing } from '../../services/listingPrefetch';
 import { SearchX, Sparkles, Star } from 'lucide-react';
 import { formatPrice } from '../../data/listings';
 import { CategoryIcon } from '../CategoryIcon';
@@ -70,6 +71,9 @@ export function ListingCardGrid({
             key={listing.slug}
             to={listingUrl}
             state={createListingNavState('/discover')}
+            onPointerDown={() => prefetchListing(listing.slug)}
+            onFocus={() => prefetchListing(listing.slug)}
+            onMouseEnter={() => prefetchListing(listing.slug)}
             className="group flex flex-col overflow-hidden rounded-[24px] bg-secondary/75 transition-all duration-200 hover:bg-secondary active:scale-[0.985]"
           >
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[22px] bg-slate-200">

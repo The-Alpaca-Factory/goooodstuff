@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './index.css';
+import { prefetchListingForPath } from './services/listingPrefetch';
 
 const RELOAD_FLAG = 'goooodstuff_chunk_reload';
 const RELOAD_COOLDOWN_MS = 60_000;
@@ -13,6 +14,12 @@ window.addEventListener('vite:preloadError', () => {
   sessionStorage.setItem(RELOAD_FLAG, String(Date.now()));
   window.location.reload();
 });
+
+if (
+  prefetchListingForPath(window.location.pathname, import.meta.env.BASE_URL)
+) {
+  void import('./pages/ListingDetailPage');
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

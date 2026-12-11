@@ -3,8 +3,12 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import {
+  fetchListingCached,
+  fetchReviewsCached,
+  invalidateListingCache,
+} from '../services/listingPrefetch';
+import {
   fetchListingReviews,
-  fetchListingReviewsBySlug,
   getReviewEligibility,
   submitListingReview,
   toListingReview,
@@ -100,14 +104,12 @@ export default function ListingDetailPage() {
     setDirectLoading(true);
     setDirectSettled(false);
 
-    void fetchPublishedListingBySlug(slug).then(
-      ({ listing: fetchedListing }) => {
-        if (cancelled) return;
-        setDirectListing(fetchedListing);
-        setDirectLoading(false);
-        setDirectSettled(true);
-      },
-    );
+    void fetchListingCached(slug).then(({ listing: fetchedListing }) => {
+      if (cancelled) return;
+      setDirectListing(fetchedListing);
+      setDirectLoading(false);
+      setDirectSettled(true);
+    });
 
     return () => {
       cancelled = true;
@@ -124,7 +126,7 @@ export default function ListingDetailPage() {
     let cancelled = false;
     setReviewsLoading(true);
 
-    void fetchListingReviewsBySlug(slug).then(({ reviews }) => {
+    void fetchReviewsCached(slug).then(({ reviews }) => {
       if (cancelled) return;
       setLiveReviews(reviews.map(toListingReview));
       setReviewsLoading(false);
@@ -179,6 +181,7 @@ export default function ListingDetailPage() {
       setCanSubmitReview(false);
       setHasReviewed(true);
 
+      invalidateListingCache(listingSlug);
       const [reviewsRes, listingRes] = await Promise.all([
         fetchListingReviews(listingId),
         fetchPublishedListingBySlug(listingSlug),
