@@ -5,31 +5,79 @@ on:
     paths: ['.github/workflows/tmp-208-spike.yml']
 permissions:
   contents: read
+env:
+  SUPABASE_REALTIME_ENABLED: 'false'
+  IMAGES: >-
+    public.ecr.aws/supabase/postgres:17.12.0.006
+    public.ecr.aws/supabase/storage-api:v1.103.0
+    public.ecr.aws/supabase/gotrue:v2.199.0
+    public.ecr.aws/supabase/postgrest:v16.6
+    public.ecr.aws/supabase/kong:2.8.1
 jobs:
-  start:
+  seed-cache:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ${{ runner.temp }}/images.tar.zst
+          key: tmp208-images-v1
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          for i in $IMAGES; do docker pull -q "$i" & done; wait
+          docker save $IMAGES | zstd -T0 -1 -o "$RUNNER_TEMP/images.tar.zst"
+          ls -la "$RUNNER_TEMP/images.tar.zst"
+
+  measure:
+    needs: seed-cache
     strategy:
       fail-fast: false
       matrix:
-        variant: [baseline, norealtime]
-        rep: [1, 2, 3]
+        variant: [norealtime, cache, prepull]
+        rep: [1, 2, 3, 4]
     name: ${{ matrix.variant }} ${{ matrix.rep }}
     runs-on: ubuntu-latest
     steps:
+      - name: Pre-pull images in the background
+        if: matrix.variant == 'prepull'
+        run: for i in $IMAGES; do nohup docker pull -q "$i" > /dev/null 2>&1 & done
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-supabase-cli
-      - name: Start local Supabase
-        env:
-          SUPABASE_REALTIME_ENABLED: ${{ matrix.variant == 'norealtime' && 'false' || 'true' }}
-        run: |
-          s=$(date +%s)
-          supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta
-          echo "START_SECONDS=$(( $(date +%s) - s ))"
-      - run: supabase db lint --level error --fail-on error
-      - run: docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+      - uses: actions/cache/restore@v5
+        if: matrix.variant == 'cache'
+        with:
+          path: ${{ runner.temp }}/images.tar.zst
+          key: tmp208-images-v1
+          fail-on-cache-miss: true
+      - name: Load images
+        if: matrix.variant == 'cache'
+        run: zstd -dc "$RUNNER_TEMP/images.tar.zst" | docker load -q
+      - name: Node, Bun and install before start (prepull only)
+        if: matrix.variant == 'prepull'
+        run: echo "setup below runs before start in this variant"
+      - uses: actions/setup-node@v7
+        if: matrix.variant == 'prepull'
+        with:
+          node-version-file: .nvmrc
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: matrix.variant == 'prepull'
         with:
           bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+      - if: matrix.variant == 'prepull'
+        run: bun install --frozen-lockfile
+      - name: Start local Supabase
+        run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta
+      - run: supabase db lint --level error --fail-on error
+      - uses: actions/setup-node@v7
+        if: matrix.variant != 'prepull'
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: matrix.variant != 'prepull'
+        with:
+          bun-version-file: package.json
+      - if: matrix.variant != 'prepull'
+        run: bun install --frozen-lockfile
       - name: Integration tests
         run: |
           eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
