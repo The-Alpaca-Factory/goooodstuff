@@ -1,4 +1,4 @@
-name: PR issue link
+name: PR description
 
 on:
   pull_request:
@@ -9,16 +9,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-issue-link-${{ github.event.pull_request.number }}
+  group: pr-description-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  issue-link:
+  description:
     # Dependabot PRs have no issue or evidence; the quality gate still checks them.
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    # An edit that leaves the body unchanged (a title edit) would bill a minute for nothing.
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      (github.event.action != 'edited' || github.event.changes.body != null || github.event.changes.base != null)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
       - name: Check the PR description for an issue reference
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
@@ -31,3 +37,8 @@ jobs:
             echo "::error::The PR description does not link an issue. Add 'Closes #<issue-number>' if this PR finishes the issue, or 'Refs #<issue-number>' if it is only part of the work. If no issue exists, create one first."
             exit 1
           fi
+      - name: Check the PR description for evidence
+        if: ${{ !cancelled() }}
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node .github/scripts/check-pr-evidence.mjs
