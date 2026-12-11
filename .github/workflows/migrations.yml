@@ -35,6 +35,7 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup-supabase-cli
       # On a fresh runner, start creates an empty database and applies every migration and the seed.
+      # An image cache, a parallel pre-pull and SUPABASE_REALTIME_ENABLED=false each saved under 10 s (#208).
       - name: Start local Supabase and apply every migration from scratch
         run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta
       - name: Lint the database
