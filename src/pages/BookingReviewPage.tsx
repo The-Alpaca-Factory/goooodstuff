@@ -10,6 +10,7 @@ import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
+import { invalidateListingCache } from '../services/listingPrefetch';
 import { createFreeBooking } from '../services/bookingsService';
 import {
   CheckoutListingNotFound,
@@ -261,6 +262,7 @@ export default function BookingReviewPage() {
         guestNote: trimmedNote || null,
       });
       setSubmitting(false);
+      if (slug) invalidateListingCache(slug);
 
       if (error || !booking) {
         setSubmitError(

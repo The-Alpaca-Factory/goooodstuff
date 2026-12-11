@@ -10,58 +10,15 @@ import {
   mapPublishedListingRows,
   type DbListingRow,
 } from './listingCardMapper';
+import { LISTING_PUBLIC_SELECT } from './listingQuery';
 import type { Listing } from '../types';
 import type { DbClient } from '../lib/supabase';
 
 export * from './listingCardMapper';
-
-export const LISTING_PUBLIC_SELECT = `
-  id,
-  studio_id,
-  slug,
-  title,
-  tagline,
-  category,
-  custom_category_label,
-  neighborhood,
-  meeting_point,
-  meeting_note,
-  level,
-  price,
-  youth_allowed,
-  youth_price,
-  youth_note,
-  duration_hours,
-  max_group_size,
-  cancellation_policy,
-  images,
-  about,
-  promptpay_qr_url,
-  promptpay_account_name,
-  promptpay_id,
-  status,
-  rating_avg,
-  review_count,
-  created_at,
-  updated_at,
-  studio:studios!inner (
-    id,
-    name,
-    bio,
-    primary_neighborhood,
-    verification_status
-  ),
-  sessions (
-    id,
-    listing_id,
-    starts_at,
-    ends_at,
-    capacity,
-    booked_seats,
-    status,
-    cancel_reason
-  )
-`;
+export {
+  LISTING_PUBLIC_SELECT,
+  buildListingBySlugParams,
+} from './listingQuery';
 
 export async function fetchPublishedListings(
   client: DbClient | null = supabase,
@@ -109,15 +66,6 @@ export async function fetchListingsBySlugs(
   }
 
   return { listings: mapPublishedListingRows(data, now), error: null };
-}
-
-// Shared with the boot-time plain fetch so both paths send the same query
-export function buildListingBySlugParams(slug: string): URLSearchParams {
-  const params = new URLSearchParams();
-  params.set('select', LISTING_PUBLIC_SELECT.replace(/\s+/g, ''));
-  params.set('slug', `eq.${slug.trim()}`);
-  params.set('status', 'eq.published');
-  return params;
 }
 
 export function mapPublicListingRow(row: unknown): Listing | null {

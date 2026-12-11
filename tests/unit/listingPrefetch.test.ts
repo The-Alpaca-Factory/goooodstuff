@@ -12,11 +12,13 @@ import {
   mapDbReviewRow,
 } from '../../src/services/reviewsService';
 import {
-  buildPlainRestUrl,
   createListingCaches,
   createPlainLoaders,
-  matchListingSlug,
 } from '../../src/services/listingPrefetch';
+import {
+  buildPlainRestUrl,
+  matchListingSlug,
+} from '../../src/services/listingQuery';
 
 function setup(ttl = 1000) {
   let time = 0;
@@ -266,6 +268,34 @@ describe('plain loaders', () => {
     expect(await caches.listing('a')).toBe(fallback);
     await caches.reviews('a');
     expect(listing).toHaveBeenCalledTimes(1);
-    expect(reviews).not.toHaveBeenCalled();
+    expect(reviews).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('cache details', () => {
+  it('prunes entries older than the TTL when a new one is inserted', async () => {
+    const { caches, listing, advance } = setup(1000);
+    await caches.listing('a');
+    advance(1500);
+    await caches.listing('b');
+    await caches.listing('a');
+    expect(listing).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not keep anon reviews when the early listing is missing', async () => {
+    const { listing, reviews } = setup();
+    const earlyReviews = vi.fn(() =>
+      Promise.resolve({ reviews: [], error: null as string | null }),
+    );
+    const caches = createListingCaches({
+      listing,
+      reviews,
+      earlyListing: () => Promise.resolve(null),
+      earlyReviews,
+    });
+    caches.prefetchEarly('a');
+    await caches.reviews('a');
+    expect(earlyReviews).toHaveBeenCalledTimes(1);
+    expect(reviews).toHaveBeenCalledTimes(1);
   });
 });

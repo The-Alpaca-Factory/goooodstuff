@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './index.css';
-import { prefetchListingForPath } from './services/listingPrefetch';
+import { startBootListingFetch } from './services/listingQuery';
 
 const RELOAD_FLAG = 'goooodstuff_chunk_reload';
 const RELOAD_COOLDOWN_MS = 60_000;
@@ -16,7 +16,13 @@ window.addEventListener('vite:preloadError', () => {
 });
 
 if (
-  prefetchListingForPath(window.location.pathname, import.meta.env.BASE_URL)
+  startBootListingFetch(window.location.pathname, import.meta.env.BASE_URL, {
+    url:
+      (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '',
+    anonKey:
+      (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ??
+      '',
+  })
 ) {
   void import('./pages/ListingDetailPage');
 }

@@ -1,6 +1,9 @@
 import { getSessionUser } from '../lib/sessionUser';
 import { supabase } from '../lib/supabase';
+import { REVIEW_COLUMNS } from './listingQuery';
 import type { ListingReview } from '../types';
+
+export { buildReviewsBySlugParams } from './listingQuery';
 import type { DbClient } from '../lib/supabase';
 
 export interface DbReviewRow {
@@ -102,20 +105,6 @@ export function toListingReview(item: ListingReviewItem): ListingReview {
     date: item.dateLabel,
     text: item.comment,
   };
-}
-
-const REVIEW_COLUMNS =
-  'id, listing_id, booking_id, user_id, reviewer_name, rating, comment, created_at';
-
-export function buildReviewsBySlugParams(slug: string): URLSearchParams {
-  const params = new URLSearchParams();
-  params.set(
-    'select',
-    `${REVIEW_COLUMNS},listings!inner(slug)`.replace(/\s+/g, ''),
-  );
-  params.set('listings.slug', `eq.${slug.trim()}`);
-  params.set('order', 'created_at.desc,id.asc');
-  return params;
 }
 
 // Inner join on listings lets a deep link load reviews without waiting for the listing id.

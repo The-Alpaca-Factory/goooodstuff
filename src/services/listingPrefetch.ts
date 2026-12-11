@@ -1,10 +1,16 @@
 import {
   buildListingBySlugParams,
+  buildReviewsBySlugParams,
+  fetchPlainRows,
+  hasBootListing,
+  takeBootRows,
+  type PlainFetchConfig,
+} from './listingQuery';
+import {
   fetchPublishedListingBySlug,
   mapPublicListingRow,
 } from './listingsService';
 import {
-  buildReviewsBySlugParams,
   fetchListingReviewsBySlug,
   mapDbReviewRow,
   type DbReviewRow,
@@ -25,6 +31,12 @@ function createCache<T extends Result>(
   now: () => number,
 ) {
   const entries = new Map<string, Entry<T>>();
+
+  function prune() {
+    for (const [key, entry] of entries) {
+      if (now() - entry.at >= ttlMs) entries.delete(key);
+    }
+  }
 
   return {
     // Tries `early` first and falls back to `load` when it yields null, all in one cache entry
@@ -49,6 +61,7 @@ function createCache<T extends Result>(
             },
           ),
       };
+      prune();
       entries.set(key, entry);
       entry.promise.catch(() => undefined);
     },
@@ -70,6 +83,7 @@ function createCache<T extends Result>(
           },
         ),
       };
+      prune();
       entries.set(key, entry);
       return entry.promise;
     },
@@ -110,10 +124,19 @@ export function createListingCaches(
     prefetchEarly(slug: string) {
       if (!slug.trim()) return;
       const { earlyListing, earlyReviews } = loaders;
-      if (earlyListing) listings.seed(slug, () => earlyListing(slug.trim()));
-      else void listings.get(slug).catch(() => undefined);
-      if (earlyReviews) reviews.seed(slug, () => earlyReviews(slug.trim()));
-      else void reviews.get(slug).catch(() => undefined);
+      if (!earlyListing || !earlyReviews) {
+        this.prefetch(slug);
+        return;
+      }
+      const key = slug.trim();
+      let listingEarly: Promise<ListingResult | null> | undefined;
+      const startListing = () => (listingEarly ??= earlyListing(key));
+      listings.seed(slug, startListing);
+      // An owner can see more reviews than anon, so reviews are kept only when the anon listing was found
+      reviews.seed(slug, async () => {
+        const reviewsEarly = earlyReviews(key);
+        return (await startListing()) ? reviewsEarly : null;
+      });
     },
     invalidate(slug: string) {
       listings.delete(slug);
@@ -126,46 +149,19 @@ export function createListingCaches(
   };
 }
 
-export interface PlainFetchConfig {
-  url: string;
-  anonKey: string;
-  fetchImpl?: typeof fetch;
-}
-
-export function buildPlainRestUrl(
-  config: PlainFetchConfig,
-  table: string,
-  params: URLSearchParams,
-): string {
-  const query = new URLSearchParams(params);
-  // A query-param key keeps this a simple CORS request, so the browser skips the OPTIONS preflight
-  query.set('apikey', config.anonKey);
-  return `${config.url.replace(/\/+$/, '')}/rest/v1/${table}?${query.toString()}`;
-}
-
-async function plainRows(
-  config: PlainFetchConfig,
-  table: string,
-  params: URLSearchParams,
-): Promise<unknown[] | null> {
-  try {
-    const response = await (config.fetchImpl ?? fetch)(
-      buildPlainRestUrl(config, table, params),
-    );
-    if (!response.ok) return null;
-    const rows: unknown = await response.json();
-    return Array.isArray(rows) ? rows : null;
-  } catch {
-    return null;
-  }
-}
-
-// Plain fetch, no supabase-js: any failure or missing row yields null so the page falls back to the client path
 export function createPlainLoaders(config: PlainFetchConfig) {
+  const rowsFor = (
+    slug: string,
+    kind: 'listing' | 'reviews',
+    table: string,
+    params: URLSearchParams,
+  ) => takeBootRows(slug, kind) ?? fetchPlainRows(config, table, params);
+
   return {
     async earlyListing(slug: string): Promise<ListingResult | null> {
-      const rows = await plainRows(
-        config,
+      const rows = await rowsFor(
+        slug,
+        'listing',
         'listings',
         buildListingBySlugParams(slug),
       );
@@ -173,8 +169,9 @@ export function createPlainLoaders(config: PlainFetchConfig) {
       return listing ? { listing, error: null } : null;
     },
     async earlyReviews(slug: string): Promise<ReviewsResult | null> {
-      const rows = await plainRows(
-        config,
+      const rows = await rowsFor(
+        slug,
+        'reviews',
         'reviews',
         buildReviewsBySlugParams(slug),
       );
@@ -201,38 +198,15 @@ const caches = createListingCaches({
     : {}),
 });
 
-export const fetchListingCached = caches.listing;
-export const fetchReviewsCached = caches.reviews;
+// A deep link started its requests in main.tsx; adopt them before the first read so nothing is sent twice
+export function fetchListingCached(slug: string) {
+  if (hasBootListing(slug)) caches.prefetchEarly(slug);
+  return caches.listing(slug);
+}
+export function fetchReviewsCached(slug: string) {
+  if (hasBootListing(slug)) caches.prefetchEarly(slug);
+  return caches.reviews(slug);
+}
 export const prefetchListing = caches.prefetch;
-export const prefetchListingEarly = caches.prefetchEarly;
 export const invalidateListingCache = caches.invalidate;
 export const clearListingCacheForTests = caches.clear;
-
-// Only the detail route itself: /book, /review and /pay load their own data.
-export function matchListingSlug(
-  pathname: string,
-  basePath: string,
-): string | null {
-  const base = basePath.replace(/\/+$/, '');
-  if (base && pathname !== base && !pathname.startsWith(`${base}/`)) {
-    return null;
-  }
-  const match = /^\/listings\/([^/]+)\/?$/.exec(pathname.slice(base.length));
-  if (!match) return null;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return null;
-  }
-}
-
-// Runs at boot so the listing request overlaps the page chunk download instead of waiting for it.
-export function prefetchListingForPath(
-  pathname: string,
-  basePath: string,
-): boolean {
-  const slug = matchListingSlug(pathname, basePath);
-  if (!slug) return false;
-  prefetchListingEarly(slug);
-  return true;
-}

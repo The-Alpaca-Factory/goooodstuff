@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchListingCached } from '../../services/listingPrefetch';
+import { fetchPublishedListingBySlug } from '../../services/listingsService';
 import type { Listing } from '../../types';
 
 export function useLiveListing(
@@ -22,7 +22,7 @@ export function useLiveListing(
     let cancelled = false;
     setFetchingListing(!storeListing || Boolean(storeListing.cardOnly));
 
-    fetchListingCached(slug).then(({ listing }) => {
+    fetchPublishedListingBySlug(slug).then(({ listing }) => {
       if (cancelled) return;
       if (listing) {
         setLiveListing(listing);
