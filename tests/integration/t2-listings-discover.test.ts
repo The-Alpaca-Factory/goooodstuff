@@ -595,7 +595,8 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     expect(paid?.category).toBe('Other');
     expect(paid?.customCategoryLabel).toBe('Tufting · ทอพรม');
     expect(paid?.hostName).toBe('สตูดิโออารีย์ · Ari Makers Lab');
-    expect(paid?.cancellationPolicyCode).toBe('non_refundable');
+    expect(paid?.cardOnly).toBe(true);
+    expect(paid?.cancellationPolicyCode).toBeUndefined();
     expect(paid?.sessions?.length).toBe(2); // open + full; cancelled excluded
     expect(paid?.remainingSeats).toBe(4); // 6 - 2 on next open session
 
@@ -604,6 +605,8 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
       await fetchPublishedListingBySlug(paidSlug, anonClient);
     expect(bySlugErr).toBeNull();
     expect(bySlug?.id).toBe(approvedPaidListingId);
+    expect(bySlug?.cardOnly).toBeUndefined();
+    expect(bySlug?.cancellationPolicyCode).toBe('non_refundable');
 
     const { listing: freeBySlug, error: freeBySlugErr } =
       await fetchPublishedListingBySlug(unverifiedFreeSlug, anonClient);
