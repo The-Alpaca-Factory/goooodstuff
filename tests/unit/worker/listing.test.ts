@@ -16,6 +16,7 @@ const PAGE =
 class FakeHTMLRewriter {
   private append = '';
   private root = '';
+  private after = '';
   on(selector: string, handler: { element(el: unknown): void }) {
     handler.element({
       append: (html: string) => {
@@ -24,6 +25,9 @@ class FakeHTMLRewriter {
       setInnerContent: (html: string) => {
         this.root = html;
       },
+      after: (html: string) => {
+        this.after = html;
+      },
     });
     void selector;
     return this;
@@ -31,12 +35,16 @@ class FakeHTMLRewriter {
   transform(res: Response): Response {
     const extra = this.append;
     const root = this.root;
+    const after = this.after;
     return new Response(
       new ReadableStream({
         async start(controller) {
           const text = (await res.text())
             .replace('</head>', `${extra}</head>`)
-            .replace('<div id="root"></div>', `<div id="root">${root}</div>`);
+            .replace(
+              '<div id="root"></div>',
+              `<div id="root">${root}</div>${after}`,
+            );
           controller.enqueue(new TextEncoder().encode(text));
           controller.close();
         },

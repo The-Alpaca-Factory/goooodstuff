@@ -3,7 +3,8 @@ import {
   LISTING_HERO_SIZES,
   getActivityImageSrcSet,
 } from '../src/utils/responsiveImage';
-import { peekRows, plainRequest } from './discover';
+import { INJECTED_LISTING_HERO_ELEMENT_ID } from '../src/services/listingCardQuery';
+import { peekRows, plainRequest, serializeForScript } from './discover';
 import { errorFields, log } from './log';
 import type { Env } from './types';
 
@@ -13,8 +14,7 @@ export const LISTINGS_PREFIX = '/listings/';
 
 const LISTING_PATH = /^\/listings\/([^/]+)\/?$/;
 
-// The Worker also receives /listings/:slug/book and the like, which handleListingRequest hands to the assets.
-// Only the detail page itself: /listings/:slug/book and the like have no hero.
+// Only the detail page has a hero; /listings/:slug/book and the like go to the assets.
 export function matchListingSlug(pathname: string): string | null {
   const match = LISTING_PATH.exec(pathname);
   if (!match) return null;
@@ -42,14 +42,18 @@ export function buildHeroPreload(url: string): string {
   return `<link rel="preload" as="image" href="${escapeAttr(url)}"${set} fetchpriority="high">`;
 }
 
-// Same box and image attributes as PhotoCarousel's first photo, so Chrome counts it as the LCP element
-// and the React-rendered copy (same size) does not replace it as a later candidate. React clears #root on mount.
+// Copy of ListingHeroPlaceholder (src/components/listing/ListingHeroImage.tsx): inline styles because the Tailwind classes are not in the HTML.
+// BASE_URL is always '/' in the Worker, so nothing here adds a base path.
 export function buildHeroPlaceholder(url: string, alt: string): string {
   const srcSet = getActivityImageSrcSet(url);
   const set = srcSet
     ? ` srcset="${escapeAttr(srcSet)}" sizes="${escapeAttr(LISTING_HERO_SIZES)}"`
     : '';
   return `<div style="position:relative;height:300px;max-width:28rem;margin:0 auto;overflow:hidden;background:var(--ink)"><img src="${escapeAttr(url)}"${set} alt="${escapeAttr(alt)}" fetchpriority="high" width="1200" height="900" style="height:100%;width:100%;object-fit:cover"></div>`;
+}
+
+export function buildHeroData(slug: string, url: string, alt: string): string {
+  return `<script type="application/json" id="${INJECTED_LISTING_HERO_ELEMENT_ID}">${serializeForScript({ slug, url, alt })}</script>`;
 }
 
 export async function handleListingRequest(
@@ -93,6 +97,7 @@ export async function handleListingRequest(
           el.setInnerContent(buildHeroPlaceholder(hero.url, hero.alt), {
             html: true,
           });
+          el.after(buildHeroData(slug, hero.url, hero.alt), { html: true });
         },
       })
       .transform(page);

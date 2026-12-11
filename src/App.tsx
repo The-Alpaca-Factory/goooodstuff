@@ -4,6 +4,7 @@ import {
   Navigate,
   Route,
   Routes,
+  matchPath,
   useLocation,
   useParams,
 } from 'react-router-dom';
@@ -12,6 +13,8 @@ import { ToastProvider } from './store/ToastContext';
 import { AppStoreProvider } from './store/AppStoreContext';
 import { MobileShell } from './components/MobileShell';
 import { ToastHost } from './components/ToastHost';
+import { ListingHeroPlaceholder } from './components/listing/ListingHeroImage';
+import { readInjectedListingHero } from './services/listingHero';
 import WelcomePage from './pages/WelcomePage';
 import DiscoverPage from './pages/DiscoverPage';
 
@@ -42,6 +45,10 @@ const HostListingFormPage = lazy(
 const HostGuestsPage = lazy(() => import('./pages/host/HostGuestsPage'));
 
 function PageFallback() {
+  const { pathname } = useLocation();
+  const slug = matchPath('/listings/:slug', pathname)?.params.slug;
+  const hero = readInjectedListingHero(slug);
+  if (hero) return <ListingHeroPlaceholder image={hero} />;
   return (
     <div
       role="status"
