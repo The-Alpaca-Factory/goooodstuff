@@ -157,19 +157,20 @@ describe('renderDiscoverFirstScreen', () => {
     );
   });
 
-  it('renders at most six cards, best rated first, with the first image eager and high priority', () => {
+  it('renders only the first row of cards, best rated first, with the first image eager and high priority', () => {
     const listings = mapPublishedListingRows(ROWS, NOW);
     const doc = new DOMParser().parseFromString(
       renderDiscoverFirstScreen(listings),
       'text/html',
     );
     const links = [...doc.querySelectorAll('a[href^="/listings/"]')];
-    expect(links).toHaveLength(6);
+    expect(links).toHaveLength(2);
     expect(links[0].getAttribute('href')).toBe('/listings/e');
     const images = [...doc.querySelectorAll('img')];
     expect(images[0].getAttribute('fetchpriority')).toBe('high');
     expect(images[0].getAttribute('loading')).toBe('eager');
-    expect(images[2].getAttribute('loading')).toBe('lazy');
+    expect(images[1].getAttribute('loading')).toBe('eager');
+    expect(images[1].hasAttribute('fetchpriority')).toBe(false);
     expect(doc.querySelector('main p')?.textContent).toBe(
       'All listings · 8 listings',
     );

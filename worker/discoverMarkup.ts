@@ -12,7 +12,8 @@ import { getActivityImageSrcSet } from '../src/utils/responsiveImage';
 // Static copy of the Discover first screen (src/components/discover/DiscoverScreen.tsx).
 // tests/unit/worker/discoverMarkup.test.ts renders the React tree and fails when the two differ.
 
-export const FIRST_SCREEN_CARD_COUNT = 6;
+// Only the first row: every injected image starts downloading at once, and each one slows the LCP image on a slow link.
+export const FIRST_SCREEN_CARD_COUNT = 2;
 
 const ICONS = {
   Menu: {

@@ -4,7 +4,7 @@ import { getActivityImageSrcSet } from '../../src/utils/responsiveImage';
 describe('getActivityImageSrcSet', () => {
   it('builds a srcset for preset photos', () => {
     expect(getActivityImageSrcSet('/images/activities/yoga-1.webp')).toBe(
-      '/images/activities/yoga-1-400w.webp 400w, /images/activities/yoga-1-800w.webp 800w',
+      '/images/activities/yoga-1-400w.webp 400w, /images/activities/yoga-1-600w.webp 600w, /images/activities/yoga-1-800w.webp 800w',
     );
   });
 
