@@ -11,6 +11,13 @@ import {
   getSessionLabelForDate,
 } from '../../utils/listingCardLabels';
 
+// Loaded on first intent so the prefetch module and its mappers stay out of the entry chunk
+function prefetchListingOnIntent(slug: string) {
+  void import('../../services/listingPrefetch').then((m) =>
+    m.prefetchListing(slug),
+  );
+}
+
 interface ListingCardGridProps {
   listings: Listing[];
   selectedDate: string | null;
@@ -70,6 +77,8 @@ export function ListingCardGrid({
             key={listing.slug}
             to={listingUrl}
             state={createListingNavState('/discover')}
+            onPointerDown={() => prefetchListingOnIntent(listing.slug)}
+            onFocus={() => prefetchListingOnIntent(listing.slug)}
             className="group flex flex-col overflow-hidden rounded-[24px] bg-secondary/75 transition-all duration-200 hover:bg-secondary active:scale-[0.985]"
           >
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[22px] bg-slate-200">

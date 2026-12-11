@@ -16,6 +16,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
+import { invalidateListingCache } from '../services/listingPrefetch';
 import {
   createPaidBooking,
   uploadTransferSlip,
@@ -342,6 +343,7 @@ export default function BookingPayPage() {
       });
 
       setIsSubmitting(false);
+      if (slug) invalidateListingCache(slug);
 
       if (result.error || !result.booking) {
         setErrorMsg(
