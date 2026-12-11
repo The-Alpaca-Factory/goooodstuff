@@ -494,8 +494,16 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
       .eq('id', paidPublishedSessionId);
     expect(seedBookedErr).toBeNull();
 
-    // 1. Direct Postgres UPDATE with capacity < booked_seats MUST be rejected by CHECK constraint
-    const { error: directCheckErr } = await approvedHost.client
+    // 1. A Host's direct UPDATE changes no row (#221), and the CHECK constraint still rejects capacity < booked_seats
+    const { data: directRows, error: directHostErr } = await approvedHost.client
+      .from('sessions')
+      .update({ capacity: 2 })
+      .eq('id', paidPublishedSessionId)
+      .select('id');
+    expect(directHostErr).toBeNull();
+    expect(directRows).toEqual([]);
+
+    const { error: directCheckErr } = await adminClient
       .from('sessions')
       .update({ capacity: 2 })
       .eq('id', paidPublishedSessionId);

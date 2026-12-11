@@ -439,8 +439,8 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     expect(openErr).toBeNull();
     openSessionId = openSess!.id;
 
-    // Updating booked_seats above capacity is rejected
-    const { error: overbookUpdateErr } = await approvedHost.client
+    // Updating booked_seats above capacity is rejected; hosts cannot update sessions directly (#221)
+    const { error: overbookUpdateErr } = await adminClient
       .from('sessions')
       .update({ booked_seats: 7 })
       .eq('id', openSessionId);
