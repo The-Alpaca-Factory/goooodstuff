@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -21,7 +21,11 @@ export default defineConfig(({ mode }) => {
       inlineCss(),
     ],
     resolve: {
-      alias: { '@supabase/realtime-js': resolve('src/lib/realtimeStub.ts') },
+      alias: {
+        '@supabase/realtime-js': fileURLToPath(
+          new URL('./src/lib/realtimeStub.ts', import.meta.url),
+        ),
+      },
     },
     // `wrangler dev` serves the Worker routes on 8787
     server: { proxy: { '/api': 'http://localhost:8787' } },
