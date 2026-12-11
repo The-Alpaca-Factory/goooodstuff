@@ -9,6 +9,7 @@ import {
 import { fetchPublishedListingBySlug } from '../../src/services/listingsService';
 import {
   fetchListingReviews,
+  fetchListingReviewsBySlug,
   getReviewEligibility,
   submitListingReview,
 } from '../../src/services/reviewsService';
@@ -566,6 +567,10 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     expect(reviews[0].rating).toBe(4);
     expect(reviews[1].id).toBe(checkedInReviewId);
     expect(reviews[1].rating).toBe(5);
+
+    const bySlug = await fetchListingReviewsBySlug(listingSlug, anonClient);
+    expect(bySlug.error).toBeNull();
+    expect(bySlug.reviews.map((r) => r.id)).toEqual(reviews.map((r) => r.id));
 
     const { listing, error: listingErr } = await fetchPublishedListingBySlug(
       listingSlug,
