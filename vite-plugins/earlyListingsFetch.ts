@@ -11,12 +11,14 @@ export function buildEarlyListingsScript(
   const url = supabaseUrl?.trim().replace(/\/+$/, '');
   const key = anonKey?.trim();
   if (!url || !key) return null;
-  const params = buildDiscoverListingsParams(new Date(0))
+  const query = buildDiscoverListingsParams(new Date(0));
+  // A query-param key keeps this a simple CORS request, so the browser skips the OPTIONS preflight
+  query.set('apikey', key);
+  const params = query
     .toString()
     .replace(/sessions\.starts_at=gte\.[^&]*/, 'sessions.starts_at=gte.');
   const endpoint = JSON.stringify(`${url}/rest/v1/listings?${params}`);
-  const jsKey = JSON.stringify(key);
-  return `window.__earlyListings=fetch(${endpoint}.replace('starts_at=gte.','starts_at=gte.'+encodeURIComponent(new Date().toISOString())),{headers:{apikey:${jsKey},Authorization:'Bearer '+${jsKey}}}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()});window.__earlyListings.catch(function(){});`;
+  return `window.__earlyListings=fetch(${endpoint}.replace('starts_at=gte.','starts_at=gte.'+encodeURIComponent(new Date().toISOString()))).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()});window.__earlyListings.catch(function(){});`;
 }
 
 export function scriptHashSource(script: string): string {
@@ -27,11 +29,13 @@ export function scriptHashSource(script: string): string {
 export function addScriptHashToHeaders(
   headers: string,
   hashSource: string,
-): string {
-  return headers.replace(
+): string | null {
+  if (headers.includes(hashSource)) return headers;
+  const patched = headers.replace(
     /(Content-Security-Policy:[^\n]*?script-src)([^;\n]*)/,
     (_, head: string, sources: string) => `${head}${sources} ${hashSource}`,
   );
+  return patched === headers ? null : patched;
 }
 
 // Starts the public Discover request from the HTML, before the JS bundle downloads (anon key is public)
@@ -44,6 +48,7 @@ export function earlyListingsFetch(
   let root = process.cwd();
   return {
     name: 'early-listings-fetch',
+    apply: 'build',
     configResolved(config) {
       outDir = config.build.outDir;
       root = config.root;
@@ -55,11 +60,18 @@ export function earlyListingsFetch(
     closeBundle() {
       if (!script) return;
       const file = resolve(root, outDir, '_headers');
-      if (!existsSync(file)) return;
+      if (!existsSync(file)) {
+        this.error(`${file} not found: cannot allow the early listings script`);
+      }
       const patched = addScriptHashToHeaders(
         readFileSync(file, 'utf8'),
         scriptHashSource(script),
       );
+      if (patched === null) {
+        this.error(
+          'script-src not found in _headers: early script would be blocked',
+        );
+      }
       writeFileSync(file, patched);
     },
   };

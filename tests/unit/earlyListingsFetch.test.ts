@@ -33,6 +33,12 @@ describe('earlyListingsFetch', () => {
     expect(tag.children).toContain('status=eq.published');
   });
 
+  it('does not use custom request headers, so no CORS preflight is needed', () => {
+    const [tag] = inject('https://x.supabase.co', 'anon')!;
+    expect(tag.children).not.toContain('headers');
+    expect(tag.children).toContain('apikey=anon');
+  });
+
   it('hashes the exact injected script', () => {
     const [tag] = inject('https://x.supabase.co', 'anon')!;
     const expected = `'sha256-${createHash('sha256').update(tag.children).digest('base64')}'`;
@@ -50,10 +56,13 @@ describe('addScriptHashToHeaders', () => {
     expect(patched.replace(` ${hash}`, '')).toBe(headers);
   });
 
-  it('leaves headers unchanged when there is no CSP', () => {
-    expect(addScriptHashToHeaders('/*\n  X-A: b\n', "'sha256-x='")).toBe(
-      '/*\n  X-A: b\n',
-    );
+  it('returns null when there is no script-src to patch', () => {
+    expect(addScriptHashToHeaders('/*\n  X-A: b\n', "'sha256-x='")).toBeNull();
+  });
+
+  it('is idempotent', () => {
+    const once = addScriptHashToHeaders(headers, "'sha256-abc='")!;
+    expect(addScriptHashToHeaders(once, "'sha256-abc='")).toBe(once);
   });
 });
 
