@@ -18,7 +18,20 @@ import {
   type PersistedState,
 } from './persistedState';
 import { useToastActions } from './toast';
-import { AppStoreContext, type AppStoreContextValue } from './appStore';
+import {
+  AppActionsContext,
+  BookingsContext,
+  HostContext,
+  ListingsContext,
+  ProfileContext,
+  SavedContext,
+  type AppActions,
+  type BookingsSlice,
+  type HostSlice,
+  type ListingsSlice,
+  type ProfileSlice,
+  type SavedSlice,
+} from './appStore';
 import { useBookingActions } from './useBookingActions';
 import { useHostListingActions } from './useHostListingActions';
 import { useProfileActions } from './useProfileActions';
@@ -181,15 +194,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [isSupabaseConfigured, publicListings, state.hostWorkshops],
   );
 
-  const {
-    toggleSave,
-    isSaved,
-    createBooking,
-    cancelBooking,
-    checkInBooking,
-    getBookingById,
-    getBookingsForListing,
-  } = useBookingActions({ state, setState, stateRef });
+  const { toggleSave, createBooking, cancelBooking, checkInBooking } =
+    useBookingActions({ setState, stateRef });
 
   const {
     createHostListing,
@@ -215,26 +221,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     signOut,
   } = useProfileActions({ setState, stateRef });
 
-  const value = useMemo<AppStoreContextValue>(
+  const actions = useMemo<AppActions>(
     () => ({
-      bookings: state.bookings,
-      savedSlugs: state.savedSlugs,
-      profile: state.profile,
-      hostListings: state.hostWorkshops,
-      publishedHostListings,
-      allListings,
-      listingsLoading,
-      listingsError,
       refreshPublicListings,
-      hostPromptPayQr: state.hostPromptPayQr,
-      getListing,
       toggleSave,
-      isSaved,
       createBooking,
       cancelBooking,
       checkInBooking,
-      getBookingById,
-      getBookingsForListing,
       createHostListing,
       updateHostListing,
       toggleHostListingStatus,
@@ -252,24 +245,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       clearToast,
     }),
     [
-      state.bookings,
-      state.savedSlugs,
-      state.profile,
-      state.hostWorkshops,
-      publishedHostListings,
-      allListings,
-      listingsLoading,
-      listingsError,
       refreshPublicListings,
-      state.hostPromptPayQr,
-      getListing,
       toggleSave,
-      isSaved,
       createBooking,
       cancelBooking,
       checkInBooking,
-      getBookingById,
-      getBookingsForListing,
       createHostListing,
       updateHostListing,
       toggleHostListingStatus,
@@ -288,9 +268,59 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     ],
   );
 
+  const saved = useMemo<SavedSlice>(
+    () => ({
+      savedSlugs: state.savedSlugs,
+      isSaved: (slug) => state.savedSlugs.includes(slug),
+    }),
+    [state.savedSlugs],
+  );
+
+  const bookings = useMemo<BookingsSlice>(
+    () => ({
+      bookings: state.bookings,
+      getBookingById: (id) =>
+        id ? state.bookings.find((b) => b.id === id) : undefined,
+      getBookingsForListing: (slug) =>
+        state.bookings
+          .filter((b) => b.activitySlug === slug)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    }),
+    [state.bookings],
+  );
+
+  const profile = useMemo<ProfileSlice>(
+    () => ({ profile: state.profile }),
+    [state.profile],
+  );
+
+  const host = useMemo<HostSlice>(
+    () => ({
+      hostListings: state.hostWorkshops,
+      publishedHostListings,
+      hostPromptPayQr: state.hostPromptPayQr,
+    }),
+    [state.hostWorkshops, publishedHostListings, state.hostPromptPayQr],
+  );
+
+  const listings = useMemo<ListingsSlice>(
+    () => ({ allListings, listingsLoading, listingsError, getListing }),
+    [allListings, listingsLoading, listingsError, getListing],
+  );
+
   return (
-    <AppStoreContext.Provider value={value}>
-      {children}
-    </AppStoreContext.Provider>
+    <AppActionsContext.Provider value={actions}>
+      <SavedContext.Provider value={saved}>
+        <BookingsContext.Provider value={bookings}>
+          <ProfileContext.Provider value={profile}>
+            <HostContext.Provider value={host}>
+              <ListingsContext.Provider value={listings}>
+                {children}
+              </ListingsContext.Provider>
+            </HostContext.Provider>
+          </ProfileContext.Provider>
+        </BookingsContext.Provider>
+      </SavedContext.Provider>
+    </AppActionsContext.Provider>
   );
 }

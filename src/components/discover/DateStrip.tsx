@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { DISCOVER_DATES, createDiscoverDateItem } from '../../data/listings';
-import { useAppStore } from '../../store/appStore';
+import { useListingsSlice } from '../../store/appStore';
 
 interface DateStripProps {
   selectedDate: string | null;
@@ -13,7 +13,7 @@ export function DateStrip({
   onSelectDate,
   onDone,
 }: DateStripProps) {
-  const { allListings } = useAppStore();
+  const { allListings } = useListingsSlice();
 
   const dateItems = useMemo(() => {
     const byIso = new Map(DISCOVER_DATES.map((item) => [item.iso, item]));

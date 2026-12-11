@@ -1,7 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Calendar, Menu, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ALL_CATEGORIES, formatDateShort } from '../data/listings';
-import { useAppStore } from '../store/appStore';
+import {
+  useAppActions,
+  useListingsSlice,
+  useProfileSlice,
+} from '../store/appStore';
 import { useAuth } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 import { getPersonalizationScore } from '../utils/personalization';
@@ -24,13 +28,9 @@ import { SortDropdown } from '../components/discover/SortDropdown';
 import type { ListingCategory, SortOption } from '../types';
 
 export function DiscoverPage() {
-  const {
-    allListings,
-    listingsLoading,
-    listingsError,
-    refreshPublicListings,
-    profile,
-  } = useAppStore();
+  const { allListings, listingsLoading, listingsError } = useListingsSlice();
+  const { refreshPublicListings } = useAppActions();
+  const { profile } = useProfileSlice();
 
   const { isSupabaseConfigured, user } = useAuth();
   const signedIn = isUserSignedIn({
