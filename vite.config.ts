@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { supabasePreconnect } from './vite-plugins/supabasePreconnect';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
@@ -9,7 +10,11 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      supabasePreconnect(env.VITE_SUPABASE_URL),
+    ],
     // `wrangler dev` serves the Worker routes on 8787
     server: { proxy: { '/api': 'http://localhost:8787' } },
     build: {

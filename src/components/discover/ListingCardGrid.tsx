@@ -95,7 +95,7 @@ export function ListingCardGrid({
 
   return (
     <div className="grid grid-cols-2 gap-3.5">
-      {listings.map((listing) => {
+      {listings.map((listing, index) => {
         const sessionTimeLabel = getSessionLabelForDate(listing, selectedDate);
         const seatsLabel = getRemainingSeatsLabel(listing, selectedDate);
         const heroImage = listing.images[0];
@@ -127,7 +127,9 @@ export function ListingCardGrid({
                 <img
                   src={heroImage.url}
                   alt={heroImage.alt}
-                  loading="lazy"
+                  loading={index < 2 ? 'eager' : 'lazy'}
+                  fetchPriority={index === 0 ? 'high' : undefined}
+                  decoding="async"
                   width={1200}
                   height={900}
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
