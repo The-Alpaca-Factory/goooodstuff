@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 
@@ -31,15 +31,22 @@ function PageErrorFallback() {
   );
 }
 
-class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+class Boundary extends Component<
+  { children: ReactNode; resetKey: string },
+  { failed: boolean; resetKey: string }
+> {
+  state = { failed: false, resetKey: this.props.resetKey };
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(error, info.componentStack);
+  static getDerivedStateFromProps(
+    props: { resetKey: string },
+    state: { failed: boolean; resetKey: string },
+  ) {
+    if (props.resetKey === state.resetKey) return null;
+    return { failed: false, resetKey: props.resetKey };
   }
 
   render() {
@@ -49,5 +56,5 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 export function PageErrorBoundary({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  return <Boundary key={pathname}>{children}</Boundary>;
+  return <Boundary resetKey={pathname}>{children}</Boundary>;
 }

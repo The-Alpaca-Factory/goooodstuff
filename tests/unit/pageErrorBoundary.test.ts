@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement } from 'react';
+import { Suspense, act, createElement, lazy, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -66,5 +66,73 @@ describe('PageErrorBoundary', () => {
     });
     expect(host.textContent).toContain('fine page');
     expect(host.textContent).not.toContain('Something went wrong');
+  });
+});
+
+describe('PageErrorBoundary navigation', () => {
+  it('does not remount children on a normal navigation', async () => {
+    let mounts = 0;
+    function Page() {
+      useEffect(() => {
+        mounts += 1;
+      }, []);
+      return createElement('p', null, 'page');
+    }
+    const host = document.createElement('div');
+    document.body.append(host);
+    await act(async () => {
+      createRoot(host).render(
+        createElement(
+          MemoryRouter,
+          { initialEntries: ['/a'] },
+          createElement(Link, { to: '/b' }, 'nav'),
+          createElement(
+            PageErrorBoundary,
+            null,
+            createElement(
+              Routes,
+              null,
+              createElement(Route, {
+                path: '/:id',
+                element: createElement(Page),
+              }),
+            ),
+          ),
+        ),
+      );
+    });
+    await act(async () => {
+      host
+        .querySelector('a')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+    });
+    expect(mounts).toBe(1);
+  });
+
+  it('shows the fallback when a lazy chunk fails to load', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const Broken = lazy(() => Promise.reject(new Error('chunk')));
+    const host = document.createElement('div');
+    document.body.append(host);
+    await act(async () => {
+      createRoot(host).render(
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(
+            PageErrorBoundary,
+            null,
+            createElement(
+              Suspense,
+              { fallback: 'loading' },
+              createElement(Broken),
+            ),
+          ),
+        ),
+      );
+    });
+    expect(host.textContent).toContain(
+      'Something went wrong loading this page',
+    );
   });
 });
