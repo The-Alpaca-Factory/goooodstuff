@@ -71,7 +71,7 @@ Run `bun run dev` and check the changed screens:
 
 ## Workflow
 
-1. Every change starts from an issue. Agents pick up only issues labelled `ready-for-agent`.
+1. Every change starts from an issue. Agents pick up only issues labelled `ready-for-agent`. An issue becomes `ready-for-agent` or `ready-for-human` only after a grill-with-docs session and an Agent Brief comment. The `Triage gate` workflow removes the label from an issue without a complete brief. See **Grill with docs before ready** in `docs/agents/triage-labels.md`.
 2. Claim the issue as your first write, before you branch or change a file: assign yourself and set its board Status to `In progress`. The commands are in **Claim an issue** in `docs/agents/issue-tracker.md`. If the claim fails, stop and tell the human.
 3. Read the issue, `AGENTS.md`, `GLOSSARY.md` (if it exists), and the ADRs in `docs/adr/` for the area you change.
 4. Name the branch `<type>/<issue-number>-<description>`, for example `feat/12-booking-time-slots`.
