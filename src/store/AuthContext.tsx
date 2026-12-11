@@ -24,6 +24,7 @@ import {
 } from './auth';
 import { parseSafeRedirectPath } from '../utils/navigation';
 import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
+import { isInvalidAuthSessionError } from '../utils/authSessionError';
 
 function getRedirectUrl(redirectPath?: string | null): string {
   if (typeof window === 'undefined') return '';
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [dbProfile, setDbProfile] = useState<ProfileRow | null>(null);
   const [dbStudio, setDbStudio] = useState<StudioRow | null>(null);
   const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
+  const [forcedSignOutCount, setForcedSignOutCount] = useState(0);
 
   const user = session?.user ?? null;
   const authLoading =
@@ -121,7 +123,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const initialSession = data.session ?? null;
         setSession(initialSession);
         if (initialSession?.user) {
-          await hydrateForUser(initialSession.user.id);
+          const [, userCheck] = await Promise.all([
+            hydrateForUser(initialSession.user.id),
+            client.auth.getUser().catch(() => null),
+          ]);
+          if (!active) return;
+          if (userCheck && isInvalidAuthSessionError(userCheck.error)) {
+            await client.auth.signOut({ scope: 'local' }).catch(() => null);
+            if (!active) return;
+            setSession(null);
+            setDbProfile(null);
+            setDbStudio(null);
+            setHydratedUserId(null);
+            setForcedSignOutCount((n) => n + 1);
+          }
         } else {
           setDbProfile(null);
           setDbStudio(null);
@@ -368,6 +383,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       isSupabaseConfigured,
       authLoading,
+      forcedSignOutCount,
       session,
       user,
       dbProfile,
@@ -385,6 +401,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [
       authLoading,
+      forcedSignOutCount,
       session,
       user,
       dbProfile,
