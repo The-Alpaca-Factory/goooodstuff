@@ -20,7 +20,7 @@ The board **Goooodstuff** is at https://github.com/orgs/The-Alpaca-Factory/proje
 
 The board must be owned by `The-Alpaca-Factory`, the same organization that owns this repo. GitHub links a project to a repo only when both have the same owner, and the auto-add workflow works only for linked repos.
 
-The board's workflows add each new issue, pull request and sub-issue from this repo, and set its Status to `Backlog`. They also move items to `In review` and `Done` (see [Status flow](#status-flow)). Set `Ready` and `In progress` by hand.
+The board's workflows add each new issue, pull request and sub-issue from this repo, and set its Status to `Backlog`. They also move items to `In review` and `Done` (see [Status flow](#status-flow)). Set `Ready` by hand. Whoever starts work on an issue sets `In progress` (see [Claim an issue](#claim-an-issue)).
 
 Give every open issue a Priority and a Size when you set it to `Ready` (see [Fields](#fields)).
 
@@ -29,6 +29,19 @@ Use these commands to add an item that the workflows missed, or to set a Status 
 - **Add an item**: `gh project item-add 1 --owner The-Alpaca-Factory --url <issue-or-pr-url> --format json --jq .id`. This prints the item ID.
 - **List items**: `gh project item-list 1 --owner The-Alpaca-Factory --format json`.
 - **Set a field**: get the IDs with `gh project field-list 1 --owner The-Alpaca-Factory --format json`, then `gh project item-edit --project-id <project-id> --id <item-id> --field-id <field-id> --single-select-option-id <option-id>`. Get the project ID with `gh project view 1 --owner The-Alpaca-Factory --format json --jq .id`. Use the item ID from `item-add`: a lookup by URL can fail for a few seconds after the item is added.
+
+### Claim an issue
+
+Run this as soon as you start work on issue `<n>`, before you branch. It assigns you and sets the Status to `In progress`. `item-add` also adds the issue to the board if a workflow missed it, and returns the existing item ID if the issue is already there.
+
+```bash
+gh issue edit <n> --add-assignee @me
+PROJECT_ID=$(gh project view 1 --owner The-Alpaca-Factory --format json --jq .id)
+ITEM_ID=$(gh project item-add 1 --owner The-Alpaca-Factory --url https://github.com/The-Alpaca-Factory/goooodstuff/issues/<n> --format json --jq .id)
+gh project item-edit --project-id "$PROJECT_ID" --id "$ITEM_ID" --field-id PVTSSF_lADOFcU55s4BuvWAzhsyWWM --single-select-option-id 3719bb4f
+```
+
+The field and option IDs are the board's Status field and its `In progress` option. If a command fails (for example, the `gh` token has no `project` scope: `gh auth refresh -s project`), stop and tell the human before you change any file.
 
 ### Fields
 
@@ -70,7 +83,7 @@ Labels are the only signal for who does the work. Keep the `ready-for-*` label a
 | ------------- | -------------------------------------------------------------------------------- | ------------------------------------------------- |
 | `Backlog`     | The issue is new or not yet triaged.                                             | Workflow "Item added to project"                  |
 | `Ready`       | The issue is specified and has the `ready-for-agent` or `ready-for-human` label. | Hand                                              |
-| `In progress` | Someone is assigned and work has started.                                        | Hand                                              |
+| `In progress` | Someone is assigned and work has started.                                        | The agent or person who claims the issue          |
 | `In review`   | A pull request that links the issue is open.                                     | Workflow "Pull request linked to issue"           |
 | `Done`        | The pull request is merged or the issue is closed.                               | Workflows "Pull request merged" and "Item closed" |
 
