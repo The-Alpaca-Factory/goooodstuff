@@ -83,6 +83,31 @@ export function getSupabase(): Promise<SupabaseClient> {
   return clientPromise;
 }
 
+type AuthMethod =
+  | 'getSession'
+  | 'signInWithOtp'
+  | 'verifyOtp'
+  | 'signInWithPassword'
+  | 'signInWithOAuth'
+  | 'updateUser'
+  | 'resetPasswordForEmail'
+  | 'signOut';
+
+// Only awaited async calls work through the lazy facade; sync APIs (getPublicUrl, onAuthStateChange, channel) need getSupabase().
+export interface DbClient {
+  from: SupabaseClient['from'];
+  rpc: SupabaseClient['rpc'];
+  storage: {
+    from(
+      bucket: string,
+    ): Pick<
+      ReturnType<SupabaseClient['storage']['from']>,
+      'upload' | 'createSignedUrl'
+    >;
+  };
+  auth: Pick<SupabaseClient['auth'], AuthMethod>;
+}
+
 type ChainStep = { prop: string | symbol } | { args: unknown[] };
 
 function replay(client: SupabaseClient, steps: ChainStep[]): unknown {
@@ -103,6 +128,17 @@ function replay(client: SupabaseClient, steps: ChainStep[]): unknown {
 }
 
 // Records the call chain and runs it on the real client when awaited, so services keep their synchronous `client.from(...)` code.
+// Chunk load failure (offline, stale tab after a deploy): keep the { data, error } shape the callers read.
+function loadFailure(steps: ChainStep[], error: unknown): unknown {
+  const first = steps[0];
+  const message = error instanceof Error ? error.message : 'Network error';
+  const isAuth = first && 'prop' in first && first.prop === 'auth';
+  return {
+    data: isAuth ? { user: null, session: null } : null,
+    error: { message },
+  };
+}
+
 function deferredChain(steps: ChainStep[]): unknown {
   return new Proxy(function deferred() {}, {
     get(_target, prop) {
@@ -112,7 +148,10 @@ function deferredChain(steps: ChainStep[]): unknown {
           onRejected?: (reason: unknown) => unknown,
         ) =>
           getSupabase()
-            .then((client) => replay(client, steps))
+            .then(
+              (client) => replay(client, steps),
+              (error: unknown) => loadFailure(steps, error),
+            )
             .then(onFulfilled, onRejected);
       }
       return deferredChain([...steps, { prop }]);
@@ -125,7 +164,7 @@ function deferredChain(steps: ChainStep[]): unknown {
 
 const CLIENT_KEYS = new Set(['from', 'rpc', 'auth', 'storage', 'functions']);
 
-const lazyClient = new Proxy({} as SupabaseClient, {
+const lazyClient = new Proxy({} as DbClient, {
   get(_target, prop) {
     return typeof prop === 'string' && CLIENT_KEYS.has(prop)
       ? deferredChain([{ prop }])
@@ -134,6 +173,6 @@ const lazyClient = new Proxy({} as SupabaseClient, {
   has: (_target, prop) => typeof prop === 'string' && CLIENT_KEYS.has(prop),
 });
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
+export const supabase: DbClient | null = isSupabaseConfigured
   ? lazyClient
   : null;

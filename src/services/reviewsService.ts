@@ -1,7 +1,7 @@
 import { getSessionUser } from '../lib/sessionUser';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { ListingReview } from '../types';
+import type { DbClient } from '../lib/supabase';
 
 export interface DbReviewRow {
   id: string;
@@ -110,7 +110,7 @@ const REVIEW_COLUMNS =
 // Inner join on listings lets a deep link load reviews without waiting for the listing id.
 export async function fetchListingReviewsBySlug(
   slug: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ reviews: ListingReviewItem[]; error: string | null }> {
   const cleanSlug = slug.trim();
   if (!client || !cleanSlug) {
@@ -134,7 +134,7 @@ export async function fetchListingReviewsBySlug(
 
 export async function fetchListingReviews(
   listingId: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ reviews: ListingReviewItem[]; error: string | null }> {
   const cleanListingId = listingId.trim();
   if (!client || !cleanListingId) {
@@ -163,7 +163,7 @@ export async function fetchListingReviews(
 
 export async function getReviewEligibility(
   listingId: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ eligibility: ReviewEligibility; error: string | null }> {
   const cleanListingId = listingId.trim();
   if (!client || !cleanListingId) {
@@ -307,7 +307,7 @@ export async function submitListingReview(
   listingId: string,
   rating: number,
   comment = '',
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ review: ListingReviewItem | null; error: string | null }> {
   const cleanListingId = listingId.trim();
   if (!client) {

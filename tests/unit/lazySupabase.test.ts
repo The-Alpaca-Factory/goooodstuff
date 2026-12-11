@@ -54,4 +54,23 @@ describe('lazy supabase client', () => {
     expect('rpc' in supabase!).toBe(true);
     expect('send' in supabase!).toBe(false);
   });
+
+  it('turns a chunk load failure into an error result', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'http://localhost:54321');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon');
+    vi.resetModules();
+    vi.doMock('@supabase/supabase-js', () => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    const { supabase } = await import('../../src/lib/supabase');
+
+    const query = await supabase!.from('profiles').select('*');
+    expect(query.data).toBeNull();
+    expect(query.error?.message).toBeTruthy();
+
+    const session = await supabase!.auth.getSession();
+    expect(session.data.session).toBeNull();
+    expect(session.error?.message).toBeTruthy();
+    vi.doUnmock('@supabase/supabase-js');
+  });
 });
