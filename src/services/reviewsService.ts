@@ -1,3 +1,4 @@
+import { getSessionUser } from '../lib/sessionUser';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { ListingReview } from '../types';
@@ -149,7 +150,7 @@ export async function getReviewEligibility(
     };
   }
 
-  const { data: userData, error: userError } = await client.auth.getUser();
+  const { data: userData, error: userError } = await getSessionUser(client);
   if (userError || !userData.user) {
     return {
       eligibility: {

@@ -1,3 +1,4 @@
+import { getSessionUser } from '../lib/sessionUser';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import {
@@ -263,7 +264,7 @@ export async function uploadListingAsset(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {
@@ -604,7 +605,7 @@ export async function fetchMyStudioListings(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError) {
     return { studio: null, listings: [], error: authError.message };
@@ -663,7 +664,7 @@ export async function fetchMyListingBySlug(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return { studio: null, listing: null, error: authError?.message ?? null };
@@ -721,7 +722,7 @@ export async function createListingWithSessions(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {

@@ -1,3 +1,4 @@
+import { getSessionUser } from '../lib/sessionUser';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   STUDIO_PUBLIC_COLUMNS,
@@ -361,7 +362,7 @@ export async function fetchMyStudio(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError) {
     return { studio: null, error: authError.message };
@@ -411,7 +412,7 @@ export async function updateStudioProfile(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {
@@ -471,7 +472,7 @@ export async function submitHostApplication(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {
@@ -579,7 +580,7 @@ export async function submitStudioVerification(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {
@@ -708,7 +709,7 @@ export async function listStudioApplications(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {

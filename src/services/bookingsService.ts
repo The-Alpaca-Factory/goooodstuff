@@ -1,3 +1,4 @@
+import { getSessionUser } from '../lib/sessionUser';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import {
@@ -616,7 +617,7 @@ export async function uploadTransferSlip(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {
@@ -810,7 +811,7 @@ export async function fetchMyBookings(
   const {
     data: { user },
     error: userError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (userError) {
     return { bookings: [], error: userError.message };

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSessionUser } from '../lib/sessionUser';
 import { supabase as defaultSupabase } from '../lib/supabase';
 import {
   createWorkerNotifier,
@@ -10,6 +11,7 @@ import type { EmailTransport } from '../lib/emailTransport';
 import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import {
   mapDbBookingToLiveBooking,
+  mapDbStatusToTabStatus,
   type DbBookingRow,
   type DbBookingStatus,
   type LiveBooking,
@@ -65,8 +67,12 @@ export interface HostNotificationOptions {
 export interface HostBookingMutationResult {
   booking: DbBookingRow | null;
   error: string | null;
-  notificationDispatched: boolean;
-  notificationError: string | null;
+  notification: Promise<HostNotificationOutcome> | null;
+}
+
+export interface HostNotificationOutcome {
+  dispatched: boolean;
+  error: string | null;
 }
 
 export interface AddHostWalkInGuestParams {
@@ -298,7 +304,7 @@ async function resolveBookingNotificationContext(
 
   let hostEmail = overrides?.hostEmail ?? null;
   if (!hostEmail) {
-    const { data: userData } = await client.auth.getUser();
+    const { data: userData } = await getSessionUser(client);
     hostEmail = userData.user?.email ?? null;
   }
 
@@ -425,6 +431,56 @@ export async function fetchHostStudioBookingSummaries(
   return { summariesByListingId: summaries, error: null };
 }
 
+function dispatchNotification(
+  send: () => Promise<unknown>,
+  fallbackMessage: string,
+): Promise<HostNotificationOutcome> {
+  return Promise.resolve()
+    .then(send)
+    .then(
+      (): HostNotificationOutcome => ({ dispatched: true, error: null }),
+      (err: unknown): HostNotificationOutcome => {
+        const message = err instanceof Error ? err.message : fallbackMessage;
+        console.error(message, err);
+        return { dispatched: false, error: message };
+      },
+    );
+}
+
+export function applyHostBookingUpdate(
+  existing: HostGuestBooking,
+  row: DbBookingRow,
+  nowMs: number = Date.now(),
+): HostGuestBooking {
+  const holdsSeats = (status: DbBookingStatus) =>
+    status === 'pending_verification' ||
+    status === 'confirmed' ||
+    status === 'checked_in';
+  const seatDelta =
+    Number(holdsSeats(row.status)) - Number(holdsSeats(existing.dbStatus));
+  const bookedSeats =
+    existing.sessionBookedSeats === null
+      ? null
+      : Math.max(
+          0,
+          existing.sessionBookedSeats + seatDelta * existing.seatCount,
+        );
+
+  return {
+    ...existing,
+    status: mapDbStatusToTabStatus(row.status),
+    dbStatus: row.status,
+    checkedIn: row.status === 'checked_in' || Boolean(row.checked_in_at),
+    checkedInAt: row.checked_in_at ?? undefined,
+    rejectionReason: row.rejection_reason,
+    cancelledAt: row.cancelled_at,
+    refundedAt: row.refunded_at,
+    transferSlipPath: row.transfer_slip_path,
+    isOverdueSlip: isOverduePendingSlip(row.status, row.created_at, nowMs),
+    sessionBookedSeats: bookedSeats,
+  };
+}
+
 export async function approveHostBooking(
   bookingId: string,
   emailTransportOrOptions?: EmailTransport | HostNotificationOptions | null,
@@ -441,8 +497,7 @@ export async function approveHostBooking(
     return {
       booking: null,
       error: 'Supabase is not configured.',
-      notificationDispatched: false,
-      notificationError: null,
+      notification: null,
     };
   }
 
@@ -454,8 +509,7 @@ export async function approveHostBooking(
     return {
       booking: null,
       error: error.message,
-      notificationDispatched: false,
-      notificationError: null,
+      notification: null,
     };
   }
 
@@ -463,15 +517,11 @@ export async function approveHostBooking(
     return {
       booking: null,
       error: 'Unable to approve booking. Please try again.',
-      notificationDispatched: false,
-      notificationError: null,
+      notification: null,
     };
   }
 
   const booking = data as unknown as DbBookingRow;
-
-  let notificationDispatched = false;
-  let notificationError: string | null = null;
 
   const notifier: BookingNotifier | null =
     explicitNotifier !== undefined
@@ -486,29 +536,22 @@ export async function approveHostBooking(
           )
         : createWorkerNotifier(client);
 
-  if (notifier) {
-    try {
-      await notifier('booking_approved', {
-        id: booking.id,
-        ticket_code: booking.ticket_code,
-        guest_name: booking.guest_name,
-        adults: booking.adults,
-        youths: booking.youths,
-        total: booking.total,
-      });
-      notificationDispatched = true;
-    } catch (err) {
-      notificationError =
-        err instanceof Error ? err.message : 'Guest approval email failed';
-    }
-  }
+  const notification = notifier
+    ? dispatchNotification(
+        () =>
+          notifier('booking_approved', {
+            id: booking.id,
+            ticket_code: booking.ticket_code,
+            guest_name: booking.guest_name,
+            adults: booking.adults,
+            youths: booking.youths,
+            total: booking.total,
+          }),
+        'Guest approval email failed',
+      )
+    : null;
 
-  return {
-    booking,
-    error: null,
-    notificationDispatched,
-    notificationError,
-  };
+  return { booking, error: null, notification };
 }
 
 export async function rejectHostBooking(
@@ -528,8 +571,7 @@ export async function rejectHostBooking(
     return {
       booking: null,
       error: 'Supabase is not configured.',
-      notificationDispatched: false,
-      notificationError: null,
+      notification: null,
     };
   }
 
@@ -538,8 +580,7 @@ export async function rejectHostBooking(
     return {
       booking: null,
       error: 'Please enter a rejection reason before rejecting this slip.',
-      notificationDispatched: false,
-      notificationError: null,
+      notification: null,
     };
   }
 
@@ -552,8 +593,7 @@ export async function rejectHostBooking(
     return {
       booking: null,
       error: error.message,
-      notificationDispatched: false,
-      notificationError: null,
+      notification: null,
     };
   }
 
@@ -561,15 +601,11 @@ export async function rejectHostBooking(
     return {
       booking: null,
       error: 'Unable to reject booking. Please try again.',
-      notificationDispatched: false,
-      notificationError: null,
+      notification: null,
     };
   }
 
   const booking = data as unknown as DbBookingRow;
-
-  let notificationDispatched = false;
-  let notificationError: string | null = null;
 
   const notifier: BookingNotifier | null =
     explicitNotifier !== undefined
@@ -583,30 +619,23 @@ export async function rejectHostBooking(
           )
         : createWorkerNotifier(client);
 
-  if (notifier) {
-    try {
-      await notifier('booking_rejected', {
-        id: booking.id,
-        ticket_code: booking.ticket_code,
-        guest_name: booking.guest_name,
-        adults: booking.adults,
-        youths: booking.youths,
-        total: booking.total,
-        rejection_reason: booking.rejection_reason ?? trimmedReason,
-      });
-      notificationDispatched = true;
-    } catch (err) {
-      notificationError =
-        err instanceof Error ? err.message : 'Guest rejection email failed';
-    }
-  }
+  const notification = notifier
+    ? dispatchNotification(
+        () =>
+          notifier('booking_rejected', {
+            id: booking.id,
+            ticket_code: booking.ticket_code,
+            guest_name: booking.guest_name,
+            adults: booking.adults,
+            youths: booking.youths,
+            total: booking.total,
+            rejection_reason: booking.rejection_reason ?? trimmedReason,
+          }),
+        'Guest rejection email failed',
+      )
+    : null;
 
-  return {
-    booking,
-    error: null,
-    notificationDispatched,
-    notificationError,
-  };
+  return { booking, error: null, notification };
 }
 
 export async function checkInHostBooking(

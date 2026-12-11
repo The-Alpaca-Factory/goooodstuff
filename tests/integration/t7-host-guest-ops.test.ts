@@ -308,8 +308,9 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     );
     expect(approveRes.error).toBeNull();
     expect(approveRes.booking?.status).toBe('confirmed');
-    expect(approveRes.notificationDispatched).toBe(true);
-    expect(approveRes.notificationError).toBeNull();
+    const approveNotification = await approveRes.notification;
+    expect(approveNotification?.dispatched).toBe(true);
+    expect(approveNotification?.error).toBeNull();
 
     // Verify booked_seats remained held at 3
     const { data: sessionAfterApprove } = await adminClient
@@ -417,7 +418,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     expect(rejectRes.error).toBeNull();
     expect(rejectRes.booking?.status).toBe('rejected');
     expect(rejectRes.booking?.rejection_reason).toBe(rejectionReason);
-    expect(rejectRes.notificationDispatched).toBe(true);
+    expect((await rejectRes.notification)?.dispatched).toBe(true);
 
     // Verify Session atomically decremented to 0 and reopened from 'full' -> 'open'
     const { data: reopenedSession } = await adminClient
