@@ -107,6 +107,17 @@ export function toListingReview(item: ListingReviewItem): ListingReview {
 const REVIEW_COLUMNS =
   'id, listing_id, booking_id, user_id, reviewer_name, rating, comment, created_at';
 
+export function buildReviewsBySlugParams(slug: string): URLSearchParams {
+  const params = new URLSearchParams();
+  params.set(
+    'select',
+    `${REVIEW_COLUMNS},listings!inner(slug)`.replace(/\s+/g, ''),
+  );
+  params.set('listings.slug', `eq.${slug.trim()}`);
+  params.set('order', 'created_at.desc,id.asc');
+  return params;
+}
+
 // Inner join on listings lets a deep link load reviews without waiting for the listing id.
 export async function fetchListingReviewsBySlug(
   slug: string,

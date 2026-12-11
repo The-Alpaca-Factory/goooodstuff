@@ -15,7 +15,7 @@ import type { DbClient } from '../lib/supabase';
 
 export * from './listingCardMapper';
 
-const LISTING_PUBLIC_SELECT = `
+export const LISTING_PUBLIC_SELECT = `
   id,
   studio_id,
   slug,
@@ -111,6 +111,21 @@ export async function fetchListingsBySlugs(
   return { listings: mapPublishedListingRows(data, now), error: null };
 }
 
+// Shared with the boot-time plain fetch so both paths send the same query
+export function buildListingBySlugParams(slug: string): URLSearchParams {
+  const params = new URLSearchParams();
+  params.set('select', LISTING_PUBLIC_SELECT.replace(/\s+/g, ''));
+  params.set('slug', `eq.${slug.trim()}`);
+  params.set('status', 'eq.published');
+  return params;
+}
+
+export function mapPublicListingRow(row: unknown): Listing | null {
+  const dbRow = row as DbListingRow | null;
+  if (!dbRow || !isPubliclyVisibleListingRow(dbRow)) return null;
+  return mapDbListingToListing(dbRow, new Date());
+}
+
 export async function fetchPublishedListingBySlug(
   slug: string,
   client: DbClient | null = supabase,
@@ -131,13 +146,5 @@ export async function fetchPublishedListingBySlug(
     return { listing: null, error: error.message };
   }
 
-  const row = data as unknown as DbListingRow | null;
-  if (!row || !isPubliclyVisibleListingRow(row)) {
-    return { listing: null, error: null };
-  }
-
-  return {
-    listing: mapDbListingToListing(row, new Date()),
-    error: null,
-  };
+  return { listing: mapPublicListingRow(data), error: null };
 }
