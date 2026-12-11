@@ -5,7 +5,11 @@ import type { Booking } from '../types';
 export function escapeCsvField(
   value: string | number | undefined | null,
 ): string {
-  const str = value === undefined || value === null ? '' : String(value);
+  let str = value === undefined || value === null ? '' : String(value);
+  // Spreadsheets evaluate a leading formula character even inside quotes (CWE-1236).
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
