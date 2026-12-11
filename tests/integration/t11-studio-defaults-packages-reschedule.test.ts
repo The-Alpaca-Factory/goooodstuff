@@ -333,6 +333,7 @@ describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
           neighborhood: 'Ari',
           price: 1200,
           cancellation_policy: 'reschedule_48h',
+          pricing_options: [],
           status: 'published',
         },
       ])
