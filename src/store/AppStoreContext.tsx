@@ -8,7 +8,10 @@ import {
 } from 'react';
 import { ALL_CATEGORIES } from '../data/listings';
 import { fetchPublishedListings } from '../services/listingsService';
-import { takeEarlyListings } from '../services/prefetchedListings';
+import {
+  readInjectedListings,
+  takeEarlyListings,
+} from '../services/prefetchedListings';
 import { useAuth } from './auth';
 import type { ListingCategory, Listing } from '../types';
 import {
@@ -45,11 +48,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const [publicListings, setPublicListings] = useState<Listing[]>([]);
+  const injectedListings = isSupabaseConfigured ? readInjectedListings() : null;
+  const listingsFromHtmlRef = useRef(injectedListings !== null);
+  const [publicListings, setPublicListings] = useState<Listing[]>(
+    () => injectedListings ?? [],
+  );
   const publicListingsRef = useRef(publicListings);
   publicListingsRef.current = publicListings;
-  const [listingsLoading, setListingsLoading] =
-    useState<boolean>(isSupabaseConfigured);
+  const [listingsLoading, setListingsLoading] = useState<boolean>(
+    isSupabaseConfigured && injectedListings === null,
+  );
   const [listingsError, setListingsError] = useState<string | null>(null);
 
   const { showToast, clearToast } = useToastActions();
@@ -63,6 +71,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    listingsFromHtmlRef.current = false;
     setListingsLoading(true);
     setListingsError(null);
     const early = await takeEarlyListings();
@@ -85,6 +94,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setListingsLoading(false);
       return;
     }
+    // The Worker already put the rows in the HTML, so the first render has them
+    if (listingsFromHtmlRef.current) return;
     void refreshPublicListings();
   }, [isSupabaseConfigured, refreshPublicListings]);
 

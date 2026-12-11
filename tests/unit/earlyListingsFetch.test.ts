@@ -22,7 +22,7 @@ function transform(url?: string, key?: string) {
 function inject(url?: string, key?: string) {
   const html = transform(url, key);
   if (!html) return undefined;
-  const children = /<script>(.*)<\/script>/s.exec(html)![1];
+  const children = /<script data-early-listings>(.*)<\/script>/s.exec(html)![1];
   return [{ children }];
 }
 
@@ -43,7 +43,7 @@ describe('earlyListingsFetch', () => {
   it('places the script after the charset meta', () => {
     const html = transform('https://x.supabase.co', 'anon')!;
     expect(html.indexOf('<meta charset')).toBeLessThan(
-      html.indexOf('<script>'),
+      html.indexOf('<script data-early-listings>'),
     );
     expect(html.indexOf('<meta charset')).toBeLessThan(1024);
   });

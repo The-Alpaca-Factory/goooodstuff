@@ -1,11 +1,15 @@
 import { Link } from 'react-router-dom';
 import { SearchX, Sparkles, Star } from 'lucide-react';
-import { formatPrice, formatSessionBadge } from '../../data/listings';
+import { formatPrice } from '../../data/listings';
 import { CategoryIcon } from '../CategoryIcon';
 import { getListingCategoryLabel } from '../../utils/category';
 import type { Listing } from '../../types';
 import { getActivityImageSrcSet } from '../../utils/responsiveImage';
 import { createListingNavState, getListingPath } from '../../utils/navigation';
+import {
+  getRemainingSeatsLabel,
+  getSessionLabelForDate,
+} from '../../utils/listingCardLabels';
 
 interface ListingCardGridProps {
   listings: Listing[];
@@ -13,45 +17,6 @@ interface ListingCardGridProps {
   matchedSlugs?: Set<string>;
   hasActiveFilters?: boolean;
   onResetFilters: () => void;
-}
-
-function getSessionLabelForDate(
-  listing: Listing,
-  selectedDate: string | null,
-): string {
-  if (!selectedDate) return listing.nextSlotLabel;
-  const times = listing.slots[selectedDate];
-  if (!times || times.length === 0) return listing.nextSlotLabel;
-  return formatSessionBadge(selectedDate, times[0]);
-}
-
-function getRemainingSeatsLabel(
-  listing: Listing,
-  selectedDate: string | null,
-): string | null {
-  if (listing.sessions && listing.sessions.length > 0) {
-    const matchingSessions = selectedDate
-      ? listing.sessions.filter((s) => s.dateIso === selectedDate)
-      : listing.sessions;
-    const target =
-      matchingSessions.find(
-        (s) => s.status === 'open' && s.remainingSeats > 0,
-      ) ?? matchingSessions[0];
-    if (!target) return null;
-    if (target.status === 'full' || target.remainingSeats <= 0) {
-      return 'Sold out';
-    }
-    return `${target.remainingSeats} ${
-      target.remainingSeats === 1 ? 'seat' : 'seats'
-    } left`;
-  }
-  if (typeof listing.remainingSeats === 'number') {
-    if (listing.remainingSeats <= 0) return 'Sold out';
-    return `${listing.remainingSeats} ${
-      listing.remainingSeats === 1 ? 'seat' : 'seats'
-    } left`;
-  }
-  return null;
 }
 
 export function ListingCardGrid({

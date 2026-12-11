@@ -19,5 +19,18 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["worker", "worker-configuration.d.ts"]
+  "include": [
+    "worker",
+    "worker-configuration.d.ts",
+    "src/services/listingCardMapper.ts",
+    "src/services/listingCardQuery.ts",
+    "src/utils/category.ts",
+    "src/utils/listingCardLabels.ts",
+    "src/utils/listingSort.ts",
+    "src/utils/navigation.ts",
+    "src/data/listings.ts",
+    "src/utils/url.ts",
+    "src/utils/responsiveImage.ts",
+    "src/types/index.ts"
+  ]
 }

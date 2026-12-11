@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
-import { Calendar, Menu, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ALL_CATEGORIES, formatDateShort } from '../data/listings';
 import {
   useAppActions,
@@ -9,10 +8,7 @@ import {
 import { useAuth } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 import { getPersonalizationScore } from '../utils/personalization';
-import { CategoryIcon } from '../components/CategoryIcon';
-import { ListingCardGrid } from '../components/discover/ListingCardGrid';
-import { ListingGridSkeleton } from '../components/discover/ListingGridSkeleton';
-import { ListingsLoadError } from '../components/discover/ListingsLoadError';
+import { DiscoverScreen } from '../components/discover/DiscoverScreen';
 import { EMPTY_SHEET_FILTERS } from '../utils/discoverFilters';
 import { type SheetFilters } from '../utils/discoverFilters';
 import {
@@ -21,7 +17,6 @@ import {
   sortDiscoverListings,
   summarizeCategories,
 } from '../utils/discoverListingQuery';
-import { SortDropdown } from '../components/discover/SortDropdown';
 import type { ListingCategory, SortOption } from '../types';
 
 const NavDrawer = lazy(() =>
@@ -120,8 +115,6 @@ export function DiscoverPage() {
     search.trim() || selectedDate || activeFilterCount > 0,
   );
 
-  const allCategoriesActive = sheetFilters.categories.length === 0;
-
   const handleToggleCategory = (category: ListingCategory) => {
     setSheetFilters((prev) => {
       const exists = prev.categories.includes(category);
@@ -148,219 +141,67 @@ export function DiscoverPage() {
   const categorySummary = summarizeCategories(sheetFilters.categories);
 
   return (
-    <div className="relative flex flex-1 flex-col overflow-hidden bg-background">
-      <header className="flex shrink-0 items-center justify-between px-4 pb-2.5 pt-3.5">
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-label="Open menu"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
-        >
-          <Menu size={22} strokeWidth={2} />
-        </button>
-
-        <h1 className="gs-title text-[27px] text-foreground">Discover</h1>
-
-        <button
-          type="button"
-          onClick={() => setFiltersOpen(true)}
-          aria-label={
-            activeFilterCount > 0
-              ? `Open filters (${activeFilterCount} active)`
-              : 'Open filters'
-          }
-          className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 ${
-            activeFilterCount > 0
-              ? 'border-[var(--ink)] bg-[var(--ink)] text-white shadow-xs'
-              : 'border-border bg-background text-foreground hover:bg-secondary'
-          }`}
-        >
-          <SlidersHorizontal size={17} strokeWidth={2} />
-          {activeFilterCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-extrabold text-[var(--brand-foreground)] shadow-sm">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
-      </header>
-
-      <div className="flex shrink-0 items-center gap-2.5 px-4 pb-3">
-        <div className="relative flex-1">
-          <Search
-            size={17}
-            strokeWidth={2}
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            id="discover-search"
-            name="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search workshops, studios, areas..."
-            aria-label="Search workshops, studios, areas"
-            className="h-11 w-full rounded-full border border-border bg-white pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/35 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-          />
-          {search.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-muted-foreground transition hover:bg-border hover:text-foreground"
-            >
-              <X size={13} strokeWidth={2.4} />
-            </button>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setDateOpen((prev) => !prev)}
-          aria-label="Choose a date"
-          aria-expanded={dateOpen}
-          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition active:scale-95 ${
-            selectedDate
-              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--brand)] shadow-xs'
-              : dateOpen
-                ? 'border-ink/40 bg-secondary text-foreground'
-                : 'border-border bg-background text-foreground hover:bg-secondary/70'
-          }`}
-        >
-          <Calendar size={18} strokeWidth={1.9} />
-          {selectedDate && (
-            <span
-              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--brand)]"
-              aria-hidden="true"
+    <DiscoverScreen
+      listings={filteredListings}
+      listingCount={filteredListings.length}
+      listingsLoading={listingsLoading}
+      listingsError={listingsError}
+      search={search}
+      selectedDate={selectedDate}
+      dateOpen={dateOpen}
+      dateHeading={dateHeading}
+      activeFilterCount={activeFilterCount}
+      categories={discoverCategories}
+      selectedCategories={sheetFilters.categories}
+      categorySummary={categorySummary}
+      showForYouContext={showForYouContext}
+      firstName={firstName}
+      sortBy={sortBy}
+      matchedSlugs={showForYouContext ? matchedSlugs : undefined}
+      hasActiveFilters={hasActiveFilters}
+      onOpenMenu={() => setDrawerOpen(true)}
+      onOpenFilters={() => setFiltersOpen(true)}
+      onSearchChange={setSearch}
+      onToggleDate={() => setDateOpen((prev) => !prev)}
+      onToggleCategory={handleToggleCategory}
+      onClearCategories={handleClearCategories}
+      onSortChange={setSortBy}
+      onResetFilters={handleResetAllFilters}
+      onRetry={() => void refreshPublicListings()}
+      dateStrip={
+        dateOpen ? (
+          <Suspense fallback={null}>
+            <DateStrip
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+              onDone={() => setDateOpen(false)}
             />
+          </Suspense>
+        ) : null
+      }
+      overlays={
+        <>
+          {drawerOpen && (
+            <Suspense fallback={null}>
+              <NavDrawer open onClose={() => setDrawerOpen(false)} />
+            </Suspense>
           )}
-        </button>
-      </div>
 
-      {dateOpen && (
-        <Suspense fallback={null}>
-          <DateStrip
-            selectedDate={selectedDate}
-            onSelectDate={setSelectedDate}
-            onDone={() => setDateOpen(false)}
-          />
-        </Suspense>
-      )}
-
-      <div
-        role="region"
-        aria-label="Filter by category"
-        className="shrink-0 border-b border-border/60 pb-3"
-      >
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4">
-          <button
-            type="button"
-            onClick={handleClearCategories}
-            aria-pressed={allCategoriesActive}
-            className={`h-9 shrink-0 rounded-full border px-4 text-xs font-bold transition active:scale-95 ${
-              allCategoriesActive
-                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-            }`}
-          >
-            All
-          </button>
-
-          {discoverCategories.map((category) => {
-            const active = sheetFilters.categories.includes(category);
-            return (
-              <button
-                key={category}
-                type="button"
-                onClick={() => handleToggleCategory(category)}
-                aria-pressed={active}
-                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-95 ${
-                  active
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                    : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                }`}
-              >
-                <CategoryIcon
-                  category={category}
-                  size={14}
-                  strokeWidth={2}
-                  className={
-                    active ? 'text-[var(--brand)]' : 'text-muted-foreground'
-                  }
-                />
-                <span>{category}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <main className="flex-1 overflow-y-auto px-4 pb-8 pt-3.5">
-        <div className="mb-3.5 flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="gs-title text-[22px] leading-tight text-foreground">
-              {dateHeading}
-            </h2>
-            <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
-              {listingsLoading
-                ? 'Loading live Bangkok listings...'
-                : `${categorySummary} · ${filteredListings.length} ${
-                    filteredListings.length === 1 ? 'listing' : 'listings'
-                  }`}
-            </p>
-            {showForYouContext && !listingsLoading && (
-              <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-foreground/80">
-                <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand)]"
-                  aria-hidden="true"
-                />
-                <span className="truncate">Picked for {firstName}</span>
-              </p>
-            )}
-          </div>
-
-          <div className="shrink-0">
-            <SortDropdown value={sortBy} onChange={setSortBy} align="right" />
-          </div>
-        </div>
-
-        {listingsLoading ? (
-          <ListingGridSkeleton />
-        ) : listingsError ? (
-          <ListingsLoadError
-            message={listingsError}
-            onRetry={() => void refreshPublicListings()}
-          />
-        ) : (
-          <ListingCardGrid
-            listings={filteredListings}
-            selectedDate={selectedDate}
-            matchedSlugs={showForYouContext ? matchedSlugs : undefined}
-            hasActiveFilters={hasActiveFilters}
-            onResetFilters={handleResetAllFilters}
-          />
-        )}
-      </main>
-
-      {drawerOpen && (
-        <Suspense fallback={null}>
-          <NavDrawer open onClose={() => setDrawerOpen(false)} />
-        </Suspense>
-      )}
-
-      {filtersOpen && (
-        <Suspense fallback={null}>
-          <FiltersSheet
-            open
-            filters={sheetFilters}
-            categories={discoverCategories}
-            getMatchCount={getMatchCountForDraft}
-            onApply={(next) => setSheetFilters(next)}
-            onClose={() => setFiltersOpen(false)}
-          />
-        </Suspense>
-      )}
-    </div>
+          {filtersOpen && (
+            <Suspense fallback={null}>
+              <FiltersSheet
+                open
+                filters={sheetFilters}
+                categories={discoverCategories}
+                getMatchCount={getMatchCountForDraft}
+                onApply={(next) => setSheetFilters(next)}
+                onClose={() => setFiltersOpen(false)}
+              />
+            </Suspense>
+          )}
+        </>
+      }
+    />
   );
 }
 
