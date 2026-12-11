@@ -10,7 +10,7 @@ Closes #
 
 <!--
 Add one row per change. Every row needs evidence that a reviewer can check without running the code.
-The "PR evidence" check fails if a row has no evidence, or if the evidence is "N/A", "none", "TBD" or "TODO".
+The "PR description" check fails if a row has no evidence, or if the evidence is "N/A", "none", "TBD" or "TODO".
 
 What counts as evidence:
 - UI change: a screenshot or screen recording at about 390 px wide. Show before and after.

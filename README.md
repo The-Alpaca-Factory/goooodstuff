@@ -122,11 +122,11 @@ where email = 'founder@goooodstuff.th';
 
 The app runs on Cloudflare Workers with static assets (`wrangler.jsonc`, `public/_headers`). See `docs/adr/0005-cloudflare-workers-static-assets-for-production-hosting.md` and `docs/adr/0006-dev-on-merge-production-on-release-tag.md`.
 
-| Environment | Trigger                                                                                | Worker                                         | Supabase project   | GitHub environment |
-| ----------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------ | ------------------ |
-| Dev         | Push to `main` (`.github/workflows/deploy-dev.yml`)                                    | `goooodstuff-dev`                              | `goooodstuff-dev`  | `dev`              |
-| PR preview  | Pull request to `main` from this repo (`pr-preview.yml`, then `pr-preview-upload.yml`) | `goooodstuff-dev` version, alias `pr-<number>` | `goooodstuff-dev`  | `preview`          |
-| Production  | `Deploy production` with a `v*` tag (#119)                                             | `goooodstuff`                                  | `goooodstuff-prod` | `production`       |
+| Environment | Trigger                                                                                  | Worker                                         | Supabase project   | GitHub environment |
+| ----------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------ | ------------------ |
+| Dev         | Push to `main` (`.github/workflows/deploy-dev.yml`)                                      | `goooodstuff-dev`                              | `goooodstuff-dev`  | `dev`              |
+| PR preview  | Pull request to `main` from this repo (`quality-gate.yml`, then `pr-preview-upload.yml`) | `goooodstuff-dev` version, alias `pr-<number>` | `goooodstuff-dev`  | `preview`          |
+| Production  | `Deploy production` with a `v*` tag (#119)                                               | `goooodstuff`                                  | `goooodstuff-prod` | `production`       |
 
 The environments are isolated: separate Workers, Supabase projects, Cloudflare API tokens and GitHub environments. Never put a production value in `dev` or at repo level.
 
@@ -141,7 +141,7 @@ Each GitHub environment needs:
 | `VITE_SUPABASE_URL`      | Variable | `https://<ref>.supabase.co`                                                |
 | `VITE_SUPABASE_ANON_KEY` | Variable | That project's public anon key                                             |
 
-PR previews run in two steps. `pr-preview.yml` builds the pull request with the repo-level dev `VITE_SUPABASE_*` values and gets no secrets. `pr-preview-upload.yml` runs from `main` (`workflow_run`), so a pull request cannot change it. It checks that the build talks only to `SUPABASE_PROJECT_REF`, uploads `dist/` as a version of the dev Worker at the alias `pr-<number>`, and updates one comment with the URL. The `preview` environment is limited to `main` and holds only `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `SUPABASE_PROJECT_REF`. It has no `SUPABASE_DB_URL`, so a preview never applies migrations. When a pull request changes `supabase/migrations/`, the preview comment warns that the preview runs on the current dev schema. Supabase branching (one database per pull request) was not chosen: it costs extra per branch and would need a secret in a job that pull request code can influence. Test schema changes locally with `supabase start` and `supabase db reset`. A change to `pr-preview-upload.yml` takes effect only after it merges.
+PR previews run in two steps. The `build` job of `quality-gate.yml` builds the pull request with the repo-level dev `VITE_SUPABASE_*` values, gets no secrets and keeps `dist/` as the `preview-dist` artifact. A preview exists only when the whole quality gate passes. `pr-preview-upload.yml` runs from `main` (`workflow_run`), so a pull request cannot change it. It checks that the build talks only to `SUPABASE_PROJECT_REF`, uploads `dist/` as a version of the dev Worker at the alias `pr-<number>`, and updates one comment with the URL. The `preview` environment is limited to `main` and holds only `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `SUPABASE_PROJECT_REF`. It has no `SUPABASE_DB_URL`, so a preview never applies migrations. When a pull request changes `supabase/migrations/`, the preview comment warns that the preview runs on the current dev schema. Supabase branching (one database per pull request) was not chosen: it costs extra per branch and would need a secret in a job that pull request code can influence. Test schema changes locally with `supabase start` and `supabase db reset`. A change to `pr-preview-upload.yml` takes effect only after it merges.
 
 The `dev` environment also needs these secrets for the config drift check:
 

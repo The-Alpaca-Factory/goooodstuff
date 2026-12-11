@@ -3,7 +3,7 @@ name: PR preview upload
 # workflow_run always runs this file from main, so a pull request cannot change what runs with the token.
 on:
   workflow_run:
-    workflows: [PR preview build]
+    workflows: [Quality gate]
     types: [completed]
 
 permissions:
@@ -16,6 +16,7 @@ jobs:
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       actions: read
@@ -30,6 +31,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
     steps:
       - name: Skip a build that is no longer the pull request head
         id: current
@@ -39,11 +41,17 @@ jobs:
             exit 1
           fi
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '[.state, .head.sha] | join(" ")')
-          if [ "$pr" = "open $HEAD_SHA" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
+          if [ "$pr" != "open $HEAD_SHA" ]; then
             echo "Pull request #$PR_NUMBER is closed or has a newer head. Skipping."
+            exit 0
           fi
+          # Dependabot runs pass the gate but keep no preview build.
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "preview-dist") | .id')
+          if [ -z "$artifact" ]; then
+            echo "The gate run kept no preview build. Skipping."
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
 
       # Wrangler and its config come from main; the pull request supplies only static files.
       - if: steps.current.outputs.run
