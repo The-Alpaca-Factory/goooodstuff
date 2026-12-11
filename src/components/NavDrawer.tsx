@@ -10,7 +10,12 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useAppStore } from '../store/appStore';
+import {
+  useAppActions,
+  useBookingsSlice,
+  useHostSlice,
+  useProfileSlice,
+} from '../store/appStore';
 import { useAuth } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
@@ -22,7 +27,10 @@ interface NavDrawerProps {
 
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
-  const { bookings, hostListings, profile, signOut } = useAppStore();
+  const { signOut } = useAppActions();
+  const { bookings } = useBookingsSlice();
+  const { hostListings } = useHostSlice();
+  const { profile } = useProfileSlice();
   const { isSupabaseConfigured, user, dbProfile } = useAuth();
 
   const signedIn = isUserSignedIn({
