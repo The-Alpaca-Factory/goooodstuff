@@ -1,6 +1,6 @@
 import type { AuthError, SupabaseClient, User } from '@supabase/supabase-js';
 
-// getSession reads local storage; getUser is a network call. RLS still enforces identity on every query.
+// Unverified local session: fine for ids that RLS checks, never for gating privileged actions client-side.
 export async function getSessionUser(
   client: SupabaseClient,
 ): Promise<{ data: { user: User | null }; error: AuthError | null }> {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import type { User } from '@supabase/supabase-js';
 import { fetchMyListingBySlug } from '../../services/hostListingsService';
@@ -25,6 +25,8 @@ export function useHostGuestsLiveList({
   const [liveBookings, setLiveBookings] = useState<HostGuestBooking[]>([]);
   const [loadingLive, setLoadingLive] = useState<boolean>(isSupabaseConfigured);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Background reloads can overlap after quick actions; only the latest may write state.
+  const loadSeq = useRef(0);
 
   const loadLiveGuestList = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -44,8 +46,10 @@ export function useHostGuestsLiveList({
         setLoadingLive(true);
       }
       setLoadError(null);
+      const seq = ++loadSeq.current;
 
       const listingRes = await fetchMyListingBySlug(slug);
+      if (seq !== loadSeq.current) return;
       if (listingRes.error) {
         setLoadError(listingRes.error);
         setLoadingLive(false);
@@ -62,6 +66,7 @@ export function useHostGuestsLiveList({
       }
 
       const bookingsRes = await fetchListingBookingsForHost(foundListing.id);
+      if (seq !== loadSeq.current) return;
       if (bookingsRes.error) {
         setLoadError(bookingsRes.error);
       } else {
