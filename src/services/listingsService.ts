@@ -1,6 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { LISTING_CARD_SELECT, DISCOVER_PAGE_SIZE } from './listingCardQuery';
+import {
+  LISTING_CARD_SELECT,
+  DISCOVER_PAGE_SIZE,
+  PUBLIC_LISTINGS_VIEW,
+} from './listingCardQuery';
 import {
   isPubliclyVisibleListingRow,
   mapDbListingToListing,
@@ -67,16 +71,38 @@ export async function fetchPublishedListings(
   }
 
   const now = new Date();
-  // PostgREST cannot OR a parent column with an embedded one, so the unapproved paid studio filter stays below
   const { data, error } = await client
-    .from('listings')
+    .from(PUBLIC_LISTINGS_VIEW)
     .select(LISTING_CARD_SELECT)
-    .eq('status', 'published')
     .gte('sessions.starts_at', now.toISOString())
     .neq('sessions.status', 'cancelled')
     .order('starts_at', { referencedTable: 'sessions', ascending: true })
     .order('created_at', { ascending: false })
     .limit(DISCOVER_PAGE_SIZE);
+
+  if (error) {
+    return { listings: [], error: error.message };
+  }
+
+  return { listings: mapPublishedListingRows(data, now), error: null };
+}
+
+export async function fetchListingsBySlugs(
+  slugs: string[],
+  client: SupabaseClient | null = supabase,
+): Promise<{ listings: Listing[]; error: string | null }> {
+  if (!client || slugs.length === 0) {
+    return { listings: [], error: null };
+  }
+
+  const now = new Date();
+  const { data, error } = await client
+    .from(PUBLIC_LISTINGS_VIEW)
+    .select(LISTING_CARD_SELECT)
+    .in('slug', slugs)
+    .gte('sessions.starts_at', now.toISOString())
+    .neq('sessions.status', 'cancelled')
+    .order('starts_at', { referencedTable: 'sessions', ascending: true });
 
   if (error) {
     return { listings: [], error: error.message };

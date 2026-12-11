@@ -7,7 +7,10 @@ import {
   type ReactNode,
 } from 'react';
 import { ALL_CATEGORIES } from '../data/listings';
-import { fetchPublishedListings } from '../services/listingsService';
+import {
+  fetchListingsBySlugs,
+  fetchPublishedListings,
+} from '../services/listingsService';
 import {
   readInjectedListings,
   takeEarlyListings,
@@ -55,6 +58,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
   const publicListingsRef = useRef(publicListings);
   publicListingsRef.current = publicListings;
+  const [savedExtraListings, setSavedExtraListings] = useState<Listing[]>([]);
+  const savedFetchAttemptedRef = useRef(new Set<string>());
   const [listingsLoading, setListingsLoading] = useState<boolean>(
     isSupabaseConfigured && injectedListings === null,
   );
@@ -98,6 +103,33 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (listingsFromHtmlRef.current) return;
     void refreshPublicListings();
   }, [isSupabaseConfigured, refreshPublicListings]);
+
+  // Saved listings outside the first Discover page are fetched by slug (#236)
+  useEffect(() => {
+    if (!isSupabaseConfigured || listingsLoading) return;
+    const known = new Set([
+      ...publicListings.map((l) => l.slug),
+      ...state.hostWorkshops.map((w) => w.slug),
+    ]);
+    const missing = state.savedSlugs.filter(
+      (slug) => !known.has(slug) && !savedFetchAttemptedRef.current.has(slug),
+    );
+    if (missing.length === 0) return;
+    missing.forEach((slug) => savedFetchAttemptedRef.current.add(slug));
+    void fetchListingsBySlugs(missing).then(({ listings }) => {
+      if (listings.length === 0) return;
+      setSavedExtraListings((prev) => [
+        ...prev.filter((p) => !listings.some((l) => l.slug === p.slug)),
+        ...listings,
+      ]);
+    });
+  }, [
+    isSupabaseConfigured,
+    listingsLoading,
+    publicListings,
+    state.hostWorkshops,
+    state.savedSlugs,
+  ]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || authLoading) return;
@@ -203,12 +235,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (isSupabaseConfigured) {
         return (
           publicListings.find((l) => l.slug === slug) ??
-          state.hostWorkshops.find((w) => w.slug === slug)
+          state.hostWorkshops.find((w) => w.slug === slug) ??
+          savedExtraListings.find((l) => l.slug === slug)
         );
       }
       return state.hostWorkshops.find((w) => w.slug === slug);
     },
-    [isSupabaseConfigured, publicListings, state.hostWorkshops],
+    [
+      isSupabaseConfigured,
+      publicListings,
+      state.hostWorkshops,
+      savedExtraListings,
+    ],
   );
 
   const { toggleSave, createBooking, cancelBooking, checkInBooking } =

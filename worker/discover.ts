@@ -1,6 +1,7 @@
 import { mapPublishedListingRows } from '../src/services/listingCardMapper';
 import {
   INJECTED_LISTINGS_ELEMENT_ID,
+  PUBLIC_LISTINGS_VIEW,
   buildDiscoverListingsParams,
 } from '../src/services/listingCardQuery';
 import { renderDiscoverFirstScreen } from './discoverMarkup';
@@ -47,14 +48,17 @@ async function fetchRows(
   const base = env.SUPABASE_URL.trim().replace(/\/+$/, '');
   const params = buildDiscoverListingsParams(new Date());
   try {
-    const res = await fetcher(`${base}/rest/v1/listings?${params}`, {
-      headers: {
-        apikey: env.SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
-        Accept: 'application/json',
+    const res = await fetcher(
+      `${base}/rest/v1/${PUBLIC_LISTINGS_VIEW}?${params}`,
+      {
+        headers: {
+          apikey: env.SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       },
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
+    );
     if (!res.ok) return null;
     const rows: unknown = await res.json();
     return Array.isArray(rows) ? rows : null;
