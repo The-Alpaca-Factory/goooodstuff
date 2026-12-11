@@ -65,7 +65,11 @@ export function earlyListingsFetch(
       order: 'post',
       handler(html) {
         if (!script) return;
-        return insertAfterCharset(html, `<script>${script}</script>`);
+        // The marker lets the Worker drop this script when it already puts the rows in the HTML
+        return insertAfterCharset(
+          html,
+          `<script data-early-listings>${script}</script>`,
+        );
       },
     },
     closeBundle() {

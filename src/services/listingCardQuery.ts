@@ -1,6 +1,9 @@
 // Dependency-free so the Vite plugin can build the same early Discover request as the service
 export const DISCOVER_PAGE_SIZE = 50;
 
+// The Worker writes the card rows into this JSON data block of /discover (#252)
+export const INJECTED_LISTINGS_ELEMENT_ID = 'gs-listings';
+
 export const LISTING_CARD_SELECT = `
   id,
   studio_id,
