@@ -225,6 +225,8 @@ export function PromptPayQrUploader({
                 <img
                   src={value.qrImageUrl}
                   alt="Uploaded PromptPay QR preview"
+                  width={176}
+                  height={176}
                   className="h-44 w-44 rounded-xl bg-white object-contain"
                 />
               </div>

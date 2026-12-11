@@ -127,6 +127,7 @@ export function HostTransferSlipModal({
                 <img
                   src={signedUrl}
                   alt={`Transfer slip from ${booking.guestName}`}
+                  decoding="async"
                   className="max-h-[52vh] w-auto rounded-xl object-contain"
                 />
               ) : null}
