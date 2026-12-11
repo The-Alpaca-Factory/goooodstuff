@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import {
   fetchListingReviews,
+  fetchListingReviewsBySlug,
   getReviewEligibility,
   submitListingReview,
   toListingReview,
@@ -114,7 +115,7 @@ export default function ListingDetailPage() {
   }, [slug, needsDirect]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !listingId) {
+    if (!isSupabaseConfigured || !slug) {
       setLiveReviews([]);
       setReviewsLoading(false);
       return;
@@ -123,7 +124,7 @@ export default function ListingDetailPage() {
     let cancelled = false;
     setReviewsLoading(true);
 
-    void fetchListingReviews(listingId).then(({ reviews }) => {
+    void fetchListingReviewsBySlug(slug).then(({ reviews }) => {
       if (cancelled) return;
       setLiveReviews(reviews.map(toListingReview));
       setReviewsLoading(false);
@@ -132,7 +133,7 @@ export default function ListingDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [listingId]);
+  }, [slug]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !listingId || !user?.id) {

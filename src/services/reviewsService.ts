@@ -104,6 +104,34 @@ export function toListingReview(item: ListingReviewItem): ListingReview {
   };
 }
 
+const REVIEW_COLUMNS =
+  'id, listing_id, booking_id, user_id, reviewer_name, rating, comment, created_at';
+
+// Inner join on listings lets a deep link load reviews without waiting for the listing id.
+export async function fetchListingReviewsBySlug(
+  slug: string,
+  client: SupabaseClient | null = supabase,
+): Promise<{ reviews: ListingReviewItem[]; error: string | null }> {
+  const cleanSlug = slug.trim();
+  if (!client || !cleanSlug) {
+    return { reviews: [], error: null };
+  }
+
+  const { data, error } = await client
+    .from('reviews')
+    .select(`${REVIEW_COLUMNS}, listings!inner(slug)`)
+    .eq('listings.slug', cleanSlug)
+    .order('created_at', { ascending: false })
+    .order('id');
+
+  if (error) {
+    return { reviews: [], error: error.message };
+  }
+
+  const rows = (data ?? []) as unknown as DbReviewRow[];
+  return { reviews: rows.map(mapDbReviewRow), error: null };
+}
+
 export async function fetchListingReviews(
   listingId: string,
   client: SupabaseClient | null = supabase,
@@ -119,7 +147,8 @@ export async function fetchListingReviews(
       'id, listing_id, booking_id, user_id, reviewer_name, rating, comment, created_at',
     )
     .eq('listing_id', cleanListingId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .order('id');
 
   if (error) {
     return { reviews: [], error: error.message };
