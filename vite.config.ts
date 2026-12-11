@@ -30,6 +30,13 @@ export default defineConfig(({ mode }) => {
     // `wrangler dev` serves the Worker routes on 8787
     server: { proxy: { '/api': 'http://localhost:8787' } },
     build: {
+      modulePreload: {
+        // The entry imports this chunk, but it is not needed to paint; preloading it competes with the LCP image on slow links.
+        resolveDependencies: (_file, deps, { hostType }) =>
+          hostType === 'html'
+            ? deps.filter((dep) => !/\/supabase-[^/]*\.js$/.test(dep))
+            : deps,
+      },
       rolldownOptions: {
         output: {
           codeSplitting: {

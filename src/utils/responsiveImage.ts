@@ -5,5 +5,5 @@ const PRESET_ACTIVITY_IMAGE =
 export function getActivityImageSrcSet(url: string): string | undefined {
   const match = PRESET_ACTIVITY_IMAGE.exec(url);
   if (!match) return undefined;
-  return `${match[1]}-400w.webp 400w, ${match[1]}-800w.webp 800w`;
+  return `${match[1]}-400w.webp 400w, ${match[1]}-600w.webp 600w, ${match[1]}-800w.webp 800w`;
 }
