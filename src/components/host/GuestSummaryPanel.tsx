@@ -104,6 +104,10 @@ export function GuestSummaryPanel({
             <img
               src={listing.images[0].url}
               alt={listing.title}
+              loading="lazy"
+              decoding="async"
+              width={48}
+              height={48}
               className="h-12 w-12 shrink-0 rounded-2xl object-cover"
             />
           ) : (

@@ -57,6 +57,10 @@ export function SavedListingsSection({
               <img
                 src={listing.images[0]?.url}
                 alt={listing.title}
+                loading="lazy"
+                decoding="async"
+                width={64}
+                height={64}
                 className="h-16 w-16 shrink-0 rounded-2xl object-cover"
               />
               <div className="min-w-0 flex-1">

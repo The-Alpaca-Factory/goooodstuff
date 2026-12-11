@@ -170,6 +170,8 @@ export function TicketCard({ booking }: TicketCardProps) {
             <img
               src={booking.activityImage}
               alt={booking.activityTitle}
+              width={64}
+              height={64}
               className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-2 ring-white/75"
             />
             <div className="min-w-0 flex-1">
