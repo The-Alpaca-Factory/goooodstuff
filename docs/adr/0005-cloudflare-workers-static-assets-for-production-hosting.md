@@ -38,7 +38,7 @@ THB amounts use about 33 THB per USD. Check the rate and the vendor price pages 
 | Preview     | Each pull request to `main`, after the `Quality gate` passes | `pr-<n>-goooodstuff.<account>.workers.dev` | Staging project    |
 | Production  | Push to `main`, after the `Quality gate` passes              | Custom domain at root `/`                  | Production project |
 
-Previews are the staging environment, so there is no separate `staging` branch. Previews use a separate Supabase project so a reviewer never writes test bookings into production data. The pull request comment with the preview URL is evidence that the `PR evidence` check accepts for UI changes.
+Previews are the staging environment, so there is no separate `staging` branch. Previews use a separate Supabase project so a reviewer never writes test bookings into production data. The pull request comment with the preview URL is evidence that the `PR description` check accepts for UI changes.
 
 ## Consequences
 
