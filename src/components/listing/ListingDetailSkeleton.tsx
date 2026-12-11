@@ -1,7 +1,17 @@
+import { useParams } from 'react-router-dom';
+import { readInjectedListingHero } from '../../services/listingHero';
+import { ListingHeroPlaceholder } from './ListingHeroImage';
+
 export function ListingDetailSkeleton() {
+  const { slug } = useParams<{ slug: string }>();
+  const hero = readInjectedListingHero(slug);
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      <div className="aspect-[4/3] w-full animate-pulse bg-border/60" />
+      {hero ? (
+        <ListingHeroPlaceholder image={hero} />
+      ) : (
+        <div className="aspect-[4/3] w-full animate-pulse bg-border/60" />
+      )}
       <div className="space-y-4 px-5 py-6">
         <div className="h-8 w-3/4 animate-pulse rounded-xl bg-border/60" />
         <div className="h-4 w-1/2 animate-pulse rounded-lg bg-border/50" />

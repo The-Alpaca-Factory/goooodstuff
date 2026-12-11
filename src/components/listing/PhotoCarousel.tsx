@@ -7,6 +7,7 @@ import {
   Share2,
 } from 'lucide-react';
 import type { ListingImage } from '../../types/index';
+import { LISTING_HERO_BOX_CLASS, ListingHeroImage } from './ListingHeroImage';
 
 interface PhotoCarouselProps {
   images: ListingImage[];
@@ -48,7 +49,7 @@ export function PhotoCarousel({
   };
 
   return (
-    <div className="relative h-[300px] w-full shrink-0 overflow-hidden bg-ink">
+    <div className={LISTING_HERO_BOX_CLASS}>
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
@@ -60,14 +61,18 @@ export function PhotoCarousel({
             key={img.url}
             className="relative h-full w-full shrink-0 snap-start"
           >
-            <img
-              src={img.url}
-              alt={img.alt}
-              className="h-full w-full object-cover"
-              loading={i === 0 ? 'eager' : 'lazy'}
-              width={1200}
-              height={900}
-            />
+            {i === 0 ? (
+              <ListingHeroImage image={img} />
+            ) : (
+              <img
+                src={img.url}
+                alt={img.alt}
+                className="h-full w-full object-cover"
+                loading="lazy"
+                width={1200}
+                height={900}
+              />
+            )}
             <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/45 to-transparent" />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/50 to-transparent" />
           </div>
