@@ -17,7 +17,41 @@ export type SortOption = 'for-you' | 'top-rated' | 'price-low' | 'soonest';
 export type UserRole = 'guest' | 'host';
 
 export type ListingStatus = 'published' | 'paused';
-export type CancellationPolicy = 'free_24h' | 'non_refundable';
+export type CancellationPolicy =
+  | 'free_24h'
+  | 'reschedule_48h'
+  | 'non_refundable';
+
+export interface PricingOption {
+  id: string;
+  name: string;
+  price: number;
+  seatsPerUnit: number;
+  description?: string;
+}
+
+export interface SelectedBookingOption {
+  id: string;
+  name: string;
+  unitPrice: number;
+  seatsPerUnit: number;
+  quantity: number;
+}
+
+export interface SelectedBookingOptionInput {
+  id: string;
+  quantity: number;
+}
+
+export interface ListingScheduleConfig {
+  mode?: 'fixed' | 'recurring';
+  daysOfWeek?: number[];
+  times?: string[];
+  startDate?: string;
+  endDate?: string;
+  excludedDates?: string[];
+  capacity?: number;
+}
 
 export type SessionStatus = 'open' | 'full' | 'cancelled';
 
@@ -91,6 +125,10 @@ export interface Listing {
   neighborhood: string;
   meetingPoint: string;
   meetingNote?: string;
+  googleMapsUrl?: string;
+  highlights?: string[];
+  pricingOptions?: PricingOption[];
+  scheduleConfig?: ListingScheduleConfig | null;
   hostName: string;
   hostBio: string;
   price: number;
@@ -160,6 +198,7 @@ export interface Booking {
   unitAdultPrice: number;
   unitYouthPrice: number;
   totalPrice: number;
+  selectedOptions?: SelectedBookingOption[];
   guestName: string;
   guestEmail?: string;
   guestPhone?: string;

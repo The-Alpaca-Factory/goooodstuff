@@ -46,7 +46,7 @@ The personalized sort option on Discover. It puts first the **Listings** that ma
 _Avoid_: Recommended, Personalized feed
 
 **Cancellation Policy**:
-A per-**Listing** rule chosen by the **Host** that determines whether **Guests** may self-cancel up to 24 hours before a **Session** or whether bookings are non-refundable.
+A per-**Listing** rule chosen by the **Host** (`free_24h`, `reschedule_48h`, or `non_refundable`) that determines whether **Guests** may self-cancel up to 24 hours before a **Session** (`free_24h`), must contact the **Host** at least 48 hours before the **Session** to request a reschedule (`reschedule_48h`, non-self-refundable), or cannot cancel or refund once confirmed (`non_refundable`).
 
 **Review**:
 A verified rating (1–5 stars) and optional comment submitted by a **Guest** for a **Listing** after check-in or after their confirmed **Session** ends (at most one per **User** per **Listing**).

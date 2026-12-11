@@ -19,6 +19,8 @@ import type {
   BookingTab,
   CancellationPolicy,
   PaymentMethod,
+  SelectedBookingOption,
+  SelectedBookingOptionInput,
 } from '../types';
 
 export type DbBookingStatus =
@@ -75,6 +77,7 @@ export interface DbBookingRow {
   youth_price_snapshot: number;
   subtotal: number;
   total: number;
+  selected_options?: SelectedBookingOption[] | null;
   cancellation_policy_snapshot: CancellationPolicy;
   payment_method: DbBookingPaymentMethod;
   transfer_slip_path: string | null;
@@ -114,6 +117,7 @@ export interface CreateFreeBookingParams {
   guestName: string;
   guestContact: string;
   guestNote?: string | null;
+  selectedOptions?: SelectedBookingOptionInput[];
 }
 
 export interface CreatePaidBookingParams {
@@ -124,6 +128,7 @@ export interface CreatePaidBookingParams {
   guestContact: string;
   transferSlipPath: string;
   guestNote?: string | null;
+  selectedOptions?: SelectedBookingOptionInput[];
 }
 
 export interface CreatePaidBookingOptions {
@@ -414,6 +419,9 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
     unitAdultPrice: row.unit_price_snapshot,
     unitYouthPrice: row.youth_price_snapshot,
     totalPrice: row.total,
+    ...(Array.isArray(row.selected_options) && row.selected_options.length > 0
+      ? { selectedOptions: row.selected_options }
+      : {}),
     guestName: row.guest_name,
     guestContact: row.guest_contact,
     guestNote: row.guest_note ?? undefined,
@@ -457,6 +465,7 @@ const BOOKING_DETAIL_SELECT = `
   youth_price_snapshot,
   subtotal,
   total,
+  selected_options,
   cancellation_policy_snapshot,
   payment_method,
   transfer_slip_path,
@@ -508,6 +517,9 @@ export async function createFreeBooking(
     p_guest_name: params.guestName.trim(),
     p_guest_contact: params.guestContact.trim(),
     p_guest_note: params.guestNote?.trim() || null,
+    ...(params.selectedOptions && params.selectedOptions.length > 0
+      ? { p_selected_options: params.selectedOptions }
+      : {}),
   });
 
   if (error) {
@@ -740,6 +752,9 @@ export async function createPaidBooking(
     p_guest_contact: params.guestContact.trim(),
     p_transfer_slip_path: params.transferSlipPath.trim(),
     p_guest_note: params.guestNote?.trim() || null,
+    ...(params.selectedOptions && params.selectedOptions.length > 0
+      ? { p_selected_options: params.selectedOptions }
+      : {}),
   });
 
   if (error) {
@@ -863,4 +878,25 @@ export async function fetchBookingById(
     booking: mapDbBookingToLiveBooking(data as unknown as DbBookingRow),
     error: null,
   };
+}
+
+export async function fetchBookingHostContact(
+  bookingId: string,
+  client: SupabaseClient | null = supabase,
+): Promise<{ hostContact: string | null; error: string | null }> {
+  const cleanId = bookingId.trim();
+  if (!client || !cleanId) {
+    return { hostContact: null, error: null };
+  }
+
+  const { data, error } = await client.rpc('get_booking_host_contact', {
+    p_booking_id: cleanId,
+  });
+
+  if (error) {
+    return { hostContact: null, error: error.message };
+  }
+
+  const contact = typeof data === 'string' && data.trim() ? data.trim() : null;
+  return { hostContact: contact, error: null };
 }

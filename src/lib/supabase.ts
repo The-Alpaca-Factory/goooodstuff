@@ -34,6 +34,13 @@ export interface StudioRow {
   verification_documents: unknown[];
   rejection_note: string | null;
   verified_at: string | null;
+  default_meeting_point: string;
+  default_meeting_note: string;
+  default_google_maps_url: string | null;
+  default_promptpay_qr_url: string | null;
+  default_promptpay_account_name: string | null;
+  default_promptpay_id: string | null;
+  host_contact: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -42,13 +49,14 @@ export type StudioPrivateField =
   | 'verification_link'
   | 'verification_note'
   | 'verification_documents'
-  | 'rejection_note';
+  | 'rejection_note'
+  | 'host_contact';
 
 export type StudioPublicRow = Omit<StudioRow, StudioPrivateField>;
 
 // Anon and non-owners cannot SELECT the private columns; owners and admins read them via studioPrivateFields.ts.
 export const STUDIO_PUBLIC_COLUMNS =
-  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, created_at, updated_at';
+  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, default_meeting_point, default_meeting_note, default_google_maps_url, default_promptpay_qr_url, default_promptpay_account_name, default_promptpay_id, created_at, updated_at';
 
 const supabaseUrl =
   (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';

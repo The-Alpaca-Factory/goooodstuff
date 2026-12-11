@@ -101,6 +101,10 @@ const HOST_LISTING_SELECT = `
   neighborhood,
   meeting_point,
   meeting_note,
+  google_maps_url,
+  highlights,
+  pricing_options,
+  schedule_config,
   level,
   price,
   youth_allowed,
@@ -124,7 +128,10 @@ const HOST_LISTING_SELECT = `
     name,
     bio,
     primary_neighborhood,
-    verification_status
+    verification_status,
+    default_promptpay_qr_url,
+    default_promptpay_account_name,
+    default_promptpay_id
   ),
   sessions (
     id,
@@ -520,7 +527,9 @@ function buildListingDbPayload(
   const cancellationPolicy: CancellationPolicy =
     input.cancellationPolicy === 'non_refundable'
       ? 'non_refundable'
-      : 'free_24h';
+      : input.cancellationPolicy === 'reschedule_48h'
+        ? 'reschedule_48h'
+        : 'free_24h';
   const customCategoryLabel =
     input.category === 'Other'
       ? input.customCategoryLabel?.trim() || null

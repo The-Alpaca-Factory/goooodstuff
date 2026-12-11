@@ -126,6 +126,7 @@ const HOST_BOOKING_SELECT = `
   youth_price_snapshot,
   subtotal,
   total,
+  selected_options,
   cancellation_policy_snapshot,
   payment_method,
   transfer_slip_path,
