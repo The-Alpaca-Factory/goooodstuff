@@ -18,6 +18,7 @@ concurrency:
 jobs:
   check-tag:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,6 +55,7 @@ jobs:
   deploy:
     needs: quality-gate
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Secrets come only from the production environment, which needs a reviewer and accepts v* tags.
     environment:
       name: production
