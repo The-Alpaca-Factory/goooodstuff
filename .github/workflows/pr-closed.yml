@@ -1,0 +1,16 @@
+name: PR closed
+
+# Only a signal for pr-preview-cleanup.yml (workflow_run): GitHub blocks pull_request_target on public repos by default.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "Pull request closed."
