@@ -1,0 +1,30 @@
+name: Close milestone
+
+on:
+  issues:
+    types: [closed]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: close-milestone-${{ github.event.issue.milestone.number }}
+
+jobs:
+  close:
+    if: github.event.issue.milestone != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Close the milestone when it has no open items
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.milestone.number }}
+        run: |
+          open=$(gh api "repos/$REPO/milestones/$NUMBER" --jq .open_issues)
+          if [ "$open" -eq 0 ]; then
+            gh api -X PATCH "repos/$REPO/milestones/$NUMBER" -f state=closed --jq '"Closed milestone \(.title)"'
+          else
+            echo "Milestone $NUMBER has $open open items"
+          fi
