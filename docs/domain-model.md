@@ -4,6 +4,80 @@ How Goooodstuff's domain fits together, in domain-driven design (DDD) terms. The
 
 Use the glossary words everywhere: in conversation, issues, pull requests, code, tests and UI copy. If you need a word that is not in the glossary, add it there first.
 
+## 0. Business context
+
+### Who and what is around Goooodstuff
+
+Goooodstuff connects **Guests** and **Hosts**, and a **Platform Admin** verifies **Studios**. Money goes from the **Guest**'s bank straight to the **Host**'s bank. Goooodstuff only records the **Transfer Slip** and never holds or moves money.
+
+```mermaid
+flowchart LR
+  Visitor(["Visitor"])
+  Guest(["Guest"])
+  Host(["Host"])
+  Admin(["Platform Admin"])
+  GS["Goooodstuff"]
+  Bank[("Thai banks<br/>PromptPay")]
+  Email["Email service"]
+  Google["Google sign-in"]
+
+  Visitor -- "browses Discover" --> GS
+  Guest -- "books Sessions,<br/>uploads Transfer Slips,<br/>writes Reviews" --> GS
+  Host -- "runs Studio, Listings,<br/>Sessions, Guest Lists" --> GS
+  Admin -- "approves or rejects<br/>Host Verification" --> GS
+  Guest -- "pays by scanning the<br/>Static PromptPay QR" --> Bank
+  Bank -- "money" --> Host
+  Host -. "sends Refund" .-> Bank
+  Bank -. "Refund" .-> Guest
+  GS -- "booking and<br/>verification emails" --> Email
+  Guest -- "signs in" --> Google
+  Host -- "signs in" --> Google
+```
+
+### The business journey, start to finish
+
+Each box is a domain event: something that happened, in the past tense, with who did it. Read left to right. Dotted lines are the paths when something goes wrong.
+
+```mermaid
+flowchart LR
+  subgraph Supply["1. Host gets ready"]
+    direction TB
+    E1["Host onboarded<br/>(Host)"] --> E2["Host Verification approved<br/>(Platform Admin, Paid Listings only)"]
+    E2 --> E3["Listing published<br/>(Host)"]
+    E3 --> E4["Session scheduled<br/>(Host)"]
+  end
+
+  subgraph Demand["2. Guest finds it"]
+    direction TB
+    E5["Listing discovered<br/>(Guest, on Discover / For You)"] --> E6["Listing saved<br/>(Guest, optional)"]
+  end
+
+  subgraph Book["3. Guest books and pays"]
+    direction TB
+    E7["Session picked<br/>(Guest)"] --> E8["Paid by PromptPay<br/>(Guest, at the bank)"]
+    E8 --> E9["Transfer Slip uploaded<br/>(Guest, Seats held)"]
+    E9 --> E10["Booking confirmed<br/>(Host, Ticket issued)"]
+  end
+
+  subgraph Attend["4. Session day"]
+    direction TB
+    E11["Guest checked in<br/>(Host scans Ticket)"]
+  end
+
+  subgraph After["5. After the Session"]
+    direction TB
+    E12["Review written<br/>(Guest)"]
+  end
+
+  Supply --> Demand --> Book --> Attend --> After
+
+  E9 -. "slip wrong" .-> X1["Booking rejected<br/>(Host, Seats released)"]
+  E10 -. "plans change" .-> X2["Booking cancelled<br/>(Guest, Free Cancellation 24h)<br/>or Session cancelled (Host)"]
+  X2 -. "paid Booking" .-> X3["Refund sent<br/>(Host, outside Goooodstuff)"]
+```
+
+A **Free Listing** skips payment and the **Transfer Slip**: the **Booking** is **Confirmed** straight away. A **Walk-in Guest** joins at step 4, added by the **Host**.
+
 ## 1. The domain in one paragraph
 
 A **Host** runs a **Studio** and publishes **Listings** (hands-on local gatherings in Bangkok). Each **Listing** has **Sessions** with a fixed **Capacity** of **Seats**. A **Guest** finds a **Listing** on **Discover** and makes a **Booking** for one or more **Seats** in a **Session**. For a **Paid Listing** the **Guest** pays the **Host** directly with the **Host**'s **Static PromptPay QR** and uploads a **Transfer Slip**. The **Booking** holds the **Seats** (**Seat Hold**) until the **Host** checks the slip and confirms or rejects it. A **Confirmed** **Booking** gets a **Ticket**, which the **Host** scans at **Check-in**. After the **Session**, the **Guest** can write a **Review**. Goooodstuff never holds money: every **Refund** is sent by the **Host** and only recorded in the app.
