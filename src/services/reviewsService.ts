@@ -121,7 +121,8 @@ export async function fetchListingReviewsBySlug(
     .from('reviews')
     .select(`${REVIEW_COLUMNS}, listings!inner(slug)`)
     .eq('listings.slug', cleanSlug)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .order('id');
 
   if (error) {
     return { reviews: [], error: error.message };
@@ -146,7 +147,8 @@ export async function fetchListingReviews(
       'id, listing_id, booking_id, user_id, reviewer_name, rating, comment, created_at',
     )
     .eq('listing_id', cleanListingId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .order('id');
 
   if (error) {
     return { reviews: [], error: error.message };
