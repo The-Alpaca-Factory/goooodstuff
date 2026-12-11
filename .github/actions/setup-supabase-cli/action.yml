@@ -1,0 +1,19 @@
+name: Set up the Supabase CLI
+description: Download a pinned Supabase CLI release and check its SHA-256. Faster than supabase/setup-cli.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VERSION: 3.5.0
+        # From checksums.txt of the release; update both values together.
+        SHA256: bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c
+      run: |
+        archive="$RUNNER_TEMP/supabase.tar.gz"
+        curl -fsSL --retry 3 -o "$archive" \
+          "https://github.com/supabase/cli/releases/download/v$VERSION/supabase_${VERSION}_linux_amd64.tar.gz"
+        echo "$SHA256  $archive" | sha256sum -c --quiet
+        mkdir -p "$RUNNER_TEMP/supabase-cli"
+        tar -xzf "$archive" -C "$RUNNER_TEMP/supabase-cli" supabase
+        echo "$RUNNER_TEMP/supabase-cli" >> "$GITHUB_PATH"
