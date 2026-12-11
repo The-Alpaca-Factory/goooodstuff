@@ -43,7 +43,7 @@ function futureIsoRange(daysAhead: number, durationHours = 2) {
   };
 }
 
-describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-Guest Host Contact', () => {
+describe('T13 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-Guest Host Contact', () => {
   const adminClient = createAdminClient();
   const anonClient = createAnonClient();
   const registry = new TestUserRegistry(adminClient);
@@ -71,24 +71,24 @@ describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
   beforeAll(async () => {
     [hostUser, otherHostUser, guestA, guestB, adminUser] = await Promise.all([
       registry.createUser({
-        label: 't11-host',
+        label: 't13-host',
         displayName: 'Ari Studio Host',
       }),
       registry.createUser({
-        label: 't11-other-host',
+        label: 't13-other-host',
         displayName: 'Other Studio Host',
       }),
       registry.createUser({
-        label: 't11-guest-a',
+        label: 't13-guest-a',
         displayName: 'Mint Guest A',
       }),
       registry.createUser({
-        label: 't11-guest-b',
+        label: 't13-guest-b',
         displayName: 'Beam Guest B',
       }),
       registry.createUser({
-        label: 't11-admin',
-        displayName: 'T11 Admin',
+        label: 't13-admin',
+        displayName: 'T13 Admin',
         isAdmin: true,
       }),
     ]);
@@ -209,7 +209,7 @@ describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
   });
 
   it('publishes paid Listings using Studio default_promptpay_qr_url without a per-Listing QR override and validates pricing_options', async () => {
-    paidPackageSlug = `t11-${runSuffix}-tufting-packages`;
+    paidPackageSlug = `t13-${runSuffix}-tufting-packages`;
 
     // Invalid pricing_options (negative price, seatsPerUnit < 1, duplicate id) are rejected
     const invalidCases = [
@@ -223,7 +223,7 @@ describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
     for (const badOptions of invalidCases) {
       const { error } = await hostUser.client.from('listings').insert({
         studio_id: studioId,
-        slug: `t11-${runSuffix}-bad-${crypto.randomBytes(2).toString('hex')}`,
+        slug: `t13-${runSuffix}-bad-${crypto.randomBytes(2).toString('hex')}`,
         title: 'Invalid Package Listing',
         category: 'Craft',
         neighborhood: 'Ari',
@@ -239,7 +239,7 @@ describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
       .from('listings')
       .insert({
         studio_id: studioId,
-        slug: `t11-${runSuffix}-minimal-draft`,
+        slug: `t13-${runSuffix}-minimal-draft`,
         title: 'Minimal Draft Workshop',
         category: 'Craft',
         neighborhood: 'Ari',
@@ -308,7 +308,7 @@ describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
       .insert([
         {
           studio_id: studioId,
-          slug: `t11-${runSuffix}-free-packages`,
+          slug: `t13-${runSuffix}-free-packages`,
           title: 'Free Community Sketch Jam',
           category: 'Social',
           neighborhood: 'Ari',
@@ -327,7 +327,7 @@ describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
         },
         {
           studio_id: studioId,
-          slug: `t11-${runSuffix}-reschedule-48h`,
+          slug: `t13-${runSuffix}-reschedule-48h`,
           title: 'Wheel Throwing (48h Reschedule)',
           category: 'Craft',
           neighborhood: 'Ari',
@@ -414,7 +414,7 @@ describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
     // 1. Upload Transfer Slip for Guest A
     const uploadRes = await uploadTransferSlip(
       makeSlipBlob(),
-      't11-package-slip.png',
+      't13-package-slip.png',
       guestA.client,
     );
     expect(uploadRes.error).toBeNull();
@@ -513,7 +513,7 @@ describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
     // 3. Rejected booking MUST NOT allow Guest B to read host_contact
     const slipUploadB = await uploadTransferSlip(
       makeSlipBlob(),
-      't11-reject-slip.png',
+      't13-reject-slip.png',
       guestB.client,
     );
     uploadedSlipPaths.push(slipUploadB.path!);
@@ -613,7 +613,7 @@ describe('T11 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
   it('rejects guest_cancel_booking for reschedule_48h with a clear 48-hour host-contact instruction', async () => {
     const slipUpload = await uploadTransferSlip(
       makeSlipBlob(),
-      't11-resched-slip.png',
+      't13-resched-slip.png',
       guestA.client,
     );
     uploadedSlipPaths.push(slipUpload.path!);
