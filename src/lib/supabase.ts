@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type StudioVerificationStatus =
   | 'unverified'
@@ -59,12 +59,81 @@ export const isSupabaseConfigured: boolean = Boolean(
   supabaseUrl && supabaseAnonKey,
 );
 
+let clientPromise: Promise<SupabaseClient> | null = null;
+
+// supabase-js is a separate chunk that loads on first use, so the first screen never waits for it.
+export function getSupabase(): Promise<SupabaseClient> {
+  if (!isSupabaseConfigured) {
+    return Promise.reject(new Error('Supabase is not configured.'));
+  }
+  clientPromise ??= import('@supabase/supabase-js').then(
+    ({ createClient }) =>
+      createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      }),
+    (error: unknown) => {
+      clientPromise = null;
+      throw error;
+    },
+  );
+  return clientPromise;
+}
+
+type ChainStep = { prop: string | symbol } | { args: unknown[] };
+
+function replay(client: SupabaseClient, steps: ChainStep[]): unknown {
+  let value: unknown = client;
+  let owner: unknown = client;
+  for (const step of steps) {
+    if ('prop' in step) {
+      owner = value;
+      value = (value as Record<string | symbol, unknown>)[step.prop];
+    } else {
+      value = (value as (...args: unknown[]) => unknown).apply(
+        owner,
+        step.args,
+      );
+    }
+  }
+  return value;
+}
+
+// Records the call chain and runs it on the real client when awaited, so services keep their synchronous `client.from(...)` code.
+function deferredChain(steps: ChainStep[]): unknown {
+  return new Proxy(function deferred() {}, {
+    get(_target, prop) {
+      if (prop === 'then' && steps.length > 0) {
+        return (
+          onFulfilled?: (value: unknown) => unknown,
+          onRejected?: (reason: unknown) => unknown,
+        ) =>
+          getSupabase()
+            .then((client) => replay(client, steps))
+            .then(onFulfilled, onRejected);
+      }
+      return deferredChain([...steps, { prop }]);
+    },
+    apply(_target, _this, args) {
+      return deferredChain([...steps, { args }]);
+    },
+  });
+}
+
+const CLIENT_KEYS = new Set(['from', 'rpc', 'auth', 'storage', 'functions']);
+
+const lazyClient = new Proxy({} as SupabaseClient, {
+  get(_target, prop) {
+    return typeof prop === 'string' && CLIENT_KEYS.has(prop)
+      ? deferredChain([{ prop }])
+      : undefined;
+  },
+  has: (_target, prop) => typeof prop === 'string' && CLIENT_KEYS.has(prop),
+});
+
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-    })
+  ? lazyClient
   : null;

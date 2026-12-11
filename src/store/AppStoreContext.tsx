@@ -60,18 +60,25 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   publicListingsRef.current = publicListings;
   const [savedExtraListings, setSavedExtraListings] = useState<Listing[]>([]);
   const savedFetchAttemptedRef = useRef(new Set<string>());
-  const [listingsLoading, setListingsLoading] = useState<boolean>(
-    isSupabaseConfigured && injectedListings === null,
+  const [listingsLoading, setListingsLoading] = useState<boolean>(false);
+  const [listingsLoaded, setListingsLoaded] = useState<boolean>(
+    !isSupabaseConfigured || injectedListings !== null,
   );
+  const listingsRequestedRef = useRef(
+    !isSupabaseConfigured || listingsFromHtmlRef.current,
+  );
+  const [savedListingsWanted, setSavedListingsWanted] = useState(false);
   const [listingsError, setListingsError] = useState<string | null>(null);
 
   const { showToast, clearToast } = useToastActions();
   const isFirstPersistRef = useRef(true);
 
   const refreshPublicListings = useCallback(async () => {
+    listingsRequestedRef.current = true;
     if (!isSupabaseConfigured) {
       setPublicListings([]);
       setListingsLoading(false);
+      setListingsLoaded(true);
       setListingsError(null);
       return;
     }
@@ -91,22 +98,25 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
     }
     setListingsLoading(false);
+    setListingsLoaded(true);
   }, [isSupabaseConfigured]);
 
-  // Public Discover works without login through the anon key
-  useEffect(() => {
-    if (!isSupabaseConfigured) {
-      setListingsLoading(false);
-      return;
-    }
-    // The Worker already put the rows in the HTML, so the first render has them
-    if (listingsFromHtmlRef.current) return;
+  // Only Discover needs the card list; other routes skip the request (#263)
+  const ensurePublicListings = useCallback(() => {
+    if (listingsRequestedRef.current) return;
     void refreshPublicListings();
-  }, [isSupabaseConfigured, refreshPublicListings]);
+  }, [refreshPublicListings]);
+
+  const ensureSavedListings = useCallback(
+    () => setSavedListingsWanted(true),
+    [],
+  );
 
   // Saved listings outside the first Discover page are fetched by slug (#236)
   useEffect(() => {
-    if (!isSupabaseConfigured || listingsLoading) return;
+    if (!isSupabaseConfigured || !savedListingsWanted || listingsLoading) {
+      return;
+    }
     const known = new Set([
       ...publicListings.map((l) => l.slug),
       ...state.hostWorkshops.map((w) => w.slug),
@@ -130,6 +140,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       .catch(retry);
   }, [
     isSupabaseConfigured,
+    savedListingsWanted,
     listingsLoading,
     publicListings,
     state.hostWorkshops,
@@ -284,6 +295,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const actions = useMemo<AppActions>(
     () => ({
       refreshPublicListings,
+      ensurePublicListings,
+      ensureSavedListings,
       toggleSave,
       createBooking,
       cancelBooking,
@@ -306,6 +319,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }),
     [
       refreshPublicListings,
+      ensurePublicListings,
+      ensureSavedListings,
       toggleSave,
       createBooking,
       cancelBooking,
@@ -364,8 +379,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const listings = useMemo<ListingsSlice>(
-    () => ({ allListings, listingsLoading, listingsError, getListing }),
-    [allListings, listingsLoading, listingsError, getListing],
+    () => ({
+      allListings,
+      listingsLoading,
+      listingsLoaded,
+      listingsError,
+      getListing,
+    }),
+    [allListings, listingsLoading, listingsLoaded, listingsError, getListing],
   );
 
   return (

@@ -320,7 +320,7 @@ export async function uploadListingAsset(
     };
   }
 
-  const { data: publicUrlData } = client.storage
+  const { data: publicUrlData } = await client.storage
     .from(bucket)
     .getPublicUrl(objectPath);
 
