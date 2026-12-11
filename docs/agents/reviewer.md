@@ -10,7 +10,7 @@ Use a reviewer for refactors and logic changes. For small fixes after a review, 
 2. Use a temporary worktree or clone of the branch, and remove it when you finish. Do not push, commit, edit the main checkout, or comment on GitHub.
 3. Check that the pull request meets every acceptance criterion. Look for correctness bugs and for breaks of the `AGENTS.md` rules. For a refactor, compare each part with `git show origin/main:<path>` and confirm that behaviour is unchanged.
 4. Merge the current `origin/main` into your copy. Run the quality gate. Each command must exit with 0.
-5. Confirm that `gh pr checks <n>` passes and that the pull request is mergeable.
+5. Confirm that `gh pr checks <n>` passes and that the pull request is mergeable. A `description` check shown as "skipped" (a title-only edit) does not mean it passed: look at the previous run.
 
 ## Report
 
