@@ -19,6 +19,7 @@ jobs:
   deploy:
     needs: quality-gate
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Secrets come only from the dev environment, so this job cannot reach production.
     environment:
       name: dev
