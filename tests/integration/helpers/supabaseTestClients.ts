@@ -45,6 +45,7 @@ export interface TestUserContext {
   client: SupabaseClient;
 }
 
+// Files run in parallel on one database: keep every email, slug and name unique per run.
 export class TestUserRegistry {
   private readonly adminClient: SupabaseClient;
   private readonly createdUserIds: string[] = [];
