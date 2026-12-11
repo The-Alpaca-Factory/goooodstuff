@@ -25,6 +25,7 @@ export interface AppStoreContextValue {
   listingsError: string | null;
   refreshPublicListings: () => Promise<void>;
   hostPromptPayQr: PromptPayQrConfig | null;
+  // May return a cardOnly Listing: fetch by slug when detail fields are needed
   getListing: (slug: string | undefined) => Listing | undefined;
   toggleSave: (slug: string) => boolean;
   isSaved: (slug: string) => boolean;

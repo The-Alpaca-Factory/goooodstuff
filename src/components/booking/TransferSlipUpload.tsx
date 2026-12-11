@@ -79,6 +79,7 @@ export function TransferSlipUpload({
             <img
               src={preparedSlip.previewUrl}
               alt="Uploaded Transfer Slip preview"
+              decoding="async"
               className="mx-auto max-h-64 w-auto rounded-xl object-contain"
             />
           </div>

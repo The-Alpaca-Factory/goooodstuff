@@ -1,3 +1,4 @@
+import { getSessionUser } from '../lib/sessionUser';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase as defaultSupabase } from '../lib/supabase';
 import {
@@ -229,7 +230,7 @@ async function resolveCancellationContext(
 
   let hostEmail = overrides?.hostEmail ?? null;
   if (!hostEmail && role === 'host') {
-    const { data: userData } = await client.auth.getUser();
+    const { data: userData } = await getSessionUser(client);
     hostEmail = userData.user?.email ?? null;
   }
 

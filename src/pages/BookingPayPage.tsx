@@ -76,7 +76,8 @@ export default function BookingPayPage() {
     isSupabaseConfigured,
   );
 
-  const listing = liveListing ?? storeListing;
+  const listing =
+    liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
   const staticPromptPay = isSafeQrImageUrl(listing?.promptPayQr?.qrImageUrl)
     ? listing?.promptPayQr
     : undefined;

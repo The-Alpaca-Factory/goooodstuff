@@ -67,6 +67,8 @@ export function PromptPayQrCard({
                   <img
                     src={staticPromptPay.qrImageUrl}
                     alt={`Static PromptPay QR for ${staticPromptPay.accountName || hostName}`}
+                    width={208}
+                    height={208}
                     className="h-52 w-52 rounded-xl bg-white object-contain"
                   />
                 </div>

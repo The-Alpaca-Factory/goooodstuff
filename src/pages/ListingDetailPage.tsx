@@ -70,8 +70,13 @@ export default function ListingDetailPage() {
     null,
   );
 
+  const [directSettled, setDirectSettled] = useState(false);
+
   const cachedListing = getListing(slug);
-  const listing = cachedListing ?? directListing ?? undefined;
+  const hasFullCache = Boolean(cachedListing && !cachedListing.cardOnly);
+  const needsDirect = isSupabaseConfigured && Boolean(slug) && !hasFullCache;
+  // A card-only listing lacks detail fields, so never render it here.
+  const listing = (hasFullCache ? cachedListing : undefined) ?? directListing;
   const listingId = listing?.id;
   const listingSlug = listing?.slug;
 
@@ -83,27 +88,30 @@ export default function ListingDetailPage() {
   }, [location.search]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !slug || cachedListing) {
+    if (!needsDirect || !slug) {
       setDirectListing(null);
       setDirectLoading(false);
       return;
     }
 
     let cancelled = false;
+    setDirectListing(null);
     setDirectLoading(true);
+    setDirectSettled(false);
 
     void fetchPublishedListingBySlug(slug).then(
       ({ listing: fetchedListing }) => {
         if (cancelled) return;
         setDirectListing(fetchedListing);
         setDirectLoading(false);
+        setDirectSettled(true);
       },
     );
 
     return () => {
       cancelled = true;
     };
-  }, [slug, cachedListing]);
+  }, [slug, needsDirect]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !listingId) {
@@ -187,7 +195,7 @@ export default function ListingDetailPage() {
           rating: listingRes.listing.rating,
           reviewCount: listingRes.listing.reviewCount,
         });
-        if (!cachedListing) {
+        if (!hasFullCache) {
           setDirectListing(listingRes.listing);
         }
       } else if (!reviewsRes.error && reviewsRes.reviews.length > 0) {
@@ -198,10 +206,13 @@ export default function ListingDetailPage() {
       showToast('Thank you for your review!');
       return { error: null };
     },
-    [listingId, listingSlug, cachedListing, refreshPublicListings, showToast],
+    [listingId, listingSlug, hasFullCache, refreshPublicListings, showToast],
   );
 
-  if (!listing && (listingsLoading || directLoading)) {
+  if (
+    !listing &&
+    (listingsLoading || directLoading || (needsDirect && !directSettled))
+  ) {
     return <ListingDetailSkeleton />;
   }
 

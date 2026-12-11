@@ -86,6 +86,7 @@ export default function HostGuestsPage() {
     loadingLive,
     loadError,
     loadLiveGuestList,
+    applyBookingUpdate,
   } = useHostGuestsLiveList({ slug, authLoading, user });
 
   useEffect(() => {
@@ -193,7 +194,8 @@ export default function HostGuestsPage() {
     showToast(
       `Approved ${booking.guestName?.trim() || 'Guest'} · Ticket unlocked`,
     );
-    await loadLiveGuestList({ silent: true });
+    applyBookingUpdate(res.booking);
+    void loadLiveGuestList({ silent: true });
   };
 
   const handleRejectBooking = async (
@@ -216,7 +218,8 @@ export default function HostGuestsPage() {
     showToast(
       `Rejected ${booking.guestName?.trim() || 'Guest'} · Seats released`,
     );
-    await loadLiveGuestList({ silent: true });
+    applyBookingUpdate(res.booking);
+    void loadLiveGuestList({ silent: true });
     return true;
   };
 
