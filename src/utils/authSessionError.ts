@@ -13,6 +13,8 @@ export function isInvalidAuthSessionError(error: unknown): boolean {
     status?: unknown;
   };
   if (name === 'AuthRetryableFetchError') return false;
+  // auth-js maps a server session_not_found to this error and has already removed the session.
+  if (name === 'AuthSessionMissingError') return true;
   if (typeof code === 'string' && INVALID_SESSION_CODES.has(code)) return true;
   return status === 401 || status === 403;
 }

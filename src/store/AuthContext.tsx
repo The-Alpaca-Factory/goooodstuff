@@ -104,8 +104,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         const {
           data: { subscription },
-        } = client.auth.onAuthStateChange((_event, nextSession) => {
-          if (!active) return;
+        } = client.auth.onAuthStateChange((event, nextSession) => {
+          // The start-up path below owns the first session so authLoading waits for the server check.
+          if (!active || event === 'INITIAL_SESSION') return;
           setSession(nextSession ?? null);
           if (nextSession?.user) {
             void hydrateForUser(nextSession.user.id);

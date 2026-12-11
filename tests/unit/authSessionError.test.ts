@@ -2,19 +2,29 @@ import { describe, expect, it } from 'vitest';
 import {
   AuthApiError,
   AuthRetryableFetchError,
+  AuthSessionMissingError,
   AuthUnknownError,
 } from '@supabase/supabase-js';
 import { isInvalidAuthSessionError } from '../../src/utils/authSessionError';
 
 describe('isInvalidAuthSessionError', () => {
-  it.each(['user_not_found', 'session_not_found', 'bad_jwt'])(
-    'signs out on code %s',
-    (code) => {
-      expect(
-        isInvalidAuthSessionError(new AuthApiError('x', 400, code as never)),
-      ).toBe(true);
-    },
-  );
+  it.each(['user_not_found', 'bad_jwt'])('signs out on code %s', (code) => {
+    expect(
+      isInvalidAuthSessionError(new AuthApiError('x', 400, code as never)),
+    ).toBe(true);
+  });
+
+  it('signs out when auth-js reports a missing session', () => {
+    expect(isInvalidAuthSessionError(new AuthSessionMissingError())).toBe(true);
+  });
+
+  it('signs out on code session_not_found', () => {
+    expect(
+      isInvalidAuthSessionError(
+        new AuthApiError('x', 400, 'session_not_found'),
+      ),
+    ).toBe(true);
+  });
 
   it.each([401, 403])('signs out on status %i', (status) => {
     expect(
