@@ -44,8 +44,14 @@ import { useHostListingActions } from './useHostListingActions';
 import { useProfileActions } from './useProfileActions';
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const { isSupabaseConfigured, authLoading, user, dbProfile, dbStudio } =
-    useAuth();
+  const {
+    isSupabaseConfigured,
+    authLoading,
+    forcedSignOutCount,
+    user,
+    dbProfile,
+    dbStudio,
+  } = useAuth();
 
   const [state, setState] = useState<PersistedState>(() => loadInitialState());
   const stateRef = useRef(state);
@@ -72,6 +78,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const { showToast, clearToast } = useToastActions();
   const isFirstPersistRef = useRef(true);
+
+  useEffect(() => {
+    if (forcedSignOutCount > 0) {
+      showToast("You've been signed out. Please sign in again.");
+    }
+  }, [forcedSignOutCount, showToast]);
 
   const refreshPublicListings = useCallback(async () => {
     listingsRequestedRef.current = true;

@@ -10,6 +10,10 @@ A local discovery and booking platform in Thailand connecting people who want to
 A registered person with a single Goooodstuff login who can act as a **Guest**, a **Host**, or both.
 _Avoid_: Account, Member
 
+**Auth session**:
+The signed-in state from Supabase Auth, restored from local storage on start-up and checked with the server. The app clears it when the server says the **User** or the Auth session is invalid.
+_Avoid_: Session (that term means a scheduled occurrence of a **Listing**)
+
 **Guest**:
 A **User** (or **Walk-in Guest**) who books and attends a **Listing**.
 _Avoid_: Explorer, Participant, Customer, Attendee
