@@ -155,7 +155,7 @@ describe('handleDiscoverRequest', () => {
       string,
       RequestInit,
     ];
-    expect(url).toContain('https://proj.supabase.co/rest/v1/listings?');
+    expect(url).toContain('https://proj.supabase.co/rest/v1/public_listings?');
     expect(url).toContain('status=eq.published');
     expect(init.headers).toMatchObject({ apikey: 'anon-key' });
   });

@@ -1,9 +1,13 @@
 // Dependency-free so the Vite plugin can build the same early Discover request as the service
 export const DISCOVER_PAGE_SIZE = 50;
 
+// A view that holds only publicly visible listings, so LIMIT counts only rows Discover can show (#236)
+export const PUBLIC_LISTINGS_VIEW = 'public_listings';
+
 // The Worker writes the card rows into this JSON data block of /discover (#252)
 export const INJECTED_LISTINGS_ELEMENT_ID = 'gs-listings';
 
+// A new card column needs a `create or replace view` migration that appends it to public_listings
 export const LISTING_CARD_SELECT = `
   id,
   studio_id,
