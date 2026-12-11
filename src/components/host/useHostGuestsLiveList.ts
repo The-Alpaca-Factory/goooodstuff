@@ -3,9 +3,11 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 import type { User } from '@supabase/supabase-js';
 import { fetchMyListingBySlug } from '../../services/hostListingsService';
 import {
+  applyHostBookingUpdate,
   fetchListingBookingsForHost,
   type HostGuestBooking,
 } from '../../services/hostGuestsService';
+import type { DbBookingRow } from '../../services/bookingsService';
 import type { Listing } from '../../types';
 
 interface LiveListOptions {
@@ -71,6 +73,12 @@ export function useHostGuestsLiveList({
     [slug, authLoading, user],
   );
 
+  const applyBookingUpdate = useCallback((row: DbBookingRow) => {
+    setLiveBookings((prev) =>
+      prev.map((b) => (b.id === row.id ? applyHostBookingUpdate(b, row) : b)),
+    );
+  }, []);
+
   useEffect(() => {
     void loadLiveGuestList();
   }, [loadLiveGuestList]);
@@ -81,5 +89,6 @@ export function useHostGuestsLiveList({
     loadingLive,
     loadError,
     loadLiveGuestList,
+    applyBookingUpdate,
   };
 }
