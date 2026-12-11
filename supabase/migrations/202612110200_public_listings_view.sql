@@ -3,7 +3,27 @@
 create or replace view public.public_listings
 with (security_invoker = on)
 as
-select l.*
+-- Columns are explicit: a new card column needs a `create or replace view` migration that appends it.
+select
+  l.id,
+  l.studio_id,
+  l.slug,
+  l.title,
+  l.tagline,
+  l.category,
+  l.custom_category_label,
+  l.neighborhood,
+  l.meeting_point,
+  l.price,
+  l.youth_allowed,
+  l.youth_price,
+  l.duration_hours,
+  l.max_group_size,
+  l.images,
+  l.status,
+  l.rating_avg,
+  l.review_count,
+  l.created_at
 from public.listings l
 where l.status = 'published'
   and (

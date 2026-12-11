@@ -7,6 +7,7 @@ export const PUBLIC_LISTINGS_VIEW = 'public_listings';
 // The Worker writes the card rows into this JSON data block of /discover (#252)
 export const INJECTED_LISTINGS_ELEMENT_ID = 'gs-listings';
 
+// A new card column needs a `create or replace view` migration that appends it to public_listings
 export const LISTING_CARD_SELECT = `
   id,
   studio_id,

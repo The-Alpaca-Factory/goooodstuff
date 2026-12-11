@@ -116,13 +116,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     );
     if (missing.length === 0) return;
     missing.forEach((slug) => savedFetchAttemptedRef.current.add(slug));
-    void fetchListingsBySlugs(missing).then(({ listings }) => {
-      if (listings.length === 0) return;
-      setSavedExtraListings((prev) => [
-        ...prev.filter((p) => !listings.some((l) => l.slug === p.slug)),
-        ...listings,
-      ]);
-    });
+    const retry = () =>
+      missing.forEach((slug) => savedFetchAttemptedRef.current.delete(slug));
+    void fetchListingsBySlugs(missing)
+      .then(({ listings, error }) => {
+        if (error) retry();
+        if (listings.length === 0) return;
+        setSavedExtraListings((prev) => [
+          ...prev.filter((p) => !listings.some((l) => l.slug === p.slug)),
+          ...listings,
+        ]);
+      })
+      .catch(retry);
   }, [
     isSupabaseConfigured,
     listingsLoading,
