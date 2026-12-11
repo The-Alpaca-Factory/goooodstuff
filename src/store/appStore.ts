@@ -17,6 +17,8 @@ import type {
 // Actions keep a stable identity so action-only consumers skip state changes
 export interface AppActions {
   refreshPublicListings: () => Promise<void>;
+  ensurePublicListings: () => void;
+  ensureSavedListings: () => void;
   toggleSave: (slug: string) => boolean;
   createBooking: (data: CreateBookingInput) => Booking;
   cancelBooking: (id: string) => void;
@@ -69,6 +71,7 @@ export interface HostSlice {
 export interface ListingsSlice {
   allListings: Listing[];
   listingsLoading: boolean;
+  listingsLoaded: boolean;
   listingsError: string | null;
   // May return a cardOnly Listing: fetch by slug when detail fields are needed
   getListing: (slug: string | undefined) => Listing | undefined;

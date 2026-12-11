@@ -30,13 +30,6 @@ export default defineConfig(({ mode }) => {
     // `wrangler dev` serves the Worker routes on 8787
     server: { proxy: { '/api': 'http://localhost:8787' } },
     build: {
-      modulePreload: {
-        // The entry imports this chunk, but it is not needed to paint; preloading it competes with the LCP image on slow links.
-        resolveDependencies: (_file, deps, { hostType }) =>
-          hostType === 'html'
-            ? deps.filter((dep) => !/\/supabase-[^/]*\.js$/.test(dep))
-            : deps,
-      },
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -45,7 +38,8 @@ export default defineConfig(({ mode }) => {
                 name: 'react',
                 test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/,
               },
-              { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/ },
+              { name: 'preload-helper', test: /vite[\\/]preload-helper/ },
+              { name: 'supabase-js', test: /node_modules[\\/]@supabase[\\/]/ },
               { name: 'vendor', test: /node_modules[\\/]/ },
             ],
           },

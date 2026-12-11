@@ -1,5 +1,4 @@
 import { getSessionUser } from '../lib/sessionUser';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   STUDIO_PUBLIC_COLUMNS,
   supabase as defaultSupabase,
@@ -19,6 +18,7 @@ import {
   attachStudioPrivateFields,
   attachStudioPrivateFieldsToOne,
 } from './studioPrivateFields';
+import type { DbClient } from '../lib/supabase';
 
 export type { SubmitStudioVerificationInput };
 
@@ -55,7 +55,7 @@ export interface StudioApplication extends StudioRow {
 }
 
 export interface StudioServiceOptions {
-  client?: SupabaseClient;
+  client?: DbClient;
   emailTransport?: EmailTransport;
   adminEmail?: string;
 }
@@ -124,7 +124,7 @@ function getConfiguredAdminEmail(override?: string): string {
   return envValue?.trim() || DEFAULT_ADMIN_EMAIL;
 }
 
-function resolveClient(options?: StudioServiceOptions): SupabaseClient | null {
+function resolveClient(options?: StudioServiceOptions): DbClient | null {
   return options?.client ?? defaultSupabase;
 }
 
@@ -270,7 +270,7 @@ export function buildHostVerificationEmail(
 }
 
 async function dispatchHostVerificationNotification(
-  client: SupabaseClient,
+  client: DbClient,
   payload: HostVerificationEmailPayload,
   emailTransport?: EmailTransport,
 ): Promise<NotificationDispatchResult> {
@@ -322,7 +322,7 @@ async function dispatchHostVerificationNotification(
 }
 
 async function fetchDraftListingCounts(
-  client: SupabaseClient,
+  client: DbClient,
   studioIds: string[],
 ): Promise<Map<string, number>> {
   const counts = new Map<string, number>();

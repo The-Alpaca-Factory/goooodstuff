@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LogIn, LogOut, Menu } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
@@ -29,7 +29,12 @@ export default function ProfilePage() {
     updateProfile,
     signOut,
     showToast,
+    ensureSavedListings,
   } = useAppStore();
+
+  useEffect(() => {
+    ensureSavedListings();
+  }, [ensureSavedListings]);
 
   const { isSupabaseConfigured, authLoading, user } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);

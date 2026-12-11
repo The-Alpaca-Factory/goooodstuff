@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import {
   LISTING_CARD_SELECT,
@@ -12,6 +11,7 @@ import {
   type DbListingRow,
 } from './listingCardMapper';
 import type { Listing } from '../types';
+import type { DbClient } from '../lib/supabase';
 
 export * from './listingCardMapper';
 
@@ -64,7 +64,7 @@ const LISTING_PUBLIC_SELECT = `
 `;
 
 export async function fetchPublishedListings(
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ listings: Listing[]; error: string | null }> {
   if (!client) {
     return { listings: [], error: null };
@@ -89,7 +89,7 @@ export async function fetchPublishedListings(
 
 export async function fetchListingsBySlugs(
   slugs: string[],
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ listings: Listing[]; error: string | null }> {
   if (!client || slugs.length === 0) {
     return { listings: [], error: null };
@@ -113,7 +113,7 @@ export async function fetchListingsBySlugs(
 
 export async function fetchPublishedListingBySlug(
   slug: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ listing: Listing | null; error: string | null }> {
   const cleanSlug = slug.trim();
   if (!client || !cleanSlug) {

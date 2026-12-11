@@ -7,6 +7,7 @@ import {
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
+  getSupabase,
   isSupabaseConfigured,
   STUDIO_PUBLIC_COLUMNS,
   supabase,
@@ -94,10 +95,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let active = true;
+    let unsubscribe: (() => void) | null = null;
 
-    supabase.auth
-      .getSession()
-      .then(async ({ data }) => {
+    void getSupabase()
+      .then(async (client) => {
+        if (!active) return;
+        const {
+          data: { subscription },
+        } = client.auth.onAuthStateChange((_event, nextSession) => {
+          if (!active) return;
+          setSession(nextSession ?? null);
+          if (nextSession?.user) {
+            void hydrateForUser(nextSession.user.id);
+          } else {
+            setDbProfile(null);
+            setDbStudio(null);
+            setHydratedUserId(null);
+          }
+          setSessionLoading(false);
+        });
+        unsubscribe = () => subscription.unsubscribe();
+
+        const { data } = await client.auth.getSession();
         if (!active) return;
         const initialSession = data.session ?? null;
         setSession(initialSession);
@@ -118,24 +137,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!active) return;
-      setSession(nextSession ?? null);
-      if (nextSession?.user) {
-        void hydrateForUser(nextSession.user.id);
-      } else {
-        setDbProfile(null);
-        setDbStudio(null);
-        setHydratedUserId(null);
-      }
-      setSessionLoading(false);
-    });
-
     return () => {
       active = false;
-      subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, [hydrateForUser]);
 
