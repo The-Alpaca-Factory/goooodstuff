@@ -171,6 +171,12 @@ A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/chec
 - Durable: run `Deploy production` with the previous tag.
 - Migrations never roll back automatically. Fix a bad migration with a new forward migration.
 
+### GitHub Actions minutes
+
+GitHub-hosted runner minutes are free only while this repo is public. If it becomes private, the org's Free plan includes 2,000 Linux minutes a month. The org has a $0 Actions budget with **Stop usage when budget limit is reached** turned on, and alerts at 75%, 90% and 100% go to the org owners and billing managers (**Settings > Billing and licensing > Budgets and alerts**). So a private repo would stop running workflows when the included minutes run out, instead of billing.
+
+To read usage, run `gh api /orgs/The-Alpaca-Factory/settings/billing/usage/summary`. It needs a token with org billing read access. GitHub bills each job as at least 1 full minute, so the number of jobs matters more than how long each one runs.
+
 > **GitHub Pages**: the app no longer deploys there. `.github/workflows/deploy-pages.yml` serves only `.github/pages-redirect/`, which sends old `https://the-alpaca-factory.github.io/goooodstuff/...` links to the same path on the dev Worker.
 
 ## Routes
