@@ -9,7 +9,7 @@ Every pull request links at least one issue in its description:
 - `Closes #<issue-number>` when the pull request finishes the issue. GitHub then closes the issue on merge.
 - `Refs #<issue-number>` when the pull request is only part of the work.
 
-If no issue exists for the work, create one before you open the pull request. Use the Feature or Bug template (`.github/ISSUE_TEMPLATE/`), and give it acceptance criteria. Then link it.
+If no issue exists for the work, create one before you open the pull request. Use the Feature or Bug issue form (`.github/ISSUE_TEMPLATE/`), and give it acceptance criteria. Then link it.
 
 This rule applies to agents and to people. The `PR description` workflow (`.github/workflows/pr-description.yml`) fails a pull request whose description has no issue reference.
 

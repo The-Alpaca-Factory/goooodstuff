@@ -13,3 +13,54 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+
+## Grill with docs before ready
+
+An issue leaves `needs-triage` for `ready-for-agent` or `ready-for-human` only after both of these:
+
+1. **A grill-with-docs session.** Ask the questions in rounds until every decision in the issue is settled. Use the project's words from `GLOSSARY.md`, update `GLOSSARY.md` when a term is settled, and write an ADR in `docs/adr/` when a decision meets the three criteria in `AGENTS.md`. In Claude Code with Matt Pocock's skills, this is `/grill-with-docs`, or the `grilling` and `domain-modeling` skills together. Any other agent or person follows the same steps by hand.
+2. **An Agent Brief comment** on the issue, in the format below.
+
+Only a maintainer with write access adds `ready-for-agent` or `ready-for-human`, and only after reading the brief. A direct label change is not an exception: the brief is still needed.
+
+The `Triage gate` workflow (`.github/workflows/triage-gate.yml`) enforces this for every agent provider and every person. When one of the two labels is added, it checks that a maintainer (not a bot) added it and that the issue body or a comment holds a complete brief. If either check fails, it removes the label, puts back `needs-triage` and comments with what is missing. The check is `scripts/check-triage-brief.ts`.
+
+The gate checks that the brief is complete, not that the grilling was good. The maintainer who adds the label is responsible for that.
+
+### Agent Brief format
+
+Describe behavior and interfaces, not file paths or line numbers: paths go stale before the work starts. Each field starts on its own line in bold, exactly as below. The gate needs every field to have content, at least one checkbox under **Acceptance criteria**, and at least one list item under **Decisions from grilling**.
+
+```markdown
+## Agent Brief
+
+**Category:** bug / enhancement
+**Summary:** One line: what needs to happen.
+
+**Current behavior:**
+What happens now. For a bug, the broken behavior.
+
+**Desired behavior:**
+What happens after the work, including edge cases and errors.
+
+**Key interfaces:**
+
+- `TypeName`: what changes and why.
+
+**Acceptance criteria:**
+
+- [ ] A specific, testable result.
+- [ ] The quality gate passes.
+
+**Out of scope:**
+
+- What this issue does not change.
+
+**Decisions from grilling:**
+
+- Each question settled in the grilling, with its answer.
+- Links to any `GLOSSARY.md` or ADR change.
+
+**Why not an agent:**
+Only for `ready-for-human`: the judgment call, external access, design decision or manual test that an agent cannot do.
+```

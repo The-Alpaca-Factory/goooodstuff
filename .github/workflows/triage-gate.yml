@@ -1,0 +1,82 @@
+name: Triage gate
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: triage-gate-${{ github.event.issue.number }}-${{ github.event.label.name }}
+
+jobs:
+  gate:
+    if: >-
+      github.event.issue.pull_request == null &&
+      (github.event.label.name == 'ready-for-agent' || github.event.label.name == 'ready-for-human')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Check who added the label and the Agent Brief
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          LABEL: ${{ github.event.label.name }}
+          SENDER: ${{ github.event.sender.login }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          problems="$RUNNER_TEMP/problems.md"
+          : > "$problems"
+
+          # A person with write access must own the decision that an issue is ready.
+          if [ "$SENDER_TYPE" = "Bot" ]; then
+            echo "- \`$LABEL\` was added by a bot (@$SENDER). A maintainer must add it." >> "$problems"
+          else
+            permission=$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq .permission || echo none)
+            case "$permission" in
+              admin|maintain|write) ;;
+              *) echo "- @$SENDER has \`$permission\` access. Only a maintainer with write access can add \`$LABEL\`." >> "$problems" ;;
+            esac
+          fi
+
+          gh api --paginate --slurp "repos/$REPO/issues/$NUMBER/comments" > "$RUNNER_TEMP/comments.json"
+          set +e
+          brief=$(bun scripts/check-triage-brief.ts "$RUNNER_TEMP/comments.json" "$LABEL")
+          status=$?
+          set -e
+          # Exit 1 means the brief is incomplete; anything higher means the check itself broke.
+          if [ "$status" -gt 1 ]; then
+            echo "::error::The brief check could not run (exit $status)."
+            exit "$status"
+          fi
+          if [ -n "$brief" ]; then
+            printf '%s\n' "$brief" | sed 's/^/- /' >> "$problems"
+          fi
+
+          if [ ! -s "$problems" ]; then
+            echo "Issue #$NUMBER has a complete Agent Brief, added by @$SENDER."
+            exit 0
+          fi
+
+          gh issue edit "$NUMBER" --repo "$REPO" --remove-label "$LABEL" --add-label needs-triage
+          {
+            echo "> *This was posted by the Triage gate workflow.*"
+            echo
+            echo "I removed \`$LABEL\` and put back \`needs-triage\`. Before an issue is ready, it is grilled with docs and gets an Agent Brief comment (see \`docs/agents/triage-labels.md\`). Fix these, then add \`$LABEL\` again:"
+            echo
+            cat "$problems"
+          } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$NUMBER" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md"
+          echo "::error::Issue #$NUMBER is not ready:"
+          cat "$problems"
+          exit 1
