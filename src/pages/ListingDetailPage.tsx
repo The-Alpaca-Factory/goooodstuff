@@ -75,10 +75,8 @@ export default function ListingDetailPage() {
   const cachedListing = getListing(slug);
   const hasFullCache = Boolean(cachedListing && !cachedListing.cardOnly);
   const needsDirect = isSupabaseConfigured && Boolean(slug) && !hasFullCache;
-  const listing =
-    (hasFullCache ? cachedListing : undefined) ??
-    directListing ??
-    (directSettled ? cachedListing : undefined);
+  // A card-only listing lacks detail fields, so never render it here.
+  const listing = (hasFullCache ? cachedListing : undefined) ?? directListing;
   const listingId = listing?.id;
   const listingSlug = listing?.slug;
 
@@ -97,6 +95,7 @@ export default function ListingDetailPage() {
     }
 
     let cancelled = false;
+    setDirectListing(null);
     setDirectLoading(true);
     setDirectSettled(false);
 
