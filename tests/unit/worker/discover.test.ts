@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  LISTINGS_MAX_STALE_MS,
   LISTINGS_TIMEOUT_MS,
   handleDiscoverRequest,
   resetDiscoverCache,
@@ -252,6 +253,75 @@ describe('handleDiscoverRequest', () => {
       jsonResponse([row('a')]),
     );
     expect(res.status).toBe(404);
+  });
+});
+
+describe('stale rows', () => {
+  beforeEach(() => {
+    resetDiscoverCache();
+    vi.stubGlobal('HTMLRewriter', FakeHTMLRewriter);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('serves stale rows at once and refreshes in the background', async () => {
+    const waitUntil = vi.fn();
+    const fetcher = vi
+      .fn()
+      .mockImplementationOnce(async () => jsonResponse([row('old')]))
+      .mockImplementation(async () => jsonResponse([row('new')]));
+    await (
+      await handleDiscoverRequest(request(), env(), { waitUntil }, fetcher)
+    ).text();
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    const stale = await handleDiscoverRequest(
+      request(),
+      env(),
+      { waitUntil },
+      fetcher,
+    );
+    expect(await stale.text()).toContain('href="/listings/old"');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+
+    const next = await handleDiscoverRequest(
+      request(),
+      env(),
+      { waitUntil },
+      fetcher,
+    );
+    expect(await next.text()).toContain('href="/listings/new"');
+  });
+
+  it('blocks again once the rows are older than the stale window', async () => {
+    const fetcher = vi.fn(async () => jsonResponse([row('a')]));
+    await (await handleDiscoverRequest(request(), env(), ctx, fetcher)).text();
+    await vi.advanceTimersByTimeAsync(61_000 + LISTINGS_MAX_STALE_MS);
+    let release: (res: Response) => void = () => {};
+    fetcher.mockImplementationOnce(
+      () => new Promise<Response>((r) => (release = r)),
+    );
+    const pending = handleDiscoverRequest(request(), env(), ctx, fetcher);
+    await vi.advanceTimersByTimeAsync(LISTINGS_TIMEOUT_MS + 1);
+    expect(await (await pending).text()).toBe(PAGE);
+    release(jsonResponse([row('a')]));
+  });
+
+  it('falls back to the plain asset when loading throws', async () => {
+    const e = env();
+    let calls = 0;
+    e.ASSETS.fetch = vi.fn(async () => {
+      if (calls++ === 0) throw new Error('boom');
+      return new Response(PAGE, { headers: { 'Content-Type': 'text/html' } });
+    });
+    const res = await handleDiscoverRequest(request(), e, ctx, async () =>
+      jsonResponse([row('a')]),
+    );
+    expect(await res.text()).toBe(PAGE);
   });
 });
 

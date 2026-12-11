@@ -10,22 +10,24 @@ import type { Env } from './types';
 export const DISCOVER_PATH = '/discover';
 export const LISTINGS_TTL_MS = 60_000;
 export const LISTINGS_TIMEOUT_MS = 300;
+export const LISTINGS_MAX_STALE_MS = 10 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 3_000;
 
 type DiscoverEnv = Pick<Env, 'ASSETS' | 'SUPABASE_URL' | 'SUPABASE_ANON_KEY'>;
 
-interface Fresh {
+interface Stored {
+  key: string;
   rows: unknown[];
-  expiresAt: number;
+  fetchedAt: number;
 }
 
 // Per isolate: Cache API calls are no-ops on workers.dev, so this also keeps dev from refetching every request.
-let memory: (Fresh & { key: string }) | null = null;
-let inflight: { key: string; promise: Promise<unknown[] | null> } | null = null;
+let memory: Stored | null = null;
+let refreshing = false;
 
 export function resetDiscoverCache(): void {
   memory = null;
-  inflight = null;
+  refreshing = false;
 }
 
 function cacheRequest(key: string): Request {
@@ -88,46 +90,53 @@ async function writeEdgeCache(key: string, rows: unknown[]): Promise<void> {
   }
 }
 
-async function loadRows(
+async function refreshRows(
   env: DiscoverEnv,
   ctx: Pick<ExecutionContext, 'waitUntil'>,
   fetcher: typeof fetch,
 ): Promise<unknown[] | null> {
   const key = env.SUPABASE_URL;
-  const now = Date.now();
-  if (memory && memory.key === key && memory.expiresAt > now) {
+  const rows = (await readEdgeCache(key)) ?? (await fetchRows(env, fetcher));
+  if (rows) {
+    memory = { key, rows, fetchedAt: Date.now() };
+    ctx.waitUntil(writeEdgeCache(key, rows));
+  }
+  return rows;
+}
+
+// Fresh rows are served as they are; stale ones are served at once while a refresh runs in the background.
+async function loadRows(
+  env: DiscoverEnv,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
+  fetcher: typeof fetch,
+): Promise<unknown[] | null> {
+  const age =
+    memory && memory.key === env.SUPABASE_URL
+      ? Date.now() - memory.fetchedAt
+      : Infinity;
+  if (memory && age < LISTINGS_TTL_MS) return memory.rows;
+
+  if (memory && age < LISTINGS_TTL_MS + LISTINGS_MAX_STALE_MS) {
+    if (!refreshing) {
+      refreshing = true;
+      ctx.waitUntil(
+        refreshRows(env, ctx, fetcher).finally(() => {
+          refreshing = false;
+        }),
+      );
+    }
     return memory.rows;
   }
 
-  if (!inflight || inflight.key !== key) {
-    const promise = (async () => {
-      const cached = await readEdgeCache(key);
-      if (cached) return cached;
-      const rows = await fetchRows(env, fetcher);
-      if (rows) ctx.waitUntil(writeEdgeCache(key, rows));
-      return rows;
-    })()
-      .then((rows) => {
-        if (rows) {
-          memory = { key, rows, expiresAt: Date.now() + LISTINGS_TTL_MS };
-        }
-        return rows;
-      })
-      .finally(() => {
-        inflight = null;
-      });
-    ctx.waitUntil(promise);
-    inflight = { key, promise };
-  }
-
-  // On a timeout the request keeps running, so the next visit finds the rows in memory.
-  const current = inflight.promise;
+  // No usable rows: wait up to the timeout. The request keeps running, so the next visit finds the rows in memory.
+  const pending = refreshRows(env, ctx, fetcher);
+  ctx.waitUntil(pending);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), LISTINGS_TIMEOUT_MS);
   });
   try {
-    return await Promise.race([current, timeout]);
+    return await Promise.race([pending, timeout]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
@@ -162,11 +171,20 @@ export async function handleDiscoverRequest(
     return env.ASSETS.fetch(req);
   }
 
-  const asset = await Promise.all([
-    env.ASSETS.fetch(plainRequest(req)),
-    loadRows(env, ctx, fetcher),
-  ]).then(([page, rows]) => ({ page, rows }));
-  const { page, rows } = asset;
+  let page: Response;
+  let rows: unknown[] | null;
+  try {
+    [page, rows] = await Promise.all([
+      env.ASSETS.fetch(plainRequest(req)),
+      loadRows(env, ctx, fetcher),
+    ]);
+  } catch (error) {
+    log('error', 'discover first screen skipped', {
+      reason: 'load_error',
+      ...errorFields(error),
+    });
+    return env.ASSETS.fetch(req);
+  }
 
   if (!page.ok || !page.headers.get('content-type')?.includes('text/html')) {
     return page;

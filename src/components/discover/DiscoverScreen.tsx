@@ -76,7 +76,7 @@ export function DiscoverScreen({
       <header className="flex shrink-0 items-center justify-between px-4 pb-2.5 pt-3.5">
         <button
           type="button"
-          onClick={() => onOpenMenu}
+          onClick={onOpenMenu}
           aria-label="Open menu"
           className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
         >
@@ -87,7 +87,7 @@ export function DiscoverScreen({
 
         <button
           type="button"
-          onClick={() => onOpenFilters}
+          onClick={onOpenFilters}
           aria-label={
             activeFilterCount > 0
               ? `Open filters (${activeFilterCount} active)`
