@@ -52,8 +52,14 @@ jobs:
     with:
       ref: refs/tags/${{ inputs.tag }}
 
+  migrations:
+    needs: check-tag
+    uses: ./.github/workflows/migrations.yml
+    with:
+      ref: refs/tags/${{ inputs.tag }}
+
   deploy:
-    needs: quality-gate
+    needs: [quality-gate, migrations]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Secrets come only from the production environment, which needs a reviewer and accepts v* tags.
