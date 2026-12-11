@@ -8,6 +8,7 @@ on:
       - 'supabase/**'
       - 'src/services/**'
       - 'tests/integration/**'
+      - 'vitest.integration.config.ts'
       - '.github/workflows/migrations.yml'
   workflow_call:
     inputs:
