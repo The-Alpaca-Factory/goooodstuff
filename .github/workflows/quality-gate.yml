@@ -3,6 +3,11 @@ name: Quality gate
 on:
   pull_request:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.claude/**'
+      - '.github/ISSUE_TEMPLATE/**'
   workflow_call:
     inputs:
       ref:
