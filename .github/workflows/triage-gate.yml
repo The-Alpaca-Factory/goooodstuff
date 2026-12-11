@@ -35,6 +35,16 @@ jobs:
           SENDER_TYPE: ${{ github.event.sender.type }}
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: |
+          # REST only: a GraphQL outage once left the label on an issue with no brief (#274).
+          retry() {
+            for wait in 5 10 20 40; do
+              "$@" && return 0
+              echo "Retrying in ${wait}s: $*" >&2
+              sleep "$wait"
+            done
+            "$@"
+          }
+
           problems="$RUNNER_TEMP/problems.md"
           : > "$problems"
 
@@ -42,14 +52,18 @@ jobs:
           if [ "$SENDER_TYPE" = "Bot" ]; then
             echo "- \`$LABEL\` was added by a bot (@$SENDER). A maintainer must add it." >> "$problems"
           else
-            permission=$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq .permission || echo none)
+            # shellcheck disable=SC2329 # called through retry
+            get_permission() { gh api "repos/$REPO/collaborators/$SENDER/permission" --jq .permission > "$RUNNER_TEMP/permission"; }
+            if retry get_permission; then permission=$(cat "$RUNNER_TEMP/permission"); else permission=unknown; fi
             case "$permission" in
               admin|maintain|write) ;;
               *) echo "- @$SENDER has \`$permission\` access. Only a maintainer with write access can add \`$LABEL\`." >> "$problems" ;;
             esac
           fi
 
-          gh api --paginate --slurp "repos/$REPO/issues/$NUMBER/comments" > "$RUNNER_TEMP/comments.json"
+          # shellcheck disable=SC2329 # called through retry
+          get_comments() { gh api --paginate --slurp "repos/$REPO/issues/$NUMBER/comments" > "$RUNNER_TEMP/comments.json"; }
+          retry get_comments
           set +e
           brief=$(bun scripts/check-triage-brief.ts "$RUNNER_TEMP/comments.json" "$LABEL")
           status=$?
@@ -68,7 +82,8 @@ jobs:
             exit 0
           fi
 
-          gh issue edit "$NUMBER" --repo "$REPO" --remove-label "$LABEL" --add-label needs-triage
+          retry gh api -X POST "repos/$REPO/issues/$NUMBER/labels" -f 'labels[]=needs-triage' --silent
+          retry gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/$LABEL" --silent
           {
             echo "> *This was posted by the Triage gate workflow.*"
             echo
@@ -76,7 +91,7 @@ jobs:
             echo
             cat "$problems"
           } > "$RUNNER_TEMP/comment.md"
-          gh issue comment "$NUMBER" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md"
+          retry gh api -X POST "repos/$REPO/issues/$NUMBER/comments" -F "body=@$RUNNER_TEMP/comment.md" --silent
           echo "::error::Issue #$NUMBER is not ready:"
           cat "$problems"
           exit 1
