@@ -97,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let active = true;
+    let startupDone = false;
     let unsubscribe: (() => void) | null = null;
 
     void getSupabase()
@@ -104,9 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         const {
           data: { subscription },
-        } = client.auth.onAuthStateChange((event, nextSession) => {
-          // The start-up path below owns the first session so authLoading waits for the server check.
-          if (!active || event === 'INITIAL_SESSION') return;
+        } = client.auth.onAuthStateChange((_event, nextSession) => {
+          // auth-js emits INITIAL_SESSION and SIGNED_IN while it restores the session; the start-up path owns that session so authLoading waits for the server check.
+          if (!active || !startupDone) return;
           setSession(nextSession ?? null);
           if (nextSession?.user) {
             void hydrateForUser(nextSession.user.id);
@@ -144,11 +145,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setHydratedUserId(null);
         }
         if (active) {
+          startupDone = true;
           setSessionLoading(false);
         }
       })
       .catch(() => {
         if (active) {
+          startupDone = true;
           setSessionLoading(false);
         }
       });
