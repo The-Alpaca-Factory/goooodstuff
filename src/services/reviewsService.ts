@@ -1,6 +1,6 @@
 import { getSessionUser } from '../lib/sessionUser';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabaseClient';
+import { supabase } from '../lib/supabase';
 import type { ListingReview } from '../types';
 
 export interface DbReviewRow {

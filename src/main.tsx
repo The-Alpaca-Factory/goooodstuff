@@ -2,7 +2,6 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './index.css';
-import { getSupabase } from './lib/supabase';
 
 const RELOAD_FLAG = 'goooodstuff_chunk_reload';
 const RELOAD_COOLDOWN_MS = 60_000;
@@ -15,15 +14,8 @@ window.addEventListener('vite:preloadError', () => {
   window.location.reload();
 });
 
-// supabase-js reads sign-in tokens from the URL when it starts, so it must load before the router can rewrite the URL
-const isAuthCallback = /[?&#](code|access_token|error)=/.test(
-  window.location.search + window.location.hash,
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
 );
-
-void (isAuthCallback ? getSupabase() : Promise.resolve()).finally(() => {
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  );
-});

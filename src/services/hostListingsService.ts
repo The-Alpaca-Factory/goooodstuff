@@ -1,9 +1,9 @@
 import { getSessionUser } from '../lib/sessionUser';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { supabase as defaultSupabase } from '../lib/supabaseClient';
 import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import {
   STUDIO_PUBLIC_COLUMNS,
+  supabase as defaultSupabase,
   type StudioPublicRow,
   type StudioRow,
 } from '../lib/supabase';

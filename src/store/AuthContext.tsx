@@ -7,9 +7,9 @@ import {
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
-  getSupabase,
   isSupabaseConfigured,
   STUDIO_PUBLIC_COLUMNS,
+  supabase,
   type ProfileRow,
   type StudioPublicRow,
   type StudioRow,
@@ -55,7 +55,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionLoading || Boolean(user && hydratedUserId !== user.id);
 
   const hydrateForUser = useCallback(async (userId: string) => {
-    const supabase = await getSupabase();
     if (!supabase) return;
     try {
       const [profileRes, studioRes] = await Promise.all([
@@ -89,72 +88,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) {
+    if (!supabase) {
       setSessionLoading(false);
       return;
     }
 
     let active = true;
-    let unsubscribe: (() => void) | undefined;
 
-    // Wait for the load event so the 160 kB supabase-js chunk does not compete with first-screen images
-    const start = () => {
-      if (active) void getSupabase().then(attach);
-    };
-    const attach = (supabase: Awaited<ReturnType<typeof getSupabase>>) => {
-      if (!active) return;
-      if (!supabase) {
-        setSessionLoading(false);
-        return;
-      }
-
-      supabase.auth
-        .getSession()
-        .then(async ({ data }) => {
-          if (!active) return;
-          const initialSession = data.session ?? null;
-          setSession(initialSession);
-          if (initialSession?.user) {
-            await hydrateForUser(initialSession.user.id);
-          } else {
-            setDbProfile(null);
-            setDbStudio(null);
-            setHydratedUserId(null);
-          }
-          if (active) {
-            setSessionLoading(false);
-          }
-        })
-        .catch(() => {
-          if (active) {
-            setSessionLoading(false);
-          }
-        });
-
-      const {
-        data: { subscription },
-      } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    supabase.auth
+      .getSession()
+      .then(async ({ data }) => {
         if (!active) return;
-        setSession(nextSession ?? null);
-        if (nextSession?.user) {
-          void hydrateForUser(nextSession.user.id);
+        const initialSession = data.session ?? null;
+        setSession(initialSession);
+        if (initialSession?.user) {
+          await hydrateForUser(initialSession.user.id);
         } else {
           setDbProfile(null);
           setDbStudio(null);
           setHydratedUserId(null);
         }
-        setSessionLoading(false);
+        if (active) {
+          setSessionLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setSessionLoading(false);
+        }
       });
-      unsubscribe = () => subscription.unsubscribe();
-    };
 
-    if (document.readyState === 'complete') start();
-    else window.addEventListener('load', start, { once: true });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return;
+      setSession(nextSession ?? null);
+      if (nextSession?.user) {
+        void hydrateForUser(nextSession.user.id);
+      } else {
+        setDbProfile(null);
+        setDbStudio(null);
+        setHydratedUserId(null);
+      }
+      setSessionLoading(false);
+    });
 
     return () => {
       active = false;
-      window.removeEventListener('load', start);
-      unsubscribe?.();
+      subscription.unsubscribe();
     };
   }, [hydrateForUser]);
 
@@ -163,7 +144,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: string,
       redirectPath?: string | null,
     ): Promise<{ error: string | null }> => {
-      const supabase = await getSupabase();
       if (!supabase) {
         return { error: 'Supabase is not configured.' };
       }
@@ -182,7 +162,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const verifyEmailOtp = useCallback(
     async (email: string, token: string): Promise<{ error: string | null }> => {
-      const supabase = await getSupabase();
       if (!supabase) {
         return { error: 'Supabase is not configured.' };
       }
@@ -210,7 +189,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: string,
       password: string,
     ): Promise<{ error: string | null }> => {
-      const supabase = await getSupabase();
       if (!supabase) {
         return { error: 'Supabase is not configured.' };
       }
@@ -233,7 +211,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updatePassword = useCallback(
     async (password: string): Promise<{ error: string | null }> => {
-      const supabase = await getSupabase();
       if (!supabase) {
         return { error: 'Supabase is not configured.' };
       }
@@ -248,7 +225,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: string,
       redirectPath?: string | null,
     ): Promise<{ error: string | null }> => {
-      const supabase = await getSupabase();
       if (!supabase) {
         return { error: 'Supabase is not configured.' };
       }
@@ -270,7 +246,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ): Promise<{
       error: string | null;
     }> => {
-      const supabase = await getSupabase();
       if (!supabase) {
         return { error: 'Supabase is not configured.' };
       }
@@ -289,7 +264,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOutAuth = useCallback(async () => {
-    const supabase = await getSupabase();
     if (!supabase) return;
     await supabase.auth.signOut();
     setSession(null);
@@ -305,7 +279,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const saveProfileToDb = useCallback(
     async (patch: ProfileDbPatch): Promise<{ error: string | null }> => {
-      const supabase = await getSupabase();
       if (!supabase || !user) {
         return { error: null };
       }
@@ -329,7 +302,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const saveStudioToDb = useCallback(
     async (input: StudioDbUpsertInput): Promise<{ error: string | null }> => {
-      const supabase = await getSupabase();
       if (!supabase || !user) {
         return { error: null };
       }
