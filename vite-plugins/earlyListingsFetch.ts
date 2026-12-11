@@ -7,6 +7,7 @@ import { buildDiscoverListingsParams } from '../src/services/listingCardQuery';
 export function buildEarlyListingsScript(
   supabaseUrl: string | undefined,
   anonKey: string | undefined,
+  base = '/',
 ): string | null {
   const url = supabaseUrl?.trim().replace(/\/+$/, '');
   const key = anonKey?.trim();
@@ -18,7 +19,9 @@ export function buildEarlyListingsScript(
     .toString()
     .replace(/sessions\.starts_at=gte\.[^&]*/, 'sessions.starts_at=gte.');
   const endpoint = JSON.stringify(`${url}/rest/v1/listings?${params}`);
-  return `window.__earlyListings=fetch(${endpoint}.replace('starts_at=gte.','starts_at=gte.'+encodeURIComponent(new Date().toISOString()))).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()});window.__earlyListings.catch(function(){});`;
+  const discoverPath = JSON.stringify(`${base.replace(/\/+$/, '')}/discover`);
+  // Other routes never read these rows, and the request would compete with their own chunks
+  return `if(location.pathname.replace(/[/]+$/,'')===${discoverPath}){window.__earlyListings=fetch(${endpoint}.replace('starts_at=gte.','starts_at=gte.'+encodeURIComponent(new Date().toISOString()))).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()});window.__earlyListings.catch(function(){})}`;
 }
 
 export function scriptHashSource(script: string): string {
@@ -51,7 +54,7 @@ export function earlyListingsFetch(
   supabaseUrl: string | undefined,
   anonKey: string | undefined,
 ): Plugin {
-  const script = buildEarlyListingsScript(supabaseUrl, anonKey);
+  let script: string | null = null;
   let outDir = 'dist';
   let root = process.cwd();
   return {
@@ -60,6 +63,7 @@ export function earlyListingsFetch(
     configResolved(config) {
       outDir = config.build.outDir;
       root = config.root;
+      script = buildEarlyListingsScript(supabaseUrl, anonKey, config.base);
     },
     transformIndexHtml: {
       order: 'post',
