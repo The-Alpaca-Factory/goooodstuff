@@ -56,6 +56,16 @@
           "SUPABASE_SERVICE_ROLE_KEY",
         ],
       },
+      // PR previews (`wrangler preview --env dev`). Secrets come from the Preview base config, set once by hand.
+      "previews": {
+        "ratelimits": [
+          {
+            "name": "NOTIFY_RATE_LIMITER",
+            "namespace_id": "1461",
+            "simple": { "limit": 10, "period": 60 },
+          },
+        ],
+      },
     },
     "production": {
       "name": "goooodstuff",

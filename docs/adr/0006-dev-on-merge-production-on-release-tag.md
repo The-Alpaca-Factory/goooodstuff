@@ -4,11 +4,11 @@ This replaces the Environments section of ADR 0005, where every push to `main` d
 
 ## Environments
 
-| Environment       | Trigger                                                       | Worker                                    | Supabase project   | GitHub environment |
-| ----------------- | ------------------------------------------------------------- | ----------------------------------------- | ------------------ | ------------------ |
-| Dev               | Push to `main`, after the `Quality gate`                      | `goooodstuff-dev`                         | `goooodstuff-dev`  | `dev`              |
-| Preview (#63)     | Each pull request                                             | `goooodstuff-dev`, preview alias `pr-<n>` | `goooodstuff-dev`  | `dev`              |
-| Production (#119) | `workflow_dispatch` with a `v*` tag on `main`, after approval | `goooodstuff`                             | `goooodstuff-prod` | `production`       |
+| Environment       | Trigger                                                       | Worker                                            | Supabase project   | GitHub environment |
+| ----------------- | ------------------------------------------------------------- | ------------------------------------------------- | ------------------ | ------------------ |
+| Dev               | Push to `main`, after the `Quality gate`                      | `goooodstuff-dev`                                 | `goooodstuff-dev`  | `dev`              |
+| Preview (#63)     | Each pull request                                             | `goooodstuff-dev`, Worker Preview `pr-<n>` (#258) | `goooodstuff-dev`  | `dev`              |
+| Production (#119) | `workflow_dispatch` with a `v*` tag on `main`, after approval | `goooodstuff`                                     | `goooodstuff-prod` | `production`       |
 
 ## Isolation
 

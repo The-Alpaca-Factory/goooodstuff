@@ -22,7 +22,8 @@ jobs:
       actions: read
       pull-requests: write
     concurrency:
-      group: pr-preview-upload-${{ github.event.workflow_run.pull_requests[0].number }}
+      # Shared with pr-preview-cleanup.yml, so a delete never runs while an upload for the same PR is running.
+      group: pr-preview-${{ github.event.workflow_run.pull_requests[0].number }}
       cancel-in-progress: false
     environment:
       name: preview
@@ -82,7 +83,8 @@ jobs:
             exit 1
           fi
 
-      - name: Upload preview version
+      # A Worker Preview, unlike a version alias, can be deleted: pr-preview-cleanup.yml removes it when the PR closes.
+      - name: Deploy the Worker Preview
         id: upload
         if: steps.current.outputs.run
         env:
@@ -90,11 +92,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
         run: |
-          bunx wrangler versions upload --env dev --preview-alias "pr-$PR_NUMBER" \
+          bunx wrangler preview --env dev --name "pr-$PR_NUMBER" \
             --message "PR #$PR_NUMBER $HEAD_SHA"
-          url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // empty' "$WRANGLER_OUTPUT_FILE_PATH")
+          url=$(jq -r 'select(.type == "preview") | .preview_urls[0] // empty' "$WRANGLER_OUTPUT_FILE_PATH")
           if [ -z "$url" ]; then
-            echo "::error::Wrangler returned no preview alias URL."
+            echo "::error::Wrangler returned no Preview URL."
             exit 1
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
@@ -106,6 +108,7 @@ jobs:
         run: |
           marker='<!-- pr-preview -->'
           body="$marker
+          <!-- worker-preview -->
           **Preview:** $URL
 
           Built from $HEAD_SHA with the \`goooodstuff-dev\` Supabase project."
