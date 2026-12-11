@@ -1,0 +1,37 @@
+name: tmp 208 spike
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/tmp-208-spike.yml']
+permissions:
+  contents: read
+jobs:
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, norealtime]
+        rep: [1, 2, 3]
+    name: ${{ matrix.variant }} ${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-supabase-cli
+      - name: Start local Supabase
+        env:
+          SUPABASE_REALTIME_ENABLED: ${{ matrix.variant == 'norealtime' && 'false' || 'true' }}
+        run: |
+          s=$(date +%s)
+          supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta
+          echo "START_SECONDS=$(( $(date +%s) - s ))"
+      - run: supabase db lint --level error --fail-on error
+      - run: docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Integration tests
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_ANON_KEY="$ANON_KEY" \
+            SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" bun run test:integration
