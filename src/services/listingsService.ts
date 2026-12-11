@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { getSupabase } from '../lib/supabase';
 import { LISTING_CARD_SELECT, DISCOVER_PAGE_SIZE } from './listingCardQuery';
 import { migrateLegacyActivityImageUrl } from '../utils/url';
 import {
@@ -550,8 +550,10 @@ function isPubliclyVisibleListingRow(
 }
 
 export async function fetchPublishedListings(
-  client: SupabaseClient | null = supabase,
+  clientOverride?: SupabaseClient | null,
 ): Promise<{ listings: Listing[]; error: string | null }> {
+  const client =
+    clientOverride !== undefined ? clientOverride : await getSupabase();
   if (!client) {
     return { listings: [], error: null };
   }
@@ -583,8 +585,10 @@ export function mapPublishedListingRows(data: unknown, now: Date): Listing[] {
 
 export async function fetchPublishedListingBySlug(
   slug: string,
-  client: SupabaseClient | null = supabase,
+  clientOverride?: SupabaseClient | null,
 ): Promise<{ listing: Listing | null; error: string | null }> {
+  const client =
+    clientOverride !== undefined ? clientOverride : await getSupabase();
   const cleanSlug = slug.trim();
   if (!client || !cleanSlug) {
     return { listing: null, error: null };

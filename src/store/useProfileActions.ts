@@ -1,6 +1,5 @@
 import { useCallback } from 'react';
 import type { StudioRow } from '../lib/supabase';
-import { updateStudioProfile as updateStudioProfileService } from '../services/studioService';
 import type {
   HostOnboardingInput,
   SignUpOnboardingInput,
@@ -256,6 +255,8 @@ export function useProfileActions({ setState, stateRef }: Params) {
           };
         }
 
+        const { updateStudioProfile: updateStudioProfileService } =
+          await import('../services/studioService');
         const res = await updateStudioProfileService({
           name: normalized.name,
           bio: normalized.bio,

@@ -9,13 +9,21 @@ import {
 } from '../../vite-plugins/earlyListingsFetch';
 import { buildDiscoverListingsParams } from '../../src/services/listingCardQuery';
 
-type HtmlHook = () =>
-  | { tag: string; children: string; injectTo: string }[]
-  | undefined;
+type HtmlHook = { handler: (html: string) => string | undefined };
+
+const PAGE =
+  '<html><head><meta charset="UTF-8" /><title>x</title></head></html>';
+
+function transform(url?: string, key?: string) {
+  const plugin = earlyListingsFetch(url, key);
+  return (plugin.transformIndexHtml as unknown as HtmlHook).handler(PAGE);
+}
 
 function inject(url?: string, key?: string) {
-  const plugin = earlyListingsFetch(url, key);
-  return (plugin.transformIndexHtml as unknown as HtmlHook)();
+  const html = transform(url, key);
+  if (!html) return undefined;
+  const children = /<script>(.*)<\/script>/s.exec(html)![1];
+  return [{ children }];
 }
 
 describe('earlyListingsFetch', () => {
@@ -27,10 +35,17 @@ describe('earlyListingsFetch', () => {
 
   it('injects an inline script that requests published listings', () => {
     const [tag] = inject('https://x.supabase.co/', 'anon')!;
-    expect(tag.injectTo).toBe('head-prepend');
     expect(tag.children).toContain('https://x.supabase.co/rest/v1/listings?');
     expect(tag.children).toContain('window.__earlyListings');
     expect(tag.children).toContain('status=eq.published');
+  });
+
+  it('places the script after the charset meta', () => {
+    const html = transform('https://x.supabase.co', 'anon')!;
+    expect(html.indexOf('<meta charset')).toBeLessThan(
+      html.indexOf('<script>'),
+    );
+    expect(html.indexOf('<meta charset')).toBeLessThan(1024);
   });
 
   it('does not use custom request headers, so no CORS preflight is needed', () => {

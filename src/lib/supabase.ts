@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type StudioVerificationStatus =
   | 'unverified'
@@ -50,21 +50,16 @@ export type StudioPublicRow = Omit<StudioRow, StudioPrivateField>;
 export const STUDIO_PUBLIC_COLUMNS =
   'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, created_at, updated_at';
 
-const supabaseUrl =
-  (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
-const supabaseAnonKey =
-  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
-
 export const isSupabaseConfigured: boolean = Boolean(
-  supabaseUrl && supabaseAnonKey,
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() &&
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim(),
 );
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-    })
-  : null;
+let clientPromise: Promise<SupabaseClient | null> | null = null;
+
+// supabase-js is 160 kB, so first paint code loads it on demand; lazy pages import `supabase` from ./supabaseClient
+export function getSupabase(): Promise<SupabaseClient | null> {
+  if (!isSupabaseConfigured) return Promise.resolve(null);
+  clientPromise ??= import('./supabaseClient').then((m) => m.supabase);
+  return clientPromise;
+}

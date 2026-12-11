@@ -1,6 +1,6 @@
 import { getSessionUser } from '../lib/sessionUser';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { supabase as defaultSupabase } from '../lib/supabase';
+import { supabase as defaultSupabase } from '../lib/supabaseClient';
 import {
   createWorkerNotifier,
   createTransportNotifier,
