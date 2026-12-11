@@ -21,8 +21,11 @@ jobs:
   quality-gate:
     uses: ./.github/workflows/quality-gate.yml
 
+  migrations:
+    uses: ./.github/workflows/migrations.yml
+
   deploy:
-    needs: quality-gate
+    needs: [quality-gate, migrations]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Secrets come only from the dev environment, so this job cannot reach production.
