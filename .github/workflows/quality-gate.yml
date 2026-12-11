@@ -41,7 +41,23 @@ jobs:
       - name: Unit tests
         run: bun run test
       - name: Build (type check + build)
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
         run: bun run build
+      # Dependabot runs get no secrets and forks get no repo vars, so neither gets a preview.
+      # pr-preview-upload.yml uploads this artifact from main. Deploys (workflow_call) never match.
+      - name: Keep the build for the PR preview
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-dist
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
 
   migrations:
     runs-on: ubuntu-latest

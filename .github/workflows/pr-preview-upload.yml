@@ -3,7 +3,7 @@ name: PR preview upload
 # workflow_run always runs this file from main, so a pull request cannot change what runs with the token.
 on:
   workflow_run:
-    workflows: [PR preview build]
+    workflows: [Quality gate]
     types: [completed]
 
 permissions:
