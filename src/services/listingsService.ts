@@ -80,6 +80,40 @@ export interface DbListingRow {
   sessions?: DbSessionRow[] | null;
 }
 
+export type DbSessionCardRow = Omit<DbSessionRow, 'cancel_reason'>;
+
+export interface DbStudioCardSummary {
+  id: string;
+  name: string;
+  verification_status: StudioVerificationStatus;
+}
+
+export type DbListingCardRow = Pick<
+  DbListingRow,
+  | 'id'
+  | 'studio_id'
+  | 'slug'
+  | 'title'
+  | 'tagline'
+  | 'category'
+  | 'custom_category_label'
+  | 'neighborhood'
+  | 'meeting_point'
+  | 'price'
+  | 'youth_allowed'
+  | 'youth_price'
+  | 'duration_hours'
+  | 'max_group_size'
+  | 'images'
+  | 'status'
+  | 'rating_avg'
+  | 'review_count'
+  | 'created_at'
+> & {
+  studio?: DbStudioCardSummary | DbStudioCardSummary[] | null;
+  sessions?: DbSessionCardRow[] | null;
+};
+
 const VALID_CATEGORIES = new Set<string>([...ALL_CATEGORIES, 'Other']);
 
 const NEIGHBORHOOD_META: Record<
@@ -250,7 +284,7 @@ function parseAbout(raw: unknown, fallbackIntro: string): ListingAbout {
   };
 }
 
-function mapDbSession(row: DbSessionRow): Session {
+function mapDbSession(row: DbSessionRow | DbSessionCardRow): Session {
   const start = extractBangkokDateAndTime(row.starts_at);
   const end = extractBangkokDateAndTime(row.ends_at);
   const capacity = Math.max(1, Number(row.capacity) || 1);
@@ -268,7 +302,7 @@ function mapDbSession(row: DbSessionRow): Session {
     bookedSeats,
     remainingSeats,
     status: row.status,
-    cancelReason: row.cancel_reason ?? null,
+    cancelReason: ('cancel_reason' in row ? row.cancel_reason : null) ?? null,
   };
 }
 
@@ -412,6 +446,82 @@ export function mapDbListingToListing(
   };
 }
 
+export function mapDbListingCardToListing(
+  row: DbListingCardRow,
+  now: Date = new Date(),
+): Listing {
+  const studio = Array.isArray(row.studio)
+    ? (row.studio[0] ?? null)
+    : (row.studio ?? null);
+  const mapped = mapDbListingToListing(
+    {
+      ...row,
+      meeting_note: '',
+      level: '',
+      youth_note: null,
+      cancellation_policy: 'free_24h',
+      about: null,
+      promptpay_qr_url: null,
+      promptpay_account_name: null,
+      promptpay_id: null,
+      updated_at: row.created_at,
+      studio: studio ? { ...studio, bio: '', primary_neighborhood: '' } : null,
+      sessions: row.sessions?.map((session) => ({
+        ...session,
+        cancel_reason: null,
+      })),
+    },
+    now,
+  );
+  return {
+    ...mapped,
+    hostBio: '',
+    level: undefined,
+    cancellationPolicy: '',
+    cancellationPolicyCode: undefined,
+    about: { intro: '', steps: [], included: [], goodToKnow: [] },
+    cardOnly: true,
+  };
+}
+
+const DISCOVER_PAGE_SIZE = 50;
+
+const LISTING_CARD_SELECT = `
+  id,
+  studio_id,
+  slug,
+  title,
+  tagline,
+  category,
+  custom_category_label,
+  neighborhood,
+  meeting_point,
+  price,
+  youth_allowed,
+  youth_price,
+  duration_hours,
+  max_group_size,
+  images,
+  status,
+  rating_avg,
+  review_count,
+  created_at,
+  studio:studios!inner (
+    id,
+    name,
+    verification_status
+  ),
+  sessions (
+    id,
+    listing_id,
+    starts_at,
+    ends_at,
+    capacity,
+    booked_seats,
+    status
+  )
+`;
+
 const LISTING_PUBLIC_SELECT = `
   id,
   studio_id,
@@ -460,11 +570,15 @@ const LISTING_PUBLIC_SELECT = `
   )
 `;
 
-function extractStudio(studio: DbListingRow['studio']): DbStudioSummary | null {
+function extractStudio<T>(studio: T | T[] | null | undefined): T | null {
   return Array.isArray(studio) ? (studio[0] ?? null) : (studio ?? null);
 }
 
-function isPubliclyVisibleListingRow(row: DbListingRow): boolean {
+function isPubliclyVisibleListingRow(
+  row: Pick<DbListingRow, 'status' | 'price'> & {
+    studio?: DbStudioCardSummary | DbStudioCardSummary[] | null;
+  },
+): boolean {
   const studio = extractStudio(row.studio);
   return (
     row.status === 'published' &&
@@ -479,22 +593,27 @@ export async function fetchPublishedListings(
     return { listings: [], error: null };
   }
 
+  const now = new Date();
+  // PostgREST cannot OR a parent column with an embedded one, so the unapproved paid studio filter stays below
   const { data, error } = await client
     .from('listings')
-    .select(LISTING_PUBLIC_SELECT)
+    .select(LISTING_CARD_SELECT)
     .eq('status', 'published')
-    .order('created_at', { ascending: false });
+    .gte('sessions.starts_at', now.toISOString())
+    .neq('sessions.status', 'cancelled')
+    .order('starts_at', { referencedTable: 'sessions', ascending: true })
+    .order('created_at', { ascending: false })
+    .limit(DISCOVER_PAGE_SIZE);
 
   if (error) {
     return { listings: [], error: error.message };
   }
 
-  const now = new Date();
-  const rows = ((data ?? []) as unknown as DbListingRow[]).filter(
+  const rows = ((data ?? []) as unknown as DbListingCardRow[]).filter(
     isPubliclyVisibleListingRow,
   );
   return {
-    listings: rows.map((row) => mapDbListingToListing(row, now)),
+    listings: rows.map((row) => mapDbListingCardToListing(row, now)),
     error: null,
   };
 }

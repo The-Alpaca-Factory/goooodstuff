@@ -9,7 +9,7 @@ export function useLiveListing(
 ) {
   const [liveListing, setLiveListing] = useState<Listing | null>(null);
   const [fetchingListing, setFetchingListing] = useState<boolean>(
-    isSupabaseConfigured && !storeListing,
+    isSupabaseConfigured && (!storeListing || Boolean(storeListing.cardOnly)),
   );
 
   useEffect(() => {
@@ -20,7 +20,7 @@ export function useLiveListing(
     }
 
     let cancelled = false;
-    setFetchingListing(!storeListing);
+    setFetchingListing(!storeListing || Boolean(storeListing.cardOnly));
 
     fetchPublishedListingBySlug(slug).then(({ listing }) => {
       if (cancelled) return;

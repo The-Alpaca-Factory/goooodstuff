@@ -42,7 +42,8 @@ export default function BookingDatePage() {
     storeListing,
     isSupabaseConfigured,
   );
-  const listing = liveListing ?? storeListing;
+  const listing =
+    liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
     [listing],

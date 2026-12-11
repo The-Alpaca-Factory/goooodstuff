@@ -131,6 +131,8 @@ export interface Listing {
   status?: ListingStatus;
   createdAt?: string;
   promptPayQr?: PromptPayQrConfig;
+  /** Loaded for the Discover card only: detail fields are empty, fetch by slug for the full Listing */
+  cardOnly?: boolean;
 }
 
 // My Bookings tab of a local Booking, not a Booking Status (see GLOSSARY.md)
