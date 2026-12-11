@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   addScriptHashToHeaders,
   buildEarlyListingsScript,
@@ -14,13 +14,18 @@ type HtmlHook = { handler: (html: string) => string | undefined };
 const PAGE =
   '<html><head><meta charset="UTF-8" /><title>x</title></head></html>';
 
-function transform(url?: string, key?: string) {
+function transform(url?: string, key?: string, base = '/') {
   const plugin = earlyListingsFetch(url, key);
+  (plugin.configResolved as unknown as (c: object) => void)({
+    base,
+    root: '.',
+    build: { outDir: 'dist' },
+  });
   return (plugin.transformIndexHtml as unknown as HtmlHook).handler(PAGE);
 }
 
-function inject(url?: string, key?: string) {
-  const html = transform(url, key);
+function inject(url?: string, key?: string, base = '/') {
+  const html = transform(url, key, base);
   if (!html) return undefined;
   const children = /<script data-early-listings>(.*)<\/script>/s.exec(html)![1];
   return [{ children }];
@@ -58,6 +63,40 @@ describe('earlyListingsFetch', () => {
     const [tag] = inject('https://x.supabase.co', 'anon')!;
     const expected = `'sha256-${createHash('sha256').update(tag.children).digest('base64')}'`;
     expect(scriptHashSource(tag.children)).toBe(expected);
+  });
+});
+
+describe('route guard', () => {
+  function run(pathname: string, base?: string) {
+    const [tag] = inject('https://x.supabase.co', 'anon', base)!;
+    const fetchMock = vi.fn(() => new Promise(() => {}));
+    const win: { __earlyListings?: unknown } = {};
+    new Function('window', 'location', 'fetch', tag.children)(
+      win,
+      { pathname },
+      fetchMock,
+    );
+    return { calls: fetchMock.mock.calls.length, win };
+  }
+
+  it('fetches on /discover and its trailing-slash form', () => {
+    expect(run('/discover').calls).toBe(1);
+    expect(run('/discover/').calls).toBe(1);
+    expect(run('/discover').win.__earlyListings).toBeDefined();
+  });
+
+  it.each(['/', '/listings/pottery', '/bookings', '/profile', '/login'])(
+    'does not fetch on %s',
+    (path) => {
+      const { calls, win } = run(path);
+      expect(calls).toBe(0);
+      expect(win.__earlyListings).toBeUndefined();
+    },
+  );
+
+  it('follows the base path', () => {
+    expect(run('/app/discover', '/app/').calls).toBe(1);
+    expect(run('/discover', '/app/').calls).toBe(0);
   });
 });
 
