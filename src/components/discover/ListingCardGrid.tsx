@@ -4,6 +4,7 @@ import { formatPrice, formatSessionBadge } from '../../data/listings';
 import { CategoryIcon } from '../CategoryIcon';
 import { getListingCategoryLabel } from '../../utils/category';
 import type { Listing } from '../../types';
+import { getActivityImageSrcSet } from '../../utils/responsiveImage';
 import { createListingNavState, getListingPath } from '../../utils/navigation';
 
 interface ListingCardGridProps {
@@ -110,6 +111,8 @@ export function ListingCardGrid({
               {heroImage?.url && (
                 <img
                   src={heroImage.url}
+                  srcSet={getActivityImageSrcSet(heroImage.url)}
+                  sizes="(min-width: 448px) 200px, 45vw"
                   alt={heroImage.alt}
                   loading={index < 2 ? 'eager' : 'lazy'}
                   fetchPriority={index === 0 ? 'high' : undefined}
