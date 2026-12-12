@@ -20,6 +20,11 @@ import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import { validateEmailAddress } from '../utils/emailContactValidation';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
+import {
+  getSignInBackPath,
+  isSignInRevisit,
+  markSignInReturn,
+} from '../utils/signInReturn';
 import { parseOAuthCallbackError } from '../utils/oauthCallback';
 
 const EXAMPLE_EMAIL = 'mint@example.com';
@@ -42,6 +47,10 @@ export function LoginPage() {
   const destination = redirectPath ?? '/discover';
   const isBookingRedirect = Boolean(redirectPath?.startsWith('/listings/'));
   const signUpHref = appendRedirectQuery('/onboarding', redirectPath);
+  // Decided once on mount: the effect below marks the return, and a StrictMode re-run must not read its own mark
+  const [arrivedByBack] = useState(() =>
+    redirectPath ? isSignInRevisit(redirectPath) : false,
+  );
 
   useEffect(() => {
     clearToast();
@@ -84,6 +93,12 @@ export function LoginPage() {
       });
       return;
     }
+    if (arrivedByBack && redirectPath) {
+      // Back reached a login entry this user already passed; going forward again would trap them
+      navigate(getSignInBackPath(redirectPath), { replace: true });
+      return;
+    }
+    if (redirectPath) markSignInReturn(redirectPath);
     navigate(destination, { replace: true });
   }, [
     isSupabaseConfigured,
@@ -93,6 +108,7 @@ export function LoginPage() {
     navigate,
     redirectPath,
     destination,
+    arrivedByBack,
   ]);
 
   const canSubmitLogin = Boolean(
