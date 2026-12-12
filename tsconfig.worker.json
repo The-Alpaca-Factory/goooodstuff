@@ -30,6 +30,7 @@
     "src/utils/navigation.ts",
     "src/data/listings.ts",
     "src/utils/url.ts",
+    "src/utils/scrubPii.ts",
     "src/utils/responsiveImage.ts",
     "src/types/index.ts"
   ]

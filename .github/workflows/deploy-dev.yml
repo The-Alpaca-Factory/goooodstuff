@@ -36,6 +36,7 @@ jobs:
       name: dev
       url: ${{ steps.deploy.outputs.deployment-url }}
     env:
+      POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
@@ -62,6 +63,22 @@ jobs:
 
       - name: Build
         run: bun run build
+        env:
+          UPLOAD_SOURCE_MAPS: 'true'
+          VITE_POSTHOG_RELEASE: ${{ github.sha }}
+
+      # Skips when POSTHOG_CLI_TOKEN is not set.
+      - name: Upload source maps
+        if: env.POSTHOG_CLI_TOKEN != ''
+        run: bunx @posthog/cli@0.20.2 sourcemap process --directory dist --release-name goooodstuff --release-version "$GITHUB_SHA"
+        env:
+          POSTHOG_CLI_HOST: https://eu.posthog.com
+          POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
+          POSTHOG_CLI_ENV_ID: ${{ vars.POSTHOG_CLI_ENV_ID }}
+
+      # Always runs, so the maps are never public.
+      - name: Delete source maps
+        run: find dist -name '*.map' -delete
 
       - name: Deploy
         id: deploy
@@ -70,7 +87,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           packageManager: bun
-          command: deploy --env dev
+          command: deploy --env dev --var RELEASE:${{ github.sha }} --var ENVIRONMENT:dev --var POSTHOG_KEY:${{ vars.VITE_POSTHOG_KEY }}
 
       - name: Smoke check
         run: bun scripts/smoke-check.ts "$DEPLOYMENT_URL"

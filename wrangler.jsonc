@@ -4,6 +4,8 @@
   "name": "goooodstuff-dev",
   "compatibility_date": "2026-12-07",
   "main": "worker/index.ts",
+  // The request ID in worker/log.ts is kept in AsyncLocalStorage.
+  "compatibility_flags": ["nodejs_als"],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",

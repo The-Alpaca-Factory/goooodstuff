@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { scrubDeep, scrubText } from '../../src/utils/scrubPii';
+
+describe('scrubText', () => {
+  it('removes email addresses, also URL-encoded', () => {
+    expect(scrubText('failed for jane.doe+x@example.co.th now')).toBe(
+      'failed for [redacted] now',
+    );
+    expect(scrubText('/login?email=jane%40example.com&x=1')).toBe(
+      '/login?email=[redacted]&x=1',
+    );
+  });
+
+  it.each([
+    '081-234-5678',
+    '0812345678',
+    '081 234 5678',
+    '02-123-4567',
+    '+66812345678',
+    '+66 81 234 5678',
+    '+66-81-234-5678',
+    '+66 2 123 4567',
+  ])('removes the Thai phone number %s', (phone) => {
+    expect(scrubText(`call ${phone} today`)).toBe('call [redacted] today');
+  });
+
+  it('keeps other text, numbers and ids', () => {
+    const text =
+      'Booking 123e4567-e89b-12d3-a456-426614174000 costs 1500 THB at 10:30, code 20260101';
+    expect(scrubText(text)).toBe(text);
+  });
+});
+
+describe('auth tokens in URLs', () => {
+  it('strips the fragment and redacts token params', () => {
+    expect(
+      scrubText(
+        'https://x.test/auth/callback#access_token=aaa&refresh_token=bbb&provider_token=ccc',
+      ),
+    ).toBe('https://x.test/auth/callback');
+    expect(scrubText('/auth/callback#access_token=aaa&type=signup')).toBe(
+      '/auth/callback',
+    );
+    expect(scrubText('access_token=aaa&refresh_token=bbb')).toBe(
+      'access_token=[redacted]&refresh_token=[redacted]',
+    );
+  });
+
+  it('redacts code, token and token_hash in the query and keeps other params', () => {
+    expect(
+      scrubText('https://x.test/cb?code=abc&token=t1&token_hash=h1&next=/home'),
+    ).toBe(
+      'https://x.test/cb?code=[redacted]&token=[redacted]&token_hash=[redacted]&next=/home',
+    );
+    expect(scrubText('error_code=400 and decode=1')).toBe(
+      'error_code=400 and decode=1',
+    );
+  });
+
+  it('cleans nested exception payloads', () => {
+    const out = scrubDeep({
+      $current_url: 'https://x.test/cb?code=abc#access_token=aaa',
+      $exception_list: [
+        { type: 'Error', value: 'bad mail a@b.com', frames: [{ line: 3 }] },
+      ],
+    });
+    expect(out).toEqual({
+      $current_url: 'https://x.test/cb?code=[redacted]',
+      $exception_list: [
+        { type: 'Error', value: 'bad mail [redacted]', frames: [{ line: 3 }] },
+      ],
+    });
+  });
+});

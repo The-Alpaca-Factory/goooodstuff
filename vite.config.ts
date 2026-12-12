@@ -30,6 +30,8 @@ export default defineConfig(({ mode }) => {
     // `wrangler dev` serves the Worker routes on 8787
     server: { proxy: { '/api': 'http://localhost:8787' } },
     build: {
+      // The deploy workflows set this to upload the maps to error tracking, then delete them before deploy.
+      sourcemap: process.env.UPLOAD_SOURCE_MAPS === 'true' ? 'hidden' : false,
       rolldownOptions: {
         output: {
           codeSplitting: {
