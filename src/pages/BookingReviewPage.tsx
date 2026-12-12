@@ -28,7 +28,11 @@ import { ReviewSummaryCard } from '../components/booking/ReviewSummaryCard';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
 import { buildLoginRedirectUrl, requiresUserSignIn } from '../utils/authStatus';
-import { createListingNavState, getListingOrigin } from '../utils/navigation';
+import {
+  createListingNavState,
+  getGuestDetails,
+  getListingOrigin,
+} from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
 import {
   pickCheckoutDate,
@@ -42,6 +46,7 @@ export default function BookingReviewPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
+  const guestFromState = getGuestDetails(location.state);
   const {
     getListing,
     listingsLoading,
@@ -110,7 +115,7 @@ export default function BookingReviewPage() {
 
   const [guestName, setGuestName] = useState(() => {
     return (
-      searchParams.get('guestName')?.trim() ||
+      guestFromState.name ||
       dbProfile?.display_name?.trim() ||
       profile.name?.trim() ||
       ''
@@ -119,7 +124,7 @@ export default function BookingReviewPage() {
 
   const [guestContact, setGuestContact] = useState(() => {
     return (
-      searchParams.get('guestContact')?.trim() ||
+      guestFromState.contact ||
       resolveInitialContact(
         dbProfile?.contact_phone_or_line,
         profile.contact,
@@ -129,9 +134,7 @@ export default function BookingReviewPage() {
     );
   });
 
-  const [guestNote, setGuestNote] = useState(
-    () => searchParams.get('guestNote') ?? '',
-  );
+  const [guestNote, setGuestNote] = useState(() => guestFromState.note ?? '');
 
   const [contactError, setContactError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -340,20 +343,17 @@ export default function BookingReviewPage() {
       time: selectedTime,
       adults: String(safeAdults),
       youth: String(youths),
-      guestContact: trimmedContact,
     });
     if (selectedSession) {
       payParams.set('sessionId', selectedSession.id);
     }
-    if (guestNote.trim()) {
-      payParams.set('guestNote', guestNote.trim());
-    }
-    if (guestName.trim()) {
-      payParams.set('guestName', guestName.trim());
-    }
 
     navigate(`/listings/${listing.slug}/pay?${payParams.toString()}`, {
-      state: createListingNavState(origin),
+      state: createListingNavState(origin, {
+        name: guestName.trim() || undefined,
+        contact: trimmedContact,
+        note: guestNote.trim() || undefined,
+      }),
     });
   };
 
