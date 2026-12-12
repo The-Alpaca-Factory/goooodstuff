@@ -5,8 +5,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Link2,
   Loader2,
+  Lock,
   MapPin,
+  MessageCircle,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -30,6 +33,7 @@ import {
 import { parseCustomCategories } from '../../utils/personalization';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
 import {
+  applyStudioProfileUpdateToUserProfile,
   buildInitialStudioProfileForm,
   getStudioVerificationNotice,
   hasHostStudioProfile,
@@ -66,6 +70,9 @@ export default function HostStudioProfilePage() {
   const profileRef = useRef(profile);
   profileRef.current = profile;
   const customNeighborhoodInputRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const neighborhoodSectionRef = useRef<HTMLDivElement>(null);
+  const googleMapsInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -169,6 +176,32 @@ export default function HostStudioProfilePage() {
     const nextErrors = validateStudioProfileForm(form);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
+      if (nextErrors.name) {
+        nameInputRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+        nameInputRef.current?.focus();
+      } else if (nextErrors.primaryNeighborhood) {
+        if (isOtherNeighborhood) {
+          customNeighborhoodInputRef.current?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+          });
+          customNeighborhoodInputRef.current?.focus();
+        } else {
+          neighborhoodSectionRef.current?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+          });
+        }
+      } else if (nextErrors.defaultGoogleMapsUrl) {
+        googleMapsInputRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+        googleMapsInputRef.current?.focus();
+      }
       return;
     }
 
@@ -184,6 +217,14 @@ export default function HostStudioProfilePage() {
 
     if (res.studio) {
       setStudio(res.studio);
+      setForm(buildInitialStudioProfileForm(profileRef.current, res.studio));
+    } else {
+      setForm(
+        buildInitialStudioProfileForm(
+          applyStudioProfileUpdateToUserProfile(profileRef.current, normalized),
+          null,
+        ),
+      );
     }
   };
 
@@ -310,6 +351,7 @@ export default function HostStudioProfilePage() {
                 Studio name <span className="text-destructive">*</span>
               </label>
               <input
+                ref={nameInputRef}
                 id="studio-profile-name"
                 type="text"
                 value={form.name}
@@ -361,140 +403,318 @@ export default function HostStudioProfilePage() {
               />
             </div>
 
-            <div>
-              <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                Primary neighborhood <span className="text-destructive">*</span>
-              </span>
-
-              <div
-                role="radiogroup"
-                aria-label="Primary Bangkok neighborhood"
-                className="mt-2 flex flex-wrap gap-2"
-              >
-                {BANGKOK_NEIGHBORHOODS.map((preset) => {
-                  const active =
-                    !isOtherNeighborhood &&
-                    form.primaryNeighborhood.trim().toLowerCase() ===
-                      preset.name.toLowerCase();
-                  return (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() =>
-                        handleSelectPresetNeighborhood(preset.name)
-                      }
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
-                        active
-                          ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                          : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
-                      }`}
-                    >
-                      {active ? (
-                        <Check
-                          size={13}
-                          strokeWidth={2.8}
-                          className="text-[var(--brand)]"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <MapPin
-                          size={13}
-                          strokeWidth={2.2}
-                          className="text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span>{preset.name}</span>
-                    </button>
-                  );
-                })}
-
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={isOtherNeighborhood}
-                  onClick={handleSelectOtherNeighborhood}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
-                    isOtherNeighborhood
-                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                      : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
-                  }`}
-                >
-                  {isOtherNeighborhood ? (
-                    <Check
-                      size={13}
-                      strokeWidth={2.8}
-                      className="text-[var(--brand)]"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Plus
-                      size={13}
-                      strokeWidth={2.4}
-                      className="text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>Other</span>
-                </button>
+            <section
+              aria-label="Default Workshop Location"
+              className="space-y-4 rounded-3xl border border-border bg-secondary/30 p-4"
+            >
+              <div>
+                <h2 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                  <MapPin size={14} aria-hidden="true" />
+                  <span>Default Workshop Location</span>
+                </h2>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+                  Pre-fills new workshops so you do not have to re-enter your
+                  venue every time.
+                </p>
               </div>
 
-              {isOtherNeighborhood && (
-                <div className="mt-3">
-                  <label
-                    htmlFor="studio-profile-custom-neighborhood"
-                    className="sr-only"
-                  >
-                    Custom Bangkok neighborhood
-                  </label>
-                  <div className="relative">
-                    <MapPin
-                      size={16}
-                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <input
-                      ref={customNeighborhoodInputRef}
-                      id="studio-profile-custom-neighborhood"
-                      type="text"
-                      value={customNeighborhood}
-                      onChange={(e) => {
-                        const next = e.target.value;
-                        setCustomNeighborhood(next);
-                        setForm((prev) => ({
-                          ...prev,
-                          primaryNeighborhood: next,
-                        }));
-                        if (next.trim() && errors.primaryNeighborhood) {
-                          setErrors((prev) => ({
-                            ...prev,
-                            primaryNeighborhood: undefined,
-                          }));
-                        }
-                      }}
-                      placeholder="Enter neighborhood (e.g. Ekkamai, Silom)"
-                      aria-invalid={Boolean(errors.primaryNeighborhood)}
-                      className={`h-13 w-full rounded-2xl border bg-card pl-10 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
-                        errors.primaryNeighborhood
-                          ? 'border-destructive focus:border-destructive'
-                          : 'border-border focus:border-2 focus:border-[var(--ink)]/60'
-                      }`}
-                    />
-                  </div>
-                </div>
-              )}
+              <div ref={neighborhoodSectionRef}>
+                <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                  Primary neighborhood{' '}
+                  <span className="text-destructive">*</span>
+                </span>
 
-              {errors.primaryNeighborhood && (
-                <p
-                  role="alert"
-                  className="mt-1.5 text-[12.5px] font-medium text-destructive"
+                <div
+                  role="radiogroup"
+                  aria-label="Primary Bangkok neighborhood"
+                  className="mt-2 flex flex-wrap gap-2"
                 >
-                  {errors.primaryNeighborhood}
+                  {BANGKOK_NEIGHBORHOODS.map((preset) => {
+                    const active =
+                      !isOtherNeighborhood &&
+                      form.primaryNeighborhood.trim().toLowerCase() ===
+                        preset.name.toLowerCase();
+                    return (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() =>
+                          handleSelectPresetNeighborhood(preset.name)
+                        }
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
+                          active
+                            ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                            : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
+                        }`}
+                      >
+                        {active ? (
+                          <Check
+                            size={13}
+                            strokeWidth={2.8}
+                            className="text-[var(--brand)]"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <MapPin
+                            size={13}
+                            strokeWidth={2.2}
+                            className="text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{preset.name}</span>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isOtherNeighborhood}
+                    onClick={handleSelectOtherNeighborhood}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
+                      isOtherNeighborhood
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
+                    }`}
+                  >
+                    {isOtherNeighborhood ? (
+                      <Check
+                        size={13}
+                        strokeWidth={2.8}
+                        className="text-[var(--brand)]"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Plus
+                        size={13}
+                        strokeWidth={2.4}
+                        className="text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>Other</span>
+                  </button>
+                </div>
+
+                {isOtherNeighborhood && (
+                  <div className="mt-3">
+                    <label
+                      htmlFor="studio-profile-custom-neighborhood"
+                      className="sr-only"
+                    >
+                      Custom Bangkok neighborhood
+                    </label>
+                    <div className="relative">
+                      <MapPin
+                        size={16}
+                        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <input
+                        ref={customNeighborhoodInputRef}
+                        id="studio-profile-custom-neighborhood"
+                        type="text"
+                        value={customNeighborhood}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setCustomNeighborhood(next);
+                          setForm((prev) => ({
+                            ...prev,
+                            primaryNeighborhood: next,
+                          }));
+                          if (next.trim() && errors.primaryNeighborhood) {
+                            setErrors((prev) => ({
+                              ...prev,
+                              primaryNeighborhood: undefined,
+                            }));
+                          }
+                        }}
+                        placeholder="Enter neighborhood (e.g. Ekkamai, Silom)"
+                        aria-invalid={Boolean(errors.primaryNeighborhood)}
+                        className={`h-13 w-full rounded-2xl border bg-card pl-10 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
+                          errors.primaryNeighborhood
+                            ? 'border-destructive focus:border-destructive'
+                            : 'border-border focus:border-2 focus:border-[var(--ink)]/60'
+                        }`}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {errors.primaryNeighborhood && (
+                  <p
+                    role="alert"
+                    className="mt-1.5 text-[12.5px] font-medium text-destructive"
+                  >
+                    {errors.primaryNeighborhood}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="studio-profile-meeting-point"
+                  className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                >
+                  Default venue / meeting point
+                </label>
+                <input
+                  id="studio-profile-meeting-point"
+                  type="text"
+                  value={form.defaultMeetingPoint}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      defaultMeetingPoint: e.target.value,
+                    }))
+                  }
+                  placeholder="Ari Clay Studio, Soi Ari 4 (2 min from BTS Ari)"
+                  className="h-13 w-full rounded-2xl border border-border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="studio-profile-google-maps-url"
+                  className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                >
+                  Default Google Maps link
+                </label>
+                <div className="relative">
+                  <Link2
+                    size={16}
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={googleMapsInputRef}
+                    id="studio-profile-google-maps-url"
+                    type="url"
+                    inputMode="url"
+                    value={form.defaultGoogleMapsUrl}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setForm((prev) => ({
+                        ...prev,
+                        defaultGoogleMapsUrl: next,
+                      }));
+                      if (errors.defaultGoogleMapsUrl) {
+                        setErrors((prev) => ({
+                          ...prev,
+                          defaultGoogleMapsUrl: undefined,
+                        }));
+                      }
+                    }}
+                    placeholder="https://maps.app.goo.gl/..."
+                    aria-invalid={Boolean(errors.defaultGoogleMapsUrl)}
+                    aria-describedby={
+                      errors.defaultGoogleMapsUrl
+                        ? 'studio-profile-google-maps-error'
+                        : 'studio-profile-google-maps-hint'
+                    }
+                    className={`h-13 w-full rounded-2xl border bg-card pl-10 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
+                      errors.defaultGoogleMapsUrl
+                        ? 'border-destructive focus:border-destructive'
+                        : 'border-border focus:border-2 focus:border-[var(--ink)]/60'
+                    }`}
+                  />
+                </div>
+                {errors.defaultGoogleMapsUrl ? (
+                  <p
+                    id="studio-profile-google-maps-error"
+                    role="alert"
+                    className="mt-1.5 text-[12.5px] font-medium text-destructive"
+                  >
+                    {errors.defaultGoogleMapsUrl}
+                  </p>
+                ) : (
+                  <p
+                    id="studio-profile-google-maps-hint"
+                    className="mt-1.5 text-[12px] text-muted-foreground"
+                  >
+                    Optional · Must be a valid https:// link.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="studio-profile-meeting-note"
+                  className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                >
+                  Default arrival directions / note
+                </label>
+                <textarea
+                  id="studio-profile-meeting-note"
+                  rows={3}
+                  value={form.defaultMeetingNote}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      defaultMeetingNote: e.target.value,
+                    }))
+                  }
+                  placeholder="2nd floor above the matcha cafe, ring green gate"
+                  className="w-full rounded-2xl border border-border bg-card px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
+                />
+              </div>
+            </section>
+
+            <section
+              aria-label="Booked-Guest Contact"
+              className="space-y-2.5 rounded-3xl border border-border bg-secondary/30 p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                  <Lock size={14} aria-hidden="true" />
+                  <span>Booked-Guest Contact</span>
+                </h2>
+                <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
+                  Tickets only
+                </span>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="studio-profile-host-contact"
+                  className="mb-1.5 block text-[13px] font-semibold text-foreground"
+                >
+                  LINE OA, Instagram, or Thai phone
+                </label>
+                <div className="relative">
+                  <MessageCircle
+                    size={16}
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="studio-profile-host-contact"
+                    type="text"
+                    value={form.hostContact}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        hostContact: e.target.value,
+                      }))
+                    }
+                    placeholder="e.g. @studio, instagram.com/studio, or 081-234-5678"
+                    aria-describedby="studio-profile-host-contact-hint"
+                    className="h-13 w-full rounded-2xl border border-border bg-card pl-10 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
+                  />
+                </div>
+                <p
+                  id="studio-profile-host-contact-hint"
+                  className="mt-2 text-[12px] leading-relaxed text-muted-foreground"
+                >
+                  Only revealed to Guests on booked Tickets (for arrival help or
+                  ≥48h reschedule requests) — never shown on public Discover or
+                  Listing pages.
                 </p>
-              )}
-            </div>
+              </div>
+            </section>
 
             <div>
               <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">

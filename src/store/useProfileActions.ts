@@ -10,8 +10,10 @@ import type {
 } from '../types';
 import {
   applyStudioProfileUpdateToUserProfile,
+  getSafeGoogleMapsUrl,
   type NormalizedStudioProfileInput,
 } from '../utils/studioProfile';
+import { formatStudioAddress } from '../utils/studioAddress';
 import { useAuth, type ProfileDbPatch } from './auth';
 import { DEFAULT_PROFILE, sanitizeCustomCategories } from './persistedState';
 import { buildContactSync } from './profileOnboarding';
@@ -167,6 +169,10 @@ export function useProfileActions({ setState, stateRef }: Params) {
             postalCode: input.studioAddress.postalCode.trim(),
           }
         : undefined;
+      const cleanDefaultMeetingPoint =
+        input.defaultMeetingPoint?.trim() ||
+        (cleanStudioAddress ? formatStudioAddress(cleanStudioAddress) : '') ||
+        undefined;
       const teachingCategories = Array.from(new Set(input.teachingCategories));
       const customCategories = sanitizeCustomCategories(input.customCategories);
       const contactSync = buildContactSync(cleanContact || cleanEmail);
@@ -184,7 +190,14 @@ export function useProfileActions({ setState, stateRef }: Params) {
           role: 'host',
           studioName: cleanStudioName,
           ...(cleanStudioAddress ? { studioAddress: cleanStudioAddress } : {}),
-          hostBio: cleanHostBio,
+          ...(cleanHostBio !== undefined
+            ? { hostBio: cleanHostBio }
+            : prev.profile.hostBio
+              ? { hostBio: prev.profile.hostBio }
+              : {}),
+          ...(cleanDefaultMeetingPoint
+            ? { defaultMeetingPoint: cleanDefaultMeetingPoint }
+            : {}),
           studioVerificationStatus:
             prev.profile.studioVerificationStatus ?? 'unverified',
           savedAreas: [cleanPrimaryArea],
@@ -210,8 +223,9 @@ export function useProfileActions({ setState, stateRef }: Params) {
         void saveProfileToDb(dbPatch);
         void saveStudioToDb({
           name: cleanStudioName,
-          bio: cleanHostBio ?? '',
+          ...(cleanHostBio !== undefined ? { bio: cleanHostBio } : {}),
           primary_neighborhood: cleanPrimaryArea,
+          default_meeting_point: cleanDefaultMeetingPoint ?? '',
           teaching_categories: teachingCategories,
           custom_categories: customCategories ?? [],
         });
@@ -243,6 +257,10 @@ export function useProfileActions({ setState, stateRef }: Params) {
         name: cleanName,
         bio: input.bio.trim(),
         primaryNeighborhood: input.primaryNeighborhood.trim() || 'Ari',
+        defaultMeetingPoint: input.defaultMeetingPoint.trim(),
+        defaultGoogleMapsUrl: getSafeGoogleMapsUrl(input.defaultGoogleMapsUrl),
+        defaultMeetingNote: input.defaultMeetingNote.trim(),
+        hostContact: input.hostContact?.trim() || null,
         teachingCategories: Array.from(new Set(input.teachingCategories)),
         customCategories:
           sanitizeCustomCategories(input.customCategories) ?? [],
@@ -260,6 +278,10 @@ export function useProfileActions({ setState, stateRef }: Params) {
           name: normalized.name,
           bio: normalized.bio,
           primaryNeighborhood: normalized.primaryNeighborhood,
+          defaultMeetingPoint: normalized.defaultMeetingPoint,
+          defaultGoogleMapsUrl: normalized.defaultGoogleMapsUrl,
+          defaultMeetingNote: normalized.defaultMeetingNote,
+          hostContact: normalized.hostContact,
           teachingCategories: normalized.teachingCategories,
           customCategories: normalized.customCategories,
         });
@@ -374,6 +396,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
         studioVerificationLink: undefined,
         studioVerificationNote: undefined,
         studioRejectionNote: undefined,
+        ...(isSupabaseConfigured ? { hostContact: undefined } : {}),
         isAuthenticated: false,
         onboardingCompleted: false,
       },

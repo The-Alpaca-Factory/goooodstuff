@@ -24,8 +24,11 @@ jobs:
   migrations:
     uses: ./.github/workflows/migrations.yml
 
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+
   deploy:
-    needs: [quality-gate, migrations]
+    needs: [quality-gate, migrations, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Secrets come only from the dev environment, so this job cannot reach production.
@@ -36,6 +39,8 @@ jobs:
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
+      VITE_POSTHOG_ENV: dev
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-supabase-cli
@@ -57,6 +62,26 @@ jobs:
 
       - name: Build
         run: bun run build
+        env:
+          UPLOAD_SOURCE_MAPS: 'true'
+          VITE_POSTHOG_RELEASE: ${{ github.sha }}
+
+      # Skips when POSTHOG_CLI_TOKEN is not set.
+      - name: Upload source maps
+        run: |
+          if [ -z "$POSTHOG_CLI_TOKEN" ]; then
+            echo "No POSTHOG_CLI_TOKEN: skipping the source map upload."
+            exit 0
+          fi
+          bunx @posthog/cli@0.20.2 sourcemap process --directory dist --release-name goooodstuff --release-version "$GITHUB_SHA"
+        env:
+          POSTHOG_CLI_HOST: https://eu.posthog.com
+          POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
+          POSTHOG_CLI_ENV_ID: ${{ vars.POSTHOG_CLI_ENV_ID }}
+
+      # Always runs, so the maps are never public.
+      - name: Delete source maps
+        run: find dist -name '*.map' -delete
 
       - name: Deploy
         id: deploy
@@ -65,7 +90,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           packageManager: bun
-          command: deploy --env dev
+          command: deploy --env dev --var RELEASE:${{ github.sha }} --var ENVIRONMENT:dev --var POSTHOG_KEY:${{ vars.VITE_POSTHOG_KEY }}
 
       - name: Smoke check
         run: bun scripts/smoke-check.ts "$DEPLOYMENT_URL"

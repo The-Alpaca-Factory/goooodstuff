@@ -5,6 +5,7 @@ import {
   getListingOrigin,
   parseSafeRedirectPath,
   resolveAuthRedirect,
+  getGuestDetails,
 } from '../../src/utils/navigation';
 
 describe('getActivityOrigin', () => {
@@ -82,5 +83,37 @@ describe('auth redirect helpers', () => {
     expect(
       appendRedirectQuery('/onboarding?foo=1', '/listings/clay/book'),
     ).toBe('/onboarding?foo=1&redirect=%2Flistings%2Fclay%2Fbook');
+  });
+});
+
+describe('getGuestDetails', () => {
+  it('reads trimmed guest details from navigation state', () => {
+    const state = createListingNavState('/discover', {
+      name: ' Nok ',
+      contact: '081-555-0199',
+      note: 'Vegetarian',
+    });
+    expect(getGuestDetails(state)).toEqual({
+      name: 'Nok',
+      contact: '081-555-0199',
+      note: 'Vegetarian',
+    });
+  });
+
+  it('returns nothing for missing or malformed state', () => {
+    expect(getGuestDetails(undefined)).toEqual({});
+    expect(getGuestDetails({ from: '/discover' })).toEqual({});
+    expect(getGuestDetails({ guest: 'Nok' })).toEqual({});
+    expect(getGuestDetails({ guest: { name: 42, contact: '  ' } })).toEqual({});
+  });
+
+  it('caps very long values', () => {
+    const state = { guest: { note: 'x'.repeat(5000) } };
+    expect(getGuestDetails(state).note).toHaveLength(1000);
+  });
+
+  it('keeps the origin when guest details are added', () => {
+    const state = createListingNavState('/bookings', { contact: '0812345678' });
+    expect(getListingOrigin(state)).toBe('/bookings');
   });
 });

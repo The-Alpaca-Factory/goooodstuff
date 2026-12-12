@@ -1,0 +1,45 @@
+name: Bug
+description: Report something in the app that does not work as expected.
+title: 'fix: '
+labels: [needs-triage, bug]
+body:
+  - type: markdown
+    attributes:
+      value: Use the words from `GLOSSARY.md` (Listing, Session, Booking, Host, Guest). The issue is grilled and gets an Agent Brief before it is ready for work.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Add the console error or a screenshot if you have one.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Screen width and browser
+      placeholder: 390 px, Safari on iOS 19
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] The steps to reproduce give the expected result.
+        - [ ] The quality gate passes.
+    validations:
+      required: true

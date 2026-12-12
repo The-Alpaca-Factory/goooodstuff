@@ -4,12 +4,14 @@
   "name": "goooodstuff-dev",
   "compatibility_date": "2026-12-07",
   "main": "worker/index.ts",
+  // The request ID in worker/log.ts is kept in AsyncLocalStorage.
+  "compatibility_flags": ["nodejs_als"],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
     "binding": "ASSETS",
-    // /api/* and /discover run the Worker first (/discover gets its first cards in the HTML, ADR 0009); every other path is a static asset.
-    "run_worker_first": ["/api/*", "/discover"],
+    // /ingest/* proxies PostHog. /api/*, /discover and /listings/* run the Worker first (they get the first cards or the hero preload in the HTML, ADR 0009); every other path is a static asset.
+    "run_worker_first": ["/api/*", "/discover", "/listings/*", "/ingest/*"],
   },
   // No placement hint: with "aws:ap-southeast-1" the rate limiter never returned 429 on dev (#146).
   "observability": {
@@ -37,6 +39,22 @@
       "SUPABASE_URL",
       "SUPABASE_ANON_KEY",
       "SUPABASE_SERVICE_ROLE_KEY",
+      "SLIP2GO_SECRET_KEY",
+    ],
+  },
+  // vars and queues are not inherited either. The Slip Check is on in dev and stays off in production until the pre-production checklist in #35 is done (#320).
+  "vars": {
+    "SLIP2GO_API_URL": "https://connect.slip2go.com",
+    "SLIP_CHECK_ENABLED": "false",
+    // Declared so .dev.vars can set it to "stub" for local runs and E2E (undeclared names are not read).
+    "SLIP_VERIFIER": "",
+  },
+  "queues": {
+    "producers": [
+      { "binding": "SLIP_CHECK_QUEUE", "queue": "slip-checks-dev" },
+    ],
+    "consumers": [
+      { "queue": "slip-checks-dev", "max_retries": 5, "max_batch_size": 1 },
     ],
   },
   "env": {
@@ -54,6 +72,19 @@
           "SUPABASE_URL",
           "SUPABASE_ANON_KEY",
           "SUPABASE_SERVICE_ROLE_KEY",
+          "SLIP2GO_SECRET_KEY",
+        ],
+      },
+      "vars": {
+        "SLIP2GO_API_URL": "https://connect.slip2go.com",
+        "SLIP_CHECK_ENABLED": "true",
+      },
+      "queues": {
+        "producers": [
+          { "binding": "SLIP_CHECK_QUEUE", "queue": "slip-checks-dev" },
+        ],
+        "consumers": [
+          { "queue": "slip-checks-dev", "max_retries": 5, "max_batch_size": 1 },
         ],
       },
       // PR previews (`wrangler preview --env dev`). Secrets come from the Preview base config, set once by hand.
@@ -82,6 +113,19 @@
           "SUPABASE_URL",
           "SUPABASE_ANON_KEY",
           "SUPABASE_SERVICE_ROLE_KEY",
+          "SLIP2GO_SECRET_KEY",
+        ],
+      },
+      "vars": {
+        "SLIP2GO_API_URL": "https://connect.slip2go.com",
+        "SLIP_CHECK_ENABLED": "false",
+      },
+      "queues": {
+        "producers": [
+          { "binding": "SLIP_CHECK_QUEUE", "queue": "slip-checks" },
+        ],
+        "consumers": [
+          { "queue": "slip-checks", "max_retries": 5, "max_batch_size": 1 },
         ],
       },
     },

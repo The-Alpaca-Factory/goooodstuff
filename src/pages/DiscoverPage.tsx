@@ -1,4 +1,12 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { track } from '../services/analytics';
 import { ALL_CATEGORIES, formatDateShort } from '../data/listings';
 import {
   useAppActions,
@@ -34,8 +42,17 @@ const FiltersSheet = lazy(() =>
 );
 
 export function DiscoverPage() {
-  const { allListings, listingsLoading, listingsError } = useListingsSlice();
-  const { refreshPublicListings } = useAppActions();
+  const { allListings, listingsLoading, listingsLoaded, listingsError } =
+    useListingsSlice();
+  const { refreshPublicListings, ensurePublicListings } = useAppActions();
+
+  useEffect(() => {
+    ensurePublicListings();
+  }, [ensurePublicListings]);
+
+  useEffect(() => {
+    track('discover_viewed');
+  }, []);
   const { profile } = useProfileSlice();
 
   const { isSupabaseConfigured, user } = useAuth();
@@ -144,7 +161,7 @@ export function DiscoverPage() {
     <DiscoverScreen
       listings={filteredListings}
       listingCount={filteredListings.length}
-      listingsLoading={listingsLoading}
+      listingsLoading={listingsLoading || !listingsLoaded}
       listingsError={listingsError}
       search={search}
       selectedDate={selectedDate}

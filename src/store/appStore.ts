@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type Context } from 'react';
 import type { StudioRow } from '../lib/supabase';
 import type { NormalizedStudioProfileInput } from '../utils/studioProfile';
 import type {
+  AnalyticsConsent,
   Booking,
   UserProfile,
   Listing,
@@ -17,7 +18,9 @@ import type {
 // Actions keep a stable identity so action-only consumers skip state changes
 export interface AppActions {
   refreshPublicListings: () => Promise<void>;
-  toggleSave: (slug: string) => boolean;
+  ensurePublicListings: () => void;
+  ensureSavedListings: () => void;
+  toggleSave: (slug: string) => void;
   createBooking: (data: CreateBookingInput) => Booking;
   cancelBooking: (id: string) => void;
   checkInBooking: (id: string) => void;
@@ -41,6 +44,7 @@ export interface AppActions {
   };
   loginUser: (contact?: string) => void;
   signOut: () => void;
+  setAnalyticsChoice: (accepted: boolean) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;
 }
@@ -58,6 +62,7 @@ export interface BookingsSlice {
 
 export interface ProfileSlice {
   profile: UserProfile;
+  analyticsConsent: AnalyticsConsent | null;
 }
 
 export interface HostSlice {
@@ -69,6 +74,7 @@ export interface HostSlice {
 export interface ListingsSlice {
   allListings: Listing[];
   listingsLoading: boolean;
+  listingsLoaded: boolean;
   listingsError: string | null;
   // May return a cardOnly Listing: fetch by slug when detail fields are needed
   getListing: (slug: string | undefined) => Listing | undefined;

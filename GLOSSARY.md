@@ -12,6 +12,10 @@ This is the ubiquitous language: use these words in conversation, issues, pull r
 A registered person with a single Goooodstuff login who can act as a **Guest**, a **Host**, or both.
 _Avoid_: Account, Member
 
+**Auth session**:
+The signed-in state from Supabase Auth, restored from local storage on start-up and checked with the server. The app clears it when the server says the **User** or the Auth session is invalid.
+_Avoid_: Session (that term means a scheduled occurrence of a **Listing**)
+
 **Visitor**:
 A person browsing **Discover** without signing in. A **Visitor** can see **Listings** but must become a **User** to book.
 _Avoid_: Anonymous user, Guest (a **Guest** books)
@@ -32,7 +36,7 @@ A Goooodstuff staff member who reviews **Host Verification** requests.
 _Avoid_: Moderator, Superuser
 
 **Studio**:
-The brand or collective identity under which a **Host** publishes **Listings** and receives payments. One **Host** owns exactly one **Studio**.
+The brand or collective identity under which a **Host** publishes **Listings**, keeps default venue and payment settings, and receives payments. One **Host** owns exactly one **Studio**.
 
 **Host Studio**:
 The area of the app where a **Host** manages their **Studio**, **Listings**, **Sessions** and **Guest Lists**.
@@ -42,8 +46,14 @@ _Avoid_: Host dashboard, CRM, Host portal
 The one-time sign-up step that turns a **User** into a **Host** and creates their **Studio** as **Unverified**.
 
 **Host Verification**:
-Optional one-time **Platform Admin** approval of a **Host** and **Studio**, required before publishing **Paid Listings**. A **Studio** is always in one **Verification Status**: **Unverified**, **Pending**, **Approved** or **Rejected**.
+Optional one-time **Platform Admin** approval of a **Host** and **Studio**, required before publishing **Paid Listings**.
 _Avoid_: KYC, Host approval (approval is for **Bookings**)
+
+**Verification Status**:
+The approval state of a **Studio** for **Host Verification**: **Unverified**, **Pending**, **Approved** or **Rejected**.
+
+**Host Contact**:
+Private contact details saved on a **Studio** and shared only with **Guests** who hold a non-rejected **Booking** (and with the **Studio** owner and **Platform Admins**).
 
 ### Discovery
 
@@ -69,7 +79,7 @@ _Avoid_: Favorite, Wishlist
 ### Offerings & Scheduling
 
 **Listing**:
-A reusable catalog entry for any host-led local gathering (hands-on classes, socials, walks, wellness sessions, or outdoor outings), defining its content, location, pricing, **Cancellation Policy**, and **Static PromptPay QR**. User-facing brand copy may still say "workshop" for marketing voice, while the domain model and code always use **Listing**.
+A reusable catalog entry for any host-led local gathering (hands-on classes, socials, walks, wellness sessions, or outdoor outings), defining its content, location, pricing, **Package Options**, **Cancellation Policy**, and **Static PromptPay QR**. User-facing brand copy may still say "workshop" for marketing voice, while the domain model and code always use **Listing**.
 _Avoid_: Activity, Experience, Workshop (in domain/code)
 
 **Category**:
@@ -77,10 +87,13 @@ The kind of gathering a **Listing** is: Craft, Food, Culture, Wellness, Outdoor,
 _Avoid_: Type, Tag
 
 **Free Listing**:
-A **Listing** priced at ฿0. Any **Studio** can publish one, verified or not.
+A **Listing** priced at ฿0 with no paid **Package Options**. Any **Studio** can publish one, verified or not.
 
 **Paid Listing**:
-A **Listing** priced above ฿0. Only an **Approved** **Studio** with a **Static PromptPay QR** can publish one.
+A **Listing** priced above ฿0 or offering any paid **Package Option**. Only an **Approved** **Studio** with a **Static PromptPay QR** (on the **Listing** or **Studio** default) can publish one.
+
+**Package Option**:
+A named pricing option on a **Listing** with a fixed price and number of **Seats** per unit (such as a group pass or materials bundle).
 
 **Published**:
 A **Listing** visible on **Discover** and open for **Bookings**. The opposite is **Paused**.
@@ -102,16 +115,19 @@ _Avoid_: Max group size (that is the **Listing** default), Spots
 One place for one person in a **Session**. A **Seat** is either an **Adult Seat** or a **Youth Seat**.
 _Avoid_: Spot, Ticket (a **Ticket** is the pass for a whole **Booking**)
 
+**Adult Seat**:
+A standard **Seat** for one adult in a **Session**.
+
 **Youth Seat**:
 A **Seat** for a young person at the **Listing**'s youth price, offered only when the **Host** allows youth.
 _Avoid_: Child ticket, Kid seat
 
 **Session Cancellation**:
 A **Host** cancelling a whole **Session** with a reason. Every upcoming **Booking** in it is cancelled.
-_Avoid_: Session deletion (a **Session** with booked **Seats** cannot be deleted)
+_Avoid_: Session deletion (a **Session** referenced by any **Booking** cannot be deleted)
 
 **Cancellation Policy**:
-A per-**Listing** rule chosen by the **Host**: either **Free Cancellation (24h)**, where **Guests** may self-cancel more than 24 hours before a **Session**, or **Non-refundable**.
+A per-**Listing** rule chosen by the **Host**: **Free Cancellation (24h)** (where **Guests** may self-cancel more than 24 hours before a **Session**), **48-hour Reschedule** (non-self-refundable; **Guests** contact the **Host** at least 48 hours before a **Session** to request a reschedule), or **Non-refundable** (cannot be cancelled or refunded once confirmed).
 
 **Review**:
 A verified rating (1–5 stars) and optional comment submitted by a **Guest** for a **Listing** after **Check-in** or after their **Confirmed** **Session** ends (at most one per **User** per **Listing**).
@@ -124,16 +140,20 @@ A **Guest**'s reservation of one or more **Seats** in a specific **Session**, tr
 _Avoid_: Order, Reservation, Registration
 
 **Booking Status**:
-The state of a **Booking**: **Pending Verification** (the **Host** has not checked the **Transfer Slip** yet), **Confirmed**, **Checked In**, **Rejected** (the **Host** rejected the **Transfer Slip**), **Refund Pending** (cancelled, and the **Host** still owes a **Refund**), **Refunded** and **Cancelled**.
+The state of a **Booking**: **Pending Verification** (awaiting **Slip Check** or **Host** verification of the **Transfer Slip**), **Confirmed**, **Checked In**, **Rejected** (the **Transfer Slip** was rejected by the **Host** or flagged as a duplicate by **Slip Check**), **Refund Pending** (cancelled, and the **Host** still owes a **Refund**), **Refunded** and **Cancelled**.
 My Bookings groups these into three tabs: **Upcoming**, **Completed** and **Cancelled**. The tabs are views, not statuses.
 _Avoid_: Order state, Upcoming/Completed as status names
 
 **Seat Hold**:
-A reservation of **Seats** in a **Session** placed immediately when a **Guest** uploads a **Transfer Slip**, preventing overbooking while the **Booking** awaits **Host** verification. It never expires on a timer.
+A reservation of **Seats** in a **Session** placed immediately when a **Guest** uploads a **Transfer Slip**, preventing overbooking while the **Booking** is **Pending Verification**. It never expires on a timer.
 
 **Overdue Slip**:
-A **Transfer Slip** the **Host** has not checked within 12 hours.
+A **Transfer Slip** that has remained **Pending Verification** for 12 hours without **Host** review.
 _Avoid_: Expired booking (a **Seat Hold** never expires)
+
+**Slip Check**:
+An automatic check of a **Transfer Slip** with a third-party verification provider (and a payment gateway in phase 2), run in the background right after a paid **Booking** is created. It checks the amount, receiver, date and duplicate bank references. A clean pass turns the **Booking** **Confirmed** with no **Host** action; a duplicate bank reference already used on another active **Booking** turns it **Rejected**; any other result leaves it **Pending Verification** for the **Host** with a reason badge, and allows one **Transfer Slip** replacement.
+_Avoid_: Auto-approval, OCR check
 
 **Check-in**:
 The **Host** marking a **Confirmed** **Booking** as arrived at the **Session**, usually by scanning its **Ticket**.

@@ -6,6 +6,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
+import { track } from '../services/analytics';
 import {
   useLocation,
   useNavigate,
@@ -16,6 +17,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
+import { invalidateListingCache } from '../services/listingPrefetch';
 import {
   createPaidBooking,
   uploadTransferSlip,
@@ -36,22 +38,46 @@ import type { Session } from '../types';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { buildLoginRedirectUrl, requiresUserSignIn } from '../utils/authStatus';
 import { isSafeQrImageUrl } from '../utils/url';
-import { createListingNavState, getListingOrigin } from '../utils/navigation';
+import {
+  createListingNavState,
+  getGuestDetails,
+  getListingOrigin,
+} from '../utils/navigation';
 import {
   pickCheckoutDate,
   pickCheckoutSession,
   pickCheckoutTime,
 } from '../utils/bookingSessionSelection';
 import { copyTextToClipboard } from '../utils/browserActions';
+import {
+  clearGuestHandoff,
+  GUEST_HANDOFF_PARAM,
+  readGuestHandoff,
+  saveGuestHandoff,
+} from '../utils/guestHandoff';
 import { savePromptPayQr } from '../utils/promptpayQrDownload';
 import type { PreparedSlip } from '../utils/transferSlip';
 import { compressSlipImage } from '../utils/transferSlipImage';
+import {
+  isSlipCheckEnabled,
+  readSlipRef,
+  requestSlipCheck,
+  runSlipGate,
+  SLIP_GATE_MAX_TRIES,
+} from '../services/slipCheckService';
 export default function BookingPayPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
+  const handoffNonce = searchParams.get(GUEST_HANDOFF_PARAM);
+  const [guestFromState] = useState(() => {
+    const fromState = getGuestDetails(location.state);
+    return Object.keys(fromState).length > 0
+      ? fromState
+      : readGuestHandoff(location.pathname, handoffNonce);
+  });
   const {
     createBooking,
     getListing,
@@ -68,6 +94,33 @@ export default function BookingPayPage() {
     dbProfile,
     refreshProfileAndStudio,
   } = useAuth();
+  const handoffHandled = useRef(false);
+  useEffect(() => {
+    // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
+    if (!handoffNonce || authLoading || handoffHandled.current) return;
+    handoffHandled.current = true;
+    clearGuestHandoff();
+    // Drop the used code from the URL, and keep the details in history state so a reload still has them
+    const params = new URLSearchParams(location.search);
+    params.delete(GUEST_HANDOFF_PARAM);
+    const query = params.toString();
+    navigate(`${location.pathname}${query ? `?${query}` : ''}`, {
+      replace: true,
+      state:
+        Object.keys(guestFromState).length > 0
+          ? createListingNavState(origin, guestFromState)
+          : location.state,
+    });
+  }, [
+    authLoading,
+    guestFromState,
+    handoffNonce,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+    origin,
+  ]);
 
   const storeListing = getListing(slug);
   const { liveListing, setLiveListing, fetchingListing } = useLiveListing(
@@ -125,7 +178,7 @@ export default function BookingPayPage() {
 
   const [guestContact, setGuestContact] = useState(
     () =>
-      searchParams.get('guestContact')?.trim() ||
+      guestFromState.contact ||
       dbProfile?.contact_phone_or_line?.trim() ||
       profile.contact?.trim() ||
       '',
@@ -134,6 +187,9 @@ export default function BookingPayPage() {
   const [preparedSlip, setPreparedSlip] = useState<PreparedSlip | null>(null);
   const [processingSlip, setProcessingSlip] = useState(false);
   const [slipError, setSlipError] = useState<string | null>(null);
+  const [slipGate, setSlipGate] = useState<'no_qr' | 'in_use' | null>(null);
+  const [gateFailures, setGateFailures] = useState(0);
+  const [slipRefHint, setSlipRefHint] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -194,11 +250,26 @@ export default function BookingPayPage() {
   }
 
   const guestName =
-    searchParams.get('guestName')?.trim() ||
+    guestFromState.name ||
     dbProfile?.display_name?.trim() ||
     profile.name?.trim() ||
     'Guest';
-  const guestNote = searchParams.get('guestNote')?.trim() || '';
+  const guestNote = guestFromState.note ?? '';
+  const startSignIn = () => {
+    const nonce = saveGuestHandoff(location.pathname, {
+      ...guestFromState,
+      contact: guestContact.trim() || undefined,
+    });
+    const params = new URLSearchParams(location.search);
+    if (nonce) params.set(GUEST_HANDOFF_PARAM, nonce);
+    const returnUrl = `${location.pathname}?${params.toString()}`;
+    navigate(buildLoginRedirectUrl(returnUrl), { state: { from: returnUrl } });
+  };
+  // Going back to Review keeps the details the Guest entered
+  const reviewNavState = createListingNavState(origin, {
+    ...guestFromState,
+    contact: guestContact.trim() || undefined,
+  });
 
   const canSubmit =
     !isSubmitting &&
@@ -207,6 +278,7 @@ export default function BookingPayPage() {
     !isSessionSoldOut &&
     hasStaticPromptPay &&
     Boolean(preparedSlip) &&
+    slipGate === null &&
     (requiresSignIn || guestContact.trim().length > 0);
 
   const handleSaveQr = async () => {
@@ -254,6 +326,21 @@ export default function BookingPayPage() {
     try {
       const optimized = await compressSlipImage(file);
       setPreparedSlip(optimized);
+      setSlipGate(null);
+      setSlipRefHint(null);
+      if (isSupabaseConfigured) {
+        // The bank reference is sent as a hint whether or not the check is on; the gate UI shows only when it is on
+        if (await isSlipCheckEnabled()) {
+          const gate = await runSlipGate(file);
+          setSlipRefHint(gate.transRef);
+          if (!gate.ok) {
+            setSlipGate(gate.reason);
+            setGateFailures((count) => count + 1);
+          }
+        } else {
+          setSlipRefHint(await readSlipRef(file));
+        }
+      }
     } catch (err) {
       setSlipError(
         err instanceof Error
@@ -267,6 +354,8 @@ export default function BookingPayPage() {
 
   const handleRemoveSlip = () => {
     setPreparedSlip(null);
+    setSlipRefHint(null);
+    setSlipGate(null);
     setSlipError(null);
     setErrorMsg(null);
   };
@@ -276,14 +365,14 @@ export default function BookingPayPage() {
     if (isSubmitting || processingSlip) return;
 
     if (requiresSignIn) {
-      navigate(loginRedirectUrl, { state: { from: currentUrl } });
+      startSignIn();
       return;
     }
 
     if (isFreeListing) {
       navigate(`/listings/${listing.slug}/review?${reviewParams.toString()}`, {
         replace: true,
-        state: createListingNavState(origin),
+        state: reviewNavState,
       });
       return;
     }
@@ -338,10 +427,16 @@ export default function BookingPayPage() {
         guestName,
         guestContact: trimmedContact,
         transferSlipPath: upload.path,
+        transferSlipRefHint: slipRefHint,
         guestNote: guestNote || null,
       });
 
+      const slipCheckQueued =
+        result.booking && !result.error
+          ? await requestSlipCheck(result.booking.id)
+          : false;
       setIsSubmitting(false);
+      if (slug) invalidateListingCache(slug);
 
       if (result.error || !result.booking) {
         setErrorMsg(
@@ -356,6 +451,7 @@ export default function BookingPayPage() {
         return;
       }
 
+      track('slip_uploaded', slug ? { listing_slug: slug } : undefined);
       updateProfile({
         name: guestName,
         contact: trimmedContact,
@@ -363,9 +459,14 @@ export default function BookingPayPage() {
       void refreshProfileAndStudio();
       void refreshPublicListings();
       showToast(
-        'Transfer Slip submitted! Your seats are held while the Host verifies payment.',
+        slipCheckQueued
+          ? 'Transfer Slip submitted! Checking your slip now.'
+          : 'Transfer Slip submitted! Your seats are held while the Host verifies payment.',
       );
-      navigate(`/booking/${result.booking.id}/ticket`, { replace: true });
+      navigate(`/booking/${result.booking.id}/ticket`, {
+        replace: true,
+        ...(slipCheckQueued ? { state: { slipChecking: true } } : {}),
+      });
       return;
     }
 
@@ -417,7 +518,7 @@ export default function BookingPayPage() {
               `/listings/${listing.slug}/review?${reviewParams.toString()}`,
               {
                 replace: true,
-                state: createListingNavState(origin),
+                state: reviewNavState,
               },
             )
           }
@@ -441,7 +542,7 @@ export default function BookingPayPage() {
         {isFreeListing && (
           <FreeListingNotice
             reviewUrl={`/listings/${listing.slug}/review?${reviewParams.toString()}`}
-            navState={createListingNavState(origin)}
+            navState={reviewNavState}
           />
         )}
 
@@ -458,7 +559,7 @@ export default function BookingPayPage() {
 
         <PayCancellationNotice isNonRefundable={isNonRefundable} />
 
-        {!searchParams.get('guestContact')?.trim() && (
+        {!guestFromState.contact && (
           <PayContactField
             value={guestContact}
             onChange={(value) => {
@@ -478,6 +579,16 @@ export default function BookingPayPage() {
           fileInputRef={fileInputRef}
           onFileChange={(e) => void handleSlipFileChange(e)}
           onRemove={handleRemoveSlip}
+          gateNotice={
+            slipGate
+              ? {
+                  reason: slipGate,
+                  canTryAnother: gateFailures < SLIP_GATE_MAX_TRIES,
+                  onTryAnother: () => fileInputRef.current?.click(),
+                  onSendAnyway: () => setSlipGate(null),
+                }
+              : null
+          }
         />
 
         {isSessionSoldOut && (
@@ -495,7 +606,7 @@ export default function BookingPayPage() {
         totalPrice={totalPrice}
         requiresSignIn={requiresSignIn}
         loginRedirectUrl={loginRedirectUrl}
-        currentUrl={currentUrl}
+        onSignIn={startSignIn}
         canSubmit={canSubmit}
         isSubmitting={isSubmitting}
       />

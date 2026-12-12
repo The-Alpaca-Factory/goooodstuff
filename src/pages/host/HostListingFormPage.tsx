@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { track } from '../../services/analytics';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Loader2, Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
@@ -350,6 +351,7 @@ export default function HostListingFormPage() {
           return;
         }
 
+        if (!isEditMode) track('listing_created');
         await refreshPublicListings();
         showToast(
           targetStatus === 'published'

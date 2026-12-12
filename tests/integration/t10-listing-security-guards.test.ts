@@ -6,12 +6,13 @@ import {
   type TestUserContext,
 } from './helpers/supabaseTestClients';
 
-describe('Listing security guards (#58 safe URLs, #59 server-computed ratings)', () => {
+describe('Listing security guards (#58 safe URLs, #59 server-computed ratings, #221 RPC-only session updates)', () => {
   const adminClient = createAdminClient();
   const registry = new TestUserRegistry(adminClient);
   const suffix = crypto.randomBytes(4).toString('hex');
 
   let hostUser: TestUserContext;
+  let otherUser: TestUserContext;
   let adminUser: TestUserContext;
   let studioId = '';
   const listingIds: string[] = [];
@@ -34,8 +35,9 @@ describe('Listing security guards (#58 safe URLs, #59 server-computed ratings)',
   }
 
   beforeAll(async () => {
-    [hostUser, adminUser] = await Promise.all([
+    [hostUser, otherUser, adminUser] = await Promise.all([
       registry.createUser({ label: 'guard-host', displayName: 'Guard Host' }),
+      registry.createUser({ label: 'guard-other' }),
       registry.createUser({ label: 'guard-admin', isAdmin: true }),
     ]);
 
@@ -166,5 +168,116 @@ describe('Listing security guards (#58 safe URLs, #59 server-computed ratings)',
       .single();
     expect(error).toBeNull();
     listingIds.push(data!.id);
+  });
+
+  describe('session updates (#221)', () => {
+    const startsAt = '2030-01-10T03:00:00.000Z';
+    const endsAt = '2030-01-10T05:00:00.000Z';
+    let sessionId = '';
+
+    async function readSession() {
+      const { data, error } = await adminClient
+        .from('sessions')
+        .select('capacity, booked_seats, starts_at, ends_at, status')
+        .eq('id', sessionId)
+        .single();
+      if (error || !data)
+        throw new Error(`Read session failed: ${error?.message}`);
+      return data;
+    }
+
+    beforeAll(async () => {
+      const { data: listing, error: listingErr } = await hostUser.client
+        .from('listings')
+        .insert(baseListing('session-guard'))
+        .select('id')
+        .single();
+      if (listingErr || !listing)
+        throw new Error(`Setup listing failed: ${listingErr?.message}`);
+      listingIds.push(listing.id);
+
+      const { data: session, error: sessionErr } = await hostUser.client
+        .from('sessions')
+        .insert({
+          listing_id: listing.id,
+          starts_at: startsAt,
+          ends_at: endsAt,
+          capacity: 5,
+        })
+        .select('id')
+        .single();
+      if (sessionErr || !session)
+        throw new Error(`Setup session failed: ${sessionErr?.message}`);
+      sessionId = session.id;
+
+      const { error: seatErr } = await adminClient
+        .from('sessions')
+        .update({ booked_seats: 2 })
+        .eq('id', sessionId);
+      if (seatErr)
+        throw new Error(`Seed booked seats failed: ${seatErr.message}`);
+    });
+
+    it('changes no row when a Host updates booked_seats or times directly', async () => {
+      const { data: seatRows, error: seatErr } = await hostUser.client
+        .from('sessions')
+        .update({ booked_seats: 0 })
+        .eq('id', sessionId)
+        .select('id');
+      expect(seatErr).toBeNull();
+      expect(seatRows).toEqual([]);
+
+      const { data: timeRows, error: timeErr } = await hostUser.client
+        .from('sessions')
+        .update({
+          starts_at: '2020-01-01T03:00:00.000Z',
+          ends_at: '2020-01-01T05:00:00.000Z',
+        })
+        .eq('id', sessionId)
+        .select('id');
+      expect(timeErr).toBeNull();
+      expect(timeRows).toEqual([]);
+
+      const after = await readSession();
+      expect(after.booked_seats).toBe(2);
+      expect(new Date(after.starts_at).toISOString()).toBe(startsAt);
+      expect(new Date(after.ends_at).toISOString()).toBe(endsAt);
+    });
+
+    it('still lets the owning Host edit through host_update_session', async () => {
+      const newStarts = '2030-01-11T03:00:00.000Z';
+      const newEnds = '2030-01-11T06:00:00.000Z';
+      const { data, error } = await hostUser.client.rpc('host_update_session', {
+        p_session_id: sessionId,
+        p_capacity: 8,
+        p_starts_at: newStarts,
+        p_ends_at: newEnds,
+      });
+      expect(error).toBeNull();
+      expect(data?.capacity).toBe(8);
+
+      const after = await readSession();
+      expect(after.capacity).toBe(8);
+      expect(after.booked_seats).toBe(2);
+      expect(after.status).toBe('open');
+      expect(new Date(after.starts_at).toISOString()).toBe(newStarts);
+      expect(new Date(after.ends_at).toISOString()).toBe(newEnds);
+    });
+
+    it('keeps the host_update_session guards', async () => {
+      const { error: belowBooked } = await hostUser.client.rpc(
+        'host_update_session',
+        { p_session_id: sessionId, p_capacity: 1 },
+      );
+      expect(belowBooked?.code).toBe('23514');
+
+      const { error: notOwner } = await otherUser.client.rpc(
+        'host_update_session',
+        { p_session_id: sessionId, p_capacity: 9 },
+      );
+      expect(notOwner?.code).toBe('42501');
+
+      expect((await readSession()).capacity).toBe(8);
+    });
   });
 });

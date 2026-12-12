@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type StudioVerificationStatus =
   | 'unverified'
@@ -34,6 +34,13 @@ export interface StudioRow {
   verification_documents: unknown[];
   rejection_note: string | null;
   verified_at: string | null;
+  default_meeting_point: string;
+  default_meeting_note: string;
+  default_google_maps_url: string | null;
+  default_promptpay_qr_url: string | null;
+  default_promptpay_account_name: string | null;
+  default_promptpay_id: string | null;
+  host_contact: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -42,13 +49,14 @@ export type StudioPrivateField =
   | 'verification_link'
   | 'verification_note'
   | 'verification_documents'
-  | 'rejection_note';
+  | 'rejection_note'
+  | 'host_contact';
 
 export type StudioPublicRow = Omit<StudioRow, StudioPrivateField>;
 
 // Anon and non-owners cannot SELECT the private columns; owners and admins read them via studioPrivateFields.ts.
 export const STUDIO_PUBLIC_COLUMNS =
-  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, created_at, updated_at';
+  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, default_meeting_point, default_meeting_note, default_google_maps_url, default_promptpay_qr_url, default_promptpay_account_name, default_promptpay_id, created_at, updated_at';
 
 const supabaseUrl =
   (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
@@ -59,12 +67,120 @@ export const isSupabaseConfigured: boolean = Boolean(
   supabaseUrl && supabaseAnonKey,
 );
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-    })
+let clientPromise: Promise<SupabaseClient> | null = null;
+
+// supabase-js is a separate chunk that loads on first use, so the first screen never waits for it.
+export function getSupabase(): Promise<SupabaseClient> {
+  if (!isSupabaseConfigured) {
+    return Promise.reject(new Error('Supabase is not configured.'));
+  }
+  clientPromise ??= import('@supabase/supabase-js').then(
+    ({ createClient }) =>
+      createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      }),
+    (error: unknown) => {
+      clientPromise = null;
+      throw error;
+    },
+  );
+  return clientPromise;
+}
+
+type AuthMethod =
+  | 'getSession'
+  | 'signInWithOtp'
+  | 'verifyOtp'
+  | 'signInWithPassword'
+  | 'signInWithOAuth'
+  | 'updateUser'
+  | 'resetPasswordForEmail'
+  | 'signOut';
+
+// Only awaited async calls work through the lazy facade; sync APIs (getPublicUrl, onAuthStateChange, channel) need getSupabase().
+export interface DbClient {
+  from: SupabaseClient['from'];
+  rpc: SupabaseClient['rpc'];
+  storage: {
+    from(
+      bucket: string,
+    ): Pick<
+      ReturnType<SupabaseClient['storage']['from']>,
+      'upload' | 'createSignedUrl'
+    >;
+  };
+  auth: Pick<SupabaseClient['auth'], AuthMethod>;
+}
+
+type ChainStep = { prop: string | symbol } | { args: unknown[] };
+
+function replay(client: SupabaseClient, steps: ChainStep[]): unknown {
+  let value: unknown = client;
+  let owner: unknown = client;
+  for (const step of steps) {
+    if ('prop' in step) {
+      owner = value;
+      value = (value as Record<string | symbol, unknown>)[step.prop];
+    } else {
+      value = (value as (...args: unknown[]) => unknown).apply(
+        owner,
+        step.args,
+      );
+    }
+  }
+  return value;
+}
+
+// Records the call chain and runs it on the real client when awaited, so services keep their synchronous `client.from(...)` code.
+// Chunk load failure (offline, stale tab after a deploy): keep the { data, error } shape the callers read.
+function loadFailure(steps: ChainStep[], error: unknown): unknown {
+  const first = steps[0];
+  const message = error instanceof Error ? error.message : 'Network error';
+  const isAuth = first && 'prop' in first && first.prop === 'auth';
+  return {
+    data: isAuth ? { user: null, session: null } : null,
+    error: { message },
+  };
+}
+
+function deferredChain(steps: ChainStep[]): unknown {
+  return new Proxy(function deferred() {}, {
+    get(_target, prop) {
+      if (prop === 'then' && steps.length > 0) {
+        return (
+          onFulfilled?: (value: unknown) => unknown,
+          onRejected?: (reason: unknown) => unknown,
+        ) =>
+          getSupabase()
+            .then(
+              (client) => replay(client, steps),
+              (error: unknown) => loadFailure(steps, error),
+            )
+            .then(onFulfilled, onRejected);
+      }
+      return deferredChain([...steps, { prop }]);
+    },
+    apply(_target, _this, args) {
+      return deferredChain([...steps, { args }]);
+    },
+  });
+}
+
+const CLIENT_KEYS = new Set(['from', 'rpc', 'auth', 'storage', 'functions']);
+
+const lazyClient = new Proxy({} as DbClient, {
+  get(_target, prop) {
+    return typeof prop === 'string' && CLIENT_KEYS.has(prop)
+      ? deferredChain([{ prop }])
+      : undefined;
+  },
+  has: (_target, prop) => typeof prop === 'string' && CLIENT_KEYS.has(prop),
+});
+
+export const supabase: DbClient | null = isSupabaseConfigured
+  ? lazyClient
   : null;

@@ -1,9 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { hc } from 'hono/client';
 import type { AppType } from '../../worker/api';
+import type { DbClient } from './supabase';
 
 // The Worker checks this token against the project JWKS, then calls Supabase as the user so RLS applies
-export function createApiClient(client: SupabaseClient) {
+export function createApiClient(client: DbClient) {
   return hc<AppType>('/', {
     headers: async () => {
       const { data } = await client.auth.getSession();

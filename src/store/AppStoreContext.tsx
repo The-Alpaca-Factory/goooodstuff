@@ -7,12 +7,26 @@ import {
   type ReactNode,
 } from 'react';
 import { ALL_CATEGORIES } from '../data/listings';
-import { fetchPublishedListings } from '../services/listingsService';
+import {
+  fetchListingsBySlugs,
+  fetchPublishedListings,
+} from '../services/listingsService';
 import {
   readInjectedListings,
   takeEarlyListings,
 } from '../services/prefetchedListings';
 import { useAuth } from './auth';
+import {
+  identify,
+  reset as resetAnalytics,
+  setAnalyticsConsent,
+  track,
+  trackPageview,
+} from '../services/analytics';
+import {
+  createAnalyticsConsent,
+  hasAnalyticsConsent,
+} from '../utils/analyticsConsent';
 import type { ListingCategory, Listing } from '../types';
 import {
   DEFAULT_PROFILE,
@@ -41,10 +55,21 @@ import { useHostListingActions } from './useHostListingActions';
 import { useProfileActions } from './useProfileActions';
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const { isSupabaseConfigured, authLoading, user, dbProfile, dbStudio } =
-    useAuth();
+  const {
+    isSupabaseConfigured,
+    authLoading,
+    forcedSignOutCount,
+    user,
+    dbProfile,
+    dbStudio,
+  } = useAuth();
 
-  const [state, setState] = useState<PersistedState>(() => loadInitialState());
+  const [state, setState] = useState<PersistedState>(() => {
+    const initial = loadInitialState();
+    // Before the first render, so child effects' first events are not dropped
+    setAnalyticsConsent(hasAnalyticsConsent(initial.analyticsConsent));
+    return initial;
+  });
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -55,18 +80,33 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
   const publicListingsRef = useRef(publicListings);
   publicListingsRef.current = publicListings;
-  const [listingsLoading, setListingsLoading] = useState<boolean>(
-    isSupabaseConfigured && injectedListings === null,
+  const [savedExtraListings, setSavedExtraListings] = useState<Listing[]>([]);
+  const savedFetchAttemptedRef = useRef(new Set<string>());
+  const [listingsLoading, setListingsLoading] = useState<boolean>(false);
+  const [listingsLoaded, setListingsLoaded] = useState<boolean>(
+    !isSupabaseConfigured || injectedListings !== null,
   );
+  const listingsRequestedRef = useRef(
+    !isSupabaseConfigured || listingsFromHtmlRef.current,
+  );
+  const [savedListingsWanted, setSavedListingsWanted] = useState(false);
   const [listingsError, setListingsError] = useState<string | null>(null);
 
   const { showToast, clearToast } = useToastActions();
   const isFirstPersistRef = useRef(true);
 
+  useEffect(() => {
+    if (forcedSignOutCount > 0) {
+      showToast("You've been signed out. Please sign in again.");
+    }
+  }, [forcedSignOutCount, showToast]);
+
   const refreshPublicListings = useCallback(async () => {
+    listingsRequestedRef.current = true;
     if (!isSupabaseConfigured) {
       setPublicListings([]);
       setListingsLoading(false);
+      setListingsLoaded(true);
       setListingsError(null);
       return;
     }
@@ -86,18 +126,54 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
     }
     setListingsLoading(false);
+    setListingsLoaded(true);
   }, [isSupabaseConfigured]);
 
-  // Public Discover works without login through the anon key
+  // Only Discover needs the card list; other routes skip the request (#263)
+  const ensurePublicListings = useCallback(() => {
+    if (listingsRequestedRef.current) return;
+    void refreshPublicListings();
+  }, [refreshPublicListings]);
+
+  const ensureSavedListings = useCallback(
+    () => setSavedListingsWanted(true),
+    [],
+  );
+
+  // Saved listings outside the first Discover page are fetched by slug (#236)
   useEffect(() => {
-    if (!isSupabaseConfigured) {
-      setListingsLoading(false);
+    if (!isSupabaseConfigured || !savedListingsWanted || listingsLoading) {
       return;
     }
-    // The Worker already put the rows in the HTML, so the first render has them
-    if (listingsFromHtmlRef.current) return;
-    void refreshPublicListings();
-  }, [isSupabaseConfigured, refreshPublicListings]);
+    const known = new Set([
+      ...publicListings.map((l) => l.slug),
+      ...state.hostWorkshops.map((w) => w.slug),
+    ]);
+    const missing = state.savedSlugs.filter(
+      (slug) => !known.has(slug) && !savedFetchAttemptedRef.current.has(slug),
+    );
+    if (missing.length === 0) return;
+    missing.forEach((slug) => savedFetchAttemptedRef.current.add(slug));
+    const retry = () =>
+      missing.forEach((slug) => savedFetchAttemptedRef.current.delete(slug));
+    void fetchListingsBySlugs(missing)
+      .then(({ listings, error }) => {
+        if (error) retry();
+        if (listings.length === 0) return;
+        setSavedExtraListings((prev) => [
+          ...prev.filter((p) => !listings.some((l) => l.slug === p.slug)),
+          ...listings,
+        ]);
+      })
+      .catch(retry);
+  }, [
+    isSupabaseConfigured,
+    savedListingsWanted,
+    listingsLoading,
+    publicListings,
+    state.hostWorkshops,
+    state.savedSlugs,
+  ]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || authLoading) return;
@@ -116,6 +192,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             studioVerificationLink: undefined,
             studioVerificationNote: undefined,
             studioRejectionNote: undefined,
+            hostContact: undefined,
             isAuthenticated: false,
           },
         };
@@ -159,6 +236,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         studioId: dbStudio?.id,
         studioName: dbStudio?.name,
         hostBio: dbStudio?.bio || undefined,
+        defaultMeetingPoint:
+          dbStudio?.default_meeting_point?.trim() || undefined,
+        defaultMeetingNote: dbStudio?.default_meeting_note?.trim() || undefined,
+        defaultGoogleMapsUrl:
+          dbStudio?.default_google_maps_url?.trim() || undefined,
+        hostContact: dbStudio?.host_contact?.trim() || undefined,
         studioVerificationStatus: dbStudio?.verification_status,
         studioVerificationLink: dbStudio?.verification_link ?? undefined,
         studioVerificationNote: dbStudio?.verification_note ?? null,
@@ -186,6 +269,35 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     isFirstPersistRef.current = false;
   }, [state, showToast]);
 
+  const analyticsAccepted = hasAnalyticsConsent(state.analyticsConsent);
+  useEffect(() => {
+    setAnalyticsConsent(analyticsAccepted);
+  }, [analyticsAccepted]);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (authLoading) return;
+    if (userId) identify(userId);
+    else resetAnalytics();
+  }, [authLoading, userId]);
+
+  const setAnalyticsChoice = useCallback((accepted: boolean) => {
+    setAnalyticsConsent(accepted);
+    if (accepted) {
+      const base = import.meta.env.BASE_URL;
+      const { pathname } = window.location;
+      const path = pathname.startsWith(base)
+        ? `/${pathname.slice(base.length)}`
+        : pathname;
+      trackPageview(path);
+      if (path === '/discover') track('discover_viewed');
+    }
+    setState((prev) => ({
+      ...prev,
+      analyticsConsent: createAnalyticsConsent(accepted),
+    }));
+  }, []);
+
   const publishedHostListings = useMemo(
     () => state.hostWorkshops.filter((w) => w.status !== 'paused'),
     [state.hostWorkshops],
@@ -203,12 +315,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (isSupabaseConfigured) {
         return (
           publicListings.find((l) => l.slug === slug) ??
-          state.hostWorkshops.find((w) => w.slug === slug)
+          state.hostWorkshops.find((w) => w.slug === slug) ??
+          savedExtraListings.find((l) => l.slug === slug)
         );
       }
       return state.hostWorkshops.find((w) => w.slug === slug);
     },
-    [isSupabaseConfigured, publicListings, state.hostWorkshops],
+    [
+      isSupabaseConfigured,
+      publicListings,
+      state.hostWorkshops,
+      savedExtraListings,
+    ],
   );
 
   const { toggleSave, createBooking, cancelBooking, checkInBooking } =
@@ -241,6 +359,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const actions = useMemo<AppActions>(
     () => ({
       refreshPublicListings,
+      ensurePublicListings,
+      ensureSavedListings,
       toggleSave,
       createBooking,
       cancelBooking,
@@ -258,11 +378,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       submitStudioVerification,
       loginUser,
       signOut,
+      setAnalyticsChoice,
       showToast,
       clearToast,
     }),
     [
       refreshPublicListings,
+      ensurePublicListings,
+      ensureSavedListings,
       toggleSave,
       createBooking,
       cancelBooking,
@@ -280,6 +403,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       submitStudioVerification,
       loginUser,
       signOut,
+      setAnalyticsChoice,
       showToast,
       clearToast,
     ],
@@ -307,8 +431,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const profile = useMemo<ProfileSlice>(
-    () => ({ profile: state.profile }),
-    [state.profile],
+    () => ({
+      profile: state.profile,
+      analyticsConsent: state.analyticsConsent,
+    }),
+    [state.profile, state.analyticsConsent],
   );
 
   const host = useMemo<HostSlice>(
@@ -321,8 +448,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const listings = useMemo<ListingsSlice>(
-    () => ({ allListings, listingsLoading, listingsError, getListing }),
-    [allListings, listingsLoading, listingsError, getListing],
+    () => ({
+      allListings,
+      listingsLoading,
+      listingsLoaded,
+      listingsError,
+      getListing,
+    }),
+    [allListings, listingsLoading, listingsLoaded, listingsError, getListing],
   );
 
   return (

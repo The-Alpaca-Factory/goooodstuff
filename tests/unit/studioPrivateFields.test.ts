@@ -17,6 +17,12 @@ function publicRow(id: string): StudioPublicRow {
     custom_categories: [],
     verification_status: 'pending',
     verified_at: null,
+    default_meeting_point: '',
+    default_meeting_note: '',
+    default_google_maps_url: null,
+    default_promptpay_qr_url: null,
+    default_promptpay_account_name: null,
+    default_promptpay_id: null,
     created_at: '2026-12-10T00:00:00Z',
     updated_at: '2026-12-10T00:00:00Z',
   };
@@ -37,6 +43,7 @@ describe('attachStudioPrivateFields', () => {
           verification_note: 'Open weekends',
           verification_documents: [],
           rejection_note: null,
+          host_contact: '@ariclay_line',
         },
       ],
       error: null,
@@ -55,6 +62,7 @@ describe('attachStudioPrivateFields', () => {
       id: 's1',
       verification_link: 'https://instagram.com/ariclay',
       verification_note: 'Open weekends',
+      host_contact: '@ariclay_line',
     });
     expect(res.rows[1]).toMatchObject({
       id: 's2',
@@ -62,6 +70,7 @@ describe('attachStudioPrivateFields', () => {
       verification_note: null,
       verification_documents: [],
       rejection_note: null,
+      host_contact: null,
     });
   });
 

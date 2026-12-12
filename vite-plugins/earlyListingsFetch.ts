@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
-import { buildDiscoverListingsParams } from '../src/services/listingCardQuery';
+import {
+  PUBLIC_LISTINGS_VIEW,
+  buildDiscoverListingsParams,
+} from '../src/services/listingCardQuery';
 
 export function buildEarlyListingsScript(
   supabaseUrl: string | undefined,
@@ -18,7 +21,9 @@ export function buildEarlyListingsScript(
   const params = query
     .toString()
     .replace(/sessions\.starts_at=gte\.[^&]*/, 'sessions.starts_at=gte.');
-  const endpoint = JSON.stringify(`${url}/rest/v1/listings?${params}`);
+  const endpoint = JSON.stringify(
+    `${url}/rest/v1/${PUBLIC_LISTINGS_VIEW}?${params}`,
+  );
   const discoverPath = JSON.stringify(`${base.replace(/\/+$/, '')}/discover`);
   // Other routes never read these rows, and the request would compete with their own chunks
   return `if(location.pathname.replace(/[/]+$/,'')===${discoverPath}){window.__earlyListings=fetch(${endpoint}.replace('starts_at=gte.','starts_at=gte.'+encodeURIComponent(new Date().toISOString()))).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()});window.__earlyListings.catch(function(){})}`;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { track } from '../services/analytics';
 import {
   useLocation,
   useNavigate,
@@ -10,6 +11,7 @@ import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
+import { invalidateListingCache } from '../services/listingPrefetch';
 import { createFreeBooking } from '../services/bookingsService';
 import {
   CheckoutListingNotFound,
@@ -26,7 +28,11 @@ import { ReviewSummaryCard } from '../components/booking/ReviewSummaryCard';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
 import { buildLoginRedirectUrl, requiresUserSignIn } from '../utils/authStatus';
-import { createListingNavState, getListingOrigin } from '../utils/navigation';
+import {
+  createListingNavState,
+  getGuestDetails,
+  getListingOrigin,
+} from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
 import {
   pickCheckoutDate,
@@ -40,6 +46,7 @@ export default function BookingReviewPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
+  const guestFromState = getGuestDetails(location.state);
   const {
     getListing,
     listingsLoading,
@@ -108,7 +115,7 @@ export default function BookingReviewPage() {
 
   const [guestName, setGuestName] = useState(() => {
     return (
-      searchParams.get('guestName')?.trim() ||
+      guestFromState.name ||
       dbProfile?.display_name?.trim() ||
       profile.name?.trim() ||
       ''
@@ -117,7 +124,7 @@ export default function BookingReviewPage() {
 
   const [guestContact, setGuestContact] = useState(() => {
     return (
-      searchParams.get('guestContact')?.trim() ||
+      guestFromState.contact ||
       resolveInitialContact(
         dbProfile?.contact_phone_or_line,
         profile.contact,
@@ -127,9 +134,7 @@ export default function BookingReviewPage() {
     );
   });
 
-  const [guestNote, setGuestNote] = useState(
-    () => searchParams.get('guestNote') ?? '',
-  );
+  const [guestNote, setGuestNote] = useState(() => guestFromState.note ?? '');
 
   const [contactError, setContactError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -160,6 +165,11 @@ export default function BookingReviewPage() {
     isSupabaseConfigured,
     guestContact,
   ]);
+
+  const reviewSlug = listing?.slug;
+  useEffect(() => {
+    if (reviewSlug) track('review_opened', { listing_slug: reviewSlug });
+  }, [reviewSlug]);
 
   const maxGuests = useMemo(() => {
     if (!listing) return 8;
@@ -261,6 +271,7 @@ export default function BookingReviewPage() {
         guestNote: trimmedNote || null,
       });
       setSubmitting(false);
+      if (slug) invalidateListingCache(slug);
 
       if (error || !booking) {
         setSubmitError(
@@ -332,20 +343,17 @@ export default function BookingReviewPage() {
       time: selectedTime,
       adults: String(safeAdults),
       youth: String(youths),
-      guestContact: trimmedContact,
     });
     if (selectedSession) {
       payParams.set('sessionId', selectedSession.id);
     }
-    if (guestNote.trim()) {
-      payParams.set('guestNote', guestNote.trim());
-    }
-    if (guestName.trim()) {
-      payParams.set('guestName', guestName.trim());
-    }
 
     navigate(`/listings/${listing.slug}/pay?${payParams.toString()}`, {
-      state: createListingNavState(origin),
+      state: createListingNavState(origin, {
+        name: guestName.trim() || undefined,
+        contact: trimmedContact,
+        note: guestNote.trim() || undefined,
+      }),
     });
   };
 

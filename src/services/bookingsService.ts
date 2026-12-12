@@ -1,5 +1,9 @@
+import {
+  latestSlipCheck,
+  type SlipCheckStatus,
+  type SlipCheckSummary,
+} from '../utils/slipCheck';
 import { getSessionUser } from '../lib/sessionUser';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import {
   createWorkerNotifier,
@@ -20,7 +24,10 @@ import type {
   BookingTab,
   CancellationPolicy,
   PaymentMethod,
+  SelectedBookingOption,
+  SelectedBookingOptionInput,
 } from '../types';
+import type { DbClient } from '../lib/supabase';
 
 export type DbBookingStatus =
   | 'pending_verification'
@@ -59,6 +66,14 @@ export interface DbBookingStudioSummary {
   name: string;
 }
 
+export interface DbPaymentVerification {
+  status: SlipCheckStatus;
+  reason: string | null;
+  provider_ref: string | null;
+  amount: number | string | null;
+  created_at: string;
+}
+
 export interface DbBookingRow {
   id: string;
   ticket_code: string;
@@ -76,9 +91,12 @@ export interface DbBookingRow {
   youth_price_snapshot: number;
   subtotal: number;
   total: number;
+  selected_options?: SelectedBookingOption[] | null;
   cancellation_policy_snapshot: CancellationPolicy;
   payment_method: DbBookingPaymentMethod;
   transfer_slip_path: string | null;
+  slip_replaced_at?: string | null;
+  payment_verifications?: DbPaymentVerification[] | null;
   rejection_reason: string | null;
   is_walk_in: boolean;
   status: DbBookingStatus;
@@ -103,6 +121,9 @@ export interface LiveBooking extends Booking {
   dbPaymentMethod: DbBookingPaymentMethod;
   cancellationPolicySnapshot: CancellationPolicy;
   transferSlipPath?: string | null;
+  slipCheck?: SlipCheckSummary | null;
+  slipReplaced?: boolean;
+  slipReplacedAt?: string | null;
   rejectionReason?: string | null;
   cancelledAt?: string | null;
   refundedAt?: string | null;
@@ -115,6 +136,7 @@ export interface CreateFreeBookingParams {
   guestName: string;
   guestContact: string;
   guestNote?: string | null;
+  selectedOptions?: SelectedBookingOptionInput[];
 }
 
 export interface CreatePaidBookingParams {
@@ -124,11 +146,14 @@ export interface CreatePaidBookingParams {
   guestName: string;
   guestContact: string;
   transferSlipPath: string;
+  // Browser-read bank reference; untrusted, it can only send a Booking to Host review
+  transferSlipRefHint?: string | null;
   guestNote?: string | null;
+  selectedOptions?: SelectedBookingOptionInput[];
 }
 
 export interface CreatePaidBookingOptions {
-  client?: SupabaseClient | null;
+  client?: DbClient | null;
   notifier?: BookingNotifier | null;
   emailTransport?: EmailTransport | null;
   notificationContext?: {
@@ -147,6 +172,17 @@ export interface CreatePaidBookingResult {
 export interface UploadTransferSlipResult {
   path: string | null;
   error: string | null;
+}
+
+export const BOOKING_RATE_LIMIT_MESSAGE =
+  'Too many attempts. Please try again in a few minutes.';
+const BOOKING_RATE_LIMIT_SQLSTATE = 'PT429';
+
+function bookingErrorMessage(error: { message: string; code?: string }) {
+  return error.code === BOOKING_RATE_LIMIT_SQLSTATE ||
+    error.message === 'rate_limited'
+    ? BOOKING_RATE_LIMIT_MESSAGE
+    : error.message;
 }
 
 export const TRANSFER_SLIPS_BUCKET = 'transfer-slips';
@@ -415,6 +451,9 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
     unitAdultPrice: row.unit_price_snapshot,
     unitYouthPrice: row.youth_price_snapshot,
     totalPrice: row.total,
+    ...(Array.isArray(row.selected_options) && row.selected_options.length > 0
+      ? { selectedOptions: row.selected_options }
+      : {}),
     guestName: row.guest_name,
     guestContact: row.guest_contact,
     guestNote: row.guest_note ?? undefined,
@@ -435,6 +474,9 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
     dbPaymentMethod: row.payment_method,
     cancellationPolicySnapshot: row.cancellation_policy_snapshot,
     transferSlipPath: row.transfer_slip_path,
+    slipCheck: latestSlipCheck(row.payment_verifications),
+    slipReplaced: Boolean(row.slip_replaced_at),
+    slipReplacedAt: row.slip_replaced_at ?? null,
     rejectionReason: row.rejection_reason,
     cancelledAt: row.cancelled_at,
     refundedAt: row.refunded_at,
@@ -458,9 +500,18 @@ const BOOKING_DETAIL_SELECT = `
   youth_price_snapshot,
   subtotal,
   total,
+  selected_options,
   cancellation_policy_snapshot,
   payment_method,
   transfer_slip_path,
+  slip_replaced_at,
+  payment_verifications (
+    status,
+    reason,
+    provider_ref,
+    amount,
+    created_at
+  ),
   rejection_reason,
   is_walk_in,
   status,
@@ -496,7 +547,7 @@ const BOOKING_DETAIL_SELECT = `
 
 export async function createFreeBooking(
   params: CreateFreeBookingParams,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ booking: DbBookingRow | null; error: string | null }> {
   if (!client) {
     return { booking: null, error: 'Supabase is not configured.' };
@@ -509,10 +560,13 @@ export async function createFreeBooking(
     p_guest_name: params.guestName.trim(),
     p_guest_contact: params.guestContact.trim(),
     p_guest_note: params.guestNote?.trim() || null,
+    ...(params.selectedOptions && params.selectedOptions.length > 0
+      ? { p_selected_options: params.selectedOptions }
+      : {}),
   });
 
   if (error) {
-    return { booking: null, error: error.message };
+    return { booking: null, error: bookingErrorMessage(error) };
   }
 
   if (!data) {
@@ -608,7 +662,7 @@ function formatTransferSlipError(raw: string): string {
 export async function uploadTransferSlip(
   fileOrBlob: File | Blob | string,
   filename: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<UploadTransferSlipResult> {
   if (!client) {
     return { path: null, error: 'Supabase is not configured.' };
@@ -697,7 +751,7 @@ export async function uploadTransferSlip(
 export async function createTransferSlipSignedUrl(
   slipPath: string,
   expiresInSeconds = 300,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ signedUrl: string | null; error: string | null }> {
   const cleanPath = slipPath.trim();
   if (!client || !cleanPath) {
@@ -740,13 +794,19 @@ export async function createPaidBooking(
     p_guest_name: params.guestName.trim(),
     p_guest_contact: params.guestContact.trim(),
     p_transfer_slip_path: params.transferSlipPath.trim(),
+    ...(params.transferSlipRefHint
+      ? { p_transfer_slip_ref_hint: params.transferSlipRefHint }
+      : {}),
     p_guest_note: params.guestNote?.trim() || null,
+    ...(params.selectedOptions && params.selectedOptions.length > 0
+      ? { p_selected_options: params.selectedOptions }
+      : {}),
   });
 
   if (error) {
     return {
       booking: null,
-      error: error.message,
+      error: bookingErrorMessage(error),
       notificationDispatched: false,
       notificationError: null,
     };
@@ -801,8 +861,23 @@ export async function createPaidBooking(
   };
 }
 
+export async function replaceTransferSlip(
+  bookingId: string,
+  newPath: string,
+  refHint: string | null = null,
+  client: DbClient | null = supabase,
+): Promise<{ error: string | null }> {
+  if (!client) return { error: 'Supabase is not configured.' };
+  const { error } = await client.rpc('guest_replace_transfer_slip', {
+    p_booking_id: bookingId,
+    p_new_path: newPath,
+    ...(refHint ? { p_ref_hint: refHint } : {}),
+  });
+  return { error: error ? error.message : null };
+}
+
 export async function fetchMyBookings(
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ bookings: LiveBooking[]; error: string | null }> {
   if (!client) {
     return { bookings: [], error: null };
@@ -839,7 +914,7 @@ export async function fetchMyBookings(
 
 export async function fetchBookingById(
   bookingId: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ booking: LiveBooking | null; error: string | null }> {
   const cleanId = bookingId.trim();
   if (!client || !cleanId) {
@@ -864,4 +939,25 @@ export async function fetchBookingById(
     booking: mapDbBookingToLiveBooking(data as unknown as DbBookingRow),
     error: null,
   };
+}
+
+export async function fetchBookingHostContact(
+  bookingId: string,
+  client: DbClient | null = supabase,
+): Promise<{ hostContact: string | null; error: string | null }> {
+  const cleanId = bookingId.trim();
+  if (!client || !cleanId) {
+    return { hostContact: null, error: null };
+  }
+
+  const { data, error } = await client.rpc('get_booking_host_contact', {
+    p_booking_id: cleanId,
+  });
+
+  if (error) {
+    return { hostContact: null, error: error.message };
+  }
+
+  const contact = typeof data === 'string' && data.trim() ? data.trim() : null;
+  return { hostContact: contact, error: null };
 }

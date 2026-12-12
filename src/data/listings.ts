@@ -299,6 +299,9 @@ export function formatCancellationPolicyLabel(
   if (policy === 'non_refundable') {
     return 'Non-refundable once your booking is confirmed.';
   }
+  if (policy === 'reschedule_48h') {
+    return 'Non-refundable. Reschedule by contacting the host at least 48 hours before session start.';
+  }
   if (policy === 'free_24h' || !policy) {
     return 'Free cancellation up to 24 hours before session start.';
   }

@@ -1,0 +1,109 @@
+export interface SlipQr {
+  transRef: string;
+  sendingBank: string | null;
+}
+
+const API_ID = '000001';
+
+// CRC-16/CCITT-FALSE: polynomial 0x1021, initial value 0xFFFF
+export function crc16(text: string): string {
+  let crc = 0xffff;
+  for (let i = 0; i < text.length; i += 1) {
+    crc ^= (text.charCodeAt(i) & 0xff) << 8;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+
+// EMVCo-style TLV: a 2 character tag, a 2 digit length, then the value
+function parseTlv(text: string): Map<string, string> | null {
+  const fields = new Map<string, string>();
+  let i = 0;
+  while (i < text.length) {
+    const tag = text.slice(i, i + 2);
+    const lengthText = text.slice(i + 2, i + 4);
+    if (tag.length < 2 || !/^\d{2}$/.test(lengthText)) return null;
+    const length = Number(lengthText);
+    const value = text.slice(i + 4, i + 4 + length);
+    if (value.length !== length) return null;
+    fields.set(tag, value);
+    i += 4 + length;
+  }
+  return fields;
+}
+
+// Returns the bank reference of a Thai slip QR, or null for any other QR. The result is only a hint: the Worker re-reads the slip.
+export function parseSlipQr(payload: string): SlipQr | null {
+  const text = payload.trim();
+  const crcIndex = text.lastIndexOf('9104');
+  if (crcIndex < 0 || text.length !== crcIndex + 8) return null;
+  if (
+    crc16(text.slice(0, crcIndex + 4)) !==
+    text.slice(crcIndex + 4).toUpperCase()
+  ) {
+    return null;
+  }
+
+  const fields = parseTlv(text);
+  if (!fields || fields.get('51') !== 'TH') return null;
+  const api = parseTlv(fields.get('00') ?? '');
+  if (!api || api.get('00') !== API_ID) return null;
+  const transRef = api.get('02')?.trim();
+  if (!transRef) return null;
+  return { transRef, sendingBank: api.get('01') ?? null };
+}
+
+interface BarcodeDetectorLike {
+  detect(source: ImageBitmapSource): Promise<Array<{ rawValue: string }>>;
+}
+
+const MAX_DECODE_DIMENSION = 2000;
+
+async function decodeWithJsQr(bitmap: ImageBitmap): Promise<string | null> {
+  const scale = Math.min(
+    1,
+    MAX_DECODE_DIMENSION / Math.max(bitmap.width, bitmap.height),
+  );
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(bitmap, 0, 0, width, height);
+  const { default: jsQR } = await import('jsqr');
+  return (
+    jsQR(context.getImageData(0, 0, width, height).data, width, height)?.data ??
+    null
+  );
+}
+
+// BarcodeDetector where the browser has it, jsQR otherwise. Null when no QR is readable.
+export async function decodeSlipQrText(image: Blob): Promise<string | null> {
+  try {
+    const bitmap = await createImageBitmap(image);
+    const Detector = (
+      globalThis as {
+        BarcodeDetector?: new (options: {
+          formats: string[];
+        }) => BarcodeDetectorLike;
+      }
+    ).BarcodeDetector;
+    if (Detector) {
+      try {
+        const found = await new Detector({ formats: ['qr_code'] }).detect(
+          bitmap,
+        );
+        if (found[0]?.rawValue) return found[0].rawValue;
+      } catch {
+        // Fall through to jsQR
+      }
+    }
+    return await decodeWithJsQr(bitmap);
+  } catch {
+    return null;
+  }
+}

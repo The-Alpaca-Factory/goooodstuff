@@ -1,8 +1,8 @@
 import { getSessionUser } from '../lib/sessionUser';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import {
   STUDIO_PUBLIC_COLUMNS,
+  getSupabase,
   supabase as defaultSupabase,
   type StudioPublicRow,
   type StudioRow,
@@ -23,6 +23,8 @@ import type {
   PromptPayQrConfig,
   SessionStatus,
 } from '../types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DbClient } from '../lib/supabase';
 
 export type ListingAssetBucket = 'listing-covers' | 'promptpay-qrs';
 
@@ -102,6 +104,10 @@ const HOST_LISTING_SELECT = `
   neighborhood,
   meeting_point,
   meeting_note,
+  google_maps_url,
+  highlights,
+  pricing_options,
+  schedule_config,
   level,
   price,
   youth_allowed,
@@ -125,7 +131,10 @@ const HOST_LISTING_SELECT = `
     name,
     bio,
     primary_neighborhood,
-    verification_status
+    verification_status,
+    default_promptpay_qr_url,
+    default_promptpay_account_name,
+    default_promptpay_id
   ),
   sessions (
     id,
@@ -139,9 +148,7 @@ const HOST_LISTING_SELECT = `
   )
 `;
 
-function resolveClient(
-  options?: HostListingServiceOptions,
-): SupabaseClient | null {
+function resolveClient(options?: HostListingServiceOptions): DbClient | null {
   return options?.client ?? defaultSupabase;
 }
 
@@ -320,7 +327,8 @@ export async function uploadListingAsset(
     };
   }
 
-  const { data: publicUrlData } = client.storage
+  const realClient = options?.client ?? (await getSupabase());
+  const { data: publicUrlData } = realClient.storage
     .from(bucket)
     .getPublicUrl(objectPath);
 
@@ -521,7 +529,9 @@ function buildListingDbPayload(
   const cancellationPolicy: CancellationPolicy =
     input.cancellationPolicy === 'non_refundable'
       ? 'non_refundable'
-      : 'free_24h';
+      : input.cancellationPolicy === 'reschedule_48h'
+        ? 'reschedule_48h'
+        : 'free_24h';
   const customCategoryLabel =
     input.category === 'Other'
       ? input.customCategoryLabel?.trim() || null
@@ -573,7 +583,7 @@ function buildListingDbPayload(
 }
 
 async function fetchListingById(
-  client: SupabaseClient,
+  client: DbClient,
   listingId: string,
 ): Promise<{ listing: Listing | null; error: string | null }> {
   const { data, error } = await client

@@ -7,6 +7,7 @@ import {
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
+  getSupabase,
   isSupabaseConfigured,
   STUDIO_PUBLIC_COLUMNS,
   supabase,
@@ -23,6 +24,9 @@ import {
 } from './auth';
 import { parseSafeRedirectPath } from '../utils/navigation';
 import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
+import { clearGuestHandoff } from '../utils/guestHandoff';
+import { clearSignInReturn } from '../utils/signInReturn';
+import { isInvalidAuthSessionError } from '../utils/authSessionError';
 
 function getRedirectUrl(redirectPath?: string | null): string {
   if (typeof window === 'undefined') return '';
@@ -49,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [dbProfile, setDbProfile] = useState<ProfileRow | null>(null);
   const [dbStudio, setDbStudio] = useState<StudioRow | null>(null);
   const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
+  const [forcedSignOutCount, setForcedSignOutCount] = useState(0);
 
   const user = session?.user ?? null;
   const authLoading =
@@ -94,48 +99,70 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let active = true;
+    let startupDone = false;
+    let unsubscribe: (() => void) | null = null;
 
-    supabase.auth
-      .getSession()
-      .then(async ({ data }) => {
+    void getSupabase()
+      .then(async (client) => {
+        if (!active) return;
+        const {
+          data: { subscription },
+        } = client.auth.onAuthStateChange((_event, nextSession) => {
+          // auth-js emits INITIAL_SESSION and SIGNED_IN while it restores the session; the start-up path owns that session so authLoading waits for the server check.
+          if (!active || !startupDone) return;
+          setSession(nextSession ?? null);
+          if (nextSession?.user) {
+            void hydrateForUser(nextSession.user.id);
+          } else {
+            setDbProfile(null);
+            setDbStudio(null);
+            setHydratedUserId(null);
+          }
+          setSessionLoading(false);
+        });
+        unsubscribe = () => subscription.unsubscribe();
+
+        const { data } = await client.auth.getSession();
         if (!active) return;
         const initialSession = data.session ?? null;
         setSession(initialSession);
         if (initialSession?.user) {
-          await hydrateForUser(initialSession.user.id);
+          const [, userCheck] = await Promise.all([
+            hydrateForUser(initialSession.user.id),
+            client.auth.getUser().catch(() => null),
+          ]);
+          if (!active) return;
+          if (userCheck && isInvalidAuthSessionError(userCheck.error)) {
+            clearGuestHandoff();
+            clearSignInReturn();
+            await client.auth.signOut({ scope: 'local' }).catch(() => null);
+            if (!active) return;
+            setSession(null);
+            setDbProfile(null);
+            setDbStudio(null);
+            setHydratedUserId(null);
+            setForcedSignOutCount((n) => n + 1);
+          }
         } else {
           setDbProfile(null);
           setDbStudio(null);
           setHydratedUserId(null);
         }
         if (active) {
+          startupDone = true;
           setSessionLoading(false);
         }
       })
       .catch(() => {
         if (active) {
+          startupDone = true;
           setSessionLoading(false);
         }
       });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!active) return;
-      setSession(nextSession ?? null);
-      if (nextSession?.user) {
-        void hydrateForUser(nextSession.user.id);
-      } else {
-        setDbProfile(null);
-        setDbStudio(null);
-        setHydratedUserId(null);
-      }
-      setSessionLoading(false);
-    });
-
     return () => {
       active = false;
-      subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, [hydrateForUser]);
 
@@ -264,6 +291,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOutAuth = useCallback(async () => {
+    // The next person on this tab must not see this Guest's booking details
+    clearGuestHandoff();
+    clearSignInReturn();
     if (!supabase) return;
     await supabase.auth.signOut();
     setSession(null);
@@ -310,8 +340,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .from('studios')
           .update({
             name: input.name,
-            bio: input.bio,
+            ...(input.bio !== undefined ? { bio: input.bio } : {}),
             primary_neighborhood: input.primary_neighborhood,
+            ...(input.default_meeting_point !== undefined
+              ? { default_meeting_point: input.default_meeting_point }
+              : {}),
             teaching_categories: input.teaching_categories,
             custom_categories: input.custom_categories,
           })
@@ -338,8 +371,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .insert({
           owner_id: user.id,
           name: input.name,
-          bio: input.bio,
+          bio: input.bio ?? '',
           primary_neighborhood: input.primary_neighborhood,
+          default_meeting_point: input.default_meeting_point ?? '',
           teaching_categories: input.teaching_categories,
           custom_categories: input.custom_categories,
           verification_status: 'unverified',
@@ -364,6 +398,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       isSupabaseConfigured,
       authLoading,
+      forcedSignOutCount,
       session,
       user,
       dbProfile,
@@ -381,6 +416,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [
       authLoading,
+      forcedSignOutCount,
       session,
       user,
       dbProfile,

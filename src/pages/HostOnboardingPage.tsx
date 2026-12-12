@@ -296,8 +296,8 @@ export function HostOnboardingPage() {
 
       const studioRes = await submitHostApplication({
         name: cleanStudioName,
-        bio: formattedAddress,
         primaryNeighborhood: primaryArea,
+        defaultMeetingPoint: formattedAddress,
         teachingCategories,
         customCategories: parsedCustomCategories,
       });
@@ -322,7 +322,7 @@ export function HostOnboardingPage() {
       name: cleanName,
       email: cleanEmail,
       studioName: cleanStudioName,
-      hostBio: formattedAddress || undefined,
+      defaultMeetingPoint: formattedAddress || undefined,
       primaryArea,
       studioAddress: cleanAddress,
       teachingCategories,

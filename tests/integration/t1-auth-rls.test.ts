@@ -447,6 +447,7 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
         'verification_note',
         'verification_documents',
         'rejection_note',
+        'host_contact',
       ]) {
         const { error } = await client
           .from('studios')

@@ -40,7 +40,9 @@ describe('earlyListingsFetch', () => {
 
   it('injects an inline script that requests published listings', () => {
     const [tag] = inject('https://x.supabase.co/', 'anon')!;
-    expect(tag.children).toContain('https://x.supabase.co/rest/v1/listings?');
+    expect(tag.children).toContain(
+      'https://x.supabase.co/rest/v1/public_listings?',
+    );
     expect(tag.children).toContain('window.__earlyListings');
     expect(tag.children).toContain('status=eq.published');
   });

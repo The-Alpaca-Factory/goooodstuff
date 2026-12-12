@@ -1,10 +1,10 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   createResendEmailTransport,
   type EmailMessage,
   type EmailTransport,
 } from './emailTransport';
 import { createApiClient, readSuccess } from './notificationApi';
+import type { DbClient } from './supabase';
 
 // Recipients resolve server-side in the Worker, so Guests never see the Host's email
 export type BookingLifecycleEvent =
@@ -47,7 +47,7 @@ export type BookingNotifier = (
   booking: NotifiableBooking,
 ) => Promise<void>;
 
-export function createWorkerNotifier(client: SupabaseClient): BookingNotifier {
+export function createWorkerNotifier(client: DbClient): BookingNotifier {
   const api = createApiClient(client);
   return async (event, booking) => {
     await readSuccess(

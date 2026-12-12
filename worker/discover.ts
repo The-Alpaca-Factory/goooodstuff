@@ -1,6 +1,7 @@
 import { mapPublishedListingRows } from '../src/services/listingCardMapper';
 import {
   INJECTED_LISTINGS_ELEMENT_ID,
+  PUBLIC_LISTINGS_VIEW,
   buildDiscoverListingsParams,
 } from '../src/services/listingCardQuery';
 import { renderDiscoverFirstScreen } from './discoverMarkup';
@@ -47,14 +48,17 @@ async function fetchRows(
   const base = env.SUPABASE_URL.trim().replace(/\/+$/, '');
   const params = buildDiscoverListingsParams(new Date());
   try {
-    const res = await fetcher(`${base}/rest/v1/listings?${params}`, {
-      headers: {
-        apikey: env.SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
-        Accept: 'application/json',
+    const res = await fetcher(
+      `${base}/rest/v1/${PUBLIC_LISTINGS_VIEW}?${params}`,
+      {
+        headers: {
+          apikey: env.SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       },
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
+    );
     if (!res.ok) return null;
     const rows: unknown = await res.json();
     return Array.isArray(rows) ? rows : null;
@@ -142,6 +146,30 @@ async function loadRows(
   }
 }
 
+// Rows already in memory, never waiting on Supabase: an empty cache starts a background refresh and returns null.
+export function peekRows(
+  env: DiscoverEnv,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
+  fetcher: typeof fetch = fetch,
+): unknown[] | null {
+  const age =
+    memory && memory.key === env.SUPABASE_URL
+      ? Date.now() - memory.fetchedAt
+      : Infinity;
+  if (memory && age < LISTINGS_TTL_MS) return memory.rows;
+  if (refreshing)
+    return age < LISTINGS_TTL_MS + LISTINGS_MAX_STALE_MS ? memory!.rows : null;
+  refreshing = true;
+  ctx.waitUntil(
+    refreshRows(env, ctx, fetcher).finally(() => {
+      refreshing = false;
+    }),
+  );
+  return memory && age < LISTINGS_TTL_MS + LISTINGS_MAX_STALE_MS
+    ? memory.rows
+    : null;
+}
+
 // `<` and friends are escaped so a title such as "</script>" cannot end the data block.
 const SCRIPT_UNSAFE = new RegExp('[<>&\\u2028\\u2029]', 'g');
 
@@ -152,7 +180,7 @@ export function serializeForScript(value: unknown): string {
   );
 }
 
-function plainRequest(req: Request): Request {
+export function plainRequest(req: Request): Request {
   const headers = new Headers(req.headers);
   // A 304 for the plain page must not stand in for the page with listings.
   for (const name of ['if-none-match', 'if-modified-since', 'range']) {

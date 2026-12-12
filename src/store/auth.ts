@@ -12,14 +12,16 @@ export interface ProfileDbPatch {
 }
 export interface StudioDbUpsertInput {
   name: string;
-  bio: string;
+  bio?: string;
   primary_neighborhood: string;
+  default_meeting_point?: string;
   teaching_categories: string[];
   custom_categories: string[];
 }
 export interface AuthContextValue {
   isSupabaseConfigured: boolean;
   authLoading: boolean;
+  forcedSignOutCount: number;
   session: Session | null;
   user: User | null;
   dbProfile: ProfileRow | null;

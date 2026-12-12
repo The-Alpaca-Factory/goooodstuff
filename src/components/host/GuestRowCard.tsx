@@ -20,6 +20,8 @@ import type { Booking } from '../../types';
 import { formatDateShort, formatPrice } from '../../data/listings';
 import { isLiveBooking } from '../../services/bookingsService';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
+import { hostSlipBadge } from '../../utils/slipCheck';
+import { SlipCheckBadge } from './SlipCheckBadge';
 
 interface GuestRowCardProps {
   booking: Booking | HostGuestBooking;
@@ -125,6 +127,12 @@ export function GuestRowCard({
     : booking.status === 'cancelled';
   const isInactive = isRejected || isPlainCancelled || isRefunded;
   const isOverdueSlip = Boolean(liveBooking?.isOverdueSlip);
+  const slipBadge = liveBooking
+    ? hostSlipBadge(liveBooking.slipCheck, {
+        confirmed: isConfirmed || isCheckedIn,
+        replaced: Boolean(liveBooking.slipReplaced),
+      })
+    : null;
   const refundedTime = formatCheckedInTime(
     liveBooking?.refundedAt ?? undefined,
   );
@@ -218,7 +226,8 @@ export function GuestRowCard({
           {isOverdueSlip && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-orange-300 bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-orange-900">
               <AlertTriangle size={10} aria-hidden="true" />
-              Overdue (&gt;12h)
+              Overdue (&gt;
+              {liveBooking?.slipCheck?.status === 'fraud' ? '1h' : '12h'})
             </span>
           )}
           {isConfirmed && (
@@ -355,6 +364,8 @@ export function GuestRowCard({
           <p className="min-w-0 break-words">{note}</p>
         </div>
       )}
+
+      {slipBadge && <SlipCheckBadge badge={slipBadge} />}
 
       {isRejected && liveBooking?.rejectionReason && (
         <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-destructive/20 bg-destructive/6 px-3 py-2 text-[12px] leading-relaxed text-destructive">
