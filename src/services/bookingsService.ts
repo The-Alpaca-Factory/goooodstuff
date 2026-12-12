@@ -151,7 +151,7 @@ export interface UploadTransferSlipResult {
 
 export const BOOKING_RATE_LIMIT_MESSAGE =
   'Too many attempts. Please try again in a few minutes.';
-const BOOKING_RATE_LIMIT_SQLSTATE = 'P0429';
+const BOOKING_RATE_LIMIT_SQLSTATE = 'PT429';
 
 function bookingErrorMessage(error: { message: string; code?: string }) {
   return error.code === BOOKING_RATE_LIMIT_SQLSTATE ||

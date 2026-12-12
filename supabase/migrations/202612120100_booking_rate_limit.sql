@@ -1,6 +1,6 @@
 -- Rate-limit booking creation: a user may create at most 10 bookings in any 10-minute window,
 -- counted across create_free_booking and create_paid_booking. Over the limit, both RPCs raise
--- 'rate_limited' with SQLSTATE 'P0429' and create nothing. Signatures and results below the
+-- 'rate_limited' with SQLSTATE 'PT429' and create nothing. Signatures and results below the
 -- limit are unchanged. Change the limit and window in assert_booking_rate_limit() below.
 
 create or replace function public.assert_booking_rate_limit(p_user_id uuid)
@@ -25,7 +25,7 @@ begin
 
   if v_recent >= c_max_bookings then
     raise exception 'rate_limited'
-      using errcode = 'P0429',
+      using errcode = 'PT429',
             hint = 'Too many bookings in a short time. Try again in a few minutes.';
   end if;
 end;

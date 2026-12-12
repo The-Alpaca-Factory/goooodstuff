@@ -182,7 +182,7 @@ describe('T13 (#26): booking creation rate limit', () => {
       p_guest_name: 'Rate Limit Guest',
       p_guest_contact: '081-555-0100',
     });
-    expect(raw.error?.code).toBe('P0429');
+    expect(raw.error?.code).toBe('PT429');
     expect(raw.error?.message).toBe('rate_limited');
 
     const other = await createFreeBooking(freeParams(), guestB.client);
