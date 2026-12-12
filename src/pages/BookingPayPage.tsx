@@ -49,6 +49,11 @@ import {
   pickCheckoutTime,
 } from '../utils/bookingSessionSelection';
 import { copyTextToClipboard } from '../utils/browserActions';
+import {
+  clearGuestHandoff,
+  readGuestHandoff,
+  saveGuestHandoff,
+} from '../utils/guestHandoff';
 import { savePromptPayQr } from '../utils/promptpayQrDownload';
 import type { PreparedSlip } from '../utils/transferSlip';
 import { compressSlipImage } from '../utils/transferSlipImage';
@@ -58,7 +63,15 @@ export default function BookingPayPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
-  const guestFromState = getGuestDetails(location.state);
+  const [guestFromState] = useState(() => {
+    const fromState = getGuestDetails(location.state);
+    return Object.keys(fromState).length > 0
+      ? fromState
+      : readGuestHandoff(location.pathname);
+  });
+  useEffect(() => {
+    clearGuestHandoff();
+  }, []);
   const {
     createBooking,
     getListing,
@@ -206,11 +219,12 @@ export default function BookingPayPage() {
     profile.name?.trim() ||
     'Guest';
   const guestNote = guestFromState.note ?? '';
-  // Sign-in hands the details back to Pay, so an expired session does not lose the note
-  const loginState = {
-    from: currentUrl,
-    guest: { ...guestFromState, contact: guestContact.trim() || undefined },
-  };
+  const loginState = { from: currentUrl };
+  const saveGuestBeforeSignIn = () =>
+    saveGuestHandoff(location.pathname, {
+      ...guestFromState,
+      contact: guestContact.trim() || undefined,
+    });
   // Going back to Review keeps the details the Guest entered
   const reviewNavState = createListingNavState(origin, {
     ...guestFromState,
@@ -293,6 +307,7 @@ export default function BookingPayPage() {
     if (isSubmitting || processingSlip) return;
 
     if (requiresSignIn) {
+      saveGuestBeforeSignIn();
       navigate(loginRedirectUrl, { state: loginState });
       return;
     }
@@ -515,6 +530,7 @@ export default function BookingPayPage() {
         requiresSignIn={requiresSignIn}
         loginRedirectUrl={loginRedirectUrl}
         loginState={loginState}
+        onSignIn={saveGuestBeforeSignIn}
         canSubmit={canSubmit}
         isSubmitting={isSubmitting}
       />
