@@ -51,6 +51,7 @@ import {
 import { copyTextToClipboard } from '../utils/browserActions';
 import {
   clearGuestHandoff,
+  GUEST_HANDOFF_PARAM,
   readGuestHandoff,
   saveGuestHandoff,
 } from '../utils/guestHandoff';
@@ -63,27 +64,13 @@ export default function BookingPayPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
+  const handoffNonce = searchParams.get(GUEST_HANDOFF_PARAM);
   const [guestFromState] = useState(() => {
     const fromState = getGuestDetails(location.state);
     return Object.keys(fromState).length > 0
       ? fromState
-      : readGuestHandoff(location.pathname);
+      : readGuestHandoff(location.pathname, handoffNonce);
   });
-  useEffect(() => {
-    clearGuestHandoff();
-    // Put restored details into history state so a reload keeps them after the copy is cleared
-    if (
-      Object.keys(guestFromState).length > 0 &&
-      Object.keys(getGuestDetails(location.state)).length === 0
-    ) {
-      navigate(`${location.pathname}${location.search}`, {
-        replace: true,
-        state: createListingNavState(origin, guestFromState),
-      });
-    }
-    // Runs once on mount: the restored details never change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const {
     createBooking,
     getListing,
@@ -100,6 +87,33 @@ export default function BookingPayPage() {
     dbProfile,
     refreshProfileAndStudio,
   } = useAuth();
+  const handoffHandled = useRef(false);
+  useEffect(() => {
+    // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
+    if (!handoffNonce || authLoading || handoffHandled.current) return;
+    handoffHandled.current = true;
+    clearGuestHandoff();
+    // Drop the used code from the URL, and keep the details in history state so a reload still has them
+    const params = new URLSearchParams(location.search);
+    params.delete(GUEST_HANDOFF_PARAM);
+    const query = params.toString();
+    navigate(`${location.pathname}${query ? `?${query}` : ''}`, {
+      replace: true,
+      state:
+        Object.keys(guestFromState).length > 0
+          ? createListingNavState(origin, guestFromState)
+          : location.state,
+    });
+  }, [
+    authLoading,
+    guestFromState,
+    handoffNonce,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+    origin,
+  ]);
 
   const storeListing = getListing(slug);
   const { liveListing, setLiveListing, fetchingListing } = useLiveListing(
@@ -231,12 +245,16 @@ export default function BookingPayPage() {
     profile.name?.trim() ||
     'Guest';
   const guestNote = guestFromState.note ?? '';
-  const loginState = { from: currentUrl };
-  const saveGuestBeforeSignIn = () =>
-    saveGuestHandoff(location.pathname, {
+  const startSignIn = () => {
+    const nonce = saveGuestHandoff(location.pathname, {
       ...guestFromState,
       contact: guestContact.trim() || undefined,
     });
+    const params = new URLSearchParams(location.search);
+    if (nonce) params.set(GUEST_HANDOFF_PARAM, nonce);
+    const returnUrl = `${location.pathname}?${params.toString()}`;
+    navigate(buildLoginRedirectUrl(returnUrl), { state: { from: returnUrl } });
+  };
   // Going back to Review keeps the details the Guest entered
   const reviewNavState = createListingNavState(origin, {
     ...guestFromState,
@@ -319,8 +337,7 @@ export default function BookingPayPage() {
     if (isSubmitting || processingSlip) return;
 
     if (requiresSignIn) {
-      saveGuestBeforeSignIn();
-      navigate(loginRedirectUrl, { state: loginState });
+      startSignIn();
       return;
     }
 
@@ -541,8 +558,7 @@ export default function BookingPayPage() {
         totalPrice={totalPrice}
         requiresSignIn={requiresSignIn}
         loginRedirectUrl={loginRedirectUrl}
-        loginState={loginState}
-        onSignIn={saveGuestBeforeSignIn}
+        onSignIn={startSignIn}
         canSubmit={canSubmit}
         isSubmitting={isSubmitting}
       />
