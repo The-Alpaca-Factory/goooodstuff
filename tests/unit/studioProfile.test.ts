@@ -47,7 +47,6 @@ function makeFormValues(
     defaultMeetingPoint: '',
     defaultGoogleMapsUrl: '',
     defaultMeetingNote: '',
-    defaultPromptPayQr: null,
     hostContact: '',
     teachingCategories: [],
     customCategoriesText: '',
@@ -99,9 +98,6 @@ describe('studioProfile helpers', () => {
       default_meeting_point: '  Ari Clay Studio, Soi Ari 4  ',
       default_google_maps_url: '  https://maps.app.goo.gl/ariclay  ',
       default_meeting_note: '  2nd floor above matcha cafe  ',
-      default_promptpay_qr_url: 'https://cdn.example.com/qr.png',
-      default_promptpay_account_name: 'Ari Clay Co.',
-      default_promptpay_id: '081-234-5678',
       host_contact: '  @ariclay  ',
       teaching_categories: ['Craft', 'InvalidCat', 'Craft'],
       custom_categories: ['Stoneware', 'Kiln'],
@@ -114,11 +110,6 @@ describe('studioProfile helpers', () => {
       defaultMeetingPoint: 'Ari Clay Studio, Soi Ari 4',
       defaultGoogleMapsUrl: 'https://maps.app.goo.gl/ariclay',
       defaultMeetingNote: '2nd floor above matcha cafe',
-      defaultPromptPayQr: {
-        qrImageUrl: 'https://cdn.example.com/qr.png',
-        accountName: 'Ari Clay Co.',
-        promptPayId: '081-234-5678',
-      },
       hostContact: '@ariclay',
       teachingCategories: ['Craft'],
       customCategoriesText: 'Stoneware, Kiln',
@@ -133,10 +124,6 @@ describe('studioProfile helpers', () => {
       defaultMeetingPoint: 'Soi Thonglor 13',
       defaultGoogleMapsUrl: 'https://maps.app.goo.gl/matcha',
       defaultMeetingNote: 'Ring green bell',
-      defaultPromptPayQr: {
-        qrImageUrl: 'data:image/png;base64,iVBORw0KGgo=',
-        accountName: 'Matcha Lab',
-      },
       hostContact: '089-111-2233',
       interests: ['Food'],
       customCategories: undefined,
@@ -149,10 +136,6 @@ describe('studioProfile helpers', () => {
       defaultMeetingPoint: 'Soi Thonglor 13',
       defaultGoogleMapsUrl: 'https://maps.app.goo.gl/matcha',
       defaultMeetingNote: 'Ring green bell',
-      defaultPromptPayQr: {
-        qrImageUrl: 'data:image/png;base64,iVBORw0KGgo=',
-        accountName: 'Matcha Lab',
-      },
       hostContact: '089-111-2233',
       teachingCategories: ['Food'],
       customCategoriesText: '',
@@ -203,24 +186,6 @@ describe('studioProfile helpers', () => {
     ).toEqual({});
   });
 
-  it('rejects unsafe QR image URLs and accepts https/data URLs', () => {
-    expect(
-      validateStudioProfileForm(
-        makeFormValues({
-          defaultPromptPayQr: { qrImageUrl: 'javascript:alert(1)' },
-        }),
-      ).defaultPromptPayQr,
-    ).toBe('Upload a valid PromptPay QR image.');
-
-    expect(
-      validateStudioProfileForm(
-        makeFormValues({
-          defaultPromptPayQr: { qrImageUrl: 'https://cdn.example.com/qr.png' },
-        }),
-      ),
-    ).toEqual({});
-  });
-
   it('normalizes safe https:// Google Maps URLs', () => {
     expect(getSafeGoogleMapsUrl('  https://maps.app.goo.gl/abc  ')).toBe(
       'https://maps.app.goo.gl/abc',
@@ -245,11 +210,6 @@ describe('studioProfile helpers', () => {
           defaultMeetingPoint: '  Ari Clay Studio, Soi Ari 4  ',
           defaultGoogleMapsUrl: '  https://maps.app.goo.gl/ari  ',
           defaultMeetingNote: '  Ring green gate  ',
-          defaultPromptPayQr: {
-            qrImageUrl: ' https://cdn.example.com/qr.png ',
-            accountName: ' Ari Clay ',
-            promptPayId: '  ',
-          },
           hostContact: '  @ariclay  ',
           teachingCategories: ['Craft', 'Craft', 'Food'],
           customCategoriesText: 'Glazing, glazing, Wheel Throwing,  ',
@@ -262,10 +222,6 @@ describe('studioProfile helpers', () => {
       defaultMeetingPoint: 'Ari Clay Studio, Soi Ari 4',
       defaultGoogleMapsUrl: 'https://maps.app.goo.gl/ari',
       defaultMeetingNote: 'Ring green gate',
-      defaultPromptPayQr: {
-        qrImageUrl: 'https://cdn.example.com/qr.png',
-        accountName: 'Ari Clay',
-      },
       hostContact: '@ariclay',
       teachingCategories: ['Craft', 'Food'],
       customCategories: ['Glazing', 'Wheel Throwing'],
@@ -284,11 +240,6 @@ describe('studioProfile helpers', () => {
       defaultMeetingPoint: 'Sukhumvit Soi 39',
       defaultGoogleMapsUrl: 'https://maps.app.goo.gl/soi39',
       defaultMeetingNote: 'Ring intercom 2B',
-      defaultPromptPayQr: {
-        qrImageUrl: 'data:image/png;base64,iVBORw0KGgo=',
-        accountName: 'Ari Clay Atelier',
-        promptPayId: '081-234-5678',
-      },
       hostContact: '@ariclay.bkk',
       teachingCategories: ['Craft', 'Culture'],
       customCategories: ['Porcelain'],
@@ -300,11 +251,6 @@ describe('studioProfile helpers', () => {
     expect(updated.defaultMeetingPoint).toBe('Sukhumvit Soi 39');
     expect(updated.defaultGoogleMapsUrl).toBe('https://maps.app.goo.gl/soi39');
     expect(updated.defaultMeetingNote).toBe('Ring intercom 2B');
-    expect(updated.defaultPromptPayQr).toEqual({
-      qrImageUrl: 'data:image/png;base64,iVBORw0KGgo=',
-      accountName: 'Ari Clay Atelier',
-      promptPayId: '081-234-5678',
-    });
     expect(updated.hostContact).toBe('@ariclay.bkk');
     expect(updated.tagline).toBe('Ari Clay Atelier · Bangkok host');
     expect(updated.savedAreas).toEqual(['Phrom Phong']);
@@ -323,7 +269,6 @@ describe('studioProfile helpers', () => {
           defaultMeetingPoint: '',
           defaultGoogleMapsUrl: null,
           defaultMeetingNote: '',
-          defaultPromptPayQr: null,
           hostContact: null,
           teachingCategories: [],
           customCategories: [],
@@ -341,7 +286,6 @@ describe('studioProfile helpers', () => {
           defaultMeetingPoint: '',
           defaultGoogleMapsUrl: null,
           defaultMeetingNote: '',
-          defaultPromptPayQr: null,
           hostContact: null,
           teachingCategories: [],
           customCategories: [],
@@ -355,7 +299,6 @@ describe('studioProfile helpers', () => {
         defaultMeetingPoint: 'Old venue',
         defaultGoogleMapsUrl: 'https://maps.app.goo.gl/old',
         defaultMeetingNote: 'Old note',
-        defaultPromptPayQr: { qrImageUrl: 'https://cdn.example.com/old.png' },
         hostContact: '@old',
       }),
       {
@@ -365,7 +308,6 @@ describe('studioProfile helpers', () => {
         defaultMeetingPoint: '  ',
         defaultGoogleMapsUrl: null,
         defaultMeetingNote: '  ',
-        defaultPromptPayQr: null,
         hostContact: '  ',
         teachingCategories: [],
         customCategories: [],
@@ -376,7 +318,6 @@ describe('studioProfile helpers', () => {
     expect(cleared.defaultMeetingPoint).toBeUndefined();
     expect(cleared.defaultGoogleMapsUrl).toBeUndefined();
     expect(cleared.defaultMeetingNote).toBeUndefined();
-    expect(cleared.defaultPromptPayQr).toBeUndefined();
     expect(cleared.hostContact).toBeUndefined();
     expect(cleared.customCategories).toBeUndefined();
   });
@@ -517,14 +458,11 @@ describe('studioService onboarding and profile updates', () => {
     expect(mockEmail.sentMessages).toHaveLength(0);
   });
 
-  it('updates studio default venue, Google Maps URL, PromptPay QR, and private host_contact', async () => {
+  it('updates studio default venue, Google Maps URL, and private host_contact', async () => {
     const updatedRow = makeStudioRow({
       default_meeting_point: 'Ari Clay Studio, Soi Ari 4',
       default_meeting_note: '2nd floor above the matcha cafe',
       default_google_maps_url: 'https://maps.app.goo.gl/ariclay',
-      default_promptpay_qr_url: 'https://cdn.example.com/promptpay/studio.png',
-      default_promptpay_account_name: 'Ari Clay Co.',
-      default_promptpay_id: '081-234-5678',
     });
 
     const updatePayloads: Array<Record<string, unknown>> = [];
@@ -573,11 +511,6 @@ describe('studioService onboarding and profile updates', () => {
         defaultMeetingPoint: '  Ari Clay Studio, Soi Ari 4  ',
         defaultMeetingNote: '  2nd floor above the matcha cafe  ',
         defaultGoogleMapsUrl: '  https://maps.app.goo.gl/ariclay  ',
-        defaultPromptPayQr: {
-          qrImageUrl: 'https://cdn.example.com/promptpay/studio.png',
-          accountName: '  Ari Clay Co.  ',
-          promptPayId: '  081-234-5678  ',
-        },
         hostContact: '  @ariclay  ',
         teachingCategories: ['Craft'],
         customCategories: [],
@@ -597,77 +530,9 @@ describe('studioService onboarding and profile updates', () => {
         default_meeting_point: 'Ari Clay Studio, Soi Ari 4',
         default_meeting_note: '2nd floor above the matcha cafe',
         default_google_maps_url: 'https://maps.app.goo.gl/ariclay',
-        default_promptpay_qr_url:
-          'https://cdn.example.com/promptpay/studio.png',
-        default_promptpay_account_name: 'Ari Clay Co.',
-        default_promptpay_id: '081-234-5678',
         host_contact: '@ariclay',
       },
     ]);
-  });
-
-  it('uploads data URL PromptPay QR to promptpay-qrs bucket on updateStudioProfile', async () => {
-    const upload = vi.fn().mockResolvedValue({ error: null });
-    const getPublicUrl = vi.fn().mockReturnValue({
-      data: {
-        publicUrl: 'https://cdn.example.com/promptpay-qrs/user-1/qr.png',
-      },
-    });
-    const storageFrom = vi.fn().mockReturnValue({ upload, getPublicUrl });
-
-    const updatePayloads: Array<Record<string, unknown>> = [];
-    const maybeSingle = vi.fn().mockResolvedValue({
-      data: makeStudioRow({
-        default_promptpay_qr_url:
-          'https://cdn.example.com/promptpay-qrs/user-1/qr.png',
-      }),
-      error: null,
-    });
-    const select = vi.fn().mockReturnValue({ maybeSingle });
-    const eq = vi.fn().mockReturnValue({ select });
-    const update = vi.fn((payload: Record<string, unknown>) => {
-      updatePayloads.push(payload);
-      return { eq };
-    });
-    const from = vi.fn().mockReturnValue({ update });
-    const getSession = vi.fn().mockResolvedValue({
-      data: {
-        session: { user: { id: 'user-1', email: 'ploy@example.com' } },
-      },
-      error: null,
-    });
-
-    const mockClient = {
-      auth: { getSession },
-      from,
-      storage: { from: storageFrom },
-      rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
-    } as unknown as SupabaseClient;
-
-    const res = await updateStudioProfile(
-      {
-        name: 'Ari Clay Collective',
-        bio: '',
-        primaryNeighborhood: 'Ari',
-        defaultPromptPayQr: {
-          qrImageUrl:
-            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-          accountName: 'Ari Clay',
-        },
-        teachingCategories: ['Craft'],
-      },
-      { client: mockClient },
-    );
-
-    expect(res.error).toBeNull();
-    expect(storageFrom).toHaveBeenCalledWith('promptpay-qrs');
-    expect(upload).toHaveBeenCalledTimes(1);
-    expect(updatePayloads[0]).toMatchObject({
-      default_promptpay_qr_url:
-        'https://cdn.example.com/promptpay-qrs/user-1/qr.png',
-      default_promptpay_account_name: 'Ari Clay',
-      default_promptpay_id: null,
-    });
   });
 
   it('submitHostApplication creates an unverified Studio with default_meeting_point and leaves bio clean', async () => {
@@ -847,7 +712,6 @@ describe('goooodstuff_poc_v1 studio defaults backward compatibility', () => {
     expect(state.profile.defaultMeetingPoint).toBeUndefined();
     expect(state.profile.defaultMeetingNote).toBeUndefined();
     expect(state.profile.defaultGoogleMapsUrl).toBeUndefined();
-    expect(state.profile.defaultPromptPayQr).toBeUndefined();
     expect(state.profile.hostContact).toBeUndefined();
   });
 
@@ -862,11 +726,6 @@ describe('goooodstuff_poc_v1 studio defaults backward compatibility', () => {
           defaultMeetingPoint: '  Soi Ari 4  ',
           defaultMeetingNote: '  2nd floor  ',
           defaultGoogleMapsUrl: '  https://maps.app.goo.gl/ariclay  ',
-          defaultPromptPayQr: {
-            qrImageUrl: 'https://cdn.example.com/qr.png',
-            accountName: '  Ari Clay  ',
-            promptPayId: '  081-234-5678  ',
-          },
           hostContact: '  @ariclay  ',
         },
       }),
@@ -878,11 +737,6 @@ describe('goooodstuff_poc_v1 studio defaults backward compatibility', () => {
     expect(valid.profile.defaultGoogleMapsUrl).toBe(
       'https://maps.app.goo.gl/ariclay',
     );
-    expect(valid.profile.defaultPromptPayQr).toEqual({
-      qrImageUrl: 'https://cdn.example.com/qr.png',
-      accountName: 'Ari Clay',
-      promptPayId: '081-234-5678',
-    });
     expect(valid.profile.hostContact).toBe('@ariclay');
 
     store.set(
@@ -892,15 +746,11 @@ describe('goooodstuff_poc_v1 studio defaults backward compatibility', () => {
           name: 'Ploy',
           role: 'host',
           defaultGoogleMapsUrl: 'http://maps.example.com/insecure',
-          defaultPromptPayQr: {
-            qrImageUrl: 'javascript:alert(1)',
-          },
         },
       }),
     );
 
     const unsafe = loadInitialState();
     expect(unsafe.profile.defaultGoogleMapsUrl).toBeUndefined();
-    expect(unsafe.profile.defaultPromptPayQr).toBeUndefined();
   });
 });

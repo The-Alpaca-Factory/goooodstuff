@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSessionUser } from '../lib/sessionUser';
 import {
   STUDIO_PUBLIC_COLUMNS,
@@ -10,19 +9,12 @@ import {
 } from '../lib/supabase';
 import type { EmailMessage, EmailTransport } from '../lib/emailTransport';
 import { createApiClient, readSuccess } from '../lib/notificationApi';
-import type {
-  PromptPayQrConfig,
-  SubmitStudioVerificationInput,
-} from '../types';
-import {
-  getSafeGoogleMapsUrl,
-  isSafeRemotePromptPayUrl,
-} from '../utils/studioProfile';
+import type { SubmitStudioVerificationInput } from '../types';
+import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 import {
   getVerificationSubmissionRejection,
   validateStudioVerificationInput,
 } from '../utils/studioVerification';
-import { uploadListingAsset } from './hostListingsService';
 import {
   attachStudioPrivateFields,
   attachStudioPrivateFieldsToOne,
@@ -45,7 +37,6 @@ export interface SubmitHostApplicationInput {
   defaultMeetingPoint?: string;
   defaultMeetingNote?: string;
   defaultGoogleMapsUrl?: string | null;
-  defaultPromptPayQr?: PromptPayQrConfig | null;
   hostContact?: string | null;
 }
 
@@ -408,9 +399,6 @@ interface StudioWriteFields {
   default_meeting_point?: string;
   default_meeting_note?: string;
   default_google_maps_url?: string | null;
-  default_promptpay_qr_url?: string | null;
-  default_promptpay_account_name?: string | null;
-  default_promptpay_id?: string | null;
   host_contact?: string | null;
 }
 
@@ -461,70 +449,6 @@ function validateAndNormalizeStudioWriteFields(
   return { fields, error: null };
 }
 
-async function resolveDefaultPromptPayWriteFields(
-  promptPayQr: PromptPayQrConfig | null | undefined,
-  options?: StudioServiceOptions,
-): Promise<{
-  fields: Pick<
-    StudioWriteFields,
-    | 'default_promptpay_qr_url'
-    | 'default_promptpay_account_name'
-    | 'default_promptpay_id'
-  >;
-  error: string | null;
-}> {
-  if (promptPayQr === undefined) {
-    return { fields: {}, error: null };
-  }
-
-  const rawUrl = promptPayQr?.qrImageUrl?.trim() ?? '';
-  if (!rawUrl) {
-    return {
-      fields: {
-        default_promptpay_qr_url: null,
-        default_promptpay_account_name: null,
-        default_promptpay_id: null,
-      },
-      error: null,
-    };
-  }
-
-  let finalUrl = rawUrl;
-  if (rawUrl.startsWith('data:')) {
-    const upload = await uploadListingAsset(
-      'promptpay-qrs',
-      rawUrl,
-      'promptpay-qr.png',
-      options?.client
-        ? { client: options.client as unknown as SupabaseClient }
-        : undefined,
-    );
-    if (upload.error || !upload.url) {
-      return {
-        fields: {},
-        error: upload.error ?? 'Failed to upload Static PromptPay QR.',
-      };
-    }
-    finalUrl = upload.url;
-  }
-
-  if (!isSafeRemotePromptPayUrl(finalUrl)) {
-    return {
-      fields: {},
-      error: 'PromptPay QR image must be uploaded over HTTPS.',
-    };
-  }
-
-  return {
-    fields: {
-      default_promptpay_qr_url: finalUrl,
-      default_promptpay_account_name: promptPayQr?.accountName?.trim() || null,
-      default_promptpay_id: promptPayQr?.promptPayId?.trim() || null,
-    },
-    error: null,
-  };
-}
-
 export async function updateStudioProfile(
   input: UpdateStudioProfileInput,
   options?: StudioServiceOptions,
@@ -552,23 +476,10 @@ export async function updateStudioProfile(
     };
   }
 
-  const qrResolved = await resolveDefaultPromptPayWriteFields(
-    input.defaultPromptPayQr,
-    options,
-  );
-  if (qrResolved.error) {
-    return { studio: null, error: qrResolved.error };
-  }
-
-  const writeFields: StudioWriteFields = {
-    ...validated.fields,
-    ...qrResolved.fields,
-  };
-
   // verification_status is omitted so approved/pending/rejected status stays intact
   const { data, error } = await client
     .from('studios')
-    .update(writeFields)
+    .update(validated.fields)
     .eq('owner_id', user.id)
     .select(STUDIO_PUBLIC_COLUMNS)
     .maybeSingle<StudioPublicRow>();
@@ -627,24 +538,6 @@ export async function submitHostApplication(
     };
   }
 
-  const qrResolved = await resolveDefaultPromptPayWriteFields(
-    input.defaultPromptPayQr,
-    options,
-  );
-  if (qrResolved.error) {
-    return {
-      studio: null,
-      isUpdate: false,
-      notification: { sent: false, mode: 'skipped' },
-      error: qrResolved.error,
-    };
-  }
-
-  const writeFields: StudioWriteFields = {
-    ...validated.fields,
-    ...qrResolved.fields,
-  };
-
   const existingStudioRes = await client
     .from('studios')
     .select('id')
@@ -665,7 +558,7 @@ export async function submitHostApplication(
   if (existing) {
     const { data, error } = await client
       .from('studios')
-      .update(writeFields)
+      .update(validated.fields)
       .eq('owner_id', user.id)
       .select(STUDIO_PUBLIC_COLUMNS)
       .single<StudioPublicRow>();
@@ -692,8 +585,8 @@ export async function submitHostApplication(
     .from('studios')
     .insert({
       owner_id: user.id,
-      bio: writeFields.bio ?? '',
-      ...writeFields,
+      bio: validated.fields.bio ?? '',
+      ...validated.fields,
       verification_status: 'unverified',
     })
     .select(STUDIO_PUBLIC_COLUMNS)

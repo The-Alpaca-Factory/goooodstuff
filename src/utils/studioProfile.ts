@@ -1,9 +1,7 @@
 import { ALL_CATEGORIES } from '../data/listings';
 import type { StudioRow, StudioVerificationStatus } from '../lib/supabase';
-import { sanitizePromptPayQr } from '../store/savedItems';
-import type { ListingCategory, PromptPayQrConfig, UserProfile } from '../types';
+import type { ListingCategory, UserProfile } from '../types';
 import { parseCustomCategories } from './personalization';
-import { isSafeQrImageUrl } from './url';
 
 export interface StudioProfileFormValues {
   name: string;
@@ -12,7 +10,6 @@ export interface StudioProfileFormValues {
   defaultMeetingPoint: string;
   defaultGoogleMapsUrl: string;
   defaultMeetingNote: string;
-  defaultPromptPayQr: PromptPayQrConfig | null;
   hostContact: string;
   teachingCategories: ListingCategory[];
   customCategoriesText: string;
@@ -25,7 +22,6 @@ export interface NormalizedStudioProfileInput {
   defaultMeetingPoint: string;
   defaultGoogleMapsUrl: string | null;
   defaultMeetingNote: string;
-  defaultPromptPayQr: PromptPayQrConfig | null;
   hostContact: string | null;
   teachingCategories: ListingCategory[];
   customCategories: string[];
@@ -35,7 +31,6 @@ export interface StudioProfileFormErrors {
   name?: string;
   primaryNeighborhood?: string;
   defaultGoogleMapsUrl?: string;
-  defaultPromptPayQr?: string;
 }
 
 export interface StudioVerificationNotice {
@@ -46,7 +41,6 @@ export interface StudioVerificationNotice {
 }
 
 const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
-const LOCAL_HTTP_QR = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/[^\s]*$/;
 
 // Matches studios_default_google_maps_url_safe: strictly https:// with a domain and no whitespace
 export function getSafeGoogleMapsUrl(raw: unknown): string | null {
@@ -62,32 +56,6 @@ export function getSafeGoogleMapsUrl(raw: unknown): string | null {
   } catch {
     return null;
   }
-}
-
-export function isSafeRemotePromptPayUrl(raw: unknown): raw is string {
-  if (typeof raw !== 'string') return false;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed !== raw || /\s/.test(trimmed)) return false;
-  if (LOCAL_HTTP_QR.test(trimmed)) return true;
-  try {
-    return new URL(trimmed).protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-function buildPromptPayQrFromStudio(
-  studio: StudioRow,
-): PromptPayQrConfig | null {
-  const qrImageUrl = studio.default_promptpay_qr_url?.trim();
-  if (!qrImageUrl) return null;
-  const accountName = studio.default_promptpay_account_name?.trim();
-  const promptPayId = studio.default_promptpay_id?.trim();
-  return {
-    qrImageUrl,
-    ...(accountName ? { accountName } : {}),
-    ...(promptPayId ? { promptPayId } : {}),
-  };
 }
 
 function normalizeCategoryList(
@@ -125,9 +93,6 @@ export function buildInitialStudioProfileForm(
   const defaultMeetingNote = studio
     ? (studio.default_meeting_note?.trim() ?? '')
     : (profile.defaultMeetingNote?.trim() ?? '');
-  const defaultPromptPayQr = studio
-    ? buildPromptPayQrFromStudio(studio)
-    : (sanitizePromptPayQr(profile.defaultPromptPayQr) ?? null);
   const hostContact = studio
     ? (studio.host_contact?.trim() ?? '')
     : (profile.hostContact?.trim() ?? '');
@@ -145,7 +110,6 @@ export function buildInitialStudioProfileForm(
     defaultMeetingPoint,
     defaultGoogleMapsUrl,
     defaultMeetingNote,
-    defaultPromptPayQr,
     hostContact,
     teachingCategories,
     customCategoriesText: customCategories.join(', '),
@@ -169,10 +133,6 @@ export function validateStudioProfileForm(
     errors.defaultGoogleMapsUrl =
       'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
   }
-  const qrUrl = values.defaultPromptPayQr?.qrImageUrl?.trim() ?? '';
-  if (qrUrl && !isSafeQrImageUrl(qrUrl)) {
-    errors.defaultPromptPayQr = 'Upload a valid PromptPay QR image.';
-  }
   return errors;
 }
 
@@ -186,7 +146,6 @@ export function normalizeStudioProfileInput(
     defaultMeetingPoint: values.defaultMeetingPoint.trim(),
     defaultGoogleMapsUrl: getSafeGoogleMapsUrl(values.defaultGoogleMapsUrl),
     defaultMeetingNote: values.defaultMeetingNote.trim(),
-    defaultPromptPayQr: sanitizePromptPayQr(values.defaultPromptPayQr) ?? null,
     hostContact: values.hostContact.trim() || null,
     teachingCategories: normalizeCategoryList(values.teachingCategories),
     customCategories: parseCustomCategories(values.customCategoriesText),
@@ -204,7 +163,6 @@ export function applyStudioProfileUpdateToUserProfile(
   const cleanMeetingPoint = input.defaultMeetingPoint.trim();
   const cleanGoogleMapsUrl = getSafeGoogleMapsUrl(input.defaultGoogleMapsUrl);
   const cleanMeetingNote = input.defaultMeetingNote.trim();
-  const cleanPromptPayQr = sanitizePromptPayQr(input.defaultPromptPayQr);
   const cleanHostContact = input.hostContact?.trim() || undefined;
   const cleanCategories = normalizeCategoryList(input.teachingCategories);
   const cleanCustom = parseCustomCategories(input.customCategories.join(','));
@@ -217,7 +175,6 @@ export function applyStudioProfileUpdateToUserProfile(
     defaultMeetingPoint: cleanMeetingPoint || undefined,
     defaultGoogleMapsUrl: cleanGoogleMapsUrl ?? undefined,
     defaultMeetingNote: cleanMeetingNote || undefined,
-    defaultPromptPayQr: cleanPromptPayQr,
     hostContact: cleanHostContact,
     tagline: `${cleanName} · Bangkok host`,
     interests: cleanCategories,

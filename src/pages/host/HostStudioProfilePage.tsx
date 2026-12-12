@@ -11,7 +11,6 @@ import {
   MapPin,
   MessageCircle,
   Plus,
-  QrCode,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -21,7 +20,6 @@ import { fetchMyStudio } from '../../services/studioService';
 import { useAppStore } from '../../store/appStore';
 import { useAuth } from '../../store/auth';
 import { CategoryIcon } from '../../components/CategoryIcon';
-import { PromptPayQrUploader } from '../../components/host/PromptPayQrUploader';
 import {
   HostSignInPrompt,
   HostStudioLoading,
@@ -75,7 +73,6 @@ export default function HostStudioProfilePage() {
   const nameInputRef = useRef<HTMLInputElement>(null);
   const neighborhoodSectionRef = useRef<HTMLDivElement>(null);
   const googleMapsInputRef = useRef<HTMLInputElement>(null);
-  const promptPaySectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -204,11 +201,6 @@ export default function HostStudioProfilePage() {
           block: 'center',
         });
         googleMapsInputRef.current?.focus();
-      } else if (nextErrors.defaultPromptPayQr) {
-        promptPaySectionRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-        });
       }
       return;
     }
@@ -669,39 +661,6 @@ export default function HostStudioProfilePage() {
                   className="w-full rounded-2xl border border-border bg-card px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
                 />
               </div>
-            </section>
-
-            <section
-              ref={promptPaySectionRef}
-              aria-label="Default PromptPay Checkout QR"
-              className="space-y-3 rounded-3xl border border-border bg-secondary/30 p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  <QrCode size={14} className="shrink-0" aria-hidden="true" />
-                  <span>Default PromptPay QR</span>
-                </h2>
-                <span className="shrink-0 rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
-                  Optional
-                </span>
-              </div>
-
-              <PromptPayQrUploader
-                value={form.defaultPromptPayQr}
-                onChange={(next) => {
-                  setForm((prev) => ({ ...prev, defaultPromptPayQr: next }));
-                  if (errors.defaultPromptPayQr) {
-                    setErrors((prev) => ({
-                      ...prev,
-                      defaultPromptPayQr: undefined,
-                    }));
-                  }
-                }}
-                accountNamePlaceholder={form.name.trim() || 'Panisara Studio'}
-                idPrefix="studio-default-promptpay-qr"
-                error={errors.defaultPromptPayQr}
-                hintText="Saved as your Studio default Static PromptPay QR for paid workshops — guests scan and transfer directly to your account."
-              />
             </section>
 
             <section

@@ -338,7 +338,6 @@ export interface UserProfile {
   defaultMeetingPoint?: string;
   defaultMeetingNote?: string;
   defaultGoogleMapsUrl?: string;
-  defaultPromptPayQr?: PromptPayQrConfig;
   hostContact?: string;
   studioVerificationStatus?: StudioVerificationStatus;
   studioVerificationLink?: string;

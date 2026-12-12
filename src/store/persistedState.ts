@@ -10,7 +10,6 @@ import type {
 } from '../types';
 import { sanitizeAnalyticsConsent } from '../utils/analyticsConsent';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
-import { isSafeQrImageUrl } from '../utils/url';
 import {
   sanitizeBooking,
   sanitizeHostWorkshop,
@@ -139,14 +138,6 @@ export function loadInitialState(): PersistedState {
     );
     const defaultGoogleMapsUrl =
       getSafeGoogleMapsUrl(rawProfile.defaultGoogleMapsUrl) ?? undefined;
-    const rawDefaultPromptPayQr = sanitizePromptPayQr(
-      rawProfile.defaultPromptPayQr,
-    );
-    const defaultPromptPayQr =
-      rawDefaultPromptPayQr &&
-      isSafeQrImageUrl(rawDefaultPromptPayQr.qrImageUrl)
-        ? rawDefaultPromptPayQr
-        : undefined;
     const hostContact = sanitizeOptionalTrimmedString(rawProfile.hostContact);
     const customCategories = sanitizeCustomCategories(
       rawProfile.customCategories,
@@ -187,9 +178,6 @@ export function loadInitialState(): PersistedState {
         ...(defaultGoogleMapsUrl
           ? { defaultGoogleMapsUrl }
           : { defaultGoogleMapsUrl: undefined }),
-        ...(defaultPromptPayQr
-          ? { defaultPromptPayQr }
-          : { defaultPromptPayQr: undefined }),
         ...(hostContact ? { hostContact } : { hostContact: undefined }),
         ...(studioVerificationStatus
           ? { studioVerificationStatus }

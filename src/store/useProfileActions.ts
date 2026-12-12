@@ -14,7 +14,6 @@ import {
   type NormalizedStudioProfileInput,
 } from '../utils/studioProfile';
 import { formatStudioAddress } from '../utils/studioAddress';
-import { sanitizePromptPayQr } from './savedItems';
 import { useAuth, type ProfileDbPatch } from './auth';
 import { DEFAULT_PROFILE, sanitizeCustomCategories } from './persistedState';
 import { buildContactSync } from './profileOnboarding';
@@ -261,8 +260,6 @@ export function useProfileActions({ setState, stateRef }: Params) {
         defaultMeetingPoint: input.defaultMeetingPoint.trim(),
         defaultGoogleMapsUrl: getSafeGoogleMapsUrl(input.defaultGoogleMapsUrl),
         defaultMeetingNote: input.defaultMeetingNote.trim(),
-        defaultPromptPayQr:
-          sanitizePromptPayQr(input.defaultPromptPayQr) ?? null,
         hostContact: input.hostContact?.trim() || null,
         teachingCategories: Array.from(new Set(input.teachingCategories)),
         customCategories:
@@ -284,7 +281,6 @@ export function useProfileActions({ setState, stateRef }: Params) {
           defaultMeetingPoint: normalized.defaultMeetingPoint,
           defaultGoogleMapsUrl: normalized.defaultGoogleMapsUrl,
           defaultMeetingNote: normalized.defaultMeetingNote,
-          defaultPromptPayQr: normalized.defaultPromptPayQr,
           hostContact: normalized.hostContact,
           teachingCategories: normalized.teachingCategories,
           customCategories: normalized.customCategories,
@@ -297,30 +293,12 @@ export function useProfileActions({ setState, stateRef }: Params) {
           };
         }
 
-        const syncedNormalized: NormalizedStudioProfileInput = {
-          ...normalized,
-          defaultPromptPayQr: res.studio.default_promptpay_qr_url?.trim()
-            ? {
-                qrImageUrl: res.studio.default_promptpay_qr_url.trim(),
-                ...(res.studio.default_promptpay_account_name?.trim()
-                  ? {
-                      accountName:
-                        res.studio.default_promptpay_account_name.trim(),
-                    }
-                  : {}),
-                ...(res.studio.default_promptpay_id?.trim()
-                  ? { promptPayId: res.studio.default_promptpay_id.trim() }
-                  : {}),
-              }
-            : null,
-        };
-
         await refreshProfileAndStudio();
         setState((prev) => ({
           ...prev,
           profile: applyStudioProfileUpdateToUserProfile(
             prev.profile,
-            syncedNormalized,
+            normalized,
           ),
         }));
         showToast('Studio profile saved');
