@@ -20,6 +20,8 @@ import {
   identify,
   reset as resetAnalytics,
   setAnalyticsConsent,
+  track,
+  trackPageview,
 } from '../services/analytics';
 import {
   createAnalyticsConsent,
@@ -62,7 +64,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     dbStudio,
   } = useAuth();
 
-  const [state, setState] = useState<PersistedState>(() => loadInitialState());
+  const [state, setState] = useState<PersistedState>(() => {
+    const initial = loadInitialState();
+    // Before the first render, so child effects' first events are not dropped
+    setAnalyticsConsent(hasAnalyticsConsent(initial.analyticsConsent));
+    return initial;
+  });
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -268,6 +275,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [authLoading, userId]);
 
   const setAnalyticsChoice = useCallback((accepted: boolean) => {
+    setAnalyticsConsent(accepted);
+    if (accepted) {
+      const base = import.meta.env.BASE_URL;
+      const { pathname } = window.location;
+      const path = pathname.startsWith(base)
+        ? `/${pathname.slice(base.length)}`
+        : pathname;
+      trackPageview(path);
+      if (path === '/discover') track('discover_viewed');
+    }
     setState((prev) => ({
       ...prev,
       analyticsConsent: createAnalyticsConsent(accepted),

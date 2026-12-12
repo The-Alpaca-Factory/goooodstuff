@@ -3,8 +3,14 @@ export const INGEST_PREFIX = '/ingest/';
 const API_HOST = 'eu.i.posthog.com';
 const ASSETS_HOST = 'eu-assets.i.posthog.com';
 
-// Never forwarded: PostHog must not see our session cookies or the visitor's auth token.
-const DROPPED_REQUEST_HEADERS = ['cookie', 'authorization'];
+// Never forwarded: PostHog must not see our cookies, the auth token, the page URL (Referer) or the visitor's IP.
+const DROPPED_REQUEST_HEADERS = [
+  'cookie',
+  'authorization',
+  'referer',
+  'cf-connecting-ip',
+  'x-forwarded-for',
+];
 
 export function buildIngestRequest(req: Request): Request {
   const url = new URL(req.url);

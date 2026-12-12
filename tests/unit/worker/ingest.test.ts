@@ -6,13 +6,22 @@ describe('buildIngestRequest', () => {
     const req = new Request('https://goooodstuff.dev/ingest/e/?ip=1', {
       method: 'POST',
       body: 'x',
-      headers: { cookie: 'sb=secret', authorization: 'Bearer t' },
+      headers: {
+        cookie: 'sb=secret',
+        authorization: 'Bearer t',
+        referer: 'https://goooodstuff.dev/booking/b1/ticket',
+        'cf-connecting-ip': '1.2.3.4',
+        'x-forwarded-for': '1.2.3.4',
+      },
     });
     const out = buildIngestRequest(req);
     expect(out.url).toBe('https://eu.i.posthog.com/e/?ip=1');
     expect(out.method).toBe('POST');
     expect(out.headers.get('cookie')).toBeNull();
     expect(out.headers.get('authorization')).toBeNull();
+    expect(out.headers.get('referer')).toBeNull();
+    expect(out.headers.get('cf-connecting-ip')).toBeNull();
+    expect(out.headers.get('x-forwarded-for')).toBeNull();
   });
 
   it('sends static assets to the EU assets host', () => {

@@ -70,7 +70,9 @@ describe('analytics consent', () => {
     finishLoad();
     await flush();
     expect(load).toHaveBeenCalledTimes(1);
-    expect(client.opt_in_capturing).toHaveBeenCalled();
+    expect(client.opt_in_capturing).toHaveBeenCalledWith({
+      captureEventName: false,
+    });
     expect(client.identify).toHaveBeenCalledWith('user-uuid');
     expect(client.capture).toHaveBeenCalledWith('listing_opened', {
       listing_slug: 'pottery',
@@ -128,5 +130,41 @@ describe('analytics consent', () => {
     expect(client.identify).toHaveBeenCalledWith('u1');
     analytics.reset();
     expect(client.reset).toHaveBeenCalled();
+  });
+
+  it('restores the opt-in after reset, so later events still send', async () => {
+    const { analytics, client, finishLoad } = setup();
+    analytics.setConsent(true);
+    finishLoad();
+    await flush();
+    analytics.identify('u1');
+    client.opt_in_capturing.mockClear();
+    analytics.reset();
+    expect(client.opt_in_capturing).toHaveBeenCalledWith({
+      captureEventName: false,
+    });
+    analytics.track('discover_viewed');
+    expect(client.capture).toHaveBeenCalledWith('discover_viewed', undefined);
+  });
+
+  it('skips reset when nobody was identified', async () => {
+    const { analytics, client, finishLoad } = setup();
+    analytics.setConsent(true);
+    finishLoad();
+    await flush();
+    analytics.reset();
+    expect(client.reset).not.toHaveBeenCalled();
+  });
+
+  it('does not restore the opt-in after reset when consent is withdrawn', async () => {
+    const { analytics, client, finishLoad } = setup();
+    analytics.setConsent(true);
+    finishLoad();
+    await flush();
+    analytics.identify('u1');
+    analytics.setConsent(false);
+    client.opt_in_capturing.mockClear();
+    analytics.reset();
+    expect(client.opt_in_capturing).not.toHaveBeenCalled();
   });
 });

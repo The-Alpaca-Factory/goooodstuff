@@ -16,7 +16,7 @@ export interface AnalyticsClient {
   capture: (event: string, props?: Record<string, unknown>) => void;
   identify: (userId: string) => void;
   reset: () => void;
-  opt_in_capturing: () => void;
+  opt_in_capturing: (options?: { captureEventName?: false }) => void;
   opt_out_capturing: () => void;
 }
 
@@ -42,7 +42,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
   let queue: Queued[] = [];
 
   function activate(c: AnalyticsClient) {
-    c.opt_in_capturing();
+    c.opt_in_capturing({ captureEventName: false });
     if (userId) c.identify(userId);
     for (const item of queue) c.capture(item.event, item.props);
     queue = [];
@@ -56,8 +56,9 @@ export function createAnalytics(deps: AnalyticsDeps) {
       loading = false;
       queue = [];
       if (client) {
-        client.opt_out_capturing();
+        // reset() clears the stored consent, so opt out last
         client.reset();
+        client.opt_out_capturing();
       }
       return;
     }
@@ -110,8 +111,12 @@ export function createAnalytics(deps: AnalyticsDeps) {
   }
 
   function reset() {
+    if (!userId) return;
     userId = null;
-    if (client) client.reset();
+    if (!client) return;
+    client.reset();
+    // reset() also clears the stored opt-in, so restore it while consent holds
+    if (consented) client.opt_in_capturing({ captureEventName: false });
   }
 
   return {
