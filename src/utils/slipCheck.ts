@@ -99,3 +99,20 @@ export function canReplaceSlip(
       slipCheck?.status === 'fraud')
   );
 }
+
+export type GuestSlipState = 'none' | 'checking' | 'host_confirm' | 'failed';
+
+// What the Guest panel shows for a pending Booking. A passed check that never turned into a confirm
+// (polling ended) is "your host will confirm soon", not an endless "Checking".
+export function guestSlipState(
+  slipCheck: SlipCheckSummary | null | undefined,
+  options: { checking: boolean; queued: boolean },
+): GuestSlipState {
+  if (options.checking) return 'checking';
+  if (!slipCheck) return options.queued ? 'host_confirm' : 'none';
+  return slipCheck.status === 'mismatch' ||
+    slipCheck.status === 'not_found' ||
+    slipCheck.status === 'fraud'
+    ? 'failed'
+    : 'host_confirm';
+}

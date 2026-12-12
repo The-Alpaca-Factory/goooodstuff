@@ -60,6 +60,7 @@ import type { PreparedSlip } from '../utils/transferSlip';
 import { compressSlipImage } from '../utils/transferSlipImage';
 import {
   isSlipCheckEnabled,
+  readSlipRef,
   requestSlipCheck,
   runSlipGate,
   SLIP_GATE_MAX_TRIES,
@@ -327,12 +328,17 @@ export default function BookingPayPage() {
       setPreparedSlip(optimized);
       setSlipGate(null);
       setSlipRefHint(null);
-      if (isSupabaseConfigured && (await isSlipCheckEnabled())) {
-        const gate = await runSlipGate(file);
-        setSlipRefHint(gate.transRef);
-        if (!gate.ok) {
-          setSlipGate(gate.reason);
-          setGateFailures((count) => count + 1);
+      if (isSupabaseConfigured) {
+        // The bank reference is sent as a hint whether or not the check is on; the gate UI shows only when it is on
+        if (await isSlipCheckEnabled()) {
+          const gate = await runSlipGate(file);
+          setSlipRefHint(gate.transRef);
+          if (!gate.ok) {
+            setSlipGate(gate.reason);
+            setGateFailures((count) => count + 1);
+          }
+        } else {
+          setSlipRefHint(await readSlipRef(file));
         }
       }
     } catch (err) {

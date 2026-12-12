@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canReplaceSlip,
+  guestSlipState,
   hostSlipBadge,
   latestSlipCheck,
   type SlipCheckSummary,
@@ -161,5 +162,39 @@ describe('fraud first in the Host queue', () => {
       'a',
       'c',
     ]);
+  });
+});
+
+describe('guestSlipState', () => {
+  it('keeps checking while polling', () => {
+    expect(
+      guestSlipState(summary('passed'), { checking: true, queued: true }),
+    ).toBe('checking');
+  });
+
+  it('shows host confirm for a passed check that never confirmed, once polling ended', () => {
+    expect(
+      guestSlipState(summary('passed'), { checking: false, queued: true }),
+    ).toBe('host_confirm');
+  });
+
+  it('shows host confirm when a queued check left no result', () => {
+    expect(guestSlipState(null, { checking: false, queued: true })).toBe(
+      'host_confirm',
+    );
+    expect(guestSlipState(null, { checking: false, queued: false })).toBe(
+      'none',
+    );
+  });
+
+  it('shows failed for mismatch, not found and fraud', () => {
+    for (const status of ['mismatch', 'not_found', 'fraud'] as const) {
+      expect(
+        guestSlipState(summary(status), { checking: false, queued: false }),
+      ).toBe('failed');
+    }
+    expect(
+      guestSlipState(summary('unchecked'), { checking: false, queued: false }),
+    ).toBe('host_confirm');
   });
 });

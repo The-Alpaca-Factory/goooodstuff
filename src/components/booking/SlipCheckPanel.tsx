@@ -6,7 +6,7 @@ import {
   type LiveBooking,
 } from '../../services/bookingsService';
 import { readSlipRef, requestSlipCheck } from '../../services/slipCheckService';
-import { canReplaceSlip } from '../../utils/slipCheck';
+import { canReplaceSlip, guestSlipState } from '../../utils/slipCheck';
 import { compressSlipImage } from '../../utils/transferSlipImage';
 
 interface SlipCheckPanelProps {
@@ -14,7 +14,7 @@ interface SlipCheckPanelProps {
   checking: boolean;
   // The Worker queued a Slip Check, so an empty result means it did not finish in time
   queued: boolean;
-  onReplaced: () => void;
+  onReplaced: () => void | Promise<void>;
 }
 
 // What the Guest sees while a Booking waits for the Host: the Slip Check result, and one chance to replace the slip
@@ -48,7 +48,7 @@ export function SlipCheckPanel({
       );
       if (replaced.error) throw new Error(replaced.error);
       await requestSlipCheck(booking.id);
-      onReplaced();
+      await onReplaced();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Could not replace the slip.',
@@ -58,7 +58,8 @@ export function SlipCheckPanel({
     }
   };
 
-  if (checking || slipCheck?.status === 'passed') {
+  const state = guestSlipState(slipCheck, { checking, queued });
+  if (state === 'checking') {
     return (
       <div
         role="status"
@@ -80,14 +81,9 @@ export function SlipCheckPanel({
     );
   }
 
-  if (!slipCheck && !queued) return null;
+  if (state === 'none') return null;
 
-  const failed =
-    slipCheck?.status === 'mismatch' ||
-    slipCheck?.status === 'not_found' ||
-    slipCheck?.status === 'fraud';
-
-  if (!slipCheck || !failed) {
+  if (state === 'host_confirm' || !slipCheck) {
     return (
       <div
         role="status"

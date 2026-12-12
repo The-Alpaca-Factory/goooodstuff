@@ -10,6 +10,10 @@ alter table public.bookings
 alter table public.bookings
   add column if not exists transfer_slip_ref_hint text;
 
+-- Set once per slip by claim_slip_check, so two requests cannot queue two Slip2Go checks.
+alter table public.bookings
+  add column if not exists slip_check_requested_at timestamptz;
+
 create table if not exists public.payment_verifications (
   id uuid primary key default gen_random_uuid(),
   booking_id uuid not null references public.bookings (id) on delete cascade,
@@ -81,7 +85,7 @@ as $$
       from public.payment_verifications pv
       join public.bookings b on b.id = pv.booking_id
      where pv.provider_ref = nullif(trim(coalesce(p_provider_ref, '')), '')
-       and pv.status <> 'duplicate'
+       and pv.status = 'passed'
        and b.status in ('pending_verification', 'confirmed', 'checked_in')
        and (p_except_booking_id is null or b.id <> p_except_booking_id)
   );
@@ -311,6 +315,37 @@ $$;
 revoke all on function public.system_reject_duplicate_slip(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.system_reject_duplicate_slip(uuid, uuid) to service_role;
 
+-- The Guest of a pending Booking claims the one Slip Check of the current slip. True only for the caller that set it.
+create or replace function public.claim_slip_check(p_booking_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_claimed uuid;
+begin
+  if v_user_id is null then
+    raise exception 'Authentication required'
+      using errcode = '42501';
+  end if;
+
+  update public.bookings
+     set slip_check_requested_at = now()
+   where id = p_booking_id
+     and guest_user_id = v_user_id
+     and status = 'pending_verification'
+     and slip_check_requested_at is null
+  returning id into v_claimed;
+
+  return v_claimed is not null;
+end;
+$$;
+
+revoke all on function public.claim_slip_check(uuid) from public, anon;
+grant execute on function public.claim_slip_check(uuid) to authenticated;
+
 -- Guest replaces the Transfer Slip once, after a failed Slip Check. The Seat Hold stays.
 create or replace function public.guest_replace_transfer_slip(
   p_booking_id uuid,
@@ -382,6 +417,7 @@ begin
      set transfer_slip_path = v_path,
          transfer_slip_ref_hint = nullif(left(trim(coalesce(p_ref_hint, '')), 100), ''),
          slip_replaced_at = now(),
+         slip_check_requested_at = null,
          updated_at = now()
    where id = p_booking_id
    returning * into v_booking;

@@ -42,19 +42,17 @@ export async function handleVerifySlip(
     return jsonResponse({ error: 'This booking has no slip to check' }, 409);
   }
 
-  // A slip is checked once: Slip2Go charges per check. A replacement slip is a new check.
-  const { data: latest } = await ctx.userClient
-    .from('payment_verifications')
-    .select('created_at')
-    .eq('booking_id', booking.id)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle<{ created_at: string }>();
-  if (
-    latest &&
-    (!booking.slip_replaced_at || latest.created_at > booking.slip_replaced_at)
-  ) {
-    return jsonResponse({ queued: false as const, checked: true }, 200);
+  // One claim per slip: Slip2Go charges per check, and two requests must not queue two jobs
+  const { data: claimed, error: claimError } = await ctx.userClient.rpc(
+    'claim_slip_check',
+    { p_booking_id: booking.id },
+  );
+  if (claimError) {
+    log('error', 'verify slip claim failed', { code: claimError.code });
+    return jsonResponse({ error: 'Could not request the check' }, 500);
+  }
+  if (claimed !== true) {
+    return jsonResponse({ queued: false as const, checked: true }, 202);
   }
 
   const message: SlipCheckMessage = {

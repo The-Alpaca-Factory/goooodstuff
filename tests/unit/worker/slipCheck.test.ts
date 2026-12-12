@@ -455,6 +455,80 @@ describe('slip reuse and 200501', () => {
   });
 });
 
+describe('stuck Booking protection', () => {
+  it('leaves a duplicate row when the confirm is refused on a conflict', async () => {
+    const db = setup({});
+    db.rpcResults.system_confirm_booking = {
+      error: { code: '22023', message: 'conflict' },
+    };
+    const { done } = run(db, passed);
+    await done;
+    expect(db.inserted.map((r) => r.status)).toEqual(['passed', 'duplicate']);
+    expect(db.inserted[1].reason).toContain('conflict');
+  });
+
+  it('records unchecked on the last attempt after an exception, and retries before that', async () => {
+    const first = setup({});
+    const a = run(first, passed, { attempts: 1 });
+    const { handleJobError } = await import('../../../worker/slipCheck');
+    const depsFor = (db: Db) => ({
+      admin: fakeAdmin(db),
+      verifier: { provider: 'slip2go', verify: vi.fn() },
+      env: {} as Env,
+      requeue: vi.fn(),
+    });
+    await a.done;
+    const early = {
+      body: { bookingId: 'b1' },
+      attempts: 1,
+      ack: vi.fn(),
+      retry: vi.fn(),
+    };
+    const dbEarly = setup({});
+    await handleJobError(early, depsFor(dbEarly) as never, new Error('boom'));
+    expect(early.retry).toHaveBeenCalled();
+    expect(dbEarly.inserted).toHaveLength(0);
+
+    const last = {
+      body: { bookingId: 'b1' },
+      attempts: SLIP_CHECK_MAX_ATTEMPTS,
+      ack: vi.fn(),
+      retry: vi.fn(),
+    };
+    const dbLast = setup({});
+    await handleJobError(last, depsFor(dbLast) as never, new Error('boom'));
+    expect(last.retry).not.toHaveBeenCalled();
+    expect(last.ack).toHaveBeenCalled();
+    expect(dbLast.inserted[0]).toMatchObject({
+      status: 'unchecked',
+      raw_code: 'error',
+    });
+  });
+
+  it('finishes a reject on redelivery when the duplicate row was written but the reject failed', async () => {
+    const db = setup({
+      verifications: [
+        {
+          id: 'v5',
+          booking_id: 'b1',
+          status: 'duplicate',
+          reason: 'This Transfer Slip was already used for another booking',
+          created_at: '2026-12-12T10:30:00Z',
+        },
+      ],
+    });
+    const { verifier, done } = run(db, passed);
+    await done;
+    expect(verifier.verify).not.toHaveBeenCalled();
+    expect(db.rpcs).toEqual([
+      {
+        name: 'system_reject_duplicate_slip',
+        args: { p_booking_id: 'b1', p_verification_id: 'v5' },
+      },
+    ]);
+  });
+});
+
 describe('slip path safety', () => {
   const uid = '11111111-1111-4111-8111-111111111111';
   const other = '22222222-2222-4222-8222-222222222222';
@@ -526,9 +600,14 @@ describe('handleVerifySlip', () => {
     enabled?: boolean;
     booking?: Row | null;
     latest?: Row | null;
+    claimed?: boolean;
   }) {
     const send = vi.fn(async () => {});
     const service = vi.fn();
+    const claim = vi.fn(async () => ({
+      data: options.claimed ?? true,
+      error: null,
+    }));
     const from = (table: string) => {
       const builder = {
         select: () => builder,
@@ -551,11 +630,11 @@ describe('handleVerifySlip', () => {
         SLIP_CHECK_QUEUE: { send },
       },
       userId: 'u1',
-      userClient: { from },
+      userClient: { from, rpc: claim },
       createServiceClient: service,
       fetch,
     } as unknown as RouteContext;
-    return { ctx, send, service };
+    return { ctx, send, service, claim };
   }
   const pending = {
     id: 'b1',
@@ -592,20 +671,20 @@ describe('handleVerifySlip', () => {
     expect((await handleVerifySlip('b1', null, ctx)).status).toBe(409);
   });
 
-  it('does not queue the same slip twice', async () => {
-    const { ctx, send } = route({
-      booking: pending,
-      latest: { created_at: '2026-12-12T10:30:00Z' },
-    });
+  it('does not queue when the claim is already taken', async () => {
+    const { ctx, send, claim } = route({ booking: pending, claimed: false });
     const res = await handleVerifySlip('b1', null, ctx);
+    expect(res.status).toBe(202);
     expect(await res.json()).toEqual({ queued: false, checked: true });
+    expect(claim).toHaveBeenCalledWith('claim_slip_check', {
+      p_booking_id: 'b1',
+    });
     expect(send).not.toHaveBeenCalled();
   });
 
   it('queues again for a replacement slip', async () => {
     const { ctx, send } = route({
       booking: { ...pending, slip_replaced_at: '2026-12-12T10:45:00Z' },
-      latest: { created_at: '2026-12-12T10:30:00Z' },
     });
     await handleVerifySlip('b1', null, ctx);
     expect(send).toHaveBeenCalled();

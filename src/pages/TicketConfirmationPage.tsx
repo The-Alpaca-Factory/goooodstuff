@@ -289,10 +289,11 @@ export default function TicketConfirmationPage() {
             booking={live}
             checking={checkingSlip}
             queued={slipQueued}
-            onReplaced={() => {
+            // Reload first: polling must see the new replaced-at, or the old failed result would end it at once
+            onReplaced={async () => {
+              await loadLiveBooking();
               setCheckingSlip(true);
               setSlipQueued(true);
-              void loadLiveBooking();
             }}
           />
         )}

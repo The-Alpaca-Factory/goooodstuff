@@ -17,6 +17,8 @@ const BACKOFF_BASE_SECONDS = 30;
 const BACKOFF_MAX_SECONDS = 900;
 const TRANSFER_SLIPS_BUCKET = 'transfer-slips';
 const ACTIVE_STATUS = 'pending_verification';
+const CONFLICT_REASON = 'Slip reference conflict: review the slip';
+const REUSED_REASON = 'This Transfer Slip was already used for another booking';
 
 export interface SlipCheckMessage {
   bookingId: string;
@@ -68,6 +70,7 @@ interface BookingRecord {
 interface VerificationRow {
   id: string;
   status: string;
+  reason: string | null;
   created_at: string;
 }
 
@@ -218,6 +221,21 @@ async function confirm(
         bookingId,
         code: error.code,
       });
+      // Still pending means the refusal was a reference conflict: leave the Host a badge instead of a stuck Booking
+      const { data: booking } = await deps.admin
+        .from('bookings')
+        .select('status')
+        .eq('id', bookingId)
+        .maybeSingle<{ status: string }>();
+      if (booking?.status === ACTIVE_STATUS) {
+        await insertVerification(deps, bookingId, {
+          status: 'duplicate',
+          reason: CONFLICT_REASON,
+          providerRef: null,
+          amount: null,
+          rawCode: 'conflict',
+        });
+      }
       return;
     }
     throw new Error(`system_confirm_booking failed: ${error.message}`);
@@ -233,16 +251,24 @@ async function rejectDuplicate(
   const { id, error: insertError } = await insertVerification(deps, bookingId, {
     ...result,
     status: 'duplicate',
-    reason: 'This Transfer Slip was already used for another booking',
+    reason: REUSED_REASON,
   });
   if (insertError || !id) {
     throw new Error(
       `payment_verifications insert failed: ${insertError?.message}`,
     );
   }
+  await finishReject(deps, bookingId, id);
+}
+
+async function finishReject(
+  deps: SlipCheckDeps,
+  bookingId: string,
+  verificationId: string,
+) {
   const { error } = await deps.admin.rpc('system_reject_duplicate_slip', {
     p_booking_id: bookingId,
-    p_verification_id: id,
+    p_verification_id: verificationId,
   });
   if (error) {
     if (error.code === '22023') return;
@@ -362,7 +388,7 @@ export async function processSlipCheck(
 
   const { data: latest } = await admin
     .from('payment_verifications')
-    .select('id, status, created_at')
+    .select('id, status, reason, created_at')
     .eq('booking_id', bookingId)
     .order('created_at', { ascending: false })
     .limit(1)
@@ -373,6 +399,10 @@ export async function processSlipCheck(
   if (forCurrentSlip) {
     // A redelivered job whose result is recorded: only a passed result may still need its confirm
     if (latest.status === 'passed') await confirm(deps, bookingId, latest.id);
+    // A reject that failed after its row was written: finish it
+    if (latest.status === 'duplicate' && latest.reason === REUSED_REASON) {
+      await finishReject(deps, bookingId, latest.id);
+    }
     message.ack();
     return;
   }
@@ -456,6 +486,34 @@ export async function processSlipCheck(
   message.ack();
 }
 
+// An exception is retried with backoff; on the last attempt the Host gets a "Not auto-checked" badge
+export async function handleJobError(
+  message: JobMessage,
+  deps: SlipCheckDeps,
+  error: unknown,
+): Promise<void> {
+  log('error', 'slip check job failed', {
+    bookingId: message.body.bookingId,
+    attempts: message.attempts,
+    ...errorFields(error),
+  });
+  if (message.attempts < SLIP_CHECK_MAX_ATTEMPTS) {
+    message.retry({ delaySeconds: backoffSeconds(message.attempts) });
+    return;
+  }
+  reportError(deps.env, deps.ctx, error);
+  try {
+    await applyResult(deps, message.body.bookingId, unchecked('error'));
+  } catch (recordError) {
+    log(
+      'error',
+      'slip check could not record the failure',
+      errorFields(recordError),
+    );
+  }
+  message.ack();
+}
+
 export async function handleSlipCheckBatch(
   batch: MessageBatch<SlipCheckMessage>,
   env: Env,
@@ -465,28 +523,19 @@ export async function handleSlipCheckBatch(
     auth: { persistSession: false, autoRefreshToken: false },
   });
   for (const message of batch.messages) {
+    const deps: SlipCheckDeps = {
+      admin,
+      env,
+      ctx,
+      verifier: createVerifier(env, message.body.stubCode ?? null),
+      requeue: async (body, delaySeconds) => {
+        await env.SLIP_CHECK_QUEUE.send(body, { delaySeconds });
+      },
+    };
     try {
-      await processSlipCheck(message, {
-        admin,
-        env,
-        ctx,
-        verifier: createVerifier(env, message.body.stubCode ?? null),
-        requeue: async (body, delaySeconds) => {
-          await env.SLIP_CHECK_QUEUE.send(body, { delaySeconds });
-        },
-      });
+      await processSlipCheck(message, deps);
     } catch (error) {
-      log('error', 'slip check job failed', {
-        bookingId: message.body.bookingId,
-        attempts: message.attempts,
-        ...errorFields(error),
-      });
-      if (message.attempts >= SLIP_CHECK_MAX_ATTEMPTS) {
-        reportError(env, ctx, error);
-        message.ack();
-      } else {
-        message.retry({ delaySeconds: backoffSeconds(message.attempts) });
-      }
+      await handleJobError(message, deps, error);
     }
   }
 }

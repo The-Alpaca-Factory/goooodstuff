@@ -274,7 +274,7 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
   it('answers slip_ref_in_use with a boolean for signed-in users only', async () => {
     const ref = `INUSE-${run}`;
     const bookingId = await book(guestA);
-    await verification(bookingId, 'mismatch', ref);
+    await verification(bookingId, 'passed', ref);
 
     const inUse = await stranger.client.rpc('slip_ref_in_use', {
       p_trans_ref: ref,
@@ -497,5 +497,43 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
       .eq('id', victim)
       .single();
     expect(data?.status).toBe('pending_verification');
+  });
+
+  it('only counts a passed check in the browser pre-check', async () => {
+    const ref = `PRE-${run}`;
+    const bookingId = await book(guestA);
+    await verification(bookingId, 'mismatch', ref);
+    const { data } = await stranger.client.rpc('slip_ref_in_use', {
+      p_trans_ref: ref,
+    });
+    expect(data).toBe(false);
+  });
+
+  it('lets only the first request claim the Slip Check, and a replacement resets the claim', async () => {
+    const bookingId = await book(stranger);
+    const first = await stranger.client.rpc('claim_slip_check', {
+      p_booking_id: bookingId,
+    });
+    expect(first.data).toBe(true);
+    const second = await stranger.client.rpc('claim_slip_check', {
+      p_booking_id: bookingId,
+    });
+    expect(second.data).toBe(false);
+
+    const other = await guestB.client.rpc('claim_slip_check', {
+      p_booking_id: bookingId,
+    });
+    expect(other.data).toBe(false);
+
+    await verification(bookingId, 'mismatch', null);
+    const replaced = await stranger.client.rpc('guest_replace_transfer_slip', {
+      p_booking_id: bookingId,
+      p_new_path: `${stranger.id}/new-${run}.jpg`,
+    });
+    expect(replaced.error).toBeNull();
+    const again = await stranger.client.rpc('claim_slip_check', {
+      p_booking_id: bookingId,
+    });
+    expect(again.data).toBe(true);
   });
 });
