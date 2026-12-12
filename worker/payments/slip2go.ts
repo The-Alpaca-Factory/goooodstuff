@@ -109,6 +109,8 @@ export function mapSlip2GoResponse(
 
   switch (code) {
     case '200000':
+    // "Slip is valid": what Slip2Go returns when every checkCondition passes
+    case '200200':
       // Without a bank reference we cannot catch slip reuse, so the Host decides
       return transRef
         ? result('passed', 'Verified by bank')
