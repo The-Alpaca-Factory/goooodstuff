@@ -89,7 +89,7 @@ export default function BookingPayPage() {
   } = useAuth();
   const handoffHandled = useRef(false);
   useEffect(() => {
-    // Wait for auth: the email sign-in link puts its tokens in the URL hash, and Supabase must read them first
+    // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
     if (!handoffNonce || authLoading || handoffHandled.current) return;
     handoffHandled.current = true;
     clearGuestHandoff();
@@ -97,21 +97,17 @@ export default function BookingPayPage() {
     const params = new URLSearchParams(location.search);
     params.delete(GUEST_HANDOFF_PARAM);
     const query = params.toString();
-    navigate(
-      `${location.pathname}${query ? `?${query}` : ''}${location.hash}`,
-      {
-        replace: true,
-        state:
-          Object.keys(guestFromState).length > 0
-            ? createListingNavState(origin, guestFromState)
-            : location.state,
-      },
-    );
+    navigate(`${location.pathname}${query ? `?${query}` : ''}`, {
+      replace: true,
+      state:
+        Object.keys(guestFromState).length > 0
+          ? createListingNavState(origin, guestFromState)
+          : location.state,
+    });
   }, [
     authLoading,
     guestFromState,
     handoffNonce,
-    location.hash,
     location.pathname,
     location.search,
     location.state,
