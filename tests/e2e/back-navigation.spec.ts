@@ -209,7 +209,7 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
     await expect(page).toHaveURL(new RegExp(`/listings/${slug}$`));
 
     await page.getByRole('button', { name: 'Go back' }).click();
-    await expect(page).toHaveURL(/\/deliberate-failure$/);
+    await expect(page).toHaveURL(/\/discover$/);
     await expect(page.getByText(listingTitle).first()).toBeVisible();
   });
 });
