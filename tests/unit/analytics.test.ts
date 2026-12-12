@@ -281,6 +281,18 @@ describe('prepareOutgoingEvent', () => {
     ).not.toBeNull();
   });
 
+  it('tags every outgoing event, so a reset() cannot drop the environment', () => {
+    const tags = { environment: 'production', release: 'abc123' };
+    for (const event of ['discover_viewed', '$exception']) {
+      const out = prepareOutgoingEvent(
+        { event, properties: { environment: 'stale' } },
+        true,
+        tags,
+      );
+      expect(out?.properties).toMatchObject(tags);
+    }
+  });
+
   it('scrubs and sanitizes an $exception without consent', () => {
     const out = prepareOutgoingEvent(
       {
