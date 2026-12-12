@@ -90,8 +90,9 @@ $$;
 revoke all on function public.slip_ref_active_elsewhere(text, uuid) from public, anon, authenticated;
 grant execute on function public.slip_ref_active_elsewhere(text, uuid) to service_role;
 
--- 'active': a verified reference sits on another pending, confirmed or checked-in Booking (the only auto-reject).
--- 'other': a verified reference sits on any other Booking (cancelled, refunded, rejected).
+-- 'active': a PASSED check holds this reference on another pending, confirmed or checked-in Booking (the only auto-reject).
+-- A failed check also stores the reference, so a stolen slip photo must never get a victim's Booking rejected.
+-- 'other': any other row with this reference sits on another Booking (failed check, or a cancelled, refunded or rejected Booking).
 -- 'hint': another Booking claims this reference in its untrusted browser hint.
 create or replace function public.slip_ref_conflict(
   p_provider_ref text,
@@ -115,6 +116,7 @@ begin
       from public.payment_verifications pv
       join public.bookings b on b.id = pv.booking_id
      where pv.provider_ref = v_ref
+       and pv.status = 'passed'
        and b.status in ('pending_verification', 'confirmed', 'checked_in')
        and (p_except_booking_id is null or b.id <> p_except_booking_id)
   ) then

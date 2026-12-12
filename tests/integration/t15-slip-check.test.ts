@@ -419,7 +419,7 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
   it('reports how a bank reference is linked to other Bookings', async () => {
     const ref = `CONF-${run}`;
     const first = await book(guestA);
-    await verification(first, 'mismatch', ref);
+    await verification(first, 'passed', ref);
     const second = await book(guestB);
     const status = async (id: string) =>
       (
@@ -471,5 +471,31 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
       p_verification_id: passedId,
     });
     expect(confirm.error).not.toBeNull();
+  });
+
+  it('never auto-rejects a victim when a thief stored the reference with a failed check first', async () => {
+    const ref = `THIEF-${run}`;
+    const thief = await book(stranger);
+    await verification(thief, 'mismatch', ref);
+    const victim = await book(guestA);
+
+    const conflict = await admin.rpc('slip_ref_conflict', {
+      p_provider_ref: ref,
+      p_except_booking_id: victim,
+    });
+    expect(conflict.data).toBe('other');
+
+    const passedId = await verification(victim, 'passed', ref);
+    const confirm = await admin.rpc('system_confirm_booking', {
+      p_booking_id: victim,
+      p_verification_id: passedId,
+    });
+    expect(confirm.error).not.toBeNull();
+    const { data } = await admin
+      .from('bookings')
+      .select('status')
+      .eq('id', victim)
+      .single();
+    expect(data?.status).toBe('pending_verification');
   });
 });
