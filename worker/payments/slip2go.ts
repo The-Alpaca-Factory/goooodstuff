@@ -74,6 +74,38 @@ function pickData(data: unknown): {
   return { transRef, amount };
 }
 
+const NAME_KEY = /name/i;
+const MAX_DEPTH = 5;
+
+// Only the shape and the last 4 digits reach the logs: names are dropped and runs over 6 digits (accounts, IDs) masked
+export function maskForLog(value: unknown, depth = 0): unknown {
+  if (typeof value === 'string') {
+    return value.replace(/\d+/g, (digits) =>
+      digits.length > 6
+        ? `${'x'.repeat(digits.length - 4)}${digits.slice(-4)}`
+        : digits,
+    );
+  }
+  if (
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    value === null
+  ) {
+    return value;
+  }
+  if (depth >= MAX_DEPTH) return '[deep]';
+  if (Array.isArray(value)) return value.map((v) => maskForLog(v, depth + 1));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, v]) => [
+        key,
+        NAME_KEY.test(key) ? '[name]' : maskForLog(v, depth + 1),
+      ]),
+    );
+  }
+  return undefined;
+}
+
 // Business results come back as HTTP 200, so the body `code` decides
 export function mapSlip2GoResponse(
   code: string,
@@ -224,6 +256,16 @@ export class Slip2GoVerifier implements PaymentVerifier {
         : mapSlip2GoResponse(String(response.status), null, booking);
     }
     const outcome = mapSlip2GoResponse(code, body?.data, booking);
+    // What Slip2Go read from the bank record, to compare against the receiver we sent (#336)
+    log('info', 'slip2go receiver', {
+      code,
+      sent: maskForLog(receiver),
+      receiver: maskForLog(
+        body?.data && typeof body.data === 'object'
+          ? (body.data as { receiver?: unknown }).receiver
+          : undefined,
+      ),
+    });
     if (
       !receiver &&
       outcome.kind === 'result' &&

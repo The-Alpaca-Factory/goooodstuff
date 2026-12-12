@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   Slip2GoVerifier,
   buildCheckCondition,
+  maskForLog,
   mapSlip2GoResponse,
   receiverCondition,
 } from '../../../worker/payments/slip2go';
@@ -75,6 +76,30 @@ describe('buildCheckCondition without a receiver', () => {
     expect(condition).toMatchObject({
       checkDuplicate: true,
       checkAmount: { type: 'eq', amount: 500 },
+    });
+  });
+});
+
+describe('maskForLog', () => {
+  it('drops names and keeps only the last 4 digits of each number', () => {
+    expect(
+      maskForLog({
+        account: {
+          name: { th: 'นาย ทดสอบ', en: 'MR. TEST' },
+          bank: { type: '01004', account: 'xxx-x-x4380-x' },
+          proxy: { type: 'EWALLETID', account: '004999012347184' },
+        },
+        displayName: 'Someone',
+        amount: 1,
+      }),
+    ).toEqual({
+      account: {
+        name: '[name]',
+        bank: { type: '01004', account: 'xxx-x-x4380-x' },
+        proxy: { type: 'EWALLETID', account: 'xxxxxxxxxxx7184' },
+      },
+      displayName: '[name]',
+      amount: 1,
     });
   });
 });
@@ -301,6 +326,41 @@ describe('Slip2GoVerifier', () => {
       slip,
     );
     expect(result(outcome).status).toBe('mismatch');
+  });
+
+  it('logs the masked receiver Slip2Go returns', async () => {
+    const spy = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const doFetch = vi.fn(async () =>
+      Response.json({
+        code: '200401',
+        message: 'x',
+        data: {
+          ...data,
+          receiver: {
+            account: { name: { en: 'MR. X' }, bank: { account: '1234567890' } },
+          },
+        },
+      }),
+    );
+    await new Slip2GoVerifier('https://x', 'sk', doFetch as never).verify(
+      {
+        ...booking,
+        promptpayTargetType: 'ewallet',
+        promptpayTarget: '004990000000123',
+      },
+      slip,
+    );
+    const line = JSON.parse(String(spy.mock.calls.at(-1)?.[0]));
+    expect(line).toMatchObject({
+      message: 'slip2go receiver',
+      code: '200401',
+      sent: { accountType: '02004', accountNumber: 'xxxxxxxxxxx0123' },
+      receiver: {
+        account: { name: '[name]', bank: { account: 'xxxxxx7890' } },
+      },
+    });
+    expect(JSON.stringify(line)).not.toContain('MR. X');
+    spy.mockRestore();
   });
 
   // Workers rejects fetch called with another object as `this` ("Illegal invocation").
