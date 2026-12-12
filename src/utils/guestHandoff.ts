@@ -11,13 +11,13 @@ interface StoredHandoff {
 
 function defaultStorage(): Storage | null {
   try {
-    return typeof window === 'undefined' ? null : window.sessionStorage;
+    return typeof window === 'undefined' ? null : window.localStorage;
   } catch {
     return null;
   }
 }
 
-// sessionStorage survives the OAuth and sign-up redirects in this tab, which history state does not
+// localStorage, not sessionStorage: the email sign-in link usually opens a new tab
 export function saveGuestHandoff(
   path: string,
   guest: GuestDetails,
@@ -54,6 +54,29 @@ export function readGuestHandoff(
   const age = now - stored.savedAt;
   if (age < 0 || age > GUEST_HANDOFF_TTL_MS) return {};
   return getGuestDetails({ guest: stored.guest });
+}
+
+// Drops an expired copy so a booking draft does not stay on a shared device
+export function pruneExpiredGuestHandoff(
+  storage: Storage | null = defaultStorage(),
+  now: number = Date.now(),
+): void {
+  if (!storage) return;
+  try {
+    const raw = storage.getItem(HANDOFF_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Partial<StoredHandoff> | null;
+    const savedAt = parsed?.savedAt;
+    if (
+      typeof savedAt !== 'number' ||
+      now - savedAt < 0 ||
+      now - savedAt > GUEST_HANDOFF_TTL_MS
+    ) {
+      storage.removeItem(HANDOFF_KEY);
+    }
+  } catch {
+    clearGuestHandoff(storage);
+  }
 }
 
 export function clearGuestHandoff(

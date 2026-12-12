@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   GUEST_HANDOFF_TTL_MS,
   clearGuestHandoff,
+  pruneExpiredGuestHandoff,
   readGuestHandoff,
   saveGuestHandoff,
 } from '../../src/utils/guestHandoff';
@@ -92,5 +93,23 @@ describe('guest handoff', () => {
   it('does nothing without storage', () => {
     expect(() => saveGuestHandoff(PATH, GUEST, null)).not.toThrow();
     expect(readGuestHandoff(PATH, null)).toEqual({});
+  });
+
+  it('is shared by every tab that uses the same storage', () => {
+    const shared = new MemoryStorage();
+    saveGuestHandoff(PATH, GUEST, shared, 1000);
+    // A second tab reads the same localStorage
+    expect(readGuestHandoff(PATH, shared, 5000)).toEqual(GUEST);
+  });
+
+  it('prunes an expired or unreadable copy at startup', () => {
+    saveGuestHandoff(PATH, GUEST, storage, 0);
+    pruneExpiredGuestHandoff(storage, GUEST_HANDOFF_TTL_MS);
+    expect(storage.length).toBe(1);
+    pruneExpiredGuestHandoff(storage, GUEST_HANDOFF_TTL_MS + 1);
+    expect(storage.length).toBe(0);
+    storage.setItem('goooodstuff_guest_handoff_v1', 'not json');
+    pruneExpiredGuestHandoff(storage, 0);
+    expect(storage.length).toBe(0);
   });
 });
