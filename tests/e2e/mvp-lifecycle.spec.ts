@@ -689,8 +689,13 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     createdListingSlug = dbListing!.slug as string;
 
     // Verify the new paid Listing appears live on /discover
-    await anonPage.goto('/discover');
-    await expect(anonPage.getByText(listingTitle)).toBeVisible();
+    // The Worker caches the Discover rows for 60 s, so a listing created a moment ago can take a while to show.
+    await expect(async () => {
+      await anonPage.goto('/discover');
+      await expect(anonPage.getByText(listingTitle)).toBeVisible({
+        timeout: 3_000,
+      });
+    }).toPass({ timeout: 80_000, intervals: [2_000, 5_000] });
     await assertNoBrokenImages(anonPage, 'Discover with new published Listing');
 
     // The CI database starts empty, so the card click and the legacy redirect use the listing created above.

@@ -180,8 +180,13 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
     );
     const slug = encodeURIComponent(listingSlug);
 
-    await page.goto('/discover');
-    await page.getByRole('link', { name: new RegExp(listingTitle) }).click();
+    const card = page.getByRole('link', { name: new RegExp(listingTitle) });
+    // The Worker caches the Discover rows for 60 s, so a new listing can take a while to show.
+    await expect(async () => {
+      await page.goto('/discover');
+      await expect(card).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 80_000, intervals: [2_000, 5_000] });
+    await card.click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slug}$`));
 
     await page.getByRole('link', { name: 'BOOK NOW' }).click();
