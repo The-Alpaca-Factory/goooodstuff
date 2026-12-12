@@ -38,7 +38,11 @@ import type { Session } from '../types';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { buildLoginRedirectUrl, requiresUserSignIn } from '../utils/authStatus';
 import { isSafeQrImageUrl } from '../utils/url';
-import { createListingNavState, getListingOrigin } from '../utils/navigation';
+import {
+  createListingNavState,
+  getGuestDetails,
+  getListingOrigin,
+} from '../utils/navigation';
 import {
   pickCheckoutDate,
   pickCheckoutSession,
@@ -54,6 +58,7 @@ export default function BookingPayPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
+  const guestFromState = getGuestDetails(location.state);
   const {
     createBooking,
     getListing,
@@ -127,7 +132,7 @@ export default function BookingPayPage() {
 
   const [guestContact, setGuestContact] = useState(
     () =>
-      searchParams.get('guestContact')?.trim() ||
+      guestFromState.contact ||
       dbProfile?.contact_phone_or_line?.trim() ||
       profile.contact?.trim() ||
       '',
@@ -196,11 +201,21 @@ export default function BookingPayPage() {
   }
 
   const guestName =
-    searchParams.get('guestName')?.trim() ||
+    guestFromState.name ||
     dbProfile?.display_name?.trim() ||
     profile.name?.trim() ||
     'Guest';
-  const guestNote = searchParams.get('guestNote')?.trim() || '';
+  const guestNote = guestFromState.note ?? '';
+  // Sign-in hands the details back to Pay, so an expired session does not lose the note
+  const loginState = {
+    from: currentUrl,
+    guest: { ...guestFromState, contact: guestContact.trim() || undefined },
+  };
+  // Going back to Review keeps the details the Guest entered
+  const reviewNavState = createListingNavState(origin, {
+    ...guestFromState,
+    contact: guestContact.trim() || undefined,
+  });
 
   const canSubmit =
     !isSubmitting &&
@@ -278,14 +293,14 @@ export default function BookingPayPage() {
     if (isSubmitting || processingSlip) return;
 
     if (requiresSignIn) {
-      navigate(loginRedirectUrl, { state: { from: currentUrl } });
+      navigate(loginRedirectUrl, { state: loginState });
       return;
     }
 
     if (isFreeListing) {
       navigate(`/listings/${listing.slug}/review?${reviewParams.toString()}`, {
         replace: true,
-        state: createListingNavState(origin),
+        state: reviewNavState,
       });
       return;
     }
@@ -421,7 +436,7 @@ export default function BookingPayPage() {
               `/listings/${listing.slug}/review?${reviewParams.toString()}`,
               {
                 replace: true,
-                state: createListingNavState(origin),
+                state: reviewNavState,
               },
             )
           }
@@ -445,7 +460,7 @@ export default function BookingPayPage() {
         {isFreeListing && (
           <FreeListingNotice
             reviewUrl={`/listings/${listing.slug}/review?${reviewParams.toString()}`}
-            navState={createListingNavState(origin)}
+            navState={reviewNavState}
           />
         )}
 
@@ -462,7 +477,7 @@ export default function BookingPayPage() {
 
         <PayCancellationNotice isNonRefundable={isNonRefundable} />
 
-        {!searchParams.get('guestContact')?.trim() && (
+        {!guestFromState.contact && (
           <PayContactField
             value={guestContact}
             onChange={(value) => {
@@ -499,7 +514,7 @@ export default function BookingPayPage() {
         totalPrice={totalPrice}
         requiresSignIn={requiresSignIn}
         loginRedirectUrl={loginRedirectUrl}
-        currentUrl={currentUrl}
+        loginState={loginState}
         canSubmit={canSubmit}
         isSubmitting={isSubmitting}
       />
