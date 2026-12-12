@@ -514,16 +514,16 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
     const first = await stranger.client.rpc('claim_slip_check', {
       p_booking_id: bookingId,
     });
-    expect(first.data).toBe(true);
+    expect(typeof first.data).toBe('string');
     const second = await stranger.client.rpc('claim_slip_check', {
       p_booking_id: bookingId,
     });
-    expect(second.data).toBe(false);
+    expect(second.data).toBeNull();
 
     const other = await guestB.client.rpc('claim_slip_check', {
       p_booking_id: bookingId,
     });
-    expect(other.data).toBe(false);
+    expect(other.data).toBeNull();
 
     await verification(bookingId, 'mismatch', null);
     const replaced = await stranger.client.rpc('guest_replace_transfer_slip', {
@@ -534,12 +534,14 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
     const again = await stranger.client.rpc('claim_slip_check', {
       p_booking_id: bookingId,
     });
-    expect(again.data).toBe(true);
+    expect(typeof again.data).toBe('string');
+    expect(again.data).not.toBe(first.data);
   });
 
-  it('re-claims only when the claim is stale and no result exists', async () => {
+  it('re-claims only when the claim is stale and no result exists, moving ownership', async () => {
     const claim = async (guest: TestUserContext, id: string) =>
-      (await guest.client.rpc('claim_slip_check', { p_booking_id: id })).data;
+      (await guest.client.rpc('claim_slip_check', { p_booking_id: id }))
+        .data as string | null;
     const backdate = (id: string) =>
       admin
         .from('bookings')
@@ -549,28 +551,40 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
           ).toISOString(),
         })
         .eq('id', id);
+    const owns = async (id: string, job: string | null) =>
+      (
+        await admin.rpc('system_start_slip_check', {
+          p_booking_id: id,
+          p_job_id: job,
+        })
+      ).data;
 
     // Immediate re-claim fails
     const quiet = await book(guestB);
-    expect(await claim(guestB, quiet)).toBe(true);
-    expect(await claim(guestB, quiet)).toBe(false);
+    const j1 = await claim(guestB, quiet);
+    expect(j1).toEqual(expect.any(String));
+    expect(await claim(guestB, quiet)).toBeNull();
 
-    // Stale claim with no row succeeds, and is then fresh again
+    // Stale claim with no row succeeds and moves ownership to the new job
     await backdate(quiet);
-    expect(await claim(guestB, quiet)).toBe(true);
-    expect(await claim(guestB, quiet)).toBe(false);
+    const j2 = await claim(guestB, quiet);
+    expect(j2).toEqual(expect.any(String));
+    expect(j2).not.toBe(j1);
+    expect(await owns(quiet, j1)).toBe(false);
+    expect(await owns(quiet, j2)).toBe(true);
+    expect(await claim(guestB, quiet)).toBeNull();
 
     // Stale claim with a result row never succeeds
     const checked = await book(guestA);
-    expect(await claim(guestA, checked)).toBe(true);
+    expect(await claim(guestA, checked)).toEqual(expect.any(String));
     await verification(checked, 'not_found', null);
     await backdate(checked);
-    expect(await claim(guestA, checked)).toBe(false);
+    expect(await claim(guestA, checked)).toBeNull();
   });
 
-  it('lets only the service role start a slip check, once per job id, and a replacement resets it', async () => {
+  it('lets only the service role check job ownership, and a replacement resets it', async () => {
     const bookingId = await book(guestB);
-    const start = (client: { rpc: typeof admin.rpc }, job: string) =>
+    const start = (client: { rpc: typeof admin.rpc }, job: string | null) =>
       client.rpc('system_start_slip_check', {
         p_booking_id: bookingId,
         p_job_id: job,
@@ -579,9 +593,15 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
     expect((await start(guestB.client, 'j1')).error).not.toBeNull();
     expect((await start(host.client, 'j1')).error).not.toBeNull();
 
-    expect((await start(admin, 'j1')).data).toBe(true);
-    expect((await start(admin, 'j1')).data).toBe(true);
-    expect((await start(admin, 'j2')).data).toBe(false);
+    expect((await start(admin, 'j1')).data).toBe(false);
+    expect((await start(admin, null)).data).toBe(false);
+
+    const job = (
+      await guestB.client.rpc('claim_slip_check', { p_booking_id: bookingId })
+    ).data as string;
+    expect((await start(admin, job)).data).toBe(true);
+    expect((await start(admin, job)).data).toBe(true);
+    expect((await start(admin, 'other')).data).toBe(false);
 
     await verification(bookingId, 'mismatch', null);
     const replaced = await guestB.client.rpc('guest_replace_transfer_slip', {
@@ -589,6 +609,6 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
       p_new_path: `${guestB.id}/job-reset-${run}.jpg`,
     });
     expect(replaced.error).toBeNull();
-    expect((await start(admin, 'j2')).data).toBe(true);
+    expect((await start(admin, job)).data).toBe(false);
   });
 });

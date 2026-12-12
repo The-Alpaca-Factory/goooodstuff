@@ -319,7 +319,7 @@ $$;
 revoke all on function public.system_reject_duplicate_slip(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.system_reject_duplicate_slip(uuid, uuid) to service_role;
 
--- System job: one queue message per slip may call the provider. A retry of the same message passes.
+-- System job: only the job that claimed the slip may call the provider. Its retries and requeues carry the same id.
 create or replace function public.system_start_slip_check(
   p_booking_id uuid,
   p_job_id text
@@ -329,37 +329,31 @@ language plpgsql
 security definer
 set search_path = public
 as $$
-declare
-  v_owner uuid;
 begin
-  if nullif(trim(coalesce(p_job_id, '')), '') is null then
-    return false;
-  end if;
-
-  update public.bookings
-     set slip_check_job_id = p_job_id
-   where id = p_booking_id
-     and (slip_check_job_id is null or slip_check_job_id = p_job_id)
-  returning id into v_owner;
-
-  return v_owner is not null;
+  return exists (
+    select 1
+      from public.bookings
+     where id = p_booking_id
+       and p_job_id is not null
+       and slip_check_job_id = p_job_id
+  );
 end;
 $$;
 
 revoke all on function public.system_start_slip_check(uuid, text) from public, anon, authenticated;
 grant execute on function public.system_start_slip_check(uuid, text) to service_role;
 
--- The Guest of a pending Booking claims the one Slip Check of the current slip. True only for the caller that set it.
+-- The Guest of a pending Booking claims the Slip Check of the current slip. Returns the new job id, null when not claimed.
 -- A claim can be taken again only after 10 minutes with no result (a failed enqueue); never once a result exists.
 create or replace function public.claim_slip_check(p_booking_id uuid)
-returns boolean
+returns text
 language plpgsql
 security definer
 set search_path = public
 as $$
 declare
   v_user_id uuid := auth.uid();
-  v_claimed uuid;
+  v_job_id text;
 begin
   if v_user_id is null then
     raise exception 'Authentication required'
@@ -367,7 +361,8 @@ begin
   end if;
 
   update public.bookings
-     set slip_check_requested_at = now()
+     set slip_check_requested_at = now(),
+         slip_check_job_id = gen_random_uuid()::text
    where id = p_booking_id
      and guest_user_id = v_user_id
      and status = 'pending_verification'
@@ -384,9 +379,9 @@ begin
          )
        )
      )
-  returning id into v_claimed;
+  returning slip_check_job_id into v_job_id;
 
-  return v_claimed is not null;
+  return v_job_id;
 end;
 $$;
 

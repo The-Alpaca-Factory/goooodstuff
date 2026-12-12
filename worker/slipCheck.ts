@@ -22,6 +22,8 @@ const REUSED_REASON = 'This Transfer Slip was already used for another booking';
 
 export interface SlipCheckMessage {
   bookingId: string;
+  // Set by claim_slip_check; kept across requeues. Missing on messages queued before the deploy.
+  jobId?: string;
   // Honored only by the stub verifier
   stubCode?: string;
   notFoundRetried?: boolean;
@@ -430,10 +432,10 @@ export async function processSlipCheck(
     .eq('id', booking.listing_id)
     .maybeSingle<{ promptpay_id: string | null }>();
 
-  // Only the first message of a slip may call the provider (it charges per call); a retry of that message passes
+  // Only the job that claimed the slip may call the provider (it charges per call)
   const { data: owns, error: startError } = await admin.rpc(
     'system_start_slip_check',
-    { p_booking_id: bookingId, p_job_id: message.id },
+    { p_booking_id: bookingId, p_job_id: message.body.jobId ?? null },
   );
   if (startError) {
     throw new Error(`system_start_slip_check failed: ${startError.message}`);

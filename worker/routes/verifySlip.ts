@@ -44,7 +44,7 @@ export async function handleVerifySlip(
   }
 
   // One claim per slip: Slip2Go charges per check, and two requests must not queue two jobs
-  const { data: claimed, error: claimError } = await ctx.userClient.rpc(
+  const { data: jobId, error: claimError } = await ctx.userClient.rpc(
     'claim_slip_check',
     { p_booking_id: booking.id },
   );
@@ -52,12 +52,13 @@ export async function handleVerifySlip(
     log('error', 'verify slip claim failed', { code: claimError.code });
     return jsonResponse({ error: 'Could not request the check' }, 500);
   }
-  if (claimed !== true) {
+  if (typeof jobId !== 'string' || !jobId) {
     return jsonResponse({ queued: false as const }, 202);
   }
 
   const message: SlipCheckMessage = {
     bookingId: booking.id,
+    jobId,
     ...(stubCode ? { stubCode } : {}),
   };
   try {

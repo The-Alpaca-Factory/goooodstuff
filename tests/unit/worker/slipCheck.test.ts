@@ -82,6 +82,9 @@ function fakeAdmin(db: Db): SupabaseClient {
     },
     rpc: async (name: string, args: Row) => {
       db.rpcs.push({ name, args });
+      if (name === 'system_start_slip_check' && !db.rpcResults[name]) {
+        return { data: args.p_job_id === 'job1', error: null };
+      }
       const result = db.rpcResults[name] ?? { data: null };
       return { data: result.data ?? null, error: result.error ?? null };
     },
@@ -124,7 +127,6 @@ function setup(options: {
     inserted: [],
     rpcs: [],
     rpcResults: {
-      system_start_slip_check: { data: true },
       slip_ref_conflict: { data: options.conflict ?? 'none' },
     },
     insertError: options.insertError ?? null,
@@ -147,7 +149,7 @@ function run(
   };
   const msg = {
     id: message.id ?? 'm1',
-    body: message.body ?? { bookingId: 'b1' },
+    body: message.body ?? { bookingId: 'b1', jobId: 'job1' },
     attempts: message.attempts ?? 1,
     ack: vi.fn(),
     retry: vi.fn(),
@@ -307,13 +309,13 @@ describe('processSlipCheck', () => {
     const first = run(db, outcome);
     await first.done;
     expect(first.requeue).toHaveBeenCalledWith(
-      { bookingId: 'b1', notFoundRetried: true },
+      { bookingId: 'b1', jobId: 'job1', notFoundRetried: true },
       120,
     );
     expect(db.inserted).toHaveLength(0);
 
     const second = run(db, outcome, {
-      body: { bookingId: 'b1', notFoundRetried: true },
+      body: { bookingId: 'b1', jobId: 'job1', notFoundRetried: true },
     });
     await second.done;
     expect(second.requeue).not.toHaveBeenCalled();
@@ -539,25 +541,53 @@ describe('stuck Booking protection', () => {
 });
 
 describe('one provider call per slip', () => {
-  it('acks a second message for the same slip without calling the provider', async () => {
+  it('acks a message that does not own the slip without calling the provider', async () => {
     const db = setup({});
-    db.rpcResults.system_start_slip_check = { data: false };
-    const { msg, verifier, done } = run(db, passed, { id: 'm2' });
+    const { msg, verifier, done } = run(db, passed, {
+      body: { bookingId: 'b1', jobId: 'someone-else' },
+    });
     await done;
     expect(verifier.verify).not.toHaveBeenCalled();
     expect(msg.ack).toHaveBeenCalled();
     expect(db.inserted).toHaveLength(0);
   });
 
-  it('lets a retry of the owning message proceed, passing its id', async () => {
+  it('acks a message with no jobId without throwing or calling the provider', async () => {
     const db = setup({});
-    const { verifier, done } = run(db, passed, { id: 'm1', attempts: 2 });
+    const { msg, verifier, done } = run(db, passed, {
+      body: { bookingId: 'b1' },
+    });
+    await expect(done).resolves.toBeUndefined();
+    expect(verifier.verify).not.toHaveBeenCalled();
+    expect(msg.ack).toHaveBeenCalled();
+    expect(db.rpcs[0].args).toEqual({ p_booking_id: 'b1', p_job_id: null });
+  });
+
+  it('lets a retry of the owning job proceed, passing the body job id', async () => {
+    const db = setup({});
+    const { verifier, done } = run(db, passed, { id: 'm9', attempts: 2 });
     await done;
     expect(db.rpcs[0]).toEqual({
       name: 'system_start_slip_check',
-      args: { p_booking_id: 'b1', p_job_id: 'm1' },
+      args: { p_booking_id: 'b1', p_job_id: 'job1' },
     });
     expect(verifier.verify).toHaveBeenCalled();
+  });
+
+  it('keeps ownership across a not-found requeue: the second message calls the provider', async () => {
+    const db = setup({});
+    const first = run(
+      db,
+      { kind: 'retry_once', rawCode: '200404' },
+      { id: 'm1' },
+    );
+    await first.done;
+    const requeued = first.requeue.mock.calls[0] as unknown as [
+      SlipCheckMessage,
+    ];
+    const second = run(db, passed, { id: 'm2', body: requeued[0] });
+    await second.done;
+    expect(second.verifier.verify).toHaveBeenCalled();
   });
 });
 
@@ -640,7 +670,7 @@ describe('handleVerifySlip', () => {
     });
     const service = vi.fn();
     const claim = vi.fn(async () => ({
-      data: options.claimed ?? true,
+      data: options.claimed === false ? null : 'job-from-db',
       error: null,
     }));
     const from = (table: string) => {
@@ -691,7 +721,11 @@ describe('handleVerifySlip', () => {
     const { ctx, send, service } = route({ booking: pending });
     const res = await handleVerifySlip('b1', '200402', ctx);
     expect(res.status).toBe(202);
-    expect(send).toHaveBeenCalledWith({ bookingId: 'b1', stubCode: '200402' });
+    expect(send).toHaveBeenCalledWith({
+      bookingId: 'b1',
+      jobId: 'job-from-db',
+      stubCode: '200402',
+    });
     expect(service).not.toHaveBeenCalled();
   });
 
