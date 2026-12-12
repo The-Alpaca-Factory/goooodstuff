@@ -3,7 +3,8 @@ import { getGuestDetails, type GuestDetails } from './navigation';
 const HANDOFF_KEY = 'goooodstuff_guest_handoff_v2';
 // Query parameter that carries the one-time code back from sign-in
 export const GUEST_HANDOFF_PARAM = 'handoff';
-export const GUEST_HANDOFF_TTL_MS = 30 * 60 * 1000;
+// Matches the email sign-in link's lifetime (otp_expiry in supabase/config.toml)
+export const GUEST_HANDOFF_TTL_MS = 60 * 60 * 1000;
 
 interface StoredHandoff {
   path: string;

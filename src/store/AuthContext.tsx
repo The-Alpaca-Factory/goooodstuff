@@ -132,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ]);
           if (!active) return;
           if (userCheck && isInvalidAuthSessionError(userCheck.error)) {
+            clearGuestHandoff();
             await client.auth.signOut({ scope: 'local' }).catch(() => null);
             if (!active) return;
             setSession(null);
