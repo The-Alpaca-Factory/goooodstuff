@@ -547,7 +547,7 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
         .from('bookings')
         .update({
           slip_check_requested_at: new Date(
-            Date.now() - 11 * 60_000,
+            Date.now() - 31 * 60_000,
           ).toISOString(),
         })
         .eq('id', id);

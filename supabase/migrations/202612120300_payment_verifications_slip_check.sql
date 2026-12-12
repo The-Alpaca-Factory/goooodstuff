@@ -344,7 +344,7 @@ revoke all on function public.system_start_slip_check(uuid, text) from public, a
 grant execute on function public.system_start_slip_check(uuid, text) to service_role;
 
 -- The Guest of a pending Booking claims the Slip Check of the current slip. Returns the new job id, null when not claimed.
--- A claim can be taken again only after 10 minutes with no result (a failed enqueue); never once a result exists.
+-- A claim can be taken again only after 30 minutes with no result (a failed enqueue); never once a result exists.
 create or replace function public.claim_slip_check(p_booking_id uuid)
 returns text
 language plpgsql
@@ -370,7 +370,7 @@ begin
        slip_check_requested_at is null
        -- Stale: the job was never queued, and no result exists. Once any result exists the claim is final.
        or (
-         slip_check_requested_at < now() - interval '10 minutes'
+         slip_check_requested_at < now() - interval '30 minutes'
          and not exists (
            select 1
              from public.payment_verifications pv

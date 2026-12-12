@@ -64,7 +64,7 @@ export async function handleVerifySlip(
   try {
     await ctx.env.SLIP_CHECK_QUEUE.send(message);
   } catch (error) {
-    // The claim stays: a guest-callable release would let a fake slip loop paid Slip2Go calls. A retry claims again after 10 minutes.
+    // The claim stays: a guest-callable release would let a fake slip loop paid Slip2Go calls. A retry claims again after 30 minutes.
     reportError(ctx.env, undefined, error);
     log('error', 'verify slip enqueue failed', errorFields(error));
     return jsonResponse({ error: 'Could not queue the check' }, 503);
