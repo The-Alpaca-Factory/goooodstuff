@@ -31,6 +31,7 @@ class MemoryStorage implements Storage {
 
 const PATH = '/listings/yoga/pay';
 const GUEST = { name: 'Nok', contact: '081-555-0199', note: 'Vegetarian' };
+const KEY = 'goooodstuff_guest_handoff_v2';
 
 describe('guest handoff', () => {
   let storage: MemoryStorage;
@@ -38,68 +39,83 @@ describe('guest handoff', () => {
     storage = new MemoryStorage();
   });
 
-  it('restores the details for the same pay path', () => {
+  it('restores the details with the code from the sign-in return URL', () => {
+    const nonce = saveGuestHandoff(PATH, GUEST, storage, 1000);
+    expect(nonce).toMatch(/^[0-9a-f]{32}$/);
+    expect(readGuestHandoff(PATH, nonce, storage, 2000)).toEqual(GUEST);
+  });
+
+  it('gives nothing to someone without the code', () => {
     saveGuestHandoff(PATH, GUEST, storage, 1000);
-    expect(readGuestHandoff(PATH, storage, 2000)).toEqual(GUEST);
+    expect(readGuestHandoff(PATH, null, storage, 2000)).toEqual({});
+    expect(readGuestHandoff(PATH, 'guess', storage, 2000)).toEqual({});
+  });
+
+  it('makes a new code every time', () => {
+    const first = saveGuestHandoff(PATH, GUEST, storage, 1000);
+    const second = saveGuestHandoff(PATH, GUEST, storage, 1000);
+    expect(first).not.toBe(second);
+    expect(readGuestHandoff(PATH, first, storage, 2000)).toEqual({});
   });
 
   it('ignores another path', () => {
-    saveGuestHandoff(PATH, GUEST, storage, 1000);
-    expect(readGuestHandoff('/listings/other/pay', storage, 2000)).toEqual({});
+    const nonce = saveGuestHandoff(PATH, GUEST, storage, 1000);
+    expect(
+      readGuestHandoff('/listings/other/pay', nonce, storage, 2000),
+    ).toEqual({});
   });
 
   it('expires after the time limit', () => {
-    saveGuestHandoff(PATH, GUEST, storage, 0);
-    expect(readGuestHandoff(PATH, storage, GUEST_HANDOFF_TTL_MS)).toEqual(
-      GUEST,
-    );
-    expect(readGuestHandoff(PATH, storage, GUEST_HANDOFF_TTL_MS + 1)).toEqual(
-      {},
-    );
+    const nonce = saveGuestHandoff(PATH, GUEST, storage, 0);
+    expect(
+      readGuestHandoff(PATH, nonce, storage, GUEST_HANDOFF_TTL_MS),
+    ).toEqual(GUEST);
+    expect(
+      readGuestHandoff(PATH, nonce, storage, GUEST_HANDOFF_TTL_MS + 1),
+    ).toEqual({});
   });
 
   it('is gone once cleared', () => {
-    saveGuestHandoff(PATH, GUEST, storage, 1000);
+    const nonce = saveGuestHandoff(PATH, GUEST, storage, 1000);
     clearGuestHandoff(storage);
-    expect(readGuestHandoff(PATH, storage, 2000)).toEqual({});
+    expect(readGuestHandoff(PATH, nonce, storage, 2000)).toEqual({});
     expect(storage.length).toBe(0);
   });
 
   it('saves nothing when there are no details', () => {
-    saveGuestHandoff(PATH, {}, storage, 1000);
+    expect(saveGuestHandoff(PATH, {}, storage, 1000)).toBeNull();
     expect(storage.length).toBe(0);
   });
 
   it('rejects bad stored values', () => {
-    const key = 'goooodstuff_guest_handoff_v1';
-    storage.setItem(key, 'not json');
-    expect(readGuestHandoff(PATH, storage, 0)).toEqual({});
+    storage.setItem(KEY, 'not json');
+    expect(readGuestHandoff(PATH, 'n', storage, 0)).toEqual({});
     storage.setItem(
-      key,
-      JSON.stringify({ path: PATH, savedAt: 'x', guest: GUEST }),
+      KEY,
+      JSON.stringify({ path: PATH, nonce: 'n', savedAt: 'x', guest: GUEST }),
     );
-    expect(readGuestHandoff(PATH, storage, 0)).toEqual({});
+    expect(readGuestHandoff(PATH, 'n', storage, 0)).toEqual({});
     storage.setItem(
-      key,
+      KEY,
       JSON.stringify({
         path: PATH,
+        nonce: 'n',
         savedAt: 0,
         guest: { name: 5, note: 'ok' },
       }),
     );
-    expect(readGuestHandoff(PATH, storage, 0)).toEqual({ note: 'ok' });
+    expect(readGuestHandoff(PATH, 'n', storage, 0)).toEqual({ note: 'ok' });
   });
 
   it('does nothing without storage', () => {
-    expect(() => saveGuestHandoff(PATH, GUEST, null)).not.toThrow();
-    expect(readGuestHandoff(PATH, null)).toEqual({});
+    expect(saveGuestHandoff(PATH, GUEST, null)).toBeNull();
+    expect(readGuestHandoff(PATH, 'n', null)).toEqual({});
   });
 
-  it('is shared by every tab that uses the same storage', () => {
+  it('is readable from another tab that shares the storage', () => {
     const shared = new MemoryStorage();
-    saveGuestHandoff(PATH, GUEST, shared, 1000);
-    // A second tab reads the same localStorage
-    expect(readGuestHandoff(PATH, shared, 5000)).toEqual(GUEST);
+    const nonce = saveGuestHandoff(PATH, GUEST, shared, 1000);
+    expect(readGuestHandoff(PATH, nonce, shared, 5000)).toEqual(GUEST);
   });
 
   it('prunes an expired or unreadable copy at startup', () => {
@@ -108,7 +124,7 @@ describe('guest handoff', () => {
     expect(storage.length).toBe(1);
     pruneExpiredGuestHandoff(storage, GUEST_HANDOFF_TTL_MS + 1);
     expect(storage.length).toBe(0);
-    storage.setItem('goooodstuff_guest_handoff_v1', 'not json');
+    storage.setItem(KEY, 'not json');
     pruneExpiredGuestHandoff(storage, 0);
     expect(storage.length).toBe(0);
   });

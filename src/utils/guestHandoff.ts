@@ -1,10 +1,13 @@
 import { getGuestDetails, type GuestDetails } from './navigation';
 
-const HANDOFF_KEY = 'goooodstuff_guest_handoff_v1';
+const HANDOFF_KEY = 'goooodstuff_guest_handoff_v2';
+// Query parameter that carries the one-time code back from sign-in
+export const GUEST_HANDOFF_PARAM = 'handoff';
 export const GUEST_HANDOFF_TTL_MS = 30 * 60 * 1000;
 
 interface StoredHandoff {
   path: string;
+  nonce: string;
   savedAt: number;
   guest: GuestDetails;
 }
@@ -18,27 +21,38 @@ function defaultStorage(): Storage | null {
 }
 
 // localStorage, not sessionStorage: the email sign-in link usually opens a new tab
+export function createHandoffNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Returns the one-time code that must come back in the URL; without it nobody else on the device can read the copy
 export function saveGuestHandoff(
   path: string,
   guest: GuestDetails,
   storage: Storage | null = defaultStorage(),
   now: number = Date.now(),
-): void {
-  if (!storage || Object.keys(guest).length === 0) return;
-  const value: StoredHandoff = { path, savedAt: now, guest };
+  nonce: string = createHandoffNonce(),
+): string | null {
+  if (!storage || Object.keys(guest).length === 0) return null;
+  const value: StoredHandoff = { path, nonce, savedAt: now, guest };
   try {
     storage.setItem(HANDOFF_KEY, JSON.stringify(value));
+    return nonce;
   } catch {
     // Storage can be full or blocked; the Guest can still type the details again
+    return null;
   }
 }
 
 export function readGuestHandoff(
   path: string,
+  nonce: string | null,
   storage: Storage | null = defaultStorage(),
   now: number = Date.now(),
 ): GuestDetails {
-  if (!storage) return {};
+  if (!storage || !nonce) return {};
   let parsed: unknown;
   try {
     const raw = storage.getItem(HANDOFF_KEY);
@@ -49,7 +63,7 @@ export function readGuestHandoff(
   }
   if (!parsed || typeof parsed !== 'object') return {};
   const stored = parsed as Partial<StoredHandoff>;
-  if (stored.path !== path) return {};
+  if (stored.path !== path || stored.nonce !== nonce) return {};
   if (typeof stored.savedAt !== 'number') return {};
   const age = now - stored.savedAt;
   if (age < 0 || age > GUEST_HANDOFF_TTL_MS) return {};
