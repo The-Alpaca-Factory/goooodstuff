@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { track } from '../services/analytics';
 import {
   Link,
   useLocation,
@@ -42,7 +43,8 @@ export default function BookingDatePage() {
     storeListing,
     isSupabaseConfigured,
   );
-  const listing = liveListing ?? storeListing;
+  const listing =
+    liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
     [listing],
@@ -266,6 +268,7 @@ export default function BookingDatePage() {
     }
     if (!canContinue) return;
 
+    track('slot_chosen', { listing_slug: listing.slug });
     navigate(`/listings/${listing.slug}/review?${qs.toString()}`, {
       state: createListingNavState(origin),
     });

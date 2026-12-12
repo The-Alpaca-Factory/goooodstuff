@@ -56,6 +56,10 @@ export function HostListingCard({
             <img
               src={coverUrl}
               alt={listing.title}
+              loading="lazy"
+              decoding="async"
+              width={78}
+              height={78}
               className={`h-full w-full object-cover ${
                 isPaused ? 'opacity-70 grayscale-[25%]' : ''
               }`}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { track } from '../../services/analytics';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '../../store/appStore';
 import { useAuth } from '../../store/auth';
@@ -86,6 +87,7 @@ export default function HostGuestsPage() {
     loadingLive,
     loadError,
     loadLiveGuestList,
+    applyBookingUpdate,
   } = useHostGuestsLiveList({ slug, authLoading, user });
 
   useEffect(() => {
@@ -193,7 +195,9 @@ export default function HostGuestsPage() {
     showToast(
       `Approved ${booking.guestName?.trim() || 'Guest'} · Ticket unlocked`,
     );
-    await loadLiveGuestList({ silent: true });
+    track('booking_confirmed');
+    applyBookingUpdate(res.booking);
+    void loadLiveGuestList({ silent: true });
   };
 
   const handleRejectBooking = async (
@@ -216,7 +220,8 @@ export default function HostGuestsPage() {
     showToast(
       `Rejected ${booking.guestName?.trim() || 'Guest'} · Seats released`,
     );
-    await loadLiveGuestList({ silent: true });
+    applyBookingUpdate(res.booking);
+    void loadLiveGuestList({ silent: true });
     return true;
   };
 
@@ -231,6 +236,7 @@ export default function HostGuestsPage() {
         return;
       }
 
+      track('guest_checked_in');
       showToast(`Checked in ${booking.guestName?.trim() || 'Guest'}`);
       await loadLiveGuestList({ silent: true });
       return;

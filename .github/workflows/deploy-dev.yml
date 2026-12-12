@@ -3,6 +3,11 @@ name: Deploy dev
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.claude/**'
+      - '.github/ISSUE_TEMPLATE/**'
   workflow_dispatch:
 
 permissions:
@@ -16,9 +21,16 @@ jobs:
   quality-gate:
     uses: ./.github/workflows/quality-gate.yml
 
+  migrations:
+    uses: ./.github/workflows/migrations.yml
+
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+
   deploy:
-    needs: quality-gate
+    needs: [quality-gate, migrations, e2e]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Secrets come only from the dev environment, so this job cannot reach production.
     environment:
       name: dev
@@ -27,24 +39,22 @@ jobs:
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
+      VITE_POSTHOG_ENV: dev
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
+      - uses: ./.github/actions/setup-supabase-cli
+      # The runner's Node runs Vite and Wrangler; Bun runs the TypeScript scripts.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
 
       - name: Check that every value points at the dev Supabase project
-        run: node scripts/check-deploy-env.ts
+        run: bun scripts/check-deploy-env.ts
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
-      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
-        with:
-          version: 3.5.0
       - name: Apply migrations
         run: supabase db push --remote="$SUPABASE_DB_URL" --yes
         env:
@@ -52,6 +62,26 @@ jobs:
 
       - name: Build
         run: bun run build
+        env:
+          UPLOAD_SOURCE_MAPS: 'true'
+          VITE_POSTHOG_RELEASE: ${{ github.sha }}
+
+      # Skips when POSTHOG_CLI_TOKEN is not set.
+      - name: Upload source maps
+        run: |
+          if [ -z "$POSTHOG_CLI_TOKEN" ]; then
+            echo "No POSTHOG_CLI_TOKEN: skipping the source map upload."
+            exit 0
+          fi
+          bunx @posthog/cli@0.20.2 sourcemap process --directory dist --release-name goooodstuff --release-version "$GITHUB_SHA"
+        env:
+          POSTHOG_CLI_HOST: https://eu.posthog.com
+          POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
+          POSTHOG_CLI_ENV_ID: ${{ vars.POSTHOG_CLI_ENV_ID }}
+
+      # Always runs, so the maps are never public.
+      - name: Delete source maps
+        run: find dist -name '*.map' -delete
 
       - name: Deploy
         id: deploy
@@ -60,10 +90,10 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           packageManager: bun
-          command: deploy --env dev
+          command: deploy --env dev --var RELEASE:${{ github.sha }} --var ENVIRONMENT:dev --var POSTHOG_KEY:${{ vars.VITE_POSTHOG_KEY }}
 
       - name: Smoke check
-        run: node scripts/smoke-check.ts "$DEPLOYMENT_URL"
+        run: bun scripts/smoke-check.ts "$DEPLOYMENT_URL"
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
 
@@ -74,7 +104,7 @@ jobs:
           status=0
           supabase config diff --remote="$SUPABASE_PROJECT_REF" --output-format json --exit-code \
             > "$RUNNER_TEMP/config-diff.json" || status=$?
-          node scripts/config-drift-summary.ts "$RUNNER_TEMP/config-diff.json" "$status"
+          bun scripts/config-drift-summary.ts "$RUNNER_TEMP/config-diff.json" "$status"
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_AUTH_SMTP_USER: ${{ secrets.SUPABASE_AUTH_SMTP_USER }}

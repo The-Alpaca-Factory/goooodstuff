@@ -20,6 +20,7 @@ export interface StudioDbUpsertInput {
 export interface AuthContextValue {
   isSupabaseConfigured: boolean;
   authLoading: boolean;
+  forcedSignOutCount: number;
   session: Session | null;
   user: User | null;
   dbProfile: ProfileRow | null;

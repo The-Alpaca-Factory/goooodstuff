@@ -1,5 +1,6 @@
 import type { SheetFilters } from './discoverFilters';
 import { getPersonalizationScore } from './personalization';
+import { compareByTopRated } from './listingSort';
 import type { Listing, SortOption, UserProfile } from '../types';
 
 const NEAR_ME_MAX_KM = 3.0;
@@ -112,9 +113,7 @@ export function sortDiscoverListings(
         return b.reviewCount - a.reviewCount;
       });
     case 'top-rated':
-      return copy.sort(
-        (a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount,
-      );
+      return copy.sort(compareByTopRated);
     case 'price-low':
       return copy.sort((a, b) => a.price - b.price);
     case 'soonest':

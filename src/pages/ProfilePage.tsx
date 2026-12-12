@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LogIn, LogOut, Menu } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
@@ -6,6 +6,7 @@ import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
 import { useAuth } from '../store/auth';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { NavDrawer } from '../components/NavDrawer';
+import { AnalyticsSection } from '../components/profile/AnalyticsSection';
 import { ContactDetailsSection } from '../components/profile/ContactDetailsSection';
 import { InterestsSection } from '../components/profile/InterestsSection';
 import { NeighborhoodsSection } from '../components/profile/NeighborhoodsSection';
@@ -22,6 +23,8 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const {
     profile,
+    analyticsConsent,
+    setAnalyticsChoice,
     bookings,
     savedSlugs,
     getListing,
@@ -29,7 +32,12 @@ export default function ProfilePage() {
     updateProfile,
     signOut,
     showToast,
+    ensureSavedListings,
   } = useAppStore();
+
+  useEffect(() => {
+    ensureSavedListings();
+  }, [ensureSavedListings]);
 
   const { isSupabaseConfigured, authLoading, user } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -146,6 +154,11 @@ export default function ProfilePage() {
             toggleSave(slug);
             showToast('Removed from saved');
           }}
+        />
+
+        <AnalyticsSection
+          consent={analyticsConsent}
+          onChange={setAnalyticsChoice}
         />
 
         <section className="border-t border-border pt-5">

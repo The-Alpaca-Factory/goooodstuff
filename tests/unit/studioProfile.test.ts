@@ -250,9 +250,9 @@ describe('studioProfile helpers', () => {
 
 describe('studioService onboarding and profile updates', () => {
   it('validates non-empty name before hitting Supabase in updateStudioProfile', async () => {
-    const getUser = vi.fn();
+    const getSession = vi.fn();
     const mockClient = {
-      auth: { getUser },
+      auth: { getSession },
     } as unknown as SupabaseClient;
 
     const res = await updateStudioProfile(
@@ -266,7 +266,7 @@ describe('studioService onboarding and profile updates', () => {
     );
 
     expect(res).toEqual({ studio: null, error: 'Studio name is required.' });
-    expect(getUser).not.toHaveBeenCalled();
+    expect(getSession).not.toHaveBeenCalled();
   });
 
   it('updates studio profile without resetting approved status or sending email', async () => {
@@ -293,13 +293,15 @@ describe('studioService onboarding and profile updates', () => {
       return { eq };
     });
     const from = vi.fn().mockReturnValue({ update });
-    const getUser = vi.fn().mockResolvedValue({
-      data: { user: { id: 'user-1', email: 'ploy@example.com' } },
+    const getSession = vi.fn().mockResolvedValue({
+      data: {
+        session: { user: { id: 'user-1', email: 'ploy@example.com' } },
+      },
       error: null,
     });
 
     const mockClient = {
-      auth: { getUser },
+      auth: { getSession },
       from,
       rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
     } as unknown as SupabaseClient;
@@ -357,13 +359,15 @@ describe('studioService onboarding and profile updates', () => {
       select: existingSelect,
       insert,
     });
-    const getUser = vi.fn().mockResolvedValue({
-      data: { user: { id: 'user-1', email: 'ploy@example.com' } },
+    const getSession = vi.fn().mockResolvedValue({
+      data: {
+        session: { user: { id: 'user-1', email: 'ploy@example.com' } },
+      },
       error: null,
     });
 
     const mockClient = {
-      auth: { getUser },
+      auth: { getSession },
       from,
       rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
     } as unknown as SupabaseClient;

@@ -1,0 +1,146 @@
+name: PR preview cleanup
+
+# workflow_run always runs this file from main, so a pull request cannot change what runs with the token.
+on:
+  workflow_run:
+    workflows: [PR closed]
+    types: [completed]
+  # Backup for close events that never ran or failed.
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The PR number comes from the GitHub API, not from the triggering run, which a fork could alter.
+  resolve:
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - id: pr
+        run: |
+          number=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" \
+            --jq "[.[] | select(.state == \"closed\" and .base.ref == \"main\" and .head.repo.full_name == \"$GITHUB_REPOSITORY\" and .head.sha == \"$HEAD_SHA\")][0].number // empty")
+          if ! [[ "$number" =~ ^[0-9]+$ ]]; then
+            echo "No closed same-repo pull request has head $HEAD_SHA. Nothing to delete."
+            exit 0
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+  delete:
+    needs: resolve
+    if: needs.resolve.outputs.number
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    # Same group as pr-preview-upload.yml, so a running upload finishes first and a queued one sees the PR closed.
+    concurrency:
+      group: pr-preview-${{ needs.resolve.outputs.number }}
+      cancel-in-progress: false
+    environment: preview
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ needs.resolve.outputs.number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+
+      - name: Delete the Worker Preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash scripts/delete-pr-preview.sh "$PR_NUMBER"
+
+      - name: Check that the preview URL no longer serves the app
+        id: comment
+        run: |
+          marker='<!-- pr-preview -->'
+          comment=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | {id, body}" | head -n1)
+          if [ -z "$comment" ]; then
+            echo "No preview comment. Nothing to check."
+            exit 0
+          fi
+          echo "id=$(jq -r .id <<< "$comment")" >> "$GITHUB_OUTPUT"
+          body=$(jq -r .body <<< "$comment")
+          # Older comments point at a version alias, which Cloudflare cannot delete, so only check Worker Previews.
+          if ! grep -q '<!-- worker-preview -->' <<< "$body"; then
+            echo "The comment points at a version alias, not a Worker Preview. Nothing to check."
+            exit 0
+          fi
+          url=$(grep -oE 'https://pr-[0-9]+-[a-z0-9.-]+\.workers\.dev' <<< "$body" | head -n1)
+          if [ -z "$url" ]; then
+            echo "The comment has no Worker Preview URL. Nothing to check."
+            exit 0
+          fi
+          # Deletion can take a few minutes to reach every data center.
+          for _ in $(seq 1 10); do
+            status=$(curl -s -o /dev/null -w '%{http_code}' "$url/" || true)
+            if [ "$status" != "200" ]; then
+              echo "$url returns $status."
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::$url still returns 200 five minutes after the delete."
+          exit 1
+
+      - name: Mark the preview comment as removed
+        if: steps.comment.outputs.id
+        env:
+          COMMENT_ID: ${{ steps.comment.outputs.id }}
+        run: |
+          body="<!-- pr-preview -->
+          **Preview:** removed when this pull request closed."
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" -f body="$body" > /dev/null
+
+  sweep:
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    concurrency:
+      group: pr-preview-sweep
+      cancel-in-progress: false
+    environment: preview
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+
+      # Wrangler cannot list Previews, so delete the preview of every PR closed in the last 14 days.
+      - name: Delete previews of recently closed PRs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          since=$(date -u -d '14 days ago' +%Y-%m-%d)
+          numbers=$(gh pr list --repo "$GITHUB_REPOSITORY" --state closed --base main \
+            --search "closed:>=$since" --limit 500 --json number --jq '.[].number')
+          status=0
+          for n in $numbers; do
+            bash scripts/delete-pr-preview.sh "$n" || status=1
+          done
+          exit $status

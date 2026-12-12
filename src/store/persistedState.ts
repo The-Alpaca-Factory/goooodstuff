@@ -1,4 +1,5 @@
 import type {
+  AnalyticsConsent,
   Booking,
   UserProfile,
   Listing,
@@ -7,6 +8,7 @@ import type {
   StudioVerificationStatus,
   UserRole,
 } from '../types';
+import { sanitizeAnalyticsConsent } from '../utils/analyticsConsent';
 import {
   sanitizeBooking,
   sanitizeHostWorkshop,
@@ -78,6 +80,7 @@ export interface PersistedState {
   profile: UserProfile;
   hostWorkshops: Listing[];
   hostPromptPayQr: PromptPayQrConfig | null;
+  analyticsConsent: AnalyticsConsent | null;
 }
 export const DEFAULT_PROFILE: UserProfile = {
   name: 'Panisara',
@@ -96,6 +99,7 @@ export const DEFAULT_STATE: PersistedState = {
   profile: DEFAULT_PROFILE,
   hostWorkshops: [],
   hostPromptPayQr: null,
+  analyticsConsent: null,
 };
 export function loadInitialState(): PersistedState {
   if (typeof window === 'undefined') return DEFAULT_STATE;
@@ -176,6 +180,7 @@ export function loadInitialState(): PersistedState {
       },
       hostWorkshops: sanitizeList(parsed.hostWorkshops, sanitizeHostWorkshop),
       hostPromptPayQr: sanitizePromptPayQr(parsed.hostPromptPayQr) ?? null,
+      analyticsConsent: sanitizeAnalyticsConsent(parsed.analyticsConsent),
     };
   } catch {
     return DEFAULT_STATE;

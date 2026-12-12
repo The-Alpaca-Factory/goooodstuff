@@ -11,7 +11,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 - **Package manager**: Bun (Bun installs packages and runs scripts; `tsc` and `vite` still run on Node.js)
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
-- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-covers`, `promptpay-qrs`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
+- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-covers`, `promptpay-qrs`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
 - **Transactional Email**: Resend REST API (with automatic dry-run fallback when `RESEND_API_KEY` is unset)
 - **Testing**: Vitest unit tests (`bun run test`) + Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
@@ -49,7 +49,8 @@ bun run test
 # SQL / RLS / RPC integration suite against linked Supabase Postgres
 bun run test:integration
 
-# Full multi-role Playwright browser E2E suite (Admin + Host + Guest)
+# Playwright browser E2E suite at 390 x 844 (lifecycle + back navigation).
+# Needs a local Supabase and .env.local (see AGENTS.md); CI runs it as the E2E workflow.
 bun run test:e2e
 ```
 
@@ -72,7 +73,7 @@ bun run seed:dev
 
 ### 2. Worker API routes & secrets
 
-Transactional emails run in the Worker (`worker/`), not in Supabase Edge Functions. Only `/api/*` runs the Worker first (`run_worker_first` in `wrangler.jsonc`); every other path is a static asset or the SPA.
+Transactional emails run in the Worker (`worker/`), not in Supabase Edge Functions. Only `/api/*`, `/discover`, `/listings/*` and `/ingest/*` run the Worker first (`run_worker_first` in `wrangler.jsonc`); every other path is a static asset or the SPA. For `/discover` the Worker writes the first two listing cards and the listing rows into the HTML (`worker/discover.ts`, `docs/adr/0009-worker-renders-first-discover-cards.md`). It needs `SUPABASE_URL` and `SUPABASE_ANON_KEY`, and serves the plain page when Supabase is slow or fails. `/ingest/*` is a cookie-free proxy to PostHog EU for the consent-gated analytics (`src/services/analytics.ts`, `docs/adr/0010-one-posthog-project-for-all-environments.md`): nothing loads or is sent until the visitor accepts, and `navigator.webdriver` browsers never start it.
 
 | Route                                | Who may call it                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -104,7 +105,11 @@ Local development: run `supabase start` or point at a dev project, put the same 
 
 **Limits and headers.** Every `/api/*` request must be `POST` with `Content-Type: application/json` (415 otherwise) and a body of at most 8 KB (413 otherwise). Each signed-in user may make about 10 API calls a minute (the `NOTIFY_RATE_LIMITER` binding in `wrangler.jsonc`), then gets 429 with `Retry-After: 60`. The limit is approximate and counted per Cloudflare location. Do not add a `placement` hint: on dev, with `placement.region` set, the limiter never returned 429. API responses send `Cache-Control: no-store` and `Content-Security-Policy: default-src 'none'`. Security headers for the app itself, including its Content-Security-Policy, are in `public/_headers`. If the app starts loading a new outside origin (a font, an image host, an API), add it to that policy, or the browser blocks it.
 
-**Logs and traces.** Workers Logs and Traces are on for every environment (`observability` in `wrangler.jsonc`). Open the Worker in the Cloudflare dashboard, then **Observability**, or stream live logs with `bunx wrangler tail --env dev`. The Worker logs one JSON object per line through `worker/log.ts`. Never log email addresses, tokens or request bodies.
+**Logs and traces.** Workers Logs and Traces are on for every environment (`observability` in `wrangler.jsonc`). Open the Worker in the Cloudflare dashboard, then **Observability**, or stream live logs with `bunx wrangler tail --env dev`. The Worker logs one JSON object per line through `worker/log.ts`. Never log email addresses, tokens or request bodies. Every line carries a `requestId`, which is the `cf-ray` header, so a log line matches an error event (tag `request_id`) and the ray in the Cloudflare dashboard.
+
+**Health check.** `GET /api/health` returns 200 `{ "status": "ok", "release": "<commit SHA>" }` when the Worker can read from Supabase, and 503 otherwise, so it also catches a paused free-plan Supabase project. Point the uptime monitor at it.
+
+**Error tracking.** PostHog error tracking (`$exception` events), through the same project and `/ingest` proxy as analytics (ADR 0010). One entry point, `captureException` in `src/services/analytics.ts`. Production sends frontend errors only after the visitor accepts analytics. Dev sends them without consent, with autocapture, pageviews and replay off. No key, or `navigator.webdriver`, means nothing loads. The Worker reports its own errors with `fetch` (`worker/errorTracking.ts`), without consent, because they hold no personal data. It reads `POSTHOG_KEY`, `ENVIRONMENT` and `RELEASE` from the vars that the deploy workflows pass. `src/utils/scrubPii.ts` removes email addresses, Thai phone numbers, URL fragments and auth token params from every `$exception` payload. Events carry `environment` and `release` (the commit SHA) and the Worker's carry `request_id`. The deploy uploads source maps with the PostHog CLI when `POSTHOG_CLI_TOKEN` is set, then deletes every `.map` file before deploy.
 
 **Types.** `worker-configuration.d.ts` is generated from `wrangler.jsonc`. After you change bindings or `secrets.required`, run `bun run cf-typegen` and commit the result.
 
@@ -122,26 +127,29 @@ where email = 'founder@goooodstuff.th';
 
 The app runs on Cloudflare Workers with static assets (`wrangler.jsonc`, `public/_headers`). See `docs/adr/0005-cloudflare-workers-static-assets-for-production-hosting.md` and `docs/adr/0006-dev-on-merge-production-on-release-tag.md`.
 
-| Environment | Trigger                                                                                | Worker                                         | Supabase project   | GitHub environment |
-| ----------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------ | ------------------ |
-| Dev         | Push to `main` (`.github/workflows/deploy-dev.yml`)                                    | `goooodstuff-dev`                              | `goooodstuff-dev`  | `dev`              |
-| PR preview  | Pull request to `main` from this repo (`pr-preview.yml`, then `pr-preview-upload.yml`) | `goooodstuff-dev` version, alias `pr-<number>` | `goooodstuff-dev`  | `preview`          |
-| Production  | `Deploy production` with a `v*` tag (#119)                                             | `goooodstuff`                                  | `goooodstuff-prod` | `production`       |
+| Environment | Trigger                                                                                  | Worker                                         | Supabase project   | GitHub environment |
+| ----------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------ | ------------------ |
+| Dev         | Push to `main` (`.github/workflows/deploy-dev.yml`)                                      | `goooodstuff-dev`                              | `goooodstuff-dev`  | `dev`              |
+| PR preview  | Pull request to `main` from this repo (`quality-gate.yml`, then `pr-preview-upload.yml`) | `goooodstuff-dev` Worker Preview `pr-<number>` | `goooodstuff-dev`  | `preview`          |
+| Production  | `Deploy production` with a `v*` tag (#119)                                               | `goooodstuff`                                  | `goooodstuff-prod` | `production`       |
 
 The environments are isolated: separate Workers, Supabase projects, Cloudflare API tokens and GitHub environments. Never put a production value in `dev` or at repo level.
 
 Each GitHub environment needs:
 
-| Name                     | Kind     | Value                                                                      |
-| ------------------------ | -------- | -------------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`   | Secret   | A token from the **Edit Cloudflare Workers** template, one per environment |
-| `CLOUDFLARE_ACCOUNT_ID`  | Secret   | The organisation's Cloudflare account ID                                   |
-| `SUPABASE_DB_URL`        | Secret   | That project's Postgres connection string, with its database password      |
-| `SUPABASE_PROJECT_REF`   | Variable | That project's ref                                                         |
-| `VITE_SUPABASE_URL`      | Variable | `https://<ref>.supabase.co`                                                |
-| `VITE_SUPABASE_ANON_KEY` | Variable | That project's public anon key                                             |
+| Name                     | Kind     | Value                                                                                           |
+| ------------------------ | -------- | ----------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`   | Secret   | A token from the **Edit Cloudflare Workers** template, one per environment                      |
+| `CLOUDFLARE_ACCOUNT_ID`  | Secret   | The organisation's Cloudflare account ID                                                        |
+| `SUPABASE_DB_URL`        | Secret   | That project's Postgres connection string, with its database password                           |
+| `SUPABASE_PROJECT_REF`   | Variable | That project's ref                                                                              |
+| `VITE_SUPABASE_URL`      | Variable | `https://<ref>.supabase.co`                                                                     |
+| `VITE_SUPABASE_ANON_KEY` | Variable | That project's public anon key                                                                  |
+| `VITE_POSTHOG_KEY`       | Variable | PostHog EU project key, same in both (optional; no key, no analytics)                           |
+| `POSTHOG_CLI_TOKEN`      | Secret   | Optional. A PostHog personal API key that uploads source maps. Without it the upload step skips |
+| `POSTHOG_CLI_ENV_ID`     | Variable | Optional. The PostHog project ID for the source map upload                                      |
 
-PR previews run in two steps. `pr-preview.yml` builds the pull request with the repo-level dev `VITE_SUPABASE_*` values and gets no secrets. `pr-preview-upload.yml` runs from `main` (`workflow_run`), so a pull request cannot change it. It checks that the build talks only to `SUPABASE_PROJECT_REF`, uploads `dist/` as a version of the dev Worker at the alias `pr-<number>`, and updates one comment with the URL. The `preview` environment is limited to `main` and holds only `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `SUPABASE_PROJECT_REF`. It has no `SUPABASE_DB_URL`, so a preview never applies migrations. When a pull request changes `supabase/migrations/`, the preview comment warns that the preview runs on the current dev schema. Supabase branching (one database per pull request) was not chosen: it costs extra per branch and would need a secret in a job that pull request code can influence. Test schema changes locally with `supabase start` and `supabase db reset`. A change to `pr-preview-upload.yml` takes effect only after it merges.
+PR previews run in two steps. The `build` job of `quality-gate.yml` builds the pull request with the repo-level dev `VITE_SUPABASE_*` values, gets no secrets and keeps `dist/` as the `preview-dist` artifact. A preview exists only when the whole quality gate passes. It does not wait for the `Migrations` workflow (`migrations.yml`), which runs in parallel on schema changes. `pr-preview-upload.yml` runs from `main` (`workflow_run`), so a pull request cannot change it. It checks that the build talks only to `SUPABASE_PROJECT_REF`, deploys `dist/` as the Worker Preview `pr-<number>` of the dev Worker (`wrangler preview --env dev`), and updates one comment with the URL. `pr-preview-cleanup.yml` deletes the preview when the pull request is merged or closed (it runs from `main` after the `PR closed` signal workflow, because GitHub blocks `pull_request_target` on public repos by default), and a weekly run deletes any preview of a pull request closed in the last 14 days. Previews read their secrets from the Preview base config (`wrangler preview base-config secret put`), not from the Worker. The `preview` environment is limited to `main` and holds only `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `SUPABASE_PROJECT_REF`. It has no `SUPABASE_DB_URL`, so a preview never applies migrations. When a pull request changes `supabase/migrations/`, the preview comment warns that the preview runs on the current dev schema. Supabase branching (one database per pull request) was not chosen: it costs extra per branch and would need a secret in a job that pull request code can influence. Test schema changes locally with `supabase start` and `supabase db reset`. A change to `pr-preview-upload.yml` takes effect only after it merges.
 
 The `dev` environment also needs these secrets for the config drift check:
 
@@ -154,15 +162,19 @@ The `dev` environment also needs these secrets for the config drift check:
 
 After the smoke check, `deploy-dev.yml` runs `supabase config diff` against the dev project. It writes any difference between `supabase/config.toml` and the hosted settings to the job summary and raises a warning, but never fails the deploy. Values of SMTP settings and credentials are hidden, because the repo is public. The SMTP password and Google secret are masked by the API and not compared, so they need no secret. CI never runs `supabase config push`, and the token has no write access. To fix drift, update `config.toml` to match the dashboard, or revert the dashboard change.
 
+### Discord announcements
+
+`notify-discord.yml` posts to a shared Discord channel with technical and non-technical readers, so it posts only two things: a release going live, after `deploy-prod.yml` passes its smoke check, and a finished milestone, when `close-milestone.yml` closes it or a person closes it by hand. Failures, dev deploys and pull requests never post. The webhook lives in the repo-level secret `DISCORD_WEBHOOK_URL`: it is a notification URL, not a production credential, and the milestone job cannot read the `production` environment. Without the secret, nothing posts and nothing fails. To preview a message, run the workflow by hand: `gh workflow run notify-discord.yml -f kind=milestone -f milestone=<number>` prints it to the job log, because `dry_run` defaults to true.
+
 `config diff` reads one endpoint, `GET /v2/projects/{ref}/config`, which needs these token permissions at Read only: Project settings, Database, Database config, Network restrictions, Connection pooling, SSL enforcement, Auth config, Data API config, Realtime config and Storage config ([permission table](https://supabase.com/docs/guides/platform/personal-access-tokens)). Leave everything else at No access. Database Read only also allows read-only SQL, so the token can read dev data; it can never write. A token's permissions cannot be edited: to change them or renew it, generate a new token and replace the secret.
 
-A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/check-deploy-env.ts`), applies migrations, builds and runs `wrangler deploy --env <environment>`. Roll back with `wrangler rollback --env <environment>`. Migrations never roll back, so keep them backward-compatible.
+A deploy runs the quality gate and the `Migrations` workflow in parallel, and its `deploy` job starts only after both pass. It then checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/check-deploy-env.ts`), applies migrations, builds and runs `wrangler deploy --env <environment>`. Roll back with `wrangler rollback --env <environment>`. Migrations never roll back, so keep them backward-compatible.
 
 ### Release to production
 
 1. Create the release from `main`: `gh release create vX.Y.Z --target main --generate-notes`.
 2. Start the deploy from that tag: `gh workflow run deploy-prod.yml --ref vX.Y.Z -f tag=vX.Y.Z`. The run must start from the tag, because the `production` environment accepts only `v*` tags.
-3. The run checks that the tag matches `v*` and is on `main`, runs the quality gate on the tag, then waits for a reviewer to approve the `production` environment.
+3. The run checks that the tag matches `v*` and is on `main`, runs the quality gate and the migrations on the tag, then waits for a reviewer to approve the `production` environment.
 4. After approval it checks the production values, applies migrations to `goooodstuff-prod`, builds, deploys the `goooodstuff` Worker and runs `scripts/smoke-check.ts` against it.
 
 ### Roll back production
@@ -170,6 +182,12 @@ A deploy checks that every value points at `SUPABASE_PROJECT_REF` (`scripts/chec
 - Fast: `bunx wrangler rollback --env production` returns the Worker to the previous version.
 - Durable: run `Deploy production` with the previous tag.
 - Migrations never roll back automatically. Fix a bad migration with a new forward migration.
+
+### GitHub Actions minutes
+
+GitHub-hosted runner minutes are free only while this repo is public. If it becomes private, the org's Free plan includes 2,000 Linux minutes a month. The org has a $0 Actions budget with **Stop usage when budget limit is reached** turned on, and alerts at 75%, 90% and 100% go to the org owners and billing managers (**Settings > Billing and licensing > Budgets and alerts**). So a private repo would stop running workflows when the included minutes run out, instead of billing.
+
+To read usage, run `gh api /orgs/The-Alpaca-Factory/settings/billing/usage/summary`. It needs a token with org billing read access. GitHub bills each job as at least 1 full minute, so the number of jobs matters more than how long each one runs.
 
 > **GitHub Pages**: the app no longer deploys there. `.github/workflows/deploy-pages.yml` serves only `.github/pages-redirect/`, which sends old `https://the-alpaca-factory.github.io/goooodstuff/...` links to the same path on the dev Worker.
 

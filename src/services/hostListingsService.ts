@@ -1,7 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSessionUser } from '../lib/sessionUser';
 import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import {
   STUDIO_PUBLIC_COLUMNS,
+  getSupabase,
   supabase as defaultSupabase,
   type StudioPublicRow,
   type StudioRow,
@@ -22,6 +23,8 @@ import type {
   PromptPayQrConfig,
   SessionStatus,
 } from '../types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DbClient } from '../lib/supabase';
 
 export type ListingAssetBucket = 'listing-covers' | 'promptpay-qrs';
 
@@ -145,9 +148,7 @@ const HOST_LISTING_SELECT = `
   )
 `;
 
-function resolveClient(
-  options?: HostListingServiceOptions,
-): SupabaseClient | null {
+function resolveClient(options?: HostListingServiceOptions): DbClient | null {
   return options?.client ?? defaultSupabase;
 }
 
@@ -270,7 +271,7 @@ export async function uploadListingAsset(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {
@@ -326,7 +327,8 @@ export async function uploadListingAsset(
     };
   }
 
-  const { data: publicUrlData } = client.storage
+  const realClient = options?.client ?? (await getSupabase());
+  const { data: publicUrlData } = realClient.storage
     .from(bucket)
     .getPublicUrl(objectPath);
 
@@ -581,7 +583,7 @@ function buildListingDbPayload(
 }
 
 async function fetchListingById(
-  client: SupabaseClient,
+  client: DbClient,
   listingId: string,
 ): Promise<{ listing: Listing | null; error: string | null }> {
   const { data, error } = await client
@@ -613,7 +615,7 @@ export async function fetchMyStudioListings(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError) {
     return { studio: null, listings: [], error: authError.message };
@@ -672,7 +674,7 @@ export async function fetchMyListingBySlug(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return { studio: null, listing: null, error: authError?.message ?? null };
@@ -730,7 +732,7 @@ export async function createListingWithSessions(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {

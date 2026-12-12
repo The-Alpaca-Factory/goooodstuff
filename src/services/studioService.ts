@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSessionUser } from '../lib/sessionUser';
 import {
   STUDIO_PUBLIC_COLUMNS,
   supabase as defaultSupabase,
@@ -18,6 +18,7 @@ import {
   attachStudioPrivateFields,
   attachStudioPrivateFieldsToOne,
 } from './studioPrivateFields';
+import type { DbClient } from '../lib/supabase';
 
 export type { SubmitStudioVerificationInput };
 
@@ -54,7 +55,7 @@ export interface StudioApplication extends StudioRow {
 }
 
 export interface StudioServiceOptions {
-  client?: SupabaseClient;
+  client?: DbClient;
   emailTransport?: EmailTransport;
   adminEmail?: string;
 }
@@ -123,7 +124,7 @@ function getConfiguredAdminEmail(override?: string): string {
   return envValue?.trim() || DEFAULT_ADMIN_EMAIL;
 }
 
-function resolveClient(options?: StudioServiceOptions): SupabaseClient | null {
+function resolveClient(options?: StudioServiceOptions): DbClient | null {
   return options?.client ?? defaultSupabase;
 }
 
@@ -269,7 +270,7 @@ export function buildHostVerificationEmail(
 }
 
 async function dispatchHostVerificationNotification(
-  client: SupabaseClient,
+  client: DbClient,
   payload: HostVerificationEmailPayload,
   emailTransport?: EmailTransport,
 ): Promise<NotificationDispatchResult> {
@@ -321,7 +322,7 @@ async function dispatchHostVerificationNotification(
 }
 
 async function fetchDraftListingCounts(
-  client: SupabaseClient,
+  client: DbClient,
   studioIds: string[],
 ): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
@@ -361,7 +362,7 @@ export async function fetchMyStudio(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError) {
     return { studio: null, error: authError.message };
@@ -411,7 +412,7 @@ export async function updateStudioProfile(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {
@@ -471,7 +472,7 @@ export async function submitHostApplication(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {
@@ -579,7 +580,7 @@ export async function submitStudioVerification(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {
@@ -708,7 +709,7 @@ export async function listStudioApplications(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {

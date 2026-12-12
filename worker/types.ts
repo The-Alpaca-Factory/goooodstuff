@@ -6,6 +6,10 @@ export interface Env extends Cloudflare.Env {
   RESEND_FROM_EMAIL?: string;
   EMAIL_FROM?: string;
   ADMIN_NOTIFICATION_EMAIL?: string;
+  // Error tracking is off when POSTHOG_KEY (the public project key) is unset; the deploy passes all three as vars
+  POSTHOG_KEY?: string;
+  ENVIRONMENT?: string;
+  RELEASE?: string;
 }
 
 export interface RouteContext {

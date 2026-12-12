@@ -1,6 +1,10 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSessionUser } from '../lib/sessionUser';
 import { supabase } from '../lib/supabase';
+import { REVIEW_COLUMNS } from './listingQuery';
 import type { ListingReview } from '../types';
+
+export { buildReviewsBySlugParams } from './listingQuery';
+import type { DbClient } from '../lib/supabase';
 
 export interface DbReviewRow {
   id: string;
@@ -103,9 +107,34 @@ export function toListingReview(item: ListingReviewItem): ListingReview {
   };
 }
 
+// Inner join on listings lets a deep link load reviews without waiting for the listing id.
+export async function fetchListingReviewsBySlug(
+  slug: string,
+  client: DbClient | null = supabase,
+): Promise<{ reviews: ListingReviewItem[]; error: string | null }> {
+  const cleanSlug = slug.trim();
+  if (!client || !cleanSlug) {
+    return { reviews: [], error: null };
+  }
+
+  const { data, error } = await client
+    .from('reviews')
+    .select(`${REVIEW_COLUMNS}, listings!inner(slug)`)
+    .eq('listings.slug', cleanSlug)
+    .order('created_at', { ascending: false })
+    .order('id');
+
+  if (error) {
+    return { reviews: [], error: error.message };
+  }
+
+  const rows = (data ?? []) as unknown as DbReviewRow[];
+  return { reviews: rows.map(mapDbReviewRow), error: null };
+}
+
 export async function fetchListingReviews(
   listingId: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ reviews: ListingReviewItem[]; error: string | null }> {
   const cleanListingId = listingId.trim();
   if (!client || !cleanListingId) {
@@ -118,7 +147,8 @@ export async function fetchListingReviews(
       'id, listing_id, booking_id, user_id, reviewer_name, rating, comment, created_at',
     )
     .eq('listing_id', cleanListingId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .order('id');
 
   if (error) {
     return { reviews: [], error: error.message };
@@ -133,7 +163,7 @@ export async function fetchListingReviews(
 
 export async function getReviewEligibility(
   listingId: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ eligibility: ReviewEligibility; error: string | null }> {
   const cleanListingId = listingId.trim();
   if (!client || !cleanListingId) {
@@ -149,7 +179,7 @@ export async function getReviewEligibility(
     };
   }
 
-  const { data: userData, error: userError } = await client.auth.getUser();
+  const { data: userData, error: userError } = await getSessionUser(client);
   if (userError || !userData.user) {
     return {
       eligibility: {
@@ -277,7 +307,7 @@ export async function submitListingReview(
   listingId: string,
   rating: number,
   comment = '',
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ review: ListingReviewItem | null; error: string | null }> {
   const cleanListingId = listingId.trim();
   if (!client) {

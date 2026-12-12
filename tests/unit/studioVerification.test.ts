@@ -197,13 +197,15 @@ function makeFakeSupabaseClient(state: FakeClientState): SupabaseClient {
 
   return {
     auth: {
-      getUser: () =>
+      getSession: () =>
         Promise.resolve({
           data: {
-            user: state.userId
+            session: state.userId
               ? {
-                  id: state.userId,
-                  email: state.userEmail ?? 'host@example.com',
+                  user: {
+                    id: state.userId,
+                    email: state.userEmail ?? 'host@example.com',
+                  },
                 }
               : null,
           },

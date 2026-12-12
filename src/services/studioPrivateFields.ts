@@ -1,9 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   StudioPrivateField,
   StudioPublicRow,
   StudioRow,
 } from '../lib/supabase';
+import type { DbClient } from '../lib/supabase';
 
 type StudioPrivateFields = Pick<StudioRow, StudioPrivateField>;
 
@@ -22,7 +22,7 @@ const EMPTY_PRIVATE_FIELDS: StudioPrivateFields = {
 };
 
 export async function attachStudioPrivateFields<T extends StudioPublicRow>(
-  client: SupabaseClient,
+  client: DbClient,
   rows: T[],
 ): Promise<{ rows: WithPrivateFields<T>[]; error: string | null }> {
   if (rows.length === 0) {
@@ -57,15 +57,15 @@ export async function attachStudioPrivateFields<T extends StudioPublicRow>(
 }
 
 export async function attachStudioPrivateFieldsToOne<T extends StudioPublicRow>(
-  client: SupabaseClient,
+  client: DbClient,
   row: T,
 ): Promise<{ row: WithPrivateFields<T>; error: string | null }>;
 export async function attachStudioPrivateFieldsToOne<T extends StudioPublicRow>(
-  client: SupabaseClient,
+  client: DbClient,
   row: T | null,
 ): Promise<{ row: WithPrivateFields<T> | null; error: string | null }>;
 export async function attachStudioPrivateFieldsToOne<T extends StudioPublicRow>(
-  client: SupabaseClient,
+  client: DbClient,
   row: T | null,
 ): Promise<{ row: WithPrivateFields<T> | null; error: string | null }> {
   if (!row) {

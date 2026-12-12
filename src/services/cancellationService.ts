@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSessionUser } from '../lib/sessionUser';
 import { supabase as defaultSupabase } from '../lib/supabase';
 import {
   createWorkerNotifier,
@@ -10,13 +10,14 @@ import type { EmailTransport } from '../lib/emailTransport';
 import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import type { DbBookingRow, LiveBooking } from './bookingsService';
 import type { DbGuestProfileSummary } from './hostGuestsService';
+import type { DbClient } from '../lib/supabase';
 
 export const FREE_CANCELLATION_CUTOFF_HOURS = 24;
 export const FREE_CANCELLATION_CUTOFF_MS =
   FREE_CANCELLATION_CUTOFF_HOURS * 60 * 60 * 1000;
 
 export interface CancellationNotificationOptions {
-  client?: SupabaseClient | null;
+  client?: DbClient | null;
   emailTransport?: EmailTransport | null;
   notifier?: BookingNotifier | null;
   notificationContext?: Partial<BookingNotificationContext>;
@@ -163,9 +164,9 @@ function normalizeOptions(
     | EmailTransport
     | CancellationNotificationOptions
     | null,
-  clientOverride?: SupabaseClient | null,
+  clientOverride?: DbClient | null,
 ): {
-  client: SupabaseClient | null;
+  client: DbClient | null;
   emailTransport: EmailTransport | null | undefined;
   notifier: BookingNotifier | null | undefined;
   notificationContext: Partial<BookingNotificationContext> | undefined;
@@ -199,7 +200,7 @@ function looksLikeEmail(value: string | null | undefined): boolean {
 }
 
 async function resolveCancellationContext(
-  client: SupabaseClient,
+  client: DbClient,
   bookingId: string,
   role: 'guest' | 'host',
   overrides?: Partial<BookingNotificationContext>,
@@ -229,7 +230,7 @@ async function resolveCancellationContext(
 
   let hostEmail = overrides?.hostEmail ?? null;
   if (!hostEmail && role === 'host') {
-    const { data: userData } = await client.auth.getUser();
+    const { data: userData } = await getSessionUser(client);
     hostEmail = userData.user?.email ?? null;
   }
 
@@ -303,7 +304,7 @@ export async function guestCancelBooking(
     | EmailTransport
     | CancellationNotificationOptions
     | null,
-  clientOverride?: SupabaseClient | null,
+  clientOverride?: DbClient | null,
 ): Promise<CancellationBookingResult> {
   const {
     client,
@@ -395,7 +396,7 @@ export async function hostCancelSession(
     | EmailTransport
     | CancellationNotificationOptions
     | null,
-  clientOverride?: SupabaseClient | null,
+  clientOverride?: DbClient | null,
 ): Promise<HostCancelSessionResult> {
   const {
     client,
@@ -507,7 +508,7 @@ export async function hostMarkBookingRefunded(
     | EmailTransport
     | CancellationNotificationOptions
     | null,
-  clientOverride?: SupabaseClient | null,
+  clientOverride?: DbClient | null,
 ): Promise<CancellationBookingResult> {
   const {
     client,

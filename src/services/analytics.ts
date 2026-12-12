@@ -1,0 +1,248 @@
+import { sanitizeCapture, sanitizeProps } from '../utils/analyticsSanitize';
+import { scrubDeep } from '../utils/scrubPii';
+
+export type AnalyticsEvent =
+  | 'discover_viewed'
+  | 'listing_opened'
+  | 'slot_chosen'
+  | 'review_opened'
+  | 'slip_uploaded'
+  | 'booking_confirmed'
+  | 'listing_created'
+  | 'guest_checked_in';
+
+export type AnalyticsProps = { listing_slug?: string };
+
+export interface AnalyticsClient {
+  capture: (event: string, props?: Record<string, unknown>) => void;
+  identify: (userId: string) => void;
+  reset: () => void;
+  opt_in_capturing: (options?: { captureEventName?: false }) => void;
+  opt_out_capturing: () => void;
+  captureException: (error: unknown, props?: Record<string, unknown>) => void;
+}
+
+export interface AnalyticsDeps {
+  key: string | undefined;
+  isWebdriver: boolean;
+  // Dev only: errors are sent before consent, nothing else is
+  errorsWithoutConsent?: boolean;
+  origin: string;
+  load: () => Promise<AnalyticsClient>;
+}
+
+const MAX_QUEUED = 50;
+
+type Queued =
+  | { event: string; props?: Record<string, unknown> }
+  | { error: unknown; props?: Record<string, unknown> };
+
+export function createAnalytics(deps: AnalyticsDeps) {
+  // A key-less build and automated browsers (Playwright) never start PostHog
+  const enabled = Boolean(deps.key?.trim()) && !deps.isWebdriver;
+  let consented = false;
+  let client: AnalyticsClient | null = null;
+  let loading = false;
+  let generation = 0;
+  let userId: string | null = null;
+  let queue: Queued[] = [];
+
+  const errorsWithoutConsent = enabled && deps.errorsWithoutConsent === true;
+
+  function activate(c: AnalyticsClient) {
+    c.opt_in_capturing({ captureEventName: false });
+    if (consented && userId) c.identify(userId);
+    for (const item of queue) {
+      if ('error' in item) c.captureException(item.error, item.props);
+      else c.capture(item.event, item.props);
+    }
+    queue = [];
+  }
+
+  function startLoad() {
+    if (loading) return;
+    loading = true;
+    const current = generation;
+    deps
+      .load()
+      .then((loaded) => {
+        if (current !== generation) return;
+        loading = false;
+        client = loaded;
+        activate(loaded);
+      })
+      .catch(() => {
+        if (current !== generation) return;
+        loading = false;
+        queue = [];
+      });
+  }
+
+  function setConsent(accepted: boolean) {
+    if (!enabled) return;
+    if (!accepted) {
+      consented = false;
+      if (errorsWithoutConsent) {
+        // Errors keep flowing in dev; before_send drops everything else
+        queue = queue.filter((item) => 'error' in item);
+        if (client) {
+          client.reset();
+          client.opt_in_capturing({ captureEventName: false });
+        }
+        return;
+      }
+      generation += 1;
+      loading = false;
+      queue = [];
+      if (client) {
+        // reset() clears the stored consent, so opt out last
+        client.reset();
+        client.opt_out_capturing();
+      }
+      return;
+    }
+    if (consented) return;
+    consented = true;
+    if (client) {
+      activate(client);
+      return;
+    }
+    startLoad();
+  }
+
+  // Dev only: starts the SDK for errors without waiting for consent
+  function startErrorTracking() {
+    if (errorsWithoutConsent && !client) startLoad();
+  }
+
+  function captureError(error: unknown, props?: Record<string, unknown>) {
+    if (!enabled || !(consented || errorsWithoutConsent)) return;
+    if (client) {
+      client.captureException(error, props);
+    } else if (loading && queue.length < MAX_QUEUED) {
+      queue.push({ error, props });
+    }
+  }
+
+  function send(event: string, props?: Record<string, unknown>) {
+    if (!enabled || !consented) return;
+    if (client) {
+      client.capture(event, props);
+    } else if (loading && queue.length < MAX_QUEUED) {
+      queue.push({ event, props });
+    }
+  }
+
+  function track(event: AnalyticsEvent, props?: AnalyticsProps) {
+    send(event, props ? sanitizeProps(props) : undefined);
+  }
+
+  function trackPageview(pathname: string) {
+    send('$pageview', {
+      $current_url: sanitizeProps(`${deps.origin}${pathname}`),
+    });
+  }
+
+  function identify(id: string) {
+    userId = id;
+    if (client && consented) client.identify(id);
+  }
+
+  function reset() {
+    if (!userId) return;
+    userId = null;
+    if (!client) return;
+    client.reset();
+    // reset() also clears the stored opt-in, so restore it while consent holds, or always in dev, where errors need no consent
+    if (consented || errorsWithoutConsent) {
+      client.opt_in_capturing({ captureEventName: false });
+    }
+  }
+
+  return {
+    setConsent,
+    isEnabled: () => enabled,
+    isConsented: () => consented,
+    startErrorTracking,
+    captureError,
+    track,
+    trackPageview,
+    identify,
+    reset,
+  };
+}
+
+const POSTHOG_ENV = (
+  import.meta.env.VITE_POSTHOG_ENV as string | undefined
+)?.trim();
+
+export type EventTags = { environment: string; release?: string };
+
+// Without consent (dev) only errors go out; their payload is scrubbed of emails, phones and auth tokens.
+// The tags are set here, not with register(), because posthog-js reset() clears registered properties.
+export function prepareOutgoingEvent<
+  T extends { event: string; properties?: Record<string, unknown> } | null,
+>(event: T, consented: boolean, tags?: EventTags): T | null {
+  if (!event) return event;
+  if (event.event !== '$exception' && !consented) return null;
+  const cleaned =
+    event.event === '$exception'
+      ? sanitizeCapture({ ...event, properties: scrubDeep(event.properties) })
+      : sanitizeCapture(event);
+  if (!tags) return cleaned;
+  return { ...cleaned, properties: { ...cleaned.properties, ...tags } };
+}
+
+const EVENT_TAGS: EventTags = {
+  environment: POSTHOG_ENV || 'local',
+  release:
+    (import.meta.env.VITE_POSTHOG_RELEASE as string | undefined)?.trim() ||
+    undefined,
+};
+
+let clientPromise: Promise<AnalyticsClient> | null = null;
+
+function loadPostHog(): Promise<AnalyticsClient> {
+  clientPromise ??= import('posthog-js/no-external').then(({ default: ph }) => {
+    ph.init((import.meta.env.VITE_POSTHOG_KEY as string).trim(), {
+      api_host: `${import.meta.env.BASE_URL}ingest`,
+      ui_host: 'https://eu.posthog.com',
+      autocapture: false,
+      capture_pageview: false,
+      capture_pageleave: false,
+      disable_session_recording: true,
+      disable_surveys: true,
+      advanced_disable_flags: true,
+      person_profiles: 'identified_only',
+      persistence: 'localStorage',
+      // Shortest allowed batch window, so little is left queued when consent is withdrawn
+      request_queue_config: { flush_interval_ms: 250 },
+      // Stays silent until the module opts in after consent
+      opt_out_capturing_by_default: true,
+      before_send: (event) =>
+        prepareOutgoingEvent(event, analytics.isConsented(), EVENT_TAGS),
+    });
+    return ph;
+  });
+  return clientPromise;
+}
+
+const analytics = createAnalytics({
+  key: import.meta.env.VITE_POSTHOG_KEY as string | undefined,
+  isWebdriver: typeof navigator !== 'undefined' && navigator.webdriver === true,
+  errorsWithoutConsent: POSTHOG_ENV === 'dev',
+  origin: typeof window === 'undefined' ? '' : window.location.origin,
+  load: loadPostHog,
+});
+
+export const {
+  setConsent: setAnalyticsConsent,
+  isEnabled: isAnalyticsEnabled,
+  isConsented: isAnalyticsConsented,
+  startErrorTracking,
+  captureError: captureException,
+  track,
+  trackPageview,
+  identify,
+  reset,
+} = analytics;

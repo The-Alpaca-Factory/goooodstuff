@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSessionUser } from '../lib/sessionUser';
 import { supabase } from '../lib/supabase';
 import {
   createWorkerNotifier,
@@ -22,6 +22,7 @@ import type {
   SelectedBookingOption,
   SelectedBookingOptionInput,
 } from '../types';
+import type { DbClient } from '../lib/supabase';
 
 export type DbBookingStatus =
   | 'pending_verification'
@@ -132,7 +133,7 @@ export interface CreatePaidBookingParams {
 }
 
 export interface CreatePaidBookingOptions {
-  client?: SupabaseClient | null;
+  client?: DbClient | null;
   notifier?: BookingNotifier | null;
   emailTransport?: EmailTransport | null;
   notificationContext?: {
@@ -151,6 +152,17 @@ export interface CreatePaidBookingResult {
 export interface UploadTransferSlipResult {
   path: string | null;
   error: string | null;
+}
+
+export const BOOKING_RATE_LIMIT_MESSAGE =
+  'Too many attempts. Please try again in a few minutes.';
+const BOOKING_RATE_LIMIT_SQLSTATE = 'PT429';
+
+function bookingErrorMessage(error: { message: string; code?: string }) {
+  return error.code === BOOKING_RATE_LIMIT_SQLSTATE ||
+    error.message === 'rate_limited'
+    ? BOOKING_RATE_LIMIT_MESSAGE
+    : error.message;
 }
 
 export const TRANSFER_SLIPS_BUCKET = 'transfer-slips';
@@ -504,7 +516,7 @@ const BOOKING_DETAIL_SELECT = `
 
 export async function createFreeBooking(
   params: CreateFreeBookingParams,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ booking: DbBookingRow | null; error: string | null }> {
   if (!client) {
     return { booking: null, error: 'Supabase is not configured.' };
@@ -523,7 +535,7 @@ export async function createFreeBooking(
   });
 
   if (error) {
-    return { booking: null, error: error.message };
+    return { booking: null, error: bookingErrorMessage(error) };
   }
 
   if (!data) {
@@ -619,7 +631,7 @@ function formatTransferSlipError(raw: string): string {
 export async function uploadTransferSlip(
   fileOrBlob: File | Blob | string,
   filename: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<UploadTransferSlipResult> {
   if (!client) {
     return { path: null, error: 'Supabase is not configured.' };
@@ -628,7 +640,7 @@ export async function uploadTransferSlip(
   const {
     data: { user },
     error: authError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (authError || !user) {
     return {
@@ -708,7 +720,7 @@ export async function uploadTransferSlip(
 export async function createTransferSlipSignedUrl(
   slipPath: string,
   expiresInSeconds = 300,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ signedUrl: string | null; error: string | null }> {
   const cleanPath = slipPath.trim();
   if (!client || !cleanPath) {
@@ -760,7 +772,7 @@ export async function createPaidBooking(
   if (error) {
     return {
       booking: null,
-      error: error.message,
+      error: bookingErrorMessage(error),
       notificationDispatched: false,
       notificationError: null,
     };
@@ -816,7 +828,7 @@ export async function createPaidBooking(
 }
 
 export async function fetchMyBookings(
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ bookings: LiveBooking[]; error: string | null }> {
   if (!client) {
     return { bookings: [], error: null };
@@ -825,7 +837,7 @@ export async function fetchMyBookings(
   const {
     data: { user },
     error: userError,
-  } = await client.auth.getUser();
+  } = await getSessionUser(client);
 
   if (userError) {
     return { bookings: [], error: userError.message };
@@ -853,7 +865,7 @@ export async function fetchMyBookings(
 
 export async function fetchBookingById(
   bookingId: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ booking: LiveBooking | null; error: string | null }> {
   const cleanId = bookingId.trim();
   if (!client || !cleanId) {
@@ -882,7 +894,7 @@ export async function fetchBookingById(
 
 export async function fetchBookingHostContact(
   bookingId: string,
-  client: SupabaseClient | null = supabase,
+  client: DbClient | null = supabase,
 ): Promise<{ hostContact: string | null; error: string | null }> {
   const cleanId = bookingId.trim();
   if (!client || !cleanId) {

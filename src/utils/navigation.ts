@@ -1,7 +1,38 @@
 export type ListingOrigin = '/discover' | '/profile' | '/bookings' | '/host';
 
+export interface GuestDetails {
+  name?: string;
+  contact?: string;
+  note?: string;
+}
+
 export interface ListingNavState {
   from?: ListingOrigin;
+  // Kept in history state, not the URL, so the Guest's personal data stays out of history, logs and shared links
+  guest?: GuestDetails;
+}
+
+const MAX_GUEST_FIELD = 1000;
+
+function readGuestField(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim().slice(0, MAX_GUEST_FIELD);
+  return trimmed || undefined;
+}
+
+export function getGuestDetails(state: unknown): GuestDetails {
+  if (!state || typeof state !== 'object' || !('guest' in state)) return {};
+  const guest = (state as { guest?: unknown }).guest;
+  if (!guest || typeof guest !== 'object') return {};
+  const raw = guest as Record<string, unknown>;
+  const details: GuestDetails = {};
+  const name = readGuestField(raw.name);
+  const contact = readGuestField(raw.contact);
+  const note = readGuestField(raw.note);
+  if (name) details.name = name;
+  if (contact) details.contact = contact;
+  if (note) details.note = note;
+  return details;
 }
 
 const VALID_ORIGINS: ReadonlySet<string> = new Set<ListingOrigin>([
@@ -22,8 +53,11 @@ export function getListingOrigin(state: unknown): ListingOrigin {
   return '/discover';
 }
 
-export function createListingNavState(from: ListingOrigin): ListingNavState {
-  return { from };
+export function createListingNavState(
+  from: ListingOrigin,
+  guest?: GuestDetails,
+): ListingNavState {
+  return guest ? { from, guest } : { from };
 }
 
 export function getListingPath(slug: string, sub?: string): string {

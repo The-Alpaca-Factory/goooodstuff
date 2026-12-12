@@ -1,0 +1,50 @@
+name: Close milestone
+
+on:
+  issues:
+    types: [closed]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: close-milestone-${{ github.event.issue.milestone.number }}
+
+jobs:
+  close:
+    if: github.event.issue.milestone != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      closed: ${{ steps.close.outputs.closed }}
+    steps:
+      - name: Close the milestone when it has no open items
+        id: close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.milestone.number }}
+        run: |
+          read -r state open < <(gh api "repos/$REPO/milestones/$NUMBER" --jq '"\(.state) \(.open_issues)"')
+          # A milestone someone already closed was announced then, so it must not post again.
+          if [ "$state" = "closed" ]; then
+            echo "Milestone $NUMBER is already closed"
+          elif [ "$open" -eq 0 ]; then
+            gh api -X PATCH "repos/$REPO/milestones/$NUMBER" -f state=closed --jq '"Closed milestone \(.title)"'
+            echo "closed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Milestone $NUMBER has $open open items"
+          fi
+
+  notify:
+    needs: close
+    if: needs.close.outputs.closed == 'true'
+    permissions:
+      contents: read
+      issues: read
+    uses: ./.github/workflows/notify-discord.yml
+    with:
+      kind: milestone
+      milestone: ${{ github.event.issue.milestone.number }}
+    secrets: inherit

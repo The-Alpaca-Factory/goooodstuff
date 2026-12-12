@@ -6,7 +6,7 @@ interface PayFooterProps {
   totalPrice: number;
   requiresSignIn: boolean;
   loginRedirectUrl: string;
-  currentUrl: string;
+  onSignIn: () => void;
   canSubmit: boolean;
   isSubmitting: boolean;
 }
@@ -15,7 +15,7 @@ export function PayFooter({
   totalPrice,
   requiresSignIn,
   loginRedirectUrl,
-  currentUrl,
+  onSignIn,
   canSubmit,
   isSubmitting,
 }: PayFooterProps) {
@@ -31,7 +31,10 @@ export function PayFooter({
       {requiresSignIn ? (
         <Link
           to={loginRedirectUrl}
-          state={{ from: currentUrl }}
+          onClick={(event) => {
+            event.preventDefault();
+            onSignIn();
+          }}
           className="gs-btn w-full bg-brand px-4 text-brand-foreground shadow-sm hover:brightness-[0.98]"
         >
           SIGN IN TO SUBMIT TRANSFER SLIP

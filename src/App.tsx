@@ -4,6 +4,7 @@ import {
   Navigate,
   Route,
   Routes,
+  matchPath,
   useLocation,
   useParams,
 } from 'react-router-dom';
@@ -11,7 +12,12 @@ import { AuthProvider } from './store/AuthContext';
 import { ToastProvider } from './store/ToastContext';
 import { AppStoreProvider } from './store/AppStoreContext';
 import { MobileShell } from './components/MobileShell';
+import { PageErrorBoundary } from './components/PageErrorBoundary';
+import { AnalyticsConsentPrompt } from './components/AnalyticsConsentPrompt';
+import { AnalyticsRouteTracker } from './components/AnalyticsRouteTracker';
 import { ToastHost } from './components/ToastHost';
+import { ListingHeroPlaceholder } from './components/listing/ListingHeroImage';
+import { readInjectedListingHero } from './services/listingHero';
 import WelcomePage from './pages/WelcomePage';
 import DiscoverPage from './pages/DiscoverPage';
 
@@ -42,6 +48,10 @@ const HostListingFormPage = lazy(
 const HostGuestsPage = lazy(() => import('./pages/host/HostGuestsPage'));
 
 function PageFallback() {
+  const { pathname } = useLocation();
+  const slug = matchPath('/listings/:slug', pathname)?.params.slug;
+  const hero = readInjectedListingHero(slug);
+  if (hero) return <ListingHeroPlaceholder image={hero} />;
   return (
     <div
       role="status"
@@ -81,73 +91,77 @@ export default function App() {
       <ToastProvider>
         <AppStoreProvider>
           <BrowserRouter basename={import.meta.env.BASE_URL}>
+            <AnalyticsRouteTracker />
             <MobileShell>
-              <Suspense fallback={<PageFallback />}>
-                <Routes>
-                  <Route path="/" element={<WelcomePage />} />
-                  <Route path="/onboarding" element={<OnboardingPage />} />
-                  <Route
-                    path="/onboarding/explore"
-                    element={<GuestOnboardingPage />}
-                  />
-                  <Route
-                    path="/onboarding/host"
-                    element={<HostOnboardingPage />}
-                  />
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/discover" element={<DiscoverPage />} />
-                  <Route
-                    path="/listings/:slug"
-                    element={<ListingDetailPage />}
-                  />
-                  <Route
-                    path="/listings/:slug/book"
-                    element={<BookingDatePage />}
-                  />
-                  <Route
-                    path="/listings/:slug/review"
-                    element={<BookingReviewPage />}
-                  />
-                  <Route
-                    path="/listings/:slug/pay"
-                    element={<BookingPayPage />}
-                  />
-                  <Route
-                    path="/activity/:slug"
-                    element={<LegacyListingRedirect />}
-                  />
-                  <Route
-                    path="/activity/:slug/:sub"
-                    element={<LegacyListingRedirect />}
-                  />
-                  <Route
-                    path="/booking/:id/ticket"
-                    element={<TicketConfirmationPage />}
-                  />
-                  <Route path="/bookings" element={<BookingsPage />} />
-                  <Route path="/profile" element={<ProfilePage />} />
-                  <Route path="/host" element={<HostDashboardPage />} />
-                  <Route
-                    path="/host/studio"
-                    element={<HostStudioProfilePage />}
-                  />
-                  <Route path="/host/verify" element={<HostVerifyPage />} />
-                  <Route path="/host/new" element={<HostListingFormPage />} />
-                  <Route
-                    path="/host/:slug/edit"
-                    element={<HostListingFormPage />}
-                  />
-                  <Route
-                    path="/host/:slug/guests"
-                    element={<HostGuestsPage />}
-                  />
-                  <Route path="/admin" element={<AdminVerificationPage />} />
-                  <Route
-                    path="*"
-                    element={<Navigate to="/discover" replace />}
-                  />
-                </Routes>
-              </Suspense>
+              <PageErrorBoundary>
+                <Suspense fallback={<PageFallback />}>
+                  <Routes>
+                    <Route path="/" element={<WelcomePage />} />
+                    <Route path="/onboarding" element={<OnboardingPage />} />
+                    <Route
+                      path="/onboarding/explore"
+                      element={<GuestOnboardingPage />}
+                    />
+                    <Route
+                      path="/onboarding/host"
+                      element={<HostOnboardingPage />}
+                    />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/discover" element={<DiscoverPage />} />
+                    <Route
+                      path="/listings/:slug"
+                      element={<ListingDetailPage />}
+                    />
+                    <Route
+                      path="/listings/:slug/book"
+                      element={<BookingDatePage />}
+                    />
+                    <Route
+                      path="/listings/:slug/review"
+                      element={<BookingReviewPage />}
+                    />
+                    <Route
+                      path="/listings/:slug/pay"
+                      element={<BookingPayPage />}
+                    />
+                    <Route
+                      path="/activity/:slug"
+                      element={<LegacyListingRedirect />}
+                    />
+                    <Route
+                      path="/activity/:slug/:sub"
+                      element={<LegacyListingRedirect />}
+                    />
+                    <Route
+                      path="/booking/:id/ticket"
+                      element={<TicketConfirmationPage />}
+                    />
+                    <Route path="/bookings" element={<BookingsPage />} />
+                    <Route path="/profile" element={<ProfilePage />} />
+                    <Route path="/host" element={<HostDashboardPage />} />
+                    <Route
+                      path="/host/studio"
+                      element={<HostStudioProfilePage />}
+                    />
+                    <Route path="/host/verify" element={<HostVerifyPage />} />
+                    <Route path="/host/new" element={<HostListingFormPage />} />
+                    <Route
+                      path="/host/:slug/edit"
+                      element={<HostListingFormPage />}
+                    />
+                    <Route
+                      path="/host/:slug/guests"
+                      element={<HostGuestsPage />}
+                    />
+                    <Route path="/admin" element={<AdminVerificationPage />} />
+                    <Route
+                      path="*"
+                      element={<Navigate to="/discover" replace />}
+                    />
+                  </Routes>
+                </Suspense>
+              </PageErrorBoundary>
+              <AnalyticsConsentPrompt />
               <ToastHost />
             </MobileShell>
           </BrowserRouter>

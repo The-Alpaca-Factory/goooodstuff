@@ -13,7 +13,7 @@ These rules protect the app and the deploy. Follow them on every change.
 5. **Use `src/utils/navigation.ts` for back navigation.** Pass `createListingNavState(...)` when you open a listing, and read it with `getListingOrigin(...)`. Do not use `navigate(-1)` in the listing or booking flow, because it can loop between the listing and booking steps in the browser history.
 6. **No backend, no secrets, no real payments.** The PromptPay QR and Card payments are mock flows. Every `VITE_*` value is public in the bundle.
 7. **Keep migrations backward-compatible.** A deploy applies migrations before the new frontend goes live, so the frontend that is live must keep working on the new schema.
-8. **Keep environments isolated.** Dev and production use separate Workers, Supabase projects and GitHub environments (`docs/adr/0006-dev-on-merge-production-on-release-tag.md`). Never put a production value in the `dev` environment or at repo level.
+8. **Keep environments isolated.** Dev and production use separate Workers, Supabase projects and GitHub environments (`docs/adr/0006-dev-on-merge-production-on-release-tag.md`). Never put a production value in the `dev` environment or at repo level. The one exception is the write-only PostHog project key `VITE_POSTHOG_KEY`, which is the same in both (`docs/adr/0010-one-posthog-project-for-all-environments.md`).
 
 ## Conventions
 
@@ -46,9 +46,13 @@ bun run lint            # Oxlint, including the React hooks rules
 bun run format:check    # Oxfmt; run `bun run format` to fix
 bun run test            # unit tests in tests/unit/ (Vitest)
 bun run build           # type check (strict, no unused locals or parameters) + build
+bun run check:secrets   # after build: no secret in dist/ or VITE_* values
+bun audit --audit-level=high  # no high or critical dependency advisories
 ```
 
-`bun run test` runs only the unit tests. The integration tests in `tests/integration/` need a Supabase. To run them locally, run `supabase start`, copy `API_URL`, `ANON_KEY` and `SERVICE_ROLE_KEY` from `supabase status -o env` into `.env.local` as `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`, then run `bun run test:integration`. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the linter, the format check, the unit tests and the build on every pull request to `main`. Its `migrations` job starts a local Supabase, applies every migration from scratch with `supabase db reset`, runs `supabase db lint --level error`, then runs the integration tests against that local database. On a pull request it runs only when `supabase/`, `src/services/`, `tests/integration/` or the workflow changes. When a deploy calls the gate, it always runs. To run the same check locally: `supabase start`, then `supabase db reset` and `supabase db lint --level error --fail-on error`.
+`bun run test` runs only the unit tests. The integration tests in `tests/integration/` need a Supabase. To run them locally, run `supabase start`, copy `API_URL`, `ANON_KEY` and `SERVICE_ROLE_KEY` from `supabase status -o env` into `.env.local` as `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`, then run `bun run test:integration`. The `Quality gate` workflow (`.github/workflows/quality-gate.yml`) runs the linter, the format check, the unit tests and the build on every pull request to `main`. The `Migrations` workflow (`.github/workflows/migrations.yml`) runs in parallel with it: it starts a local Supabase on a fresh runner, which applies every migration from scratch, runs `supabase db lint --level error`, then runs the integration tests against that local database. On a pull request it runs only when `supabase/`, `src/services/`, `tests/integration/`, `vitest.integration.config.ts` or the workflow changes. Otherwise GitHub skips the whole workflow and bills no minutes. A deploy calls both workflows in parallel and deploys only after both pass. A pull request that changes only `**/*.md`, `docs/**`, `.claude/**` or `.github/ISSUE_TEMPLATE/**` skips the gate and the preview, but still runs the format check (`.github/workflows/docs-format.yml`), and a push to `main` with only those changes skips the dev deploy. The `main` ruleset has no required status checks today. If you add one, a workflow skipped by these paths leaves that check pending and blocks the merge, so do not require the gate or the preview. To run the same check locally: `supabase start`, then `supabase db reset` and `supabase db lint --level error --fail-on error`.
+
+`bun run test:e2e` runs the Playwright suite in `tests/e2e/` at 390 x 844 on the Vite dev server. It needs a local Supabase: use the `.env.local` steps above, plus `bunx playwright install chromium` once. The `E2E` workflow (`.github/workflows/e2e.yml`) runs it on every pull request to `main` that is not docs-only. It builds the app, serves it through `wrangler dev` (`E2E_TARGET=worker`, secrets in a generated `.dev.vars` that holds only local keys) and retries a failed test once. A failing run uploads the Playwright report and traces as an artifact kept 7 days. The dev and production deploys call it in parallel with the gate and migrations and deploy only after all pass.
 
 ### Git hooks
 
@@ -71,11 +75,12 @@ Run `bun run dev` and check the changed screens:
 
 ## Workflow
 
-1. Every change starts from an issue. Agents pick up only issues labelled `ready-for-agent`.
-2. Read the issue, `AGENTS.md`, `GLOSSARY.md` (if it exists), and the ADRs in `docs/adr/` for the area you change.
-3. Name the branch `<type>/<issue-number>-<description>`, for example `feat/12-booking-time-slots`.
-4. Build the change, then pass the [quality gate](#quality-gate).
-5. Open the pull request with a linked issue (`Closes #<n>` or `Refs #<n>`). Read `docs/agents/pull-requests.md` first: it covers issue links, the PR template, evidence and the pre-merge checklist.
+1. Every change starts from an issue. Agents pick up only issues labelled `ready-for-agent`. An issue becomes `ready-for-agent` or `ready-for-human` only after a grill-with-docs session and an Agent Brief comment. The `Triage gate` workflow removes the label from an issue without a complete brief. See **Grill with docs before ready** in `docs/agents/triage-labels.md`.
+2. Claim the issue as your first write, before you branch or change a file: assign yourself and set its board Status to `In progress`. The commands are in **Claim an issue** in `docs/agents/issue-tracker.md`. If the claim fails, stop and tell the human.
+3. Read the issue, `AGENTS.md`, `GLOSSARY.md` (if it exists), and the ADRs in `docs/adr/` for the area you change.
+4. Name the branch `<type>/<issue-number>-<description>`, for example `feat/12-booking-time-slots`.
+5. Build the change, then pass the [quality gate](#quality-gate).
+6. Open the pull request with a linked issue (`Closes #<n>` or `Refs #<n>`). Read `docs/agents/pull-requests.md` first: it covers issue links, the PR template, evidence and the pre-merge checklist.
 
 ### When to write an ADR
 
