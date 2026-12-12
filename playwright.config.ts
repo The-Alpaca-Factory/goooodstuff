@@ -28,6 +28,8 @@ export default defineConfig({
       ? `npx wrangler dev --ip 127.0.0.1 --port ${E2E_PORT}`
       : `npx vite --host 127.0.0.1 --port ${E2E_PORT} --strictPort --bypass-lock`,
     url: BASE_URL,
+    // An empty key keeps analytics off, even if a developer has a key in .env.local.
+    env: { VITE_POSTHOG_KEY: '' },
     reuseExistingServer: false,
     timeout: 60_000,
   },

@@ -2,13 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
-import {
-  test,
-  expect,
-  type Browser,
-  type BrowserContext,
-  type Page,
-} from '@playwright/test';
+import { type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test, expect } from './fixtures';
 import {
   createClient,
   type Session as SupabaseSession,
