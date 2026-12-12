@@ -195,12 +195,20 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
     await page.getByRole('button', { name: 'CONTINUE' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slug}/review`));
 
+    const guestNote = 'Vegetarian, please';
     await page.locator('#booking-guest-contact').fill(guestContact);
+    await page.locator('#booking-guest-note').fill(guestNote);
     await page.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slug}/pay`));
+    // Personal details travel in history state, never in the URL
+    await expect(page).not.toHaveURL(/guestContact|guestName|guestNote/);
 
     await page.getByRole('button', { name: 'Back to review' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slug}/review`));
+    await expect(page.locator('#booking-guest-contact')).toHaveValue(
+      guestContact,
+    );
+    await expect(page.locator('#booking-guest-note')).toHaveValue(guestNote);
 
     await page.getByRole('button', { name: 'Back to date selection' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slug}/book`));

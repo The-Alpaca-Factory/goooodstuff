@@ -206,6 +206,11 @@ export default function BookingPayPage() {
     profile.name?.trim() ||
     'Guest';
   const guestNote = guestFromState.note ?? '';
+  // Sign-in hands the details back to Pay, so an expired session does not lose the note
+  const loginState = {
+    from: currentUrl,
+    guest: { ...guestFromState, contact: guestContact.trim() || undefined },
+  };
   // Going back to Review keeps the details the Guest entered
   const reviewNavState = createListingNavState(origin, {
     ...guestFromState,
@@ -288,7 +293,7 @@ export default function BookingPayPage() {
     if (isSubmitting || processingSlip) return;
 
     if (requiresSignIn) {
-      navigate(loginRedirectUrl, { state: { from: currentUrl } });
+      navigate(loginRedirectUrl, { state: loginState });
       return;
     }
 
@@ -509,7 +514,7 @@ export default function BookingPayPage() {
         totalPrice={totalPrice}
         requiresSignIn={requiresSignIn}
         loginRedirectUrl={loginRedirectUrl}
-        currentUrl={currentUrl}
+        loginState={loginState}
         canSubmit={canSubmit}
         isSubmitting={isSubmitting}
       />

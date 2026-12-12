@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -19,7 +19,11 @@ import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import { validateEmailAddress } from '../utils/emailContactValidation';
-import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
+import {
+  appendRedirectQuery,
+  getGuestDetails,
+  resolveAuthRedirect,
+} from '../utils/navigation';
 import { parseOAuthCallbackError } from '../utils/oauthCallback';
 
 const EXAMPLE_EMAIL = 'mint@example.com';
@@ -40,6 +44,10 @@ export function LoginPage() {
 
   const redirectPath = resolveAuthRedirect(location.search, location.state);
   const destination = redirectPath ?? '/discover';
+  const destinationState = useMemo(() => {
+    const guest = getGuestDetails(location.state);
+    return Object.keys(guest).length > 0 ? { guest } : undefined;
+  }, [location.state]);
   const isBookingRedirect = Boolean(redirectPath?.startsWith('/listings/'));
   const signUpHref = appendRedirectQuery('/onboarding', redirectPath);
 
@@ -84,7 +92,7 @@ export function LoginPage() {
       });
       return;
     }
-    navigate(destination, { replace: true });
+    navigate(destination, { replace: true, state: destinationState });
   }, [
     isSupabaseConfigured,
     authLoading,
@@ -93,6 +101,7 @@ export function LoginPage() {
     navigate,
     redirectPath,
     destination,
+    destinationState,
   ]);
 
   const canSubmitLogin = Boolean(
@@ -123,12 +132,12 @@ export function LoginPage() {
         return;
       }
       showToast('Signed in to Goooodstuff!');
-      navigate(destination, { replace: true });
+      navigate(destination, { replace: true, state: destinationState });
       return;
     }
 
     loginUser(email.trim());
-    navigate(destination, { replace: true });
+    navigate(destination, { replace: true, state: destinationState });
   };
 
   const handleForgotSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -180,7 +189,7 @@ export function LoginPage() {
   const handlePickMockGoogleAccount = (account: MockGoogleAccount) => {
     setShowGooglePicker(false);
     loginUser(account.email);
-    navigate(destination, { replace: true });
+    navigate(destination, { replace: true, state: destinationState });
   };
 
   const isFinishingAuth =
