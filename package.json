@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "cf-typegen": "wrangler types",
     "seed:dev": "node scripts/seed-dev.ts",
+    "check:secrets": "node scripts/check-secrets.ts",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
