@@ -536,4 +536,37 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
     });
     expect(again.data).toBe(true);
   });
+
+  it('lets only the Guest release a claim, so a retry can claim again', async () => {
+    const bookingId = await book(guestB);
+    expect(
+      (
+        await guestB.client.rpc('release_slip_check_claim', {
+          p_booking_id: bookingId,
+        })
+      ).data,
+    ).toBe(false);
+    expect(
+      (await guestB.client.rpc('claim_slip_check', { p_booking_id: bookingId }))
+        .data,
+    ).toBe(true);
+    expect(
+      (
+        await stranger.client.rpc('release_slip_check_claim', {
+          p_booking_id: bookingId,
+        })
+      ).data,
+    ).toBe(false);
+    expect(
+      (
+        await guestB.client.rpc('release_slip_check_claim', {
+          p_booking_id: bookingId,
+        })
+      ).data,
+    ).toBe(true);
+    expect(
+      (await guestB.client.rpc('claim_slip_check', { p_booking_id: bookingId }))
+        .data,
+    ).toBe(true);
+  });
 });

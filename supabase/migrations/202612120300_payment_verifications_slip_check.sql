@@ -346,6 +346,37 @@ $$;
 revoke all on function public.claim_slip_check(uuid) from public, anon;
 grant execute on function public.claim_slip_check(uuid) to authenticated;
 
+-- Lets the Guest retry when the job could not be queued after a successful claim.
+create or replace function public.release_slip_check_claim(p_booking_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_released uuid;
+begin
+  if v_user_id is null then
+    raise exception 'Authentication required'
+      using errcode = '42501';
+  end if;
+
+  update public.bookings
+     set slip_check_requested_at = null
+   where id = p_booking_id
+     and guest_user_id = v_user_id
+     and status = 'pending_verification'
+     and slip_check_requested_at is not null
+  returning id into v_released;
+
+  return v_released is not null;
+end;
+$$;
+
+revoke all on function public.release_slip_check_claim(uuid) from public, anon;
+grant execute on function public.release_slip_check_claim(uuid) to authenticated;
+
 -- Guest replaces the Transfer Slip once, after a failed Slip Check. The Seat Hold stays.
 create or replace function public.guest_replace_transfer_slip(
   p_booking_id uuid,

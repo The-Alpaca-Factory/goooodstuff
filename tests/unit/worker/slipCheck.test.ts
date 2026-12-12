@@ -468,8 +468,6 @@ describe('stuck Booking protection', () => {
   });
 
   it('records unchecked on the last attempt after an exception, and retries before that', async () => {
-    const first = setup({});
-    const a = run(first, passed, { attempts: 1 });
     const { handleJobError } = await import('../../../worker/slipCheck');
     const depsFor = (db: Db) => ({
       admin: fakeAdmin(db),
@@ -477,7 +475,6 @@ describe('stuck Booking protection', () => {
       env: {} as Env,
       requeue: vi.fn(),
     });
-    await a.done;
     const early = {
       body: { bookingId: 'b1' },
       attempts: 1,
@@ -601,8 +598,11 @@ describe('handleVerifySlip', () => {
     booking?: Row | null;
     latest?: Row | null;
     claimed?: boolean;
+    sendFails?: boolean;
   }) {
-    const send = vi.fn(async () => {});
+    const send = vi.fn(async () => {
+      if (options.sendFails) throw new Error('queue down');
+    });
     const service = vi.fn();
     const claim = vi.fn(async () => ({
       data: options.claimed ?? true,
@@ -680,6 +680,15 @@ describe('handleVerifySlip', () => {
       p_booking_id: 'b1',
     });
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('releases the claim and returns 503 when the queue send fails', async () => {
+    const { ctx, claim } = route({ booking: pending, sendFails: true });
+    const res = await handleVerifySlip('b1', null, ctx);
+    expect(res.status).toBe(503);
+    expect(claim).toHaveBeenCalledWith('release_slip_check_claim', {
+      p_booking_id: 'b1',
+    });
   });
 
   it('queues again for a replacement slip', async () => {

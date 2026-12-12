@@ -1,5 +1,6 @@
 import { jsonResponse } from '../http';
-import { log } from '../log';
+import { reportError } from '../errorTracking';
+import { errorFields, log } from '../log';
 import { isSlipCheckEnabled, type SlipCheckMessage } from '../slipCheck';
 import type { RouteContext } from '../types';
 
@@ -59,7 +60,17 @@ export async function handleVerifySlip(
     bookingId: booking.id,
     ...(stubCode ? { stubCode } : {}),
   };
-  await ctx.env.SLIP_CHECK_QUEUE.send(message);
+  try {
+    await ctx.env.SLIP_CHECK_QUEUE.send(message);
+  } catch (error) {
+    // Release the claim so the Guest's retry can queue the check again
+    await ctx.userClient.rpc('release_slip_check_claim', {
+      p_booking_id: booking.id,
+    });
+    reportError(ctx.env, undefined, error);
+    log('error', 'verify slip enqueue failed', errorFields(error));
+    return jsonResponse({ error: 'Could not queue the check' }, 503);
+  }
   return jsonResponse({ queued: true as const }, 202);
 }
 
