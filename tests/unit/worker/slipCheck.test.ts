@@ -6,6 +6,8 @@ import type {
 } from '../../../worker/payments/verifier';
 import {
   SLIP_CHECK_MAX_ATTEMPTS,
+  isSafeSlipPath,
+  loadSlip,
   isSlipCheckEnabled,
   processSlipCheck,
   useStubVerifier,
@@ -90,7 +92,7 @@ function setup(options: {
   bookingStatus?: string;
   verifications?: Row[];
   slipReplacedAt?: string | null;
-  inUse?: boolean;
+  conflict?: 'active' | 'other' | 'hint' | 'none';
   promptpayId?: string | null;
   insertError?: Db['insertError'];
 }) {
@@ -102,7 +104,8 @@ function setup(options: {
           status: options.bookingStatus ?? 'pending_verification',
           total: 500,
           created_at: '2026-12-12T10:00:00Z',
-          transfer_slip_path: 'u/slip.jpg',
+          guest_user_id: 'u1',
+          transfer_slip_path: 'u1/slip.jpg',
           slip_replaced_at: options.slipReplacedAt ?? null,
           listing_id: 'l1',
           studio_id: 's1',
@@ -120,7 +123,7 @@ function setup(options: {
     },
     inserted: [],
     rpcs: [],
-    rpcResults: { slip_ref_active_elsewhere: { data: options.inUse ?? false } },
+    rpcResults: { slip_ref_conflict: { data: options.conflict ?? 'none' } },
     insertError: options.insertError ?? null,
   };
   return db;
@@ -174,7 +177,7 @@ describe('processSlipCheck', () => {
       booking_id: 'b1',
     });
     expect(db.rpcs.map((r) => r.name)).toEqual([
-      'slip_ref_active_elsewhere',
+      'slip_ref_conflict',
       'system_confirm_booking',
     ]);
     expect(db.rpcs[1].args).toEqual({
@@ -185,7 +188,7 @@ describe('processSlipCheck', () => {
   });
 
   it('auto-rejects when the reference is on another active Booking', async () => {
-    const db = setup({ inUse: true });
+    const db = setup({ conflict: 'active' });
     const { done } = run(db, passed);
     await done;
     expect(db.inserted[0]).toMatchObject({
@@ -222,7 +225,7 @@ describe('processSlipCheck', () => {
       },
     });
     await done;
-    expect(db.inserted[0]).toMatchObject({ status: 'duplicate' });
+    expect(db.inserted[0]).toMatchObject({ status: 'needs_host_review' });
     const names = db.rpcs.map((r) => r.name);
     expect(names).not.toContain('system_confirm_booking');
     expect(names).not.toContain('system_reject_duplicate_slip');
@@ -242,11 +245,11 @@ describe('processSlipCheck', () => {
     });
     await done;
     expect(db.inserted[0]).toMatchObject({ status: 'mismatch', amount: 400 });
-    expect(db.rpcs.map((r) => r.name)).toEqual(['slip_ref_active_elsewhere']);
+    expect(db.rpcs.map((r) => r.name)).toEqual(['slip_ref_conflict']);
   });
 
   it('rejects a mismatch whose reference is on another active Booking', async () => {
-    const db = setup({ inUse: true });
+    const db = setup({ conflict: 'active' });
     const { done } = run(db, {
       kind: 'result',
       result: {
@@ -383,6 +386,106 @@ describe('processSlipCheck', () => {
     await done;
     expect(vi.mocked(verifier.verify).mock.calls[0][0].promptpayId).toBeNull();
     expect(db.inserted[0]).toMatchObject({ status: 'needs_host_review' });
+  });
+});
+
+describe('slip reuse and 200501', () => {
+  const dupe = (rawCode: string | null): VerifyOutcome => ({
+    kind: 'result',
+    result: {
+      status: 'duplicate',
+      reason: 'seen',
+      providerRef: 'REF1',
+      amount: 500,
+      rawCode,
+    },
+  });
+
+  it.each(['other', 'hint'] as const)(
+    'sends a pass to the Host instead of confirming when the reference has a %s conflict',
+    async (conflict) => {
+      const db = setup({ conflict });
+      const { done } = run(db, passed);
+      await done;
+      expect(db.inserted[0]).toMatchObject({
+        status: 'duplicate',
+        provider_ref: 'REF1',
+      });
+      const names = db.rpcs.map((r) => r.name);
+      expect(names).not.toContain('system_confirm_booking');
+      expect(names).not.toContain('system_reject_duplicate_slip');
+    },
+  );
+
+  it('does not reject a Booking after a cancelled Booking reused the reference (other)', async () => {
+    const db = setup({ conflict: 'other' });
+    const { done } = run(db, passed);
+    await done;
+    expect(db.rpcs.map((r) => r.name)).not.toContain(
+      'system_reject_duplicate_slip',
+    );
+  });
+
+  it('marks 200501 with no prior pass as needs_host_review, never confirmed', async () => {
+    const db = setup({});
+    const { done } = run(db, dupe('200501'));
+    await done;
+    expect(db.inserted[0]).toMatchObject({
+      status: 'needs_host_review',
+      raw_code: '200501',
+    });
+    expect(db.rpcs.map((r) => r.name)).not.toContain('system_confirm_booking');
+  });
+
+  it("reuses this Booking's own earlier pass on 200501 (a retry)", async () => {
+    const db = setup({});
+    db.tables.payment_verifications.push({
+      id: 'v7',
+      booking_id: 'b1',
+      status: 'passed',
+      provider_ref: 'REF1',
+      created_at: '2026-12-12T09:00:00Z',
+    });
+    // The earlier pass belongs to an older slip (replaced since), so a new check runs
+    db.tables.bookings[0].slip_replaced_at = '2026-12-12T10:45:00Z';
+    const { done } = run(db, dupe('200501'));
+    await done;
+    expect(db.inserted).toHaveLength(0);
+    expect(db.rpcs.map((r) => r.name)).toContain('system_confirm_booking');
+  });
+});
+
+describe('slip path safety', () => {
+  const uid = '11111111-1111-4111-8111-111111111111';
+  const other = '22222222-2222-4222-8222-222222222222';
+
+  it.each([
+    [`${uid}/slip.jpg`, true],
+    [`${uid}/1-abc-slip_1.png`, true],
+    [`${uid}/../${other}/slip.jpg`, false],
+    [`${uid}//slip.jpg`, false],
+    [`${uid}/a\\b.jpg`, false],
+    [`${uid}/%2e%2e/x.jpg`, false],
+    [`${other}/slip.jpg`, false],
+    [`${uid}/sub/slip.jpg`, false],
+    [`${uid}/.hidden`, false],
+  ])('%s -> %s', (path, ok) => {
+    expect(isSafeSlipPath(path, uid)).toBe(ok);
+  });
+
+  it('refuses without a guest id', () => {
+    expect(isSafeSlipPath(`${uid}/slip.jpg`, null)).toBe(false);
+  });
+
+  it('never downloads an unsafe path', async () => {
+    const download = vi.fn();
+    const admin = {
+      storage: { from: () => ({ download }) },
+    } as unknown as SupabaseClient;
+    await expect(
+      loadSlip(admin, `${uid}/../${other}/slip.jpg`, uid),
+    ).rejects.toThrow(/not allowed/);
+    expect(download).not.toHaveBeenCalled();
   });
 });
 

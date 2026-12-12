@@ -5,8 +5,14 @@ import { decodeSlipQrText, parseSlipQr } from '../utils/slipQr';
 export const SLIP_GATE_MAX_TRIES = 3;
 
 export type SlipGateResult =
-  | { ok: true }
-  | { ok: false; reason: 'no_qr' | 'in_use' };
+  // transRef is the browser-read hint: the server never trusts it
+  | { ok: true; transRef: string | null }
+  | { ok: false; reason: 'no_qr' | 'in_use'; transRef: string | null };
+
+export async function readSlipRef(image: Blob): Promise<string | null> {
+  const text = await decodeSlipQrText(image);
+  return (text ? parseSlipQr(text)?.transRef : null) ?? null;
+}
 
 let statusPromise: Promise<boolean> | null = null;
 
@@ -23,17 +29,18 @@ export async function runSlipGate(
   image: Blob,
   client: DbClient | null = supabase,
 ): Promise<SlipGateResult> {
-  const text = await decodeSlipQrText(image);
-  const qr = text ? parseSlipQr(text) : null;
-  if (!qr) return { ok: false, reason: 'no_qr' };
-  if (!client) return { ok: true };
+  const transRef = await readSlipRef(image);
+  if (!transRef) return { ok: false, reason: 'no_qr', transRef: null };
+  if (!client) return { ok: true, transRef };
 
   const { data, error } = await client.rpc('slip_ref_in_use', {
-    p_trans_ref: qr.transRef,
+    p_trans_ref: transRef,
   });
   // The gate must not block a payment that already happened
-  if (error) return { ok: true };
-  return data === true ? { ok: false, reason: 'in_use' } : { ok: true };
+  if (error) return { ok: true, transRef };
+  return data === true
+    ? { ok: false, reason: 'in_use', transRef }
+    : { ok: true, transRef };
 }
 
 // The Worker returns 202 and does nothing when the check is off. Errors are not fatal: the Host still reviews the slip.

@@ -188,6 +188,7 @@ export default function BookingPayPage() {
   const [slipError, setSlipError] = useState<string | null>(null);
   const [slipGate, setSlipGate] = useState<'no_qr' | 'in_use' | null>(null);
   const [gateFailures, setGateFailures] = useState(0);
+  const [slipRefHint, setSlipRefHint] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -325,8 +326,10 @@ export default function BookingPayPage() {
       const optimized = await compressSlipImage(file);
       setPreparedSlip(optimized);
       setSlipGate(null);
+      setSlipRefHint(null);
       if (isSupabaseConfigured && (await isSlipCheckEnabled())) {
         const gate = await runSlipGate(file);
+        setSlipRefHint(gate.transRef);
         if (!gate.ok) {
           setSlipGate(gate.reason);
           setGateFailures((count) => count + 1);
@@ -345,6 +348,7 @@ export default function BookingPayPage() {
 
   const handleRemoveSlip = () => {
     setPreparedSlip(null);
+    setSlipRefHint(null);
     setSlipGate(null);
     setSlipError(null);
     setErrorMsg(null);
@@ -417,6 +421,7 @@ export default function BookingPayPage() {
         guestName,
         guestContact: trimmedContact,
         transferSlipPath: upload.path,
+        transferSlipRefHint: slipRefHint,
         guestNote: guestNote || null,
       });
 

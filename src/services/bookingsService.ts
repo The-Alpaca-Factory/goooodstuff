@@ -146,6 +146,8 @@ export interface CreatePaidBookingParams {
   guestName: string;
   guestContact: string;
   transferSlipPath: string;
+  // Browser-read bank reference; untrusted, it can only send a Booking to Host review
+  transferSlipRefHint?: string | null;
   guestNote?: string | null;
   selectedOptions?: SelectedBookingOptionInput[];
 }
@@ -792,6 +794,9 @@ export async function createPaidBooking(
     p_guest_name: params.guestName.trim(),
     p_guest_contact: params.guestContact.trim(),
     p_transfer_slip_path: params.transferSlipPath.trim(),
+    ...(params.transferSlipRefHint
+      ? { p_transfer_slip_ref_hint: params.transferSlipRefHint }
+      : {}),
     p_guest_note: params.guestNote?.trim() || null,
     ...(params.selectedOptions && params.selectedOptions.length > 0
       ? { p_selected_options: params.selectedOptions }
@@ -859,12 +864,14 @@ export async function createPaidBooking(
 export async function replaceTransferSlip(
   bookingId: string,
   newPath: string,
+  refHint: string | null = null,
   client: DbClient | null = supabase,
 ): Promise<{ error: string | null }> {
   if (!client) return { error: 'Supabase is not configured.' };
   const { error } = await client.rpc('guest_replace_transfer_slip', {
     p_booking_id: bookingId,
     p_new_path: newPath,
+    ...(refHint ? { p_ref_hint: refHint } : {}),
   });
   return { error: error ? error.message : null };
 }

@@ -57,6 +57,7 @@ interface BookingRecord {
   status: string;
   total: number;
   created_at: string;
+  guest_user_id: string | null;
   transfer_slip_path: string | null;
   slip_replaced_at: string | null;
   listing_id: string;
@@ -91,7 +92,26 @@ function backoffSeconds(attempts: number): number {
   );
 }
 
-async function loadSlip(admin: SupabaseClient, path: string) {
+// The service role can read every slip, so the path must be exactly <guest id>/<file name>, with no way to climb out of that folder
+export function isSafeSlipPath(
+  path: string,
+  guestUserId: string | null,
+): boolean {
+  if (!guestUserId || /\.\.|\\|\/\/|%/.test(path)) return false;
+  return (
+    path.startsWith(`${guestUserId}/`) &&
+    new RegExp(`^${guestUserId}/[A-Za-z0-9_-][A-Za-z0-9._-]*$`).test(path)
+  );
+}
+
+export async function loadSlip(
+  admin: SupabaseClient,
+  path: string,
+  guestUserId: string | null,
+) {
+  if (!isSafeSlipPath(path, guestUserId)) {
+    throw new Error('Transfer Slip path is not allowed');
+  }
   const { data, error } = await admin.storage
     .from(TRANSFER_SLIPS_BUCKET)
     .download(path);
@@ -231,26 +251,66 @@ async function rejectDuplicate(
   await notify(deps, 'booking_rejected', bookingId);
 }
 
+async function confirmExistingPass(
+  deps: SlipCheckDeps,
+  bookingId: string,
+  providerRef: string | null,
+): Promise<boolean> {
+  if (!providerRef) return false;
+  const { data } = await deps.admin
+    .from('payment_verifications')
+    .select('id')
+    .eq('booking_id', bookingId)
+    .eq('status', 'passed')
+    .eq('provider_ref', providerRef)
+    .maybeSingle<{ id: string }>();
+  if (!data) return false;
+  await confirm(deps, bookingId, data.id);
+  return true;
+}
+
 // Records the result, then confirms, rejects or leaves the Booking pending for the Host
 async function applyResult(
   deps: SlipCheckDeps,
   bookingId: string,
-  result: VerificationResult,
+  original: VerificationResult,
 ) {
+  let result = original;
   if (result.providerRef) {
-    const { data: inUse, error } = await deps.admin.rpc(
-      'slip_ref_active_elsewhere',
+    const { data: conflict, error } = await deps.admin.rpc(
+      'slip_ref_conflict',
       {
         p_provider_ref: result.providerRef,
         p_except_booking_id: bookingId,
       },
     );
-    if (error)
-      throw new Error(`slip_ref_active_elsewhere failed: ${error.message}`);
-    if (inUse === true) {
+    if (error) throw new Error(`slip_ref_conflict failed: ${error.message}`);
+    if (conflict === 'active') {
       await rejectDuplicate(deps, bookingId, result);
       return;
     }
+    if (
+      result.status === 'passed' &&
+      (conflict === 'other' || conflict === 'hint')
+    ) {
+      // The slip may be a reuse we cannot prove, so the Host decides
+      result = {
+        ...result,
+        status: 'duplicate',
+        reason:
+          'This Transfer Slip may have been used for another booking: review it',
+      };
+    }
+  }
+
+  // Slip2Go 200501 means "seen before", which includes a retry of this very Booking. It never confirms on its own.
+  if (result.status === 'duplicate' && result.rawCode === '200501') {
+    if (await confirmExistingPass(deps, bookingId, result.providerRef)) return;
+    result = {
+      ...result,
+      status: 'needs_host_review',
+      reason: 'Slip2Go has seen this slip before: review it',
+    };
   }
 
   const { id, error } = await insertVerification(deps, bookingId, result);
@@ -285,7 +345,7 @@ export async function processSlipCheck(
   const { data: booking, error: bookingError } = await admin
     .from('bookings')
     .select(
-      'id, status, total, created_at, transfer_slip_path, slip_replaced_at, listing_id, studio_id, session_id',
+      'id, status, total, created_at, guest_user_id, transfer_slip_path, slip_replaced_at, listing_id, studio_id, session_id',
     )
     .eq('id', bookingId)
     .maybeSingle<BookingRecord>();
@@ -317,6 +377,23 @@ export async function processSlipCheck(
     return;
   }
 
+  if (!isSafeSlipPath(booking.transfer_slip_path, booking.guest_user_id)) {
+    reportError(
+      deps.env,
+      deps.ctx,
+      new Error('Slip check refused an unsafe slip path'),
+    );
+    await applyResult(deps, bookingId, {
+      status: 'needs_host_review',
+      reason: 'Transfer Slip could not be read automatically',
+      providerRef: null,
+      amount: null,
+      rawCode: null,
+    });
+    message.ack();
+    return;
+  }
+
   const { data: listing } = await admin
     .from('listings')
     .select('promptpay_id')
@@ -331,7 +408,7 @@ export async function processSlipCheck(
       createdAt: booking.created_at,
       promptpayId: listing?.promptpay_id ?? null,
     },
-    { path, load: () => loadSlip(admin, path) },
+    { path, load: () => loadSlip(admin, path, booking.guest_user_id) },
   );
 
   if (outcome.kind === 'retry') {

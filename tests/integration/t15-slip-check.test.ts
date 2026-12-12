@@ -229,7 +229,7 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
         p_verification_id: verificationId,
       });
       expect(reject.error).not.toBeNull();
-      const elsewhere = await actor.client.rpc('slip_ref_active_elsewhere', {
+      const elsewhere = await actor.client.rpc('slip_ref_conflict', {
         p_provider_ref: `SYS-${run}`,
         p_except_booking_id: null,
       });
@@ -382,5 +382,94 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
       p_new_path: `${stranger.id}/x.jpg`,
     });
     expect(result.error).not.toBeNull();
+  });
+
+  it('rejects path tricks in the slip path for both RPCs', async () => {
+    const sessionId = await newSession();
+    const tricks = (uid: string, other: string) => [
+      `${uid}/../${other}/slip.jpg`,
+      `${uid}//slip.jpg`,
+      `${uid}/sub/slip.jpg`,
+      `${uid}/%2e%2e/slip.jpg`,
+      `${uid}/.hidden.jpg`,
+    ];
+    for (const path of tricks(guestA.id, guestB.id)) {
+      const created = await guestA.client.rpc('create_paid_booking', {
+        p_session_id: sessionId,
+        p_adults: 1,
+        p_youths: 0,
+        p_guest_name: 'Guest',
+        p_guest_contact: '081-000-0000',
+        p_transfer_slip_path: path,
+      });
+      expect(created.error, path).not.toBeNull();
+    }
+
+    const bookingId = await book(guestB);
+    await verification(bookingId, 'mismatch', null);
+    for (const path of tricks(guestB.id, guestA.id)) {
+      const replaced = await guestB.client.rpc('guest_replace_transfer_slip', {
+        p_booking_id: bookingId,
+        p_new_path: path,
+      });
+      expect(replaced.error, path).not.toBeNull();
+    }
+  });
+
+  it('reports how a bank reference is linked to other Bookings', async () => {
+    const ref = `CONF-${run}`;
+    const first = await book(guestA);
+    await verification(first, 'mismatch', ref);
+    const second = await book(guestB);
+    const status = async (id: string) =>
+      (
+        await admin.rpc('slip_ref_conflict', {
+          p_provider_ref: ref,
+          p_except_booking_id: id,
+        })
+      ).data;
+
+    expect(await status(second)).toBe('active');
+    // Reuse after a cancellation is no longer an auto-reject, but it is never auto-confirmed
+    await admin
+      .from('bookings')
+      .update({ status: 'cancelled' })
+      .eq('id', first);
+    expect(await status(second)).toBe('other');
+    expect(await status(first)).toBe('none');
+  });
+
+  it('matches a hand-approved slip through the untrusted hint, and blocks system confirm', async () => {
+    const ref = `HINT-${run}`;
+    const sessionA = await newSession();
+    const { data: hinted, error } = await guestA.client.rpc(
+      'create_paid_booking',
+      {
+        p_session_id: sessionA,
+        p_adults: 1,
+        p_youths: 0,
+        p_guest_name: 'Guest',
+        p_guest_contact: '081-000-0000',
+        p_transfer_slip_path: `${guestA.id}/hinted-${run}.jpg`,
+        p_transfer_slip_ref_hint: ref,
+      },
+    );
+    expect(error).toBeNull();
+    bookingIds.push(hinted.id);
+    expect(hinted.transfer_slip_ref_hint).toBe(ref);
+
+    const other = await book(guestB);
+    const conflict = await admin.rpc('slip_ref_conflict', {
+      p_provider_ref: ref,
+      p_except_booking_id: other,
+    });
+    expect(conflict.data).toBe('hint');
+
+    const passedId = await verification(other, 'passed', ref);
+    const confirm = await admin.rpc('system_confirm_booking', {
+      p_booking_id: other,
+      p_verification_id: passedId,
+    });
+    expect(confirm.error).not.toBeNull();
   });
 });

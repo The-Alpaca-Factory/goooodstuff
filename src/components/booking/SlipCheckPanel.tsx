@@ -5,7 +5,7 @@ import {
   uploadTransferSlip,
   type LiveBooking,
 } from '../../services/bookingsService';
-import { requestSlipCheck } from '../../services/slipCheckService';
+import { readSlipRef, requestSlipCheck } from '../../services/slipCheckService';
 import { canReplaceSlip } from '../../utils/slipCheck';
 import { compressSlipImage } from '../../utils/transferSlipImage';
 
@@ -41,7 +41,11 @@ export function SlipCheckPanel({
       if (upload.error || !upload.path) {
         throw new Error(upload.error ?? 'Could not upload the new slip.');
       }
-      const replaced = await replaceTransferSlip(booking.id, upload.path);
+      const replaced = await replaceTransferSlip(
+        booking.id,
+        upload.path,
+        await readSlipRef(file),
+      );
       if (replaced.error) throw new Error(replaced.error);
       await requestSlipCheck(booking.id);
       onReplaced();
