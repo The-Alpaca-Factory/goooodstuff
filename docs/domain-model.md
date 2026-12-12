@@ -119,7 +119,7 @@ An aggregate is a cluster of data that changes together and has one entry point 
 ### Studio
 
 - **Root:** Studio (table `studios`). Owned by exactly one **Host** (`owner_id` is unique).
-- **Holds:** name, bio, primary neighborhood, default meeting point / note / Google Maps link, default **Static PromptPay QR**, private **Host Contact** (`host_contact`), and **Verification Status** (plus verification link, note, and documents).
+- **Holds:** name, bio, primary neighborhood, default meeting point / note / Google Maps link, private **Host Contact** (`host_contact`), and **Verification Status** (plus verification link, note, and documents).
 - **Rules:**
   - A new **Studio** starts **Unverified**.
   - A **Host** can move it from **Unverified** or **Rejected** to **Pending**, and only with a verification link.
@@ -134,7 +134,7 @@ An aggregate is a cluster of data that changes together and has one entry point 
 - **Rules:**
   - Title cannot be empty, and price (including any **Package Option** price) is never negative.
   - A new **Listing** starts **Paused**.
-  - **Publish gate:** a **Paid Listing** (base price above ฿0 or at least one paid **Package Option**) can be **Published** only if its **Studio** is **Approved** and has a **Static PromptPay QR** (on the **Listing** or as the **Studio** default). A **Free Listing** can be **Published** by any **Studio**.
+  - **Publish gate:** a **Paid Listing** (base price above ฿0 or at least one paid **Package Option**) can be **Published** only if its **Studio** is **Approved** and has a **Static PromptPay QR**. A **Free Listing** can be **Published** by any **Studio**.
   - The rating summary is computed from **Reviews**. Nobody edits it by hand.
 
 ### Session

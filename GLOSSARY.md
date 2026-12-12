@@ -36,7 +36,7 @@ A Goooodstuff staff member who reviews **Host Verification** requests.
 _Avoid_: Moderator, Superuser
 
 **Studio**:
-The brand or collective identity under which a **Host** publishes **Listings**, keeps default venue and payment settings, and receives payments. One **Host** owns exactly one **Studio**.
+The brand or collective identity under which a **Host** publishes **Listings**, keeps default venue settings, and receives payments. One **Host** owns exactly one **Studio**.
 
 **Host Studio**:
 The area of the app where a **Host** manages their **Studio**, **Listings**, **Sessions** and **Guest Lists**.
@@ -90,7 +90,7 @@ _Avoid_: Type, Tag
 A **Listing** priced at ฿0 with no paid **Package Options**. Any **Studio** can publish one, verified or not.
 
 **Paid Listing**:
-A **Listing** priced above ฿0 or offering any paid **Package Option**. Only an **Approved** **Studio** with a **Static PromptPay QR** (on the **Listing** or **Studio** default) can publish one.
+A **Listing** priced above ฿0 or offering any paid **Package Option**. Only an **Approved** **Studio** with a **Static PromptPay QR** can publish one.
 
 **Package Option**:
 A named pricing option on a **Listing** with a fixed price and number of **Seats** per unit (such as a group pass or materials bundle).
