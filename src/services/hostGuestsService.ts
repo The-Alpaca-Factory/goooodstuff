@@ -20,6 +20,8 @@ import type { DbClient } from '../lib/supabase';
 export const OVERDUE_SLIP_THRESHOLD_HOURS = 12;
 export const OVERDUE_SLIP_THRESHOLD_MS =
   OVERDUE_SLIP_THRESHOLD_HOURS * 60 * 60 * 1000;
+// A slip flagged as fraud is reminded after 1 hour instead of 12
+export const FRAUD_SLIP_THRESHOLD_MS = 60 * 60 * 1000;
 
 export interface DbGuestProfileSummary {
   id: string;
@@ -136,6 +138,14 @@ const HOST_BOOKING_SELECT = `
   cancellation_policy_snapshot,
   payment_method,
   transfer_slip_path,
+  slip_replaced_at,
+  payment_verifications (
+    status,
+    reason,
+    provider_ref,
+    amount,
+    created_at
+  ),
   rejection_reason,
   is_walk_in,
   status,
@@ -248,11 +258,15 @@ export function isOverduePendingSlip(
   status: DbBookingStatus,
   createdAt: string,
   nowMs: number = Date.now(),
+  flaggedAsFraud = false,
 ): boolean {
   if (status !== 'pending_verification') return false;
   const createdMs = new Date(createdAt).getTime();
   if (Number.isNaN(createdMs)) return false;
-  return nowMs - createdMs > OVERDUE_SLIP_THRESHOLD_MS;
+  return (
+    nowMs - createdMs >
+    (flaggedAsFraud ? FRAUD_SLIP_THRESHOLD_MS : OVERDUE_SLIP_THRESHOLD_MS)
+  );
 }
 
 export function mapDbHostBookingRow(
@@ -269,7 +283,12 @@ export function mapDbHostBookingRow(
     guestEmail: guestProfileEmail ?? base.guestEmail,
     guestUserId: row.guest_user_id ?? null,
     guestProfileEmail,
-    isOverdueSlip: isOverduePendingSlip(row.status, row.created_at, nowMs),
+    isOverdueSlip: isOverduePendingSlip(
+      row.status,
+      row.created_at,
+      nowMs,
+      base.slipCheck?.status === 'fraud',
+    ),
     overdueReminderSentAt: row.overdue_reminder_sent_at ?? null,
     seatCount: row.seat_count ?? row.adults + row.youths,
     sessionCapacity: session?.capacity ?? null,
@@ -477,7 +496,12 @@ export function applyHostBookingUpdate(
     cancelledAt: row.cancelled_at,
     refundedAt: row.refunded_at,
     transferSlipPath: row.transfer_slip_path,
-    isOverdueSlip: isOverduePendingSlip(row.status, row.created_at, nowMs),
+    isOverdueSlip: isOverduePendingSlip(
+      row.status,
+      row.created_at,
+      nowMs,
+      existing.slipCheck?.status === 'fraud',
+    ),
     sessionBookedSeats: bookedSeats,
   };
 }

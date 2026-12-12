@@ -39,6 +39,22 @@
       "SUPABASE_URL",
       "SUPABASE_ANON_KEY",
       "SUPABASE_SERVICE_ROLE_KEY",
+      "SLIP2GO_SECRET_KEY",
+    ],
+  },
+  // vars and queues are not inherited either. The Slip Check stays off until ops sets SLIP_CHECK_ENABLED to "true" (#320).
+  "vars": {
+    "SLIP2GO_API_URL": "https://api.slip2go.com",
+    "SLIP_CHECK_ENABLED": "false",
+    // Declared so .dev.vars can set it to "stub" for local runs and E2E (undeclared names are not read).
+    "SLIP_VERIFIER": "",
+  },
+  "queues": {
+    "producers": [
+      { "binding": "SLIP_CHECK_QUEUE", "queue": "slip-checks-dev" },
+    ],
+    "consumers": [
+      { "queue": "slip-checks-dev", "max_retries": 5, "max_batch_size": 1 },
     ],
   },
   "env": {
@@ -56,6 +72,19 @@
           "SUPABASE_URL",
           "SUPABASE_ANON_KEY",
           "SUPABASE_SERVICE_ROLE_KEY",
+          "SLIP2GO_SECRET_KEY",
+        ],
+      },
+      "vars": {
+        "SLIP2GO_API_URL": "https://api.slip2go.com",
+        "SLIP_CHECK_ENABLED": "false",
+      },
+      "queues": {
+        "producers": [
+          { "binding": "SLIP_CHECK_QUEUE", "queue": "slip-checks-dev" },
+        ],
+        "consumers": [
+          { "queue": "slip-checks-dev", "max_retries": 5, "max_batch_size": 1 },
         ],
       },
       // PR previews (`wrangler preview --env dev`). Secrets come from the Preview base config, set once by hand.
@@ -84,6 +113,19 @@
           "SUPABASE_URL",
           "SUPABASE_ANON_KEY",
           "SUPABASE_SERVICE_ROLE_KEY",
+          "SLIP2GO_SECRET_KEY",
+        ],
+      },
+      "vars": {
+        "SLIP2GO_API_URL": "https://api.slip2go.com",
+        "SLIP_CHECK_ENABLED": "false",
+      },
+      "queues": {
+        "producers": [
+          { "binding": "SLIP_CHECK_QUEUE", "queue": "slip-checks" },
+        ],
+        "consumers": [
+          { "queue": "slip-checks", "max_retries": 5, "max_batch_size": 1 },
         ],
       },
     },

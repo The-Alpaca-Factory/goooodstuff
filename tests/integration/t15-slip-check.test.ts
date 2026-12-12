@@ -1,0 +1,386 @@
+import crypto from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  createAdminClient,
+  TestUserRegistry,
+  type TestUserContext,
+} from './helpers/supabaseTestClients';
+
+function futureRange(daysAhead: number) {
+  const start = new Date(Date.now() + daysAhead * 86_400_000 + 4 * 3_600_000);
+  const end = new Date(start.getTime() + 2 * 3_600_000);
+  return { starts_at: start.toISOString(), ends_at: end.toISOString() };
+}
+
+describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () => {
+  const admin = createAdminClient();
+  const registry = new TestUserRegistry(admin);
+  const run = crypto.randomBytes(4).toString('hex');
+
+  let host: TestUserContext;
+  let guestA: TestUserContext;
+  let guestB: TestUserContext;
+  let stranger: TestUserContext;
+  let adminUser: TestUserContext;
+  let studioId = '';
+  let listingId = '';
+  let sessionCount = 0;
+  const bookingIds: string[] = [];
+
+  // A Guest may hold one pending Booking per Session, so each Booking gets its own Session
+  async function newSession(): Promise<string> {
+    sessionCount += 1;
+    const { data, error } = await host.client
+      .from('sessions')
+      .insert({
+        listing_id: listingId,
+        ...futureRange(3 + sessionCount),
+        capacity: 4,
+        status: 'open',
+      })
+      .select('id')
+      .single();
+    if (error || !data) throw new Error(`session: ${error?.message}`);
+    return data.id;
+  }
+
+  async function book(
+    guest: TestUserContext,
+    seats = 1,
+    sessionId?: string,
+  ): Promise<string> {
+    sessionId ??= await newSession();
+    const { data, error } = await guest.client.rpc('create_paid_booking', {
+      p_session_id: sessionId,
+      p_adults: seats,
+      p_youths: 0,
+      p_guest_name: 'Guest',
+      p_guest_contact: '081-000-0000',
+      p_transfer_slip_path: `${guest.id}/slip-${run}-${bookingIds.length}.jpg`,
+    });
+    if (error || !data) throw new Error(`booking failed: ${error?.message}`);
+    bookingIds.push(data.id);
+    return data.id;
+  }
+
+  async function verification(
+    bookingId: string,
+    status: string,
+    providerRef: string | null,
+  ): Promise<string> {
+    const { data, error } = await admin
+      .from('payment_verifications')
+      .insert({
+        booking_id: bookingId,
+        provider: 'slip2go',
+        status,
+        provider_ref: providerRef,
+        amount: 500,
+        raw_code: '200000',
+      })
+      .select('id')
+      .single();
+    if (error || !data)
+      throw new Error(`verification failed: ${error?.message}`);
+    return data.id;
+  }
+
+  async function sessionSeats(sessionId: string): Promise<{
+    booked_seats: number;
+    status: string;
+  }> {
+    const { data } = await admin
+      .from('sessions')
+      .select('booked_seats, status')
+      .eq('id', sessionId)
+      .single();
+    return data as { booked_seats: number; status: string };
+  }
+
+  beforeAll(async () => {
+    host = await registry.createUser({
+      label: 't15-host',
+      displayName: 'T15 Host',
+    });
+    guestA = await registry.createUser({
+      label: 't15-guest-a',
+      displayName: 'Guest A',
+    });
+    guestB = await registry.createUser({
+      label: 't15-guest-b',
+      displayName: 'Guest B',
+    });
+    stranger = await registry.createUser({
+      label: 't15-stranger',
+      displayName: 'Stranger',
+    });
+    adminUser = await registry.createUser({
+      label: 't15-admin',
+      isAdmin: true,
+    });
+
+    const { data: studio, error: studioErr } = await host.client
+      .from('studios')
+      .insert({
+        owner_id: host.id,
+        name: `T15 Studio ${run}`,
+        bio: 'Slip check studio',
+        primary_neighborhood: 'Ari',
+        teaching_categories: ['Craft'],
+      })
+      .select('id')
+      .single();
+    if (studioErr || !studio) throw new Error(`studio: ${studioErr?.message}`);
+    studioId = studio.id;
+    await adminUser.client
+      .from('studios')
+      .update({ verification_status: 'approved' })
+      .eq('id', studioId);
+
+    const { data: listing, error: listingErr } = await host.client
+      .from('listings')
+      .insert({
+        studio_id: studioId,
+        slug: `t15-${run}-slip-check`,
+        title: 'T15 Slip Check Class',
+        tagline: 'Slip check',
+        category: 'Craft',
+        neighborhood: 'Ari',
+        meeting_point: 'Studio',
+        price: 500,
+        duration_hours: 2,
+        max_group_size: 4,
+        cancellation_policy: 'free_24h',
+        promptpay_qr_url: 'https://example.com/qr.png',
+        promptpay_id: '0812345678',
+        status: 'published',
+      })
+      .select('id')
+      .single();
+    if (listingErr || !listing)
+      throw new Error(`listing: ${listingErr?.message}`);
+    listingId = listing.id;
+  });
+
+  afterAll(async () => {
+    if (studioId)
+      await admin.from('bookings').delete().eq('studio_id', studioId);
+    await registry.cleanupAll();
+  });
+
+  it('lets only the Guest and the Studio owner read verification rows, and no client write them', async () => {
+    const bookingId = await book(guestA);
+    await verification(bookingId, 'mismatch', 'READ1');
+
+    for (const reader of [guestA, host]) {
+      const { data } = await reader.client
+        .from('payment_verifications')
+        .select('status')
+        .eq('booking_id', bookingId);
+      expect(data).toEqual([{ status: 'mismatch' }]);
+    }
+    const { data: hidden } = await stranger.client
+      .from('payment_verifications')
+      .select('id')
+      .eq('booking_id', bookingId);
+    expect(hidden).toEqual([]);
+
+    for (const actor of [guestA, host, stranger]) {
+      const insert = await actor.client.from('payment_verifications').insert({
+        booking_id: bookingId,
+        provider: 'slip2go',
+        status: 'passed',
+        provider_ref: 'FORGED',
+      });
+      expect(insert.error).not.toBeNull();
+      const update = await actor.client
+        .from('payment_verifications')
+        .update({ status: 'passed' })
+        .eq('booking_id', bookingId);
+      expect(update.data ?? []).toEqual([]);
+      await actor.client
+        .from('payment_verifications')
+        .delete()
+        .eq('booking_id', bookingId);
+    }
+    const { data: stillThere } = await admin
+      .from('payment_verifications')
+      .select('status')
+      .eq('booking_id', bookingId);
+    expect(stillThere).toEqual([{ status: 'mismatch' }]);
+  });
+
+  it('refuses system RPCs to Guests, Hosts and anon, and allows the service role', async () => {
+    const bookingId = await book(guestB);
+    const verificationId = await verification(
+      bookingId,
+      'passed',
+      `SYS-${run}`,
+    );
+
+    for (const actor of [guestB, host]) {
+      const confirm = await actor.client.rpc('system_confirm_booking', {
+        p_booking_id: bookingId,
+        p_verification_id: verificationId,
+      });
+      expect(confirm.error).not.toBeNull();
+      const reject = await actor.client.rpc('system_reject_duplicate_slip', {
+        p_booking_id: bookingId,
+        p_verification_id: verificationId,
+      });
+      expect(reject.error).not.toBeNull();
+      const elsewhere = await actor.client.rpc('slip_ref_active_elsewhere', {
+        p_provider_ref: `SYS-${run}`,
+        p_except_booking_id: null,
+      });
+      expect(elsewhere.error).not.toBeNull();
+    }
+    const { data: untouched } = await admin
+      .from('bookings')
+      .select('status')
+      .eq('id', bookingId)
+      .single();
+    expect(untouched?.status).toBe('pending_verification');
+
+    const confirmed = await admin.rpc('system_confirm_booking', {
+      p_booking_id: bookingId,
+      p_verification_id: verificationId,
+    });
+    expect(confirmed.error).toBeNull();
+    expect(confirmed.data.status).toBe('confirmed');
+    expect(confirmed.data.ticket_code).toBeTruthy();
+
+    const again = await admin.rpc('system_confirm_booking', {
+      p_booking_id: bookingId,
+      p_verification_id: verificationId,
+    });
+    expect(again.error).not.toBeNull();
+  });
+
+  it('refuses to confirm without a passed verification', async () => {
+    const bookingId = await book(stranger);
+    const mismatchId = await verification(bookingId, 'mismatch', null);
+    const result = await admin.rpc('system_confirm_booking', {
+      p_booking_id: bookingId,
+      p_verification_id: mismatchId,
+    });
+    expect(result.error).not.toBeNull();
+    await admin
+      .from('bookings')
+      .update({ status: 'cancelled' })
+      .eq('id', bookingId);
+  });
+
+  it('answers slip_ref_in_use with a boolean for signed-in users only', async () => {
+    const ref = `INUSE-${run}`;
+    const bookingId = await book(guestA);
+    await verification(bookingId, 'mismatch', ref);
+
+    const inUse = await stranger.client.rpc('slip_ref_in_use', {
+      p_trans_ref: ref,
+    });
+    expect(inUse.data).toBe(true);
+    const free = await stranger.client.rpc('slip_ref_in_use', {
+      p_trans_ref: `FREE-${run}`,
+    });
+    expect(free.data).toBe(false);
+
+    await admin
+      .from('bookings')
+      .update({ status: 'cancelled' })
+      .eq('id', bookingId);
+    const afterCancel = await stranger.client.rpc('slip_ref_in_use', {
+      p_trans_ref: ref,
+    });
+    expect(afterCancel.data).toBe(false);
+  });
+
+  it('auto-rejects a duplicate slip and releases its seats like a Host rejection', async () => {
+    const sessionId = await newSession();
+    const before = await sessionSeats(sessionId);
+    const bookingId = await book(guestB, 2, sessionId);
+    const held = await sessionSeats(sessionId);
+    expect(held.booked_seats).toBe(before.booked_seats + 2);
+
+    const verificationId = await verification(
+      bookingId,
+      'duplicate',
+      `DUP-${run}`,
+    );
+    const rejected = await admin.rpc('system_reject_duplicate_slip', {
+      p_booking_id: bookingId,
+      p_verification_id: verificationId,
+    });
+    expect(rejected.error).toBeNull();
+    expect(rejected.data.status).toBe('rejected');
+    expect(rejected.data.rejection_reason).toBe(
+      'This Transfer Slip was already used for another booking',
+    );
+    expect((await sessionSeats(sessionId)).booked_seats).toBe(
+      before.booked_seats,
+    );
+  });
+
+  it('allows one passed row per bank reference', async () => {
+    const first = await book(guestA);
+    const second = await book(guestB);
+    const ref = `ONCE-${run}`;
+    await verification(first, 'passed', ref);
+    const { error } = await admin.from('payment_verifications').insert({
+      booking_id: second,
+      provider: 'slip2go',
+      status: 'passed',
+      provider_ref: ref,
+    });
+    expect(error?.code).toBe('23505');
+  });
+
+  it('lets the Guest replace the slip once, only after a failed check, in their own folder', async () => {
+    const bookingId = await book(guestA);
+    const newPath = `${guestA.id}/replacement-${run}.jpg`;
+
+    const early = await guestA.client.rpc('guest_replace_transfer_slip', {
+      p_booking_id: bookingId,
+      p_new_path: newPath,
+    });
+    expect(early.error).not.toBeNull();
+
+    await verification(bookingId, 'mismatch', null);
+
+    const foreign = await guestA.client.rpc('guest_replace_transfer_slip', {
+      p_booking_id: bookingId,
+      p_new_path: `${guestB.id}/stolen.jpg`,
+    });
+    expect(foreign.error).not.toBeNull();
+    const notOwner = await guestB.client.rpc('guest_replace_transfer_slip', {
+      p_booking_id: bookingId,
+      p_new_path: `${guestB.id}/mine.jpg`,
+    });
+    expect(notOwner.error).not.toBeNull();
+
+    const replaced = await guestA.client.rpc('guest_replace_transfer_slip', {
+      p_booking_id: bookingId,
+      p_new_path: newPath,
+    });
+    expect(replaced.error).toBeNull();
+    expect(replaced.data.transfer_slip_path).toBe(newPath);
+    expect(replaced.data.status).toBe('pending_verification');
+    expect(replaced.data.slip_replaced_at).toBeTruthy();
+
+    const second = await guestA.client.rpc('guest_replace_transfer_slip', {
+      p_booking_id: bookingId,
+      p_new_path: `${guestA.id}/again-${run}.jpg`,
+    });
+    expect(second.error).not.toBeNull();
+  });
+
+  it('refuses a replacement after a passed or unchecked result', async () => {
+    const bookingId = await book(stranger);
+    await verification(bookingId, 'unchecked', null);
+    const result = await stranger.client.rpc('guest_replace_transfer_slip', {
+      p_booking_id: bookingId,
+      p_new_path: `${stranger.id}/x.jpg`,
+    });
+    expect(result.error).not.toBeNull();
+  });
+});

@@ -1,0 +1,241 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  Slip2GoVerifier,
+  buildCheckCondition,
+  mapSlip2GoResponse,
+  receiverCondition,
+} from '../../../worker/payments/slip2go';
+import { StubVerifier } from '../../../worker/payments/stub';
+import type {
+  VerifiableBooking,
+  VerificationResult,
+  VerifyOutcome,
+} from '../../../worker/payments/verifier';
+
+const booking: VerifiableBooking = {
+  id: 'b1',
+  total: 500,
+  createdAt: '2026-12-12T10:00:00.000Z',
+  promptpayId: '081-234-5678',
+};
+const data = { transRef: 'REF1', amount: 500 };
+
+function result(outcome: VerifyOutcome): VerificationResult {
+  if (outcome.kind !== 'result')
+    throw new Error(`expected a result, got ${outcome.kind}`);
+  return outcome.result;
+}
+
+describe('receiverCondition', () => {
+  it.each([
+    ['0812345678', '02001', '0812345678'],
+    ['081-234-5678', '02001', '0812345678'],
+    ['+66 81 234 5678', '02001', '0812345678'],
+    ['1234567890123', '02003', '1234567890123'],
+    ['1-2345-67890-12-3', '02003', '1234567890123'],
+  ])('maps %s to account type %s', (id, accountType, accountNumber) => {
+    expect(receiverCondition(id)).toEqual({ accountType, accountNumber });
+  });
+
+  it.each([null, undefined, '', '12345', 'abc', '08123456789012'])(
+    'returns null for %s',
+    (id) => {
+      expect(receiverCondition(id)).toBeNull();
+    },
+  );
+});
+
+describe('buildCheckCondition', () => {
+  it('builds the strict set of checks', () => {
+    expect(
+      buildCheckCondition(booking, {
+        accountType: '02001',
+        accountNumber: '0812345678',
+      }),
+    ).toEqual({
+      checkDuplicate: true,
+      checkReceiver: [{ accountType: '02001', accountNumber: '0812345678' }],
+      checkAmount: { type: 'eq', amount: 500 },
+      checkDate: { type: 'gte', date: '2026-12-11T10:00:00.000Z' },
+    });
+  });
+});
+
+describe('mapSlip2GoResponse', () => {
+  it('passes on 200000 with a bank reference', () => {
+    expect(result(mapSlip2GoResponse('200000', data, booking))).toMatchObject({
+      status: 'passed',
+      providerRef: 'REF1',
+      amount: 500,
+      rawCode: '200000',
+    });
+  });
+
+  it('sends a pass without a reference to the Host', () => {
+    expect(
+      result(mapSlip2GoResponse('200000', { amount: 500 }, booking)).status,
+    ).toBe('needs_host_review');
+  });
+
+  it('reports both amounts on 200402', () => {
+    expect(
+      result(
+        mapSlip2GoResponse(
+          '200402',
+          { transRef: 'REF1', amount: 400 },
+          booking,
+        ),
+      ),
+    ).toMatchObject({
+      status: 'mismatch',
+      reason: 'Paid ฿400, expected ฿500',
+      amount: 400,
+    });
+  });
+
+  it.each(['200401', '200403'])('marks %s as a mismatch', (code) => {
+    expect(result(mapSlip2GoResponse(code, data, booking)).status).toBe(
+      'mismatch',
+    );
+  });
+
+  it('retries a not found result once', () => {
+    expect(mapSlip2GoResponse('200404', null, booking)).toEqual({
+      kind: 'retry_once',
+      rawCode: '200404',
+    });
+  });
+
+  it('flags fraud', () => {
+    expect(result(mapSlip2GoResponse('200500', null, booking)).status).toBe(
+      'fraud',
+    );
+  });
+
+  it('keeps 200501 as a non-deciding duplicate signal that still carries the reference', () => {
+    expect(result(mapSlip2GoResponse('200501', data, booking))).toMatchObject({
+      status: 'duplicate',
+      providerRef: 'REF1',
+    });
+  });
+
+  it.each(['200502', '429000', '500500', '500503', '500999'])(
+    'retries %s with backoff',
+    (code) => {
+      expect(mapSlip2GoResponse(code, null, booking).kind).toBe('retry');
+    },
+  );
+
+  it.each(['401004', '401005', '401006', '401001', '401007'])(
+    'marks %s unchecked with an alert and no retry',
+    (code) => {
+      const outcome = mapSlip2GoResponse(code, null, booking);
+      expect(outcome.kind).toBe('result');
+      expect(result(outcome).status).toBe('unchecked');
+      expect(outcome.kind === 'result' && outcome.alert).toContain(code);
+    },
+  );
+
+  it('marks an unknown or bad request code unchecked with an alert', () => {
+    const outcome = mapSlip2GoResponse('400001', null, booking);
+    expect(result(outcome).status).toBe('unchecked');
+    expect(outcome.kind === 'result' && outcome.alert).toBeTruthy();
+  });
+});
+
+describe('Slip2GoVerifier', () => {
+  const slip = {
+    path: 'u/slip.jpg',
+    load: async () => ({ base64: 'QUJD', mimeType: 'image/jpeg' }),
+  };
+
+  it('posts the slip with the strict conditions and a bearer key', async () => {
+    const doFetch = vi.fn(async () =>
+      Response.json({ code: '200000', message: 'ok', data }),
+    );
+    const verifier = new Slip2GoVerifier(
+      'https://api.example.test/',
+      'sk',
+      doFetch,
+    );
+    const outcome = await verifier.verify(booking, slip);
+
+    expect(result(outcome).status).toBe('passed');
+    const [url, init] = doFetch.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe('https://api.example.test/api/verify-slip/qr-base64/info');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer sk');
+    const body = JSON.parse(String(init.body));
+    expect(body.payload.imageBase64).toBe('data:image/jpeg;base64,QUJD');
+    expect(body.payload.checkCondition.checkAmount).toEqual({
+      type: 'eq',
+      amount: 500,
+    });
+  });
+
+  it('skips the call and asks the Host when the PromptPay ID is unusable', async () => {
+    const doFetch = vi.fn();
+    const verifier = new Slip2GoVerifier('https://x', 'sk', doFetch as never);
+    const outcome = await verifier.verify(
+      { ...booking, promptpayId: 'abc' },
+      slip,
+    );
+    expect(result(outcome).status).toBe('needs_host_review');
+    expect(doFetch).not.toHaveBeenCalled();
+  });
+
+  it('retries on a network error and on an HTTP 5xx without a body code', async () => {
+    const down = new Slip2GoVerifier('https://x', 'sk', (async () => {
+      throw new Error('boom');
+    }) as never);
+    expect((await down.verify(booking, slip)).kind).toBe('retry');
+
+    const bad = new Slip2GoVerifier(
+      'https://x',
+      'sk',
+      (async () => new Response('oops', { status: 502 })) as never,
+    );
+    expect((await bad.verify(booking, slip)).kind).toBe('retry');
+  });
+});
+
+describe('StubVerifier', () => {
+  const slip = (path: string) => ({
+    path,
+    load: async () => ({ base64: '', mimeType: '' }),
+  });
+
+  it('passes by default', async () => {
+    expect(
+      result(await new StubVerifier().verify(booking, slip('u/a.jpg'))).status,
+    ).toBe('passed');
+  });
+
+  it('reads the code from the slip path, and the header wins', async () => {
+    expect(
+      result(
+        await new StubVerifier().verify(booking, slip('u/1-stub-200402.jpg')),
+      ),
+    ).toMatchObject({ status: 'mismatch', reason: 'Paid ฿400, expected ฿500' });
+    expect(
+      result(
+        await new StubVerifier('200500').verify(
+          booking,
+          slip('u/1-stub-200402.jpg'),
+        ),
+      ).status,
+    ).toBe('fraud');
+  });
+
+  it('can share one reference between two slips', async () => {
+    const a = result(
+      await new StubVerifier().verify(
+        booking,
+        slip('u/stub-200000-ref-abc.jpg'),
+      ),
+    );
+    expect(a.providerRef).toBe('STUBabc');
+  });
+});

@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import {
+  canReplaceSlip,
+  hostSlipBadge,
+  latestSlipCheck,
+  type SlipCheckSummary,
+} from '../../src/utils/slipCheck';
+import { filterBookingsByStatus } from '../../src/utils/hostGuestsBuckets';
+import {
+  isOverduePendingSlip,
+  type HostGuestBooking,
+} from '../../src/services/hostGuestsService';
+
+const summary = (
+  status: SlipCheckSummary['status'],
+  extra: Partial<SlipCheckSummary> = {},
+): SlipCheckSummary => ({
+  status,
+  reason: null,
+  providerRef: null,
+  amount: null,
+  checkedAt: '2026-12-12T10:00:00Z',
+  ...extra,
+});
+
+describe('latestSlipCheck', () => {
+  it('returns null without rows', () => {
+    expect(latestSlipCheck(null)).toBeNull();
+    expect(latestSlipCheck([])).toBeNull();
+  });
+
+  it('picks the newest row and reads the amount as a number', () => {
+    expect(
+      latestSlipCheck([
+        {
+          status: 'mismatch',
+          reason: 'old',
+          provider_ref: 'A',
+          amount: '400.00',
+          created_at: '2026-12-12T10:00:00Z',
+        },
+        {
+          status: 'passed',
+          reason: 'ok',
+          provider_ref: 'B',
+          amount: 500,
+          created_at: '2026-12-12T11:00:00Z',
+        },
+      ]),
+    ).toEqual({
+      status: 'passed',
+      reason: 'ok',
+      providerRef: 'B',
+      amount: 500,
+      checkedAt: '2026-12-12T11:00:00Z',
+    });
+  });
+});
+
+describe('hostSlipBadge', () => {
+  it('shows Verified by bank with the reference on a confirmed Booking', () => {
+    expect(
+      hostSlipBadge(summary('passed', { providerRef: 'REF9' }), {
+        confirmed: true,
+        replaced: false,
+      }),
+    ).toEqual({ tone: 'success', label: 'Verified by bank · ref REF9' });
+  });
+
+  it('shows the amounts of a mismatch', () => {
+    expect(
+      hostSlipBadge(
+        summary('mismatch', { reason: 'Paid ฿400, expected ฿500' }),
+        {
+          confirmed: false,
+          replaced: false,
+        },
+      ),
+    ).toMatchObject({ tone: 'warning', label: 'Paid ฿400, expected ฿500' });
+  });
+
+  it('shows a red badge for fraud and adds Slip replaced', () => {
+    expect(
+      hostSlipBadge(summary('fraud'), { confirmed: false, replaced: true }),
+    ).toMatchObject({
+      tone: 'danger',
+      detail: 'Slip replaced',
+    });
+  });
+
+  it('says Not auto-checked for unchecked', () => {
+    expect(
+      hostSlipBadge(summary('unchecked'), { confirmed: false, replaced: false })
+        ?.label,
+    ).toBe('Not auto-checked: review the slip');
+  });
+
+  it('shows nothing without a check, or a stale failure after the Host confirmed', () => {
+    expect(
+      hostSlipBadge(null, { confirmed: false, replaced: false }),
+    ).toBeNull();
+    expect(
+      hostSlipBadge(summary('mismatch'), { confirmed: true, replaced: false }),
+    ).toBeNull();
+  });
+});
+
+describe('canReplaceSlip', () => {
+  it('allows one replacement after a mismatch, not found or fraud result', () => {
+    for (const status of ['mismatch', 'not_found', 'fraud'] as const) {
+      expect(canReplaceSlip(summary(status), false)).toBe(true);
+      expect(canReplaceSlip(summary(status), true)).toBe(false);
+    }
+  });
+
+  it('refuses after other results', () => {
+    for (const status of [
+      'passed',
+      'unchecked',
+      'duplicate',
+      'needs_host_review',
+    ] as const) {
+      expect(canReplaceSlip(summary(status), false)).toBe(false);
+    }
+    expect(canReplaceSlip(null, false)).toBe(false);
+  });
+});
+
+describe('overdue reminder after a fraud flag', () => {
+  const created = '2026-12-12T10:00:00Z';
+  const in2h = new Date('2026-12-12T12:00:00Z').getTime();
+
+  it('fires after 1 hour for fraud and after 12 hours otherwise', () => {
+    expect(
+      isOverduePendingSlip('pending_verification', created, in2h, true),
+    ).toBe(true);
+    expect(isOverduePendingSlip('pending_verification', created, in2h)).toBe(
+      false,
+    );
+    expect(isOverduePendingSlip('confirmed', created, in2h, true)).toBe(false);
+  });
+});
+
+describe('fraud first in the Host queue', () => {
+  const live = (id: string, status: string, fraud = false) =>
+    ({
+      id,
+      dbStatus: status,
+      source: 'supabase',
+      slipCheck: fraud ? summary('fraud') : null,
+    }) as unknown as HostGuestBooking;
+
+  it('moves a pending fraud Booking to the top and keeps the rest in order', () => {
+    const rows = [
+      live('a', 'pending_verification'),
+      live('b', 'pending_verification', true),
+      live('c', 'confirmed'),
+    ];
+    expect(filterBookingsByStatus(rows, 'all').map((b) => b.id)).toEqual([
+      'b',
+      'a',
+      'c',
+    ]);
+  });
+});

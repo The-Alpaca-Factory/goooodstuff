@@ -4,6 +4,7 @@ import { DISCOVER_PATH, handleDiscoverRequest } from './discover';
 import { reportError } from './errorTracking';
 import { LISTINGS_PREFIX, handleListingRequest } from './listing';
 import { requestIdFor, runWithRequestId } from './requestId';
+import { handleSlipCheckBatch, type SlipCheckMessage } from './slipCheck';
 import type { Env } from './types';
 
 function route(req: Request, env: Env, ctx: ExecutionContext) {
@@ -31,4 +32,6 @@ export default {
         throw error;
       }
     }),
-} satisfies ExportedHandler<Env>;
+  queue: (batch: MessageBatch<SlipCheckMessage>, env, ctx) =>
+    handleSlipCheckBatch(batch, env, ctx),
+} satisfies ExportedHandler<Env, SlipCheckMessage>;

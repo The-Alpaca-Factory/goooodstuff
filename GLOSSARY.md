@@ -84,3 +84,7 @@ _Avoid_: Card, Apple Pay and PayPal as active payment methods
 **Transfer Slip**:
 An image of a Thai bank transfer confirmation uploaded by a **Guest** as proof of payment to a **Host**'s **Static PromptPay QR**.
 _Avoid_: Receipt, Payment proof
+
+**Slip Check**:
+An automatic check of a **Transfer Slip** with a payment provider (Slip2Go now, the payment gateway in phase 2), run by a Worker queue job after the **Booking** is created and recorded in `payment_verifications`. It tests the amount, the receiver, the date and slip reuse. A clean pass confirms the **Booking** with no **Host** action. Any other result leaves the **Booking** in `pending_verification` for the **Host**, with a reason badge. The only automatic rejection is a bank reference that is already on another active **Booking** (ADR 0011).
+_Avoid_: Auto-approval, OCR check

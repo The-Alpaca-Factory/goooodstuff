@@ -9,6 +9,13 @@ import {
 } from 'lucide-react';
 import { formatBytes, type PreparedSlip } from '../../utils/transferSlip';
 
+export interface SlipGateNotice {
+  reason: 'no_qr' | 'in_use';
+  canTryAnother: boolean;
+  onTryAnother: () => void;
+  onSendAnyway: () => void;
+}
+
 interface TransferSlipUploadProps {
   totalGuests: number;
   hostName: string;
@@ -19,6 +26,7 @@ interface TransferSlipUploadProps {
   fileInputRef: RefObject<HTMLInputElement | null>;
   onFileChange: (e: ChangeEvent<HTMLInputElement>) => void;
   onRemove: () => void;
+  gateNotice?: SlipGateNotice | null;
 }
 
 export function TransferSlipUpload({
@@ -31,6 +39,7 @@ export function TransferSlipUpload({
   fileInputRef,
   onFileChange,
   onRemove,
+  gateNotice = null,
 }: TransferSlipUploadProps) {
   return (
     <section
@@ -132,6 +141,43 @@ export function TransferSlipUpload({
             </p>
           </div>
         </button>
+      )}
+
+      {gateNotice && !processingSlip && (
+        <div
+          role="alert"
+          data-testid="slip-gate-notice"
+          className="mt-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-3 text-[12px] text-amber-950"
+        >
+          <p className="font-bold">
+            {gateNotice.reason === 'in_use'
+              ? 'This Transfer Slip was already used for another booking.'
+              : 'We could not read a bank QR on this slip.'}
+          </p>
+          <p className="mt-0.5 text-amber-900/85">
+            Your host can still review it if you already paid.
+          </p>
+          <div className="mt-2.5 grid grid-cols-1 gap-2">
+            {gateNotice.canTryAnother && (
+              <button
+                type="button"
+                onClick={gateNotice.onTryAnother}
+                disabled={isSubmitting}
+                className="rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
+              >
+                Upload a different slip
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={gateNotice.onSendAnyway}
+              disabled={isSubmitting}
+              className="rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
+            >
+              Send to host anyway
+            </button>
+          </div>
+        </div>
       )}
 
       <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">

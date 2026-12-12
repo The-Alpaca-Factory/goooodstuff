@@ -58,6 +58,12 @@ import {
 import { savePromptPayQr } from '../utils/promptpayQrDownload';
 import type { PreparedSlip } from '../utils/transferSlip';
 import { compressSlipImage } from '../utils/transferSlipImage';
+import {
+  isSlipCheckEnabled,
+  requestSlipCheck,
+  runSlipGate,
+  SLIP_GATE_MAX_TRIES,
+} from '../services/slipCheckService';
 export default function BookingPayPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
@@ -180,6 +186,8 @@ export default function BookingPayPage() {
   const [preparedSlip, setPreparedSlip] = useState<PreparedSlip | null>(null);
   const [processingSlip, setProcessingSlip] = useState(false);
   const [slipError, setSlipError] = useState<string | null>(null);
+  const [slipGate, setSlipGate] = useState<'no_qr' | 'in_use' | null>(null);
+  const [gateFailures, setGateFailures] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -268,6 +276,7 @@ export default function BookingPayPage() {
     !isSessionSoldOut &&
     hasStaticPromptPay &&
     Boolean(preparedSlip) &&
+    slipGate === null &&
     (requiresSignIn || guestContact.trim().length > 0);
 
   const handleSaveQr = async () => {
@@ -315,6 +324,14 @@ export default function BookingPayPage() {
     try {
       const optimized = await compressSlipImage(file);
       setPreparedSlip(optimized);
+      setSlipGate(null);
+      if (isSupabaseConfigured && (await isSlipCheckEnabled())) {
+        const gate = await runSlipGate(file);
+        if (!gate.ok) {
+          setSlipGate(gate.reason);
+          setGateFailures((count) => count + 1);
+        }
+      }
     } catch (err) {
       setSlipError(
         err instanceof Error
@@ -328,6 +345,7 @@ export default function BookingPayPage() {
 
   const handleRemoveSlip = () => {
     setPreparedSlip(null);
+    setSlipGate(null);
     setSlipError(null);
     setErrorMsg(null);
   };
@@ -402,6 +420,10 @@ export default function BookingPayPage() {
         guestNote: guestNote || null,
       });
 
+      const slipCheckQueued =
+        result.booking && !result.error
+          ? await requestSlipCheck(result.booking.id)
+          : false;
       setIsSubmitting(false);
       if (slug) invalidateListingCache(slug);
 
@@ -426,9 +448,14 @@ export default function BookingPayPage() {
       void refreshProfileAndStudio();
       void refreshPublicListings();
       showToast(
-        'Transfer Slip submitted! Your seats are held while the Host verifies payment.',
+        slipCheckQueued
+          ? 'Transfer Slip submitted! Checking your slip now.'
+          : 'Transfer Slip submitted! Your seats are held while the Host verifies payment.',
       );
-      navigate(`/booking/${result.booking.id}/ticket`, { replace: true });
+      navigate(`/booking/${result.booking.id}/ticket`, {
+        replace: true,
+        ...(slipCheckQueued ? { state: { slipChecking: true } } : {}),
+      });
       return;
     }
 
@@ -541,6 +568,16 @@ export default function BookingPayPage() {
           fileInputRef={fileInputRef}
           onFileChange={(e) => void handleSlipFileChange(e)}
           onRemove={handleRemoveSlip}
+          gateNotice={
+            slipGate
+              ? {
+                  reason: slipGate,
+                  canTryAnother: gateFailures < SLIP_GATE_MAX_TRIES,
+                  onTryAnother: () => fileInputRef.current?.click(),
+                  onSendAnyway: () => setSlipGate(null),
+                }
+              : null
+          }
         />
 
         {isSessionSoldOut && (

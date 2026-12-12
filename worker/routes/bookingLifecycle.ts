@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Env, RouteContext } from '../types';
 import { escapeHtml, jsonResponse } from '../http';
 import { errorFields, log, resendErrorName } from '../log';
@@ -390,7 +391,48 @@ export async function handleBookingLifecycle(
     return jsonResponse({ error: 'Function is not configured' }, 500);
   }
   // Guests cannot read the Host's profile under RLS, so recipient emails need the service role
-  const admin = ctx.createServiceClient();
+  const result = await sendLifecycleEmail(
+    payload.event,
+    {
+      booking,
+      studio,
+      listing,
+      session,
+    },
+    ctx.createServiceClient(),
+    ctx.env,
+    ctx.fetch,
+  );
+
+  if (!result.ok) {
+    return jsonResponse({ ok: false, error: result.error }, result.status);
+  }
+  return jsonResponse({
+    ok: true,
+    event: payload.event,
+    provider: result.provider,
+    id: result.id,
+  });
+}
+
+export type LifecycleSendResult =
+  | { ok: true; provider: 'resend' | 'dry-run'; id: string }
+  | { ok: false; status: 422 | 502; error: string };
+
+// Shared with the Slip Check queue job, which sends the same emails without a user request
+export async function sendLifecycleEmail(
+  event: BookingLifecycleEvent,
+  rows: {
+    booking: BookingRow;
+    studio: { name: string; owner_id: string };
+    listing: { title: string; slug: string } | null;
+    session: { starts_at: string; cancel_reason: string | null } | null;
+  },
+  admin: SupabaseClient,
+  env: Env,
+  fetchImpl: typeof fetch,
+): Promise<LifecycleSendResult> {
+  const { booking, studio, listing, session } = rows;
   const [{ data: hostProfile }, { data: guestProfile }] = await Promise.all([
     admin
       .from('profiles')
@@ -406,7 +448,7 @@ export async function handleBookingLifecycle(
       : Promise.resolve({ data: null }),
   ]);
 
-  const email = buildEmail(payload.event, {
+  const email = buildEmail(event, {
     booking,
     listingTitle: listing?.title ?? 'your listing',
     listingSlug: listing?.slug ?? null,
@@ -419,31 +461,22 @@ export async function handleBookingLifecycle(
   });
 
   if ('error' in email) {
-    return jsonResponse({ ok: false, error: email.error }, 422);
+    return { ok: false, status: 422, error: email.error };
   }
 
   try {
-    const result = await sendViaResend(
-      email,
-      payload.event,
-      ctx.env,
-      ctx.fetch,
-    );
-    return jsonResponse({
-      ok: true,
-      event: payload.event,
-      provider: result.provider,
-      id: result.id,
-    });
+    const result = await sendViaResend(email, event, env, fetchImpl);
+    return { ok: true, ...result };
   } catch (err) {
     log('error', 'notification send failed', {
       route: 'booking-lifecycle',
-      event: payload.event,
+      event,
       ...errorFields(err),
     });
-    return jsonResponse(
-      { ok: false, error: err instanceof Error ? err.message : 'Send failed' },
-      502,
-    );
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : 'Send failed',
+    };
   }
 }
