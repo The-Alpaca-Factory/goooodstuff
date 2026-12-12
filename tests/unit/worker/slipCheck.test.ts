@@ -96,7 +96,9 @@ function setup(options: {
   verifications?: Row[];
   slipReplacedAt?: string | null;
   conflict?: 'active' | 'other' | 'hint' | 'none';
-  promptpayId?: string | null;
+  target?: { type: string; target: string } | null;
+  ownQr?: boolean;
+  studioTarget?: { type: string; target: string } | null;
   insertError?: Db['insertError'];
 }) {
   const db: Db = {
@@ -118,8 +120,19 @@ function setup(options: {
       listings: [
         {
           id: 'l1',
-          promptpay_id:
-            'promptpayId' in options ? options.promptpayId : '0812345678',
+          promptpay_qr_url: options.ownQr === false ? null : 'https://x/qr.png',
+          promptpay_target_type:
+            'target' in options ? (options.target?.type ?? null) : 'phone',
+          promptpay_target:
+            'target' in options
+              ? (options.target?.target ?? null)
+              : '0812345678',
+          studio: options.studioTarget
+            ? {
+                default_promptpay_target_type: options.studioTarget.type,
+                default_promptpay_target: options.studioTarget.target,
+              }
+            : null,
         },
       ],
       payment_verifications: options.verifications ?? [],
@@ -385,21 +398,52 @@ describe('processSlipCheck', () => {
     expect(verifier.verify).toHaveBeenCalled();
   });
 
-  it('passes a missing PromptPay ID to the verifier, which asks the Host', async () => {
-    const db = setup({ promptpayId: null });
-    const { verifier, done } = run(db, {
-      kind: 'result',
-      result: {
-        status: 'needs_host_review',
-        reason: 'x',
-        providerRef: null,
-        amount: null,
-        rawCode: null,
-      },
+  const review: VerifyOutcome = {
+    kind: 'result',
+    result: {
+      status: 'needs_host_review',
+      reason: 'x',
+      providerRef: null,
+      amount: null,
+      rawCode: null,
+    },
+  };
+
+  it('passes the stored target to the verifier', async () => {
+    const db = setup({
+      target: { type: 'ewallet', target: '004990000000123' },
     });
+    const { verifier, done } = run(db, passed);
     await done;
-    expect(vi.mocked(verifier.verify).mock.calls[0][0].promptpayId).toBeNull();
+    expect(vi.mocked(verifier.verify).mock.calls[0][0]).toMatchObject({
+      promptpayTargetType: 'ewallet',
+      promptpayTarget: '004990000000123',
+    });
+  });
+
+  it('passes no target to the verifier when the QR was unreadable', async () => {
+    const db = setup({ target: null });
+    const { verifier, done } = run(db, review);
+    await done;
+    expect(vi.mocked(verifier.verify).mock.calls[0][0]).toMatchObject({
+      promptpayTargetType: null,
+      promptpayTarget: null,
+    });
     expect(db.inserted[0]).toMatchObject({ status: 'needs_host_review' });
+  });
+
+  it('uses the Studio default target when the Listing has no QR of its own', async () => {
+    const db = setup({
+      ownQr: false,
+      target: null,
+      studioTarget: { type: 'national_id', target: '1234567890123' },
+    });
+    const { verifier, done } = run(db, passed);
+    await done;
+    expect(vi.mocked(verifier.verify).mock.calls[0][0]).toMatchObject({
+      promptpayTargetType: 'national_id',
+      promptpayTarget: '1234567890123',
+    });
   });
 });
 

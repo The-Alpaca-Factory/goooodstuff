@@ -52,6 +52,7 @@ describe('latestSlipCheck', () => {
       status: 'passed',
       reason: 'ok',
       providerRef: 'B',
+      rawCode: null,
       amount: 500,
       checkedAt: '2026-12-12T11:00:00Z',
     });
@@ -103,6 +104,51 @@ describe('hostSlipBadge', () => {
     expect(
       hostSlipBadge(summary('mismatch'), { confirmed: true, replaced: false }),
     ).toBeNull();
+  });
+});
+
+describe('receiver mismatch (200401)', () => {
+  const receiver = summary('mismatch', {
+    rawCode: '200401',
+    reason: 'Paid to a different PromptPay than your QR',
+  });
+
+  it('shows the Host the receiver text', () => {
+    expect(
+      hostSlipBadge(receiver, { confirmed: false, replaced: false }),
+    ).toMatchObject({
+      tone: 'warning',
+      label: 'Paid to a different PromptPay than your QR',
+    });
+  });
+
+  it('rewrites an old row that carries the previous reason text', () => {
+    expect(
+      hostSlipBadge(
+        summary('mismatch', {
+          rawCode: '200401',
+          reason: "Paid to a different account than the Host's PromptPay",
+        }),
+        { confirmed: false, replaced: false },
+      )?.label,
+    ).toBe('Paid to a different PromptPay than your QR');
+  });
+
+  it('is not replaceable and sends the Guest to the Host', () => {
+    expect(canReplaceSlip(receiver, false)).toBe(false);
+    expect(guestSlipState(receiver, { checking: false, queued: false })).toBe(
+      'host_check',
+    );
+  });
+
+  it('keeps amount and date mismatches replaceable', () => {
+    for (const rawCode of ['200402', '200403', null]) {
+      const other = summary('mismatch', { rawCode });
+      expect(canReplaceSlip(other, false)).toBe(true);
+      expect(guestSlipState(other, { checking: false, queued: false })).toBe(
+        'failed',
+      );
+    }
   });
 });
 

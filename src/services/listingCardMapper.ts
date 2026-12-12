@@ -17,6 +17,7 @@ import type {
   DurationBucket,
   Listing,
   PromptPayQrConfig,
+  PromptPayTarget,
   Session,
   SessionStatus,
   StudioVerificationStatus,
@@ -78,6 +79,8 @@ export interface DbListingRow {
   promptpay_qr_url: string | null;
   promptpay_account_name: string | null;
   promptpay_id: string | null;
+  promptpay_target_type?: string | null;
+  promptpay_target?: string | null;
   status: ListingStatus;
   rating_avg: number | string;
   review_count: number;
@@ -136,6 +139,17 @@ const NEIGHBORHOOD_META: Record<
   'saphan khwai': { mapPos: { x: 68, y: 21 }, distanceKm: 1.9 },
   'phra nakhon': { mapPos: { x: 18, y: 74 }, distanceKm: 4.8 },
 };
+
+function isPromptPayTargetType(
+  value: string | null | undefined,
+): value is PromptPayTarget['type'] {
+  return (
+    value === 'phone' ||
+    value === 'national_id' ||
+    value === 'ewallet' ||
+    value === 'biller'
+  );
+}
 
 function resolveCategory(raw: string): ListingCategory {
   if (VALID_CATEGORIES.has(raw)) {
@@ -394,11 +408,19 @@ export function mapDbListingToListing(
     ? row.promptpay_id?.trim() || studio?.default_promptpay_id?.trim()
     : studio?.default_promptpay_id?.trim() || row.promptpay_id?.trim();
 
+  const listingTarget =
+    hasListingQr &&
+    row.promptpay_target &&
+    isPromptPayTargetType(row.promptpay_target_type)
+      ? { type: row.promptpay_target_type, target: row.promptpay_target }
+      : undefined;
+
   const promptPayQr: PromptPayQrConfig | undefined = effectiveQrUrl
     ? {
         qrImageUrl: effectiveQrUrl,
         ...(effectiveAccountName ? { accountName: effectiveAccountName } : {}),
         ...(effectivePromptPayId ? { promptPayId: effectivePromptPayId } : {}),
+        ...(listingTarget ? { promptPayTarget: listingTarget } : {}),
       }
     : undefined;
 

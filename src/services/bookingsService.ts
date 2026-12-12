@@ -70,6 +70,7 @@ export interface DbPaymentVerification {
   status: SlipCheckStatus;
   reason: string | null;
   provider_ref: string | null;
+  raw_code?: string | null;
   amount: number | string | null;
   created_at: string;
 }
@@ -509,6 +510,7 @@ const BOOKING_DETAIL_SELECT = `
     status,
     reason,
     provider_ref,
+    raw_code,
     amount,
     created_at
   ),

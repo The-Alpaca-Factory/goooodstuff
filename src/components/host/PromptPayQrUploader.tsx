@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { QrCode, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, QrCode, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { uploadListingAsset } from '../../services/hostListingsService';
 import type { PromptPayQrConfig } from '../../types';
+import {
+  describePromptPayTarget,
+  parsePromptPayQr,
+} from '../../utils/promptpayQr';
+import { decodeSlipQrText } from '../../utils/slipQr';
 
 const MAX_QR_DIMENSION = 640;
 const MAX_PNG_DATA_URL_LENGTH = 180_000;
@@ -16,6 +21,30 @@ interface PromptPayQrUploaderProps {
   idPrefix?: string;
   error?: string;
   hintText?: string;
+}
+
+const FIXED_AMOUNT_ERROR =
+  'This QR has a fixed amount. Upload your static PromptPay QR from your bank app.';
+const UNREADABLE_WARNING =
+  'We could not read this QR. Bookings paid to it will need your review.';
+
+// Not fetch(): the CSP blocks data: URLs in connect-src
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, base64] = dataUrl.split(',');
+  const bytes = Uint8Array.from(atob(base64 ?? ''), (c) => c.charCodeAt(0));
+  return new Blob([bytes], {
+    type: /^data:([^;]+)/.exec(header ?? '')?.[1] ?? 'image/png',
+  });
+}
+
+async function readQrText(file: File, optimizedDataUrl: string) {
+  const original = await decodeSlipQrText(file);
+  if (original) return original;
+  try {
+    return await decodeSlipQrText(dataUrlToBlob(optimizedDataUrl));
+  } catch {
+    return null;
+  }
 }
 
 function optimizeQrImageToDataUrl(file: File): Promise<string> {
@@ -94,21 +123,15 @@ export function PromptPayQrUploader({
   const [draftAccountName, setDraftAccountName] = useState(
     value?.accountName ?? '',
   );
-  const [draftPromptPayId, setDraftPromptPayId] = useState(
-    value?.promptPayId ?? '',
-  );
+  const [warning, setWarning] = useState<string | null>(null);
 
   // Keep local inputs synchronized when value changes externally (e.g. modal open / edit sync)
   useEffect(() => {
     const incomingName = value?.accountName ?? '';
-    const incomingId = value?.promptPayId ?? '';
     setDraftAccountName((prev) =>
       prev.trim() === incomingName ? prev : incomingName,
     );
-    setDraftPromptPayId((prev) =>
-      prev.trim() === incomingId ? prev : incomingId,
-    );
-  }, [value?.qrImageUrl, value?.accountName, value?.promptPayId]);
+  }, [value?.qrImageUrl, value?.accountName]);
 
   const hasQr = Boolean(value?.qrImageUrl);
 
@@ -118,6 +141,7 @@ export function PromptPayQrUploader({
     if (!file) return;
 
     setUploadError(null);
+    setWarning(null);
     if (!file.type.startsWith('image/')) {
       setUploadError('Please upload an image file (PNG, JPG, or WebP).');
       return;
@@ -126,6 +150,16 @@ export function PromptPayQrUploader({
     setIsProcessing(true);
     try {
       const optimizedDataUrl = await optimizeQrImageToDataUrl(file);
+      const text = await readQrText(file, optimizedDataUrl);
+      const parsed = text ? parsePromptPayQr(text) : null;
+      if (parsed && 'error' in parsed) {
+        if (parsed.error === 'fixed_amount' || parsed.error === 'dynamic') {
+          setUploadError(FIXED_AMOUNT_ERROR);
+          return;
+        }
+      }
+      const target = parsed && 'type' in parsed ? parsed : undefined;
+      if (!target) setWarning(UNREADABLE_WARNING);
       let qrImageUrl = optimizedDataUrl;
       if (isSupabaseConfigured) {
         const uploaded = await uploadListingAsset(
@@ -145,7 +179,9 @@ export function PromptPayQrUploader({
       onChange({
         qrImageUrl,
         accountName: draftAccountName.trim() || undefined,
-        promptPayId: draftPromptPayId.trim() || undefined,
+        ...(target
+          ? { promptPayTarget: target, promptPayId: target.target }
+          : {}),
       });
     } catch (err) {
       setUploadError(
@@ -166,25 +202,14 @@ export function PromptPayQrUploader({
     }
   };
 
-  const handlePromptPayIdChange = (nextId: string) => {
-    setDraftPromptPayId(nextId);
-    if (value?.qrImageUrl) {
-      onChange({
-        ...value,
-        promptPayId: nextId.trim() || undefined,
-      });
-    }
-  };
-
   const handleRemove = () => {
     setUploadError(null);
     setDraftAccountName('');
-    setDraftPromptPayId('');
+    setWarning(null);
     onChange(null);
   };
 
   const accountNameId = `${idPrefix}-account-name`;
-  const promptPayIdInputId = `${idPrefix}-id`;
 
   return (
     <div className="space-y-3.5">
@@ -294,7 +319,32 @@ export function PromptPayQrUploader({
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {warning && (
+        <p
+          role="status"
+          className="flex items-start gap-1.5 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-[12px] font-semibold text-amber-950"
+        >
+          <AlertTriangle
+            size={14}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+          {warning}
+        </p>
+      )}
+
+      {hasQr && value && !warning && (
+        <p
+          data-testid="promptpay-target-line"
+          className="rounded-2xl bg-secondary/70 px-3.5 py-2.5 text-[12px] font-semibold text-foreground"
+        >
+          {value.promptPayTarget
+            ? describePromptPayTarget(value.promptPayTarget)
+            : UNREADABLE_WARNING}
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 gap-3">
         <div>
           <label
             htmlFor={accountNameId}
@@ -308,23 +358,6 @@ export function PromptPayQrUploader({
             value={draftAccountName}
             onChange={(e) => handleAccountNameChange(e.target.value)}
             placeholder={accountNamePlaceholder}
-            className="mt-1.5 w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor={promptPayIdInputId}
-            className="block text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-          >
-            PromptPay ID / Phone
-          </label>
-          <input
-            id={promptPayIdInputId}
-            type="text"
-            value={draftPromptPayId}
-            onChange={(e) => handlePromptPayIdChange(e.target.value)}
-            placeholder="081-234-5678"
             className="mt-1.5 w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
           />
         </div>

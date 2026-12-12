@@ -167,8 +167,12 @@ The check-in pass (with unique code and QR) issued to a **Guest** once a **Booki
 _Avoid_: Pass, Voucher, Receipt
 
 **Static PromptPay QR**:
-A **Host**-uploaded Thai PromptPay QR image that transfers funds directly into the **Host**'s bank account without an embedded transaction amount.
+A **Host**-uploaded Thai PromptPay QR image that transfers funds directly into the **Host**'s bank account without an embedded transaction amount. Goooodstuff decodes it at upload into a **PromptPay Target**.
 _Avoid_: Dynamic QR, Platform QR
+
+**PromptPay Target**:
+The account a **Static PromptPay QR** pays, decoded from the QR at upload: a phone number, a national or tax ID, an e-wallet ID, or a biller ID (shop QR). It is the receiver that **Slip Check** compares with the **Transfer Slip**. A QR that cannot be read has no **PromptPay Target**, so its slips go to the **Host**.
+_Avoid_: PromptPay ID, Receiver
 
 **Payment Method**:
 How a **Booking** is paid: **PromptPay** (to the **Host**'s **Static PromptPay QR**, with a **Transfer Slip**), **Free** (a **Free Listing**), or **Walk-in** (a **Walk-in Guest** paid the **Host** directly). Card payment is not offered in the MVP.

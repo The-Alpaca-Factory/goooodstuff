@@ -18,7 +18,7 @@ export function crc16(text: string): string {
 }
 
 // EMVCo-style TLV: a 2 character tag, a 2 digit length, then the value
-function parseTlv(text: string): Map<string, string> | null {
+export function parseTlv(text: string): Map<string, string> | null {
   const fields = new Map<string, string>();
   let i = 0;
   while (i < text.length) {

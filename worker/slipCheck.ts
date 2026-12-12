@@ -90,6 +90,29 @@ export interface SlipCheckDeps {
   fetchImpl?: typeof fetch;
 }
 
+interface ListingTargetRow {
+  promptpay_qr_url: string | null;
+  promptpay_target_type: string | null;
+  promptpay_target: string | null;
+  studio?: {
+    default_promptpay_target_type: string | null;
+    default_promptpay_target: string | null;
+  } | null;
+}
+
+// The QR the Guest paid to is the Listing's own, else the Studio default: the receiver comes from that same QR
+function promptpayTargetOf(listing: ListingTargetRow | null | undefined) {
+  const own = Boolean(listing?.promptpay_qr_url?.trim());
+  return {
+    promptpayTargetType: own
+      ? (listing?.promptpay_target_type ?? null)
+      : (listing?.studio?.default_promptpay_target_type ?? null),
+    promptpayTarget: own
+      ? (listing?.promptpay_target ?? null)
+      : (listing?.studio?.default_promptpay_target ?? null),
+  };
+}
+
 function backoffSeconds(attempts: number): number {
   return Math.min(
     BACKOFF_BASE_SECONDS * 2 ** (attempts - 1),
@@ -428,9 +451,11 @@ export async function processSlipCheck(
 
   const { data: listing } = await admin
     .from('listings')
-    .select('promptpay_id')
+    .select(
+      'promptpay_qr_url, promptpay_target_type, promptpay_target, studio:studios(default_promptpay_target_type, default_promptpay_target)',
+    )
     .eq('id', booking.listing_id)
-    .maybeSingle<{ promptpay_id: string | null }>();
+    .maybeSingle<ListingTargetRow>();
 
   // Only the job that claimed the slip may call the provider (it charges per call)
   const { data: owns, error: startError } = await admin.rpc(
@@ -451,7 +476,7 @@ export async function processSlipCheck(
       id: booking.id,
       total: booking.total,
       createdAt: booking.created_at,
-      promptpayId: listing?.promptpay_id ?? null,
+      ...promptpayTargetOf(listing),
     },
     { path, load: () => loadSlip(admin, path, booking.guest_user_id) },
   );

@@ -143,6 +143,7 @@ const HOST_BOOKING_SELECT = `
     status,
     reason,
     provider_ref,
+    raw_code,
     amount,
     created_at
   ),

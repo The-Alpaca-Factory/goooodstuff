@@ -121,6 +121,8 @@ const HOST_LISTING_SELECT = `
   promptpay_qr_url,
   promptpay_account_name,
   promptpay_id,
+  promptpay_target_type,
+  promptpay_target,
   status,
   rating_avg,
   review_count,
@@ -501,6 +503,9 @@ async function resolvePromptPayQrForStorage(
       ...(promptPayQr?.promptPayId?.trim()
         ? { promptPayId: promptPayQr.promptPayId.trim() }
         : {}),
+      ...(promptPayQr?.promptPayTarget
+        ? { promptPayTarget: promptPayQr.promptPayTarget }
+        : {}),
     },
     error: null,
   };
@@ -578,6 +583,8 @@ function buildListingDbPayload(
     promptpay_qr_url: promptPayQr?.qrImageUrl ?? null,
     promptpay_account_name: promptPayQr?.accountName ?? null,
     promptpay_id: promptPayQr?.promptPayId ?? null,
+    promptpay_target_type: promptPayQr?.promptPayTarget?.type ?? null,
+    promptpay_target: promptPayQr?.promptPayTarget?.target ?? null,
     status: input.status,
   };
 }

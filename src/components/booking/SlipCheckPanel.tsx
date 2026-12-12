@@ -83,6 +83,24 @@ export function SlipCheckPanel({
 
   if (state === 'none') return null;
 
+  if (state === 'host_check') {
+    return (
+      <div
+        role="status"
+        data-testid="slip-check-host-check"
+        className="mt-4 flex items-start gap-2.5 rounded-2xl border border-border bg-card px-4 py-3 text-[13px] text-foreground"
+      >
+        <UserCheck size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <div>
+          <p className="font-bold">Your host will check this payment.</p>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
+            Your seats stay held while the Host reviews your slip.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (state === 'host_confirm' || !slipCheck) {
     return (
       <div
