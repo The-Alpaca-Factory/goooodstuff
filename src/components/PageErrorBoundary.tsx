@@ -1,6 +1,7 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
+import { captureException } from '../services/analytics';
 
 function PageErrorFallback() {
   return (
@@ -39,6 +40,10 @@ class Boundary extends Component<
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    captureException(error, { componentStack: info.componentStack });
   }
 
   static getDerivedStateFromProps(

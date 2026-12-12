@@ -11,16 +11,24 @@ function fakeClient() {
     reset: vi.fn(),
     opt_in_capturing: vi.fn(),
     opt_out_capturing: vi.fn(),
+    captureException: vi.fn(),
   } satisfies AnalyticsClient;
 }
 
-function setup(overrides: { key?: string; isWebdriver?: boolean } = {}) {
+function setup(
+  overrides: {
+    key?: string;
+    isWebdriver?: boolean;
+    errorsWithoutConsent?: boolean;
+  } = {},
+) {
   const client = fakeClient();
   let resolve!: (c: AnalyticsClient) => void;
   const load = vi.fn(() => new Promise<AnalyticsClient>((r) => (resolve = r)));
   const analytics = createAnalytics({
     key: 'key' in overrides ? overrides.key : 'phc_test',
     isWebdriver: overrides.isWebdriver ?? false,
+    errorsWithoutConsent: overrides.errorsWithoutConsent,
     origin: 'https://x.dev',
     load,
   });
@@ -166,5 +174,95 @@ describe('analytics consent', () => {
     client.opt_in_capturing.mockClear();
     analytics.reset();
     expect(client.opt_in_capturing).not.toHaveBeenCalled();
+  });
+});
+
+describe('error capture', () => {
+  it('production: loads nothing and drops errors before consent', () => {
+    const { analytics, load } = setup();
+    analytics.startErrorTracking();
+    analytics.captureError(new Error('x'));
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('production: queues errors while loading after consent, then sends them', async () => {
+    const { analytics, client, finishLoad } = setup();
+    analytics.setConsent(true);
+    const err = new Error('x');
+    analytics.captureError(err);
+    finishLoad();
+    await flush();
+    expect(client.captureException).toHaveBeenCalledWith(err, undefined);
+  });
+
+  it('dev: loads without consent and opts in for errors', async () => {
+    const { analytics, client, load, finishLoad } = setup({
+      errorsWithoutConsent: true,
+    });
+    analytics.startErrorTracking();
+    expect(load).toHaveBeenCalledTimes(1);
+    const err = new Error('x');
+    analytics.captureError(err);
+    finishLoad();
+    await flush();
+    expect(client.opt_in_capturing).toHaveBeenCalled();
+    expect(client.captureException).toHaveBeenCalledWith(err, undefined);
+    expect(client.identify).not.toHaveBeenCalled();
+  });
+
+  it('dev: analytics events still need consent', async () => {
+    const { analytics, client, finishLoad } = setup({
+      errorsWithoutConsent: true,
+    });
+    analytics.startErrorTracking();
+    finishLoad();
+    await flush();
+    analytics.track('discover_viewed');
+    expect(client.capture).not.toHaveBeenCalled();
+    analytics.setConsent(true);
+    analytics.track('discover_viewed');
+    expect(client.capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('dev: declining consent keeps error capture on', async () => {
+    const { analytics, client, finishLoad } = setup({
+      errorsWithoutConsent: true,
+    });
+    analytics.startErrorTracking();
+    finishLoad();
+    await flush();
+    analytics.setConsent(true);
+    analytics.setConsent(false);
+    expect(client.opt_out_capturing).not.toHaveBeenCalled();
+    analytics.captureError(new Error('y'));
+    expect(client.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('dev: sign-out reset keeps errors on and events off without consent', async () => {
+    const { analytics, client, finishLoad } = setup({
+      errorsWithoutConsent: true,
+    });
+    analytics.startErrorTracking();
+    finishLoad();
+    await flush();
+    analytics.identify('u1');
+    analytics.reset();
+    expect(client.reset).toHaveBeenCalled();
+    expect(client.opt_in_capturing).toHaveBeenLastCalledWith({
+      captureEventName: false,
+    });
+    analytics.track('discover_viewed');
+    expect(client.capture).not.toHaveBeenCalled();
+    analytics.captureError(new Error('z'));
+    expect(client.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing without a key or under webdriver', () => {
+    for (const o of [{ key: undefined }, { isWebdriver: true }]) {
+      const { analytics, load } = setup({ ...o, errorsWithoutConsent: true });
+      analytics.startErrorTracking();
+      analytics.captureError(new Error('x'));
+      expect(load).not.toHaveBeenCalled();
+    }
   });
 });

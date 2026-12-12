@@ -1,3 +1,5 @@
+import { currentRequestId } from './requestId';
+
 type Level = 'info' | 'warn' | 'error';
 
 // One JSON object per line so Workers Logs can filter on fields. Never pass emails, tokens or request bodies.
@@ -6,7 +8,9 @@ export function log(
   message: string,
   fields: Record<string, unknown> = {},
 ): void {
-  console[level](JSON.stringify({ message, ...fields }));
+  console[level](
+    JSON.stringify({ message, requestId: currentRequestId(), ...fields }),
+  );
 }
 
 export function errorFields(err: unknown): Record<string, unknown> {
