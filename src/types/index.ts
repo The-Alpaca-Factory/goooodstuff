@@ -303,6 +303,7 @@ export interface HostOnboardingInput {
   contact?: string;
   studioName: string;
   hostBio?: string;
+  defaultMeetingPoint?: string;
   primaryArea: string;
   studioAddress?: StudioAddress;
   teachingCategories: ListingCategory[];
@@ -334,6 +335,11 @@ export interface UserProfile {
   studioName?: string;
   studioAddress?: StudioAddress;
   hostBio?: string;
+  defaultMeetingPoint?: string;
+  defaultMeetingNote?: string;
+  defaultGoogleMapsUrl?: string;
+  defaultPromptPayQr?: PromptPayQrConfig;
+  hostContact?: string;
   studioVerificationStatus?: StudioVerificationStatus;
   studioVerificationLink?: string;
   studioVerificationNote?: string | null;
