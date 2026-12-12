@@ -20,7 +20,7 @@ export interface AppActions {
   refreshPublicListings: () => Promise<void>;
   ensurePublicListings: () => void;
   ensureSavedListings: () => void;
-  toggleSave: (slug: string) => boolean;
+  toggleSave: (slug: string) => void;
   createBooking: (data: CreateBookingInput) => Booking;
   cancelBooking: (id: string) => void;
   checkInBooking: (id: string) => void;

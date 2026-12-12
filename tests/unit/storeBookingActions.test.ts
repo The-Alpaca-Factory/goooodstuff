@@ -93,30 +93,29 @@ afterEach(() => {
 });
 
 describe('toggleSave', () => {
-  it('saves a slug and returns true', () => {
-    let result: boolean | undefined;
-    act(() => {
-      result = store.toggleSave('a');
-    });
-    expect(result).toBe(true);
+  it('saves a slug', () => {
+    act(() => store.toggleSave('a'));
     expect(store.savedSlugs).toEqual(['a']);
     expect(saved().savedSlugs).toEqual(['a']);
   });
 
-  it('unsaves only that slug and returns false', () => {
+  it('unsaves only that slug', () => {
     act(() => root.unmount());
     window.localStorage.setItem(
       KEY,
       JSON.stringify({ savedSlugs: ['a', 'b', 'c'] }),
     );
     mount();
-    let result: boolean | undefined;
-    act(() => {
-      result = store.toggleSave('b');
-    });
-    expect(result).toBe(false);
+    act(() => store.toggleSave('b'));
     expect(store.savedSlugs).toEqual(['a', 'c']);
     expect(saved().savedSlugs).toEqual(['a', 'c']);
+  });
+
+  it('saves then unsaves the same slug in one mount', () => {
+    act(() => store.toggleSave('a'));
+    act(() => store.toggleSave('a'));
+    expect(store.savedSlugs).toEqual([]);
+    expect(saved().savedSlugs).toEqual([]);
   });
 
   it('keeps the saved list after a remount on the same localStorage', () => {

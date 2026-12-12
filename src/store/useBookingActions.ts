@@ -9,17 +9,14 @@ interface Params extends Pick<StoreActionRefs, 'stateRef'> {
 
 export function useBookingActions({ setState, stateRef }: Params) {
   const toggleSave = useCallback(
-    (slug: string): boolean => {
-      let added = false;
+    (slug: string): void => {
       setState((prev) => {
         const exists = prev.savedSlugs.includes(slug);
-        added = !exists;
         const savedSlugs = exists
           ? prev.savedSlugs.filter((s) => s !== slug)
           : [...prev.savedSlugs, slug];
         return { ...prev, savedSlugs };
       });
-      return added;
     },
     [setState],
   );
