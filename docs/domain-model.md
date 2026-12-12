@@ -1,0 +1,299 @@
+# Domain model
+
+How Goooodstuff's domain fits together, in domain-driven design (DDD) terms. The words are defined in [`GLOSSARY.md`](../GLOSSARY.md): that file is the ubiquitous language, and this file shows how those words relate, which rules protect them and where they live in the code.
+
+Use the glossary words everywhere: in conversation, issues, pull requests, code, tests and UI copy. If you need a word that is not in the glossary, add it there first.
+
+## 0. Business context
+
+### Who and what is around Goooodstuff
+
+Goooodstuff connects **Guests** and **Hosts**, and a **Platform Admin** verifies **Studios**. Money goes from the **Guest**'s bank straight to the **Host**'s bank. Goooodstuff only records and checks the **Transfer Slip** (**Slip Check**) and never holds or moves money.
+
+```mermaid
+flowchart LR
+  Visitor(["Visitor"])
+  Guest(["Guest"])
+  Host(["Host"])
+  Admin(["Platform Admin"])
+  GS["Goooodstuff"]
+  Bank[("Thai banks<br/>PromptPay")]
+  SlipVerifier["Slip Check provider<br/>(Slip2Go)"]
+  Email["Email service"]
+  Google["Google sign-in"]
+
+  Visitor -- "browses Discover" --> GS
+  Guest -- "books Sessions,<br/>uploads Transfer Slips,<br/>writes Reviews" --> GS
+  Host -- "runs Studio, Listings,<br/>Sessions, Guest Lists" --> GS
+  Admin -- "approves or rejects<br/>Host Verification" --> GS
+  Guest -- "pays by scanning the<br/>Static PromptPay QR" --> Bank
+  Bank -- "money" --> Host
+  Host -. "sends Refund" .-> Bank
+  Bank -. "Refund" .-> Guest
+  GS -- "verifies Transfer Slip" --> SlipVerifier
+  GS -- "booking and<br/>verification emails" --> Email
+  Guest -- "signs in" --> Google
+  Host -- "signs in" --> Google
+```
+
+### The business journey, start to finish
+
+Each box is a domain event: something that happened, in the past tense, with who did it. Read left to right. Dotted lines are the paths when something goes wrong.
+
+```mermaid
+flowchart LR
+  subgraph Supply["1. Host gets ready"]
+    direction TB
+    E1["Host onboarded<br/>(Host)"] --> E2["Host Verification approved<br/>(Platform Admin, Paid Listings only)"]
+    E2 --> E3["Listing published<br/>(Host)"]
+    E3 --> E4["Session scheduled<br/>(Host)"]
+  end
+
+  subgraph Demand["2. Guest finds it"]
+    direction TB
+    E5["Listing discovered<br/>(Guest, on Discover / For You)"] --> E6["Listing saved<br/>(Guest, optional)"]
+  end
+
+  subgraph Book["3. Guest books and pays"]
+    direction TB
+    E7["Session picked<br/>(Guest)"] --> E8["Paid by PromptPay<br/>(Guest, at the bank)"]
+    E8 --> E9["Transfer Slip uploaded<br/>(Guest, Seats held)"]
+    E9 --> E10["Booking confirmed<br/>(Slip Check pass or Host, Ticket issued)"]
+  end
+
+  subgraph Attend["4. Session day"]
+    direction TB
+    E11["Guest checked in<br/>(Host scans Ticket)"]
+  end
+
+  subgraph After["5. After the Session"]
+    direction TB
+    E12["Review written<br/>(Guest)"]
+  end
+
+  Supply --> Demand --> Book --> Attend --> After
+
+  E9 -. "slip wrong / duplicate" .-> X1["Booking rejected<br/>(Host or Slip Check, Seats released)"]
+  E10 -. "plans change" .-> X2["Booking cancelled<br/>(Guest, Free Cancellation 24h)<br/>or Session cancelled (Host)"]
+  X2 -. "paid Booking" .-> X3["Refund sent<br/>(Host, outside Goooodstuff)"]
+```
+
+A **Free Listing** skips payment and the **Transfer Slip**: the **Booking** is **Confirmed** straight away. A **Walk-in Guest** joins at step 4, added by the **Host**. After booking (for any non-rejected **Booking**), the **Guest** can view the **Studio**'s **Host Contact** to coordinate arrival or request a reschedule under **48-hour Reschedule**.
+
+## 1. The domain in one paragraph
+
+A **Host** runs a **Studio** and publishes **Listings** (hands-on local gatherings in Bangkok). Each **Listing** has **Sessions** with a fixed **Capacity** of **Seats**. A **Guest** finds a **Listing** on **Discover** and makes a **Booking** for one or more **Seats** in a **Session**. For a **Paid Listing** the **Guest** pays the **Host** directly with the **Host**'s **Static PromptPay QR** and uploads a **Transfer Slip**. The **Booking** holds the **Seats** (**Seat Hold**) while **Slip Check** verifies the slip automatically (confirming clean matches, rejecting duplicate bank references, and falling back to **Host** review on any mismatch or error). A **Confirmed** **Booking** gets a **Ticket**, which the **Host** scans at **Check-in**, and unlocks the **Studio**'s **Host Contact**. After the **Session**, the **Guest** can write a **Review**. Goooodstuff never holds money: every **Refund** is sent by the **Host** and only recorded in the app.
+
+## 2. Subdomains
+
+| Subdomain                | Kind       | What it covers                                                                                              | Main terms                                                                     |
+| ------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| **Booking & Payment**    | Core       | Turning interest into a paid, verified, checked-in **Seat**. This is what makes Goooodstuff different.      | Booking, Seat Hold, Transfer Slip, Slip Check, Ticket, Check-in, Refund        |
+| **Catalog & Scheduling** | Core       | What **Hosts** offer and when.                                                                              | Listing, Package Option, Session, Capacity, Seat, Cancellation Policy          |
+| **Host & Studio**        | Supporting | Becoming a **Host**, running a **Studio**, **Host Verification**, **Host Contact**.                         | Host, Studio, Host Onboarding, Host Verification, Platform Admin, Host Contact |
+| **Discovery**            | Supporting | Finding the right **Listing**.                                                                              | Discover, For You, Interests, Favorite Neighborhood, Saved Listing             |
+| **Reputation**           | Supporting | Verified feedback from real **Guests**.                                                                     | Review                                                                         |
+| **Identity**             | Generic    | Sign-in, **Auth sessions** and profiles. Off-the-shelf (Supabase Auth).                                     | User, Visitor, Auth session                                                    |
+| **Notifications**        | Generic    | Emails sent when a **Booking** or **Host Verification** changes. Off-the-shelf (Resend through the Worker). | Domain events (section 5)                                                      |
+
+The repo has **one bounded context** and one glossary (see `docs/agents/domain.md`). The subdomains above are modules inside it, not separate contexts. Split into several contexts (with a `GLOSSARY-MAP.md`) only if one word starts to mean two different things in two areas.
+
+```mermaid
+flowchart LR
+  Identity -->|User becomes| HostStudio[Host & Studio]
+  HostStudio -->|Studio publishes| Catalog[Catalog & Scheduling]
+  Catalog -->|Published Listings| Discovery
+  Discovery -->|Guest picks a Session| Booking[Booking & Payment]
+  Booking -->|holds and releases Seats| Catalog
+  Booking -->|non-rejected Booking reads Host Contact| HostStudio
+  Booking -->|Checked In / ended Session| Reputation
+  Reputation -->|rating| Catalog
+  Booking -. events .-> Notifications
+  HostStudio -. events .-> Notifications
+```
+
+## 3. Aggregates and their rules
+
+An aggregate is a cluster of data that changes together and has one entry point that protects its rules. In this codebase the rules are enforced in Postgres (constraints, triggers and RPC functions in `supabase/migrations/`), so a rule holds no matter which screen calls it.
+
+### Studio
+
+- **Root:** Studio (table `studios`). Owned by exactly one **Host** (`owner_id` is unique).
+- **Holds:** name, bio, primary neighborhood, default meeting point / note / Google Maps link, private **Host Contact** (`host_contact`), and **Verification Status** (plus verification link, note, and documents).
+- **Rules:**
+  - A new **Studio** starts **Unverified**.
+  - A **Host** can move it from **Unverified** or **Rejected** to **Pending**, and only with a verification link.
+  - Only a **Platform Admin** can move it to **Approved** or **Rejected**.
+  - Ownership never transfers.
+  - **Host Contact** is hidden from public queries and only readable by the **Studio** owner, a **Platform Admin**, or a **Guest** with a non-rejected **Booking** for that **Studio** (via `get_booking_host_contact`).
+
+### Listing
+
+- **Root:** Listing (table `listings`). Belongs to one **Studio**.
+- **Holds:** content, **Category**, location and Google Maps link, price and youth price, **Package Options** (`pricing_options`), **Cancellation Policy**, **Static PromptPay QR**, **Published**/**Paused**, rating summary.
+- **Rules:**
+  - Title cannot be empty, and price (including any **Package Option** price) is never negative.
+  - A new **Listing** starts **Paused**.
+  - **Publish gate:** a **Paid Listing** (base price above ฿0 or at least one paid **Package Option**) can be **Published** only if its **Studio** is **Approved** and has a **Static PromptPay QR**. A **Free Listing** can be **Published** by any **Studio**.
+  - The rating summary is computed from **Reviews**. Nobody edits it by hand.
+
+### Session
+
+- **Root:** Session (table `sessions`). Belongs to one **Listing**.
+- **Holds:** start and end time, **Capacity**, booked **Seats**, **Open**/**Full**/**Cancelled**, cancel reason.
+- **Rules:**
+  - Booked **Seats** never exceed **Capacity**, and **Capacity** is at least 1.
+  - It ends after it starts.
+  - It becomes **Full** when booked **Seats** reach **Capacity**, and **Open** again when **Seats** are released.
+  - **Capacity** cannot drop below the booked **Seats**.
+  - A **Session** referenced by any **Booking** cannot be deleted (`on delete restrict`); cancel it instead (**Session Cancellation**, reason required).
+
+The **Session** owns the seat count, so every **Booking** command that takes or releases **Seats** also updates its **Session** in the same transaction.
+
+### Booking
+
+- **Root:** Booking (table `bookings`). Points to one **Session** and one **Guest** (or a **Walk-in Guest**).
+- **Holds:** **Adult Seats** and **Youth Seats** (or selected **Package Options**), contact, **Payment Method**, **Transfer Slip** (plus **Slip Check** records in `payment_verifications`), **Booking Status**, **Ticket** code, and **snapshots** of the price, selected **Package Options**, and **Cancellation Policy** at booking time.
+- **Rules:**
+  - At least one **Seat**, and non-empty Guest contact info (phone number or LINE ID).
+  - Only a **Published** **Listing** with an **Open** **Session** that has not started can be booked.
+  - A **Free Listing** uses the **Free** checkout. A **Paid Listing** uses **PromptPay** with a **Transfer Slip**.
+  - **Youth Seats** only when the **Listing** allows youth (standard checkout without **Package Options**).
+  - One **Pending Verification** **Booking** per **Guest** per **Session**.
+  - Price, selected **Package Options**, and **Cancellation Policy** are copied when the **Booking** is made. Later edits to the **Listing** do not change existing **Bookings**.
+  - Each **Ticket** code is unique.
+  - A **Guest** can replace a **Transfer Slip** at most once, and only while **Pending Verification** after a failed **Slip Check** (`mismatch`, `not_found`, or `fraud`).
+
+### Review
+
+- **Root:** Review (table `reviews`). Points to one **Listing** and one **User**.
+- **Rules:**
+  - Rating is 1 to 5 stars and the comment is at most 2,000 characters.
+  - One **Review** per **User** per **Listing**.
+  - Only a **Guest** with a **Checked In** **Booking**, or a **Confirmed** one whose **Session** has ended, can write a **Review**.
+
+### User
+
+- **Root:** profile (table `profiles`), linked one-to-one to the Supabase Auth user.
+- **Holds:** name, contact, **Interests**, **Favorite Neighborhoods**, admin flag.
+- **Rules:** nobody can grant themselves the admin flag.
+
+## 4. Lifecycles
+
+### Booking
+
+```mermaid
+stateDiagram-v2
+  [*] --> PendingVerification: Guest uploads Transfer Slip (Seat Hold)
+  [*] --> Confirmed: Free checkout / Walk-in
+  [*] --> CheckedIn: Walk-in checked in now
+  PendingVerification --> Confirmed: Slip Check passes or Host approves slip
+  PendingVerification --> Rejected: Duplicate bank ref (Slip Check) or Host rejects (Seats released)
+  Confirmed --> CheckedIn: Host checks in Ticket
+  PendingVerification --> RefundPending: Guest cancels / Session Cancellation (paid)
+  Confirmed --> RefundPending: Guest cancels / Session Cancellation (paid)
+  PendingVerification --> Cancelled: Session Cancellation (free)
+  Confirmed --> Cancelled: Guest cancels / Session Cancellation (free)
+  RefundPending --> Refunded: Host marks Refund sent
+  Rejected --> [*]
+  Cancelled --> [*]
+  Refunded --> [*]
+  CheckedIn --> [*]
+```
+
+- A **Guest** can cancel only a **Pending Verification** or **Confirmed** **Booking**, only under **Free Cancellation (24h)** (`free_24h`), and only more than 24 hours before the **Session**. Under **48-hour Reschedule** (`reschedule_48h`), self-cancellation is blocked and the **Guest** is directed to contact the **Host** at least 48 hours ahead. **Non-refundable** (`non_refundable`) allows no Guest cancellation. Cancelling releases the **Seats**.
+- A **Seat Hold** never expires on a timer (ADR 0003). **Slip Check** (ADR 0011) confirms clean slips automatically; any mismatch or error remains **Pending Verification** for the **Host** (and after 12 hours becomes an **Overdue Slip**).
+
+| Glossary term        | Stored value               | My Bookings tab |
+| -------------------- | -------------------------- | --------------- |
+| Pending Verification | `pending_verification`     | Upcoming        |
+| Confirmed            | `confirmed`                | Upcoming        |
+| Checked In           | `checked_in`               | Completed       |
+| Rejected             | `rejected`                 | Cancelled       |
+| Refund Pending       | `cancelled_refund_pending` | Cancelled       |
+| Refunded             | `refunded`                 | Cancelled       |
+| Cancelled            | `cancelled`                | Cancelled       |
+
+### Session
+
+```mermaid
+stateDiagram-v2
+  [*] --> Open
+  Open --> Full: booked Seats reach Capacity
+  Full --> Open: Seats released (cancel, reject, Capacity raised)
+  Open --> Cancelled: Session Cancellation
+  Full --> Cancelled: Session Cancellation
+```
+
+### Listing
+
+`Paused` → `Published` (passes the publish gate) → `Paused` (Host hides it). New **Listings** start **Paused**.
+
+### Studio (Host Verification)
+
+```mermaid
+stateDiagram-v2
+  [*] --> Unverified: Host Onboarding
+  Unverified --> Pending: Host submits verification link
+  Rejected --> Pending: Host resubmits
+  Pending --> Approved: Platform Admin approves
+  Pending --> Rejected: Platform Admin rejects
+```
+
+## 5. Domain events
+
+Events are named in the past tense and each one sends an email. They live in `src/lib/bookingNotifications.ts` and `worker/routes/hostVerification.ts`.
+
+| Event               | Raised when                                                      | Told                    |
+| ------------------- | ---------------------------------------------------------------- | ----------------------- |
+| `slip_uploaded`     | A **Guest** uploads a **Transfer Slip**                          | **Host**                |
+| `booking_approved`  | **Slip Check** or a **Host** confirms a **Booking**              | **Guest**               |
+| `booking_rejected`  | **Slip Check** (duplicate ref) or a **Host** rejects a slip      | **Guest**               |
+| `guest_cancelled`   | A **Guest** cancels a **Booking**                                | **Host**                |
+| `session_cancelled` | A **Host** cancels a **Session**                                 | Each affected **Guest** |
+| `booking_refunded`  | A **Host** marks a **Refund** sent                               | **Guest**               |
+| `slip_overdue`      | A slip becomes an **Overdue Slip** (handler exists, no cron yet) | **Host**                |
+| `host_applied`      | A **Host** submits **Host Verification**                         | **Platform Admin**      |
+| `host_approved`     | A **Platform Admin** approves a **Studio**                       | **Host**                |
+| `host_rejected`     | A **Platform Admin** rejects a **Studio**                        | **Host**                |
+
+## 6. Commands and where the rules live
+
+| Command (glossary words)                         | Code                                                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Book a **Free Listing**                          | `create_free_booking` RPC                                                                                    |
+| Book a **Paid Listing**                          | `create_paid_booking` RPC                                                                                    |
+| Auto-verify a **Transfer Slip** (**Slip Check**) | `claim_slip_check`, `system_start_slip_check`, `system_confirm_booking`, `system_reject_duplicate_slip` RPCs |
+| Replace a failed **Transfer Slip**               | `guest_replace_transfer_slip` RPC                                                                            |
+| Approve / reject a **Transfer Slip**             | `host_approve_booking`, `host_reject_booking` RPCs                                                           |
+| **Check-in**                                     | `host_check_in_booking` RPC                                                                                  |
+| Add a **Walk-in Guest**                          | `host_add_walk_in_guest` RPC                                                                                 |
+| **Guest** cancels a **Booking**                  | `guest_cancel_booking` RPC                                                                                   |
+| **Session Cancellation**                         | `host_cancel_session` RPC                                                                                    |
+| Mark a **Refund** sent                           | `host_mark_booking_refunded` RPC                                                                             |
+| Read **Studio** **Host Contact**                 | `get_booking_host_contact` RPC                                                                               |
+| Edit a **Session**                               | `host_update_session` RPC                                                                                    |
+| Write a **Review**                               | `submit_listing_review` RPC                                                                                  |
+| Publish a **Listing**                            | `enforce_listing_publish_gate` trigger                                                                       |
+
+The frontend calls these through `src/services/` and keeps local state in `src/store/AppStoreContext.tsx`.
+
+## 7. Where the code still uses old words
+
+These names predate the glossary. Use the glossary word in new code, and rename the old ones when you next touch that area. Do not rename the `localStorage` keys without following rule 4 in `AGENTS.md`.
+
+| In the code                                                          | Glossary word                                            |
+| -------------------------------------------------------------------- | -------------------------------------------------------- |
+| `Booking.activitySlug`, `activityTitle`, `activityImage`; "activity" | **Listing**                                              |
+| `Listing.slots`, `nextSlotLabel`, "slot"                             | **Session**                                              |
+| `Booking.status` holding `upcoming`/`completed`/`cancelled`          | My Bookings tab (`BookingTab`), not a **Booking Status** |
+| "Explorer" in onboarding and profile copy                            | **Guest**                                                |
+| "Workshop Host" in profile copy                                      | **Host** (marketing copy may still say "workshop")       |
+| `Listing.maxGroupSize`                                               | default **Capacity** for new **Sessions**                |
+| `profiles` table                                                     | **User**                                                 |
+
+## 8. How to change the language
+
+1. Propose the new or changed term in the issue or pull request.
+2. Update `GLOSSARY.md` in the same pull request as the code that uses it.
+3. If the change is hard to reverse and a real trade-off, also write an ADR (see `AGENTS.md`).
