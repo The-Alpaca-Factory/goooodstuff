@@ -63,3 +63,8 @@ export function describePromptPayTarget({ type, target }: PromptPayTarget) {
         : 'national ID';
   return `This QR pays ${label} ${masked}`;
 }
+
+// What goes in the old promptpay_id column. A shop biller ID is not an account a Guest can pay, so it is never mirrored.
+export function promptPayIdMirror({ type, target }: PromptPayTarget) {
+  return type === 'biller' ? null : target;
+}

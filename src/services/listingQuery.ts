@@ -40,7 +40,9 @@ export const LISTING_PUBLIC_SELECT = `
     verification_status,
     default_promptpay_qr_url,
     default_promptpay_account_name,
-    default_promptpay_id
+    default_promptpay_id,
+    default_promptpay_target_type,
+    default_promptpay_target
   ),
   sessions (
     id,

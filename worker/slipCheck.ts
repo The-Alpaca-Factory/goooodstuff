@@ -449,13 +449,20 @@ export async function processSlipCheck(
     return;
   }
 
-  const { data: listing } = await admin
+  const { data: listing, error: listingError } = await admin
     .from('listings')
     .select(
       'promptpay_qr_url, promptpay_target_type, promptpay_target, studio:studios(default_promptpay_target_type, default_promptpay_target)',
     )
     .eq('id', booking.listing_id)
     .maybeSingle<ListingTargetRow>();
+  if (listingError) {
+    // The check goes on without a receiver and the Host reviews the slip
+    log('warn', 'slip check could not read the PromptPay target', {
+      bookingId,
+      message: listingError.message,
+    });
+  }
 
   // Only the job that claimed the slip may call the provider (it charges per call)
   const { data: owns, error: startError } = await admin.rpc(

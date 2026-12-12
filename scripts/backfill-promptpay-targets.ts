@@ -6,6 +6,7 @@ import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 import {
   parsePromptPayQr,
+  promptPayIdMirror,
   type PromptPayTarget,
 } from '../src/utils/promptpayQr';
 
@@ -53,10 +54,15 @@ const mask = (value: string) => `${value.slice(0, 3)}…${value.slice(-3)}`;
 
 async function main() {
   const apply = process.argv.includes('--apply');
-  const url = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL;
+  const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
+  if (apply && !process.env.SUPABASE_URL) {
+    throw new Error('--apply needs SUPABASE_URL set explicitly.');
+  }
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
-    throw new Error('Set VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
+    throw new Error(
+      'Set SUPABASE_URL (or VITE_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY.',
+    );
   }
   const db = createClient(url, key, { auth: { persistSession: false } });
 
@@ -118,7 +124,7 @@ async function main() {
             .update({
               [t.type]: outcome.target.type,
               [t.target]: outcome.target.target,
-              [t.mirror]: outcome.target.target,
+              [t.mirror]: promptPayIdMirror(outcome.target),
             })
             .eq('id', row.id);
           if (updateError) {

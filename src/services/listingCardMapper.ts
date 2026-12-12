@@ -36,6 +36,8 @@ export interface DbStudioSummary {
   default_promptpay_qr_url?: string | null;
   default_promptpay_account_name?: string | null;
   default_promptpay_id?: string | null;
+  default_promptpay_target_type?: string | null;
+  default_promptpay_target?: string | null;
 }
 
 export interface DbSessionRow {
@@ -408,11 +410,15 @@ export function mapDbListingToListing(
     ? row.promptpay_id?.trim() || studio?.default_promptpay_id?.trim()
     : studio?.default_promptpay_id?.trim() || row.promptpay_id?.trim();
 
+  const targetType = hasListingQr
+    ? row.promptpay_target_type
+    : studio?.default_promptpay_target_type;
+  const targetValue = hasListingQr
+    ? row.promptpay_target
+    : studio?.default_promptpay_target;
   const listingTarget =
-    hasListingQr &&
-    row.promptpay_target &&
-    isPromptPayTargetType(row.promptpay_target_type)
-      ? { type: row.promptpay_target_type, target: row.promptpay_target }
+    targetValue && isPromptPayTargetType(targetType)
+      ? { type: targetType, target: targetValue }
       : undefined;
 
   const promptPayQr: PromptPayQrConfig | undefined = effectiveQrUrl

@@ -68,7 +68,7 @@ supabase db push
 After the migration that adds the PromptPay target columns (#331), run the one-off backfill once per environment. It decodes each stored Static PromptPay QR and writes its PromptPay Target. It is a dry run unless you pass `--apply`, and it never changes a QR it cannot decode:
 
 ```bash
-# VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must point at the environment you are backfilling
+# SUPABASE_URL (or VITE_SUPABASE_URL for a dry run) and SUPABASE_SERVICE_ROLE_KEY must point at the environment you are backfilling; --apply needs SUPABASE_URL
 bun scripts/backfill-promptpay-targets.ts            # dry run: prints a count per outcome
 bun scripts/backfill-promptpay-targets.ts --apply    # writes the targets
 ```

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   describePromptPayTarget,
+  promptPayIdMirror,
   parsePromptPayQr,
 } from '../../src/utils/promptpayQr';
 import { crc16 } from '../../src/utils/slipQr';
 
 function tlv(tag: string, value: string): string {
-  return `${tag}${String(value.length).padStart(2, '0')}${value}`;
+  return `${tag}${String(new TextEncoder().encode(value).length).padStart(2, '0')}${value}`;
 }
 
 function qr(
@@ -73,6 +74,17 @@ describe('parsePromptPayQr', () => {
     });
   });
 
+  it('reads a QR with a Thai merchant name (CRC over UTF-8 bytes)', () => {
+    expect(
+      parsePromptPayQr(
+        qr({
+          account: merchant('03', '004990000000123'),
+          extra: tlv('59', 'ร้านทดสอบ'),
+        }),
+      ),
+    ).toEqual({ type: 'ewallet', target: '004990000000123' });
+  });
+
   it('rejects a fixed amount', () => {
     expect(
       parsePromptPayQr(
@@ -126,5 +138,19 @@ describe('describePromptPayTarget', () => {
     expect(describePromptPayTarget({ type: 'biller', target: '1' })).toBe(
       'Shop QR: bookings paid to it will need your review.',
     );
+  });
+});
+
+describe('promptPayIdMirror', () => {
+  it('mirrors an account target and never a biller', () => {
+    expect(promptPayIdMirror({ type: 'phone', target: '0941234744' })).toBe(
+      '0941234744',
+    );
+    expect(
+      promptPayIdMirror({ type: 'ewallet', target: '004990000000855' }),
+    ).toBe('004990000000855');
+    expect(
+      promptPayIdMirror({ type: 'biller', target: '010753600031501' }),
+    ).toBeNull();
   });
 });

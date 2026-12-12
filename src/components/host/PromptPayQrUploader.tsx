@@ -5,6 +5,7 @@ import { uploadListingAsset } from '../../services/hostListingsService';
 import type { PromptPayQrConfig } from '../../types';
 import {
   describePromptPayTarget,
+  promptPayIdMirror,
   parsePromptPayQr,
 } from '../../utils/promptpayQr';
 import { decodeSlipQrText } from '../../utils/slipQr';
@@ -180,7 +181,12 @@ export function PromptPayQrUploader({
         qrImageUrl,
         accountName: draftAccountName.trim() || undefined,
         ...(target
-          ? { promptPayTarget: target, promptPayId: target.target }
+          ? {
+              promptPayTarget: target,
+              ...(promptPayIdMirror(target)
+                ? { promptPayId: promptPayIdMirror(target)! }
+                : {}),
+            }
           : {}),
       });
     } catch (err) {
