@@ -16,6 +16,15 @@ import {
   takeEarlyListings,
 } from '../services/prefetchedListings';
 import { useAuth } from './auth';
+import {
+  identify,
+  reset as resetAnalytics,
+  setAnalyticsConsent,
+} from '../services/analytics';
+import {
+  createAnalyticsConsent,
+  hasAnalyticsConsent,
+} from '../utils/analyticsConsent';
 import type { ListingCategory, Listing } from '../types';
 import {
   DEFAULT_PROFILE,
@@ -246,6 +255,25 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     isFirstPersistRef.current = false;
   }, [state, showToast]);
 
+  const analyticsAccepted = hasAnalyticsConsent(state.analyticsConsent);
+  useEffect(() => {
+    setAnalyticsConsent(analyticsAccepted);
+  }, [analyticsAccepted]);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (authLoading) return;
+    if (userId) identify(userId);
+    else resetAnalytics();
+  }, [authLoading, userId]);
+
+  const setAnalyticsChoice = useCallback((accepted: boolean) => {
+    setState((prev) => ({
+      ...prev,
+      analyticsConsent: createAnalyticsConsent(accepted),
+    }));
+  }, []);
+
   const publishedHostListings = useMemo(
     () => state.hostWorkshops.filter((w) => w.status !== 'paused'),
     [state.hostWorkshops],
@@ -326,6 +354,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       submitStudioVerification,
       loginUser,
       signOut,
+      setAnalyticsChoice,
       showToast,
       clearToast,
     }),
@@ -350,6 +379,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       submitStudioVerification,
       loginUser,
       signOut,
+      setAnalyticsChoice,
       showToast,
       clearToast,
     ],
@@ -377,8 +407,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const profile = useMemo<ProfileSlice>(
-    () => ({ profile: state.profile }),
-    [state.profile],
+    () => ({
+      profile: state.profile,
+      analyticsConsent: state.analyticsConsent,
+    }),
+    [state.profile, state.analyticsConsent],
   );
 
   const host = useMemo<HostSlice>(

@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type Context } from 'react';
 import type { StudioRow } from '../lib/supabase';
 import type { NormalizedStudioProfileInput } from '../utils/studioProfile';
 import type {
+  AnalyticsConsent,
   Booking,
   UserProfile,
   Listing,
@@ -43,6 +44,7 @@ export interface AppActions {
   };
   loginUser: (contact?: string) => void;
   signOut: () => void;
+  setAnalyticsChoice: (accepted: boolean) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;
 }
@@ -60,6 +62,7 @@ export interface BookingsSlice {
 
 export interface ProfileSlice {
   profile: UserProfile;
+  analyticsConsent: AnalyticsConsent | null;
 }
 
 export interface HostSlice {

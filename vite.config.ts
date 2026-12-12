@@ -40,6 +40,8 @@ export default defineConfig(({ mode }) => {
               },
               { name: 'preload-helper', test: /vite[\\/]preload-helper/ },
               { name: 'supabase-js', test: /node_modules[\\/]@supabase[\\/]/ },
+              // Own chunk so the shared vendor chunk stays PostHog-free and PostHog loads only after consent
+              { name: 'posthog', test: /node_modules[\\/]posthog-js[\\/]/ },
               { name: 'vendor', test: /node_modules[\\/]/ },
             ],
           },

@@ -13,7 +13,7 @@ These rules protect the app and the deploy. Follow them on every change.
 5. **Use `src/utils/navigation.ts` for back navigation.** Pass `createListingNavState(...)` when you open a listing, and read it with `getListingOrigin(...)`. Do not use `navigate(-1)` in the listing or booking flow, because it can loop between the listing and booking steps in the browser history.
 6. **No backend, no secrets, no real payments.** The PromptPay QR and Card payments are mock flows. Every `VITE_*` value is public in the bundle.
 7. **Keep migrations backward-compatible.** A deploy applies migrations before the new frontend goes live, so the frontend that is live must keep working on the new schema.
-8. **Keep environments isolated.** Dev and production use separate Workers, Supabase projects and GitHub environments (`docs/adr/0006-dev-on-merge-production-on-release-tag.md`). Never put a production value in the `dev` environment or at repo level.
+8. **Keep environments isolated.** Dev and production use separate Workers, Supabase projects and GitHub environments (`docs/adr/0006-dev-on-merge-production-on-release-tag.md`). Never put a production value in the `dev` environment or at repo level. The one exception is the write-only PostHog project key `VITE_POSTHOG_KEY`, which is the same in both (`docs/adr/0010-one-posthog-project-for-all-environments.md`).
 
 ## Conventions
 

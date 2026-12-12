@@ -6,6 +6,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { track } from '../services/analytics';
 import { ALL_CATEGORIES, formatDateShort } from '../data/listings';
 import {
   useAppActions,
@@ -48,6 +49,10 @@ export function DiscoverPage() {
   useEffect(() => {
     ensurePublicListings();
   }, [ensurePublicListings]);
+
+  useEffect(() => {
+    track('discover_viewed');
+  }, []);
   const { profile } = useProfileSlice();
 
   const { isSupabaseConfigured, user } = useAuth();

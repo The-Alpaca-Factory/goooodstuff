@@ -6,6 +6,7 @@ import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
 import { useAuth } from '../store/auth';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { NavDrawer } from '../components/NavDrawer';
+import { AnalyticsSection } from '../components/profile/AnalyticsSection';
 import { ContactDetailsSection } from '../components/profile/ContactDetailsSection';
 import { InterestsSection } from '../components/profile/InterestsSection';
 import { NeighborhoodsSection } from '../components/profile/NeighborhoodsSection';
@@ -22,6 +23,8 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const {
     profile,
+    analyticsConsent,
+    setAnalyticsChoice,
     bookings,
     savedSlugs,
     getListing,
@@ -151,6 +154,11 @@ export default function ProfilePage() {
             toggleSave(slug);
             showToast('Removed from saved');
           }}
+        />
+
+        <AnalyticsSection
+          consent={analyticsConsent}
+          onChange={setAnalyticsChoice}
         />
 
         <section className="border-t border-border pt-5">

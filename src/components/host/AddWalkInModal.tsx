@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { track } from '../../services/analytics';
 import {
   AlertCircle,
   CheckCircle2,
@@ -241,6 +242,7 @@ export function AddWalkInModal({
         return;
       }
 
+      if (checkInNow) track('guest_checked_in');
       showToast(
         checkInNow
           ? `Added & checked in ${trimmedName}`

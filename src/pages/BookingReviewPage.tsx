@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { track } from '../services/analytics';
 import {
   useLocation,
   useNavigate,
@@ -161,6 +162,11 @@ export default function BookingReviewPage() {
     isSupabaseConfigured,
     guestContact,
   ]);
+
+  const reviewSlug = listing?.slug;
+  useEffect(() => {
+    if (reviewSlug) track('review_opened', { listing_slug: reviewSlug });
+  }, [reviewSlug]);
 
   const maxGuests = useMemo(() => {
     if (!listing) return 8;

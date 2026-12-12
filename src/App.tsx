@@ -13,6 +13,8 @@ import { ToastProvider } from './store/ToastContext';
 import { AppStoreProvider } from './store/AppStoreContext';
 import { MobileShell } from './components/MobileShell';
 import { PageErrorBoundary } from './components/PageErrorBoundary';
+import { AnalyticsConsentPrompt } from './components/AnalyticsConsentPrompt';
+import { AnalyticsRouteTracker } from './components/AnalyticsRouteTracker';
 import { ToastHost } from './components/ToastHost';
 import { ListingHeroPlaceholder } from './components/listing/ListingHeroImage';
 import { readInjectedListingHero } from './services/listingHero';
@@ -89,6 +91,7 @@ export default function App() {
       <ToastProvider>
         <AppStoreProvider>
           <BrowserRouter basename={import.meta.env.BASE_URL}>
+            <AnalyticsRouteTracker />
             <MobileShell>
               <PageErrorBoundary>
                 <Suspense fallback={<PageFallback />}>
@@ -158,6 +161,7 @@ export default function App() {
                   </Routes>
                 </Suspense>
               </PageErrorBoundary>
+              <AnalyticsConsentPrompt />
               <ToastHost />
             </MobileShell>
           </BrowserRouter>
