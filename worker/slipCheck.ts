@@ -457,6 +457,12 @@ export async function processSlipCheck(
   );
 
   if (outcome.kind === 'retry') {
+    log('warn', 'slip check will retry', {
+      bookingId,
+      attempts: message.attempts,
+      rawCode: outcome.rawCode,
+      reason: outcome.reason,
+    });
     if (message.attempts < SLIP_CHECK_MAX_ATTEMPTS) {
       message.retry({ delaySeconds: backoffSeconds(message.attempts) });
       return;

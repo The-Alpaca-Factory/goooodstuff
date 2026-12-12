@@ -186,6 +186,29 @@ describe('Slip2GoVerifier', () => {
     expect(doFetch).not.toHaveBeenCalled();
   });
 
+  it('calls the global fetch without a this binding by default', async () => {
+    // Workers rejects fetch called with another object as `this` ("Illegal invocation").
+    const strictFetch = vi.fn(function (this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError('Illegal invocation');
+      }
+      return Promise.resolve(
+        Response.json({ code: '200000', message: 'ok', data }),
+      );
+    });
+    vi.stubGlobal('fetch', strictFetch);
+    try {
+      const outcome = await new Slip2GoVerifier('https://x', 'sk').verify(
+        booking,
+        slip,
+      );
+      expect(result(outcome).status).toBe('passed');
+      expect(strictFetch).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('retries on a network error and on an HTTP 5xx without a body code', async () => {
     const down = new Slip2GoVerifier('https://x', 'sk', (async () => {
       throw new Error('boom');
