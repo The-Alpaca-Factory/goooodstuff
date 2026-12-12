@@ -123,7 +123,10 @@ function setup(options: {
     },
     inserted: [],
     rpcs: [],
-    rpcResults: { slip_ref_conflict: { data: options.conflict ?? 'none' } },
+    rpcResults: {
+      system_start_slip_check: { data: true },
+      slip_ref_conflict: { data: options.conflict ?? 'none' },
+    },
     insertError: options.insertError ?? null,
   };
   return db;
@@ -132,13 +135,18 @@ function setup(options: {
 function run(
   db: Db,
   outcome: VerifyOutcome,
-  message: Partial<{ body: SlipCheckMessage; attempts: number }> = {},
+  message: Partial<{
+    id: string;
+    body: SlipCheckMessage;
+    attempts: number;
+  }> = {},
 ) {
   const verifier: PaymentVerifier = {
     provider: 'slip2go',
     verify: vi.fn(async () => outcome),
   };
   const msg = {
+    id: message.id ?? 'm1',
     body: message.body ?? { bookingId: 'b1' },
     attempts: message.attempts ?? 1,
     ack: vi.fn(),
@@ -177,10 +185,11 @@ describe('processSlipCheck', () => {
       booking_id: 'b1',
     });
     expect(db.rpcs.map((r) => r.name)).toEqual([
+      'system_start_slip_check',
       'slip_ref_conflict',
       'system_confirm_booking',
     ]);
-    expect(db.rpcs[1].args).toEqual({
+    expect(db.rpcs[2].args).toEqual({
       p_booking_id: 'b1',
       p_verification_id: 'v1',
     });
@@ -245,7 +254,10 @@ describe('processSlipCheck', () => {
     });
     await done;
     expect(db.inserted[0]).toMatchObject({ status: 'mismatch', amount: 400 });
-    expect(db.rpcs.map((r) => r.name)).toEqual(['slip_ref_conflict']);
+    expect(db.rpcs.map((r) => r.name)).toEqual([
+      'system_start_slip_check',
+      'slip_ref_conflict',
+    ]);
   });
 
   it('rejects a mismatch whose reference is on another active Booking', async () => {
@@ -526,6 +538,29 @@ describe('stuck Booking protection', () => {
   });
 });
 
+describe('one provider call per slip', () => {
+  it('acks a second message for the same slip without calling the provider', async () => {
+    const db = setup({});
+    db.rpcResults.system_start_slip_check = { data: false };
+    const { msg, verifier, done } = run(db, passed, { id: 'm2' });
+    await done;
+    expect(verifier.verify).not.toHaveBeenCalled();
+    expect(msg.ack).toHaveBeenCalled();
+    expect(db.inserted).toHaveLength(0);
+  });
+
+  it('lets a retry of the owning message proceed, passing its id', async () => {
+    const db = setup({});
+    const { verifier, done } = run(db, passed, { id: 'm1', attempts: 2 });
+    await done;
+    expect(db.rpcs[0]).toEqual({
+      name: 'system_start_slip_check',
+      args: { p_booking_id: 'b1', p_job_id: 'm1' },
+    });
+    expect(verifier.verify).toHaveBeenCalled();
+  });
+});
+
 describe('slip path safety', () => {
   const uid = '11111111-1111-4111-8111-111111111111';
   const other = '22222222-2222-4222-8222-222222222222';
@@ -675,18 +710,19 @@ describe('handleVerifySlip', () => {
     const { ctx, send, claim } = route({ booking: pending, claimed: false });
     const res = await handleVerifySlip('b1', null, ctx);
     expect(res.status).toBe(202);
-    expect(await res.json()).toEqual({ queued: false, checked: true });
+    expect(await res.json()).toEqual({ queued: false });
     expect(claim).toHaveBeenCalledWith('claim_slip_check', {
       p_booking_id: 'b1',
     });
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('releases the claim and returns 503 when the queue send fails', async () => {
+  it('returns 503 without releasing the claim when the queue send fails', async () => {
     const { ctx, claim } = route({ booking: pending, sendFails: true });
     const res = await handleVerifySlip('b1', null, ctx);
     expect(res.status).toBe(503);
-    expect(claim).toHaveBeenCalledWith('release_slip_check_claim', {
+    expect(claim).toHaveBeenCalledTimes(1);
+    expect(claim).toHaveBeenCalledWith('claim_slip_check', {
       p_booking_id: 'b1',
     });
   });

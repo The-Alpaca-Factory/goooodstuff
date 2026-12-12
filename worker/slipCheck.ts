@@ -76,7 +76,7 @@ interface VerificationRow {
 
 type JobMessage = Pick<
   Message<SlipCheckMessage>,
-  'body' | 'attempts' | 'ack' | 'retry'
+  'id' | 'body' | 'attempts' | 'ack' | 'retry'
 >;
 
 export interface SlipCheckDeps {
@@ -429,6 +429,19 @@ export async function processSlipCheck(
     .select('promptpay_id')
     .eq('id', booking.listing_id)
     .maybeSingle<{ promptpay_id: string | null }>();
+
+  // Only the first message of a slip may call the provider (it charges per call); a retry of that message passes
+  const { data: owns, error: startError } = await admin.rpc(
+    'system_start_slip_check',
+    { p_booking_id: bookingId, p_job_id: message.id },
+  );
+  if (startError) {
+    throw new Error(`system_start_slip_check failed: ${startError.message}`);
+  }
+  if (owns !== true) {
+    message.ack();
+    return;
+  }
 
   const path = booking.transfer_slip_path;
   const outcome = await deps.verifier.verify(

@@ -14,6 +14,10 @@ alter table public.bookings
 alter table public.bookings
   add column if not exists slip_check_requested_at timestamptz;
 
+-- The queue message that owns the Slip2Go call of the current slip: no other message may call it.
+alter table public.bookings
+  add column if not exists slip_check_job_id text;
+
 create table if not exists public.payment_verifications (
   id uuid primary key default gen_random_uuid(),
   booking_id uuid not null references public.bookings (id) on delete cascade,
@@ -315,7 +319,38 @@ $$;
 revoke all on function public.system_reject_duplicate_slip(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.system_reject_duplicate_slip(uuid, uuid) to service_role;
 
+-- System job: one queue message per slip may call the provider. A retry of the same message passes.
+create or replace function public.system_start_slip_check(
+  p_booking_id uuid,
+  p_job_id text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_owner uuid;
+begin
+  if nullif(trim(coalesce(p_job_id, '')), '') is null then
+    return false;
+  end if;
+
+  update public.bookings
+     set slip_check_job_id = p_job_id
+   where id = p_booking_id
+     and (slip_check_job_id is null or slip_check_job_id = p_job_id)
+  returning id into v_owner;
+
+  return v_owner is not null;
+end;
+$$;
+
+revoke all on function public.system_start_slip_check(uuid, text) from public, anon, authenticated;
+grant execute on function public.system_start_slip_check(uuid, text) to service_role;
+
 -- The Guest of a pending Booking claims the one Slip Check of the current slip. True only for the caller that set it.
+-- A claim can be taken again only after 10 minutes with no result (a failed enqueue); never once a result exists.
 create or replace function public.claim_slip_check(p_booking_id uuid)
 returns boolean
 language plpgsql
@@ -336,7 +371,19 @@ begin
    where id = p_booking_id
      and guest_user_id = v_user_id
      and status = 'pending_verification'
-     and slip_check_requested_at is null
+     and (
+       slip_check_requested_at is null
+       -- Stale: the job was never queued, and no result exists. Once any result exists the claim is final.
+       or (
+         slip_check_requested_at < now() - interval '10 minutes'
+         and not exists (
+           select 1
+             from public.payment_verifications pv
+            where pv.booking_id = bookings.id
+              and pv.created_at >= bookings.slip_check_requested_at
+         )
+       )
+     )
   returning id into v_claimed;
 
   return v_claimed is not null;
@@ -345,37 +392,6 @@ $$;
 
 revoke all on function public.claim_slip_check(uuid) from public, anon;
 grant execute on function public.claim_slip_check(uuid) to authenticated;
-
--- Lets the Guest retry when the job could not be queued after a successful claim.
-create or replace function public.release_slip_check_claim(p_booking_id uuid)
-returns boolean
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_user_id uuid := auth.uid();
-  v_released uuid;
-begin
-  if v_user_id is null then
-    raise exception 'Authentication required'
-      using errcode = '42501';
-  end if;
-
-  update public.bookings
-     set slip_check_requested_at = null
-   where id = p_booking_id
-     and guest_user_id = v_user_id
-     and status = 'pending_verification'
-     and slip_check_requested_at is not null
-  returning id into v_released;
-
-  return v_released is not null;
-end;
-$$;
-
-revoke all on function public.release_slip_check_claim(uuid) from public, anon;
-grant execute on function public.release_slip_check_claim(uuid) to authenticated;
 
 -- Guest replaces the Transfer Slip once, after a failed Slip Check. The Seat Hold stays.
 create or replace function public.guest_replace_transfer_slip(
@@ -449,6 +465,7 @@ begin
          transfer_slip_ref_hint = nullif(left(trim(coalesce(p_ref_hint, '')), 100), ''),
          slip_replaced_at = now(),
          slip_check_requested_at = null,
+         slip_check_job_id = null,
          updated_at = now()
    where id = p_booking_id
    returning * into v_booking;

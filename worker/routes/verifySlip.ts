@@ -53,7 +53,7 @@ export async function handleVerifySlip(
     return jsonResponse({ error: 'Could not request the check' }, 500);
   }
   if (claimed !== true) {
-    return jsonResponse({ queued: false as const, checked: true }, 202);
+    return jsonResponse({ queued: false as const }, 202);
   }
 
   const message: SlipCheckMessage = {
@@ -63,10 +63,7 @@ export async function handleVerifySlip(
   try {
     await ctx.env.SLIP_CHECK_QUEUE.send(message);
   } catch (error) {
-    // Release the claim so the Guest's retry can queue the check again
-    await ctx.userClient.rpc('release_slip_check_claim', {
-      p_booking_id: booking.id,
-    });
+    // The claim stays: a guest-callable release would let a fake slip loop paid Slip2Go calls. A retry claims again after 10 minutes.
     reportError(ctx.env, undefined, error);
     log('error', 'verify slip enqueue failed', errorFields(error));
     return jsonResponse({ error: 'Could not queue the check' }, 503);
