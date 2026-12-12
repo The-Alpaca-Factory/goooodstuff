@@ -192,6 +192,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             studioVerificationLink: undefined,
             studioVerificationNote: undefined,
             studioRejectionNote: undefined,
+            hostContact: undefined,
             isAuthenticated: false,
           },
         };
@@ -235,6 +236,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         studioId: dbStudio?.id,
         studioName: dbStudio?.name,
         hostBio: dbStudio?.bio || undefined,
+        defaultMeetingPoint:
+          dbStudio?.default_meeting_point?.trim() || undefined,
+        defaultMeetingNote: dbStudio?.default_meeting_note?.trim() || undefined,
+        defaultGoogleMapsUrl:
+          dbStudio?.default_google_maps_url?.trim() || undefined,
+        hostContact: dbStudio?.host_contact?.trim() || undefined,
         studioVerificationStatus: dbStudio?.verification_status,
         studioVerificationLink: dbStudio?.verification_link ?? undefined,
         studioVerificationNote: dbStudio?.verification_note ?? null,

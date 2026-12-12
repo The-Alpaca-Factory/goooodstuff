@@ -340,8 +340,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .from('studios')
           .update({
             name: input.name,
-            bio: input.bio,
+            ...(input.bio !== undefined ? { bio: input.bio } : {}),
             primary_neighborhood: input.primary_neighborhood,
+            ...(input.default_meeting_point !== undefined
+              ? { default_meeting_point: input.default_meeting_point }
+              : {}),
             teaching_categories: input.teaching_categories,
             custom_categories: input.custom_categories,
           })
@@ -368,8 +371,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .insert({
           owner_id: user.id,
           name: input.name,
-          bio: input.bio,
+          bio: input.bio ?? '',
           primary_neighborhood: input.primary_neighborhood,
+          default_meeting_point: input.default_meeting_point ?? '',
           teaching_categories: input.teaching_categories,
           custom_categories: input.custom_categories,
           verification_status: 'unverified',

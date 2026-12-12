@@ -9,6 +9,7 @@ import type {
   UserRole,
 } from '../types';
 import { sanitizeAnalyticsConsent } from '../utils/analyticsConsent';
+import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 import {
   sanitizeBooking,
   sanitizeHostWorkshop,
@@ -73,6 +74,12 @@ function sanitizeOptionalNote(raw: unknown): string | null | undefined {
   return trimmed || null;
 }
 
+function sanitizeOptionalTrimmedString(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return trimmed || undefined;
+}
+
 export const STORAGE_KEY = 'goooodstuff_poc_v1';
 export interface PersistedState {
   bookings: Booking[];
@@ -122,10 +129,16 @@ export function loadInitialState(): PersistedState {
         ? rawProfile.studioName.trim()
         : undefined;
     const studioAddress = sanitizeStudioAddress(rawProfile.studioAddress);
-    const hostBio =
-      typeof rawProfile.hostBio === 'string' && rawProfile.hostBio.trim()
-        ? rawProfile.hostBio.trim()
-        : undefined;
+    const hostBio = sanitizeOptionalTrimmedString(rawProfile.hostBio);
+    const defaultMeetingPoint = sanitizeOptionalTrimmedString(
+      rawProfile.defaultMeetingPoint,
+    );
+    const defaultMeetingNote = sanitizeOptionalTrimmedString(
+      rawProfile.defaultMeetingNote,
+    );
+    const defaultGoogleMapsUrl =
+      getSafeGoogleMapsUrl(rawProfile.defaultGoogleMapsUrl) ?? undefined;
+    const hostContact = sanitizeOptionalTrimmedString(rawProfile.hostContact);
     const customCategories = sanitizeCustomCategories(
       rawProfile.customCategories,
     );
@@ -156,6 +169,16 @@ export function loadInitialState(): PersistedState {
         ...(studioName ? { studioName } : { studioName: undefined }),
         ...(studioAddress ? { studioAddress } : {}),
         ...(hostBio ? { hostBio } : { hostBio: undefined }),
+        ...(defaultMeetingPoint
+          ? { defaultMeetingPoint }
+          : { defaultMeetingPoint: undefined }),
+        ...(defaultMeetingNote
+          ? { defaultMeetingNote }
+          : { defaultMeetingNote: undefined }),
+        ...(defaultGoogleMapsUrl
+          ? { defaultGoogleMapsUrl }
+          : { defaultGoogleMapsUrl: undefined }),
+        ...(hostContact ? { hostContact } : { hostContact: undefined }),
         ...(studioVerificationStatus
           ? { studioVerificationStatus }
           : { studioVerificationStatus: undefined }),

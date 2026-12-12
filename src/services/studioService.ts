@@ -10,6 +10,7 @@ import {
 import type { EmailMessage, EmailTransport } from '../lib/emailTransport';
 import { createApiClient, readSuccess } from '../lib/notificationApi';
 import type { SubmitStudioVerificationInput } from '../types';
+import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 import {
   getVerificationSubmissionRejection,
   validateStudioVerificationInput,
@@ -33,6 +34,10 @@ export interface SubmitHostApplicationInput {
   primaryNeighborhood: string;
   teachingCategories: string[];
   customCategories?: string[];
+  defaultMeetingPoint?: string;
+  defaultMeetingNote?: string;
+  defaultGoogleMapsUrl?: string | null;
+  hostContact?: string | null;
 }
 
 export type UpdateStudioProfileInput = SubmitHostApplicationInput;
@@ -385,14 +390,63 @@ export async function fetchMyStudio(
   return { studio: withPrivate.row, error: withPrivate.error };
 }
 
-function normalizeStudioWriteFields(input: UpdateStudioProfileInput) {
-  return {
-    name: input.name.trim(),
-    bio: input.bio?.trim() ?? '',
+interface StudioWriteFields {
+  name: string;
+  bio?: string;
+  primary_neighborhood: string;
+  teaching_categories: string[];
+  custom_categories: string[];
+  default_meeting_point?: string;
+  default_meeting_note?: string;
+  default_google_maps_url?: string | null;
+  host_contact?: string | null;
+}
+
+function validateAndNormalizeStudioWriteFields(
+  input: UpdateStudioProfileInput,
+):
+  | { fields: StudioWriteFields; error: null }
+  | { fields: null; error: string } {
+  const name = input.name.trim();
+  if (!name) {
+    return { fields: null, error: 'Studio name is required.' };
+  }
+
+  const fields: StudioWriteFields = {
+    name,
+    ...(input.bio !== undefined ? { bio: input.bio.trim() } : {}),
     primary_neighborhood: input.primaryNeighborhood.trim() || 'Ari',
     teaching_categories: cleanStringList(input.teachingCategories),
     custom_categories: cleanStringList(input.customCategories),
   };
+
+  if (input.defaultMeetingPoint !== undefined) {
+    fields.default_meeting_point = input.defaultMeetingPoint.trim();
+  }
+  if (input.defaultMeetingNote !== undefined) {
+    fields.default_meeting_note = input.defaultMeetingNote.trim();
+  }
+  if (input.defaultGoogleMapsUrl !== undefined) {
+    const rawMaps = input.defaultGoogleMapsUrl?.trim() ?? '';
+    if (!rawMaps) {
+      fields.default_google_maps_url = null;
+    } else {
+      const safeMaps = getSafeGoogleMapsUrl(rawMaps);
+      if (!safeMaps) {
+        return {
+          fields: null,
+          error:
+            'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).',
+        };
+      }
+      fields.default_google_maps_url = safeMaps;
+    }
+  }
+  if (input.hostContact !== undefined) {
+    fields.host_contact = input.hostContact?.trim() || null;
+  }
+
+  return { fields, error: null };
 }
 
 export async function updateStudioProfile(
@@ -404,9 +458,9 @@ export async function updateStudioProfile(
     return { studio: null, error: 'Supabase is not configured.' };
   }
 
-  const fields = normalizeStudioWriteFields(input);
-  if (!fields.name) {
-    return { studio: null, error: 'Studio name is required.' };
+  const validated = validateAndNormalizeStudioWriteFields(input);
+  if (validated.error !== null) {
+    return { studio: null, error: validated.error };
   }
 
   const {
@@ -425,7 +479,7 @@ export async function updateStudioProfile(
   // verification_status is omitted so approved/pending/rejected status stays intact
   const { data, error } = await client
     .from('studios')
-    .update(fields)
+    .update(validated.fields)
     .eq('owner_id', user.id)
     .select(STUDIO_PUBLIC_COLUMNS)
     .maybeSingle<StudioPublicRow>();
@@ -459,13 +513,13 @@ export async function submitHostApplication(
     };
   }
 
-  const fields = normalizeStudioWriteFields(input);
-  if (!fields.name) {
+  const validated = validateAndNormalizeStudioWriteFields(input);
+  if (validated.error !== null) {
     return {
       studio: null,
       isUpdate: false,
       notification: { sent: false, mode: 'skipped' },
-      error: 'Studio name is required.',
+      error: validated.error,
     };
   }
 
@@ -504,7 +558,7 @@ export async function submitHostApplication(
   if (existing) {
     const { data, error } = await client
       .from('studios')
-      .update(fields)
+      .update(validated.fields)
       .eq('owner_id', user.id)
       .select(STUDIO_PUBLIC_COLUMNS)
       .single<StudioPublicRow>();
@@ -531,7 +585,8 @@ export async function submitHostApplication(
     .from('studios')
     .insert({
       owner_id: user.id,
-      ...fields,
+      bio: validated.fields.bio ?? '',
+      ...validated.fields,
       verification_status: 'unverified',
     })
     .select(STUDIO_PUBLIC_COLUMNS)

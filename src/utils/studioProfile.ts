@@ -7,6 +7,10 @@ export interface StudioProfileFormValues {
   name: string;
   bio: string;
   primaryNeighborhood: string;
+  defaultMeetingPoint: string;
+  defaultGoogleMapsUrl: string;
+  defaultMeetingNote: string;
+  hostContact: string;
   teachingCategories: ListingCategory[];
   customCategoriesText: string;
 }
@@ -15,6 +19,10 @@ export interface NormalizedStudioProfileInput {
   name: string;
   bio: string;
   primaryNeighborhood: string;
+  defaultMeetingPoint: string;
+  defaultGoogleMapsUrl: string | null;
+  defaultMeetingNote: string;
+  hostContact: string | null;
   teachingCategories: ListingCategory[];
   customCategories: string[];
 }
@@ -22,6 +30,7 @@ export interface NormalizedStudioProfileInput {
 export interface StudioProfileFormErrors {
   name?: string;
   primaryNeighborhood?: string;
+  defaultGoogleMapsUrl?: string;
 }
 
 export interface StudioVerificationNotice {
@@ -32,6 +41,22 @@ export interface StudioVerificationNotice {
 }
 
 const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
+
+// Matches studios_default_google_maps_url_safe: strictly https:// with a domain and no whitespace
+export function getSafeGoogleMapsUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.trim();
+    if (!host || !host.includes('.')) return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
 
 function normalizeCategoryList(
   raw: readonly string[] | undefined,
@@ -59,6 +84,18 @@ export function buildInitialStudioProfileForm(
     studio?.primary_neighborhood?.trim() ||
     profile.savedAreas?.[0]?.trim() ||
     'Ari';
+  const defaultMeetingPoint = studio
+    ? (studio.default_meeting_point?.trim() ?? '')
+    : (profile.defaultMeetingPoint?.trim() ?? '');
+  const defaultGoogleMapsUrl = studio
+    ? (studio.default_google_maps_url?.trim() ?? '')
+    : (profile.defaultGoogleMapsUrl?.trim() ?? '');
+  const defaultMeetingNote = studio
+    ? (studio.default_meeting_note?.trim() ?? '')
+    : (profile.defaultMeetingNote?.trim() ?? '');
+  const hostContact = studio
+    ? (studio.host_contact?.trim() ?? '')
+    : (profile.hostContact?.trim() ?? '');
   const teachingCategories = normalizeCategoryList(
     studio ? studio.teaching_categories : profile.interests,
   );
@@ -70,6 +107,10 @@ export function buildInitialStudioProfileForm(
     name,
     bio,
     primaryNeighborhood,
+    defaultMeetingPoint,
+    defaultGoogleMapsUrl,
+    defaultMeetingNote,
+    hostContact,
     teachingCategories,
     customCategoriesText: customCategories.join(', '),
   };
@@ -85,6 +126,13 @@ export function validateStudioProfileForm(
   if (!values.primaryNeighborhood.trim()) {
     errors.primaryNeighborhood = 'Select or enter your Studio neighborhood.';
   }
+  if (
+    values.defaultGoogleMapsUrl.trim() &&
+    !getSafeGoogleMapsUrl(values.defaultGoogleMapsUrl)
+  ) {
+    errors.defaultGoogleMapsUrl =
+      'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
+  }
   return errors;
 }
 
@@ -95,6 +143,10 @@ export function normalizeStudioProfileInput(
     name: values.name.trim(),
     bio: values.bio.trim(),
     primaryNeighborhood: values.primaryNeighborhood.trim() || 'Ari',
+    defaultMeetingPoint: values.defaultMeetingPoint.trim(),
+    defaultGoogleMapsUrl: getSafeGoogleMapsUrl(values.defaultGoogleMapsUrl),
+    defaultMeetingNote: values.defaultMeetingNote.trim(),
+    hostContact: values.hostContact.trim() || null,
     teachingCategories: normalizeCategoryList(values.teachingCategories),
     customCategories: parseCustomCategories(values.customCategoriesText),
   };
@@ -108,6 +160,10 @@ export function applyStudioProfileUpdateToUserProfile(
     input.name.trim() || prev.studioName || `${prev.name}'s Studio`;
   const cleanBio = input.bio.trim();
   const cleanNeighborhood = input.primaryNeighborhood.trim() || 'Ari';
+  const cleanMeetingPoint = input.defaultMeetingPoint.trim();
+  const cleanGoogleMapsUrl = getSafeGoogleMapsUrl(input.defaultGoogleMapsUrl);
+  const cleanMeetingNote = input.defaultMeetingNote.trim();
+  const cleanHostContact = input.hostContact?.trim() || undefined;
   const cleanCategories = normalizeCategoryList(input.teachingCategories);
   const cleanCustom = parseCustomCategories(input.customCategories.join(','));
 
@@ -116,6 +172,10 @@ export function applyStudioProfileUpdateToUserProfile(
     role: 'host',
     studioName: cleanName,
     hostBio: cleanBio || undefined,
+    defaultMeetingPoint: cleanMeetingPoint || undefined,
+    defaultGoogleMapsUrl: cleanGoogleMapsUrl ?? undefined,
+    defaultMeetingNote: cleanMeetingNote || undefined,
+    hostContact: cleanHostContact,
     tagline: `${cleanName} · Bangkok host`,
     interests: cleanCategories,
     customCategories: cleanCustom.length > 0 ? cleanCustom : undefined,
