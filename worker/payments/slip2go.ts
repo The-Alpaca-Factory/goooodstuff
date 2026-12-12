@@ -168,9 +168,7 @@ export class Slip2GoVerifier implements PaymentVerifier {
   constructor(
     private readonly apiUrl: string,
     private readonly secretKey: string,
-    // Workers throws "Illegal invocation" when fetch is called as a method of another object, so wrap it.
-    private readonly doFetch: typeof fetch = (input, init) =>
-      fetch(input, init),
+    private readonly doFetch: typeof fetch = fetch,
   ) {}
 
   async verify(
@@ -194,7 +192,9 @@ export class Slip2GoVerifier implements PaymentVerifier {
     const { base64, mimeType } = await slip.load();
     let response: Response;
     try {
-      response = await this.doFetch(
+      // Called as a plain function: Workers throws "Illegal invocation" for this.doFetch(...) when it is the global fetch.
+      const doFetch = this.doFetch;
+      response = await doFetch(
         `${this.apiUrl.replace(/\/+$/, '')}/api/verify-slip/qr-base64/info`,
         {
           method: 'POST',

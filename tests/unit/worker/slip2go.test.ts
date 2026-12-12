@@ -6,6 +6,7 @@ import {
   receiverCondition,
 } from '../../../worker/payments/slip2go';
 import { StubVerifier } from '../../../worker/payments/stub';
+import { createVerifier } from '../../../worker/slipCheck';
 import type {
   VerifiableBooking,
   VerificationResult,
@@ -186,9 +187,9 @@ describe('Slip2GoVerifier', () => {
     expect(doFetch).not.toHaveBeenCalled();
   });
 
-  it('calls the global fetch without a this binding by default', async () => {
-    // Workers rejects fetch called with another object as `this` ("Illegal invocation").
-    const strictFetch = vi.fn(function (this: unknown) {
+  // Workers rejects fetch called with another object as `this` ("Illegal invocation").
+  const strictFetch = () =>
+    vi.fn(function (this: unknown) {
       if (this !== undefined && this !== globalThis) {
         throw new TypeError('Illegal invocation');
       }
@@ -196,14 +197,30 @@ describe('Slip2GoVerifier', () => {
         Response.json({ code: '200000', message: 'ok', data }),
       );
     });
-    vi.stubGlobal('fetch', strictFetch);
+
+  it('calls an injected global fetch without a this binding', async () => {
+    const doFetch = strictFetch();
+    const outcome = await new Slip2GoVerifier(
+      'https://x',
+      'sk',
+      doFetch as never,
+    ).verify(booking, slip);
+    expect(result(outcome).status).toBe('passed');
+    expect(doFetch).toHaveBeenCalledOnce();
+  });
+
+  it('works through createVerifier, as the queue job builds it', async () => {
+    const doFetch = strictFetch();
+    vi.stubGlobal('fetch', doFetch);
     try {
-      const outcome = await new Slip2GoVerifier('https://x', 'sk').verify(
-        booking,
-        slip,
+      const verifier = createVerifier(
+        { SLIP2GO_API_URL: 'https://x', SLIP2GO_SECRET_KEY: 'sk' } as never,
+        null,
       );
-      expect(result(outcome).status).toBe('passed');
-      expect(strictFetch).toHaveBeenCalledOnce();
+      expect(result(await verifier.verify(booking, slip)).status).toBe(
+        'passed',
+      );
+      expect(doFetch).toHaveBeenCalledOnce();
     } finally {
       vi.unstubAllGlobals();
     }
