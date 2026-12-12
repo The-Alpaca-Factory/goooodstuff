@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { track } from '../services/analytics';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
@@ -84,6 +85,10 @@ export default function ListingDetailPage() {
   const listing = (hasFullCache ? cachedListing : undefined) ?? directListing;
   const listingId = listing?.id;
   const listingSlug = listing?.slug;
+
+  useEffect(() => {
+    if (listingSlug) track('listing_opened', { listing_slug: listingSlug });
+  }, [listingSlug]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);

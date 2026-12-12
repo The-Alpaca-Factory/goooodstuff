@@ -6,6 +6,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
+import { track } from '../services/analytics';
 import {
   useLocation,
   useNavigate,
@@ -358,6 +359,7 @@ export default function BookingPayPage() {
         return;
       }
 
+      track('slip_uploaded', slug ? { listing_slug: slug } : undefined);
       updateProfile({
         name: guestName,
         contact: trimmedContact,

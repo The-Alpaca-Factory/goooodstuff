@@ -313,3 +313,9 @@ export interface DiscoverDateItem {
   monthShort: string;
   label: string;
 }
+
+export interface AnalyticsConsent {
+  choice: 'accepted' | 'declined';
+  at: string;
+  version: number;
+}

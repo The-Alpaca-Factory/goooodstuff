@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { track } from '../services/analytics';
 import {
   Link,
   useLocation,
@@ -267,6 +268,7 @@ export default function BookingDatePage() {
     }
     if (!canContinue) return;
 
+    track('slot_chosen', { listing_slug: listing.slug });
     navigate(`/listings/${listing.slug}/review?${qs.toString()}`, {
       state: createListingNavState(origin),
     });

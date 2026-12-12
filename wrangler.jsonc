@@ -8,8 +8,8 @@
     "directory": "./dist",
     "not_found_handling": "single-page-application",
     "binding": "ASSETS",
-    // /api/*, /discover and /listings/* run the Worker first (they get the first cards or the hero preload in the HTML, ADR 0009); every other path is a static asset.
-    "run_worker_first": ["/api/*", "/discover", "/listings/*"],
+    // /ingest/* proxies PostHog. /api/*, /discover and /listings/* run the Worker first (they get the first cards or the hero preload in the HTML, ADR 0009); every other path is a static asset.
+    "run_worker_first": ["/api/*", "/discover", "/listings/*", "/ingest/*"],
   },
   // No placement hint: with "aws:ap-southeast-1" the rate limiter never returned 429 on dev (#146).
   "observability": {
