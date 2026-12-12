@@ -212,6 +212,19 @@ export function filterBookingsByStatus(
   bookings: GuestBooking[],
   statusFilter: HostStatusFilter,
 ): GuestBooking[] {
-  if (statusFilter === 'all') return bookings;
-  return bookings.filter((b) => classifyBookingBucket(b) === statusFilter);
+  const scoped =
+    statusFilter === 'all'
+      ? bookings
+      : bookings.filter((b) => classifyBookingBucket(b) === statusFilter);
+  return sortFraudFirst(scoped);
+}
+
+// Array.prototype.sort is stable, so the rest keeps its order
+function sortFraudFirst(bookings: GuestBooking[]): GuestBooking[] {
+  const isFraud = (b: GuestBooking) =>
+    isLiveBooking(b) &&
+    b.dbStatus === 'pending_verification' &&
+    b.slipCheck?.status === 'fraud';
+  if (!bookings.some(isFraud)) return bookings;
+  return [...bookings].sort((a, b) => Number(isFraud(b)) - Number(isFraud(a)));
 }

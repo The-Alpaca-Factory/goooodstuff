@@ -24,8 +24,12 @@ import {
 } from '../services/cancellationService';
 import { TicketCard } from '../components/booking/TicketCard';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
+import { SlipCheckPanel } from '../components/booking/SlipCheckPanel';
 import { createListingNavState } from '../utils/navigation';
 import type { Booking } from '../types';
+
+const SLIP_POLL_INTERVAL_MS = 2500;
+const SLIP_POLL_TIMEOUT_MS = 45_000;
 
 function resolveHeaderTitle(booking: Booking | LiveBooking): string {
   if (isLiveBooking(booking)) {
@@ -68,6 +72,14 @@ export default function TicketConfirmationPage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
+  // Set by checkout (or a replacement) when the Worker queued a Slip Check; polling ends at the result or after a timeout
+  const [checkingSlip, setCheckingSlip] = useState<boolean>(
+    Boolean(
+      (location.state as { slipChecking?: boolean } | null)?.slipChecking,
+    ),
+  );
+  const [slipQueued, setSlipQueued] = useState(checkingSlip);
+
   const loadLiveBooking = useCallback(async () => {
     if (!isSupabaseConfigured || !id) {
       setLiveBooking(null);
@@ -99,6 +111,36 @@ export default function TicketConfirmationPage() {
   useEffect(() => {
     void loadLiveBooking();
   }, [loadLiveBooking]);
+
+  const pollSlip = liveBooking;
+  useEffect(() => {
+    if (!checkingSlip || !id || !pollSlip) return;
+    const done =
+      pollSlip.dbStatus !== 'pending_verification' ||
+      // A passed check is followed by the confirm a moment later, so keep polling until the status changes
+      (pollSlip.slipCheck &&
+        pollSlip.slipCheck.status !== 'passed' &&
+        (!pollSlip.slipReplacedAt ||
+          pollSlip.slipCheck.checkedAt > pollSlip.slipReplacedAt));
+    if (done) {
+      setCheckingSlip(false);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      const { booking: fetched } = await fetchBookingById(id);
+      if (fetched) setLiveBooking(fetched);
+    }, SLIP_POLL_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [checkingSlip, id, pollSlip]);
+
+  useEffect(() => {
+    if (!checkingSlip) return;
+    const timer = window.setTimeout(
+      () => setCheckingSlip(false),
+      SLIP_POLL_TIMEOUT_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [checkingSlip]);
 
   const localBooking = getBookingById(id);
   const booking: Booking | LiveBooking | undefined = isSupabaseConfigured
@@ -241,6 +283,20 @@ export default function TicketConfirmationPage() {
 
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         <TicketCard booking={booking} />
+
+        {isSupabaseBooking && live?.dbStatus === 'pending_verification' && (
+          <SlipCheckPanel
+            booking={live}
+            checking={checkingSlip}
+            queued={slipQueued}
+            // Reload first: polling must see the new replaced-at, or the old failed result would end it at once
+            onReplaced={async () => {
+              await loadLiveBooking();
+              setCheckingSlip(true);
+              setSlipQueued(true);
+            }}
+          />
+        )}
 
         {isSupabaseBooking && live?.dbStatus === 'cancelled_refund_pending' && (
           <div

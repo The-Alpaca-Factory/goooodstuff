@@ -15,6 +15,8 @@ import {
   handleHostVerification,
   parseHostVerificationPayload,
 } from './routes/hostVerification';
+import { handleVerifySlip, readStubCode } from './routes/verifySlip';
+import { isSlipCheckEnabled } from './slipCheck';
 import type { Env, RouteContext } from './types';
 
 type ApiEnv = {
@@ -173,15 +175,32 @@ export const app = new Hono<ApiEnv>()
     requireParsableJson('Invalid JSON body'),
     jsonPayload(parseBookingLifecyclePayload),
     (c) => handleBookingLifecycle(c.req.valid('json'), routeContext(c)),
+  )
+  .post(
+    '/api/bookings/:id/verify-slip',
+    guard,
+    requireParsableJson('Invalid JSON body'),
+    (c) =>
+      handleVerifySlip(
+        c.req.param('id'),
+        readStubCode(c.req.raw),
+        routeContext(c),
+      ),
   );
 
 export type AppType = typeof app;
 
 app.get('/api/health', (c) => handleHealthRequest(c.env));
 
+// Public: lets the browser skip the Slip Check steps when the Worker has them off
+app.get('/api/slip-check/status', (c) =>
+  jsonResponse({ enabled: isSlipCheckEnabled(c.env) }),
+);
+
 // Registered after the POST routes and kept out of AppType, so the client sees only POST
 app.all('/api/notify/host-verification', methodNotAllowed);
 app.all('/api/notify/booking-lifecycle', methodNotAllowed);
+app.all('/api/bookings/:id/verify-slip', methodNotAllowed);
 
 app.notFound(() => jsonResponse({ error: 'Not found' }, 404));
 

@@ -60,6 +60,10 @@ jobs:
             echo "SUPABASE_URL=$API_URL"
             echo "SUPABASE_ANON_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            # The Slip Check runs with the stub verifier: never the real Slip2Go API (#320).
+            echo "SLIP2GO_SECRET_KEY=stub"
+            echo "SLIP_CHECK_ENABLED=true"
+            echo "SLIP_VERIFIER=stub"
           } > .dev.vars
       - run: bun run build
       # The production CSP only allows https://*.supabase.co, so the browser could not reach the local Supabase.

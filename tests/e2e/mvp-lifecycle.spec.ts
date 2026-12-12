@@ -129,6 +129,11 @@ async function createRoleContext(
     viewport: { width: 390, height: 844 },
   });
 
+  // This spec covers checkout and Host review without the Slip Check; slip-check.spec.ts covers it
+  await context.route('**/api/slip-check/status', (route) =>
+    route.fulfill({ json: { enabled: false } }),
+  );
+
   if (session) {
     await context.addInitScript(
       ({ key, serialized }) => {

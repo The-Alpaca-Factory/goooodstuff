@@ -1,3 +1,8 @@
+import {
+  latestSlipCheck,
+  type SlipCheckStatus,
+  type SlipCheckSummary,
+} from '../utils/slipCheck';
 import { getSessionUser } from '../lib/sessionUser';
 import { supabase } from '../lib/supabase';
 import {
@@ -61,6 +66,14 @@ export interface DbBookingStudioSummary {
   name: string;
 }
 
+export interface DbPaymentVerification {
+  status: SlipCheckStatus;
+  reason: string | null;
+  provider_ref: string | null;
+  amount: number | string | null;
+  created_at: string;
+}
+
 export interface DbBookingRow {
   id: string;
   ticket_code: string;
@@ -82,6 +95,8 @@ export interface DbBookingRow {
   cancellation_policy_snapshot: CancellationPolicy;
   payment_method: DbBookingPaymentMethod;
   transfer_slip_path: string | null;
+  slip_replaced_at?: string | null;
+  payment_verifications?: DbPaymentVerification[] | null;
   rejection_reason: string | null;
   is_walk_in: boolean;
   status: DbBookingStatus;
@@ -106,6 +121,9 @@ export interface LiveBooking extends Booking {
   dbPaymentMethod: DbBookingPaymentMethod;
   cancellationPolicySnapshot: CancellationPolicy;
   transferSlipPath?: string | null;
+  slipCheck?: SlipCheckSummary | null;
+  slipReplaced?: boolean;
+  slipReplacedAt?: string | null;
   rejectionReason?: string | null;
   cancelledAt?: string | null;
   refundedAt?: string | null;
@@ -128,6 +146,8 @@ export interface CreatePaidBookingParams {
   guestName: string;
   guestContact: string;
   transferSlipPath: string;
+  // Browser-read bank reference; untrusted, it can only send a Booking to Host review
+  transferSlipRefHint?: string | null;
   guestNote?: string | null;
   selectedOptions?: SelectedBookingOptionInput[];
 }
@@ -454,6 +474,9 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
     dbPaymentMethod: row.payment_method,
     cancellationPolicySnapshot: row.cancellation_policy_snapshot,
     transferSlipPath: row.transfer_slip_path,
+    slipCheck: latestSlipCheck(row.payment_verifications),
+    slipReplaced: Boolean(row.slip_replaced_at),
+    slipReplacedAt: row.slip_replaced_at ?? null,
     rejectionReason: row.rejection_reason,
     cancelledAt: row.cancelled_at,
     refundedAt: row.refunded_at,
@@ -481,6 +504,14 @@ const BOOKING_DETAIL_SELECT = `
   cancellation_policy_snapshot,
   payment_method,
   transfer_slip_path,
+  slip_replaced_at,
+  payment_verifications (
+    status,
+    reason,
+    provider_ref,
+    amount,
+    created_at
+  ),
   rejection_reason,
   is_walk_in,
   status,
@@ -763,6 +794,9 @@ export async function createPaidBooking(
     p_guest_name: params.guestName.trim(),
     p_guest_contact: params.guestContact.trim(),
     p_transfer_slip_path: params.transferSlipPath.trim(),
+    ...(params.transferSlipRefHint
+      ? { p_transfer_slip_ref_hint: params.transferSlipRefHint }
+      : {}),
     p_guest_note: params.guestNote?.trim() || null,
     ...(params.selectedOptions && params.selectedOptions.length > 0
       ? { p_selected_options: params.selectedOptions }
@@ -825,6 +859,21 @@ export async function createPaidBooking(
     notificationDispatched,
     notificationError,
   };
+}
+
+export async function replaceTransferSlip(
+  bookingId: string,
+  newPath: string,
+  refHint: string | null = null,
+  client: DbClient | null = supabase,
+): Promise<{ error: string | null }> {
+  if (!client) return { error: 'Supabase is not configured.' };
+  const { error } = await client.rpc('guest_replace_transfer_slip', {
+    p_booking_id: bookingId,
+    p_new_path: newPath,
+    ...(refHint ? { p_ref_hint: refHint } : {}),
+  });
+  return { error: error ? error.message : null };
 }
 
 export async function fetchMyBookings(
