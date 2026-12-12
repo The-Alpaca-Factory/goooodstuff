@@ -22,6 +22,8 @@ import type {
   StudioVerificationStatus,
   TimeOfDay,
   ListingStatus,
+  PricingOption,
+  ListingScheduleConfig,
 } from '../types';
 
 export interface DbStudioSummary {
@@ -30,6 +32,9 @@ export interface DbStudioSummary {
   bio: string;
   primary_neighborhood: string;
   verification_status: StudioVerificationStatus;
+  default_promptpay_qr_url?: string | null;
+  default_promptpay_account_name?: string | null;
+  default_promptpay_id?: string | null;
 }
 
 export interface DbSessionRow {
@@ -56,6 +61,10 @@ export interface DbListingRow {
   neighborhood: string;
   meeting_point: string;
   meeting_note: string;
+  google_maps_url?: string | null;
+  highlights?: string[] | null;
+  pricing_options?: PricingOption[] | null;
+  schedule_config?: ListingScheduleConfig | null;
   level: string;
   price: number;
   youth_allowed: boolean;
@@ -371,23 +380,52 @@ export function mapDbListingToListing(
     studio?.bio?.trim() ||
     `Independent Bangkok host sharing hands-on sessions in ${row.neighborhood}.`;
 
-  const promptPayQr: PromptPayQrConfig | undefined =
-    row.promptpay_qr_url && row.promptpay_qr_url.trim()
-      ? {
-          qrImageUrl: row.promptpay_qr_url.trim(),
-          ...(row.promptpay_account_name?.trim()
-            ? { accountName: row.promptpay_account_name.trim() }
-            : {}),
-          ...(row.promptpay_id?.trim()
-            ? { promptPayId: row.promptpay_id.trim() }
-            : {}),
-        }
-      : undefined;
+  const effectiveQrUrl =
+    row.promptpay_qr_url?.trim() ||
+    studio?.default_promptpay_qr_url?.trim() ||
+    '';
+  const hasListingQr = Boolean(row.promptpay_qr_url?.trim());
+  const effectiveAccountName = hasListingQr
+    ? row.promptpay_account_name?.trim() ||
+      studio?.default_promptpay_account_name?.trim()
+    : studio?.default_promptpay_account_name?.trim() ||
+      row.promptpay_account_name?.trim();
+  const effectivePromptPayId = hasListingQr
+    ? row.promptpay_id?.trim() || studio?.default_promptpay_id?.trim()
+    : studio?.default_promptpay_id?.trim() || row.promptpay_id?.trim();
+
+  const promptPayQr: PromptPayQrConfig | undefined = effectiveQrUrl
+    ? {
+        qrImageUrl: effectiveQrUrl,
+        ...(effectiveAccountName ? { accountName: effectiveAccountName } : {}),
+        ...(effectivePromptPayId ? { promptPayId: effectivePromptPayId } : {}),
+      }
+    : undefined;
 
   const cancellationPolicyCode: CancellationPolicy =
     row.cancellation_policy === 'non_refundable'
       ? 'non_refundable'
-      : 'free_24h';
+      : row.cancellation_policy === 'reschedule_48h'
+        ? 'reschedule_48h'
+        : 'free_24h';
+
+  const pricingOptions = Array.isArray(row.pricing_options)
+    ? row.pricing_options.filter(
+        (opt): opt is PricingOption =>
+          Boolean(opt) &&
+          typeof opt.id === 'string' &&
+          typeof opt.name === 'string' &&
+          typeof opt.price === 'number' &&
+          typeof opt.seatsPerUnit === 'number',
+      )
+    : [];
+
+  const highlights = Array.isArray(row.highlights)
+    ? row.highlights.filter(
+        (item): item is string =>
+          typeof item === 'string' && item.trim() !== '',
+      )
+    : [];
 
   return {
     id: row.id,
@@ -400,6 +438,12 @@ export function mapDbListingToListing(
     neighborhood: row.neighborhood,
     meetingPoint: row.meeting_point || row.neighborhood,
     meetingNote: row.meeting_note?.trim() || undefined,
+    ...(row.google_maps_url?.trim()
+      ? { googleMapsUrl: row.google_maps_url.trim() }
+      : {}),
+    ...(highlights.length > 0 ? { highlights } : {}),
+    ...(pricingOptions.length > 0 ? { pricingOptions } : {}),
+    ...(row.schedule_config ? { scheduleConfig: row.schedule_config } : {}),
     hostName,
     hostBio,
     price,
@@ -487,14 +531,18 @@ function extractStudio<T>(studio: T | T[] | null | undefined): T | null {
 }
 
 export function isPubliclyVisibleListingRow(
-  row: Pick<DbListingRow, 'status' | 'price'> & {
+  row: Pick<DbListingRow, 'status' | 'price' | 'pricing_options'> & {
     studio?: DbStudioCardSummary | DbStudioCardSummary[] | null;
   },
 ): boolean {
   const studio = extractStudio(row.studio);
+  const hasPaidOption =
+    Array.isArray(row.pricing_options) &&
+    row.pricing_options.some((opt) => Number(opt?.price ?? 0) > 0);
+  const isFreeListing = Number(row.price) === 0 && !hasPaidOption;
   return (
     row.status === 'published' &&
-    (Number(row.price) === 0 || studio?.verification_status === 'approved')
+    (isFreeListing || studio?.verification_status === 'approved')
   );
 }
 

@@ -125,8 +125,14 @@ export function resolveInitialCancellationPolicy(
   listing?: Listing,
 ): CancellationPolicy {
   if (!listing) return 'free_24h';
-  if (listing.cancellationPolicyCode === 'non_refundable') {
-    return 'non_refundable';
+  if (
+    listing.cancellationPolicyCode === 'non_refundable' ||
+    listing.cancellationPolicyCode === 'reschedule_48h'
+  ) {
+    return listing.cancellationPolicyCode;
+  }
+  if (/reschedule/i.test(listing.cancellationPolicy)) {
+    return 'reschedule_48h';
   }
   if (/non-refundable/i.test(listing.cancellationPolicy)) {
     return 'non_refundable';

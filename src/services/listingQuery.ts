@@ -10,6 +10,10 @@ export const LISTING_PUBLIC_SELECT = `
   neighborhood,
   meeting_point,
   meeting_note,
+  google_maps_url,
+  highlights,
+  pricing_options,
+  schedule_config,
   level,
   price,
   youth_allowed,
@@ -33,7 +37,10 @@ export const LISTING_PUBLIC_SELECT = `
     name,
     bio,
     primary_neighborhood,
-    verification_status
+    verification_status,
+    default_promptpay_qr_url,
+    default_promptpay_account_name,
+    default_promptpay_id
   ),
   sessions (
     id,

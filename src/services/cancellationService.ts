@@ -272,6 +272,13 @@ export function getGuestCancellationEligibility(
     return { canCancel: false, reasonLabel: null };
   }
 
+  if (booking.cancellationPolicySnapshot === 'reschedule_48h') {
+    return {
+      canCancel: false,
+      reasonLabel: 'Reschedule only (48h+ notice to host)',
+    };
+  }
+
   if (booking.cancellationPolicySnapshot !== 'free_24h') {
     return { canCancel: false, reasonLabel: 'Non-refundable' };
   }

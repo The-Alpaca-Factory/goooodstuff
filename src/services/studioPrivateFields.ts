@@ -18,6 +18,7 @@ const EMPTY_PRIVATE_FIELDS: StudioPrivateFields = {
   verification_note: null,
   verification_documents: [],
   rejection_note: null,
+  host_contact: null,
 };
 
 export async function attachStudioPrivateFields<T extends StudioPublicRow>(

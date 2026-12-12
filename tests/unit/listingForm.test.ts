@@ -226,6 +226,22 @@ describe('resolveInitialCancellationPolicy', () => {
     ).toBe('non_refundable');
     expect(
       resolveInitialCancellationPolicy(
+        listing({
+          cancellationPolicyCode: 'reschedule_48h',
+          cancellationPolicy: '',
+        }),
+      ),
+    ).toBe('reschedule_48h');
+    expect(
+      resolveInitialCancellationPolicy(
+        listing({
+          cancellationPolicy:
+            'Non-refundable. Reschedule by contacting the host at least 48 hours before session start.',
+        }),
+      ),
+    ).toBe('reschedule_48h');
+    expect(
+      resolveInitialCancellationPolicy(
         listing({ cancellationPolicy: '24h free' }),
       ),
     ).toBe('free_24h');
