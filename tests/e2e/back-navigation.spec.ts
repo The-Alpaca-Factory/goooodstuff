@@ -168,6 +168,37 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
     }
   });
 
+  test('a signed-in guest who opens the root lands on Discover', async ({
+    page,
+    context,
+  }) => {
+    await context.addInitScript(
+      ({ key, serialized }) => {
+        window.localStorage.setItem(key, serialized);
+      },
+      { key: SUPABASE_STORAGE_KEY, serialized: JSON.stringify(guestSession) },
+    );
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/discover$/);
+
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/discover$/);
+    await expect(
+      page.getByRole('link', { name: 'GET THE GOOOODSTUFF' }),
+    ).toHaveCount(0);
+  });
+
+  test('a signed-out visitor who opens the root stays on Welcome', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(
+      page.getByRole('link', { name: 'GET THE GOOOODSTUFF' }),
+    ).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(page).toHaveURL(/\/$/);
+  });
+
   test('back from each step returns to the previous step, then to Discover', async ({
     page,
     context,
