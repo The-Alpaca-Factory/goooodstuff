@@ -116,14 +116,10 @@ export function createAnalytics(deps: AnalyticsDeps) {
   }
 
   function captureError(error: unknown, props?: Record<string, unknown>) {
-    if (!enabled) return;
+    if (!enabled || !(consented || errorsWithoutConsent)) return;
     if (client) {
       client.captureException(error, props);
-    } else if (
-      loading &&
-      (consented || errorsWithoutConsent) &&
-      queue.length < MAX_QUEUED
-    ) {
+    } else if (loading && queue.length < MAX_QUEUED) {
       queue.push({ error, props });
     }
   }
@@ -180,6 +176,20 @@ const POSTHOG_ENV = (
   import.meta.env.VITE_POSTHOG_ENV as string | undefined
 )?.trim();
 
+// Without consent (dev) only errors go out; their payload is scrubbed of emails, phones and auth tokens
+export function prepareOutgoingEvent<
+  T extends { event: string; properties?: Record<string, unknown> } | null,
+>(event: T, consented: boolean): T | null {
+  if (!event) return event;
+  if (event.event !== '$exception') {
+    return consented ? sanitizeCapture(event) : null;
+  }
+  return sanitizeCapture({
+    ...event,
+    properties: scrubDeep(event.properties),
+  });
+}
+
 let clientPromise: Promise<AnalyticsClient> | null = null;
 
 function loadPostHog(): Promise<AnalyticsClient> {
@@ -199,17 +209,8 @@ function loadPostHog(): Promise<AnalyticsClient> {
       request_queue_config: { flush_interval_ms: 250 },
       // Stays silent until the module opts in after consent
       opt_out_capturing_by_default: true,
-      before_send: (event) => {
-        if (!event) return event;
-        // Without consent (dev) only errors go out; the payload is scrubbed of emails, phones and auth tokens
-        if (event.event !== '$exception') {
-          return analytics.isConsented() ? sanitizeCapture(event) : null;
-        }
-        return sanitizeCapture({
-          ...event,
-          properties: scrubDeep(event.properties),
-        });
-      },
+      before_send: (event) =>
+        prepareOutgoingEvent(event, analytics.isConsented()),
     });
     ph.register({
       environment: POSTHOG_ENV || 'local',

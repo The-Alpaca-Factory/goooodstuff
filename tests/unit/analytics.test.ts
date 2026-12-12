@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createAnalytics,
+  prepareOutgoingEvent,
   type AnalyticsClient,
 } from '../../src/services/analytics';
 
@@ -264,5 +265,37 @@ describe('error capture', () => {
       analytics.captureError(new Error('x'));
       expect(load).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('prepareOutgoingEvent', () => {
+  it('drops other events without consent', () => {
+    expect(
+      prepareOutgoingEvent({ event: 'discover_viewed', properties: {} }, false),
+    ).toBeNull();
+  });
+
+  it('keeps other events with consent', () => {
+    expect(
+      prepareOutgoingEvent({ event: 'discover_viewed', properties: {} }, true),
+    ).not.toBeNull();
+  });
+
+  it('scrubs and sanitizes an $exception without consent', () => {
+    const out = prepareOutgoingEvent(
+      {
+        event: '$exception',
+        properties: {
+          $current_url: 'https://x.dev/cb?code=abc',
+          contact_email: 'a@b.com',
+          message: 'failed for a@b.com',
+        },
+      },
+      false,
+    );
+    expect(out?.properties).toEqual({
+      $current_url: 'https://x.dev/cb',
+      message: 'failed for [redacted]',
+    });
   });
 });
