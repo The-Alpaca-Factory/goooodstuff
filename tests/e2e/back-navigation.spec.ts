@@ -127,6 +127,8 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
         promptpay_qr_url: 'http://127.0.0.1:1/promptpay-qr.png',
         promptpay_account_name: 'Back Nav Studio',
         promptpay_id: '0812345678',
+        promptpay_target_type: 'phone',
+        promptpay_target: '0812345678',
       })
       .select('id')
       .single();

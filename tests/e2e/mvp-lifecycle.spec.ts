@@ -662,7 +662,12 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await hostPage
       .locator('#workshop-promptpay-qr-account-name')
       .fill(studioName);
-    await hostPage.locator('#workshop-promptpay-qr-id').fill('081-234-5678');
+    // The generated picture is not a real PromptPay QR: it saves with the warning
+    await expect(
+      hostPage.getByText(
+        'We could not read this QR. Bookings paid to it will need your review.',
+      ),
+    ).toBeVisible();
 
     // Publish Listing (default SessionBuilder already creates 2 future Sessions)
     await hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }).click();

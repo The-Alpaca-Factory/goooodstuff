@@ -9,8 +9,13 @@ import {
   type VerifyOutcome,
 } from './verifier';
 
-const PHONE_ACCOUNT_TYPE = '02001';
-const NATIONAL_ID_ACCOUNT_TYPE = '02003';
+const ACCOUNT_TYPES: Record<string, string> = {
+  phone: '02001',
+  national_id: '02003',
+  ewallet: '02004',
+};
+const QR_UNREADABLE = 'Host QR could not be read: review the slip';
+const SHOP_QR = 'Shop QR: check the receiver';
 const DATE_TOLERANCE_MS = 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 25_000;
 
@@ -19,31 +24,23 @@ export interface ReceiverCondition {
   accountNumber: string;
 }
 
-// Slip2Go docs do not say whether dashes are allowed, so only digits are sent
+// A biller (shop QR) or a missing target has no account type: the receiver is not checked
 export function receiverCondition(
-  promptpayId: string | null | undefined,
+  target: { type: string | null; target: string | null } | null | undefined,
 ): ReceiverCondition | null {
-  let digits = (promptpayId ?? '').replace(/\D/g, '');
-  if (digits.length === 11 && digits.startsWith('66')) {
-    digits = `0${digits.slice(2)}`;
-  }
-  if (digits.length === 10) {
-    return { accountType: PHONE_ACCOUNT_TYPE, accountNumber: digits };
-  }
-  if (digits.length === 13) {
-    return { accountType: NATIONAL_ID_ACCOUNT_TYPE, accountNumber: digits };
-  }
-  return null;
+  const accountType = target?.type ? ACCOUNT_TYPES[target.type] : undefined;
+  if (!accountType || !target?.target) return null;
+  return { accountType, accountNumber: target.target };
 }
 
 // Slip2Go docs do not say whether the amount is a number or a string: it is a number here
 export function buildCheckCondition(
   booking: VerifiableBooking,
-  receiver: ReceiverCondition,
+  receiver: ReceiverCondition | null,
 ) {
   return {
     checkDuplicate: true,
-    checkReceiver: [receiver],
+    ...(receiver ? { checkReceiver: [receiver] } : {}),
     checkAmount: { type: 'eq', amount: booking.total },
     checkDate: {
       type: 'gte',
@@ -117,10 +114,7 @@ export function mapSlip2GoResponse(
         ? result('passed', 'Verified by bank')
         : result('needs_host_review', 'No bank reference returned', false);
     case '200401':
-      return result(
-        'mismatch',
-        "Paid to a different account than the Host's PromptPay",
-      );
+      return result('mismatch', 'Paid to a different PromptPay than your QR');
     case '200402':
       return result(
         'mismatch',
@@ -175,19 +169,10 @@ export class Slip2GoVerifier implements PaymentVerifier {
     booking: VerifiableBooking,
     slip: SlipSource,
   ): Promise<VerifyOutcome> {
-    const receiver = receiverCondition(booking.promptpayId);
-    if (!receiver) {
-      return {
-        kind: 'result',
-        result: {
-          status: 'needs_host_review',
-          reason: "The Host's PromptPay ID is missing or not usable",
-          providerRef: null,
-          amount: null,
-          rawCode: null,
-        },
-      };
-    }
+    const receiver = receiverCondition({
+      type: booking.promptpayTargetType,
+      target: booking.promptpayTarget,
+    });
 
     const { base64, mimeType } = await slip.load();
     let response: Response;
@@ -236,6 +221,23 @@ export class Slip2GoVerifier implements PaymentVerifier {
           }
         : mapSlip2GoResponse(String(response.status), null, booking);
     }
-    return mapSlip2GoResponse(code, body?.data, booking);
+    const outcome = mapSlip2GoResponse(code, body?.data, booking);
+    if (
+      !receiver &&
+      outcome.kind === 'result' &&
+      outcome.result.status === 'passed'
+    ) {
+      // Without a receiver check a pass proves nothing about who was paid, so the Host decides
+      return {
+        kind: 'result',
+        result: {
+          ...outcome.result,
+          status: 'needs_host_review',
+          reason:
+            booking.promptpayTargetType === 'biller' ? SHOP_QR : QR_UNREADABLE,
+        },
+      };
+    }
+    return outcome;
   }
 }

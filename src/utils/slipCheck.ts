@@ -11,6 +11,8 @@ export interface SlipCheckSummary {
   status: SlipCheckStatus;
   reason: string | null;
   providerRef: string | null;
+  // Slip2Go business code; 200401 is a receiver mismatch
+  rawCode?: string | null;
   amount: number | null;
   checkedAt: string;
 }
@@ -19,6 +21,7 @@ interface SlipCheckRow {
   status: SlipCheckStatus;
   reason: string | null;
   provider_ref: string | null;
+  raw_code?: string | null;
   amount: number | string | null;
   created_at: string;
 }
@@ -34,9 +37,22 @@ export function latestSlipCheck(
     status: latest.status,
     reason: latest.reason,
     providerRef: latest.provider_ref,
+    rawCode: latest.raw_code ?? null,
     amount: amount !== null && Number.isFinite(amount) ? amount : null,
     checkedAt: latest.created_at,
   };
+}
+
+const RECEIVER_MISMATCH_CODE = '200401';
+
+// The slip is fine as far as the Guest knows: the Host's QR and the slip disagree, and only the Host can settle it
+export function isReceiverMismatch(
+  slipCheck: SlipCheckSummary | null | undefined,
+): boolean {
+  return (
+    slipCheck?.status === 'mismatch' &&
+    slipCheck.rawCode === RECEIVER_MISMATCH_CODE
+  );
 }
 
 export type SlipBadgeTone = 'success' | 'warning' | 'danger' | 'neutral';
@@ -71,6 +87,13 @@ export function hostSlipBadge(
         detail: replaced ?? slipCheck.reason ?? undefined,
       };
     case 'mismatch':
+      return {
+        tone: 'warning',
+        label: isReceiverMismatch(slipCheck)
+          ? 'Paid to a different PromptPay than your QR'
+          : (slipCheck.reason ?? 'Slip needs your review'),
+        detail: replaced,
+      };
     case 'not_found':
     case 'duplicate':
     case 'needs_host_review':
@@ -94,13 +117,19 @@ export function canReplaceSlip(
 ): boolean {
   return (
     !replaced &&
+    !isReceiverMismatch(slipCheck) &&
     (slipCheck?.status === 'mismatch' ||
       slipCheck?.status === 'not_found' ||
       slipCheck?.status === 'fraud')
   );
 }
 
-export type GuestSlipState = 'none' | 'checking' | 'host_confirm' | 'failed';
+export type GuestSlipState =
+  | 'none'
+  | 'checking'
+  | 'host_confirm'
+  | 'host_check'
+  | 'failed';
 
 // What the Guest panel shows for a pending Booking. A passed check that never turned into a confirm
 // (polling ended) is "your host will confirm soon", not an endless "Checking".
@@ -110,6 +139,7 @@ export function guestSlipState(
 ): GuestSlipState {
   if (options.checking) return 'checking';
   if (!slipCheck) return options.queued ? 'host_confirm' : 'none';
+  if (isReceiverMismatch(slipCheck)) return 'host_check';
   return slipCheck.status === 'mismatch' ||
     slipCheck.status === 'not_found' ||
     slipCheck.status === 'fraud'

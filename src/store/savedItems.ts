@@ -12,6 +12,7 @@ import type {
   ListingReview,
   PaymentMethod,
   PromptPayQrConfig,
+  PromptPayTarget,
   Session,
   TimeOfDay,
 } from '../types';
@@ -20,6 +21,15 @@ import { normalizePaymentMethod } from '../utils/payment';
 import { migrateLegacyActivityImageUrl } from '../utils/url';
 
 type Raw = Record<string, unknown>;
+
+function sanitizePromptPayTarget(raw: unknown): PromptPayTarget | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const { type, target } = raw as Partial<PromptPayTarget>;
+  const types = ['phone', 'national_id', 'ewallet', 'biller'];
+  if (typeof type !== 'string' || !types.includes(type)) return undefined;
+  if (typeof target !== 'string' || !target.trim()) return undefined;
+  return { type: type as PromptPayTarget['type'], target: target.trim() };
+}
 
 export function sanitizePromptPayQr(
   raw: unknown,
@@ -37,10 +47,12 @@ export function sanitizePromptPayQr(
     typeof candidate.promptPayId === 'string' && candidate.promptPayId.trim()
       ? candidate.promptPayId.trim()
       : undefined;
+  const promptPayTarget = sanitizePromptPayTarget(candidate.promptPayTarget);
   return {
     qrImageUrl,
     ...(accountName ? { accountName } : {}),
     ...(promptPayId ? { promptPayId } : {}),
+    ...(promptPayTarget ? { promptPayTarget } : {}),
   };
 }
 

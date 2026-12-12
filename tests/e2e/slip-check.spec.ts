@@ -140,6 +140,8 @@ test.describe('Slip Check with the stub verifier', () => {
         cancellation_policy: 'free_24h',
         promptpay_qr_url: 'https://example.com/promptpay.png',
         promptpay_id: '0812345678',
+        promptpay_target_type: 'phone',
+        promptpay_target: '0812345678',
         status: 'published',
       })
       .select('id')
@@ -283,6 +285,47 @@ test.describe('Slip Check with the stub verifier', () => {
       hostPage
         .getByTestId('slip-check-badge')
         .filter({ hasText: 'Paid ฿400, expected ฿500' }),
+    ).toBeVisible();
+    await hostContext.close();
+    await context.close();
+  });
+
+  test('a receiver mismatch tells the Guest the Host will check, with no re-upload', async ({
+    browser,
+  }) => {
+    const { context, page } = await guestPage(browser);
+    const sessionId = await addSession(3);
+    const bookingId = await payWithSlip(page, sessionId, 'stub-200401.png');
+
+    await expect(page.getByTestId('slip-check-host-check')).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(
+      page.getByText('Your host will check this payment.'),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Upload a different slip' }),
+    ).toHaveCount(0);
+
+    const { data: rows } = await admin
+      .from('payment_verifications')
+      .select('status, raw_code')
+      .eq('booking_id', bookingId);
+    expect(rows).toEqual([{ status: 'mismatch', raw_code: '200401' }]);
+
+    const hostContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    await hostContext.addInitScript(
+      ({ key, serialized }) => window.localStorage.setItem(key, serialized),
+      { key: STORAGE_KEY, serialized: JSON.stringify(host.session) },
+    );
+    const hostPage = await hostContext.newPage();
+    await hostPage.goto(`/host/${listingSlug}/guests`);
+    await expect(
+      hostPage
+        .getByTestId('slip-check-badge')
+        .filter({ hasText: 'Paid to a different PromptPay than your QR' }),
     ).toBeVisible();
     await hostContext.close();
     await context.close();

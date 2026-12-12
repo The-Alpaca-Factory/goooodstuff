@@ -73,10 +73,24 @@ export interface Session {
   cancelReason?: string | null;
 }
 
+export type PromptPayTargetType =
+  | 'phone'
+  | 'national_id'
+  | 'ewallet'
+  | 'biller';
+
+export interface PromptPayTarget {
+  type: PromptPayTargetType;
+  target: string;
+}
+
 export interface PromptPayQrConfig {
   qrImageUrl: string;
   accountName?: string;
+  // Mirror of the decoded target, kept for screens that read the old column
   promptPayId?: string;
+  // Decoded from the QR at upload; absent when the QR was unreadable
+  promptPayTarget?: PromptPayTarget;
 }
 
 export interface ListingImage {

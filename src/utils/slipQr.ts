@@ -5,11 +5,11 @@ export interface SlipQr {
 
 const API_ID = '000001';
 
-// CRC-16/CCITT-FALSE: polynomial 0x1021, initial value 0xFFFF
+// CRC-16/CCITT-FALSE: polynomial 0x1021, initial value 0xFFFF, over the UTF-8 bytes (Thai merchant names)
 export function crc16(text: string): string {
   let crc = 0xffff;
-  for (let i = 0; i < text.length; i += 1) {
-    crc ^= (text.charCodeAt(i) & 0xff) << 8;
+  for (const byte of new TextEncoder().encode(text)) {
+    crc ^= byte << 8;
     for (let bit = 0; bit < 8; bit += 1) {
       crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
     }
@@ -17,18 +17,24 @@ export function crc16(text: string): string {
   return crc.toString(16).toUpperCase().padStart(4, '0');
 }
 
-// EMVCo-style TLV: a 2 character tag, a 2 digit length, then the value
-function parseTlv(text: string): Map<string, string> | null {
+// EMVCo-style TLV: a 2 character tag, a 2 digit length in UTF-8 bytes, then the value
+export function parseTlv(text: string): Map<string, string> | null {
+  const bytes = new TextEncoder().encode(text);
+  const decoder = new TextDecoder('utf-8', { fatal: true });
   const fields = new Map<string, string>();
   let i = 0;
-  while (i < text.length) {
-    const tag = text.slice(i, i + 2);
-    const lengthText = text.slice(i + 2, i + 4);
-    if (tag.length < 2 || !/^\d{2}$/.test(lengthText)) return null;
+  while (i < bytes.length) {
+    const header = String.fromCharCode(...bytes.subarray(i, i + 4));
+    const lengthText = header.slice(2);
+    if (header.length < 4 || !/^\d{2}$/.test(lengthText)) return null;
     const length = Number(lengthText);
-    const value = text.slice(i + 4, i + 4 + length);
-    if (value.length !== length) return null;
-    fields.set(tag, value);
+    const raw = bytes.subarray(i + 4, i + 4 + length);
+    if (raw.length !== length) return null;
+    try {
+      fields.set(header.slice(0, 2), decoder.decode(raw));
+    } catch {
+      return null;
+    }
     i += 4 + length;
   }
   return fields;

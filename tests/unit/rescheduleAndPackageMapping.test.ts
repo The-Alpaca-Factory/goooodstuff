@@ -100,6 +100,45 @@ describe('issue 193 domain & service mappers', () => {
     });
   });
 
+  it('takes the Studio default target when the Listing uses the Studio default QR', () => {
+    const base = makeDbListingRow();
+    const mapped = mapDbListingToListing(
+      makeDbListingRow({
+        promptpay_target_type: 'phone',
+        promptpay_target: '0800000000',
+        studio: {
+          ...(base.studio as object),
+          default_promptpay_target_type: 'ewallet',
+          default_promptpay_target: '004990000000855',
+        } as never,
+      }),
+    );
+    expect(mapped.promptPayQr?.promptPayTarget).toEqual({
+      type: 'ewallet',
+      target: '004990000000855',
+    });
+  });
+
+  it('takes the Listing target, not the Studio one, when the Listing has its own QR', () => {
+    const base = makeDbListingRow();
+    const mapped = mapDbListingToListing(
+      makeDbListingRow({
+        promptpay_qr_url: 'https://cdn.example.com/listing-qr.png',
+        promptpay_target_type: 'phone',
+        promptpay_target: '0800000000',
+        studio: {
+          ...(base.studio as object),
+          default_promptpay_target_type: 'ewallet',
+          default_promptpay_target: '004990000000855',
+        } as never,
+      }),
+    );
+    expect(mapped.promptPayQr?.promptPayTarget).toEqual({
+      type: 'phone',
+      target: '0800000000',
+    });
+  });
+
   it('treats reschedule_48h as non-self-cancellable in guest cancellation eligibility', () => {
     expect(
       getGuestCancellationEligibility({

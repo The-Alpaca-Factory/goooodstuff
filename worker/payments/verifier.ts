@@ -13,7 +13,9 @@ export interface VerifiableBooking {
   // THB, whole baht
   total: number;
   createdAt: string;
-  promptpayId: string | null;
+  // Decoded from the Host's Static PromptPay QR at upload; null when the QR was unreadable
+  promptpayTargetType: string | null;
+  promptpayTarget: string | null;
 }
 
 export interface SlipSource {

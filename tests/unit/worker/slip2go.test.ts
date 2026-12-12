@@ -17,7 +17,8 @@ const booking: VerifiableBooking = {
   id: 'b1',
   total: 500,
   createdAt: '2026-12-12T10:00:00.000Z',
-  promptpayId: '081-234-5678',
+  promptpayTargetType: 'phone',
+  promptpayTarget: '0812345678',
 };
 const data = { transRef: 'REF1', amount: 500 };
 
@@ -29,21 +30,26 @@ function result(outcome: VerifyOutcome): VerificationResult {
 
 describe('receiverCondition', () => {
   it.each([
-    ['0812345678', '02001', '0812345678'],
-    ['081-234-5678', '02001', '0812345678'],
-    ['+66 81 234 5678', '02001', '0812345678'],
-    ['1234567890123', '02003', '1234567890123'],
-    ['1-2345-67890-12-3', '02003', '1234567890123'],
-  ])('maps %s to account type %s', (id, accountType, accountNumber) => {
-    expect(receiverCondition(id)).toEqual({ accountType, accountNumber });
+    ['phone', '0812345678', '02001'],
+    ['national_id', '1234567890123', '02003'],
+    ['ewallet', '004990000000123', '02004'],
+  ])('maps %s to account type %s', (type, accountNumber, accountType) => {
+    expect(receiverCondition({ type, target: accountNumber })).toEqual({
+      accountType,
+      accountNumber,
+    });
   });
 
-  it.each([null, undefined, '', '12345', 'abc', '08123456789012'])(
-    'returns null for %s',
-    (id) => {
-      expect(receiverCondition(id)).toBeNull();
-    },
-  );
+  it.each([
+    null,
+    undefined,
+    { type: null, target: null },
+    { type: 'phone', target: null },
+    { type: 'biller', target: '010753600031501' },
+    { type: 'other', target: '1' },
+  ])('returns null for %j', (target) => {
+    expect(receiverCondition(target)).toBeNull();
+  });
 });
 
 describe('buildCheckCondition', () => {
@@ -58,6 +64,17 @@ describe('buildCheckCondition', () => {
       checkReceiver: [{ accountType: '02001', accountNumber: '0812345678' }],
       checkAmount: { type: 'eq', amount: 500 },
       checkDate: { type: 'gte', date: '2026-12-11T10:00:00.000Z' },
+    });
+  });
+});
+
+describe('buildCheckCondition without a receiver', () => {
+  it('leaves out checkReceiver but keeps the other checks', () => {
+    const condition = buildCheckCondition(booking, null);
+    expect(condition).not.toHaveProperty('checkReceiver');
+    expect(condition).toMatchObject({
+      checkDuplicate: true,
+      checkAmount: { type: 'eq', amount: 500 },
     });
   });
 });
@@ -176,15 +193,76 @@ describe('Slip2GoVerifier', () => {
     });
   });
 
-  it('skips the call and asks the Host when the PromptPay ID is unusable', async () => {
-    const doFetch = vi.fn();
-    const verifier = new Slip2GoVerifier('https://x', 'sk', doFetch as never);
-    const outcome = await verifier.verify(
-      { ...booking, promptpayId: 'abc' },
+  const sentCondition = (doFetch: ReturnType<typeof vi.fn>) =>
+    JSON.parse(
+      String(
+        (doFetch.mock.calls[0] as unknown as [string, RequestInit])[1].body,
+      ),
+    ).payload.checkCondition;
+
+  it.each([
+    ['phone', '0812345678', '02001'],
+    ['national_id', '1234567890123', '02003'],
+    ['ewallet', '004990000000123', '02004'],
+  ])(
+    'sends checkReceiver for a %s target',
+    async (type, target, accountType) => {
+      const doFetch = vi.fn(async () =>
+        Response.json({ code: '200000', message: 'ok', data }),
+      );
+      await new Slip2GoVerifier('https://x', 'sk', doFetch as never).verify(
+        { ...booking, promptpayTargetType: type, promptpayTarget: target },
+        slip,
+      );
+      expect(sentCondition(doFetch).checkReceiver).toEqual([
+        { accountType, accountNumber: target },
+      ]);
+    },
+  );
+
+  it.each([
+    [null, null, 'Host QR could not be read: review the slip'],
+    ['biller', '010753600031501', 'Shop QR: check the receiver'],
+  ])(
+    'calls without checkReceiver and never auto-confirms a pass (%s)',
+    async (type, target, reason) => {
+      const doFetch = vi.fn(async () =>
+        Response.json({ code: '200000', message: 'ok', data }),
+      );
+      const outcome = await new Slip2GoVerifier(
+        'https://x',
+        'sk',
+        doFetch as never,
+      ).verify(
+        { ...booking, promptpayTargetType: type, promptpayTarget: target },
+        slip,
+      );
+      expect(sentCondition(doFetch)).not.toHaveProperty('checkReceiver');
+      expect(result(outcome)).toMatchObject({
+        status: 'needs_host_review',
+        reason,
+        providerRef: 'REF1',
+      });
+    },
+  );
+
+  it('keeps an amount mismatch as a mismatch when there is no receiver', async () => {
+    const doFetch = vi.fn(async () =>
+      Response.json({
+        code: '200402',
+        message: 'x',
+        data: { transRef: 'R', amount: 400 },
+      }),
+    );
+    const outcome = await new Slip2GoVerifier(
+      'https://x',
+      'sk',
+      doFetch as never,
+    ).verify(
+      { ...booking, promptpayTargetType: null, promptpayTarget: null },
       slip,
     );
-    expect(result(outcome).status).toBe('needs_host_review');
-    expect(doFetch).not.toHaveBeenCalled();
+    expect(result(outcome).status).toBe('mismatch');
   });
 
   // Workers rejects fetch called with another object as `this` ("Illegal invocation").
