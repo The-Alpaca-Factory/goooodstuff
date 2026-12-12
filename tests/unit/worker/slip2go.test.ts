@@ -89,6 +89,17 @@ describe('mapSlip2GoResponse', () => {
     });
   });
 
+  it('passes on 200200 (Slip is valid) like 200000', () => {
+    expect(result(mapSlip2GoResponse('200200', data, booking))).toMatchObject({
+      status: 'passed',
+      providerRef: 'REF1',
+      rawCode: '200200',
+    });
+    expect(
+      result(mapSlip2GoResponse('200200', { amount: 500 }, booking)).status,
+    ).toBe('needs_host_review');
+  });
+
   it('sends a pass without a reference to the Host', () => {
     expect(
       result(mapSlip2GoResponse('200000', { amount: 500 }, booking)).status,
@@ -243,6 +254,33 @@ describe('Slip2GoVerifier', () => {
         reason,
         providerRef: 'REF1',
       });
+    },
+  );
+
+  it.each([
+    ['ewallet', '004990000000123', 'passed', undefined],
+    [
+      null,
+      null,
+      'needs_host_review',
+      'Host QR could not be read: review the slip',
+    ],
+  ])(
+    'maps a 200200 for a %s target through the receiver rule',
+    async (type, target, status, reason) => {
+      const doFetch = vi.fn(async () =>
+        Response.json({ code: '200200', message: 'Slip is valid.', data }),
+      );
+      const outcome = await new Slip2GoVerifier(
+        'https://x',
+        'sk',
+        doFetch as never,
+      ).verify(
+        { ...booking, promptpayTargetType: type, promptpayTarget: target },
+        slip,
+      );
+      expect(result(outcome).status).toBe(status);
+      if (reason) expect(result(outcome).reason).toBe(reason);
     },
   );
 
