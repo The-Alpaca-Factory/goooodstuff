@@ -41,6 +41,36 @@ describe('scrubText limits', () => {
     expect(out.length).toBeLessThanOrEqual(2000);
   });
 
+  it('stays fast on adversarial long inputs', () => {
+    for (const unit of ['eyJ', '/', 'Bearer ', '"access_token":"', 'a@']) {
+      const start = performance.now();
+      scrubText(unit.repeat(Math.ceil(50_000 / unit.length)));
+      expect(performance.now() - start).toBeLessThan(100);
+    }
+  });
+
+  it('does not leak a JWT that straddles the cut point', () => {
+    for (const cut of [1990, 1999, 2000, 2003]) {
+      const jwt = 'eyJhbGciOiJIUzI1NiJ9.SECRETPAYLOAD123.SECRETSIG456';
+      const text = 'x'.repeat(cut) + jwt + ' tail'.repeat(50);
+      const out = scrubText(text);
+      expect(out).not.toMatch(/SECRET|eyJh|PAYLOAD|SIG456/);
+    }
+  });
+
+  it('does not leak a JSON token field that straddles the cut point', () => {
+    for (const cut of [1980, 1990, 1999, 2005, 2015]) {
+      const text =
+        'x'.repeat(cut) + '"refresh_token":"SECRETVALUE999"' + ' y'.repeat(100);
+      expect(scrubText(text)).not.toMatch(/SECRET|VALUE999/);
+    }
+  });
+
+  it('does not leak the start of an email at the cut point', () => {
+    const out = scrubText(' '.repeat(1990) + 'jane.doe@example.com');
+    expect(out).not.toContain('jane');
+  });
+
   it('redacts an email nested 20 levels deep', () => {
     let nested: unknown = { value: 'mail a@b.com' };
     for (let i = 0; i < 20; i++) nested = { next: nested };
