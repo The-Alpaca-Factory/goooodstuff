@@ -149,6 +149,17 @@ export interface UploadTransferSlipResult {
   error: string | null;
 }
 
+export const BOOKING_RATE_LIMIT_MESSAGE =
+  'Too many attempts. Please try again in a few minutes.';
+const BOOKING_RATE_LIMIT_SQLSTATE = 'P0429';
+
+function bookingErrorMessage(error: { message: string; code?: string }) {
+  return error.code === BOOKING_RATE_LIMIT_SQLSTATE ||
+    error.message === 'rate_limited'
+    ? BOOKING_RATE_LIMIT_MESSAGE
+    : error.message;
+}
+
 export const TRANSFER_SLIPS_BUCKET = 'transfer-slips';
 export const TRANSFER_SLIP_MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TRANSFER_SLIP_MIMES = new Set([
@@ -512,7 +523,7 @@ export async function createFreeBooking(
   });
 
   if (error) {
-    return { booking: null, error: error.message };
+    return { booking: null, error: bookingErrorMessage(error) };
   }
 
   if (!data) {
@@ -746,7 +757,7 @@ export async function createPaidBooking(
   if (error) {
     return {
       booking: null,
-      error: error.message,
+      error: bookingErrorMessage(error),
       notificationDispatched: false,
       notificationError: null,
     };
