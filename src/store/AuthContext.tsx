@@ -24,6 +24,7 @@ import {
 } from './auth';
 import { parseSafeRedirectPath } from '../utils/navigation';
 import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
+import { clearGuestHandoff } from '../utils/guestHandoff';
 import { isInvalidAuthSessionError } from '../utils/authSessionError';
 
 function getRedirectUrl(redirectPath?: string | null): string {
@@ -287,6 +288,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOutAuth = useCallback(async () => {
+    // The next person on this tab must not see this Guest's booking details
+    clearGuestHandoff();
     if (!supabase) return;
     await supabase.auth.signOut();
     setSession(null);

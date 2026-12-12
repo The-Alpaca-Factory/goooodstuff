@@ -71,6 +71,18 @@ export default function BookingPayPage() {
   });
   useEffect(() => {
     clearGuestHandoff();
+    // Put restored details into history state so a reload keeps them after the copy is cleared
+    if (
+      Object.keys(guestFromState).length > 0 &&
+      Object.keys(getGuestDetails(location.state)).length === 0
+    ) {
+      navigate(`${location.pathname}${location.search}`, {
+        replace: true,
+        state: createListingNavState(origin, guestFromState),
+      });
+    }
+    // Runs once on mount: the restored details never change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const {
     createBooking,
