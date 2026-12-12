@@ -1,3 +1,4 @@
+import { errorFields, log } from '../log';
 import {
   NOT_AUTO_CHECKED,
   formatThb,
@@ -167,7 +168,9 @@ export class Slip2GoVerifier implements PaymentVerifier {
   constructor(
     private readonly apiUrl: string,
     private readonly secretKey: string,
-    private readonly doFetch: typeof fetch = fetch,
+    // Workers throws "Illegal invocation" when fetch is called as a method of another object, so wrap it.
+    private readonly doFetch: typeof fetch = (input, init) =>
+      fetch(input, init),
   ) {}
 
   async verify(
@@ -208,7 +211,8 @@ export class Slip2GoVerifier implements PaymentVerifier {
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         },
       );
-    } catch {
+    } catch (error) {
+      log('warn', 'slip2go request failed', errorFields(error));
       return {
         kind: 'retry',
         rawCode: 'network',
