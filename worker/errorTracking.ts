@@ -11,7 +11,8 @@ function parseFrames(stack: string | undefined) {
     .map((line) => STACK_LINE.exec(line))
     .filter((m): m is RegExpExecArray => m !== null)
     .map((m) => ({
-      function: m[1] || undefined,
+      // PostHog rejects a frame without a function name, so anonymous frames get '?' as posthog-js does
+      function: m[1] || '?',
       filename: m[2],
       lineno: Number(m[3]),
       colno: Number(m[4]),

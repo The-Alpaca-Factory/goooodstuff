@@ -42,7 +42,7 @@ describe('worker error reporting', () => {
     expect(value).toBe('failed for [redacted] [redacted] at /cb');
   });
 
-  it('parses stack frames', () => {
+  it('parses stack frames and names anonymous ones, which PostHog requires', () => {
     const err = new Error('x');
     err.stack = 'Error: x\n    at handler (index.js:10:5)\n    at index.js:3:1';
     const frames = buildExceptionEvent(env, err, undefined).properties
@@ -52,7 +52,7 @@ describe('worker error reporting', () => {
         filename: 'index.js',
         lineno: 3,
         colno: 1,
-        function: undefined,
+        function: '?',
         platform: 'javascript',
       },
       {

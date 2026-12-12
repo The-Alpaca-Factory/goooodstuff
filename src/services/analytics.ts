@@ -176,19 +176,29 @@ const POSTHOG_ENV = (
   import.meta.env.VITE_POSTHOG_ENV as string | undefined
 )?.trim();
 
-// Without consent (dev) only errors go out; their payload is scrubbed of emails, phones and auth tokens
+export type EventTags = { environment: string; release?: string };
+
+// Without consent (dev) only errors go out; their payload is scrubbed of emails, phones and auth tokens.
+// The tags are set here, not with register(), because posthog-js reset() clears registered properties.
 export function prepareOutgoingEvent<
   T extends { event: string; properties?: Record<string, unknown> } | null,
->(event: T, consented: boolean): T | null {
+>(event: T, consented: boolean, tags?: EventTags): T | null {
   if (!event) return event;
-  if (event.event !== '$exception') {
-    return consented ? sanitizeCapture(event) : null;
-  }
-  return sanitizeCapture({
-    ...event,
-    properties: scrubDeep(event.properties),
-  });
+  if (event.event !== '$exception' && !consented) return null;
+  const cleaned =
+    event.event === '$exception'
+      ? sanitizeCapture({ ...event, properties: scrubDeep(event.properties) })
+      : sanitizeCapture(event);
+  if (!tags) return cleaned;
+  return { ...cleaned, properties: { ...cleaned.properties, ...tags } };
 }
+
+const EVENT_TAGS: EventTags = {
+  environment: POSTHOG_ENV || 'local',
+  release:
+    (import.meta.env.VITE_POSTHOG_RELEASE as string | undefined)?.trim() ||
+    undefined,
+};
 
 let clientPromise: Promise<AnalyticsClient> | null = null;
 
@@ -210,13 +220,7 @@ function loadPostHog(): Promise<AnalyticsClient> {
       // Stays silent until the module opts in after consent
       opt_out_capturing_by_default: true,
       before_send: (event) =>
-        prepareOutgoingEvent(event, analytics.isConsented()),
-    });
-    ph.register({
-      environment: POSTHOG_ENV || 'local',
-      release:
-        (import.meta.env.VITE_POSTHOG_RELEASE as string | undefined)?.trim() ||
-        undefined,
+        prepareOutgoingEvent(event, analytics.isConsented(), EVENT_TAGS),
     });
     return ph;
   });
