@@ -75,7 +75,6 @@ jobs:
     outputs:
       url: ${{ steps.deploy.outputs.deployment-url }}
     env:
-      POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
@@ -110,8 +109,12 @@ jobs:
 
       # Skips when POSTHOG_CLI_TOKEN is not set.
       - name: Upload source maps
-        if: env.POSTHOG_CLI_TOKEN != ''
-        run: bunx @posthog/cli@0.20.2 sourcemap process --directory dist --release-name goooodstuff --release-version "$GITHUB_SHA"
+        run: |
+          if [ -z "$POSTHOG_CLI_TOKEN" ]; then
+            echo "No POSTHOG_CLI_TOKEN: skipping the source map upload."
+            exit 0
+          fi
+          bunx @posthog/cli@0.20.2 sourcemap process --directory dist --release-name goooodstuff --release-version "$GITHUB_SHA"
         env:
           POSTHOG_CLI_HOST: https://eu.posthog.com
           POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}

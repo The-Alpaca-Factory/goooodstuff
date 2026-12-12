@@ -5,13 +5,19 @@ const THAI_PHONE =
 
 // Supabase auth redirects carry tokens in the query (code, token_hash) and in the fragment (access_token, refresh_token)
 const TOKEN_PARAM =
-  /([?&#;]|^)((?:provider_)?(?:refresh_)?(?:access_)?token(?:_hash)?|code)=[^&\s"'<>#]*/g;
+  /([?&#;]|^)((?:provider_)?(?:refresh_)?(?:access_)?token(?:_hash)?|code)=[^&\s"'<>#]*/gi;
+const JWT = /eyJ[\w-]+\.[\w-]+\.[\w-]*/g;
+const BEARER = /Bearer\s+\S+/g;
+const JSON_TOKEN = /"(?:access|refresh|provider)_token"\s*:\s*"[^"]*"/gi;
 const URL_FRAGMENT = /((?:https?:\/\/|\/)[^\s"'<>#]*)#[^\s"'<>]*/g;
 
 export const REDACTED = '[redacted]';
 
 export function scrubText(text: string): string {
   return text
+    .replace(JSON_TOKEN, REDACTED)
+    .replace(BEARER, REDACTED)
+    .replace(JWT, REDACTED)
     .replace(TOKEN_PARAM, `$1$2=${REDACTED}`)
     .replace(URL_FRAGMENT, '$1')
     .replace(EMAIL, REDACTED)

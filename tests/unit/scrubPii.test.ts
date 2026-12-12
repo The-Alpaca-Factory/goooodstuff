@@ -31,6 +31,37 @@ describe('scrubText', () => {
   });
 });
 
+describe('auth tokens in text', () => {
+  it('redacts token params in any letter case', () => {
+    expect(scrubText('?Access_Token=aaa&CODE=bbb')).toBe(
+      '?Access_Token=[redacted]&CODE=[redacted]',
+    );
+  });
+
+  it('redacts JWTs', () => {
+    expect(scrubText('got eyJhbGciOi.eyJzdWIiOiIx.sig_-9 here')).toBe(
+      'got [redacted] here',
+    );
+  });
+
+  it('redacts Bearer tokens', () => {
+    expect(scrubText('Authorization: Bearer abc.def-123')).toBe(
+      'Authorization: [redacted]',
+    );
+  });
+
+  it('redacts JSON token fields', () => {
+    expect(
+      scrubText('{"access_token":"aaa","refresh_token": "bbb","ok":"yes"}'),
+    ).toBe('{[redacted],[redacted],"ok":"yes"}');
+  });
+
+  it('keeps normal text', () => {
+    const text = 'The bearer of news left; token count 5; code review done';
+    expect(scrubText(text)).toBe(text);
+  });
+});
+
 describe('auth tokens in URLs', () => {
   it('strips the fragment and redacts token params', () => {
     expect(
