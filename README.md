@@ -195,7 +195,7 @@ To read usage, run `gh api /orgs/The-Alpaca-Factory/settings/billing/usage/summa
 
 | Route                    | Screen                                                                                                                                                           |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                      | Welcome screen with brand mascot, Sign Up / Log In CTAs, and Continue as guest bypass to Discover                                                                |
+| `/`                      | Welcome screen with brand mascot, Sign Up / Log In CTAs, and Continue as guest bypass to Discover. A signed-in user is redirected to `/discover`                 |
 | `/onboarding`            | 2-step Sign Up entry (name & email first, then role chooser branching into Guest or Host onboarding)                                                             |
 | `/onboarding/explore`    | Guest onboarding (interests and favorite Bangkok neighborhoods, or name & email first if visited directly)                                                       |
 | `/onboarding/host`       | Host onboarding to create an unverified **Studio** profile (ready to publish free workshops immediately)                                                         |

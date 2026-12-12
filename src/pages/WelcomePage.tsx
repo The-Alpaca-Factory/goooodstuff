@@ -1,7 +1,22 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { CatRunningIllustration, GooodStuffLogo } from '../components/Brand';
+import { useProfileSlice } from '../store/appStore';
+import { useAuth } from '../store/auth';
+import { isUserSignedIn } from '../utils/authStatus';
 
 export function WelcomePage() {
+  const { isSupabaseConfigured, authLoading, user } = useAuth();
+  const { profile } = useProfileSlice();
+  const signedIn = isUserSignedIn({
+    isSupabaseConfigured,
+    hasSupabaseUser: Boolean(user),
+    isLocalAuthenticated: Boolean(profile.isAuthenticated),
+  });
+
+  if (!authLoading && signedIn) {
+    return <Navigate to="/discover" replace />;
+  }
+
   return (
     <main className="flex flex-1 flex-col items-center justify-between bg-background px-6 pb-10 pt-14">
       <div className="flex flex-col items-center">
