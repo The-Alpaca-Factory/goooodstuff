@@ -71,23 +71,6 @@ export default function BookingPayPage() {
       ? fromState
       : readGuestHandoff(location.pathname, handoffNonce);
   });
-  useEffect(() => {
-    if (!handoffNonce) return;
-    clearGuestHandoff();
-    // Drop the used code from the URL, and keep the details in history state so a reload still has them
-    const params = new URLSearchParams(location.search);
-    params.delete(GUEST_HANDOFF_PARAM);
-    const query = params.toString();
-    navigate(`${location.pathname}${query ? `?${query}` : ''}`, {
-      replace: true,
-      state:
-        Object.keys(guestFromState).length > 0
-          ? createListingNavState(origin, guestFromState)
-          : location.state,
-    });
-    // Runs once on mount: the restored details never change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const {
     createBooking,
     getListing,
@@ -104,6 +87,37 @@ export default function BookingPayPage() {
     dbProfile,
     refreshProfileAndStudio,
   } = useAuth();
+  const handoffHandled = useRef(false);
+  useEffect(() => {
+    // Wait for auth: the email sign-in link puts its tokens in the URL hash, and Supabase must read them first
+    if (!handoffNonce || authLoading || handoffHandled.current) return;
+    handoffHandled.current = true;
+    clearGuestHandoff();
+    // Drop the used code from the URL, and keep the details in history state so a reload still has them
+    const params = new URLSearchParams(location.search);
+    params.delete(GUEST_HANDOFF_PARAM);
+    const query = params.toString();
+    navigate(
+      `${location.pathname}${query ? `?${query}` : ''}${location.hash}`,
+      {
+        replace: true,
+        state:
+          Object.keys(guestFromState).length > 0
+            ? createListingNavState(origin, guestFromState)
+            : location.state,
+      },
+    );
+  }, [
+    authLoading,
+    guestFromState,
+    handoffNonce,
+    location.hash,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+    origin,
+  ]);
 
   const storeListing = getListing(slug);
   const { liveListing, setLiveListing, fetchingListing } = useLiveListing(
