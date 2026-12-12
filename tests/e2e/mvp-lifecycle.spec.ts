@@ -131,7 +131,7 @@ async function createRoleContext(
   roleLabel: string,
 ): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({
-    viewport: { width: 1024, height: 900 },
+    viewport: { width: 390, height: 844 },
   });
 
   if (session) {
@@ -148,7 +148,11 @@ async function createRoleContext(
 
   const page = await context.newPage();
   page.on('console', (msg) => {
-    if (msg.type() === 'error') {
+    // The local PostgREST rejects the apikey query parameter of the preload fetch with a 400; the hosted gateway strips it.
+    const isLocalApikeyQuery =
+      msg.location().url.includes('/rest/v1/') &&
+      msg.location().url.includes('apikey=');
+    if (msg.type() === 'error' && !isLocalApikeyQuery) {
       consoleErrors.push(`[${roleLabel}] console.error: ${msg.text()}`);
     }
   });
@@ -573,28 +577,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     // -------------------------------------------------------------------------
     await anonPage.goto('/discover');
     await expect(anonPage.getByText(/listings/i).first()).toBeVisible();
-    const firstListingCard = anonPage
-      .locator('main')
-      .getByRole('button')
-      .filter({ has: anonPage.locator('h3') })
-      .first();
-    await expect(firstListingCard).toBeVisible();
     await assertNoBrokenImages(anonPage, 'Public Discover');
-
-    await firstListingCard.click();
-    await expect(anonPage).toHaveURL(/\/listings\/[^/?#]+/);
-    const existingSlug = new URL(anonPage.url()).pathname.replace(
-      /^\/listings\//,
-      '',
-    );
-    expect(existingSlug.length).toBeGreaterThan(0);
-
-    await anonPage.goto(`/activity/${existingSlug}`);
-    await expect(anonPage).toHaveURL(new RegExp(`/listings/${existingSlug}$`));
-    await expect(
-      anonPage.getByRole('link', { name: 'BOOK NOW' }),
-    ).toBeVisible();
-    await assertNoBrokenImages(anonPage, 'Legacy /activity/:slug redirect');
 
     // -------------------------------------------------------------------------
     // 2. Host Verification via /admin
@@ -602,7 +585,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await hostPage.goto('/host');
     await expect(
       hostPage.getByText(
-        /Host Verification pending — you can draft workshops now and publish once approved/i,
+        /Host Verification pending — you can publish free \(฿0\) workshops now/i,
       ),
     ).toBeVisible();
 
@@ -673,7 +656,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await expect(uploadedQrPreview).toBeVisible();
     await expect(uploadedQrPreview).toHaveAttribute(
       'src',
-      /supabase\.co\/storage\/v1\/object\/public\/promptpay-qrs\//,
+      /\/storage\/v1\/object\/public\/promptpay-qrs\//,
     );
 
     await hostPage
@@ -709,6 +692,23 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await anonPage.goto('/discover');
     await expect(anonPage.getByText(listingTitle)).toBeVisible();
     await assertNoBrokenImages(anonPage, 'Discover with new published Listing');
+
+    // The CI database starts empty, so the card click and the legacy redirect use the listing created above.
+    await anonPage
+      .getByRole('link', { name: new RegExp(listingTitle) })
+      .first()
+      .click();
+    await expect(anonPage).toHaveURL(
+      new RegExp(`/listings/${createdListingSlug}$`),
+    );
+    await anonPage.goto(`/activity/${createdListingSlug}`);
+    await expect(anonPage).toHaveURL(
+      new RegExp(`/listings/${createdListingSlug}$`),
+    );
+    await expect(
+      anonPage.getByRole('link', { name: 'SIGN IN TO BOOK' }),
+    ).toBeVisible();
+    await assertNoBrokenImages(anonPage, 'Legacy /activity/:slug redirect');
 
     // -------------------------------------------------------------------------
     // 4. Guest Paid Checkout + Transfer Slip Upload + Seat Hold

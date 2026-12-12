@@ -24,8 +24,11 @@ jobs:
   migrations:
     uses: ./.github/workflows/migrations.yml
 
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+
   deploy:
-    needs: [quality-gate, migrations]
+    needs: [quality-gate, migrations, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Secrets come only from the dev environment, so this job cannot reach production.

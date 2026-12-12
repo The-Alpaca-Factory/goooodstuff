@@ -1,7 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
-const E2E_PORT = 4179;
+const E2E_PORT = Number(process.env.E2E_PORT) || 4179;
 const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
+// CI sets E2E_TARGET=worker to test the built app through the Worker; local runs use the Vite dev server.
+const USE_WORKER = process.env.E2E_TARGET === 'worker';
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -11,16 +13,20 @@ export default defineConfig({
   },
   fullyParallel: false,
   workers: 1,
-  retries: 0,
-  reporter: [['list']],
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI
+    ? [['list'], ['html', { open: 'never' }]]
+    : [['list']],
   use: {
     baseURL: BASE_URL,
-    viewport: { width: 1024, height: 900 },
+    viewport: { width: 390, height: 844 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: `npx vite --host 127.0.0.1 --port ${E2E_PORT} --strictPort --bypass-lock`,
+    command: USE_WORKER
+      ? `npx wrangler dev --ip 127.0.0.1 --port ${E2E_PORT}`
+      : `npx vite --host 127.0.0.1 --port ${E2E_PORT} --strictPort --bypass-lock`,
     url: BASE_URL,
     reuseExistingServer: false,
     timeout: 60_000,

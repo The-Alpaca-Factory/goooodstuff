@@ -49,7 +49,8 @@ bun run test
 # SQL / RLS / RPC integration suite against linked Supabase Postgres
 bun run test:integration
 
-# Full multi-role Playwright browser E2E suite (Admin + Host + Guest)
+# Playwright browser E2E suite at 390 x 844 (lifecycle + back navigation).
+# Needs a local Supabase and .env.local (see AGENTS.md); CI runs it as the E2E workflow.
 bun run test:e2e
 ```
 
