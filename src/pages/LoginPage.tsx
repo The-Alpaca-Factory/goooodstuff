@@ -21,9 +21,11 @@ import { useAuth } from '../store/auth';
 import { validateEmailAddress } from '../utils/emailContactValidation';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
 import {
+  getSessionKey,
   getSignInBackPath,
   isSignInRevisit,
   markSignInReturn,
+  readSignInReturn,
 } from '../utils/signInReturn';
 import { parseOAuthCallbackError } from '../utils/oauthCallback';
 
@@ -37,6 +39,7 @@ export function LoginPage() {
     isSupabaseConfigured,
     authLoading,
     user,
+    session,
     dbProfile,
     signInWithPassword,
     sendPasswordResetEmail,
@@ -47,10 +50,9 @@ export function LoginPage() {
   const destination = redirectPath ?? '/discover';
   const isBookingRedirect = Boolean(redirectPath?.startsWith('/listings/'));
   const signUpHref = appendRedirectQuery('/onboarding', redirectPath);
-  // Decided once on mount: the effect below marks the return, and a StrictMode re-run must not read its own mark
-  const [arrivedByBack] = useState(() =>
-    redirectPath ? isSignInRevisit(redirectPath) : false,
-  );
+  // Read once on mount: the effect below writes the record, and a StrictMode re-run must not read its own write
+  const [earlierReturn] = useState(() => readSignInReturn());
+  const sessionKey = getSessionKey(session?.access_token);
 
   useEffect(() => {
     clearToast();
@@ -81,6 +83,17 @@ export function LoginPage() {
 
   useEffect(() => {
     if (!isSupabaseConfigured || authLoading || !user) return;
+    if (
+      redirectPath &&
+      isSignInRevisit(earlierReturn, redirectPath, sessionKey)
+    ) {
+      // Back reached a login entry this session already passed; going forward again would trap them
+      navigate(getSignInBackPath(redirectPath), { replace: true });
+      return;
+    }
+    if (redirectPath && sessionKey) {
+      markSignInReturn({ redirectPath, sessionKey });
+    }
     if (dbProfile && !dbProfile.onboarding_completed) {
       navigate(appendRedirectQuery('/onboarding', redirectPath), {
         replace: true,
@@ -93,12 +106,6 @@ export function LoginPage() {
       });
       return;
     }
-    if (arrivedByBack && redirectPath) {
-      // Back reached a login entry this user already passed; going forward again would trap them
-      navigate(getSignInBackPath(redirectPath), { replace: true });
-      return;
-    }
-    if (redirectPath) markSignInReturn(redirectPath);
     navigate(destination, { replace: true });
   }, [
     isSupabaseConfigured,
@@ -108,7 +115,8 @@ export function LoginPage() {
     navigate,
     redirectPath,
     destination,
-    arrivedByBack,
+    earlierReturn,
+    sessionKey,
   ]);
 
   const canSubmitLogin = Boolean(

@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   SIGN_IN_RETURN_TTL_MS,
+  clearSignInReturn,
+  getSessionKey,
   getSignInBackPath,
   isSignInRevisit,
   markSignInReturn,
+  readSignInReturn,
 } from '../../src/utils/signInReturn';
 
 class MemoryStorage implements Storage {
@@ -31,6 +34,28 @@ class MemoryStorage implements Storage {
 const PAY =
   '/listings/yoga/pay?date=2026-12-20&time=17%3A30&adults=1&handoff=abc';
 
+function token(claims: Record<string, unknown>): string {
+  const encode = (value: object) =>
+    btoa(JSON.stringify(value))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+  return `${encode({ alg: 'HS256' })}.${encode(claims)}.signature`;
+}
+
+describe('getSessionKey', () => {
+  it('reads the session_id claim', () => {
+    expect(getSessionKey(token({ session_id: 's-1', sub: 'u' }))).toBe('s-1');
+  });
+
+  it('returns null for a missing or malformed token', () => {
+    expect(getSessionKey(null)).toBeNull();
+    expect(getSessionKey('not-a-jwt')).toBeNull();
+    expect(getSessionKey('a.%%%.c')).toBeNull();
+    expect(getSessionKey(token({ sub: 'u' }))).toBeNull();
+  });
+});
+
 describe('sign-in revisit', () => {
   let storage: MemoryStorage;
   beforeEach(() => {
@@ -38,31 +63,58 @@ describe('sign-in revisit', () => {
   });
 
   it('is not a revisit on the first arrival', () => {
-    expect(isSignInRevisit(PAY, storage, 0)).toBe(false);
-  });
-
-  it('is a revisit after login already sent the user forward', () => {
-    markSignInReturn(PAY, storage, 1000);
-    expect(isSignInRevisit(PAY, storage, 2000)).toBe(true);
-  });
-
-  it('ignores another destination', () => {
-    markSignInReturn(PAY, storage, 1000);
-    expect(isSignInRevisit('/bookings', storage, 2000)).toBe(false);
-  });
-
-  it('expires', () => {
-    markSignInReturn(PAY, storage, 0);
-    expect(isSignInRevisit(PAY, storage, SIGN_IN_RETURN_TTL_MS + 1)).toBe(
+    expect(isSignInRevisit(readSignInReturn(storage, 0), PAY, 's-1')).toBe(
       false,
     );
   });
 
+  it('is a revisit in the same session after login sent the user forward', () => {
+    markSignInReturn({ redirectPath: PAY, sessionKey: 's-1' }, storage, 1000);
+    expect(isSignInRevisit(readSignInReturn(storage, 2000), PAY, 's-1')).toBe(
+      true,
+    );
+  });
+
+  it('is not a revisit after signing in again, even to the same redirect', () => {
+    markSignInReturn({ redirectPath: PAY, sessionKey: 's-1' }, storage, 1000);
+    expect(isSignInRevisit(readSignInReturn(storage, 2000), PAY, 's-2')).toBe(
+      false,
+    );
+  });
+
+  it('is never a revisit without a session key', () => {
+    markSignInReturn({ redirectPath: PAY, sessionKey: 's-1' }, storage, 1000);
+    expect(isSignInRevisit(readSignInReturn(storage, 2000), PAY, null)).toBe(
+      false,
+    );
+  });
+
+  it('ignores another destination', () => {
+    markSignInReturn({ redirectPath: PAY, sessionKey: 's-1' }, storage, 1000);
+    expect(
+      isSignInRevisit(readSignInReturn(storage, 2000), '/bookings', 's-1'),
+    ).toBe(false);
+  });
+
+  it('expires and can be cleared', () => {
+    markSignInReturn({ redirectPath: PAY, sessionKey: 's-1' }, storage, 0);
+    expect(readSignInReturn(storage, SIGN_IN_RETURN_TTL_MS + 1)).toBeNull();
+    clearSignInReturn(storage);
+    expect(storage.length).toBe(0);
+  });
+
   it('copes with bad or missing storage', () => {
     storage.setItem('goooodstuff_sign_in_return_v1', 'not json');
-    expect(isSignInRevisit(PAY, storage, 0)).toBe(false);
-    expect(() => markSignInReturn(PAY, null)).not.toThrow();
-    expect(isSignInRevisit(PAY, null)).toBe(false);
+    expect(readSignInReturn(storage, 0)).toBeNull();
+    storage.setItem(
+      'goooodstuff_sign_in_return_v1',
+      JSON.stringify({ redirectPath: PAY, at: 0 }),
+    );
+    expect(readSignInReturn(storage, 0)).toBeNull();
+    expect(() =>
+      markSignInReturn({ redirectPath: PAY, sessionKey: 's' }, null),
+    ).not.toThrow();
+    expect(readSignInReturn(null)).toBeNull();
   });
 });
 
