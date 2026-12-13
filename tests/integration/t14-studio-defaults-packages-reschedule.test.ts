@@ -512,6 +512,23 @@ describe('T14 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
       expect(hostContactCheck.hostContact).toBe(STUDIO_DEFAULTS.host_contact);
     });
 
+    it('lets the booked Guest read the updated host_contact after the owner changes it', async () => {
+      const paidBooking = await bookPaidPackage(await paidPackageSession(3));
+      const updated = 'LINE OA: @arihandcraft_support';
+
+      const { error } = await hostUser.client
+        .from('studios')
+        .update({ host_contact: updated })
+        .eq('id', studioId);
+      expect(error).toBeNull();
+
+      const contact = await fetchBookingHostContact(
+        paidBooking.id,
+        guestA.client,
+      );
+      expect(contact).toEqual({ hostContact: updated, error: null });
+    });
+
     it('keeps host_contact and maps selectedOptions after the Host approves the booking', async () => {
       const paidBooking = await bookPaidPackage(await paidPackageSession(3));
 

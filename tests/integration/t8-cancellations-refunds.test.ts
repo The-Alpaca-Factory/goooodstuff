@@ -188,6 +188,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
         notifier: null,
       });
       expect(approved.error).toBeNull();
+      expect(approved.booking?.status).toBe('confirmed');
     }
     return { bookingId, booking: res.booking! };
   }
