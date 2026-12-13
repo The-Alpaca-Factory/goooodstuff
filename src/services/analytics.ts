@@ -209,7 +209,8 @@ function loadPostHog(): Promise<AnalyticsClient> {
       ui_host: 'https://eu.posthog.com',
       autocapture: false,
       capture_pageview: false,
-      capture_pageleave: false,
+      // Fires on unload only (manual pageviews); before_send still drops it without consent
+      capture_pageleave: true,
       disable_session_recording: true,
       disable_surveys: true,
       advanced_disable_flags: true,
