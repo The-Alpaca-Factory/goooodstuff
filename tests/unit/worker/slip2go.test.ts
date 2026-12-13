@@ -417,6 +417,110 @@ describe('Slip2GoVerifier', () => {
   });
 });
 
+describe('Slip2GoVerifier characterization', () => {
+  const slip = {
+    path: 'u/slip.jpg',
+    load: async () => ({ base64: 'QUJD', mimeType: 'image/jpeg' }),
+  };
+  const verifyWith = (doFetch: typeof fetch, b = booking) =>
+    new Slip2GoVerifier('https://x', 'sk', doFetch).verify(b, slip);
+
+  it('reports a duplicate slip with its reference', async () => {
+    const outcome = await verifyWith(async () =>
+      Response.json({ code: '200501', message: 'duplicate', data }),
+    );
+    expect(result(outcome)).toMatchObject({
+      status: 'duplicate',
+      providerRef: 'REF1',
+      rawCode: '200501',
+    });
+  });
+
+  it('sends a receiver mismatch to the guest as a mismatch', async () => {
+    const outcome = await verifyWith(async () =>
+      Response.json({ code: '200401', message: 'receiver', data }),
+    );
+    expect(result(outcome)).toMatchObject({
+      status: 'mismatch',
+      reason: 'Paid to a different PromptPay than your QR',
+    });
+  });
+
+  it('reports an amount mismatch with both amounts', async () => {
+    const outcome = await verifyWith(async () =>
+      Response.json({
+        code: '200402',
+        message: 'amount',
+        data: { transRef: 'REF1', amount: 400 },
+      }),
+    );
+    expect(result(outcome)).toMatchObject({
+      status: 'mismatch',
+      reason: 'Paid ฿400, expected ฿500',
+    });
+  });
+
+  it('retries on HTTP 5xx and 429 when the body has no code', async () => {
+    for (const status of [500, 502, 429]) {
+      expect(
+        await verifyWith(async () => new Response('oops', { status })),
+      ).toEqual({
+        kind: 'retry',
+        rawCode: String(status),
+        reason: `Slip2Go HTTP ${status}`,
+      });
+    }
+  });
+
+  it('marks an HTTP 4xx without a body code unchecked with an alert', async () => {
+    const outcome = await verifyWith(
+      async () => new Response('nope', { status: 400 }),
+    );
+    expect(result(outcome)).toMatchObject({
+      status: 'unchecked',
+      rawCode: '400',
+    });
+    expect(outcome.kind === 'result' && outcome.alert).toBe(
+      'Slip2Go 400: unexpected response',
+    );
+  });
+
+  it('treats a body without a string code as a bad body', async () => {
+    const outcome = await verifyWith(async () =>
+      Response.json({ code: 200000, data }, { status: 200 }),
+    );
+    expect(result(outcome)).toMatchObject({
+      status: 'unchecked',
+      rawCode: '200',
+    });
+  });
+
+  it('retries with rawCode network when the request throws', async () => {
+    expect(
+      await verifyWith((async () => {
+        throw new Error('boom');
+      }) as never),
+    ).toEqual({
+      kind: 'retry',
+      rawCode: 'network',
+      reason: 'Slip2Go unreachable',
+    });
+  });
+
+  it('sends a POST with a timeout signal and JSON headers', async () => {
+    const doFetch = vi.fn(async () =>
+      Response.json({ code: '200000', message: 'ok', data }),
+    );
+    await verifyWith(doFetch as never);
+    const init = (doFetch.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('Content-Type')).toBe(
+      'application/json',
+    );
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
 describe('StubVerifier', () => {
   const slip = (path: string) => ({
     path,
