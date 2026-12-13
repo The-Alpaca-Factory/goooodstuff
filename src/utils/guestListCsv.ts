@@ -1,3 +1,4 @@
+import { guestDisplayName } from './guestName';
 import { isLiveBooking } from '../services/bookingsService';
 import type { HostGuestBooking } from '../services/hostGuestsService';
 import type { Booking } from '../types';
@@ -30,7 +31,7 @@ export function buildGuestListCsv(
       const source = b.isWalkIn ? 'Walk-in Guest' : 'Online';
       return [
         b.ticketCode,
-        b.guestName?.trim() || 'Guest',
+        guestDisplayName(b),
         contact,
         b.date,
         b.time,
