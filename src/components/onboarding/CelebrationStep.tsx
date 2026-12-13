@@ -1,5 +1,6 @@
 import { ArrowRight, MapPin, Sparkles } from 'lucide-react';
-import { CatOnHillIllustration, GooodStuffLogo } from '../Brand';
+import { GooodStuffLogo } from '../Brand';
+import { CatOnHillIllustration } from '../BrandIllustrations';
 import { CategoryIcon } from '../CategoryIcon';
 import type { ListingCategory, UserRole } from '../../types';
 

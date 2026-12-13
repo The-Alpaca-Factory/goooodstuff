@@ -3,33 +3,26 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
-  Check,
   Link2,
   Loader2,
-  Lock,
   MapPin,
-  MessageCircle,
-  Plus,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import { ALL_CATEGORIES } from '../../data/listings';
 import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
 import { fetchMyStudio } from '../../services/studioService';
 import { useAppStore } from '../../store/appStore';
 import { useAuth } from '../../store/auth';
-import { CategoryIcon } from '../../components/CategoryIcon';
 import {
   HostSignInPrompt,
   HostStudioLoading,
   HostStudioOnboardingPrompt,
 } from '../../components/host/HostDashboardNotices';
+import { BookedGuestContactSection } from '../../components/host/studioProfile/BookedGuestContactSection';
+import { NeighborhoodPicker } from '../../components/host/studioProfile/NeighborhoodPicker';
+import { TeachingCategoriesField } from '../../components/host/studioProfile/TeachingCategoriesField';
+import { VerificationStatusSection } from '../../components/host/studioProfile/VerificationStatusSection';
 import type { ListingCategory, StudioVerificationStatus } from '../../types';
-import {
-  BANGKOK_NEIGHBORHOODS,
-  isPresetNeighborhood,
-} from '../../utils/neighborhoods';
+import { isPresetNeighborhood } from '../../utils/neighborhoods';
 import { parseCustomCategories } from '../../utils/personalization';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
 import {
@@ -168,6 +161,14 @@ export default function HostStudioProfilePage() {
     setTimeout(() => customNeighborhoodInputRef.current?.focus(), 0);
   };
 
+  const handleCustomNeighborhoodChange = (next: string) => {
+    setCustomNeighborhood(next);
+    setForm((prev) => ({ ...prev, primaryNeighborhood: next }));
+    if (next.trim() && errors.primaryNeighborhood) {
+      setErrors((prev) => ({ ...prev, primaryNeighborhood: undefined }));
+    }
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (saving) return;
@@ -294,40 +295,10 @@ export default function HostStudioProfilePage() {
               </div>
             )}
 
-            <section
-              aria-label="Host Verification status"
-              className="rounded-3xl border border-border bg-secondary/45 p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  <ShieldCheck size={14} aria-hidden="true" />
-                  <span>Host Verification</span>
-                </span>
-                <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusBadge.className}`}
-                >
-                  {statusBadge.label}
-                </span>
-              </div>
-
-              <p className="mt-2.5 text-[14px] font-bold text-foreground">
-                {verificationNotice.title}
-              </p>
-              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-                {verificationNotice.description}
-              </p>
-
-              {verificationNotice.showVerifyLink &&
-                verificationNotice.ctaLabel && (
-                  <Link
-                    to="/host/verify"
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] px-3.5 py-2 text-[12px] font-bold text-[var(--ink-foreground)] transition hover:opacity-90 active:scale-95"
-                  >
-                    <span>{verificationNotice.ctaLabel}</span>
-                    <ArrowRight size={13} aria-hidden="true" />
-                  </Link>
-                )}
-            </section>
+            <VerificationStatusSection
+              statusBadge={statusBadge}
+              verificationNotice={verificationNotice}
+            />
 
             {submitError && (
               <div
@@ -418,141 +389,17 @@ export default function HostStudioProfilePage() {
                 </p>
               </div>
 
-              <div ref={neighborhoodSectionRef}>
-                <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  Primary neighborhood{' '}
-                  <span className="text-destructive">*</span>
-                </span>
-
-                <div
-                  role="radiogroup"
-                  aria-label="Primary Bangkok neighborhood"
-                  className="mt-2 flex flex-wrap gap-2"
-                >
-                  {BANGKOK_NEIGHBORHOODS.map((preset) => {
-                    const active =
-                      !isOtherNeighborhood &&
-                      form.primaryNeighborhood.trim().toLowerCase() ===
-                        preset.name.toLowerCase();
-                    return (
-                      <button
-                        key={preset.name}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() =>
-                          handleSelectPresetNeighborhood(preset.name)
-                        }
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
-                          active
-                            ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                            : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
-                        }`}
-                      >
-                        {active ? (
-                          <Check
-                            size={13}
-                            strokeWidth={2.8}
-                            className="text-[var(--brand)]"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <MapPin
-                            size={13}
-                            strokeWidth={2.2}
-                            className="text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>{preset.name}</span>
-                      </button>
-                    );
-                  })}
-
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={isOtherNeighborhood}
-                    onClick={handleSelectOtherNeighborhood}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
-                      isOtherNeighborhood
-                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                        : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
-                    }`}
-                  >
-                    {isOtherNeighborhood ? (
-                      <Check
-                        size={13}
-                        strokeWidth={2.8}
-                        className="text-[var(--brand)]"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Plus
-                        size={13}
-                        strokeWidth={2.4}
-                        className="text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>Other</span>
-                  </button>
-                </div>
-
-                {isOtherNeighborhood && (
-                  <div className="mt-3">
-                    <label
-                      htmlFor="studio-profile-custom-neighborhood"
-                      className="sr-only"
-                    >
-                      Custom Bangkok neighborhood
-                    </label>
-                    <div className="relative">
-                      <MapPin
-                        size={16}
-                        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                      <input
-                        ref={customNeighborhoodInputRef}
-                        id="studio-profile-custom-neighborhood"
-                        type="text"
-                        value={customNeighborhood}
-                        onChange={(e) => {
-                          const next = e.target.value;
-                          setCustomNeighborhood(next);
-                          setForm((prev) => ({
-                            ...prev,
-                            primaryNeighborhood: next,
-                          }));
-                          if (next.trim() && errors.primaryNeighborhood) {
-                            setErrors((prev) => ({
-                              ...prev,
-                              primaryNeighborhood: undefined,
-                            }));
-                          }
-                        }}
-                        placeholder="Enter neighborhood (e.g. Ekkamai, Silom)"
-                        aria-invalid={Boolean(errors.primaryNeighborhood)}
-                        className={`h-13 w-full rounded-2xl border bg-card pl-10 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
-                          errors.primaryNeighborhood
-                            ? 'border-destructive focus:border-destructive'
-                            : 'border-border focus:border-2 focus:border-[var(--ink)]/60'
-                        }`}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {errors.primaryNeighborhood && (
-                  <p
-                    role="alert"
-                    className="mt-1.5 text-[12.5px] font-medium text-destructive"
-                  >
-                    {errors.primaryNeighborhood}
-                  </p>
-                )}
-              </div>
+              <NeighborhoodPicker
+                sectionRef={neighborhoodSectionRef}
+                customInputRef={customNeighborhoodInputRef}
+                primaryNeighborhood={form.primaryNeighborhood}
+                isOtherNeighborhood={isOtherNeighborhood}
+                customNeighborhood={customNeighborhood}
+                error={errors.primaryNeighborhood}
+                onSelectPreset={handleSelectPresetNeighborhood}
+                onSelectOther={handleSelectOtherNeighborhood}
+                onCustomChange={handleCustomNeighborhoodChange}
+              />
 
               <div>
                 <label
@@ -663,106 +510,17 @@ export default function HostStudioProfilePage() {
               </div>
             </section>
 
-            <section
-              aria-label="Booked-Guest Contact"
-              className="space-y-2.5 rounded-3xl border border-border bg-secondary/30 p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  <Lock size={14} aria-hidden="true" />
-                  <span>Booked-Guest Contact</span>
-                </h2>
-                <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
-                  Tickets only
-                </span>
-              </div>
+            <BookedGuestContactSection
+              value={form.hostContact}
+              onChange={(hostContact) =>
+                setForm((prev) => ({ ...prev, hostContact }))
+              }
+            />
 
-              <div>
-                <label
-                  htmlFor="studio-profile-host-contact"
-                  className="mb-1.5 block text-[13px] font-semibold text-foreground"
-                >
-                  LINE OA, Instagram, or Thai phone
-                </label>
-                <div className="relative">
-                  <MessageCircle
-                    size={16}
-                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="studio-profile-host-contact"
-                    type="text"
-                    value={form.hostContact}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        hostContact: e.target.value,
-                      }))
-                    }
-                    placeholder="e.g. @studio, instagram.com/studio, or 081-234-5678"
-                    aria-describedby="studio-profile-host-contact-hint"
-                    className="h-13 w-full rounded-2xl border border-border bg-card pl-10 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
-                  />
-                </div>
-                <p
-                  id="studio-profile-host-contact-hint"
-                  className="mt-2 text-[12px] leading-relaxed text-muted-foreground"
-                >
-                  Only revealed to Guests on booked Tickets (for arrival help or
-                  ≥48h reschedule requests) — never shown on public Discover or
-                  Listing pages.
-                </p>
-              </div>
-            </section>
-
-            <div>
-              <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                Teaching categories
-              </span>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {ALL_CATEGORIES.map((category) => {
-                  const selected = form.teachingCategories.includes(category);
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => handleToggleCategory(category)}
-                      className={`flex cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left transition active:scale-[0.98] ${
-                        selected
-                          ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
-                          : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 text-[13px] font-bold">
-                        <CategoryIcon
-                          category={category}
-                          size={15}
-                          strokeWidth={2}
-                          className={
-                            selected
-                              ? 'text-[var(--brand)]'
-                              : 'text-muted-foreground'
-                          }
-                        />
-                        <span>{category}</span>
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                          selected
-                            ? 'bg-[var(--brand)] text-[var(--brand-foreground)]'
-                            : 'border border-border bg-card'
-                        }`}
-                      >
-                        {selected && <Check size={10} strokeWidth={3} />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <TeachingCategoriesField
+              selectedCategories={form.teachingCategories}
+              onToggle={handleToggleCategory}
+            />
 
             <div>
               <label
