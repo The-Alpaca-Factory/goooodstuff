@@ -15,20 +15,24 @@ permissions:
 
 jobs:
   # The PR number comes from the GitHub API, not from the triggering run, which a fork could alter.
-  resolve:
+  cleanup:
     if: github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: read
-    outputs:
-      number: ${{ steps.pr.outputs.number }}
+      pull-requests: write
+    concurrency:
+      # Same group as pr-preview-upload.yml, so a running upload finishes first. The branch name only picks the lock: a forged one can at worst share a lock.
+      group: pr-preview-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    environment: preview
     env:
       GH_TOKEN: ${{ github.token }}
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - id: pr
+      - name: Find the closed pull request
+        id: pr
         run: |
           number=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" \
             --jq "[.[] | select(.state == \"closed\" and .base.ref == \"main\" and .head.repo.full_name == \"$GITHUB_REPOSITORY\" and .head.sha == \"$HEAD_SHA\")][0].number // empty")
@@ -38,37 +42,28 @@ jobs:
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
 
-  delete:
-    needs: resolve
-    if: needs.resolve.outputs.number
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: write
-    # Same group as pr-preview-upload.yml, so a running upload finishes first and a queued one sees the PR closed.
-    concurrency:
-      group: pr-preview-${{ needs.resolve.outputs.number }}
-      cancel-in-progress: false
-    environment: preview
-    env:
-      GH_TOKEN: ${{ github.token }}
-      PR_NUMBER: ${{ needs.resolve.outputs.number }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - if: steps.pr.outputs.number
+        uses: actions/checkout@v7
+      - if: steps.pr.outputs.number
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+      - if: steps.pr.outputs.number
+        run: bun install --frozen-lockfile
 
       - name: Delete the Worker Preview
+        if: steps.pr.outputs.number
         env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bash scripts/delete-pr-preview.sh "$PR_NUMBER"
 
       - name: Check that the preview URL no longer serves the app
         id: comment
+        if: steps.pr.outputs.number
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
         run: |
           marker='<!-- pr-preview -->'
           comment=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
@@ -102,7 +97,7 @@ jobs:
           exit 1
 
       - name: Mark the preview comment as removed
-        if: steps.comment.outputs.id
+        if: steps.pr.outputs.number && steps.comment.outputs.id
         env:
           COMMENT_ID: ${{ steps.comment.outputs.id }}
         run: |
