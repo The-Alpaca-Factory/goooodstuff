@@ -17,7 +17,7 @@ This rule applies to agents and to people. The `PR description` workflow (`.gith
 
 Every pull request uses `.github/pull_request_template.md`. Give evidence for each change that a reviewer can check without running the code: a screenshot at about 390 px wide for UI changes, the steps and result for logic changes, and the command output or CI run link for build and config changes. The same workflow also fails when a change has no evidence, when "How to test" has no steps, or when a box is not ticked. Tick a box only after you have done what it says.
 
-- [ ] The `Quality gate` and `PR description` checks pass on the pull request.
+- [ ] The `Quality gate` check passes, and the latest `PR description` run passed.
 - [ ] The branch name and commit messages follow the conventions (the git hooks check both).
 - [ ] `README.md` is up to date if routes or setup changed.
 - [ ] `git status` shows no stray files (`dist/`, `.env*`, screenshots).
