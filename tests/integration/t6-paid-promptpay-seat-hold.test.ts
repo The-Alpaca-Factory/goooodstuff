@@ -18,10 +18,10 @@ import {
   createTransferSlipSignedUrl,
   fetchBookingById,
   fetchMyBookings,
-  getBookingStatusDisplay,
   TRANSFER_SLIPS_BUCKET,
   uploadTransferSlip,
 } from '../../src/services/bookingsService';
+import { getBookingStatusDisplay } from '../../src/services/bookingDisplay';
 
 // Minimal valid 1x1 PNG binary
 const TINY_PNG_BYTES = Buffer.from(

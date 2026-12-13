@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmailSendResult } from '../../src/lib/emailTransport';
 import {
   buildHostVerificationEmail,
-  submitStudioVerification,
   type HostVerificationEvent,
-} from '../../src/services/studioService';
+} from '../../src/lib/hostVerificationEmail';
+import { submitStudioVerification } from '../../src/services/studioService';
 import {
   fail,
   ok,

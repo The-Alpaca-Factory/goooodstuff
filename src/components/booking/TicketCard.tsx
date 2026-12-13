@@ -17,12 +17,12 @@ import {
   formatPrice,
 } from '../../utils/format';
 import { getListingCategoryLabel } from '../../utils/category';
+import { type LiveBooking } from '../../services/bookingsService';
 import {
   formatBookingPaymentLabel,
   getBookingStatusDisplay,
   isLiveBooking,
-  type LiveBooking,
-} from '../../services/bookingsService';
+} from '../../services/bookingDisplay';
 
 interface TicketCardProps {
   booking: Booking | LiveBooking;

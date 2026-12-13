@@ -1,4 +1,4 @@
-import type { BookingStatusDisplay } from '../services/bookingsService';
+import type { BookingStatusDisplay } from '../services/bookingDisplay';
 import type { BookingTab } from '../types';
 
 export function countBookingsByTab(

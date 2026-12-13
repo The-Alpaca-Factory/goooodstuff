@@ -3,7 +3,7 @@ import { track } from '../../services/analytics';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';
-import { isLiveBooking } from '../../services/bookingsService';
+import { isLiveBooking } from '../../services/bookingDisplay';
 import {
   approveHostBooking,
   rejectHostBooking,

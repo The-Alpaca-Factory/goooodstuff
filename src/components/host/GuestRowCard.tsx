@@ -23,7 +23,7 @@ import {
   formatPartySummary,
   formatPrice,
 } from '../../utils/format';
-import { isLiveBooking } from '../../services/bookingsService';
+import { isLiveBooking } from '../../services/bookingDisplay';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
 import { guestDisplayName } from '../../utils/guestName';
 import { deriveGuestStatus } from '../../utils/guestStatus';

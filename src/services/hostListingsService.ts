@@ -665,12 +665,13 @@ export async function fetchMyListingBySlug(
   };
 }
 
-export async function createListingWithSessions(
-  input: HostListingInput,
-  options?: HostListingServiceOptions,
-): Promise<HostListingMutationResult> {
-  const client = resolveClient(options);
+type OwnedStudioResult =
+  | { studio: StudioPublicRow; error: null }
+  | { studio: null; error: string };
 
+async function requireOwnedStudio(
+  client: DbClient,
+): Promise<OwnedStudioResult> {
   const {
     data: { user },
     error: authError,
@@ -678,7 +679,7 @@ export async function createListingWithSessions(
 
   if (authError || !user) {
     return {
-      listing: null,
+      studio: null,
       error: authError?.message || 'Please sign in to create a listing.',
     };
   }
@@ -690,37 +691,56 @@ export async function createListingWithSessions(
     .maybeSingle<StudioPublicRow>();
 
   if (studioError) {
-    return { listing: null, error: studioError.message };
+    return { studio: null, error: studioError.message };
   }
   if (!studio) {
     return {
-      listing: null,
+      studio: null,
       error:
         'Complete Host onboarding to create your Studio before adding listings.',
     };
   }
+  return { studio, error: null };
+}
 
+type ListingPayload = ReturnType<typeof buildListingDbPayload>;
+
+type ListingPayloadResult =
+  | { payload: ListingPayload; error: null }
+  | { payload: null; error: string };
+
+async function buildPayloadWithUploads(
+  input: HostListingInput,
+  options?: HostListingServiceOptions,
+): Promise<ListingPayloadResult> {
   const [resolvedImagesRes, resolvedQrRes] = await Promise.all([
     resolveImagesForStorage(input.images, options),
     resolvePromptPayQrForStorage(input.promptPayQr, options),
   ]);
 
   if (resolvedImagesRes.error) {
-    return { listing: null, error: resolvedImagesRes.error };
+    return { payload: null, error: resolvedImagesRes.error };
   }
   if (resolvedQrRes.error) {
-    return { listing: null, error: resolvedQrRes.error };
+    return { payload: null, error: resolvedQrRes.error };
   }
 
-  const desiredSessions = normalizeDesiredSessions(input);
-  const baseSlug = input.slug?.trim() || slugifyListingTitle(input.title);
-  const payload = buildListingDbPayload(
-    input,
-    resolvedImagesRes.images,
-    resolvedQrRes.promptPayQr,
-  );
+  return {
+    payload: buildListingDbPayload(
+      input,
+      resolvedImagesRes.images,
+      resolvedQrRes.promptPayQr,
+    ),
+    error: null,
+  };
+}
 
-  let insertedId: string | null = null;
+async function insertListingWithUniqueSlug(
+  client: DbClient,
+  studioId: string,
+  baseSlug: string,
+  payload: ListingPayload,
+): Promise<{ id: string | null; error: string | null }> {
   let lastError: string | null = null;
 
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -730,7 +750,7 @@ export async function createListingWithSessions(
     const { data, error } = await client
       .from('listings')
       .insert({
-        studio_id: studio.id,
+        studio_id: studioId,
         slug: candidateSlug,
         ...payload,
       })
@@ -738,9 +758,7 @@ export async function createListingWithSessions(
       .single<{ id: string }>();
 
     if (!error && data?.id) {
-      insertedId = data.id;
-      lastError = null;
-      break;
+      return { id: data.id, error: null };
     }
 
     if (error?.code === '23505' && /slug/i.test(error.message)) {
@@ -748,40 +766,224 @@ export async function createListingWithSessions(
       continue;
     }
 
-    lastError = formatHostListingError(error?.message);
-    break;
+    return { id: null, error: formatHostListingError(error?.message) };
   }
 
-  if (!insertedId) {
+  return { id: null, error: lastError };
+}
+
+function toSessionInsertRow(listingId: string, s: HostSessionInput) {
+  return {
+    listing_id: listingId,
+    starts_at: s.startsAt,
+    ends_at: s.endsAt,
+    capacity: s.capacity,
+    status: s.status ?? 'open',
+  };
+}
+
+async function insertSessionsOrRollback(
+  client: DbClient,
+  listingId: string,
+  sessions: HostSessionInput[],
+): Promise<string | null> {
+  if (sessions.length === 0) return null;
+
+  const { error: sessionsError } = await client
+    .from('sessions')
+    .insert(sessions.map((s) => toSessionInsertRow(listingId, s)));
+
+  if (sessionsError) {
+    await client.from('listings').delete().eq('id', listingId);
+    return formatHostListingError(sessionsError.message);
+  }
+  return null;
+}
+
+export async function createListingWithSessions(
+  input: HostListingInput,
+  options?: HostListingServiceOptions,
+): Promise<HostListingMutationResult> {
+  const client = resolveClient(options);
+
+  const owned = await requireOwnedStudio(client);
+  if (owned.error !== null) {
+    return { listing: null, error: owned.error };
+  }
+
+  const built = await buildPayloadWithUploads(input, options);
+  if (built.error !== null) {
+    return { listing: null, error: built.error };
+  }
+
+  const desiredSessions = normalizeDesiredSessions(input);
+  const baseSlug = input.slug?.trim() || slugifyListingTitle(input.title);
+
+  const inserted = await insertListingWithUniqueSlug(
+    client,
+    owned.studio.id,
+    baseSlug,
+    built.payload,
+  );
+  if (!inserted.id) {
     return {
       listing: null,
-      error: lastError ?? 'Failed to create listing.',
+      error: inserted.error ?? 'Failed to create listing.',
     };
   }
 
-  if (desiredSessions.length > 0) {
-    const sessionRows = desiredSessions.map((s) => ({
-      listing_id: insertedId,
-      starts_at: s.startsAt,
-      ends_at: s.endsAt,
-      capacity: s.capacity,
-      status: s.status ?? 'open',
-    }));
+  const sessionsError = await insertSessionsOrRollback(
+    client,
+    inserted.id,
+    desiredSessions,
+  );
+  if (sessionsError !== null) {
+    return { listing: null, error: sessionsError };
+  }
 
-    const { error: sessionsError } = await client
-      .from('sessions')
-      .insert(sessionRows);
+  return fetchListingById(client, inserted.id);
+}
 
-    if (sessionsError) {
-      await client.from('listings').delete().eq('id', insertedId);
-      return {
-        listing: null,
-        error: formatHostListingError(sessionsError.message),
-      };
+interface SessionPlan {
+  toUpdate: Array<{ existing: DbSessionRow; desired: HostSessionInput }>;
+  toInsert: HostSessionInput[];
+  toDelete: DbSessionRow[];
+}
+
+type SessionPlanResult =
+  | { plan: SessionPlan; error: null }
+  | { plan: null; error: string };
+
+// Checks booked seats before any write so a rejected edit leaves the Listing untouched
+function planSessionChanges(
+  existingSessions: DbSessionRow[],
+  desiredSessions: HostSessionInput[],
+): SessionPlanResult {
+  const existingById = new Map<string, DbSessionRow>();
+  const existingBySessionTimeKey = new Map<string, DbSessionRow>();
+  for (const row of existingSessions) {
+    existingById.set(row.id, row);
+    if (row.status !== 'cancelled') {
+      const { dateIso, time } = extractBangkokDateAndTime(row.starts_at);
+      existingBySessionTimeKey.set(`${dateIso}|${time}`, row);
     }
   }
 
-  return fetchListingById(client, insertedId);
+  const toUpdate: SessionPlan['toUpdate'] = [];
+  const toInsert: HostSessionInput[] = [];
+  const matchedIds = new Set<string>();
+
+  for (const desired of desiredSessions) {
+    let matched: DbSessionRow | undefined;
+    if (desired.id && existingById.has(desired.id)) {
+      matched = existingById.get(desired.id);
+    } else {
+      const { dateIso, time } = extractBangkokDateAndTime(desired.startsAt);
+      const bySessionTime = existingBySessionTimeKey.get(`${dateIso}|${time}`);
+      if (bySessionTime && !matchedIds.has(bySessionTime.id)) {
+        matched = bySessionTime;
+      }
+    }
+
+    if (matched) {
+      matchedIds.add(matched.id);
+      if (desired.capacity < matched.booked_seats) {
+        const { dateIso, time } = extractBangkokDateAndTime(matched.starts_at);
+        return {
+          plan: null,
+          error: `Cannot lower capacity to ${desired.capacity} for ${formatDateShort(dateIso)} at ${time} because ${matched.booked_seats} guest seat(s) are already booked.`,
+        };
+      }
+      toUpdate.push({ existing: matched, desired });
+    } else {
+      toInsert.push(desired);
+    }
+  }
+
+  const toDelete: DbSessionRow[] = [];
+  for (const row of existingSessions) {
+    if (row.status === 'cancelled') continue;
+    if (!matchedIds.has(row.id)) {
+      if (row.booked_seats > 0) {
+        const { dateIso, time } = extractBangkokDateAndTime(row.starts_at);
+        return {
+          plan: null,
+          error: `Cannot remove the session on ${formatDateShort(dateIso)} at ${time} because ${row.booked_seats} guest seat(s) are already booked.`,
+        };
+      }
+      toDelete.push(row);
+    }
+  }
+
+  return { plan: { toUpdate, toInsert, toDelete }, error: null };
+}
+
+async function applySessionPlan(
+  client: DbClient,
+  listingId: string,
+  { toUpdate, toInsert, toDelete }: SessionPlan,
+): Promise<string | null> {
+  for (const { existing, desired } of toUpdate) {
+    const nextStatus: SessionStatus =
+      existing.status === 'cancelled'
+        ? 'cancelled'
+        : existing.booked_seats >= desired.capacity
+          ? 'full'
+          : (desired.status ?? 'open');
+
+    const { error: rpcError } = await client.rpc('host_update_session', {
+      p_session_id: existing.id,
+      p_capacity: desired.capacity,
+      p_starts_at: desired.startsAt,
+      p_ends_at: desired.endsAt,
+      p_status: nextStatus,
+    });
+
+    if (rpcError) return formatHostListingError(rpcError.message);
+  }
+
+  if (toInsert.length > 0) {
+    const { error: insertError } = await client
+      .from('sessions')
+      .insert(toInsert.map((s) => toSessionInsertRow(listingId, s)));
+
+    if (insertError) return formatHostListingError(insertError.message);
+  }
+
+  if (toDelete.length > 0) {
+    const { error: deleteError } = await client
+      .from('sessions')
+      .delete()
+      .in(
+        'id',
+        toDelete.map((s) => s.id),
+      );
+
+    if (deleteError) return formatHostListingError(deleteError.message);
+  }
+
+  return null;
+}
+
+async function updateListingRow(
+  client: DbClient,
+  listingId: string,
+  payload: ListingPayload,
+): Promise<string | null> {
+  const { data: updatedListing, error: updateListingError } = await client
+    .from('listings')
+    .update(payload)
+    .eq('id', listingId)
+    .select('id')
+    .maybeSingle<{ id: string }>();
+
+  if (updateListingError) {
+    return formatHostListingError(updateListingError.message);
+  }
+  if (!updatedListing) {
+    return 'Listing not found or you do not have permission to edit it.';
+  }
+  return null;
 }
 
 export async function updateListingWithSessions(
@@ -808,162 +1010,27 @@ export async function updateListingWithSessions(
     };
   }
 
-  const existingSessions = rowsFrom<DbSessionRow>(existingSessionRows);
-  const desiredSessions = normalizeDesiredSessions(input);
-
-  const existingById = new Map<string, DbSessionRow>();
-  const existingBySessionTimeKey = new Map<string, DbSessionRow>();
-  for (const row of existingSessions) {
-    existingById.set(row.id, row);
-    if (row.status !== 'cancelled') {
-      const { dateIso, time } = extractBangkokDateAndTime(row.starts_at);
-      existingBySessionTimeKey.set(`${dateIso}|${time}`, row);
-    }
-  }
-
-  const toUpdate: Array<{ existing: DbSessionRow; desired: HostSessionInput }> =
-    [];
-  const toInsert: HostSessionInput[] = [];
-  const matchedIds = new Set<string>();
-
-  for (const desired of desiredSessions) {
-    let matched: DbSessionRow | undefined;
-    if (desired.id && existingById.has(desired.id)) {
-      matched = existingById.get(desired.id);
-    } else {
-      const { dateIso, time } = extractBangkokDateAndTime(desired.startsAt);
-      const bySessionTime = existingBySessionTimeKey.get(`${dateIso}|${time}`);
-      if (bySessionTime && !matchedIds.has(bySessionTime.id)) {
-        matched = bySessionTime;
-      }
-    }
-
-    if (matched) {
-      matchedIds.add(matched.id);
-      if (desired.capacity < matched.booked_seats) {
-        const { dateIso, time } = extractBangkokDateAndTime(matched.starts_at);
-        return {
-          listing: null,
-          error: `Cannot lower capacity to ${desired.capacity} for ${formatDateShort(dateIso)} at ${time} because ${matched.booked_seats} guest seat(s) are already booked.`,
-        };
-      }
-      toUpdate.push({ existing: matched, desired });
-    } else {
-      toInsert.push(desired);
-    }
-  }
-
-  const toDelete: DbSessionRow[] = [];
-  for (const row of existingSessions) {
-    if (row.status === 'cancelled') continue;
-    if (!matchedIds.has(row.id)) {
-      if (row.booked_seats > 0) {
-        const { dateIso, time } = extractBangkokDateAndTime(row.starts_at);
-        return {
-          listing: null,
-          error: `Cannot remove the session on ${formatDateShort(dateIso)} at ${time} because ${row.booked_seats} guest seat(s) are already booked.`,
-        };
-      }
-      toDelete.push(row);
-    }
-  }
-
-  const [resolvedImagesRes, resolvedQrRes] = await Promise.all([
-    resolveImagesForStorage(input.images, options),
-    resolvePromptPayQrForStorage(input.promptPayQr, options),
-  ]);
-
-  if (resolvedImagesRes.error) {
-    return { listing: null, error: resolvedImagesRes.error };
-  }
-  if (resolvedQrRes.error) {
-    return { listing: null, error: resolvedQrRes.error };
-  }
-
-  const payload = buildListingDbPayload(
-    input,
-    resolvedImagesRes.images,
-    resolvedQrRes.promptPayQr,
+  const planned = planSessionChanges(
+    rowsFrom<DbSessionRow>(existingSessionRows),
+    normalizeDesiredSessions(input),
   );
-
-  const { data: updatedListing, error: updateListingError } = await client
-    .from('listings')
-    .update(payload)
-    .eq('id', listingId)
-    .select('id')
-    .maybeSingle<{ id: string }>();
-
-  if (updateListingError) {
-    return {
-      listing: null,
-      error: formatHostListingError(updateListingError.message),
-    };
-  }
-  if (!updatedListing) {
-    return {
-      listing: null,
-      error: 'Listing not found or you do not have permission to edit it.',
-    };
+  if (planned.error !== null) {
+    return { listing: null, error: planned.error };
   }
 
-  for (const { existing, desired } of toUpdate) {
-    const nextStatus: SessionStatus =
-      existing.status === 'cancelled'
-        ? 'cancelled'
-        : existing.booked_seats >= desired.capacity
-          ? 'full'
-          : (desired.status ?? 'open');
-
-    const { error: rpcError } = await client.rpc('host_update_session', {
-      p_session_id: existing.id,
-      p_capacity: desired.capacity,
-      p_starts_at: desired.startsAt,
-      p_ends_at: desired.endsAt,
-      p_status: nextStatus,
-    });
-
-    if (rpcError) {
-      return {
-        listing: null,
-        error: formatHostListingError(rpcError.message),
-      };
-    }
+  const built = await buildPayloadWithUploads(input, options);
+  if (built.error !== null) {
+    return { listing: null, error: built.error };
   }
 
-  if (toInsert.length > 0) {
-    const { error: insertError } = await client.from('sessions').insert(
-      toInsert.map((s) => ({
-        listing_id: listingId,
-        starts_at: s.startsAt,
-        ends_at: s.endsAt,
-        capacity: s.capacity,
-        status: s.status ?? 'open',
-      })),
-    );
-
-    if (insertError) {
-      return {
-        listing: null,
-        error: formatHostListingError(insertError.message),
-      };
-    }
+  const listingError = await updateListingRow(client, listingId, built.payload);
+  if (listingError !== null) {
+    return { listing: null, error: listingError };
   }
 
-  if (toDelete.length > 0) {
-    const { error: deleteError } = await client
-      .from('sessions')
-      .delete()
-      .in(
-        'id',
-        toDelete.map((s) => s.id),
-      );
-
-    if (deleteError) {
-      return {
-        listing: null,
-        error: formatHostListingError(deleteError.message),
-      };
-    }
+  const sessionsError = await applySessionPlan(client, listingId, planned.plan);
+  if (sessionsError !== null) {
+    return { listing: null, error: sessionsError };
   }
 
   return fetchListingById(client, listingId);

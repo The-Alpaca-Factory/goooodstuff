@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatBookingPaymentLabel,
-  getBookingStatusDisplay,
-  isLiveBooking,
   mapDbBookingToLiveBooking,
   mapDbStatusToTabStatus,
   type DbBookingRow,
   type DbBookingStatus,
 } from '../../src/services/bookingsService';
+import {
+  formatBookingPaymentLabel,
+  getBookingStatusDisplay,
+  isLiveBooking,
+} from '../../src/services/bookingDisplay';
 import { makeBooking } from './fixtures';
 
 const ROW: DbBookingRow = {
