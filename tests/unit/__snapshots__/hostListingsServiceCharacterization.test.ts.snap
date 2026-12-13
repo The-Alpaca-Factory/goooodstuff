@@ -1,0 +1,83 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`createListingWithSessions > inserts the listing and sessions, then fetches the listing 1`] = `
+[
+  {
+    "about": {
+      "goodToKnow": [],
+      "included": [],
+      "intro": "Hi",
+      "steps": [],
+    },
+    "cancellation_policy": "free_24h",
+    "category": "Craft",
+    "custom_category_label": null,
+    "duration_hours": 2,
+    "images": [
+      {
+        "alt": "Workshop cover photo",
+        "url": "https://img.test/a.jpg",
+      },
+    ],
+    "level": "All levels",
+    "max_group_size": 6,
+    "meeting_note": "",
+    "meeting_point": "Gate",
+    "neighborhood": "Ari",
+    "price": 500,
+    "promptpay_account_name": null,
+    "promptpay_id": null,
+    "promptpay_qr_url": null,
+    "promptpay_target": null,
+    "promptpay_target_type": null,
+    "slug": "pottery",
+    "status": "draft",
+    "studio_id": "s1",
+    "tagline": "",
+    "title": "Pottery",
+    "youth_allowed": false,
+    "youth_note": "Adults only (18+)",
+    "youth_price": 500,
+  },
+]
+`;
+
+exports[`updateListingWithSessions > updates, inserts and deletes sessions in order 1`] = `
+[
+  {
+    "about": {
+      "goodToKnow": [],
+      "included": [],
+      "intro": "Hi",
+      "steps": [],
+    },
+    "cancellation_policy": "free_24h",
+    "category": "Craft",
+    "custom_category_label": null,
+    "duration_hours": 2,
+    "images": [
+      {
+        "alt": "Workshop cover photo",
+        "url": "https://img.test/a.jpg",
+      },
+    ],
+    "level": "All levels",
+    "max_group_size": 6,
+    "meeting_note": "",
+    "meeting_point": "Gate",
+    "neighborhood": "Ari",
+    "price": 500,
+    "promptpay_account_name": null,
+    "promptpay_id": null,
+    "promptpay_qr_url": null,
+    "promptpay_target": null,
+    "promptpay_target_type": null,
+    "status": "draft",
+    "tagline": "",
+    "title": "Pottery",
+    "youth_allowed": false,
+    "youth_note": "Adults only (18+)",
+    "youth_price": 500,
+  },
+]
+`;
