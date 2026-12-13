@@ -6,9 +6,7 @@ export function unwrapJoin<T>(value: T | T[] | null | undefined): T | null {
   return value ?? null;
 }
 
-export function resolveClient(options?: {
-  client?: DbClient | null;
-}): DbClient | null {
+export function resolveClient(options?: { client?: DbClient }): DbClient {
   return options?.client ?? supabase;
 }
 

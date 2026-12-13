@@ -98,10 +98,10 @@ export function toListingReview(item: ListingReviewItem): ListingReview {
 // Inner join on listings lets a deep link load reviews without waiting for the listing id.
 export async function fetchListingReviewsBySlug(
   slug: string,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ reviews: ListingReviewItem[]; error: string | null }> {
   const cleanSlug = slug.trim();
-  if (!client || !cleanSlug) {
+  if (!cleanSlug) {
     return { reviews: [], error: null };
   }
 
@@ -122,10 +122,10 @@ export async function fetchListingReviewsBySlug(
 
 export async function fetchListingReviews(
   listingId: string,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ reviews: ListingReviewItem[]; error: string | null }> {
   const cleanListingId = listingId.trim();
-  if (!client || !cleanListingId) {
+  if (!cleanListingId) {
     return { reviews: [], error: null };
   }
 
@@ -151,10 +151,10 @@ export async function fetchListingReviews(
 
 export async function getReviewEligibility(
   listingId: string,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ eligibility: ReviewEligibility; error: string | null }> {
   const cleanListingId = listingId.trim();
-  if (!client || !cleanListingId) {
+  if (!cleanListingId) {
     return {
       eligibility: {
         canSubmit: false,
@@ -295,12 +295,9 @@ export async function submitListingReview(
   listingId: string,
   rating: number,
   comment = '',
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ review: ListingReviewItem | null; error: string | null }> {
   const cleanListingId = listingId.trim();
-  if (!client) {
-    return { review: null, error: 'Supabase is not configured.' };
-  }
   if (!cleanListingId) {
     return { review: null, error: 'Listing ID is required.' };
   }

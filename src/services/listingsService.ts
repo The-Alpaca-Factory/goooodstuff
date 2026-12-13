@@ -21,12 +21,8 @@ export {
 } from './listingQuery';
 
 export async function fetchPublishedListings(
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ listings: Listing[]; error: string | null }> {
-  if (!client) {
-    return { listings: [], error: null };
-  }
-
   const now = new Date();
   const { data, error } = await client
     .from(PUBLIC_LISTINGS_VIEW)
@@ -46,9 +42,9 @@ export async function fetchPublishedListings(
 
 export async function fetchListingsBySlugs(
   slugs: string[],
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ listings: Listing[]; error: string | null }> {
-  if (!client || slugs.length === 0) {
+  if (slugs.length === 0) {
     return { listings: [], error: null };
   }
 
@@ -76,10 +72,10 @@ export function mapPublicListingRow(row: unknown): Listing | null {
 
 export async function fetchPublishedListingBySlug(
   slug: string,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ listing: Listing | null; error: string | null }> {
   const cleanSlug = slug.trim();
-  if (!client || !cleanSlug) {
+  if (!cleanSlug) {
     return { listing: null, error: null };
   }
 

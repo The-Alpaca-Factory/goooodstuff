@@ -13,7 +13,7 @@ export const FREE_CANCELLATION_CUTOFF_MS =
   FREE_CANCELLATION_CUTOFF_HOURS * 60 * 60 * 1000;
 
 export interface CancellationNotificationOptions {
-  client?: DbClient | null;
+  client?: DbClient;
   notifier?: BookingNotifier | null;
 }
 
@@ -38,9 +38,9 @@ export interface HostCancelSessionResult {
 
 function normalizeOptions(
   options?: CancellationNotificationOptions | null,
-  clientOverride?: DbClient | null,
+  clientOverride?: DbClient,
 ): {
-  client: DbClient | null;
+  client: DbClient;
   notifier: BookingNotifier | null | undefined;
 } {
   const opts = options ?? {};
@@ -134,21 +134,12 @@ export function getGuestCancellationEligibility(
 export async function guestCancelBooking(
   bookingId: string,
   options?: CancellationNotificationOptions | null,
-  clientOverride?: DbClient | null,
+  clientOverride?: DbClient,
 ): Promise<CancellationBookingResult> {
   const { client, notifier: explicitNotifier } = normalizeOptions(
     options,
     clientOverride,
   );
-
-  if (!client) {
-    return {
-      booking: null,
-      error: 'Supabase is not configured.',
-      notificationDispatched: false,
-      notificationError: null,
-    };
-  }
 
   const { data, error } = await client.rpc('guest_cancel_booking', {
     p_booking_id: bookingId,
@@ -202,21 +193,12 @@ export async function hostCancelSession(
   sessionId: string,
   reason: string,
   options?: CancellationNotificationOptions | null,
-  clientOverride?: DbClient | null,
+  clientOverride?: DbClient,
 ): Promise<HostCancelSessionResult> {
   const { client, notifier: explicitNotifier } = normalizeOptions(
     options,
     clientOverride,
   );
-
-  if (!client) {
-    return {
-      bookings: [],
-      error: 'Supabase is not configured.',
-      notificationsDispatched: 0,
-      notificationErrors: [],
-    };
-  }
 
   const trimmedReason = reason.trim();
   if (!trimmedReason) {
@@ -289,21 +271,12 @@ export async function hostCancelSession(
 export async function hostMarkBookingRefunded(
   bookingId: string,
   options?: CancellationNotificationOptions | null,
-  clientOverride?: DbClient | null,
+  clientOverride?: DbClient,
 ): Promise<CancellationBookingResult> {
   const { client, notifier: explicitNotifier } = normalizeOptions(
     options,
     clientOverride,
   );
-
-  if (!client) {
-    return {
-      booking: null,
-      error: 'Supabase is not configured.',
-      notificationDispatched: false,
-      notificationError: null,
-    };
-  }
 
   const { data, error } = await client.rpc('host_mark_booking_refunded', {
     p_booking_id: bookingId,

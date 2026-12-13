@@ -79,11 +79,6 @@ describe('guestCancelBooking notification', () => {
       notificationError: null,
     });
   });
-
-  it('returns the unconfigured error without a client', async () => {
-    const res = await guestCancelBooking('b1', { client: null });
-    expect(res.error).toBe('Supabase is not configured.');
-  });
 });
 
 describe('hostMarkBookingRefunded notification', () => {
@@ -231,8 +226,8 @@ describe('sendOverdueSlipReminder notification', () => {
     expect(res).toEqual({ sent: true, skipped: null, error: null });
   });
 
-  it('reports a missing notifier and client', async () => {
-    const res = await sendOverdueSlipReminder(target, { client: null });
+  it('reports a missing notifier', async () => {
+    const res = await sendOverdueSlipReminder(target, { notifier: null });
     expect(res).toEqual({
       sent: false,
       skipped: null,

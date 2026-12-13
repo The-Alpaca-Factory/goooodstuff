@@ -157,7 +157,7 @@ export interface CreatePaidBookingParams {
 }
 
 export interface CreatePaidBookingOptions {
-  client?: DbClient | null;
+  client?: DbClient;
   notifier?: BookingNotifier | null;
 }
 
@@ -542,12 +542,8 @@ const BOOKING_DETAIL_SELECT = `
 
 export async function createFreeBooking(
   params: CreateFreeBookingParams,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ booking: DbBookingRow | null; error: string | null }> {
-  if (!client) {
-    return { booking: null, error: 'Supabase is not configured.' };
-  }
-
   const { data, error } = await client.rpc('create_free_booking', {
     p_session_id: params.sessionId,
     p_adults: params.adults,
@@ -614,12 +610,8 @@ function formatTransferSlipError(raw: string): string {
 export async function uploadTransferSlip(
   fileOrBlob: File | Blob | string,
   filename: string,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<UploadTransferSlipResult> {
-  if (!client) {
-    return { path: null, error: 'Supabase is not configured.' };
-  }
-
   const {
     data: { user },
     error: authError,
@@ -707,10 +699,10 @@ export async function uploadTransferSlip(
 export async function createTransferSlipSignedUrl(
   slipPath: string,
   expiresInSeconds = 300,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ signedUrl: string | null; error: string | null }> {
   const cleanPath = slipPath.trim();
-  if (!client || !cleanPath) {
+  if (!cleanPath) {
     return { signedUrl: null, error: 'Missing Supabase client or slip path.' };
   }
 
@@ -733,15 +725,7 @@ export async function createPaidBooking(
   params: CreatePaidBookingParams,
   options?: CreatePaidBookingOptions,
 ): Promise<CreatePaidBookingResult> {
-  const client = options?.client !== undefined ? options.client : supabase;
-  if (!client) {
-    return {
-      booking: null,
-      error: 'Supabase is not configured.',
-      notificationDispatched: false,
-      notificationError: null,
-    };
-  }
+  const client = options?.client ?? supabase;
 
   const { data, error } = await client.rpc('create_paid_booking', {
     p_session_id: params.sessionId,
@@ -813,9 +797,8 @@ export async function replaceTransferSlip(
   bookingId: string,
   newPath: string,
   refHint: string | null = null,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ error: string | null }> {
-  if (!client) return { error: 'Supabase is not configured.' };
   const { error } = await client.rpc('guest_replace_transfer_slip', {
     p_booking_id: bookingId,
     p_new_path: newPath,
@@ -825,12 +808,8 @@ export async function replaceTransferSlip(
 }
 
 export async function fetchMyBookings(
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ bookings: LiveBooking[]; error: string | null }> {
-  if (!client) {
-    return { bookings: [], error: null };
-  }
-
   const {
     data: { user },
     error: userError,
@@ -862,10 +841,10 @@ export async function fetchMyBookings(
 
 export async function fetchBookingById(
   bookingId: string,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ booking: LiveBooking | null; error: string | null }> {
   const cleanId = bookingId.trim();
-  if (!client || !cleanId) {
+  if (!cleanId) {
     return { booking: null, error: null };
   }
 
@@ -891,10 +870,10 @@ export async function fetchBookingById(
 
 export async function fetchBookingHostContact(
   bookingId: string,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<{ hostContact: string | null; error: string | null }> {
   const cleanId = bookingId.trim();
-  if (!client || !cleanId) {
+  if (!cleanId) {
     return { hostContact: null, error: null };
   }
 

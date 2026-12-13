@@ -51,12 +51,12 @@ export interface HostListingBookingSummary {
 }
 
 export interface HostGuestServiceOptions {
-  client?: DbClient | null;
+  client?: DbClient;
   now?: Date;
 }
 
 export interface HostNotificationOptions {
-  client?: DbClient | null;
+  client?: DbClient;
   notifier?: BookingNotifier | null;
 }
 
@@ -192,9 +192,9 @@ function isSupabaseClientLike(value: unknown): value is DbClient {
 
 function normalizeNotificationOptions(
   options?: HostNotificationOptions | null,
-  clientOverride?: DbClient | null,
+  clientOverride?: DbClient,
 ): {
-  client: DbClient | null;
+  client: DbClient;
   notifier: BookingNotifier | null | undefined;
 } {
   const opts = options ?? {};
@@ -210,9 +210,8 @@ function normalizeNotificationOptions(
 }
 
 function resolveClientArg(
-  clientOrOptions?: DbClient | HostGuestServiceOptions | null,
-): DbClient | null {
-  if (clientOrOptions === null) return null;
+  clientOrOptions?: DbClient | HostGuestServiceOptions,
+): DbClient {
   if (isSupabaseClientLike(clientOrOptions)) return clientOrOptions;
   if (clientOrOptions && 'client' in clientOrOptions) {
     return clientOrOptions.client !== undefined
@@ -267,17 +266,13 @@ export function mapDbHostBookingRow(
 
 export async function fetchListingBookingsForHost(
   listingId: string,
-  options?: HostGuestServiceOptions | DbClient | null,
+  options?: HostGuestServiceOptions | DbClient,
 ): Promise<{ bookings: HostGuestBooking[]; error: string | null }> {
   const client = resolveClientArg(options);
   const nowMs =
     options && !isSupabaseClientLike(options) && options.now
       ? options.now.getTime()
       : Date.now();
-
-  if (!client) {
-    return { bookings: [], error: 'Supabase is not configured.' };
-  }
 
   const cleanListingId = listingId.trim();
   if (!cleanListingId) {
@@ -303,7 +298,7 @@ export async function fetchListingBookingsForHost(
 
 export async function fetchHostStudioBookingSummaries(
   studioId: string,
-  options?: HostGuestServiceOptions | DbClient | null,
+  options?: HostGuestServiceOptions | DbClient,
 ): Promise<{
   summariesByListingId: Record<string, HostListingBookingSummary>;
   error: string | null;
@@ -314,7 +309,7 @@ export async function fetchHostStudioBookingSummaries(
       ? options.now.getTime()
       : Date.now();
 
-  if (!client || !studioId.trim()) {
+  if (!studioId.trim()) {
     return { summariesByListingId: {}, error: null };
   }
 
@@ -432,20 +427,12 @@ export function applyHostBookingUpdate(
 export async function approveHostBooking(
   bookingId: string,
   options?: HostNotificationOptions | null,
-  clientOverride?: DbClient | null,
+  clientOverride?: DbClient,
 ): Promise<HostBookingMutationResult> {
   const { client, notifier: explicitNotifier } = normalizeNotificationOptions(
     options,
     clientOverride,
   );
-
-  if (!client) {
-    return {
-      booking: null,
-      error: 'Supabase is not configured.',
-      notification: null,
-    };
-  }
 
   const { data, error } = await client.rpc('host_approve_booking', {
     p_booking_id: bookingId,
@@ -493,20 +480,12 @@ export async function rejectHostBooking(
   bookingId: string,
   reason: string,
   options?: HostNotificationOptions | null,
-  clientOverride?: DbClient | null,
+  clientOverride?: DbClient,
 ): Promise<HostBookingMutationResult> {
   const { client, notifier: explicitNotifier } = normalizeNotificationOptions(
     options,
     clientOverride,
   );
-
-  if (!client) {
-    return {
-      booking: null,
-      error: 'Supabase is not configured.',
-      notification: null,
-    };
-  }
 
   const trimmedReason = reason.trim();
   if (!trimmedReason) {
@@ -563,12 +542,9 @@ export async function rejectHostBooking(
 
 export async function checkInHostBooking(
   bookingId: string,
-  clientOrOptions?: DbClient | HostGuestServiceOptions | null,
+  clientOrOptions?: DbClient | HostGuestServiceOptions,
 ): Promise<{ booking: DbBookingRow | null; error: string | null }> {
   const client = resolveClientArg(clientOrOptions);
-  if (!client) {
-    return { booking: null, error: 'Supabase is not configured.' };
-  }
 
   const { data, error } = await client.rpc('host_check_in_booking', {
     p_booking_id: bookingId,
@@ -590,12 +566,9 @@ export async function checkInHostBooking(
 
 export async function addHostWalkInGuest(
   params: AddHostWalkInGuestParams,
-  clientOrOptions?: DbClient | HostGuestServiceOptions | null,
+  clientOrOptions?: DbClient | HostGuestServiceOptions,
 ): Promise<{ booking: DbBookingRow | null; error: string | null }> {
   const client = resolveClientArg(clientOrOptions);
-  if (!client) {
-    return { booking: null, error: 'Supabase is not configured.' };
-  }
 
   const { data, error } = await client.rpc('host_add_walk_in_guest', {
     p_session_id: params.sessionId,
@@ -624,7 +597,7 @@ export async function addHostWalkInGuest(
 export async function sendOverdueSlipReminder(
   booking: OverdueSlipReminderTarget,
   options?: HostNotificationOptions | null,
-  clientOverride?: DbClient | null,
+  clientOverride?: DbClient,
 ): Promise<SendOverdueReminderResult> {
   const { client, notifier: explicitNotifier } = normalizeNotificationOptions(
     options,

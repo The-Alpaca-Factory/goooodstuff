@@ -27,11 +27,10 @@ export function isSlipCheckEnabled(): Promise<boolean> {
 
 export async function runSlipGate(
   image: Blob,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<SlipGateResult> {
   const transRef = await readSlipRef(image);
   if (!transRef) return { ok: false, reason: 'no_qr', transRef: null };
-  if (!client) return { ok: true, transRef };
 
   const { data, error } = await client.rpc('slip_ref_in_use', {
     p_trans_ref: transRef,
@@ -46,9 +45,9 @@ export async function runSlipGate(
 // The Worker returns 202 and does nothing when the check is off. Errors are not fatal: the Host still reviews the slip.
 export async function requestSlipCheck(
   bookingId: string,
-  client: DbClient | null = supabase,
+  client: DbClient = supabase,
 ): Promise<boolean> {
-  if (!client || !(await isSlipCheckEnabled())) return false;
+  if (!(await isSlipCheckEnabled())) return false;
   try {
     const api = createApiClient(client);
     const body = await readSuccess(

@@ -105,18 +105,12 @@ describe('runSlipGate', () => {
   it('fails with no_qr when no reference can be read', async () => {
     const { runSlipGate } = await load();
     decodeSlipQrText.mockResolvedValue(null);
-    expect(await runSlipGate(image, null)).toEqual({
+    expect(
+      await runSlipGate(image, dbClient({ data: false, error: null })),
+    ).toEqual({
       ok: false,
       reason: 'no_qr',
       transRef: null,
-    });
-  });
-
-  it('passes with the hint when there is no client', async () => {
-    const { runSlipGate } = await load();
-    expect(await runSlipGate(image, null)).toEqual({
-      ok: true,
-      transRef: 'REF1',
     });
   });
 
@@ -166,11 +160,6 @@ describe('requestSlipCheck', () => {
       vi.fn().mockResolvedValue({ ok: true, json: async () => ({ enabled }) }),
     );
   }
-
-  it('returns false with no client', async () => {
-    const { requestSlipCheck } = await load();
-    expect(await requestSlipCheck('b1', null)).toBe(false);
-  });
 
   it('returns false and does not post when the check is off', async () => {
     enable(false);

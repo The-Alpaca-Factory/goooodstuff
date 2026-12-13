@@ -356,9 +356,6 @@ export async function fetchMyStudio(
   options?: StudioServiceOptions,
 ): Promise<FetchMyStudioResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return { studio: null, error: 'Supabase is not configured.' };
-  }
 
   const {
     data: { user },
@@ -450,9 +447,6 @@ export async function updateStudioProfile(
   options?: StudioServiceOptions,
 ): Promise<UpdateStudioProfileResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return { studio: null, error: 'Supabase is not configured.' };
-  }
 
   const validated = validateAndNormalizeStudioWriteFields(input);
   if (validated.error !== null) {
@@ -500,14 +494,6 @@ export async function submitHostApplication(
   options?: StudioServiceOptions,
 ): Promise<SubmitHostApplicationResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return {
-      studio: null,
-      isUpdate: false,
-      notification: { sent: false, mode: 'skipped' },
-      error: 'Supabase is not configured.',
-    };
-  }
 
   const validated = validateAndNormalizeStudioWriteFields(input);
   if (validated.error !== null) {
@@ -611,13 +597,6 @@ export async function submitStudioVerification(
   options?: StudioServiceOptions,
 ): Promise<SubmitStudioVerificationResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return {
-      studio: null,
-      notification: { sent: false, mode: 'skipped' },
-      error: 'Supabase is not configured.',
-    };
-  }
 
   const validated = validateStudioVerificationInput(input);
   if (!validated.valid) {
@@ -753,9 +732,6 @@ export async function listStudioApplications(
   options?: StudioServiceOptions,
 ): Promise<ListStudioApplicationsResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return { applications: [], error: 'Supabase is not configured.' };
-  }
 
   const {
     data: { user },
@@ -834,13 +810,6 @@ export async function approveStudio(
   options?: StudioServiceOptions,
 ): Promise<ModerateStudioResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return {
-      studio: null,
-      notification: { sent: false, mode: 'skipped' },
-      error: 'Supabase is not configured.',
-    };
-  }
 
   if (!studioId.trim()) {
     return {
@@ -919,13 +888,6 @@ export async function rejectStudio(
   options?: StudioServiceOptions,
 ): Promise<ModerateStudioResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return {
-      studio: null,
-      notification: { sent: false, mode: 'skipped' },
-      error: 'Supabase is not configured.',
-    };
-  }
 
   if (!studioId.trim()) {
     return {

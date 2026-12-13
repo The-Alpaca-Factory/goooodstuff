@@ -6,12 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import {
-  isSupabaseConfigured,
-  supabase,
-  type ProfileRow,
-  type StudioRow,
-} from '../lib/supabase';
+import { supabase, type ProfileRow, type StudioRow } from '../lib/supabase';
 import {
   fetchAccount,
   saveStudio,
@@ -30,8 +25,7 @@ import { startAuthSession } from './authSession';
 import { clearCheckoutSignIn } from '../checkout/checkout';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [sessionLoading, setSessionLoading] =
-    useState<boolean>(isSupabaseConfigured);
+  const [sessionLoading, setSessionLoading] = useState<boolean>(true);
   const [session, setSession] = useState<Session | null>(null);
   const [dbProfile, setDbProfile] = useState<ProfileRow | null>(null);
   const [dbStudio, setDbStudio] = useState<StudioRow | null>(null);
@@ -43,7 +37,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionLoading || Boolean(user && hydratedUserId !== user.id);
 
   const hydrateForUser = useCallback(async (userId: string) => {
-    if (!supabase) return;
     try {
       const snapshot = await fetchAccount(supabase, userId, setDbProfile);
       if ('studio' in snapshot) setDbStudio(snapshot.studio ?? null);
@@ -53,11 +46,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!supabase) {
-      setSessionLoading(false);
-      return;
-    }
-
     return startAuthSession({
       setSession,
       hydrate: hydrateForUser,
@@ -82,7 +70,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOutAuth = useCallback(async () => {
     // The next person on this tab must not see this Guest's booking details
     clearCheckoutSignIn();
-    if (!supabase) return;
     await supabase.auth.signOut();
     setSession(null);
     setDbProfile(null);
@@ -97,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const saveProfileToDb = useCallback(
     async (patch: ProfileDbPatch): Promise<{ error: string | null }> => {
-      if (!supabase || !user) {
+      if (!user) {
         return { error: null };
       }
       const { profile, error } = await updateProfile(supabase, user.id, patch);
@@ -114,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const saveStudioToDb = useCallback(
     async (input: StudioDbUpsertInput): Promise<{ error: string | null }> => {
-      if (!supabase || !user) {
+      if (!user) {
         return { error: null };
       }
       const { studio, error } = await saveStudio(
@@ -134,7 +121,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const sessionValue = useMemo<AuthSessionValue>(
     () => ({
-      isSupabaseConfigured,
       authLoading,
       forcedSignOutCount,
       session,

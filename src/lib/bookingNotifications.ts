@@ -40,11 +40,11 @@ export function createWorkerNotifier(client: DbClient): BookingNotifier {
   };
 }
 
-// null turns notifying off; undefined means the Worker adapter, when a client exists
+// null turns notifying off; undefined means the Worker adapter
 export function resolveNotifier(
-  client: DbClient | null,
+  client: DbClient,
   notifier: BookingNotifier | null | undefined,
 ): BookingNotifier | null {
   if (notifier !== undefined) return notifier;
-  return client ? createWorkerNotifier(client) : null;
+  return createWorkerNotifier(client);
 }
