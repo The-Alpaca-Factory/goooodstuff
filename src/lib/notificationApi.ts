@@ -16,6 +16,11 @@ export function createApiClient(client: DbClient) {
   });
 }
 
+// For public routes: no session, so it never throws for a signed-out user
+export function createPublicApiClient() {
+  return hc<AppType>('/');
+}
+
 type SuccessBody<R> = R extends { ok: true; json(): Promise<infer B> }
   ? B
   : never;

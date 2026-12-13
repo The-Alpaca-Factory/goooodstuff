@@ -162,6 +162,10 @@ function routeContext(c: Context<ApiEnv>): RouteContext {
 }
 
 export const app = new Hono<ApiEnv>()
+  // Public: lets the browser skip the Slip Check steps when the Worker has them off
+  .get('/api/slip-check/status', (c) =>
+    jsonResponse({ enabled: isSlipCheckEnabled(c.env) }),
+  )
   .post(
     '/api/notify/host-verification',
     guard,
@@ -192,12 +196,7 @@ export type AppType = typeof app;
 
 app.get('/api/health', (c) => handleHealthRequest(c.env));
 
-// Public: lets the browser skip the Slip Check steps when the Worker has them off
-app.get('/api/slip-check/status', (c) =>
-  jsonResponse({ enabled: isSlipCheckEnabled(c.env) }),
-);
-
-// Registered after the POST routes and kept out of AppType, so the client sees only POST
+// Registered after the typed routes and kept out of AppType, so the client sees only the real methods
 app.all('/api/notify/host-verification', methodNotAllowed);
 app.all('/api/notify/booking-lifecycle', methodNotAllowed);
 app.all('/api/bookings/:id/verify-slip', methodNotAllowed);

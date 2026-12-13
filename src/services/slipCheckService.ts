@@ -1,4 +1,8 @@
-import { createApiClient, readSuccess } from '../lib/notificationApi';
+import {
+  createApiClient,
+  createPublicApiClient,
+  readSuccess,
+} from '../lib/notificationApi';
 import { supabase, type DbClient } from '../lib/supabase';
 import { decodeSlipQrText, parseSlipQr } from '../utils/slipQr';
 
@@ -18,9 +22,10 @@ let statusPromise: Promise<boolean> | null = null;
 
 // The Worker owns the SLIP_CHECK_ENABLED switch. No Worker (local Vite) or any failure means off, so checkout behaves as before.
 export function isSlipCheckEnabled(): Promise<boolean> {
-  statusPromise ??= fetch('/api/slip-check/status')
+  statusPromise ??= createPublicApiClient()
+    .api['slip-check'].status.$get()
     .then((res) => (res.ok ? res.json() : { enabled: false }))
-    .then((body: { enabled?: unknown }) => body.enabled === true)
+    .then((body) => body.enabled === true)
     .catch(() => false);
   return statusPromise;
 }
