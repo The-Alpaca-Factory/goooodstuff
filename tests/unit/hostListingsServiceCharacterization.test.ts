@@ -42,6 +42,19 @@ const INPUT: HostListingInput = {
   ],
 };
 
+const STUDIO_SELECT =
+  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, default_meeting_point, default_meeting_note, default_google_maps_url, default_promptpay_qr_url, default_promptpay_account_name, default_promptpay_id, created_at, updated_at';
+const STUDIO_LOOKUP = [
+  ['select', [STUDIO_SELECT]],
+  ['eq', ['owner_id', 'u1']],
+  ['maybeSingle', []],
+];
+const LISTING_FETCH = [
+  ['select', [expect.any(String)]],
+  ['eq', ['id', 'l1']],
+  ['maybeSingle', []],
+];
+
 const ops = (c: RecordedCall) => c.ops.map(([name]) => name).join('.');
 const sequence = (calls: RecordedCall[]) =>
   calls.map((c) => `${c.target}:${ops(c)}`);
@@ -91,8 +104,13 @@ describe('createListingWithSessions', () => {
       'from:sessions:insert',
       'from:listings:select.eq.maybeSingle',
     ]);
+    expect(calls[0].ops).toStrictEqual(STUDIO_LOOKUP);
     expect(calls[1].ops[0][1]).toMatchSnapshot();
-    expect(calls[2].ops).toEqual([
+    expect(calls[1].ops.slice(1)).toStrictEqual([
+      ['select', ['id']],
+      ['single', []],
+    ]);
+    expect(calls[2].ops).toStrictEqual([
       [
         'insert',
         [
@@ -108,6 +126,7 @@ describe('createListingWithSessions', () => {
         ],
       ],
     ]);
+    expect(calls[3].ops).toStrictEqual(LISTING_FETCH);
   });
 
   it('skips the sessions insert when there are no sessions', async () => {
@@ -261,7 +280,10 @@ describe('createListingWithSessions', () => {
       'from:sessions:insert',
       'from:listings:delete.eq',
     ]);
-    expect(calls[3].ops[1]).toEqual(['eq', ['id', 'l1']]);
+    expect(calls[3].ops).toStrictEqual([
+      ['delete', []],
+      ['eq', ['id', 'l1']],
+    ]);
   });
 
   it('reports a fetch failure after the insert', async () => {
@@ -358,11 +380,17 @@ describe('updateListingWithSessions', () => {
       'from:sessions:delete.in',
       'from:listings:select.eq.maybeSingle',
     ]);
-    expect(calls[0].ops).toEqual([
+    expect(calls[0].ops).toStrictEqual([
       ['select', ['*']],
       ['eq', ['listing_id', 'l1']],
     ]);
+    expect(calls[1].ops[0][0]).toBe('update');
     expect(calls[1].ops[0][1]).toMatchSnapshot();
+    expect(calls[1].ops.slice(1)).toStrictEqual([
+      ['eq', ['id', 'l1']],
+      ['select', ['id']],
+      ['maybeSingle', []],
+    ]);
     expect(calls[2].ops[0][1]).toEqual([
       {
         p_session_id: 'ss1',
@@ -372,19 +400,27 @@ describe('updateListingWithSessions', () => {
         p_status: 'open',
       },
     ]);
-    expect(calls[3].ops[0][1]).toEqual([
+    expect(calls[3].ops).toStrictEqual([
       [
-        {
-          listing_id: 'l1',
-          starts_at: '2026-12-22T03:00:00.000Z',
-          ends_at: '2026-12-22T05:00:00.000Z',
-          capacity: 5,
-          status: 'open',
-        },
+        'insert',
+        [
+          [
+            {
+              listing_id: 'l1',
+              starts_at: '2026-12-22T03:00:00.000Z',
+              ends_at: '2026-12-22T05:00:00.000Z',
+              capacity: 5,
+              status: 'open',
+            },
+          ],
+        ],
       ],
     ]);
-    expect(calls[4].ops[0]).toEqual(['delete', []]);
-    expect(calls[4].ops[1]).toEqual(['in', ['id', ['ss2']]]);
+    expect(calls[4].ops).toStrictEqual([
+      ['delete', []],
+      ['in', ['id', ['ss2']]],
+    ]);
+    expect(calls[5].ops).toStrictEqual(LISTING_FETCH);
   });
 
   it('matches by id first, then by Bangkok date and time', async () => {

@@ -98,6 +98,8 @@ const STUDIO = {
   custom_categories: [],
   verification_status: 'unverified',
 };
+const STUDIO_SELECT =
+  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, default_meeting_point, default_meeting_note, default_google_maps_url, default_promptpay_qr_url, default_promptpay_account_name, default_promptpay_id, created_at, updated_at';
 const INPUT = {
   verificationLink: ' https://instagram.com/ariclay ',
   verificationNote: ' Open weekends ',
@@ -164,11 +166,21 @@ describe('submitStudioVerification', () => {
       'from:studios:update.eq.eq.select.single',
       'rpc:get_studio_private_fields:args',
     ]);
-    expect(calls[2].ops).toEqual([
+    expect(calls[0].ops).toStrictEqual([
+      ['select', [STUDIO_SELECT]],
+      ['eq', ['owner_id', 'u1']],
+      ['maybeSingle', []],
+    ]);
+    expect(calls[1].ops).toStrictEqual([
+      ['select', ['display_name, email']],
+      ['eq', ['id', 'u1']],
+      ['maybeSingle', []],
+    ]);
+    expect(calls[2].ops).toStrictEqual([
       ['update', [{ contact_phone_or_line: '089-111-2233' }]],
       ['eq', ['id', 'u1']],
     ]);
-    expect(calls[3].ops.slice(0, 3)).toEqual([
+    expect(calls[3].ops).toStrictEqual([
       [
         'update',
         [
@@ -181,8 +193,10 @@ describe('submitStudioVerification', () => {
       ],
       ['eq', ['id', 's1']],
       ['eq', ['owner_id', 'u1']],
+      ['select', [STUDIO_SELECT]],
+      ['single', []],
     ]);
-    expect(calls[4].ops[0][1]).toEqual([{ p_studio_ids: ['s1'] }]);
+    expect(calls[4].ops).toStrictEqual([['args', [{ p_studio_ids: ['s1'] }]]]);
     expect(send).toHaveBeenCalledTimes(1);
     const message = (send.mock.calls[0] as unknown[])[0] as {
       to: string;
