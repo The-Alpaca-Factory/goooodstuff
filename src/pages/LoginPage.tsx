@@ -16,6 +16,7 @@ import {
 import { LoginGoogleButton } from '../components/auth/LoginGoogleButton';
 import { LoginOrDivider } from '../components/auth/LoginOrDivider';
 import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
+import { useAuthFormState } from '../hooks/useAuthFormState';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import { validateEmailAddress } from '../utils/emailContactValidation';
@@ -61,14 +62,22 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [showGooglePicker, setShowGooglePicker] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [resetSentMessage, setResetSentMessage] = useState<string | null>(null);
-  const [oauthError, setOauthError] = useState<string | null>(() =>
+  const form = useAuthFormState(
     parseOAuthCallbackError(location.search, location.hash),
   );
+  const {
+    error,
+    setError,
+    oauthError,
+    setOauthError,
+    statusMessage: resetSentMessage,
+    setStatusMessage: setResetSentMessage,
+    submitting,
+    setSubmitting,
+    googleLoading,
+    setGoogleLoading,
+  } = form;
 
   useEffect(() => {
     const callbackError = parseOAuthCallbackError(
@@ -78,7 +87,7 @@ export function LoginPage() {
     if (!callbackError) return;
     setOauthError(callbackError);
     navigate(appendRedirectQuery('/login', redirectPath), { replace: true });
-  }, [location.search, location.hash, navigate, redirectPath]);
+  }, [location.search, location.hash, navigate, redirectPath, setOauthError]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || authLoading || !user) return;
@@ -253,7 +262,7 @@ export function LoginPage() {
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  if (error) setError(null);
+                  form.clearErrorOnEdit();
                   if (resetSentMessage) setResetSentMessage(null);
                 }}
                 placeholder={EXAMPLE_EMAIL}
@@ -414,7 +423,7 @@ export function LoginPage() {
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    if (error) setError(null);
+                    form.clearErrorOnEdit();
                   }}
                   aria-invalid={Boolean(error)}
                   className={`h-14 w-full rounded-2xl border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
@@ -440,7 +449,7 @@ export function LoginPage() {
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
-                      if (error) setError(null);
+                      form.clearErrorOnEdit();
                     }}
                     aria-invalid={Boolean(error)}
                     className={`h-14 w-full rounded-2xl border bg-card pl-3.5 pr-12 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${

@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
-import { parseCustomCategories } from '../utils/personalization';
+import { useAuthFormState } from '../hooks/useAuthFormState';
+import { useHostAccountForm } from '../hooks/useHostAccountForm';
+import { useEmailOtp } from '../hooks/useEmailOtp';
+import { useStudioOnboardingForm } from '../hooks/useStudioOnboardingForm';
 import { useAuth } from '../store/auth';
-import { ALL_CATEGORIES } from '../data/listings';
-import type { ListingCategory, StudioAddress } from '../types';
+import type { StudioAddress } from '../types';
 import { submitHostApplication } from '../services/studioService';
-import { validateEmailAddress } from '../utils/emailContactValidation';
 import { getHostFirstName } from '../utils/hostOnboardingSummary';
 import { readOnboardingDraft } from '../utils/onboardingDraft';
 import {
@@ -42,9 +43,6 @@ export function HostOnboardingPage() {
     refreshProfileAndStudio,
   } = useAuth();
 
-  const hydratedProfileRef = useRef(false);
-  const hydratedStudioRef = useRef(false);
-
   const initialDraft = readOnboardingDraft(location.state);
   const initialName =
     initialDraft?.name?.trim() || dbProfile?.display_name?.trim() || '';
@@ -60,80 +58,41 @@ export function HostOnboardingPage() {
   const [step, setStep] = useState<HostStep>(() =>
     (isSupabaseConfigured && !user) || !initialName ? 'account' : 'studioName',
   );
-  const [name, setName] = useState(initialName);
-  const [email, setEmail] = useState(initialEmail);
-  const [studioName, setStudioName] = useState('');
-  const [teachingCategories, setTeachingCategories] = useState<
-    ListingCategory[]
-  >([]);
-  const [otherCategorySelected, setOtherCategorySelected] = useState(false);
-  const [customCategoryText, setCustomCategoryText] = useState('');
-  const [studioAddress, setStudioAddress] = useState<StudioAddress>({
-    line1: '',
-    line2: '',
-    city: '',
-    postalCode: '',
-  });
+  const { name, setName, email, setEmail, authEmail, setAuthEmail } =
+    useHostAccountForm(dbProfile, user, initialName, initialEmail);
+  const studio = useStudioOnboardingForm(dbStudio);
+  const {
+    studioName,
+    teachingCategories,
+    studioAddress,
+    parsedCustomCategories,
+  } = studio;
 
-  const [authEmail, setAuthEmail] = useState(initialEmail);
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [authSubmitting, setAuthSubmitting] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [authInfo, setAuthInfo] = useState<string | null>(null);
+  const form = useAuthFormState();
+  const otp = useEmailOtp({
+    form,
+    remote: true,
+    exampleEmail: 'ploy@goooodstuff.th',
+    sendOtp: (address) => sendEmailOtp(address),
+    verifyOtp: verifyEmailOtp,
+    trimCode: true,
+    shortCodeMessage: 'Enter the 6-digit code from your email.',
+    sendInfo: (address) =>
+      `We sent a 6-digit verification code to ${address.trim().toLowerCase()}.`,
+    resendInfo: (address) =>
+      `New code sent to ${address.trim().toLowerCase()}.`,
+    clearInfoOnResend: false,
+  });
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!dbProfile || hydratedProfileRef.current) return;
-    hydratedProfileRef.current = true;
-    if (!name && dbProfile.display_name.trim()) {
-      setName(dbProfile.display_name.trim());
-    }
-    const dbEmail = user?.email?.trim() || dbProfile.email?.trim() || '';
-    if (!email && dbEmail) {
-      setEmail(dbEmail);
-    }
-    if (!authEmail && dbEmail) {
-      setAuthEmail(dbEmail);
-    }
-  }, [dbProfile, user, name, email, authEmail]);
-
-  useEffect(() => {
-    if (!dbStudio || hydratedStudioRef.current) return;
-    hydratedStudioRef.current = true;
-    if (dbStudio.name.trim()) {
-      setStudioName(dbStudio.name.trim());
-    }
-    if (dbStudio.primary_neighborhood.trim() && !studioAddress.city) {
-      setStudioAddress((prev) => ({
-        ...prev,
-        city: prev.city || dbStudio.primary_neighborhood.trim(),
-      }));
-    }
-    const valid = new Set<string>(ALL_CATEGORIES);
-    const dbCategories = (dbStudio.teaching_categories ?? []).filter(
-      (cat): cat is ListingCategory => valid.has(cat),
-    );
-    if (dbCategories.length > 0) {
-      setTeachingCategories(dbCategories);
-    }
-    if (dbStudio.custom_categories?.length > 0) {
-      setOtherCategorySelected(true);
-      setCustomCategoryText(dbStudio.custom_categories.join(', '));
-    }
-  }, [dbStudio, studioAddress.city]);
-
   const handleBack = () => {
     setSubmitError(null);
     if (step === 'account') {
-      if (otpSent && isSupabaseConfigured && !user) {
-        setOtpSent(false);
-        setOtpCode('');
-        setAuthError(null);
-        setAuthInfo(null);
+      if (otp.sent && isSupabaseConfigured && !user) {
+        otp.restart();
+        form.setStatusMessage(null);
         return;
       }
       navigate('/onboarding', {
@@ -170,54 +129,14 @@ export function HostOnboardingPage() {
     }
   };
 
-  const handleToggleCategory = (category: ListingCategory) => {
-    setTeachingCategories((prev) =>
-      prev.includes(category)
-        ? prev.filter((item) => item !== category)
-        : [...prev, category],
-    );
-  };
-
   const handleSendOtp = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const validationError = validateEmailAddress(
-      authEmail,
-      'ploy@goooodstuff.th',
-    );
-    if (validationError) {
-      setAuthError(validationError);
-      return;
-    }
-    setAuthError(null);
-    setAuthInfo(null);
-    setAuthSubmitting(true);
-    const { error } = await sendEmailOtp(authEmail);
-    setAuthSubmitting(false);
-    if (error) {
-      setAuthError(error);
-      return;
-    }
-    setOtpSent(true);
-    setAuthInfo(
-      `We sent a 6-digit verification code to ${authEmail.trim().toLowerCase()}.`,
-    );
+    await otp.send(authEmail);
   };
 
   const handleVerifyOtp = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const cleaned = otpCode.trim().replace(/\s+/g, '');
-    if (cleaned.length < 6) {
-      setAuthError('Enter the 6-digit code from your email.');
-      return;
-    }
-    setAuthError(null);
-    setAuthSubmitting(true);
-    const { error } = await verifyEmailOtp(authEmail, cleaned);
-    setAuthSubmitting(false);
-    if (error) {
-      setAuthError(error);
-      return;
-    }
+    if (!(await otp.verify(authEmail))) return;
     const verifiedEmail = authEmail.trim().toLowerCase();
     if (!email.trim()) {
       setEmail(verifiedEmail);
@@ -228,31 +147,15 @@ export function HostOnboardingPage() {
     }
   };
 
-  const handleResendOtp = async () => {
-    setAuthError(null);
-    setAuthSubmitting(true);
-    const { error } = await sendEmailOtp(authEmail);
-    setAuthSubmitting(false);
-    if (error) {
-      setAuthError(error);
-      return;
-    }
-    setAuthInfo(`New code sent to ${authEmail.trim().toLowerCase()}.`);
-  };
-
   const handleGoogleSignIn = async () => {
-    setAuthError(null);
-    setGoogleLoading(true);
+    form.setError(null);
+    form.setGoogleLoading(true);
     const { error } = await signInWithGoogle();
-    setGoogleLoading(false);
+    form.setGoogleLoading(false);
     if (error) {
-      setAuthError(error);
+      form.setError(error);
     }
   };
-
-  const parsedCustomCategories = otherCategorySelected
-    ? parseCustomCategories(customCategoryText)
-    : [];
 
   const handleFinishHostSetup = async () => {
     if (submitting) return;
@@ -434,34 +337,27 @@ export function HostOnboardingPage() {
           </div>
         ) : needsAuthOnStep1 ? (
           <HostEmailAuthStep
-            otpSent={otpSent}
+            otpSent={otp.sent}
             authEmail={authEmail}
-            otpCode={otpCode}
-            authError={authError}
-            authInfo={authInfo}
-            authSubmitting={authSubmitting}
-            googleLoading={googleLoading}
+            otpCode={otp.code}
+            authError={form.error}
+            authInfo={form.statusMessage}
+            authSubmitting={form.submitting}
+            googleLoading={form.googleLoading}
             onAuthEmailChange={(value) => {
               setAuthEmail(value);
-              if (authError) setAuthError(null);
+              form.clearErrorOnEdit();
             }}
-            onOtpCodeChange={(value) => {
-              setOtpCode(value);
-              if (authError) setAuthError(null);
-            }}
+            onOtpCodeChange={otp.changeCode}
             onSendOtp={handleSendOtp}
             onVerifyOtp={handleVerifyOtp}
             onResendOtp={() => {
-              void handleResendOtp();
+              void otp.resend(authEmail);
             }}
             onGoogleSignIn={() => {
               void handleGoogleSignIn();
             }}
-            onChangeEmail={() => {
-              setOtpSent(false);
-              setOtpCode('');
-              setAuthError(null);
-            }}
+            onChangeEmail={otp.restart}
           />
         ) : (
           <NameStep
@@ -474,7 +370,7 @@ export function HostOnboardingPage() {
       {step === 'studioName' && (
         <HostStudioNameStep
           studioName={studioName}
-          onChangeStudioName={setStudioName}
+          onChangeStudioName={studio.setStudioName}
           onContinue={() => setStep('categories')}
         />
       )}
@@ -482,11 +378,11 @@ export function HostOnboardingPage() {
       {step === 'categories' && (
         <HostCategoriesStep
           selectedCategories={teachingCategories}
-          otherSelected={otherCategorySelected}
-          customCategoryText={customCategoryText}
-          onToggleCategory={handleToggleCategory}
-          onToggleOther={() => setOtherCategorySelected((prev) => !prev)}
-          onChangeCustomCategoryText={setCustomCategoryText}
+          otherSelected={studio.otherCategorySelected}
+          customCategoryText={studio.customCategoryText}
+          onToggleCategory={studio.toggleCategory}
+          onToggleOther={studio.toggleOtherCategory}
+          onChangeCustomCategoryText={studio.setCustomCategoryText}
           onContinue={() => setStep('location')}
         />
       )}
@@ -495,9 +391,7 @@ export function HostOnboardingPage() {
         <HostLocationStep
           address={studioAddress}
           submitting={submitting}
-          onChangeAddress={(patch) =>
-            setStudioAddress((prev) => ({ ...prev, ...patch }))
-          }
+          onChangeAddress={studio.patchStudioAddress}
           onFinish={() => {
             void handleFinishHostSetup();
           }}
