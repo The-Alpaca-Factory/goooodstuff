@@ -153,14 +153,17 @@ The **Session** owns the seat count, so every **Booking** command that takes or 
 ### Booking
 
 - **Root:** Booking (table `bookings`). Points to one **Session** and one **Guest** (or a **Walk-in Guest**).
-- **Holds:** **Adult Seats** and **Youth Seats** (or selected **Package Options**), contact, **Payment Method**, **Transfer Slip** (plus **Slip Check** records in `payment_verifications`), **Booking Status**, **Ticket** code, and **snapshots** of the price, selected **Package Options**, and **Cancellation Policy** at booking time.
+- **Holds:** **Adult Seats** and **Youth Seats** (or selected **Package Options**), contact, **Payment Method**, **Transfer Slip** (plus **Slip Check** records in `payment_verifications`), **Booking Status**, **Ticket** code, and **snapshots** of the price, **Booking Total**, selected **Package Options**, **Cancellation Policy** and **PromptPay Target** at booking time.
 - **Rules:**
   - At least one **Seat**, and non-empty Guest contact info (phone number or LINE ID).
   - Only a **Published** **Listing** with an **Open** **Session** that has not started can be booked.
   - A **Free Listing** uses the **Free** checkout. A **Paid Listing** uses **PromptPay** with a **Transfer Slip**.
   - **Youth Seats** only when the **Listing** allows youth (standard checkout without **Package Options**).
   - One **Pending Verification** **Booking** per **Guest** per **Session**.
-  - Price, selected **Package Options**, and **Cancellation Policy** are copied when the **Booking** is made. Later edits to the **Listing** do not change existing **Bookings**.
+  - Price, **Booking Total**, selected **Package Options**, **Cancellation Policy** and **PromptPay Target** are copied when the **Booking** is made. Later edits to the **Listing** or **Studio** (including a new **Static PromptPay QR**) do not change existing **Bookings**.
+  - The **Booking Total** is computed in one place, on the server. Any total shown during **Checkout** must give the same answer.
+  - Free or paid is decided by the **Listing** (**Free Listing** = ฿0 and no paid **Package Option**), not by the **Seats** a **Guest** picks.
+  - A **Checkout** is not part of the aggregate: it holds no **Seats** and the server never sees it until it becomes a **Booking**.
   - Each **Ticket** code is unique.
   - A **Guest** can replace a **Transfer Slip** at most once, and only while **Pending Verification** after a failed **Slip Check** (`mismatch`, `not_found`, or `fraud`).
 

@@ -139,6 +139,14 @@ _Avoid_: Rating (that is one part of a **Review**), Feedback
 A **Guest**'s reservation of one or more **Seats** in a specific **Session**, tracking payment verification, **Check-in**, and cancellation/**Refund** state.
 _Avoid_: Order, Reservation, Registration
 
+**Checkout**:
+A **Guest**'s choice of **Session**, **Seats**, contact and note before a **Booking** exists. It survives sign-in and Back, but it never holds **Seats**; it becomes a **Booking** only when the **Guest** confirms a **Free Listing** or uploads a **Transfer Slip**.
+_Avoid_: Draft booking, Cart, Order
+
+**Booking Total**:
+The amount a **Guest** owes for a **Booking**: **Adult Seats** at the price plus **Youth Seats** at the youth price, or the sum of the selected **Package Options**. It is fixed when the **Booking** is made, and **Slip Check** compares the **Transfer Slip** with it.
+_Avoid_: Quote, Price (that is per **Seat** on the **Listing**), Subtotal, Amount due
+
 **Booking Status**:
 The state of a **Booking**: **Pending Verification** (awaiting **Slip Check** or **Host** verification of the **Transfer Slip**), **Confirmed**, **Checked In**, **Rejected** (the **Transfer Slip** was rejected by the **Host** or flagged as a duplicate by **Slip Check**), **Refund Pending** (cancelled, and the **Host** still owes a **Refund**), **Refunded** and **Cancelled**.
 My Bookings groups these into three tabs: **Upcoming**, **Completed** and **Cancelled**. The tabs are views, not statuses.
@@ -171,7 +179,7 @@ A **Host**-uploaded Thai PromptPay QR image that transfers funds directly into t
 _Avoid_: Dynamic QR, Platform QR
 
 **PromptPay Target**:
-The account a **Static PromptPay QR** pays, decoded from the QR at upload: a phone number, a national or tax ID, an e-wallet ID, or a biller ID (shop QR). It is the receiver that **Slip Check** compares with the **Transfer Slip**. A QR that cannot be read has no **PromptPay Target**, so its slips go to the **Host**.
+The account a **Static PromptPay QR** pays, decoded from the QR at upload: a phone number, a national or tax ID, an e-wallet ID, or a biller ID (shop QR). A **Booking** keeps the **PromptPay Target** it was made with, and that copy is the receiver **Slip Check** compares with the **Transfer Slip**. A QR that cannot be read has no **PromptPay Target**, so its slips go to the **Host**.
 _Avoid_: PromptPay ID, Receiver
 
 **Payment Method**:
