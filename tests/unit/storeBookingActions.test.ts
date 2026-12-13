@@ -92,6 +92,17 @@ afterEach(() => {
   act(() => root.unmount());
 });
 
+describe('Bookings are not saved', () => {
+  it('keeps bookings out of localStorage', () => {
+    create({ guestName: 'A' });
+    expect(Object.keys(saved()).sort()).toEqual([
+      'analyticsConsent',
+      'profile',
+      'savedSlugs',
+    ]);
+  });
+});
+
 describe('toggleSave', () => {
   it('saves a slug', () => {
     act(() => store.toggleSave('a'));
@@ -135,31 +146,24 @@ describe('createBooking guest name', () => {
     act(() => store.updateProfile({ name: 'Nok' }));
     create({ guestName: '  Mali  ' });
     expect(store.bookings[0].guestName).toBe('Mali');
-    expect(saved().bookings[0].guestName).toBe('Mali');
   });
 
   it('falls back to the profile name', () => {
     act(() => store.updateProfile({ name: 'Nok' }));
     create({ guestName: '   ' });
     expect(store.bookings[0].guestName).toBe('Nok');
-    expect(saved().bookings[0].guestName).toBe('Nok');
   });
 
   it("falls back to 'Guest'", () => {
     act(() => store.updateProfile({ name: '' }));
     create();
     expect(store.bookings[0].guestName).toBe('Guest');
-    expect(saved().bookings[0].guestName).toBe('Guest');
   });
 
   it('puts the new booking first', () => {
     const first = create({ guestName: 'One' });
     const second = create({ guestName: 'Two' });
     expect(store.bookings.map((b) => b.id)).toEqual([second, first]);
-    expect(saved().bookings.map((b: { id: string }) => b.id)).toEqual([
-      second,
-      first,
-    ]);
   });
 });
 
@@ -172,8 +176,6 @@ describe('cancelBooking and checkInBooking', () => {
       list.find((x) => x.id === id)?.status;
     expect(byId(store.bookings, a)).toBe('cancelled');
     expect(byId(store.bookings, b)).toBe('upcoming');
-    expect(byId(saved().bookings, a)).toBe('cancelled');
-    expect(byId(saved().bookings, b)).toBe('upcoming');
   });
 
   it('checks in the matching booking only, at the fixed time', () => {
@@ -182,7 +184,7 @@ describe('cancelBooking and checkInBooking', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-20T03:00:00.000Z'));
     act(() => store.checkInBooking(a));
-    for (const list of [store.bookings, saved().bookings]) {
+    for (const list of [store.bookings]) {
       const x = list.find((i: { id: string }) => i.id === a);
       const y = list.find((i: { id: string }) => i.id === b);
       expect(x).toMatchObject({
@@ -198,10 +200,8 @@ describe('cancelBooking and checkInBooking', () => {
   it('leaves bookings unchanged for an unknown id', () => {
     create({ guestName: 'A' });
     const before = JSON.stringify(store.bookings);
-    const rawBefore = JSON.stringify(saved().bookings);
     act(() => store.cancelBooking('nope'));
     act(() => store.checkInBooking('nope'));
     expect(JSON.stringify(store.bookings)).toBe(before);
-    expect(JSON.stringify(saved().bookings)).toBe(rawBefore);
   });
 });

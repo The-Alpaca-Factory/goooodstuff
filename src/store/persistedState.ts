@@ -1,23 +1,12 @@
 import type {
   AnalyticsConsent,
-  Booking,
   UserProfile,
-  Listing,
-  PromptPayQrConfig,
   StudioAddress,
   StudioVerificationStatus,
   UserRole,
 } from '../types';
 import { sanitizeAnalyticsConsent } from '../utils/analyticsConsent';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
-import {
-  sanitizeBooking,
-  sanitizeHostWorkshop,
-  sanitizeList,
-  sanitizePromptPayQr,
-} from './savedItems';
-
-export { sanitizePromptPayQr };
 
 export function sanitizeCustomCategories(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
@@ -82,11 +71,8 @@ function sanitizeOptionalTrimmedString(raw: unknown): string | undefined {
 
 export const STORAGE_KEY = 'goooodstuff_poc_v1';
 export interface PersistedState {
-  bookings: Booking[];
   savedSlugs: string[];
   profile: UserProfile;
-  hostWorkshops: Listing[];
-  hostPromptPayQr: PromptPayQrConfig | null;
   analyticsConsent: AnalyticsConsent | null;
 }
 export const DEFAULT_PROFILE: UserProfile = {
@@ -101,11 +87,8 @@ export const DEFAULT_PROFILE: UserProfile = {
   onboardingCompleted: false,
 };
 export const DEFAULT_STATE: PersistedState = {
-  bookings: [],
   savedSlugs: [],
   profile: DEFAULT_PROFILE,
-  hostWorkshops: [],
-  hostPromptPayQr: null,
   analyticsConsent: null,
 };
 export function loadInitialState(): PersistedState {
@@ -158,7 +141,6 @@ export function loadInitialState(): PersistedState {
     );
 
     return {
-      bookings: sanitizeList(parsed.bookings, sanitizeBooking),
       savedSlugs: Array.isArray(parsed.savedSlugs) ? parsed.savedSlugs : [],
       profile: {
         ...DEFAULT_PROFILE,
@@ -201,8 +183,6 @@ export function loadInitialState(): PersistedState {
           ? rawProfile.savedAreas
           : DEFAULT_PROFILE.savedAreas,
       },
-      hostWorkshops: sanitizeList(parsed.hostWorkshops, sanitizeHostWorkshop),
-      hostPromptPayQr: sanitizePromptPayQr(parsed.hostPromptPayQr) ?? null,
       analyticsConsent: sanitizeAnalyticsConsent(parsed.analyticsConsent),
     };
   } catch {

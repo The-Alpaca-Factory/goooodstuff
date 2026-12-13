@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatHostListingError } from '../../src/services/hostListingsService';
-import {
-  DEFAULT_STATE,
-  type PersistedState,
-} from '../../src/store/persistedState';
+import { DEFAULT_STATE } from '../../src/store/persistedState';
+import type { StoreState } from '../../src/store/storeActionDeps';
 import {
   PAID_DRAFT_TOAST,
   PAID_TOGGLE_BLOCKED_TOAST,
@@ -48,10 +46,13 @@ function makeInput(
 
 function makeState(
   status?: StudioVerificationStatus,
-  overrides: Partial<PersistedState> = {},
-): PersistedState {
+  overrides: Partial<StoreState> = {},
+): StoreState {
   return {
     ...DEFAULT_STATE,
+    bookings: [],
+    hostWorkshops: [],
+    hostPromptPayQr: null,
     profile: {
       ...DEFAULT_STATE.profile,
       role: 'host',

@@ -35,6 +35,7 @@ import {
   STORAGE_KEY,
   type PersistedState,
 } from './persistedState';
+import type { StoreState } from './storeActionDeps';
 import { useToastActions } from './toast';
 import {
   AppActionsContext,
@@ -64,11 +65,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     dbStudio,
   } = useAuth();
 
-  const [state, setState] = useState<PersistedState>(() => {
+  const [state, setState] = useState<StoreState>(() => {
     const initial = loadInitialState();
     // Before the first render, so child effects' first events are not dropped
     setAnalyticsConsent(hasAnalyticsConsent(initial.analyticsConsent));
-    return initial;
+    return {
+      ...initial,
+      bookings: [],
+      hostWorkshops: [],
+      hostPromptPayQr: null,
+    };
   });
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -258,16 +264,22 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }));
   }, [isSupabaseConfigured, authLoading, user, dbProfile, dbStudio]);
 
+  const { savedSlugs, profile: savedProfile, analyticsConsent } = state;
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const persisted: PersistedState = {
+        savedSlugs,
+        profile: savedProfile,
+        analyticsConsent,
+      };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
     } catch {
       if (!isFirstPersistRef.current) {
         showToast('Storage full — try smaller or fewer photos to save changes');
       }
     }
     isFirstPersistRef.current = false;
-  }, [state, showToast]);
+  }, [savedSlugs, savedProfile, analyticsConsent, showToast]);
 
   const analyticsAccepted = hasAnalyticsConsent(state.analyticsConsent);
   useEffect(() => {
