@@ -9,10 +9,8 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase, type ProfileRow, type StudioRow } from '../lib/supabase';
 import {
   fetchAccount,
-  saveStudio,
   updateProfile,
   type ProfileDbPatch,
-  type StudioDbUpsertInput,
 } from '../services/accountService';
 import {
   AccountContext,
@@ -99,26 +97,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
-  const saveStudioToDb = useCallback(
-    async (input: StudioDbUpsertInput): Promise<{ error: string | null }> => {
-      if (!user) {
-        return { error: null };
-      }
-      const { studio, error } = await saveStudio(
-        supabase,
-        user.id,
-        input,
-        Boolean(dbStudio),
-      );
-      if (error) {
-        return { error };
-      }
-      setDbStudio(studio);
-      return { error: null };
-    },
-    [user, dbStudio],
-  );
-
   const sessionValue = useMemo<AuthSessionValue>(
     () => ({
       authLoading,
@@ -136,15 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       dbStudio,
       refreshProfileAndStudio,
       saveProfileToDb,
-      saveStudioToDb,
     }),
-    [
-      dbProfile,
-      dbStudio,
-      refreshProfileAndStudio,
-      saveProfileToDb,
-      saveStudioToDb,
-    ],
+    [dbProfile, dbStudio, refreshProfileAndStudio, saveProfileToDb],
   );
 
   return (

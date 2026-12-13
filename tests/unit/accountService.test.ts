@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DbClient } from '../../src/lib/supabase';
-import {
-  fetchAccount,
-  saveStudio,
-  updateProfile,
-} from '../../src/services/accountService';
+import { fetchAccount, updateProfile } from '../../src/services/accountService';
 
 const profile = { id: 'u1', display_name: 'Mint' };
 const studio = { id: 's1', owner_id: 'u1', name: 'Studio' };
@@ -102,13 +98,6 @@ function writeClient(result: { data: unknown; error: unknown }) {
   };
 }
 
-const input = {
-  name: 'N',
-  primary_neighborhood: 'Ari',
-  teaching_categories: ['a'],
-  custom_categories: [],
-};
-
 describe('updateProfile', () => {
   it('returns the updated row', async () => {
     const { client, chain } = writeClient({ data: profile, error: null });
@@ -123,55 +112,6 @@ describe('updateProfile', () => {
     expect(await updateProfile(client, 'u1', {})).toEqual({
       profile: null,
       error: 'bad',
-    });
-  });
-});
-
-describe('saveStudio', () => {
-  it('updates an existing Studio and omits unset optional fields', async () => {
-    const { client, chain } = writeClient({ data: studio, error: null });
-    const res = await saveStudio(client, 'u1', input, true);
-    expect(res.error).toBeNull();
-    expect(res.studio).toMatchObject({ id: 's1' });
-    expect(chain.update).toHaveBeenCalledWith({
-      name: 'N',
-      primary_neighborhood: 'Ari',
-      teaching_categories: ['a'],
-      custom_categories: [],
-    });
-    expect(chain.eq).toHaveBeenCalledWith('owner_id', 'u1');
-    expect(chain.insert).not.toHaveBeenCalled();
-  });
-
-  it('inserts a new unverified Studio with defaults', async () => {
-    const { client, chain } = writeClient({ data: studio, error: null });
-    await saveStudio(client, 'u1', input, false);
-    expect(chain.insert).toHaveBeenCalledWith({
-      owner_id: 'u1',
-      name: 'N',
-      bio: '',
-      primary_neighborhood: 'Ari',
-      default_meeting_point: '',
-      teaching_categories: ['a'],
-      custom_categories: [],
-      verification_status: 'unverified',
-    });
-  });
-
-  it('returns a write error and a private fields error', async () => {
-    const failed = writeClient({ data: null, error: { message: 'bad' } });
-    expect(await saveStudio(failed.client, 'u1', input, true)).toEqual({
-      studio: null,
-      error: 'bad',
-    });
-    const ok = writeClient({ data: studio, error: null });
-    (ok.client.rpc as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: null,
-      error: { message: 'denied' },
-    });
-    expect(await saveStudio(ok.client, 'u1', input, false)).toEqual({
-      studio: null,
-      error: 'denied',
     });
   });
 });

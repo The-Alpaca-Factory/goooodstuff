@@ -12,6 +12,7 @@ import {
   type LiveBooking,
 } from './bookingsService';
 import type { DbClient } from '../lib/supabase';
+import { rowFrom, rowsFrom, type Result } from './typedSupabase';
 
 export const OVERDUE_SLIP_THRESHOLD_HOURS = 12;
 export const OVERDUE_SLIP_THRESHOLD_MS =
@@ -60,11 +61,10 @@ export interface HostNotificationOptions {
   notifier?: BookingNotifier | null;
 }
 
-export interface HostBookingMutationResult {
+export type HostBookingMutationResult = Result<{
   booking: DbBookingRow | null;
-  error: string | null;
   notification: Promise<HostNotificationOutcome> | null;
-}
+}>;
 
 export interface HostNotificationOutcome {
   dispatched: boolean;
@@ -81,11 +81,10 @@ export interface AddHostWalkInGuestParams {
   checkInNow?: boolean;
 }
 
-export interface SendOverdueReminderResult {
+export type SendOverdueReminderResult = Result<{
   sent: boolean;
   skipped: string | null;
-  error: string | null;
-}
+}>;
 
 export type OverdueSlipReminderTarget =
   | HostGuestBooking
@@ -289,7 +288,7 @@ export async function fetchListingBookingsForHost(
     return { bookings: [], error: error.message };
   }
 
-  const rows = (data ?? []) as unknown as DbHostBookingRow[];
+  const rows = rowsFrom<DbHostBookingRow>(data);
   return {
     bookings: rows.map((row) => mapDbHostBookingRow(row, nowMs)),
     error: null,
@@ -454,7 +453,7 @@ export async function approveHostBooking(
     };
   }
 
-  const booking = data as unknown as DbBookingRow;
+  const booking = rowFrom<DbBookingRow>(data);
 
   const notifier = resolveNotifier(client, explicitNotifier);
 
@@ -517,7 +516,7 @@ export async function rejectHostBooking(
     };
   }
 
-  const booking = data as unknown as DbBookingRow;
+  const booking = rowFrom<DbBookingRow>(data);
 
   const notifier = resolveNotifier(client, explicitNotifier);
 
@@ -559,7 +558,7 @@ export async function checkInHostBooking(
   }
 
   return {
-    booking: data as unknown as DbBookingRow,
+    booking: rowFrom<DbBookingRow>(data),
     error: null,
   };
 }
@@ -589,7 +588,7 @@ export async function addHostWalkInGuest(
   }
 
   return {
-    booking: data as unknown as DbBookingRow,
+    booking: rowFrom<DbBookingRow>(data),
     error: null,
   };
 }

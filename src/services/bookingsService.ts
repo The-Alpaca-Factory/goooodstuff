@@ -31,6 +31,7 @@ import type {
   SelectedBookingOptionInput,
 } from '../types';
 import type { DbClient } from '../lib/supabase';
+import { rowFrom, rowsFrom, type Result } from './typedSupabase';
 
 export type DbBookingStatus =
   | 'pending_verification'
@@ -161,17 +162,15 @@ export interface CreatePaidBookingOptions {
   notifier?: BookingNotifier | null;
 }
 
-export interface CreatePaidBookingResult {
+export type CreatePaidBookingResult = Result<{
   booking: DbBookingRow | null;
-  error: string | null;
   notificationDispatched: boolean;
   notificationError: string | null;
-}
+}>;
 
-export interface UploadTransferSlipResult {
+export type UploadTransferSlipResult = Result<{
   path: string | null;
-  error: string | null;
-}
+}>;
 
 export const BOOKING_RATE_LIMIT_MESSAGE =
   'Too many attempts. Please try again in a few minutes.';
@@ -568,7 +567,7 @@ export async function createFreeBooking(
   }
 
   return {
-    booking: data as unknown as DbBookingRow,
+    booking: rowFrom<DbBookingRow>(data),
     error: null,
   };
 }
@@ -761,7 +760,7 @@ export async function createPaidBooking(
     };
   }
 
-  const booking = data as unknown as DbBookingRow;
+  const booking = rowFrom<DbBookingRow>(data);
 
   let notificationDispatched = false;
   let notificationError: string | null = null;
@@ -832,7 +831,7 @@ export async function fetchMyBookings(
     return { bookings: [], error: error.message };
   }
 
-  const rows = (data ?? []) as unknown as DbBookingRow[];
+  const rows = rowsFrom<DbBookingRow>(data);
   return {
     bookings: rows.map(mapDbBookingToLiveBooking),
     error: null,
@@ -863,7 +862,7 @@ export async function fetchBookingById(
   }
 
   return {
-    booking: mapDbBookingToLiveBooking(data as unknown as DbBookingRow),
+    booking: mapDbBookingToLiveBooking(rowFrom<DbBookingRow>(data)),
     error: null,
   };
 }

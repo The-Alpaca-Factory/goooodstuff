@@ -7,6 +7,7 @@ import {
 } from '../lib/bookingNotifications';
 import type { DbBookingRow, LiveBooking } from './bookingsService';
 import type { DbClient } from '../lib/supabase';
+import { rowFrom, rowsFrom, type Result } from './typedSupabase';
 
 export const FREE_CANCELLATION_CUTOFF_HOURS = 24;
 export const FREE_CANCELLATION_CUTOFF_MS =
@@ -22,19 +23,17 @@ export interface GuestCancellationEligibility {
   reasonLabel: string | null;
 }
 
-export interface CancellationBookingResult {
+export type CancellationBookingResult = Result<{
   booking: DbBookingRow | null;
-  error: string | null;
   notificationDispatched: boolean;
   notificationError: string | null;
-}
+}>;
 
-export interface HostCancelSessionResult {
+export type HostCancelSessionResult = Result<{
   bookings: DbBookingRow[];
-  error: string | null;
   notificationsDispatched: number;
   notificationErrors: string[];
-}
+}>;
 
 function normalizeOptions(
   options?: CancellationNotificationOptions | null,
@@ -163,7 +162,7 @@ export async function guestCancelBooking(
     };
   }
 
-  const booking = data as unknown as DbBookingRow;
+  const booking = rowFrom<DbBookingRow>(data);
 
   let notificationDispatched = false;
   let notificationError: string | null = null;
@@ -226,9 +225,9 @@ export async function hostCancelSession(
   }
 
   const affectedBookings = Array.isArray(data)
-    ? (data as unknown as DbBookingRow[])
+    ? rowsFrom<DbBookingRow>(data)
     : data
-      ? [data as unknown as DbBookingRow]
+      ? [rowFrom<DbBookingRow>(data)]
       : [];
 
   let notificationsDispatched = 0;
@@ -300,7 +299,7 @@ export async function hostMarkBookingRefunded(
     };
   }
 
-  const booking = data as unknown as DbBookingRow;
+  const booking = rowFrom<DbBookingRow>(data);
 
   let notificationDispatched = false;
   let notificationError: string | null = null;

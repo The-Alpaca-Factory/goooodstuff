@@ -1,9 +1,6 @@
 import type { Session, User } from '@supabase/supabase-js';
 import type { ProfileRow, StudioRow } from '../lib/supabase';
-import type {
-  ProfileDbPatch,
-  StudioDbUpsertInput,
-} from '../services/accountService';
+import type { ProfileDbPatch } from '../services/accountService';
 import { createContext, useContext } from 'react';
 
 export interface AuthSessionValue {
@@ -19,9 +16,6 @@ export interface AccountValue {
   dbStudio: StudioRow | null;
   refreshProfileAndStudio: () => Promise<void>;
   saveProfileToDb: (patch: ProfileDbPatch) => Promise<{ error: string | null }>;
-  saveStudioToDb: (
-    input: StudioDbUpsertInput,
-  ) => Promise<{ error: string | null }>;
 }
 
 export const AuthSessionContext = createContext<AuthSessionValue | null>(null);
