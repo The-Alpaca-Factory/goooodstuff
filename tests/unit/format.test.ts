@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   formatDateShort,
   formatPartySummary,
@@ -113,6 +113,8 @@ describe('formatClockTime', () => {
 });
 
 describe('locale independence', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('never reads the runtime locale or time zone', () => {
     const spies = [
       vi.spyOn(Date.prototype, 'toLocaleString'),
@@ -134,6 +136,5 @@ describe('locale independence', () => {
       'Mon 14 Dec 2026',
     ]);
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
   });
 });

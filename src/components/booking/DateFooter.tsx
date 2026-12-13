@@ -8,7 +8,8 @@ interface DateFooterProps {
   total: number;
   selectedDate: string;
   selectedTime: string;
-  people: number;
+  adults: number;
+  youths: number;
   requiresSignIn: boolean;
   canContinue: boolean;
   onContinue: () => void;
@@ -18,7 +19,8 @@ export function DateFooter({
   total,
   selectedDate,
   selectedTime,
-  people,
+  adults,
+  youths,
   requiresSignIn,
   canContinue,
   onContinue,
@@ -33,7 +35,7 @@ export function DateFooter({
           <p className="mt-0.5 text-xs font-medium text-muted-foreground">
             {selectedDate ? formatDateShort(selectedDate) : 'Select date'}
             {selectedTime ? ` · ${selectedTime}` : ''} ·{' '}
-            {formatPartySummary({ adults: people, youths: 0 })}
+            {formatPartySummary({ adults, youths })}
           </p>
         </div>
         <button

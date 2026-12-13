@@ -55,8 +55,8 @@ export function TransferSlipUpload({
             Upload Transfer Slip
           </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Required to hold {formatPartySummary({ adults, youths })} while the
-            Host verifies payment
+            Required to hold seats for {formatPartySummary({ adults, youths })}{' '}
+            while the Host verifies payment
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
