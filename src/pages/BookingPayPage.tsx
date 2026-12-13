@@ -15,7 +15,7 @@ import {
 } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
-import { useAuth } from '../store/auth';
+import { useAuthSession, useAccount } from '../store/auth';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { invalidateListingCache } from '../services/listingPrefetch';
 import {
@@ -73,13 +73,8 @@ export default function BookingPayPage() {
     refreshPublicListings,
     showToast,
   } = useAppStore();
-  const {
-    isSupabaseConfigured,
-    authLoading,
-    user,
-    dbProfile,
-    refreshProfileAndStudio,
-  } = useAuth();
+  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { dbProfile, refreshProfileAndStudio } = useAccount();
   const handoffHandled = useRef(false);
   useEffect(() => {
     // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash

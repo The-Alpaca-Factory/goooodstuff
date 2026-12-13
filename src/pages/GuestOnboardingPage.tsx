@@ -5,7 +5,7 @@ import {
   FAVORITE_NEIGHBORHOODS,
   parseCustomCategories,
 } from '../utils/personalization';
-import { useAuth } from '../store/auth';
+import { useAuthSession, useAccount } from '../store/auth';
 import { ALL_CATEGORIES } from '../data/listings';
 import type { ListingCategory } from '../types';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
@@ -23,7 +23,8 @@ export function GuestOnboardingPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { completeSignUpOnboarding, clearToast, showToast } = useAppStore();
-  const { user, dbProfile } = useAuth();
+  const { user } = useAuthSession();
+  const { dbProfile } = useAccount();
   const hydratedFromDbRef = useRef(false);
 
   const initialDraft = readOnboardingDraft(location.state);

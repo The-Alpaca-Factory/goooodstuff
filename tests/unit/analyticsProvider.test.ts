@@ -16,7 +16,8 @@ vi.mock('../../src/services/analytics', () => ({
 
 import { AppStoreProvider } from '../../src/store/AppStoreContext';
 import { useAppActions } from '../../src/store/appStore';
-import { AuthContext, type AuthContextValue } from '../../src/store/auth';
+import { AuthFake } from './fakes/authFake';
+import type { AuthFakeValue as AuthContextValue } from './fakes/authFake';
 import { ToastProvider } from '../../src/store/ToastContext';
 import { createAnalyticsConsent } from '../../src/utils/analyticsConsent';
 
@@ -50,7 +51,7 @@ function mount() {
   act(() => {
     root.render(
       createElement(
-        AuthContext.Provider,
+        AuthFake,
         { value: auth },
         createElement(
           ToastProvider,

@@ -41,7 +41,7 @@ vi.mock('../../src/store/auth', () => {
     authLoading: false,
     user: { id: 'u1' },
   };
-  return { useAuth: () => value };
+  return { useAuthSession: () => value };
 });
 vi.mock('../../src/services/cancellationService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/cancellationService')>()),

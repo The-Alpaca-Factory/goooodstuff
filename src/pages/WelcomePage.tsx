@@ -2,11 +2,11 @@ import { Link, Navigate } from 'react-router-dom';
 import { GooodStuffLogo } from '../components/Brand';
 import { CatRunningIllustration } from '../components/BrandIllustrations';
 import { useProfileSlice } from '../store/appStore';
-import { useAuth } from '../store/auth';
+import { useAuthSession } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 
 export function WelcomePage() {
-  const { isSupabaseConfigured, authLoading, user } = useAuth();
+  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
   const { profile } = useProfileSlice();
   const signedIn = isUserSignedIn({
     isSupabaseConfigured,

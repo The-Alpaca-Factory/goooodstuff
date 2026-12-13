@@ -9,7 +9,7 @@ import {
 } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
-import { useAuth } from '../store/auth';
+import { useAuthSession } from '../store/auth';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { BookingCalendar } from '../components/booking/BookingCalendar';
 import {
@@ -36,7 +36,7 @@ export default function BookingDatePage() {
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
   const { getListing, listingsLoading, profile } = useAppStore();
-  const { isSupabaseConfigured, authLoading, user } = useAuth();
+  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
 
   const storeListing = getListing(slug);
   const { liveListing, fetchingListing } = useLiveListing(

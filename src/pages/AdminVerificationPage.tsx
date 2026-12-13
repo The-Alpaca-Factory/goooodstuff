@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { useAuth } from '../store/auth';
+import { useAuthSession, useAccount } from '../store/auth';
 import { useAppStore } from '../store/appStore';
 import type { StudioVerificationStatus } from '../lib/supabase';
 import {
@@ -27,7 +27,8 @@ import {
 } from '../utils/studioApplicationDisplay';
 
 export function AdminVerificationPage() {
-  const { isSupabaseConfigured, authLoading, user, dbProfile } = useAuth();
+  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { dbProfile } = useAccount();
   const { showToast } = useAppStore();
 
   const isAdmin = Boolean(isSupabaseConfigured && user && dbProfile?.is_admin);

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Mail, ShieldCheck, User } from 'lucide-react';
-import { useAuth } from '../../store/auth';
+import { useAuthSession } from '../../store/auth';
 import { validateEmailAddress } from '../../utils/emailContactValidation';
 
 export interface AccountStepProps {
@@ -25,7 +25,7 @@ export function AccountStep({
   loginHref = '/login',
   guestBrowseHref,
 }: AccountStepProps) {
-  const { isSupabaseConfigured, user } = useAuth();
+  const { isSupabaseConfigured, user } = useAuthSession();
   const [nameError, setNameError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
 

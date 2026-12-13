@@ -10,7 +10,8 @@ import { NameStep } from '../components/onboarding/NameStep';
 import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 import { RoleStep } from '../components/onboarding/RoleStep';
 import { SignUpMethodStep } from '../components/onboarding/SignUpMethodStep';
-import { useAuth } from '../store/auth';
+import { useAuthSession, useAccount } from '../store/auth';
+import { useAuthActions } from '../store/useAuthActions';
 import type { UserRole } from '../types';
 import { useAuthFormState } from '../hooks/useAuthFormState';
 import { useEmailOtp } from '../hooks/useEmailOtp';
@@ -26,15 +27,10 @@ type FlowStep = 'signup' | 'verify' | 'password' | 'name' | 'role';
 export function OnboardingPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const {
-    isSupabaseConfigured,
-    user,
-    dbProfile,
-    sendEmailOtp,
-    verifyEmailOtp,
-    updatePassword,
-    signInWithGoogle,
-  } = useAuth();
+  const { isSupabaseConfigured, user } = useAuthSession();
+  const { dbProfile } = useAccount();
+  const { sendEmailOtp, verifyEmailOtp, updatePassword, signInWithGoogle } =
+    useAuthActions();
   const hydratedRef = useRef(false);
 
   const initialDraft = readOnboardingDraft(location.state);

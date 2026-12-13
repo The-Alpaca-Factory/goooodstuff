@@ -6,8 +6,9 @@ import { useAuthFormState } from '../hooks/useAuthFormState';
 import { useHostAccountForm } from '../hooks/useHostAccountForm';
 import { useEmailOtp } from '../hooks/useEmailOtp';
 import { useStudioOnboardingForm } from '../hooks/useStudioOnboardingForm';
-import { useAuth } from '../store/auth';
+import { useAuthSession, useAccount } from '../store/auth';
 import type { StudioAddress } from '../types';
+import { useAuthActions } from '../store/useAuthActions';
 import { submitHostApplication } from '../services/studioService';
 import { getHostFirstName } from '../utils/hostOnboardingSummary';
 import { readOnboardingDraft } from '../utils/onboardingDraft';
@@ -30,18 +31,10 @@ export function HostOnboardingPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { completeHostOnboarding, clearToast, showToast } = useAppStore();
-  const {
-    isSupabaseConfigured,
-    authLoading,
-    user,
-    dbProfile,
-    dbStudio,
-    sendEmailOtp,
-    verifyEmailOtp,
-    signInWithGoogle,
-    saveProfileToDb,
-    refreshProfileAndStudio,
-  } = useAuth();
+  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { dbProfile, dbStudio, saveProfileToDb, refreshProfileAndStudio } =
+    useAccount();
+  const { sendEmailOtp, verifyEmailOtp, signInWithGoogle } = useAuthActions();
 
   const initialDraft = readOnboardingDraft(location.state);
   const initialName =

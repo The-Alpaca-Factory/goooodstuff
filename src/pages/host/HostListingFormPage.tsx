@@ -3,7 +3,7 @@ import { track } from '../../services/analytics';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Loader2, Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
-import { useAuth } from '../../store/auth';
+import { useAuthSession, useAccount } from '../../store/auth';
 import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
 import { fetchMyStudio } from '../../services/studioService';
 import {
@@ -56,7 +56,8 @@ export default function HostListingFormPage() {
     refreshPublicListings,
     showToast,
   } = useAppStore();
-  const { user, dbStudio, authLoading } = useAuth();
+  const { user, authLoading } = useAuthSession();
+  const { dbStudio } = useAccount();
 
   const isEditMode = Boolean(slug);
 

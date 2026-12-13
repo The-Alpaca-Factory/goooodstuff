@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { LogIn, LogOut, Menu } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
-import { useAuth } from '../store/auth';
+import { useAuthSession } from '../store/auth';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { NavDrawer } from '../components/NavDrawer';
 import { AnalyticsSection } from '../components/profile/AnalyticsSection';
@@ -39,7 +39,7 @@ export default function ProfilePage() {
     ensureSavedListings();
   }, [ensureSavedListings]);
 
-  const { isSupabaseConfigured, authLoading, user } = useAuth();
+  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const requiresSignIn = requiresUserSignIn({
