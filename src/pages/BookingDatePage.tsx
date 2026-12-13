@@ -1,3 +1,4 @@
+import { splitPeople } from '../utils/partySplit';
 import { useEffect, useMemo, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { track } from '../services/analytics';
@@ -233,15 +234,12 @@ export default function BookingDatePage() {
   const hasBookableSelection = hasLiveSessions
     ? Boolean(selectedSession && isSessionOpen(selectedSession))
     : Boolean(selectedDate && selectedTime);
+  const party = splitPeople(people, initialAdults, initialYouth);
   const canContinue =
     hasBookableSelection && people >= 1 && people <= maxSelectableSeats;
 
   const handleContinue = () => {
-    const preservedYouth = Math.min(
-      initialYouth,
-      initialAdults > 0 ? Math.max(0, people - 1) : people,
-    );
-    const nextAdults = people - preservedYouth;
+    const { adults: nextAdults, youths: preservedYouth } = party;
     const qs = new URLSearchParams({
       date: selectedSession?.dateIso ?? selectedDate,
       time: selectedSession?.startTime ?? selectedTime,
@@ -342,7 +340,8 @@ export default function BookingDatePage() {
         total={total}
         selectedDate={selectedDate}
         selectedTime={selectedTime}
-        people={people}
+        adults={party.adults}
+        youths={party.youths}
         requiresSignIn={requiresSignIn}
         canContinue={canContinue}
         onContinue={handleContinue}

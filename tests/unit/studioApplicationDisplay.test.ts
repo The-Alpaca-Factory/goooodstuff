@@ -14,11 +14,10 @@ describe('formatStudioTimestamp', () => {
     },
   );
 
-  it('formats a valid ISO date with month, day and year', () => {
-    const text = formatStudioTimestamp('2026-03-05T10:30:00');
-    expect(text).toContain('Mar');
-    expect(text).toContain('5');
-    expect(text).toContain('2026');
+  it('formats a valid ISO date in Bangkok time', () => {
+    expect(formatStudioTimestamp('2026-03-05T10:30:00Z')).toBe(
+      'Thu 5 Mar 2026, 17:30',
+    );
   });
 });
 

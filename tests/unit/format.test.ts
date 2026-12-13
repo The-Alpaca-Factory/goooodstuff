@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  formatDateLong,
   formatDateShort,
   formatPartySummary,
   formatClockTime,
@@ -24,18 +23,16 @@ describe('formatPrice', () => {
 });
 
 describe('date formatters', () => {
-  it('formats a short date', () => {
-    expect(formatDateShort('2026-08-20')).toBe('Thu, 20 Aug');
-    expect(formatDateShort('2026-01-01')).toBe('Thu, 1 Jan');
+  it('formats a date as weekday, day, month and year', () => {
+    expect(formatDateShort('2026-12-14')).toBe('Mon 14 Dec 2026');
+    expect(formatDateShort('2026-12-12')).toBe('Sat 12 Dec 2026');
+    expect(formatDateShort('2026-01-01')).toBe('Thu 1 Jan 2026');
+    expect(formatDateShort('2026-09-05')).toBe('Sat 5 Sep 2026');
   });
 
   it('returns the input when the date is invalid', () => {
     expect(formatDateShort('nope')).toBe('nope');
-    expect(formatDateLong('2026-08')).toBe('2026-08');
-  });
-
-  it('formats a long date', () => {
-    expect(formatDateLong('2026-08-20')).toBe('Thursday, 20 August 2026');
+    expect(formatDateShort('2026-08')).toBe('2026-08');
   });
 
   it('formats a session badge and falls back to the time', () => {
@@ -44,33 +41,55 @@ describe('date formatters', () => {
   });
 
   it('formats a review date in Bangkok time', () => {
-    expect(formatReviewDate('2026-03-05T20:00:00Z')).toBe('Mar 6, 2026');
+    expect(formatReviewDate('2026-03-05T20:00:00Z')).toBe('Fri 6 Mar 2026');
     expect(formatReviewDate('nope')).toBe('');
   });
 
-  it('formats a studio timestamp', () => {
+  it('formats a studio timestamp in Bangkok time, 24-hour', () => {
     expect(formatStudioTimestamp(null)).toBe('—');
     expect(formatStudioTimestamp('nope')).toBe('—');
-    expect(formatStudioTimestamp('2026-03-05T10:30:00')).toBe(
-      'Mar 5, 2026, 10:30 AM',
+    expect(formatStudioTimestamp('2026-03-05T10:30:00Z')).toBe(
+      'Thu 5 Mar 2026, 17:30',
+    );
+    expect(formatStudioTimestamp('2026-12-14T23:05:00Z')).toBe(
+      'Tue 15 Dec 2026, 06:05',
     );
   });
 });
 
 describe('party summary', () => {
   it.each([
-    [1, 0, 'Adult', '1 Adult'],
-    [2, 1, 'Adult', '2 Adults, 1 Youth'],
-    [0, 3, 'Adult', '3 Youths'],
-    [0, 0, 'ticket', '1 Adult'],
-    [0, 0, 'host', '1 Guest'],
-  ])(
-    '%s adults, %s youths (%s default)',
-    (adults, youths, caller, expected) => {
-      const emptyLabel = caller === 'host' ? '1 Guest' : '1 Adult';
-      expect(formatPartySummary(adults, youths, emptyLabel)).toBe(expected);
-    },
-  );
+    [1, 0, '1 Adult'],
+    [2, 1, '2 Adults, 1 Youth'],
+    [0, 3, '3 Youths'],
+    [1, 2, '1 Adult, 2 Youths'],
+    [0, 0, '1 Adult'],
+  ])('%s adults, %s youths', (adults, youths, expected) => {
+    expect(formatPartySummary({ adults, youths })).toBe(expected);
+  });
+
+  it('shows Package Options as quantity × name', () => {
+    const option = {
+      id: 'o1',
+      name: 'Group pass',
+      unitPrice: 3000,
+      seatsPerUnit: 4,
+    };
+    expect(
+      formatPartySummary({
+        adults: 4,
+        youths: 0,
+        selectedOptions: [{ ...option, quantity: 1 }],
+      }),
+    ).toBe('1 × Group pass');
+    expect(
+      formatPartySummary({
+        adults: 8,
+        youths: 0,
+        selectedOptions: [{ ...option, quantity: 2 }],
+      }),
+    ).toBe('2 × Group pass');
+  });
 });
 
 describe('toIsoDate', () => {
@@ -86,13 +105,36 @@ describe('formatClockTime', () => {
     expect(formatClockTime('nope')).toBeNull();
   });
 
-  it('formats in the runtime locale with two-digit hours and minutes', () => {
-    const iso = '2026-03-05T10:30:00';
-    expect(formatClockTime(iso)).toBe(
-      new Date(iso).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    );
+  it('formats 24-hour Bangkok time', () => {
+    expect(formatClockTime('2026-12-14T07:00:00Z')).toBe('14:00');
+    expect(formatClockTime('2026-12-14T17:30:00Z')).toBe('00:30');
+    expect(formatClockTime('2026-12-14T04:05:00+07:00')).toBe('04:05');
+  });
+});
+
+describe('locale independence', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('never reads the runtime locale or time zone', () => {
+    const spies = [
+      vi.spyOn(Date.prototype, 'toLocaleString'),
+      vi.spyOn(Date.prototype, 'toLocaleDateString'),
+      vi.spyOn(Date.prototype, 'toLocaleTimeString'),
+      vi.spyOn(Intl, 'DateTimeFormat'),
+    ];
+    const iso = '2026-12-14T07:00:00Z';
+    const out = [
+      formatClockTime(iso),
+      formatReviewDate(iso),
+      formatStudioTimestamp(iso),
+      formatDateShort('2026-12-14'),
+    ];
+    expect(out).toEqual([
+      '14:00',
+      'Mon 14 Dec 2026',
+      'Mon 14 Dec 2026, 14:00',
+      'Mon 14 Dec 2026',
+    ]);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
 });

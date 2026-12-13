@@ -230,7 +230,7 @@ export function TicketCard({ booking }: TicketCardProps) {
                 Guests
               </p>
               <p className="mt-1 text-[13px] font-bold text-ink">
-                {formatPartySummary(booking.adults, booking.youths, '1 Adult')}
+                {formatPartySummary(booking)}
               </p>
               {booking.guestName && (
                 <p className="mt-0.5 truncate text-[11px] font-medium text-ink/65">

@@ -8,7 +8,11 @@ import {
   Ticket,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatDateShort, formatPrice } from '../../utils/format';
+import {
+  formatDateShort,
+  formatPartySummary,
+  formatPrice,
+} from '../../utils/format';
 import { type LiveBooking } from '../../services/bookingsService';
 import {
   formatBookingPaymentLabel,
@@ -31,7 +35,6 @@ export function BookingListCard({
   booking,
   onRequestCancel,
 }: BookingListCardProps) {
-  const totalPeople = booking.adults + booking.youths;
   const live = isLiveBooking(booking) ? booking : null;
   const isSupabaseBooking = Boolean(live && live.source === 'supabase');
   const statusDisplay = getBookingStatusDisplay(booking);
@@ -82,8 +85,8 @@ export function BookingListCard({
           </Link>
 
           <p className="mt-1 text-[13px] font-semibold text-foreground/85">
-            {formatDateShort(booking.date)} · {booking.time} · {totalPeople}{' '}
-            {totalPeople === 1 ? 'person' : 'people'}
+            {formatDateShort(booking.date)} · {booking.time} ·{' '}
+            {formatPartySummary(booking)}
           </p>
 
           {isSupabaseBooking && (
