@@ -29,7 +29,7 @@ The schema, the SQL functions, the triggers and most RLS policies are plain Post
 
 ## Data saved before the backend
 
-When Supabase is configured, the app reads bookings, listings and profiles from Supabase. Data saved in `localStorage` (`goooodstuff_poc_v1`) is not moved to Supabase. `localStorage` stays only for the demo mode that runs with no Supabase config.
+Data saved in `localStorage` (`goooodstuff_poc_v1`) is not moved to Supabase. ADR 0012 removes the demo mode that ran with no Supabase config. `localStorage` now holds only Saved Listings and the analytics consent.
 
 ## Consequences
 

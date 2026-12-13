@@ -9,6 +9,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 ## Tech Stack
 
 - **Package manager**: Bun (Bun installs packages and runs scripts; `tsc` and `vite` still run on Node.js)
+- **Local state**: `localStorage` (`goooodstuff_poc_v1`) holds only Saved Listings and the analytics consent; everything else is in Supabase
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
 - **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-covers`, `promptpay-qrs`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
@@ -22,7 +23,9 @@ Prerequisites: [Bun](https://bun.sh) (the version in the `packageManager` field 
 ```bash
 bun install
 cp .env.example .env.local
-# Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (plus SUPABASE_SERVICE_ROLE_KEY for tests/seeding)
+# Run `supabase start`, then fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
+# (plus SUPABASE_SERVICE_ROLE_KEY for tests/seeding). The dev server and build
+# stop with an error when the two VITE_SUPABASE_* values are missing.
 bun run dev
 ```
 
