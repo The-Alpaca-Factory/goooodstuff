@@ -1,16 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Env, RouteContext } from '../types';
 import { escapeHtml, jsonResponse } from '../http';
-import { errorFields, log, resendErrorName } from '../log';
+import { sendEmail } from '../email';
+import { errorFields, log } from '../log';
 
-export type BookingLifecycleEvent =
-  | 'slip_uploaded'
-  | 'booking_approved'
-  | 'booking_rejected'
-  | 'guest_cancelled'
-  | 'session_cancelled'
-  | 'booking_refunded'
-  | 'slip_overdue';
+export const BOOKING_LIFECYCLE_EVENTS = [
+  'slip_uploaded',
+  'booking_approved',
+  'booking_rejected',
+  'guest_cancelled',
+  'session_cancelled',
+  'booking_refunded',
+  'slip_overdue',
+] as const;
+
+export type BookingLifecycleEvent = (typeof BOOKING_LIFECYCLE_EVENTS)[number];
 
 export interface NotifyPayload {
   event: BookingLifecycleEvent;
@@ -28,16 +32,6 @@ const REQUIRED_STATUS: Record<BookingLifecycleEvent, string[]> = {
   session_cancelled: ['cancelled_refund_pending', 'cancelled'],
   booking_refunded: ['refunded'],
 };
-
-const EVENTS: BookingLifecycleEvent[] = [
-  'slip_uploaded',
-  'booking_approved',
-  'booking_rejected',
-  'guest_cancelled',
-  'session_cancelled',
-  'booking_refunded',
-  'slip_overdue',
-];
 
 const GUEST_TRIGGERED: BookingLifecycleEvent[] = [
   'slip_uploaded',
@@ -152,26 +146,26 @@ function buildEmail(
     ['Ticket', b.ticket_code],
   ];
 
-  const toHost = (
+  const toRecipient = (
+    recipient: 'host' | 'guest',
     subject: string,
     heading: string,
     intro: string,
     cta?: string,
   ) => {
-    if (!ctx.hostEmail) return { error: 'Host email unavailable' };
+    const to = recipient === 'host' ? ctx.hostEmail : ctx.guestEmail;
+    if (!to) {
+      return {
+        error: `${recipient === 'host' ? 'Host' : 'Guest'} email unavailable`,
+      };
+    }
     const { html, text } = layout(heading, intro, rows, cta);
-    return { to: ctx.hostEmail, subject, html, text };
+    return { to, subject, html, text };
   };
-  const toGuest = (
-    subject: string,
-    heading: string,
-    intro: string,
-    cta?: string,
-  ) => {
-    if (!ctx.guestEmail) return { error: 'Guest email unavailable' };
-    const { html, text } = layout(heading, intro, rows, cta);
-    return { to: ctx.guestEmail, subject, html, text };
-  };
+  const toHost = (...args: [string, string, string, string?]) =>
+    toRecipient('host', ...args);
+  const toGuest = (...args: [string, string, string, string?]) =>
+    toRecipient('guest', ...args);
 
   switch (event) {
     case 'slip_uploaded':
@@ -239,39 +233,22 @@ async function sendViaResend(
   env: Env,
   fetchImpl: typeof fetch,
 ): Promise<{ provider: 'resend' | 'dry-run'; id: string }> {
-  const apiKey = env.RESEND_API_KEY;
-  if (!apiKey) {
-    log('info', 'notification dry run', { route: 'booking-lifecycle', event });
+  const result = await sendEmail({
+    apiKey: env.RESEND_API_KEY,
+    from: env.EMAIL_FROM ?? 'Goooodstuff <hello@goooodstuff.th>',
+    email,
+    tags: [{ name: 'event', value: event }],
+    route: 'booking-lifecycle',
+    event,
+    fetch: fetchImpl,
+  });
+  if (result.kind === 'dry-run') {
     return { provider: 'dry-run', id: `dry_run_${Date.now()}` };
   }
-
-  const from = env.EMAIL_FROM ?? 'Goooodstuff <hello@goooodstuff.th>';
-  const response = await fetchImpl('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from,
-      to: [email.to],
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-      tags: [{ name: 'event', value: event }],
-    }),
-  });
-
-  if (!response.ok) {
-    log('error', 'resend error', {
-      route: 'booking-lifecycle',
-      event,
-      status: response.status,
-      resendError: await resendErrorName(response),
-    });
-    throw new Error(`Resend API error (${response.status})`);
+  if (result.kind === 'error') {
+    throw new Error(`Resend API error (${result.status})`);
   }
-  const data = (await response.json()) as { id?: string };
+  const data = await result.readBody();
   return { provider: 'resend', id: data.id ?? `resend_${Date.now()}` };
 }
 
@@ -281,7 +258,7 @@ export function parseBookingLifecyclePayload(
   const payload = value as Partial<NotifyPayload> | null;
   if (
     !payload?.event ||
-    !EVENTS.includes(payload.event as BookingLifecycleEvent)
+    !(BOOKING_LIFECYCLE_EVENTS as readonly string[]).includes(payload.event)
   ) {
     return 'Unknown or missing event';
   }
