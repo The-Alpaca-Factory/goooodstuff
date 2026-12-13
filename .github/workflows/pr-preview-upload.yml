@@ -22,8 +22,8 @@ jobs:
       actions: read
       pull-requests: write
     concurrency:
-      # Shared with pr-preview-cleanup.yml, so a delete never runs while an upload for the same PR is running.
-      group: pr-preview-${{ github.event.workflow_run.pull_requests[0].number }}
+      # Shared with pr-preview-cleanup.yml, so a delete never runs while an upload for the same branch is running. The branch name only picks the lock, and only same-repo branches, which only members can push, reach it.
+      group: pr-preview-${{ github.event.workflow_run.head_branch }}
       cancel-in-progress: false
     environment:
       name: preview
