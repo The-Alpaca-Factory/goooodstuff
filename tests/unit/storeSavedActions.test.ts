@@ -64,6 +64,17 @@ afterEach(() => {
   act(() => root.unmount());
 });
 
+describe('saved state', () => {
+  it('keeps bookings out of localStorage', () => {
+    act(() => store.toggleSave('a'));
+    expect(Object.keys(saved()).sort()).toEqual([
+      'analyticsConsent',
+      'profile',
+      'savedSlugs',
+    ]);
+  });
+});
+
 describe('toggleSave', () => {
   it('saves a slug', () => {
     act(() => store.toggleSave('a'));

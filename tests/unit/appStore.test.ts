@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadInitialState } from '../../src/store/persistedState';
-import { sanitizePromptPayQr } from '../../src/store/persistedState';
+import { sanitizePromptPayQr } from '../../src/store/savedItems';
 import { getPersonalizationScore } from '../../src/utils/personalization';
 import type { Listing, UserProfile } from '../../src/types';
 import { makeBooking } from './fixtures';
@@ -35,10 +35,7 @@ afterEach(() => {
 describe('loadInitialState', () => {
   it('returns the default state when nothing is saved', () => {
     const state = loadInitialState();
-    expect(state.bookings).toEqual([]);
     expect(state.savedSlugs).toEqual([]);
-    expect(state.hostWorkshops).toEqual([]);
-    expect(state.hostPromptPayQr).toBeNull();
     expect(state.profile.role).toBe('guest');
     expect(state.profile.isAuthenticated).toBe(false);
   });
@@ -48,27 +45,19 @@ describe('loadInitialState', () => {
     expect(loadInitialState()).toEqual(loadInitialStateWithEmptyStore());
   });
 
-  it('keeps v1 bookings that use legacy payment methods', () => {
-    const bookings = [
-      makeBooking({ id: 'b1', ticketCode: 'GS-1', paymentMethod: 'apple-pay' }),
-      makeBooking({ id: 'b2', ticketCode: 'GS-2', paymentMethod: 'paypal' }),
-    ];
+  it('keeps v1 profile and saved listings when old fields are present', () => {
     save({
-      bookings,
+      bookings: [makeBooking({ id: 'b1', paymentMethod: 'apple-pay' })],
       savedSlugs: ['pottery-ari'],
       profile: { name: 'Nok', role: 'host', isAuthenticated: 1 },
       hostWorkshops: [],
       hostPromptPayQr: { qrImageUrl: ' data:image/png;base64,abc ' },
     });
     const state = loadInitialState();
-    expect(state.bookings).toEqual(bookings);
     expect(state.savedSlugs).toEqual(['pottery-ari']);
     expect(state.profile.name).toBe('Nok');
     expect(state.profile.role).toBe('host');
     expect(state.profile.isAuthenticated).toBe(true);
-    expect(state.hostPromptPayQr).toEqual({
-      qrImageUrl: 'data:image/png;base64,abc',
-    });
   });
 
   it('reads the old explorer role as guest', () => {
@@ -91,10 +80,7 @@ describe('loadInitialState', () => {
     });
     const state = loadInitialState();
     const defaults = loadInitialStateWithEmptyStore();
-    expect(state.bookings).toEqual([]);
     expect(state.savedSlugs).toEqual([]);
-    expect(state.hostWorkshops).toEqual([]);
-    expect(state.hostPromptPayQr).toBeNull();
     expect(state.profile.name).toBe(defaults.profile.name);
     expect(state.profile.role).toBe('guest');
     expect(state.profile.interests).toEqual(defaults.profile.interests);
