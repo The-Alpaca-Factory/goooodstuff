@@ -112,11 +112,6 @@ describe('useMyStudio', () => {
     expect(result.studio).toBe(studio);
   });
 
-  it('does not fetch when disabled', async () => {
-    await mount(makeAuth(), { enabled: false });
-    expect(service.fetchMyStudio).not.toHaveBeenCalled();
-  });
-
   it('calls onLoaded only for a successful fetch', async () => {
     const onLoaded = vi.fn();
     service.fetchMyStudio.mockResolvedValueOnce({
@@ -138,13 +133,5 @@ describe('useMyStudio', () => {
     await mount(makeAuth({ user: null }));
     await act(async () => resolve({ studio, error: null }));
     expect(result.studio).toBeNull();
-  });
-
-  it('refetches when refetchKey changes', async () => {
-    service.fetchMyStudio.mockResolvedValue({ studio, error: null });
-    const auth = makeAuth();
-    await mount(auth, { refetchKey: 1 });
-    await mount(auth, { refetchKey: 2 });
-    expect(service.fetchMyStudio).toHaveBeenCalledTimes(2);
   });
 });

@@ -195,3 +195,43 @@ describe('Host pages load the Studio the same way', () => {
     expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the new listing form keeps the fetched Studio the same way', () => {
+  const blocked = 'Paid workshops require Host Verification to publish.';
+  const approved = {
+    ...studio,
+    verification_status: 'approved',
+  } as unknown as StudioRow;
+
+  it('blocks paid publishing for an unverified Studio', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({ studio, error: null });
+    await mount(pages.listingForm);
+    expect(container.textContent).toContain(blocked);
+  });
+
+  it('uses the fetched Studio even when the fetch also reports an error', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({ studio: approved, error: 'boom' });
+    await mount(pages.listingForm);
+    expect(container.textContent).not.toContain(blocked);
+  });
+
+  it('falls back to the new cached Studio when a refetch fails', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({ studio: approved, error: null });
+    await mount(pages.listingForm);
+    expect(container.textContent).not.toContain(blocked);
+
+    setAuth({ dbStudio: { ...studio } });
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    await mount(pages.listingForm);
+    expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain(blocked);
+  });
+
+  it('keeps the fetched Studio after sign-out', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({ studio: approved, error: null });
+    await mount(pages.listingForm);
+    setAuth({ user: null });
+    await mount(pages.listingForm);
+    expect(container.textContent).not.toContain(blocked);
+  });
+});

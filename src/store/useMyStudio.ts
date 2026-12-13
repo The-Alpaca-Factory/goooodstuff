@@ -4,9 +4,7 @@ import { fetchMyStudio } from '../services/studioService';
 import { useAccount, useAuthSession } from './auth';
 
 export interface UseMyStudioOptions {
-  enabled?: boolean;
   onLoaded?: (studio: StudioRow | null) => void;
-  refetchKey?: unknown;
 }
 
 export interface UseMyStudioResult {
@@ -20,7 +18,7 @@ export interface UseMyStudioResult {
 export function useMyStudio(
   options: UseMyStudioOptions = {},
 ): UseMyStudioResult {
-  const { enabled = true, onLoaded, refetchKey } = options;
+  const { onLoaded } = options;
   const { user, authLoading } = useAuthSession();
   const { dbStudio } = useAccount();
 
@@ -33,7 +31,7 @@ export function useMyStudio(
   onLoadedRef.current = onLoaded;
 
   useEffect(() => {
-    if (!enabled || authLoading) return;
+    if (authLoading) return;
     if (!user) {
       setStudio(null);
       setError(null);
@@ -59,7 +57,7 @@ export function useMyStudio(
     return () => {
       cancelled = true;
     };
-  }, [enabled, authLoading, user, refetchKey, reloadCount]);
+  }, [authLoading, user, reloadCount]);
 
   const reload = useCallback(() => setReloadCount((n) => n + 1), []);
 
