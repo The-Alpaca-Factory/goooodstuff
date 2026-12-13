@@ -9,9 +9,19 @@ export type AnalyticsEvent =
   | 'slip_uploaded'
   | 'booking_confirmed'
   | 'listing_created'
-  | 'guest_checked_in';
+  | 'guest_checked_in'
+  | 'signup_completed'
+  | 'login_completed'
+  | 'booking_cancelled'
+  | 'session_cancelled';
 
-export type AnalyticsProps = { listing_slug?: string };
+export type AnalyticsProps = {
+  listing_slug?: string;
+  role?: 'guest' | 'host';
+  method?: 'password' | 'google';
+  cancelled_by?: 'guest';
+  guests_affected?: number;
+};
 
 export interface AnalyticsClient {
   capture: (event: string, props?: Record<string, unknown>) => void;

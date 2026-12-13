@@ -21,6 +21,7 @@ import { guestCancelBooking } from '../services/cancellationService';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { countBookingsByTab, filterBookingsByTab } from '../utils/bookingsList';
 import type { Booking, BookingTab } from '../types';
+import { track } from '../services/analytics';
 
 const TABS: Array<{ id: BookingTab; label: string }> = [
   { id: 'upcoming', label: 'Upcoming' },
@@ -112,6 +113,7 @@ export default function BookingsPage() {
         return;
       }
 
+      track('booking_cancelled', { cancelled_by: 'guest' });
       setBookingToCancel(null);
       setCancelError(null);
       showToast(
@@ -125,6 +127,7 @@ export default function BookingsPage() {
     }
 
     cancelBooking(bookingId);
+    track('booking_cancelled', { cancelled_by: 'guest' });
     setBookingToCancel(null);
     setCancelError(null);
     showToast('Booking cancelled');

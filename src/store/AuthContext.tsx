@@ -27,6 +27,7 @@ import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
 import { clearGuestHandoff } from '../utils/guestHandoff';
 import { clearSignInReturn } from '../utils/signInReturn';
 import { isInvalidAuthSessionError } from '../utils/authSessionError';
+import { markGoogleSignInStarted } from '../utils/googleSignInMarker';
 
 function getRedirectUrl(redirectPath?: string | null): string {
   if (typeof window === 'undefined') return '';
@@ -276,6 +277,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!supabase) {
         return { error: 'Supabase is not configured.' };
       }
+      markGoogleSignInStarted();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
