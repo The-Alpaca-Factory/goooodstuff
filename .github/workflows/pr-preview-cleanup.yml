@@ -16,14 +16,14 @@ permissions:
 jobs:
   # The PR number comes from the GitHub API, not from the triggering run, which a fork could alter.
   cleanup:
-    if: github.event_name == 'workflow_run'
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write
     concurrency:
-      # Same group as pr-preview-upload.yml, so a running upload finishes first. The branch name only picks the lock: a forged one can at worst share a lock.
+      # Same group as pr-preview-upload.yml, so a running upload finishes first. The branch name only picks the lock, and only same-repo branches, which only members can push, reach it.
       group: pr-preview-${{ github.event.workflow_run.head_branch }}
       cancel-in-progress: false
     environment: preview
