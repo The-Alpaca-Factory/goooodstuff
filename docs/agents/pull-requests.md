@@ -23,3 +23,28 @@ Every pull request uses `.github/pull_request_template.md`. Give evidence for ea
 - [ ] The branch name and commit messages follow the conventions (the git hooks check both).
 - [ ] `README.md` is up to date if routes or setup changed.
 - [ ] `git status` shows no stray files (`dist/`, `.env*`, screenshots).
+
+## Attach screenshots
+
+Attach screenshots and screen recordings with `gh --attach`. It uploads each file to GitHub's own storage. Never commit PR screenshots to a branch, such as `assets/<issue>-<topic>`: when the branch is deleted, the images in the pull request break.
+
+`--attach` needs gh 2.99.0 or later. Check with `gh --version`. If it is older, stop and ask the orchestrator to update gh. Do not fall back to a branch.
+
+Save the screenshots in the same temporary folder as the pull request body, outside the repo. In the body, reference each file by the same path that you pass to `--attach`:
+
+```bash
+# In body.md: ![Before: My Bookings at 390 px](./before.png) and ![After: My Bookings at 390 px](./after.png)
+gh pr create --title "..." --body-file "$TMP/body.md" \
+  --attach "$TMP/before.png#Before: My Bookings at 390 px" \
+  --attach "$TMP/after.png#After: My Bookings at 390 px"
+```
+
+- `gh` rewrites each matching reference to the uploaded URL. Paths in a `--body-file` are relative to that file's folder, then to the working directory. If a path does not match, the reference stays local and shows as a broken image, and the file is added at the end of the body.
+- Alt text goes after `#`. A video shows as a player and takes no alt text.
+- You can attach at most 50 files per command. You need push access to the repo.
+
+`gh pr edit` cannot attach files. To add screenshots after the pull request is open, for example after a review fix:
+
+1. Post them in a comment: `gh pr comment <n> --body-file "$TMP/comment.md" --attach "$TMP/after.png#After: ..."`. It prints the comment URL, which ends in `#issuecomment-<id>`.
+2. Read the uploaded URLs: `gh api repos/The-Alpaca-Factory/goooodstuff/issues/comments/<id> --jq .body`.
+3. Put those URLs in the evidence table of the body, and run `gh pr edit <n> --body-file "$TMP/body.md"`. The description then always shows the latest evidence.
