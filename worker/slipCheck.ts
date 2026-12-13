@@ -2,8 +2,12 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { captureWorkerEvent } from './analytics';
 import { reportError } from './errorTracking';
 import { errorFields, log } from './log';
-import { bytesToBase64, Slip2GoVerifier } from './payments/slip2go';
-import { StubVerifier } from './payments/stub';
+import {
+  bytesToBase64,
+  fetchTransport,
+  Slip2GoVerifier,
+} from './payments/slip2go';
+import { cannedTransport } from './payments/stub';
 import {
   NOT_AUTO_CHECKED,
   type PaymentVerifier,
@@ -49,11 +53,10 @@ export function createVerifier(
   stubCode: string | null,
   doFetch: typeof fetch = fetch,
 ): PaymentVerifier {
-  if (useStubVerifier(env)) return new StubVerifier(stubCode);
   return new Slip2GoVerifier(
     env.SLIP2GO_API_URL,
     env.SLIP2GO_SECRET_KEY,
-    doFetch,
+    useStubVerifier(env) ? cannedTransport(stubCode) : fetchTransport(doFetch),
   );
 }
 
