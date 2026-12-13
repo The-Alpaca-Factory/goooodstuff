@@ -41,9 +41,13 @@ function makeDbListingRow(overrides: Partial<DbListingRow> = {}): DbListingRow {
     cancellation_policy: 'reschedule_48h',
     images: [],
     about: {},
-    promptpay_qr_url: null,
-    promptpay_account_name: null,
-    promptpay_id: null,
+    payment_destination: {
+      qr_url: 'https://cdn.example.com/studio-qr.png',
+      account_name: 'Ari Studio Co.',
+      promptpay_id: '089-999-8888',
+      target_type: null,
+      target: null,
+    },
     status: 'published',
     rating_avg: 0,
     review_count: 0,
@@ -55,9 +59,6 @@ function makeDbListingRow(overrides: Partial<DbListingRow> = {}): DbListingRow {
       bio: 'Local craft studio',
       primary_neighborhood: 'Ari',
       verification_status: 'approved',
-      default_promptpay_qr_url: 'https://cdn.example.com/studio-qr.png',
-      default_promptpay_account_name: 'Ari Studio Co.',
-      default_promptpay_id: '089-999-8888',
     },
     sessions: [],
     ...overrides,
@@ -86,56 +87,23 @@ describe('issue 193 domain & service mappers', () => {
     });
   });
 
-  it('prefers listing PromptPay QR over Studio default when set', () => {
+  it('maps the resolved PromptPay destination, target included', () => {
     const mapped = mapDbListingToListing(
       makeDbListingRow({
-        promptpay_qr_url: 'https://cdn.example.com/listing-qr.png',
-        promptpay_account_name: 'Override Name',
+        payment_destination: {
+          qr_url: 'https://cdn.example.com/listing-qr.png',
+          account_name: 'Override Name',
+          promptpay_id: '089-999-8888',
+          target_type: 'phone',
+          target: '0800000000',
+        },
       }),
     );
     expect(mapped.promptPayQr).toEqual({
       qrImageUrl: 'https://cdn.example.com/listing-qr.png',
       accountName: 'Override Name',
       promptPayId: '089-999-8888',
-    });
-  });
-
-  it('takes the Studio default target when the Listing uses the Studio default QR', () => {
-    const base = makeDbListingRow();
-    const mapped = mapDbListingToListing(
-      makeDbListingRow({
-        promptpay_target_type: 'phone',
-        promptpay_target: '0800000000',
-        studio: {
-          ...(base.studio as object),
-          default_promptpay_target_type: 'ewallet',
-          default_promptpay_target: '004990000000855',
-        } as never,
-      }),
-    );
-    expect(mapped.promptPayQr?.promptPayTarget).toEqual({
-      type: 'ewallet',
-      target: '004990000000855',
-    });
-  });
-
-  it('takes the Listing target, not the Studio one, when the Listing has its own QR', () => {
-    const base = makeDbListingRow();
-    const mapped = mapDbListingToListing(
-      makeDbListingRow({
-        promptpay_qr_url: 'https://cdn.example.com/listing-qr.png',
-        promptpay_target_type: 'phone',
-        promptpay_target: '0800000000',
-        studio: {
-          ...(base.studio as object),
-          default_promptpay_target_type: 'ewallet',
-          default_promptpay_target: '004990000000855',
-        } as never,
-      }),
-    );
-    expect(mapped.promptPayQr?.promptPayTarget).toEqual({
-      type: 'phone',
-      target: '0800000000',
+      promptPayTarget: { type: 'phone', target: '0800000000' },
     });
   });
 

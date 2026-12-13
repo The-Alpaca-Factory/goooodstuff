@@ -101,6 +101,7 @@ function setup(options: {
   studioTarget?: { type: string; target: string } | null;
   insertError?: Db['insertError'];
 }) {
+  const own = options.ownQr !== false;
   const db: Db = {
     tables: {
       bookings: [
@@ -120,19 +121,18 @@ function setup(options: {
       listings: [
         {
           id: 'l1',
-          promptpay_qr_url: options.ownQr === false ? null : 'https://x/qr.png',
-          promptpay_target_type:
-            'target' in options ? (options.target?.type ?? null) : 'phone',
-          promptpay_target:
-            'target' in options
-              ? (options.target?.target ?? null)
-              : '0812345678',
-          studio: options.studioTarget
-            ? {
-                default_promptpay_target_type: options.studioTarget.type,
-                default_promptpay_target: options.studioTarget.target,
-              }
-            : null,
+          payment_destination: {
+            target_type: own
+              ? 'target' in options
+                ? (options.target?.type ?? null)
+                : 'phone'
+              : (options.studioTarget?.type ?? null),
+            target: own
+              ? 'target' in options
+                ? (options.target?.target ?? null)
+                : '0812345678'
+              : (options.studioTarget?.target ?? null),
+          },
         },
       ],
       payment_verifications: options.verifications ?? [],
