@@ -52,7 +52,6 @@ export function useSlipViewer() {
     if (rejectError) setRejectError(null);
   };
 
-  // Returns the trimmed reason, or null after showing the validation error
   const takeRejectReason = (): string | null => {
     const trimmed = rejectReason.trim();
     if (!trimmed) {

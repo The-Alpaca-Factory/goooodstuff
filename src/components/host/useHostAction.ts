@@ -6,7 +6,6 @@ interface HostActionResult<B> {
   error?: string | null;
 }
 
-// One Host Booking command: busy flag, the call, the failure toast, then onSuccess
 export function useHostAction() {
   const { showToast } = useAppStore();
   const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
