@@ -1,6 +1,7 @@
 import { ArrowRight, Clock, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
 import type { SummaryPill } from '../../utils/hostOnboardingSummary';
-import { CatOnHillIllustration, GooodStuffLogo } from '../Brand';
+import { GooodStuffLogo } from '../Brand';
+import { CatOnHillIllustration } from '../BrandIllustrations';
 import { CategoryIcon } from '../CategoryIcon';
 
 interface HostApplicationSentStepProps {
