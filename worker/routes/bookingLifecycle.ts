@@ -1,16 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Env, RouteContext } from '../types';
 import { escapeHtml, jsonResponse } from '../http';
-import { errorFields, log, resendErrorName } from '../log';
+import { sendEmail } from '../email';
+import { errorFields, log } from '../log';
 
-export type BookingLifecycleEvent =
-  | 'slip_uploaded'
-  | 'booking_approved'
-  | 'booking_rejected'
-  | 'guest_cancelled'
-  | 'session_cancelled'
-  | 'booking_refunded'
-  | 'slip_overdue';
+export const BOOKING_LIFECYCLE_EVENTS = [
+  'slip_uploaded',
+  'booking_approved',
+  'booking_rejected',
+  'guest_cancelled',
+  'session_cancelled',
+  'booking_refunded',
+  'slip_overdue',
+] as const;
+
+export type BookingLifecycleEvent = (typeof BOOKING_LIFECYCLE_EVENTS)[number];
 
 export interface NotifyPayload {
   event: BookingLifecycleEvent;
@@ -28,16 +32,6 @@ const REQUIRED_STATUS: Record<BookingLifecycleEvent, string[]> = {
   session_cancelled: ['cancelled_refund_pending', 'cancelled'],
   booking_refunded: ['refunded'],
 };
-
-const EVENTS: BookingLifecycleEvent[] = [
-  'slip_uploaded',
-  'booking_approved',
-  'booking_rejected',
-  'guest_cancelled',
-  'session_cancelled',
-  'booking_refunded',
-  'slip_overdue',
-];
 
 const GUEST_TRIGGERED: BookingLifecycleEvent[] = [
   'slip_uploaded',
@@ -152,84 +146,78 @@ function buildEmail(
     ['Ticket', b.ticket_code],
   ];
 
-  const toHost = (
-    subject: string,
-    heading: string,
-    intro: string,
-    cta?: string,
+  const toRecipient = (
+    recipient: 'host' | 'guest',
+    content: { subject: string; heading: string; intro: string; cta?: string },
   ) => {
-    if (!ctx.hostEmail) return { error: 'Host email unavailable' };
+    const to = recipient === 'host' ? ctx.hostEmail : ctx.guestEmail;
+    if (!to) {
+      return {
+        error: `${recipient === 'host' ? 'Host' : 'Guest'} email unavailable`,
+      };
+    }
+    const { subject, heading, intro, cta } = content;
     const { html, text } = layout(heading, intro, rows, cta);
-    return { to: ctx.hostEmail, subject, html, text };
-  };
-  const toGuest = (
-    subject: string,
-    heading: string,
-    intro: string,
-    cta?: string,
-  ) => {
-    if (!ctx.guestEmail) return { error: 'Guest email unavailable' };
-    const { html, text } = layout(heading, intro, rows, cta);
-    return { to: ctx.guestEmail, subject, html, text };
+    return { to, subject, html, text };
   };
 
   switch (event) {
     case 'slip_uploaded':
-      return toHost(
-        `New Transfer Slip to review · ${ctx.listingTitle}`,
-        'New Transfer Slip to review',
-        `${b.guest_name} uploaded a PromptPay Transfer Slip for ${ctx.studioName}. Their seats are held until you review it.`,
-        'Open Host Studio to check the slip against your bank statement, then approve or reject it.',
-      );
+      return toRecipient('host', {
+        subject: `New Transfer Slip to review · ${ctx.listingTitle}`,
+        heading: 'New Transfer Slip to review',
+        intro: `${b.guest_name} uploaded a PromptPay Transfer Slip for ${ctx.studioName}. Their seats are held until you review it.`,
+        cta: 'Open Host Studio to check the slip against your bank statement, then approve or reject it.',
+      });
     case 'slip_overdue':
-      return toHost(
-        `Reminder: Transfer Slip waiting over 12 hours · ${ctx.listingTitle}`,
-        'Transfer Slip awaiting review',
-        `A Transfer Slip from ${b.guest_name} has been waiting more than 12 hours. Their seats stay held until you approve or reject it.`,
-        'Open Host Studio to review it.',
-      );
+      return toRecipient('host', {
+        subject: `Reminder: Transfer Slip waiting over 12 hours · ${ctx.listingTitle}`,
+        heading: 'Transfer Slip awaiting review',
+        intro: `A Transfer Slip from ${b.guest_name} has been waiting more than 12 hours. Their seats stay held until you approve or reject it.`,
+        cta: 'Open Host Studio to review it.',
+      });
     case 'guest_cancelled':
-      return toHost(
-        `Guest cancelled · ${ctx.listingTitle}`,
-        'A Guest cancelled their booking',
-        `${b.guest_name} cancelled their booking. The seats have been released.`,
-      );
+      return toRecipient('host', {
+        subject: `Guest cancelled · ${ctx.listingTitle}`,
+        heading: 'A Guest cancelled their booking',
+        intro: `${b.guest_name} cancelled their booking. The seats have been released.`,
+      });
     case 'booking_approved':
-      return toGuest(
-        `Your booking is confirmed · ${ctx.listingTitle}`,
-        'Your booking is confirmed',
-        `${ctx.studioName} verified your Transfer Slip. Your e-ticket is now ready in the app.`,
-      );
+      return toRecipient('guest', {
+        subject: `Your booking is confirmed · ${ctx.listingTitle}`,
+        heading: 'Your booking is confirmed',
+        intro: `${ctx.studioName} verified your Transfer Slip. Your e-ticket is now ready in the app.`,
+      });
     case 'booking_rejected': {
       const resolvedReason = b.rejection_reason?.trim() || '';
       const bookAgainCta = ctx.listingSlug
         ? `Want to try again? Open /listings/${ctx.listingSlug}/book to submit a fresh booking.`
         : 'You can submit a new booking from the listing page.';
-      return toGuest(
-        `Transfer Slip rejected · ${ctx.listingTitle}`,
-        'Your Transfer Slip was rejected',
-        resolvedReason
+      return toRecipient('guest', {
+        subject: `Transfer Slip rejected · ${ctx.listingTitle}`,
+        heading: 'Your Transfer Slip was rejected',
+        intro: resolvedReason
           ? `${ctx.studioName} could not verify your payment: ${resolvedReason}. Your held seats have been released.`
           : `${ctx.studioName} could not verify your payment. Your held seats have been released.`,
-        bookAgainCta,
-      );
+        cta: bookAgainCta,
+      });
     }
     case 'session_cancelled': {
       const reason = ctx.sessionCancelReason?.trim() || '';
-      return toGuest(
-        `Session cancelled · ${ctx.listingTitle}`,
-        'Your session was cancelled',
-        reason
+      return toRecipient('guest', {
+        subject: `Session cancelled · ${ctx.listingTitle}`,
+        heading: 'Your session was cancelled',
+        intro: reason
           ? `${ctx.studioName} cancelled this session (${reason}). If you paid, the host will arrange your refund.`
           : `${ctx.studioName} cancelled this session. If you paid, the host will arrange your refund.`,
-      );
+      });
     }
     case 'booking_refunded':
-      return toGuest(
-        `Refund confirmed · ${ctx.listingTitle}`,
-        'Your PromptPay refund has been marked sent',
-        `${ctx.studioName} marked your refund of ${formatThb(b.total)} as transferred. Please check your bank account to confirm it arrived.`,
-      );
+      return toRecipient('guest', {
+        subject: `Refund confirmed · ${ctx.listingTitle}`,
+        heading: 'Your PromptPay refund has been marked sent',
+        intro: `${ctx.studioName} marked your refund of ${formatThb(b.total)} as transferred. Please check your bank account to confirm it arrived.`,
+      });
   }
 }
 
@@ -239,39 +227,22 @@ async function sendViaResend(
   env: Env,
   fetchImpl: typeof fetch,
 ): Promise<{ provider: 'resend' | 'dry-run'; id: string }> {
-  const apiKey = env.RESEND_API_KEY;
-  if (!apiKey) {
-    log('info', 'notification dry run', { route: 'booking-lifecycle', event });
+  const result = await sendEmail({
+    apiKey: env.RESEND_API_KEY,
+    from: env.EMAIL_FROM ?? 'Goooodstuff <hello@goooodstuff.th>',
+    email,
+    tags: [{ name: 'event', value: event }],
+    route: 'booking-lifecycle',
+    event,
+    fetch: fetchImpl,
+  });
+  if (result.kind === 'dry-run') {
     return { provider: 'dry-run', id: `dry_run_${Date.now()}` };
   }
-
-  const from = env.EMAIL_FROM ?? 'Goooodstuff <hello@goooodstuff.th>';
-  const response = await fetchImpl('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from,
-      to: [email.to],
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-      tags: [{ name: 'event', value: event }],
-    }),
-  });
-
-  if (!response.ok) {
-    log('error', 'resend error', {
-      route: 'booking-lifecycle',
-      event,
-      status: response.status,
-      resendError: await resendErrorName(response),
-    });
-    throw new Error(`Resend API error (${response.status})`);
+  if (result.kind === 'error') {
+    throw new Error(`Resend API error (${result.status})`);
   }
-  const data = (await response.json()) as { id?: string };
+  const data = await result.readBody();
   return { provider: 'resend', id: data.id ?? `resend_${Date.now()}` };
 }
 
@@ -281,7 +252,7 @@ export function parseBookingLifecyclePayload(
   const payload = value as Partial<NotifyPayload> | null;
   if (
     !payload?.event ||
-    !EVENTS.includes(payload.event as BookingLifecycleEvent)
+    !(BOOKING_LIFECYCLE_EVENTS as readonly string[]).includes(payload.event)
   ) {
     return 'Unknown or missing event';
   }
