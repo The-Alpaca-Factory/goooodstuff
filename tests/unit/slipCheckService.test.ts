@@ -4,12 +4,16 @@ const decodeSlipQrText = vi.fn();
 const parseSlipQr = vi.fn();
 const readSuccess = vi.fn();
 const post = vi.fn();
+const statusGet = vi.fn();
 
 vi.mock('../../src/lib/supabase', () => ({ supabase: null }));
 vi.mock('../../src/utils/slipQr', () => ({ decodeSlipQrText, parseSlipQr }));
 vi.mock('../../src/lib/notificationApi', () => ({
   createApiClient: () => ({
     api: { bookings: { ':id': { 'verify-slip': { $post: post } } } },
+  }),
+  createPublicApiClient: () => ({
+    api: { 'slip-check': { status: { $get: statusGet } } },
   }),
   readSuccess,
 }));
@@ -33,6 +37,7 @@ beforeEach(() => {
   parseSlipQr.mockReset();
   readSuccess.mockReset();
   post.mockReset();
+  statusGet.mockReset();
 });
 
 describe('readSlipRef', () => {
@@ -55,44 +60,6 @@ describe('readSlipRef', () => {
     decodeSlipQrText.mockResolvedValue('qr');
     parseSlipQr.mockReturnValue(null);
     expect(await readSlipRef(image)).toBeNull();
-  });
-});
-
-describe('isSlipCheckEnabled', () => {
-  it('is true only when the status body says enabled: true, and caches the answer', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue({ ok: true, json: async () => ({ enabled: true }) });
-    vi.stubGlobal('fetch', fetchMock);
-    const { isSlipCheckEnabled } = await load();
-    expect(await isSlipCheckEnabled()).toBe(true);
-    expect(await isSlipCheckEnabled()).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('/api/slip-check/status');
-  });
-
-  it('is false for a truthy non-true value', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ enabled: 'yes' }),
-      }),
-    );
-    const { isSlipCheckEnabled } = await load();
-    expect(await isSlipCheckEnabled()).toBe(false);
-  });
-
-  it('is false for a non-ok response', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
-    const { isSlipCheckEnabled } = await load();
-    expect(await isSlipCheckEnabled()).toBe(false);
-  });
-
-  it('is false when the request fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    const { isSlipCheckEnabled } = await load();
-    expect(await isSlipCheckEnabled()).toBe(false);
   });
 });
 
@@ -155,10 +122,7 @@ describe('requestSlipCheck', () => {
   const client = {} as never;
 
   function enable(enabled: boolean) {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ enabled }) }),
-    );
+    statusGet.mockResolvedValue({ ok: true, json: async () => ({ enabled }) });
   }
 
   it('returns false and does not post when the check is off', async () => {
