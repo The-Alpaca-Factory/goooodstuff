@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
-import { formatPrice } from '../../data/listings';
+import { formatPrice } from '../../utils/format';
 import { buildLoginRedirectUrl } from '../../utils/authStatus';
 import {
   createListingNavState,

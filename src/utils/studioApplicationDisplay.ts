@@ -1,18 +1,5 @@
 import type { StudioVerificationStatus } from '../lib/supabase';
 
-export function formatStudioTimestamp(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
-}
-
 export function getStatusBadgeConfig(status: StudioVerificationStatus): {
   label: string;
   className: string;

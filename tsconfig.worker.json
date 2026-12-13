@@ -25,6 +25,7 @@
     "src/services/listingCardMapper.ts",
     "src/services/listingCardQuery.ts",
     "src/utils/category.ts",
+    "src/utils/format.ts",
     "src/utils/listingCardLabels.ts",
     "src/utils/listingSort.ts",
     "src/utils/navigation.ts",

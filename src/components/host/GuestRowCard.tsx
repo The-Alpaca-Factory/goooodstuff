@@ -17,7 +17,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Booking } from '../../types';
-import { formatDateShort, formatPrice } from '../../data/listings';
+import {
+  formatClockTime,
+  formatDateShort,
+  formatPartySummary,
+  formatPrice,
+} from '../../utils/format';
 import { isLiveBooking } from '../../services/bookingsService';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
 import { hostSlipBadge } from '../../utils/slipCheck';
@@ -51,24 +56,6 @@ function getInitials(name: string): string {
     return parts[0].slice(0, 2).toUpperCase();
   }
   return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
-}
-
-function formatPartySummary(adults: number, youths: number): string {
-  const parts: string[] = [];
-  if (adults > 0) {
-    parts.push(`${adults} ${adults === 1 ? 'Adult' : 'Adults'}`);
-  }
-  if (youths > 0) {
-    parts.push(`${youths} ${youths === 1 ? 'Youth' : 'Youths'}`);
-  }
-  return parts.length > 0 ? parts.join(', ') : '1 Guest';
-}
-
-function formatCheckedInTime(iso?: string): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 function isHostGuestBooking(
@@ -108,8 +95,12 @@ export function GuestRowCard({
       : null;
   const note = booking.guestNote?.trim() || booking.notes?.trim() || '';
   const isContactEmail = contact.includes('@');
-  const checkedInTime = formatCheckedInTime(booking.checkedInAt);
-  const partySummary = formatPartySummary(booking.adults, booking.youths);
+  const checkedInTime = formatClockTime(booking.checkedInAt);
+  const partySummary = formatPartySummary(
+    booking.adults,
+    booking.youths,
+    '1 Guest',
+  );
 
   const isPendingVerification =
     liveBooking?.dbStatus === 'pending_verification';
@@ -133,9 +124,7 @@ export function GuestRowCard({
         replaced: Boolean(liveBooking.slipReplaced),
       })
     : null;
-  const refundedTime = formatCheckedInTime(
-    liveBooking?.refundedAt ?? undefined,
-  );
+  const refundedTime = formatClockTime(liveBooking?.refundedAt ?? undefined);
 
   const handleConfirmReject = async () => {
     if (!liveBooking || !onReject) return;

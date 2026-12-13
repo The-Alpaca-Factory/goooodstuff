@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatPrice } from '../../data/listings';
+import { formatPrice } from '../../utils/format';
 import { createListingNavState } from '../../utils/navigation';
 import { getListingCategoryLabel } from '../../utils/category';
 import {

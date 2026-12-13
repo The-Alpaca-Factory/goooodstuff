@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { SearchX, Sparkles, Star } from 'lucide-react';
-import { formatPrice } from '../../data/listings';
+import { formatPrice } from '../../utils/format';
 import { CategoryIcon } from '../CategoryIcon';
 import { getListingCategoryLabel } from '../../utils/category';
 import type { Listing } from '../../types';

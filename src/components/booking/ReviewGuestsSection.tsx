@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react';
-import { formatPrice } from '../../data/listings';
+import { formatPrice } from '../../utils/format';
 import type { Listing } from '../../types';
 
 interface ReviewGuestsSectionProps {

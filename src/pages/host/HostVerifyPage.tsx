@@ -33,10 +33,8 @@ import {
   buildLoginRedirectUrl,
   requiresUserSignIn,
 } from '../../utils/authStatus';
-import {
-  formatStudioTimestamp,
-  getStatusBadgeConfig,
-} from '../../utils/studioApplicationDisplay';
+import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
+import { formatStudioTimestamp } from '../../utils/format';
 import {
   getSafeExternalHttpUrl,
   resolveVerificationContactPrefill,

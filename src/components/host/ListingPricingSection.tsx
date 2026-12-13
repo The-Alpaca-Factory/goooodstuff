@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { Minus, Plus, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { formatPrice } from '../../data/listings';
+import { formatPrice } from '../../utils/format';
 import {
   CANCELLATION_OPTIONS,
   DURATION_OPTIONS,

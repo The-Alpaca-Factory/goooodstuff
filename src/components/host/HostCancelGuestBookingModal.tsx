@@ -1,5 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react';
-import { formatDateShort, formatPrice } from '../../data/listings';
+import { formatDateShort, formatPrice } from '../../utils/format';
 import type { Booking } from '../../types';
 
 interface HostCancelGuestBookingModalProps {

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Loader2, Upload } from 'lucide-react';
-import { formatPrice } from '../../data/listings';
+import { formatPrice } from '../../utils/format';
 
 interface PayFooterProps {
   totalPrice: number;

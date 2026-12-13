@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { formatStudioTimestamp } from '../../src/utils/format';
 import {
   countApplicationsByStatus,
   filterAdminQueueApplications,
-  formatStudioTimestamp,
   getStatusBadgeConfig,
 } from '../../src/utils/studioApplicationDisplay';
 

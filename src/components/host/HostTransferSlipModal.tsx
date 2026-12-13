@@ -7,7 +7,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { formatPrice } from '../../data/listings';
+import { formatPrice } from '../../utils/format';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
 
 interface HostTransferSlipModalProps {

@@ -18,10 +18,8 @@ import {
 import type { StudioApplication } from '../../services/studioService';
 import { ALL_CATEGORIES } from '../../data/listings';
 import type { ListingCategory } from '../../types';
-import {
-  formatStudioTimestamp,
-  getStatusBadgeConfig,
-} from '../../utils/studioApplicationDisplay';
+import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
+import { formatStudioTimestamp } from '../../utils/format';
 import { getSafeExternalHttpUrl } from '../../utils/studioVerification';
 import { CategoryIcon } from '../CategoryIcon';
 

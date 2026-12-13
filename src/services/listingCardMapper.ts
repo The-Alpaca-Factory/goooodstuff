@@ -4,9 +4,9 @@ import {
   DISCOVER_DATES,
   extractBangkokDateAndTime,
   formatCancellationPolicyLabel,
-  formatSessionBadge,
   getPresetPhotoForCategory,
 } from '../data/listings';
+import { formatSessionBadge } from '../utils/format';
 import type {
   ListingAbout,
   ListingAboutStep,

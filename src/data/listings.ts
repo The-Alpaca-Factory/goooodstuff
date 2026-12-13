@@ -5,6 +5,12 @@ import type {
   DiscoverDateItem,
   PresetCoverPhoto,
 } from '../types';
+import {
+  MONTHS_SHORT,
+  WEEKDAYS_SHORT,
+  parseIsoDate,
+  toIsoDate,
+} from '../utils/format';
 
 const RAW_BASE_URL = (import.meta.env?.BASE_URL as string | undefined) ?? '/';
 const BASE_URL = RAW_BASE_URL.endsWith('/') ? RAW_BASE_URL : `${RAW_BASE_URL}/`;
@@ -170,43 +176,6 @@ export function getPresetPhotoForCategory(
   };
 }
 
-const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-const MONTHS_LONG = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-function parseIsoDate(iso: string): Date | null {
-  const parts = iso.split('-').map(Number);
-  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
-  const [year, month, day] = parts;
-  return new Date(year, month - 1, day);
-}
-
 /** Returns YYYY-MM-DD in Asia/Bangkok local time */
 export function getBangkokDateIso(date: Date = new Date()): string {
   const formatter = new Intl.DateTimeFormat('en-CA', {
@@ -280,18 +249,13 @@ export function buildDiscoverDates(
       start.getMonth(),
       start.getDate() + i,
     );
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const iso = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
     result.push(createDiscoverDateItem(iso));
   }
   return result;
 }
 
 export const DISCOVER_DATES: DiscoverDateItem[] = buildDiscoverDates(7);
-
-export function formatPrice(amount: number): string {
-  if (amount <= 0) return 'Free';
-  return `฿${Math.round(amount).toLocaleString('en-US')}`;
-}
 
 export function formatCancellationPolicyLabel(
   policy: CancellationPolicy | string | undefined,
@@ -306,31 +270,4 @@ export function formatCancellationPolicyLabel(
     return 'Free cancellation up to 24 hours before session start.';
   }
   return policy;
-}
-
-export function formatDateShort(iso: string): string {
-  const d = parseIsoDate(iso);
-  if (!d) return iso;
-  return `${WEEKDAYS_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
-}
-
-export function formatDateLong(iso: string): string {
-  const d = parseIsoDate(iso);
-  if (!d) return iso;
-  const weekdaysLong = [
-    'Sunday',
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-  ];
-  return `${weekdaysLong[d.getDay()]}, ${d.getDate()} ${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`;
-}
-
-export function formatSessionBadge(dateIso: string, time: string): string {
-  const d = parseIsoDate(dateIso);
-  if (!d) return time;
-  return `${WEEKDAYS_SHORT[d.getDay()]} ${time}`;
 }

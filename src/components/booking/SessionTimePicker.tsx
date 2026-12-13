@@ -1,4 +1,4 @@
-import { formatDateShort } from '../../data/listings';
+import { formatDateShort } from '../../utils/format';
 import type { Session } from '../../types';
 import { isSessionOpen } from '../../utils/bookingSessionSelection';
 
