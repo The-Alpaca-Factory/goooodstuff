@@ -32,7 +32,8 @@ export function HostOnboardingPage() {
   const navigate = useNavigate();
   const { completeHostOnboarding, clearToast, showToast } = useAppStore();
   const { isSupabaseConfigured, authLoading, user } = useAuthSession();
-  const { dbProfile, dbStudio, saveProfileToDb, refreshProfileAndStudio } = useAccount();
+  const { dbProfile, dbStudio, saveProfileToDb, refreshProfileAndStudio } =
+    useAccount();
   const { sendEmailOtp, verifyEmailOtp, signInWithGoogle } = useAuthActions();
 
   const initialDraft = readOnboardingDraft(location.state);

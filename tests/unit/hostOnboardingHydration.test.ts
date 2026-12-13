@@ -34,7 +34,13 @@ vi.mock('../../src/store/appStore', () => ({
     completeHostOnboarding: vi.fn(),
   }),
 }));
-vi.mock('../../src/store/auth', () => ({ useAuth: () => mocks.auth }));
+vi.mock('../../src/store/auth', () => ({
+  useAuthSession: () => mocks.auth,
+  useAccount: () => mocks.auth,
+}));
+vi.mock('../../src/store/useAuthActions', () => ({
+  useAuthActions: () => mocks.auth,
+}));
 
 import HostOnboardingPage from '../../src/pages/HostOnboardingPage';
 
