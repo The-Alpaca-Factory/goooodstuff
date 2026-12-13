@@ -11,8 +11,12 @@ import type {
 import { canPublishListing } from '../utils/listingForm';
 import { buildWalkInBooking } from './bookingBuilders';
 import { buildHostListing } from './hostListing';
-import { sanitizePromptPayQr, type PersistedState } from './persistedState';
-import type { SetPersistedState, StoreActionRefs } from './storeActionDeps';
+import { sanitizePromptPayQr } from './savedItems';
+import type {
+  SetPersistedState,
+  StoreActionRefs,
+  StoreState,
+} from './storeActionDeps';
 import { generateUniqueSlug } from './storeIds';
 
 interface Params extends StoreActionRefs {
@@ -40,11 +44,11 @@ export function resolveLocalListingPublishStatus(
 }
 
 export function applyCreateHostListing(
-  prev: PersistedState,
+  prev: StoreState,
   input: CreateHostListingInput,
   publicListings: Listing[],
 ): {
-  nextState: PersistedState;
+  nextState: StoreState;
   created: Listing;
   toastMessage: string;
 } {
@@ -75,11 +79,11 @@ export function applyCreateHostListing(
 }
 
 export function applyUpdateHostListing(
-  prev: PersistedState,
+  prev: StoreState,
   slug: string,
   input: CreateHostListingInput,
 ): {
-  nextState: PersistedState;
+  nextState: StoreState;
   updated: Listing | undefined;
   toastMessage: string | null;
 } {
@@ -109,10 +113,10 @@ export function applyUpdateHostListing(
 }
 
 export function applyToggleHostListingStatus(
-  prev: PersistedState,
+  prev: StoreState,
   slug: string,
 ): {
-  nextState: PersistedState;
+  nextState: StoreState;
   toastMessage: string | null;
 } {
   const target = prev.hostWorkshops.find((w) => w.slug === slug);
