@@ -1,0 +1,176 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+
+const clearCheckoutSignIn = vi.fn();
+vi.mock('../../src/checkout/checkout', () => ({ clearCheckoutSignIn }));
+
+const { startAuthSession } = await import('../../src/store/authSession');
+
+type AuthListener = (event: string, session: Session | null) => void;
+
+const session = { user: { id: 'u1' } } as unknown as Session;
+const invalid = { name: 'AuthApiError', code: 'user_not_found', status: 403 };
+
+function setup(
+  opts: {
+    session?: Session | null;
+    userError?: unknown;
+    getUserRejects?: boolean;
+  } = {},
+) {
+  const log: string[] = [];
+  let listener: AuthListener = () => {};
+  const unsubscribe = vi.fn();
+  const auth = {
+    onAuthStateChange: vi.fn((cb: AuthListener) => {
+      listener = cb;
+      return { data: { subscription: { unsubscribe } } };
+    }),
+    getSession: vi.fn(async () => ({
+      data: { session: opts.session === undefined ? session : opts.session },
+    })),
+    getUser: vi.fn(async () => {
+      if (opts.getUserRejects) throw new Error('offline');
+      return { error: opts.userError ?? null };
+    }),
+    signOut: vi.fn(async () => {
+      log.push('signOut');
+      return { error: null };
+    }),
+  };
+  const handlers = {
+    setSession: vi.fn((s: Session | null) =>
+      log.push(`setSession:${s ? s.user.id : 'null'}`),
+    ),
+    hydrate: vi.fn(async (id: string) => {
+      log.push(`hydrate:${id}`);
+    }),
+    clearAccount: vi.fn(() => log.push('clearAccount')),
+    onForcedSignOut: vi.fn(() => log.push('forced')),
+    onSettled: vi.fn(() => log.push('settled')),
+  };
+  const stop = startAuthSession(
+    handlers,
+    async () => ({ auth }) as never as SupabaseClient,
+  );
+  return {
+    auth,
+    handlers,
+    log,
+    stop,
+    fire: (e: string, s: Session | null) => listener(e, s),
+    unsubscribe,
+  };
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+beforeEach(() => clearCheckoutSignIn.mockClear());
+
+describe('startAuthSession restore', () => {
+  it('keeps a valid saved session and hydrates it', async () => {
+    const t = setup();
+    await flush();
+    expect(t.log).toEqual(['setSession:u1', 'hydrate:u1', 'settled']);
+    expect(t.auth.signOut).not.toHaveBeenCalled();
+    expect(clearCheckoutSignIn).not.toHaveBeenCalled();
+  });
+
+  it('clears the account when there is no saved session', async () => {
+    const t = setup({ session: null });
+    await flush();
+    expect(t.log).toEqual(['setSession:null', 'clearAccount', 'settled']);
+    expect(t.auth.getUser).not.toHaveBeenCalled();
+  });
+
+  it('keeps the session when the server check fails with a retryable error', async () => {
+    const t = setup({
+      userError: { name: 'AuthRetryableFetchError', status: 0 },
+    });
+    await flush();
+    expect(t.auth.signOut).not.toHaveBeenCalled();
+    expect(t.log).toEqual(['setSession:u1', 'hydrate:u1', 'settled']);
+  });
+
+  it('keeps the session when getUser rejects', async () => {
+    const t = setup({ getUserRejects: true });
+    await flush();
+    expect(t.auth.signOut).not.toHaveBeenCalled();
+    expect(t.handlers.onForcedSignOut).not.toHaveBeenCalled();
+  });
+
+  it('settles when the client fails to load', async () => {
+    const handlers = {
+      setSession: vi.fn(),
+      hydrate: vi.fn(),
+      clearAccount: vi.fn(),
+      onForcedSignOut: vi.fn(),
+      onSettled: vi.fn(),
+    };
+    startAuthSession(handlers, () => Promise.reject(new Error('chunk')));
+    await flush();
+    expect(handlers.onSettled).toHaveBeenCalledTimes(1);
+    expect(handlers.setSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('startAuthSession invalid session clearing', () => {
+  it('clears checkout sign-in, signs out locally, then resets and counts a forced sign-out', async () => {
+    const t = setup({ userError: invalid });
+    await flush();
+    expect(clearCheckoutSignIn).toHaveBeenCalledTimes(1);
+    expect(t.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(t.log).toEqual([
+      'setSession:u1',
+      'hydrate:u1',
+      'signOut',
+      'setSession:null',
+      'clearAccount',
+      'forced',
+      'settled',
+    ]);
+  });
+});
+
+describe('startAuthSession auth events', () => {
+  it('ignores events until start-up is done', async () => {
+    const t = setup();
+    t.fire('SIGNED_IN', session);
+    await flush();
+    expect(t.log).toEqual(['setSession:u1', 'hydrate:u1', 'settled']);
+  });
+
+  it('applies a later sign-in and sign-out', async () => {
+    const t = setup({ session: null });
+    await flush();
+    t.log.length = 0;
+    t.fire('SIGNED_IN', session);
+    t.fire('SIGNED_OUT', null);
+    expect(t.log).toEqual([
+      'setSession:u1',
+      'hydrate:u1',
+      'settled',
+      'setSession:null',
+      'clearAccount',
+      'settled',
+    ]);
+  });
+
+  it('stops handling events after cleanup and unsubscribes', async () => {
+    const t = setup();
+    await flush();
+    t.log.length = 0;
+    t.stop();
+    t.fire('SIGNED_OUT', null);
+    expect(t.unsubscribe).toHaveBeenCalledTimes(1);
+    expect(t.log).toEqual([]);
+  });
+
+  it('does nothing after cleanup before the client loads', async () => {
+    const t = setup();
+    t.stop();
+    await flush();
+    expect(t.log).toEqual([]);
+    expect(t.auth.onAuthStateChange).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,117 @@
+import { useMemo } from 'react';
+import { supabase } from '../lib/supabase';
+import { parseSafeRedirectPath } from '../utils/navigation';
+import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
+import { beginGoogleSignIn } from '../checkout/checkout';
+import { useAuth } from './auth';
+
+type AuthResult = Promise<{ error: string | null }>;
+
+export interface AuthActions {
+  sendEmailOtp: (email: string, redirectPath?: string | null) => AuthResult;
+  verifyEmailOtp: (email: string, token: string) => AuthResult;
+  signInWithPassword: (email: string, password: string) => AuthResult;
+  updatePassword: (password: string) => AuthResult;
+  sendPasswordResetEmail: (
+    email: string,
+    redirectPath?: string | null,
+  ) => AuthResult;
+  signInWithGoogle: (redirectPath?: string | null) => AuthResult;
+}
+
+const NOT_CONFIGURED = 'Supabase is not configured.';
+
+function getRedirectUrl(redirectPath?: string | null): string {
+  if (typeof window === 'undefined') return '';
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  const safePath = parseSafeRedirectPath(redirectPath);
+  const suffix = safePath ? safePath.replace(/^\/+/, '') : 'discover';
+  return `${window.location.origin}${normalizedBase}${suffix}`;
+}
+
+function getOAuthCallbackUrl(redirectPath?: string | null): string {
+  if (typeof window === 'undefined') return '';
+  return buildOAuthCallbackUrl(
+    window.location.origin,
+    import.meta.env.BASE_URL || '/',
+    redirectPath,
+  );
+}
+
+export function useAuthActions(): AuthActions {
+  const { applySignedInSession } = useAuth();
+
+  return useMemo<AuthActions>(
+    () => ({
+      async sendEmailOtp(email, redirectPath) {
+        if (!supabase) return { error: NOT_CONFIGURED };
+        const trimmed = email.trim().toLowerCase();
+        const { error } = await supabase.auth.signInWithOtp({
+          email: trimmed,
+          options: {
+            shouldCreateUser: true,
+            emailRedirectTo: getRedirectUrl(redirectPath),
+          },
+        });
+        return { error: error ? error.message : null };
+      },
+
+      async verifyEmailOtp(email, token) {
+        if (!supabase) return { error: NOT_CONFIGURED };
+        const trimmedEmail = email.trim().toLowerCase();
+        const trimmedToken = token.trim().replace(/\s+/g, '');
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: trimmedEmail,
+          token: trimmedToken,
+          type: 'email',
+        });
+        if (error) return { error: error.message };
+        if (data.session?.user) await applySignedInSession(data.session);
+        return { error: null };
+      },
+
+      async signInWithPassword(email, password) {
+        if (!supabase) return { error: NOT_CONFIGURED };
+        const trimmedEmail = email.trim().toLowerCase();
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password,
+        });
+        if (error) return { error: error.message };
+        if (data.session?.user) await applySignedInSession(data.session);
+        return { error: null };
+      },
+
+      async updatePassword(password) {
+        if (!supabase) return { error: NOT_CONFIGURED };
+        const { error } = await supabase.auth.updateUser({ password });
+        return { error: error ? error.message : null };
+      },
+
+      async sendPasswordResetEmail(email, redirectPath) {
+        if (!supabase) return { error: NOT_CONFIGURED };
+        const trimmedEmail = email.trim().toLowerCase();
+        const { error } = await supabase.auth.resetPasswordForEmail(
+          trimmedEmail,
+          { redirectTo: getOAuthCallbackUrl(redirectPath) },
+        );
+        return { error: error ? error.message : null };
+      },
+
+      async signInWithGoogle(redirectPath) {
+        if (!supabase) return { error: NOT_CONFIGURED };
+        beginGoogleSignIn();
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: getOAuthCallbackUrl(redirectPath),
+            queryParams: { prompt: 'select_account' },
+          },
+        });
+        return { error: error ? error.message : null };
+      },
+    }),
+    [applySignedInSession],
+  );
+}

@@ -8,6 +8,7 @@ import { useEmailOtp } from '../hooks/useEmailOtp';
 import { useStudioOnboardingForm } from '../hooks/useStudioOnboardingForm';
 import { useAuth } from '../store/auth';
 import type { StudioAddress } from '../types';
+import { useAuthActions } from '../store/useAuthActions';
 import { submitHostApplication } from '../services/studioService';
 import { getHostFirstName } from '../utils/hostOnboardingSummary';
 import { readOnboardingDraft } from '../utils/onboardingDraft';
@@ -36,12 +37,10 @@ export function HostOnboardingPage() {
     user,
     dbProfile,
     dbStudio,
-    sendEmailOtp,
-    verifyEmailOtp,
-    signInWithGoogle,
     saveProfileToDb,
     refreshProfileAndStudio,
   } = useAuth();
+  const { sendEmailOtp, verifyEmailOtp, signInWithGoogle } = useAuthActions();
 
   const initialDraft = readOnboardingDraft(location.state);
   const initialName =

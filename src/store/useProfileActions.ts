@@ -14,7 +14,8 @@ import {
   type NormalizedStudioProfileInput,
 } from '../utils/studioProfile';
 import { formatStudioAddress } from '../utils/studioAddress';
-import { useAuth, type ProfileDbPatch } from './auth';
+import { useAuth } from './auth';
+import type { ProfileDbPatch } from '../services/accountService';
 import { DEFAULT_PROFILE, sanitizeCustomCategories } from './persistedState';
 import { buildContactSync } from './profileOnboarding';
 import { buildLocalVerificationProfilePatch } from '../utils/studioVerification';

@@ -19,6 +19,7 @@ import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 import { useAuthFormState } from '../hooks/useAuthFormState';
 import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
+import { useAuthActions } from '../store/useAuthActions';
 import { validateEmailAddress } from '../utils/emailContactValidation';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
 import {
@@ -35,16 +36,10 @@ export function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { loginUser, clearToast, showToast } = useAppStore();
-  const {
-    isSupabaseConfigured,
-    authLoading,
-    user,
-    session,
-    dbProfile,
-    signInWithPassword,
-    sendPasswordResetEmail,
-    signInWithGoogle,
-  } = useAuth();
+  const { isSupabaseConfigured, authLoading, user, session, dbProfile } =
+    useAuth();
+  const { signInWithPassword, sendPasswordResetEmail, signInWithGoogle } =
+    useAuthActions();
 
   const redirectPath = resolveAuthRedirect(location.search, location.state);
   const destination = redirectPath ?? '/discover';
