@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthFormState } from '../hooks/useAuthFormState';
+import { useHostAccountForm } from '../hooks/useHostAccountForm';
 import { useEmailOtp } from '../hooks/useEmailOtp';
 import { useStudioOnboardingForm } from '../hooks/useStudioOnboardingForm';
 import { useAuth } from '../store/auth';
@@ -42,8 +43,6 @@ export function HostOnboardingPage() {
     refreshProfileAndStudio,
   } = useAuth();
 
-  const hydratedProfileRef = useRef(false);
-
   const initialDraft = readOnboardingDraft(location.state);
   const initialName =
     initialDraft?.name?.trim() || dbProfile?.display_name?.trim() || '';
@@ -59,8 +58,8 @@ export function HostOnboardingPage() {
   const [step, setStep] = useState<HostStep>(() =>
     (isSupabaseConfigured && !user) || !initialName ? 'account' : 'studioName',
   );
-  const [name, setName] = useState(initialName);
-  const [email, setEmail] = useState(initialEmail);
+  const { name, setName, email, setEmail, authEmail, setAuthEmail } =
+    useHostAccountForm(dbProfile, user, initialName, initialEmail);
   const studio = useStudioOnboardingForm(dbStudio);
   const {
     studioName,
@@ -69,7 +68,6 @@ export function HostOnboardingPage() {
     parsedCustomCategories,
   } = studio;
 
-  const [authEmail, setAuthEmail] = useState(initialEmail);
   const form = useAuthFormState();
   const otp = useEmailOtp({
     form,
@@ -88,21 +86,6 @@ export function HostOnboardingPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!dbProfile || hydratedProfileRef.current) return;
-    hydratedProfileRef.current = true;
-    if (!name && dbProfile.display_name.trim()) {
-      setName(dbProfile.display_name.trim());
-    }
-    const dbEmail = user?.email?.trim() || dbProfile.email?.trim() || '';
-    if (!email && dbEmail) {
-      setEmail(dbEmail);
-    }
-    if (!authEmail && dbEmail) {
-      setAuthEmail(dbEmail);
-    }
-  }, [dbProfile, user, name, email, authEmail]);
 
   const handleBack = () => {
     setSubmitError(null);
