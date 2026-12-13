@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { formatReviewDate } from '../utils/format';
 import { REVIEW_COLUMNS } from './listingQuery';
 import type { ListingReview } from '../types';
+import { rowFrom, rowsFrom } from './typedSupabase';
 
 export { buildReviewsBySlugParams } from './listingQuery';
 import type { DbClient } from '../lib/supabase';
@@ -116,7 +117,7 @@ export async function fetchListingReviewsBySlug(
     return { reviews: [], error: error.message };
   }
 
-  const rows = (data ?? []) as unknown as DbReviewRow[];
+  const rows = rowsFrom<DbReviewRow>(data);
   return { reviews: rows.map(mapDbReviewRow), error: null };
 }
 
@@ -142,7 +143,7 @@ export async function fetchListingReviews(
     return { reviews: [], error: error.message };
   }
 
-  const rows = (data ?? []) as unknown as DbReviewRow[];
+  const rows = rowsFrom<DbReviewRow>(data);
   return {
     reviews: rows.map(mapDbReviewRow),
     error: null,
@@ -241,8 +242,7 @@ export async function getReviewEligibility(
   }
 
   const nowMs = Date.now();
-  const bookingRows = (bookingsRes.data ??
-    []) as unknown as DbEligibilityBookingRow[];
+  const bookingRows = rowsFrom<DbEligibilityBookingRow>(bookingsRes.data);
 
   const checkedInBooking = bookingRows.find((b) => b.status === 'checked_in');
   if (checkedInBooking) {
@@ -324,7 +324,7 @@ export async function submitListingReview(
     return { review: null, error: error.message };
   }
 
-  const row = (Array.isArray(data) ? data[0] : data) as DbReviewRow | null;
+  const row = rowFrom<DbReviewRow | null>(Array.isArray(data) ? data[0] : data);
   if (!row) {
     return { review: null, error: 'Review could not be created.' };
   }

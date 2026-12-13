@@ -20,6 +20,8 @@ import {
   attachStudioPrivateFieldsToOne,
 } from './studioPrivateFields';
 import type { DbClient } from '../lib/supabase';
+import type { Result } from './typedSupabase';
+import { rowsFrom } from './typedSupabase';
 
 export type { SubmitStudioVerificationInput };
 
@@ -42,10 +44,9 @@ export interface SubmitHostApplicationInput {
 
 export type UpdateStudioProfileInput = SubmitHostApplicationInput;
 
-export interface UpdateStudioProfileResult {
+export type UpdateStudioProfileResult = Result<{
   studio: StudioRow | null;
-  error: string | null;
-}
+}>;
 
 export interface StudioOwnerSummary {
   id: string;
@@ -71,34 +72,29 @@ export interface NotificationDispatchResult {
   error?: string;
 }
 
-export interface SubmitHostApplicationResult {
+export type SubmitHostApplicationResult = Result<{
   studio: StudioRow | null;
   isUpdate: boolean;
   notification: NotificationDispatchResult;
-  error: string | null;
-}
+}>;
 
-export interface SubmitStudioVerificationResult {
+export type SubmitStudioVerificationResult = Result<{
   studio: StudioRow | null;
   notification: NotificationDispatchResult;
-  error: string | null;
-}
+}>;
 
-export interface FetchMyStudioResult {
+export type FetchMyStudioResult = Result<{
   studio: StudioRow | null;
-  error: string | null;
-}
+}>;
 
-export interface ListStudioApplicationsResult {
+export type ListStudioApplicationsResult = Result<{
   applications: StudioApplication[];
-  error: string | null;
-}
+}>;
 
-export interface ModerateStudioResult {
+export type ModerateStudioResult = Result<{
   studio: StudioApplication | null;
   notification: NotificationDispatchResult;
-  error: string | null;
-}
+}>;
 
 interface StudioWithOwnerRow extends StudioPublicRow {
   owner: StudioOwnerSummary | StudioOwnerSummary[] | null;
@@ -780,7 +776,7 @@ export async function listStudioApplications(
     return { applications: [], error: error.message };
   }
 
-  const rows = (data ?? []) as StudioWithOwnerRow[];
+  const rows = rowsFrom<StudioWithOwnerRow>(data);
   const [draftCounts, withPrivate] = await Promise.all([
     fetchDraftListingCounts(
       client,

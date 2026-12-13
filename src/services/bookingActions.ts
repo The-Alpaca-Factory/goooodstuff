@@ -13,11 +13,9 @@ import {
   type AddHostWalkInGuestParams,
 } from './hostGuestsService';
 import { requestSlipCheck } from './slipCheckService';
+import type { Result } from './typedSupabase';
 
-export interface BookingResult {
-  booking: DbBookingRow | null;
-  error: string | null;
-}
+export type BookingResult = Result<{ booking: DbBookingRow | null }>;
 
 export interface CreatePaidBookingInput extends Omit<
   CreatePaidBookingParams,
@@ -26,11 +24,11 @@ export interface CreatePaidBookingInput extends Omit<
   slip: { blob: Blob; filename: string };
 }
 
-export interface CreatePaidBookingOutcome extends BookingResult {
+export type CreatePaidBookingOutcome = BookingResult & {
   // 'upload' means no Booking was attempted, so the listing needs no refresh
   failedAt: 'upload' | 'create' | null;
   slipCheckQueued: boolean;
-}
+};
 
 // Every Booking command goes through this seam; the app uses the Supabase adapter and tests inject a fake
 export interface BookingActions {

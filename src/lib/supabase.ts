@@ -1,4 +1,7 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient as BaseSupabaseClient } from '@supabase/supabase-js';
+import type { Database } from './database.types';
+
+type SupabaseClient = BaseSupabaseClient<Database>;
 
 export type StudioVerificationStatus =
   | 'unverified'
@@ -69,7 +72,7 @@ let clientPromise: Promise<SupabaseClient> | null = null;
 export function getSupabase(): Promise<SupabaseClient> {
   clientPromise ??= import('@supabase/supabase-js').then(
     ({ createClient }) =>
-      createClient(supabaseUrl, supabaseAnonKey, {
+      createClient<Database>(supabaseUrl, supabaseAnonKey, {
         auth: {
           persistSession: true,
           autoRefreshToken: true,

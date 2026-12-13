@@ -4,6 +4,7 @@ import type {
   StudioRow,
 } from '../lib/supabase';
 import type { DbClient } from '../lib/supabase';
+import { rowsFrom } from './typedSupabase';
 
 type StudioPrivateFields = Pick<StudioRow, StudioPrivateField>;
 
@@ -41,9 +42,10 @@ export async function attachStudioPrivateFields<T extends StudioPublicRow>(
   }
 
   const byStudioId = new Map(
-    ((data ?? []) as StudioPrivateFieldsRow[]).map(
-      ({ studio_id, ...fields }) => [studio_id, fields],
-    ),
+    rowsFrom<StudioPrivateFieldsRow>(data).map(({ studio_id, ...fields }) => [
+      studio_id,
+      fields,
+    ]),
   );
 
   return {

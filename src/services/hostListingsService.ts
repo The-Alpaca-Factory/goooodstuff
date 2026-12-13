@@ -31,6 +31,7 @@ import type {
 } from '../types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DbClient } from '../lib/supabase';
+import { asJson, rowFrom, rowsFrom, type Result } from './typedSupabase';
 
 export type ListingAssetBucket = 'listing-covers' | 'promptpay-qrs';
 
@@ -71,33 +72,28 @@ export interface HostListingInput {
   sessions?: HostSessionInput[];
 }
 
-export interface UploadListingAssetResult {
+export type UploadListingAssetResult = Result<{
   url: string | null;
   path: string | null;
-  error: string | null;
-}
+}>;
 
-export interface FetchMyStudioListingsResult {
+export type FetchMyStudioListingsResult = Result<{
   studio: StudioRow | null;
   listings: Listing[];
-  error: string | null;
-}
+}>;
 
-export interface FetchMyListingResult {
+export type FetchMyListingResult = Result<{
   studio: StudioRow | null;
   listing: Listing | null;
-  error: string | null;
-}
+}>;
 
-export interface HostListingMutationResult {
+export type HostListingMutationResult = Result<{
   listing: Listing | null;
-  error: string | null;
-}
+}>;
 
-export interface UpdateSessionCapacityResult {
+export type UpdateSessionCapacityResult = Result<{
   session: DbSessionRow | null;
-  error: string | null;
-}
+}>;
 
 const HOST_LISTING_SELECT = `
   id,
@@ -509,8 +505,8 @@ function buildListingDbPayload(
     duration_hours: durationHours,
     max_group_size: maxGroupSize,
     cancellation_policy: cancellationPolicy,
-    images,
-    about: {
+    images: asJson(images),
+    about: asJson({
       intro: input.about.intro?.trim() ?? '',
       steps: (input.about.steps ?? []).filter(
         (s) => s.title.trim().length > 0 || s.description.trim().length > 0,
@@ -524,7 +520,7 @@ function buildListingDbPayload(
       goodToKnow: (input.about.goodToKnow ?? [])
         .map((g) => g.trim())
         .filter(Boolean),
-    },
+    }),
     promptpay_qr_url: promptPayQr?.qrImageUrl ?? null,
     promptpay_account_name: promptPayQr?.accountName ?? null,
     promptpay_id: promptPayQr?.promptPayId ?? null,
@@ -551,7 +547,7 @@ async function fetchListingById(
     return { listing: null, error: 'Listing not found.' };
   }
   return {
-    listing: mapHostDbListing(data as unknown as DbListingRow),
+    listing: mapHostDbListing(rowFrom<DbListingRow>(data)),
     error: null,
   };
 }
@@ -602,7 +598,7 @@ export async function fetchMyStudioListings(
     return { studio, listings: [], error: listingsError.message };
   }
 
-  const rows = (listingRows ?? []) as unknown as DbListingRow[];
+  const rows = rowsFrom<DbListingRow>(listingRows);
   return {
     studio,
     listings: rows.map(mapHostDbListing),
@@ -664,7 +660,7 @@ export async function fetchMyListingBySlug(
 
   return {
     studio,
-    listing: mapHostDbListing(data as unknown as DbListingRow),
+    listing: mapHostDbListing(rowFrom<DbListingRow>(data)),
     error: null,
   };
 }
@@ -812,7 +808,7 @@ export async function updateListingWithSessions(
     };
   }
 
-  const existingSessions = (existingSessionRows ?? []) as DbSessionRow[];
+  const existingSessions = rowsFrom<DbSessionRow>(existingSessionRows);
   const desiredSessions = normalizeDesiredSessions(input);
 
   const existingById = new Map<string, DbSessionRow>();
@@ -993,7 +989,7 @@ export async function updateSessionCapacity(
   }
 
   return {
-    session: (data as DbSessionRow | null) ?? null,
+    session: rowFrom<DbSessionRow | null>(data) ?? null,
     error: null,
   };
 }
