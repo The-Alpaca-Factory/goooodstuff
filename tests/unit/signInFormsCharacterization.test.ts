@@ -106,7 +106,8 @@ async function clickButton(text: string) {
 }
 
 const alertText = () => container.querySelector('[role="alert"]')?.textContent;
-const statusText = () => container.querySelector('[role="status"]')?.textContent;
+const statusText = () =>
+  container.querySelector('[role="status"]')?.textContent;
 const text = () => container.textContent ?? '';
 
 beforeEach(() => {
@@ -196,7 +197,10 @@ describe('OnboardingPage email OTP', () => {
 
   it('rejects a short code with the Onboarding message', async () => {
     await toVerifyStep();
-    await typeInto(container.querySelector('input[aria-label="Digit 1 of 6"]'), '123');
+    await typeInto(
+      container.querySelector('input[aria-label="Digit 1 of 6"]'),
+      '123',
+    );
     await submit('input[aria-label="Digit 1 of 6"]');
     expect(mocks.verifyEmailOtp).not.toHaveBeenCalled();
     expect(alertText()).toBe('Enter the 6-digit code sent to your email.');
@@ -214,7 +218,9 @@ describe('OnboardingPage email OTP', () => {
       '123456',
     );
     expect(
-      container.querySelector('button[aria-label="Back to email verification"]'),
+      container.querySelector(
+        'button[aria-label="Back to email verification"]',
+      ),
     ).not.toBeNull();
   });
 
@@ -236,9 +242,7 @@ describe('OnboardingPage email OTP', () => {
     await submit('#signup-email');
     await clickButton('Resend');
     expect(mocks.sendEmailOtp).toHaveBeenCalledTimes(2);
-    expect(statusText()).toBe(
-      'A new 6-digit code was sent to a@example.com.',
-    );
+    expect(statusText()).toBe('A new 6-digit code was sent to a@example.com.');
   });
 
   it('resend error replaces the flow with the error and no status', async () => {
@@ -262,8 +266,11 @@ describe('OnboardingPage email OTP', () => {
       container.querySelector('input[aria-label="Digit 1 of 6"]'),
     ).not.toBeNull();
     expect(
-      (container.querySelector('input[aria-label="Digit 1 of 6"]') as HTMLInputElement)
-        .value,
+      (
+        container.querySelector(
+          'input[aria-label="Digit 1 of 6"]',
+        ) as HTMLInputElement
+      ).value,
     ).toBe('');
   });
 
@@ -278,9 +285,13 @@ describe('OnboardingPage email OTP', () => {
     );
     await submit('input[aria-label="Digit 1 of 6"]');
     expect(mocks.verifyEmailOtp).not.toHaveBeenCalled();
-    expect(container.querySelector('input[aria-label="Digit 1 of 6"]')).toBeNull();
     expect(
-      container.querySelector('button[aria-label="Back to email verification"]'),
+      container.querySelector('input[aria-label="Digit 1 of 6"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector(
+        'button[aria-label="Back to email verification"]',
+      ),
     ).not.toBeNull();
   });
 
@@ -296,7 +307,10 @@ describe('OnboardingPage email OTP', () => {
 describe('HostOnboardingPage email OTP', () => {
   async function toVerifyStep() {
     await mount('/onboarding/host', () => createElement(HostOnboardingPage));
-    await typeInto(container.querySelector('#host-auth-email'), 'h@example.com');
+    await typeInto(
+      container.querySelector('#host-auth-email'),
+      'h@example.com',
+    );
     await submit('#host-auth-email');
   }
 
@@ -337,11 +351,17 @@ describe('HostOnboardingPage email OTP', () => {
   it('strips whitespace, verifies, toasts and goes to the Studio step', async () => {
     mocks.auth.dbProfile = { display_name: 'Ploy', email: '' };
     await mount('/onboarding/host', () => createElement(HostOnboardingPage));
-    await typeInto(container.querySelector('#host-auth-email'), 'h@example.com');
+    await typeInto(
+      container.querySelector('#host-auth-email'),
+      'h@example.com',
+    );
     await submit('#host-auth-email');
     await typeInto(container.querySelector('#host-auth-otp'), ' 123 456 ');
     await submit('#host-auth-otp');
-    expect(mocks.verifyEmailOtp).toHaveBeenCalledWith('h@example.com', '123456');
+    expect(mocks.verifyEmailOtp).toHaveBeenCalledWith(
+      'h@example.com',
+      '123456',
+    );
     expect(mocks.showToast).toHaveBeenCalledWith(
       'Email verified — continue setting up your Studio!',
     );
@@ -465,7 +485,10 @@ describe('LoginPage sign-in errors', () => {
     await typeInto(container.querySelector('#login-email'), 'a@example.com');
     await typeInto(container.querySelector('#login-password'), 'pw');
     await submit('#login-email');
-    expect(mocks.signInWithPassword).toHaveBeenCalledWith('a@example.com', 'pw');
+    expect(mocks.signInWithPassword).toHaveBeenCalledWith(
+      'a@example.com',
+      'pw',
+    );
     expect(mocks.track).toHaveBeenCalledWith('login_completed', {
       method: 'password',
     });

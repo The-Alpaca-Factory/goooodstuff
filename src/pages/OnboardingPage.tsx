@@ -12,7 +12,8 @@ import { RoleStep } from '../components/onboarding/RoleStep';
 import { SignUpMethodStep } from '../components/onboarding/SignUpMethodStep';
 import { useAuth } from '../store/auth';
 import type { UserRole } from '../types';
-import { validateEmailAddress } from '../utils/emailContactValidation';
+import { useAuthFormState } from '../hooks/useAuthFormState';
+import { useEmailOtp } from '../hooks/useEmailOtp';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
 import { readOnboardingDraft } from '../utils/onboardingDraft';
 import {
@@ -52,7 +53,6 @@ export function OnboardingPage() {
   const [name, setName] = useState(
     () => initialDraft?.name || dbProfile?.display_name?.trim() || '',
   );
-  const [otpCode, setOtpCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState<UserRole | null>(null);
@@ -70,12 +70,28 @@ export function OnboardingPage() {
     return 'signup';
   });
 
-  const [submitting, setSubmitting] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [showGooglePicker, setShowGooglePicker] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [oauthError, setOauthError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const form = useAuthFormState();
+  const {
+    error,
+    setError,
+    setOauthError,
+    setStatusMessage,
+    setSubmitting,
+    setGoogleLoading,
+  } = form;
+  const otp = useEmailOtp({
+    form,
+    remote: isSupabaseConfigured,
+    exampleEmail: 'mint@example.com',
+    sendOtp: (address) => sendEmailOtp(address, redirectPath),
+    verifyOtp: verifyEmailOtp,
+    trimCode: false,
+    shortCodeMessage: 'Enter the 6-digit code sent to your email.',
+    resendInfo: (address) =>
+      `A new 6-digit code was sent to ${address.trim().toLowerCase()}.`,
+    clearInfoOnResend: true,
+  });
 
   useEffect(() => {
     if (hydratedRef.current) return;
@@ -112,7 +128,7 @@ export function OnboardingPage() {
       return;
     }
     if (step === 'verify') {
-      setOtpCode('');
+      otp.setCode('');
       setStep('signup');
       return;
     }
@@ -145,68 +161,13 @@ export function OnboardingPage() {
 
   const handleSubmitEmail = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const validationError = validateEmailAddress(email, 'mint@example.com');
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
-
-    setError(null);
-    setStatusMessage(null);
-    setAuthMethod('email');
-
-    if (isSupabaseConfigured) {
-      setSubmitting(true);
-      const { error: sendError } = await sendEmailOtp(email, redirectPath);
-      setSubmitting(false);
-      if (sendError) {
-        setError(sendError);
-        return;
-      }
-    }
-
-    setOtpCode('');
-    setStep('verify');
+    const sent = await otp.send(email, () => setAuthMethod('email'));
+    if (sent) setStep('verify');
   };
 
   const handleVerifyOtp = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (otpCode.length < 6) {
-      setError('Enter the 6-digit code sent to your email.');
-      return;
-    }
-
-    setError(null);
-    if (isSupabaseConfigured) {
-      setSubmitting(true);
-      const { error: verifyError } = await verifyEmailOtp(email, otpCode);
-      setSubmitting(false);
-      if (verifyError) {
-        setError(verifyError);
-        return;
-      }
-    }
-
-    setStep('password');
-  };
-
-  const handleResendOtp = async () => {
-    setError(null);
-    setStatusMessage(null);
-
-    if (isSupabaseConfigured) {
-      setSubmitting(true);
-      const { error: resendError } = await sendEmailOtp(email, redirectPath);
-      setSubmitting(false);
-      if (resendError) {
-        setError(resendError);
-        return;
-      }
-    }
-
-    setStatusMessage(
-      `A new 6-digit code was sent to ${email.trim().toLowerCase()}.`,
-    );
+    if (await otp.verify(email)) setStep('password');
   };
 
   const handleSubmitPassword = async (e: FormEvent<HTMLFormElement>) => {
@@ -273,14 +234,14 @@ export function OnboardingPage() {
       {step === 'signup' && (
         <SignUpMethodStep
           email={email}
-          submitting={submitting}
-          googleLoading={googleLoading}
+          submitting={form.submitting}
+          googleLoading={form.googleLoading}
           error={error}
-          oauthError={oauthError}
+          oauthError={form.oauthError}
           loginHref={loginHref}
           onChangeEmail={(value) => {
             setEmail(value);
-            if (error) setError(null);
+            form.clearErrorOnEdit();
           }}
           onGoogleSignUp={() => void handleGoogleSignUp()}
           onSubmitEmail={(e) => void handleSubmitEmail(e)}
@@ -290,15 +251,12 @@ export function OnboardingPage() {
       {step === 'verify' && (
         <EmailVerifyStep
           email={email.trim()}
-          otpCode={otpCode}
-          submitting={submitting}
+          otpCode={otp.code}
+          submitting={form.submitting}
           error={error}
-          statusMessage={statusMessage}
-          onChangeOtp={(value) => {
-            setOtpCode(value);
-            if (error) setError(null);
-          }}
-          onResend={() => void handleResendOtp()}
+          statusMessage={form.statusMessage}
+          onChangeOtp={otp.changeCode}
+          onResend={() => void otp.resend(email)}
           onSubmit={(e) => void handleVerifyOtp(e)}
         />
       )}
@@ -307,15 +265,15 @@ export function OnboardingPage() {
         <CreatePasswordStep
           password={password}
           confirmPassword={confirmPassword}
-          submitting={submitting}
+          submitting={form.submitting}
           error={error}
           onChangePassword={(value) => {
             setPassword(value);
-            if (error) setError(null);
+            form.clearErrorOnEdit();
           }}
           onChangeConfirmPassword={(value) => {
             setConfirmPassword(value);
-            if (error) setError(null);
+            form.clearErrorOnEdit();
           }}
           onSubmit={(e) => void handleSubmitPassword(e)}
         />
