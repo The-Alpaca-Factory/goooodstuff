@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { track } from '../../services/analytics';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
 import type { StudioRow } from '../../lib/supabase';
@@ -160,14 +161,7 @@ export default function HostListingFormPage() {
   }, [category]);
 
   if (loadingInitial) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-        <Loader2 size={28} className="animate-spin text-muted-foreground" />
-        <p className="mt-3 text-[13px] font-semibold text-muted-foreground">
-          Loading workshop...
-        </p>
-      </div>
-    );
+    return <LoadingScreen message="Loading workshop..." />;
   }
 
   if (isEditMode && (!existingListing || !existingListing.isHostCreated)) {

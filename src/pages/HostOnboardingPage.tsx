@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthFormState } from '../hooks/useAuthFormState';
 import { useHostAccountForm } from '../hooks/useHostAccountForm';
@@ -297,16 +298,7 @@ export function HostOnboardingPage() {
 
       {step === 'account' &&
         (authLoading ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
-            <Loader2
-              size={28}
-              className="animate-spin text-[var(--ink)]"
-              aria-hidden="true"
-            />
-            <p className="mt-3 text-[13.5px] font-medium text-muted-foreground">
-              Checking your session...
-            </p>
-          </div>
+          <LoadingScreen message="Checking your session..." />
         ) : needsAuthOnStep1 ? (
           <HostEmailAuthStep
             otpSent={otp.sent}

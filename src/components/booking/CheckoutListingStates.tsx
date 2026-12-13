@@ -1,15 +1,5 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
-
-export function CheckoutLoading({ message }: { message: string }) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
-      <Loader2 size={24} className="animate-spin text-muted-foreground" />
-      <p className="text-sm font-medium text-muted-foreground">{message}</p>
-    </div>
-  );
-}
 
 export function CheckoutListingNotFound({
   children,
