@@ -1,10 +1,15 @@
-import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createAdminClient,
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
+import {
+  createListing,
+  createSession,
+  createStudio,
+  futureIsoRange,
+} from './helpers/fixtures';
 import {
   BOOKING_RATE_LIMIT_MESSAGE,
   createFreeBooking,
@@ -13,23 +18,16 @@ import {
 
 const LIMIT = 10;
 
-function futureIsoRange(daysAhead: number) {
-  const start = new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000);
-  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
-  return { starts_at: start.toISOString(), ends_at: end.toISOString() };
-}
-
 describe('T13 (#26): booking creation rate limit', () => {
   const adminClient = createAdminClient();
   const registry = new TestUserRegistry(adminClient);
-  const runSuffix = crypto.randomBytes(4).toString('hex');
+  const studioIds: string[] = [];
 
   let hostUser: TestUserContext;
   let adminUser: TestUserContext;
   let guestA: TestUserContext;
   let guestB: TestUserContext;
   let guestC: TestUserContext;
-  let studioId = '';
   let freeSessionId = '';
   let paidSessionId = '';
 
@@ -58,114 +56,59 @@ describe('T13 (#26): booking creation rate limit', () => {
     guestContact: '081-555-0100',
   });
 
-  beforeAll(async () => {
-    hostUser = await registry.createUser({ label: 't13-host' });
-    adminUser = await registry.createUser({
-      label: 't13-admin',
-      isAdmin: true,
-    });
-    guestA = await registry.createUser({ label: 't13-guest-a' });
-    guestB = await registry.createUser({ label: 't13-guest-b' });
-    guestC = await registry.createUser({ label: 't13-guest-c' });
-
-    const { data: studio, error: studioErr } = await hostUser.client
-      .from('studios')
-      .insert({
-        owner_id: hostUser.id,
-        name: 'Rate Limit Studio',
-        bio: 'Studio for the booking rate limit test.',
-        primary_neighborhood: 'Ari',
-        teaching_categories: ['Craft'],
-      })
-      .select('id')
-      .single();
-    if (studioErr || !studio) {
-      throw new Error(`Setup studio failed: ${studioErr?.message}`);
-    }
-    studioId = studio.id;
-
-    const { error: approveErr } = await adminUser.client
-      .from('studios')
-      .update({ verification_status: 'approved' })
-      .eq('id', studioId);
-    if (approveErr) throw new Error(`Approve failed: ${approveErr.message}`);
-
-    const baseListing = {
-      studio_id: studioId,
-      category: 'Craft',
-      neighborhood: 'Ari',
-      meeting_point: 'Soi Ari 4',
-      duration_hours: 2,
-      max_group_size: 6,
-      cancellation_policy: 'free_24h',
-      status: 'published',
-    };
-    const { data: listings, error: listingsErr } = await hostUser.client
-      .from('listings')
-      .insert([
-        {
-          ...baseListing,
-          slug: `t13-${runSuffix}-free`,
-          title: 'Free rate limit listing',
-          tagline: 'Free listing for the rate limit test.',
-          price: 0,
-        },
-        {
-          ...baseListing,
-          slug: `t13-${runSuffix}-paid`,
-          title: 'Paid rate limit listing',
-          tagline: 'Paid listing for the rate limit test.',
-          price: 500,
-          promptpay_qr_url: 'https://example.com/static-promptpay-qr.png',
-        },
-      ])
-      .select('id, price');
-    if (listingsErr || !listings || listings.length !== 2) {
-      throw new Error(`Setup listings failed: ${listingsErr?.message}`);
-    }
-    const freeListing = listings.find((l) => l.price === 0)!;
-    const paidListing = listings.find((l) => l.price !== 0)!;
-
-    const { data: sessions, error: sessionsErr } = await hostUser.client
-      .from('sessions')
-      .insert([
-        {
-          listing_id: freeListing.id,
-          ...futureIsoRange(3),
-          capacity: 100,
-          status: 'open',
-        },
-        {
-          listing_id: paidListing.id,
-          ...futureIsoRange(4),
-          capacity: 100,
-          status: 'open',
-        },
-      ])
-      .select('id, listing_id');
-    if (sessionsErr || !sessions || sessions.length !== 2) {
-      throw new Error(`Setup sessions failed: ${sessionsErr?.message}`);
-    }
-    freeSessionId = sessions.find((s) => s.listing_id === freeListing.id)!.id;
-    paidSessionId = sessions.find((s) => s.listing_id === paidListing.id)!.id;
-  });
-
-  afterAll(async () => {
-    if (studioId) {
-      await adminClient.from('bookings').delete().eq('studio_id', studioId);
-    }
-    await registry.cleanupAll();
-  });
-
-  it('rejects the 11th booking in 10 minutes, creates nothing, and leaves other users alone', async () => {
-    for (let i = 0; i < LIMIT; i += 1) {
+  async function bookFree(guest: TestUserContext, times: number) {
+    for (let i = 0; i < times; i += 1) {
       const { booking, error } = await createFreeBooking(
         freeParams(),
-        guestA.client,
+        guest.client,
       );
       expect(error).toBeNull();
       expect(booking).not.toBeNull();
     }
+  }
+
+  beforeAll(async () => {
+    adminUser = await registry.createUser({
+      label: 't13-admin',
+      isAdmin: true,
+    });
+  });
+
+  beforeEach(async () => {
+    [hostUser, guestA, guestB, guestC] = await Promise.all([
+      registry.createUser({ label: 't13-host' }),
+      registry.createUser({ label: 't13-guest-a' }),
+      registry.createUser({ label: 't13-guest-b' }),
+      registry.createUser({ label: 't13-guest-c' }),
+    ]);
+
+    const studioId = await createStudio(hostUser, { approvedBy: adminUser });
+    studioIds.push(studioId);
+    const freeListing = await createListing(hostUser.client, studioId, {
+      price: 0,
+    });
+    const paidListing = await createListing(hostUser.client, studioId, {
+      price: 500,
+    });
+    freeSessionId = await createSession(hostUser.client, freeListing.id, {
+      ...futureIsoRange(3),
+      capacity: 100,
+    });
+    paidSessionId = await createSession(hostUser.client, paidListing.id, {
+      ...futureIsoRange(4),
+      capacity: 100,
+    });
+  });
+
+  afterAll(async () => {
+    if (studioIds.length > 0) {
+      await adminClient.from('bookings').delete().in('studio_id', studioIds);
+    }
+    await registry.cleanupAll();
+  });
+
+  it('rejects the 11th booking in 10 minutes and creates nothing', async () => {
+    await bookFree(guestA, LIMIT);
     expect(await bookingCount(guestA.id)).toBe(LIMIT);
     expect(await seatsBooked(freeSessionId)).toBe(LIMIT);
 
@@ -174,6 +117,10 @@ describe('T13 (#26): booking creation rate limit', () => {
     expect(blocked.error).toBe(BOOKING_RATE_LIMIT_MESSAGE);
     expect(await bookingCount(guestA.id)).toBe(LIMIT);
     expect(await seatsBooked(freeSessionId)).toBe(LIMIT);
+  });
+
+  it('answers the 11th raw create_free_booking call with PT429 rate_limited', async () => {
+    await bookFree(guestA, LIMIT);
 
     const raw = await guestA.client.rpc('create_free_booking', {
       p_session_id: freeSessionId,
@@ -184,44 +131,55 @@ describe('T13 (#26): booking creation rate limit', () => {
     });
     expect(raw.error?.code).toBe('PT429');
     expect(raw.error?.message).toBe('rate_limited');
+  });
+
+  it('leaves other users alone when one user hits the limit', async () => {
+    await bookFree(guestA, LIMIT);
 
     const other = await createFreeBooking(freeParams(), guestB.client);
     expect(other.error).toBeNull();
     expect(other.booking).not.toBeNull();
   });
 
-  it('counts free and paid bookings together and blocks both RPCs at the limit', async () => {
-    for (let i = 0; i < LIMIT - 1; i += 1) {
-      const { error } = await createFreeBooking(freeParams(), guestC.client);
-      expect(error).toBeNull();
-    }
-
-    const paidParams = {
+  describe('free and paid bookings count together', () => {
+    const paidParams = () => ({
       sessionId: paidSessionId,
       adults: 1,
       youths: 0,
       guestName: 'Rate Limit Guest',
       guestContact: '081-555-0100',
       transferSlipPath: `${guestC.id}/slip.png`,
-    };
-    const paid = await createPaidBooking(paidParams, {
-      client: guestC.client,
-      notifier: null,
     });
-    expect(paid.error).toBeNull();
-    expect(paid.booking).not.toBeNull();
 
-    const seatsBefore = await seatsBooked(paidSessionId);
-    const blockedPaid = await createPaidBooking(paidParams, {
-      client: guestC.client,
-      notifier: null,
+    async function fillToLimitWithOnePaid() {
+      await bookFree(guestC, LIMIT - 1);
+      const paid = await createPaidBooking(paidParams(), {
+        client: guestC.client,
+        notifier: null,
+      });
+      expect(paid.error).toBeNull();
+      expect(paid.booking).not.toBeNull();
+    }
+
+    it('blocks the paid RPC at the limit', async () => {
+      await fillToLimitWithOnePaid();
+
+      const seatsBefore = await seatsBooked(paidSessionId);
+      const blockedPaid = await createPaidBooking(paidParams(), {
+        client: guestC.client,
+        notifier: null,
+      });
+      expect(blockedPaid.booking).toBeNull();
+      expect(blockedPaid.error).toBe(BOOKING_RATE_LIMIT_MESSAGE);
+      expect(await seatsBooked(paidSessionId)).toBe(seatsBefore);
     });
-    expect(blockedPaid.booking).toBeNull();
-    expect(blockedPaid.error).toBe(BOOKING_RATE_LIMIT_MESSAGE);
-    expect(await seatsBooked(paidSessionId)).toBe(seatsBefore);
 
-    const blockedFree = await createFreeBooking(freeParams(), guestC.client);
-    expect(blockedFree.error).toBe(BOOKING_RATE_LIMIT_MESSAGE);
-    expect(await bookingCount(guestC.id)).toBe(LIMIT);
+    it('blocks the free RPC at the limit', async () => {
+      await fillToLimitWithOnePaid();
+
+      const blockedFree = await createFreeBooking(freeParams(), guestC.client);
+      expect(blockedFree.error).toBe(BOOKING_RATE_LIMIT_MESSAGE);
+      expect(await bookingCount(guestC.id)).toBe(LIMIT);
+    });
   });
 });

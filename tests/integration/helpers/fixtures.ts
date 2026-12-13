@@ -15,7 +15,9 @@ export function futureIsoRange(
   startHourUtc = 0,
   durationHours = 2,
 ) {
-  const start = new Date(Date.now() + daysAhead * DAY_MS + startHourUtc * HOUR_MS);
+  const start = new Date(
+    Date.now() + daysAhead * DAY_MS + startHourUtc * HOUR_MS,
+  );
   const end = new Date(start.getTime() + durationHours * HOUR_MS);
   return { starts_at: start.toISOString(), ends_at: end.toISOString() };
 }
@@ -26,7 +28,9 @@ export function futureSessionRange(
   startHourUtc = 7,
   durationHours = 2,
 ) {
-  const start = new Date(Date.now() + daysAhead * DAY_MS + startHourUtc * HOUR_MS);
+  const start = new Date(
+    Date.now() + daysAhead * DAY_MS + startHourUtc * HOUR_MS,
+  );
   start.setUTCMinutes(0, 0, 0);
   const end = new Date(start.getTime() + durationHours * HOUR_MS);
   return { startsAt: start.toISOString(), endsAt: end.toISOString() };

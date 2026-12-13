@@ -1,11 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createAdminClient,
   createAnonClient,
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
+import { createStudio, studioRow } from './helpers/fixtures';
 import { createMockEmailTransport } from '../../src/lib/emailTransport';
 
 async function readPrivateFields(client: SupabaseClient, studioId: string) {
@@ -28,10 +29,9 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
   let userA: TestUserContext;
   let userB: TestUserContext;
   let adminUser: TestUserContext;
-  let userAStudioId = '';
-  let userBStudioId = '';
 
-  beforeAll(async () => {
+  // Profile edits and Studio state change per test, so every test gets fresh users.
+  beforeEach(async () => {
     userA = await registry.createUser({
       label: 'guest-a',
       displayName: 'Mint Ari',
@@ -50,6 +50,36 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
   afterAll(async () => {
     await registry.cleanupAll();
   });
+
+  async function submitForVerification(
+    owner: TestUserContext,
+    studioId: string,
+    link: string,
+    note?: string,
+  ) {
+    const { error } = await owner.client
+      .from('studios')
+      .update({
+        verification_status: 'pending',
+        verification_link: link,
+        ...(note ? { verification_note: note } : {}),
+      })
+      .eq('id', studioId);
+    if (error) throw new Error(`Setup submit failed: ${error.message}`);
+  }
+
+  async function createPendingStudio(owner: TestUserContext) {
+    const studioId = await createStudio(owner, {
+      overrides: { name: 'Ari Clay Lab · สตูดิโอดินเผา', bio: 'Clay.' },
+    });
+    await submitForVerification(
+      owner,
+      studioId,
+      'https://instagram.com/ariclaycollective',
+      'Check our workshop feed.',
+    );
+    return studioId;
+  }
 
   it('auto-creates public.profiles on auth signup with is_admin = false', async () => {
     const { data, error } = await userA.client
@@ -101,16 +131,16 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     expect(reloaded).toEqual(updatePayload);
   });
 
-  it('blocks anon and other authenticated Users from reading or updating another User profile (RLS isolation)', async () => {
-    // Anon cannot read profiles
+  it('blocks anon from reading profiles', async () => {
     const { data: anonRows, error: anonError } = await anonClient
       .from('profiles')
       .select('id, display_name');
 
     expect(anonError).toBeNull();
     expect(anonRows).toEqual([]);
+  });
 
-    // User A cannot read User B's profile
+  it("blocks a User from reading another User's profile", async () => {
     const { data: crossRead, error: crossReadError } = await userA.client
       .from('profiles')
       .select('id, display_name')
@@ -118,8 +148,9 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
 
     expect(crossReadError).toBeNull();
     expect(crossRead).toEqual([]);
+  });
 
-    // User A cannot update User B's profile
+  it("blocks a User from updating another User's profile", async () => {
     const { data: crossUpdate } = await userA.client
       .from('profiles')
       .update({ display_name: 'Hacked Name' })
@@ -155,33 +186,34 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     expect(checkProfile?.is_admin).toBe(false);
   });
 
-  it('allows User A to create an unverified Studio and edit their own Studio name and bio', async () => {
+  it('allows User A to create an unverified Studio', async () => {
     const { data: inserted, error: insertError } = await userA.client
       .from('studios')
-      .insert({
-        owner_id: userA.id,
-        name: 'Ari Clay Lab · สตูดิโอดินเผา',
-        bio: 'Small-batch wheel-throwing sessions in Ari.',
-        primary_neighborhood: 'Ari',
-        teaching_categories: ['Craft'],
-        custom_categories: ['Ceramics'],
-      })
+      .insert(
+        studioRow(userA, {
+          name: 'Ari Clay Lab · สตูดิโอดินเผา',
+          bio: 'Small-batch wheel-throwing sessions in Ari.',
+          custom_categories: ['Ceramics'],
+        }),
+      )
       .select('id, verification_status, verified_at')
       .single();
 
     expect(insertError).toBeNull();
     expect(inserted?.verification_status).toBe('unverified');
     expect(inserted?.verified_at).toBeNull();
-    userAStudioId = inserted!.id;
+  });
 
-    // Owner can update name and bio
+  it('allows the owner to edit their own Studio name and bio', async () => {
+    const studioId = await createStudio(userA);
+
     const { data: updated, error: updateError } = await userA.client
       .from('studios')
       .update({
         name: 'Ari Clay Collective · สตูดิโอดินเผา',
         bio: 'Handbuilding and stoneware glazing in Soi Ari 4.',
       })
-      .eq('id', userAStudioId)
+      .eq('id', studioId)
       .select('name, bio, verification_status')
       .single();
 
@@ -193,273 +225,353 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     });
   });
 
-  it('blocks non-admin Users from self-approving or inserting directly as pending or approved Studios', async () => {
-    // User A cannot self-approve their unverified studio
+  it('blocks a non-admin User from self-approving their Studio', async () => {
+    const studioId = await createStudio(userA);
+
     const { error: selfApproveError } = await userA.client
       .from('studios')
       .update({ verification_status: 'approved' })
-      .eq('id', userAStudioId);
+      .eq('id', studioId);
 
     expect(selfApproveError).not.toBeNull();
+  });
 
-    // User B cannot insert a studio directly as pending
+  it('blocks a non-admin User from inserting a Studio directly as pending', async () => {
     const { error: prePendingInsertError } = await userB.client
       .from('studios')
-      .insert({
-        owner_id: userB.id,
-        name: 'Premature Pending Studio',
-        verification_status: 'pending',
-      });
+      .insert(
+        studioRow(userB, {
+          name: 'Premature Pending Studio',
+          verification_status: 'pending',
+        }),
+      );
 
     expect(prePendingInsertError).not.toBeNull();
+  });
 
-    // User B cannot insert a studio directly as approved
+  it('blocks a non-admin User from inserting a Studio directly as approved', async () => {
     const { error: preApprovedInsertError } = await userB.client
       .from('studios')
-      .insert({
-        owner_id: userB.id,
-        name: 'Sneaky Studio',
-        verification_status: 'approved',
-      });
+      .insert(
+        studioRow(userB, {
+          name: 'Sneaky Studio',
+          verification_status: 'approved',
+        }),
+      );
 
     expect(preApprovedInsertError).not.toBeNull();
   });
 
-  it('requires a non-empty verification_link when submitting an unverified Studio for verification', async () => {
-    const { error: nullLinkError } = await userA.client
-      .from('studios')
-      .update({
-        verification_status: 'pending',
-        verification_link: null,
-      })
-      .eq('id', userAStudioId);
-    expect(nullLinkError).not.toBeNull();
+  describe('verification_link on submit', () => {
+    it('rejects a null verification_link', async () => {
+      const studioId = await createStudio(userA);
+      const { error: nullLinkError } = await userA.client
+        .from('studios')
+        .update({
+          verification_status: 'pending',
+          verification_link: null,
+        })
+        .eq('id', studioId);
+      expect(nullLinkError).not.toBeNull();
+    });
 
-    const { error: blankLinkError } = await userA.client
-      .from('studios')
-      .update({
-        verification_status: 'pending',
-        verification_link: '   ',
-      })
-      .eq('id', userAStudioId);
-    expect(blankLinkError).not.toBeNull();
+    it('rejects a blank verification_link', async () => {
+      const studioId = await createStudio(userA);
+      const { error: blankLinkError } = await userA.client
+        .from('studios')
+        .update({
+          verification_status: 'pending',
+          verification_link: '   ',
+        })
+        .eq('id', studioId);
+      expect(blankLinkError).not.toBeNull();
+    });
 
-    const { data: submitted, error: submitError } = await userA.client
-      .from('studios')
-      .update({
+    it('accepts a non-empty verification_link and stores the private fields', async () => {
+      const studioId = await createStudio(userA);
+      const { data: submitted, error: submitError } = await userA.client
+        .from('studios')
+        .update({
+          verification_status: 'pending',
+          verification_link: 'https://instagram.com/ariclaycollective',
+          verification_note: 'Check our workshop feed.',
+        })
+        .eq('id', studioId)
+        .select('id, verification_status')
+        .single();
+
+      expect(submitError).toBeNull();
+      expect(submitted).toEqual({
+        id: studioId,
         verification_status: 'pending',
+      });
+      expect(await readPrivateFields(userA.client, studioId)).toMatchObject({
         verification_link: 'https://instagram.com/ariclaycollective',
         verification_note: 'Check our workshop feed.',
-      })
-      .eq('id', userAStudioId)
-      .select('id, verification_status')
-      .single();
-
-    expect(submitError).toBeNull();
-    expect(submitted).toEqual({
-      id: userAStudioId,
-      verification_status: 'pending',
-    });
-    expect(await readPrivateFields(userA.client, userAStudioId)).toMatchObject({
-      verification_link: 'https://instagram.com/ariclaycollective',
-      verification_note: 'Check our workshop feed.',
+      });
     });
   });
 
-  it('hides pending Studios from anon and other Users until an Admin approves them', async () => {
-    // Anon cannot see User A's pending studio
-    const { data: anonPending } = await anonClient
-      .from('studios')
-      .select('id, name')
-      .eq('id', userAStudioId);
-    expect(anonPending).toEqual([]);
-
-    // User B cannot see User A's pending studio
-    const { data: userBPending } = await userB.client
-      .from('studios')
-      .select('id, name')
-      .eq('id', userAStudioId);
-    expect(userBPending).toEqual([]);
-
-    // Admin CAN view all profiles and pending studios
-    const { data: adminProfiles, error: adminProfilesError } =
-      await adminUser.client
-        .from('profiles')
-        .select('id')
-        .in('id', [userA.id, userB.id]);
-
-    expect(adminProfilesError).toBeNull();
-    expect(adminProfiles?.length).toBe(2);
-
-    const { data: adminPending, error: adminPendingError } =
-      await adminUser.client
+  describe('pending Studio visibility', () => {
+    it('hides a pending Studio from anon', async () => {
+      const studioId = await createPendingStudio(userA);
+      const { data: anonPending } = await anonClient
         .from('studios')
-        .select('id, verification_status')
-        .eq('id', userAStudioId)
+        .select('id, name')
+        .eq('id', studioId);
+      expect(anonPending).toEqual([]);
+    });
+
+    it('hides a pending Studio from other Users', async () => {
+      const studioId = await createPendingStudio(userA);
+      const { data: userBPending } = await userB.client
+        .from('studios')
+        .select('id, name')
+        .eq('id', studioId);
+      expect(userBPending).toEqual([]);
+    });
+
+    it('lets an Admin view all profiles', async () => {
+      const { data: adminProfiles, error: adminProfilesError } =
+        await adminUser.client
+          .from('profiles')
+          .select('id')
+          .in('id', [userA.id, userB.id]);
+
+      expect(adminProfilesError).toBeNull();
+      expect(adminProfiles?.length).toBe(2);
+    });
+
+    it('lets an Admin view a pending Studio', async () => {
+      const studioId = await createPendingStudio(userA);
+      const { data: adminPending, error: adminPendingError } =
+        await adminUser.client
+          .from('studios')
+          .select('id, verification_status')
+          .eq('id', studioId)
+          .single();
+
+      expect(adminPendingError).toBeNull();
+      expect(adminPending?.verification_status).toBe('pending');
+    });
+
+    it('lets an Admin approve a pending Studio', async () => {
+      const studioId = await createPendingStudio(userA);
+      const { data: approved, error: approveError } = await adminUser.client
+        .from('studios')
+        .update({ verification_status: 'approved' })
+        .eq('id', studioId)
+        .select('id, verification_status, verified_at')
         .single();
 
-    expect(adminPendingError).toBeNull();
-    expect(adminPending?.verification_status).toBe('pending');
+      expect(approveError).toBeNull();
+      expect(approved?.verification_status).toBe('approved');
+      expect(approved?.verified_at).toBeTruthy();
+    });
 
-    // Admin approves User A's studio
-    const { data: approved, error: approveError } = await adminUser.client
-      .from('studios')
-      .update({ verification_status: 'approved' })
-      .eq('id', userAStudioId)
-      .select('id, verification_status, verified_at')
-      .single();
-
-    expect(approveError).toBeNull();
-    expect(approved?.verification_status).toBe('approved');
-    expect(approved?.verified_at).toBeTruthy();
-
-    // Now BOTH anon and User B CAN read the approved studio
-    const { data: anonApproved, error: anonApprovedError } = await anonClient
-      .from('studios')
-      .select('id, name, verification_status')
-      .eq('id', userAStudioId)
-      .single();
-
-    expect(anonApprovedError).toBeNull();
-    expect(anonApproved?.verification_status).toBe('approved');
-
-    const { data: userBApproved, error: userBApprovedError } =
-      await userB.client
+    it('shows an approved Studio to anon', async () => {
+      const studioId = await createStudio(userA, { approvedBy: adminUser });
+      const { data: anonApproved, error: anonApprovedError } = await anonClient
         .from('studios')
         .select('id, name, verification_status')
-        .eq('id', userAStudioId)
+        .eq('id', studioId)
         .single();
 
-    expect(userBApprovedError).toBeNull();
-    expect(userBApproved?.verification_status).toBe('approved');
+      expect(anonApprovedError).toBeNull();
+      expect(anonApproved?.verification_status).toBe('approved');
+    });
+
+    it('shows an approved Studio to other Users', async () => {
+      const studioId = await createStudio(userA, { approvedBy: adminUser });
+      const { data: userBApproved, error: userBApprovedError } =
+        await userB.client
+          .from('studios')
+          .select('id, name, verification_status')
+          .eq('id', studioId)
+          .single();
+
+      expect(userBApprovedError).toBeNull();
+      expect(userBApproved?.verification_status).toBe('approved');
+    });
   });
 
-  it('allows an Admin to reject a Studio with rejection_note, keeps it hidden, and lets the owner resubmit rejected -> pending', async () => {
-    const { data: studioB, error: insertError } = await userB.client
-      .from('studios')
-      .insert({
-        owner_id: userB.id,
-        name: 'Thonglor Matcha Studio',
-        bio: 'Ceremonial matcha tasting.',
-        primary_neighborhood: 'Thonglor',
-        teaching_categories: ['Food'],
-      })
-      .select('id, verification_status')
-      .single();
-
-    expect(insertError).toBeNull();
-    expect(studioB?.verification_status).toBe('unverified');
-    userBStudioId = studioB!.id;
-
-    const { error: submitBError } = await userB.client
-      .from('studios')
-      .update({
-        verification_status: 'pending',
-        verification_link: 'https://instagram.com/thonglormatcha',
-      })
-      .eq('id', userBStudioId);
-    expect(submitBError).toBeNull();
-
+  describe('rejected Studio', () => {
     const note =
       'Please add your studio bio and Bangkok neighborhood details (กรุณาระบุรายละเอียดเพิ่มเติม).';
-    const { data: rejected, error: rejectError } = await adminUser.client
-      .from('studios')
-      .update({
+
+    async function createRejectedStudio() {
+      const studioId = await createStudio(userB);
+      await submitForVerification(
+        userB,
+        studioId,
+        'https://instagram.com/thonglormatcha',
+      );
+      const { error } = await adminUser.client
+        .from('studios')
+        .update({ verification_status: 'rejected', rejection_note: note })
+        .eq('id', studioId);
+      if (error) throw new Error(`Setup reject failed: ${error.message}`);
+      return studioId;
+    }
+
+    it('creates an unverified Studio that the owner can submit', async () => {
+      const { data: studioB, error: insertError } = await userB.client
+        .from('studios')
+        .insert(
+          studioRow(userB, {
+            name: 'Thonglor Matcha Studio',
+            bio: 'Ceremonial matcha tasting.',
+            primary_neighborhood: 'Thonglor',
+            teaching_categories: ['Food'],
+          }),
+        )
+        .select('id, verification_status')
+        .single();
+
+      expect(insertError).toBeNull();
+      expect(studioB?.verification_status).toBe('unverified');
+
+      const { error: submitBError } = await userB.client
+        .from('studios')
+        .update({
+          verification_status: 'pending',
+          verification_link: 'https://instagram.com/thonglormatcha',
+        })
+        .eq('id', studioB!.id);
+      expect(submitBError).toBeNull();
+    });
+
+    it('lets an Admin reject a Studio with a rejection_note', async () => {
+      const studioId = await createStudio(userB);
+      await submitForVerification(
+        userB,
+        studioId,
+        'https://instagram.com/thonglormatcha',
+      );
+
+      const { data: rejected, error: rejectError } = await adminUser.client
+        .from('studios')
+        .update({
+          verification_status: 'rejected',
+          rejection_note: note,
+        })
+        .eq('id', studioId)
+        .select('id, verification_status, verified_at')
+        .single();
+
+      expect(rejectError).toBeNull();
+      expect(rejected).toEqual({
+        id: studioId,
         verification_status: 'rejected',
-        rejection_note: note,
-      })
-      .eq('id', userBStudioId)
-      .select('id, verification_status, verified_at')
-      .single();
-
-    expect(rejectError).toBeNull();
-    expect(rejected).toEqual({
-      id: userBStudioId,
-      verification_status: 'rejected',
-      verified_at: null,
+        verified_at: null,
+      });
     });
 
-    // Owner (User B) can see their own rejected studio + note
-    const { data: ownerView } = await userB.client
-      .from('studios')
-      .select('verification_status')
-      .eq('id', userBStudioId)
-      .single();
+    it('shows the owner their own rejected Studio and note', async () => {
+      const studioId = await createRejectedStudio();
+      const { data: ownerView } = await userB.client
+        .from('studios')
+        .select('verification_status')
+        .eq('id', studioId)
+        .single();
 
-    expect(ownerView).toEqual({ verification_status: 'rejected' });
-    expect(
-      (await readPrivateFields(userB.client, userBStudioId))?.rejection_note,
-    ).toBe(note);
+      expect(ownerView).toEqual({ verification_status: 'rejected' });
+      expect(
+        (await readPrivateFields(userB.client, studioId))?.rejection_note,
+      ).toBe(note);
+    });
 
-    // Anon and User A CANNOT see the rejected studio
-    const { data: anonRejected } = await anonClient
-      .from('studios')
-      .select('id')
-      .eq('id', userBStudioId);
-    expect(anonRejected).toEqual([]);
+    it('hides a rejected Studio from anon', async () => {
+      const studioId = await createRejectedStudio();
+      const { data: anonRejected } = await anonClient
+        .from('studios')
+        .select('id')
+        .eq('id', studioId);
+      expect(anonRejected).toEqual([]);
+    });
 
-    const { data: userARejected } = await userA.client
-      .from('studios')
-      .select('id')
-      .eq('id', userBStudioId);
-    expect(userARejected).toEqual([]);
+    it('hides a rejected Studio from other Users', async () => {
+      const studioId = await createRejectedStudio();
+      const { data: userARejected } = await userA.client
+        .from('studios')
+        .select('id')
+        .eq('id', studioId);
+      expect(userARejected).toEqual([]);
+    });
 
-    // Resubmitting rejected -> pending still requires a non-empty verification_link
-    const { error: resubmitNoLinkError } = await userB.client
-      .from('studios')
-      .update({
+    it('requires a non-empty verification_link when resubmitting rejected -> pending', async () => {
+      const studioId = await createRejectedStudio();
+      const { error: resubmitNoLinkError } = await userB.client
+        .from('studios')
+        .update({
+          verification_status: 'pending',
+          verification_link: '',
+        })
+        .eq('id', studioId);
+      expect(resubmitNoLinkError).not.toBeNull();
+    });
+
+    it('clears rejection_note and verified_at when resubmitting with a valid link', async () => {
+      const studioId = await createRejectedStudio();
+      const { data: resubmitted, error: resubmitError } = await userB.client
+        .from('studios')
+        .update({
+          verification_status: 'pending',
+          verification_link: 'https://instagram.com/thonglormatcha_v2',
+        })
+        .eq('id', studioId)
+        .select('verification_status, verified_at')
+        .single();
+
+      expect(resubmitError).toBeNull();
+      expect(resubmitted).toEqual({
         verification_status: 'pending',
-        verification_link: '',
-      })
-      .eq('id', userBStudioId);
-    expect(resubmitNoLinkError).not.toBeNull();
-
-    // Resubmitting rejected -> pending with a valid verification_link clears rejection_note and verified_at
-    const { data: resubmitted, error: resubmitError } = await userB.client
-      .from('studios')
-      .update({
-        verification_status: 'pending',
+        verified_at: null,
+      });
+      expect(await readPrivateFields(userB.client, studioId)).toMatchObject({
         verification_link: 'https://instagram.com/thonglormatcha_v2',
-      })
-      .eq('id', userBStudioId)
-      .select('verification_status, verified_at')
-      .single();
-
-    expect(resubmitError).toBeNull();
-    expect(resubmitted).toEqual({
-      verification_status: 'pending',
-      verified_at: null,
-    });
-    expect(await readPrivateFields(userB.client, userBStudioId)).toMatchObject({
-      verification_link: 'https://instagram.com/thonglormatcha_v2',
-      rejection_note: null,
+        rejection_note: null,
+      });
     });
   });
 
-  it('denies private Host Verification columns to anon and other Users, even on a visible Studio', async () => {
-    for (const client of [anonClient, userB.client]) {
-      for (const columns of [
-        '*',
-        'verification_link',
-        'verification_note',
-        'verification_documents',
-        'rejection_note',
-        'host_contact',
-      ]) {
-        const { error } = await client
-          .from('studios')
-          .select(columns)
-          .eq('id', userAStudioId);
-        expect(error?.code).toBe('42501');
-      }
-    }
+  describe('private Host Verification columns on a visible Studio', () => {
+    const privateColumns = [
+      '*',
+      'verification_link',
+      'verification_note',
+      'verification_documents',
+      'rejection_note',
+      'host_contact',
+    ];
 
-    const { data: publicView, error: publicError } = await anonClient
-      .from('studios')
-      .select('id, name, verification_status')
-      .eq('id', userAStudioId);
-    expect(publicError).toBeNull();
-    expect(publicView).toHaveLength(1);
+    it.each(privateColumns)('denies %s to anon', async (columns) => {
+      const studioId = await createStudio(userA, { approvedBy: adminUser });
+      const { error } = await anonClient
+        .from('studios')
+        .select(columns)
+        .eq('id', studioId);
+      expect(error?.code).toBe('42501');
+    });
+
+    it.each(privateColumns)('denies %s to other Users', async (columns) => {
+      const studioId = await createStudio(userA, { approvedBy: adminUser });
+      const { error } = await userB.client
+        .from('studios')
+        .select(columns)
+        .eq('id', studioId);
+      expect(error?.code).toBe('42501');
+    });
+
+    it('still serves the public columns to anon', async () => {
+      const studioId = await createStudio(userA, { approvedBy: adminUser });
+      const { data: publicView, error: publicError } = await anonClient
+        .from('studios')
+        .select('id, name, verification_status')
+        .eq('id', studioId);
+      expect(publicError).toBeNull();
+      expect(publicView).toHaveLength(1);
+    });
   });
 
   it('provides an injectable mocked email transport seam for Host Verification notifications', async () => {

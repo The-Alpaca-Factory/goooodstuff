@@ -1,5 +1,4 @@
-import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
   createAdminClient,
   createAnonClient,
@@ -7,249 +6,110 @@ import {
   type TestUserContext,
 } from './helpers/supabaseTestClients';
 import {
+  createBookableSession,
+  createListing,
+  createSession,
+  futureIsoRange,
+  uniqueSuffix,
+} from './helpers/fixtures';
+import {
   createFreeBooking,
   fetchBookingById,
   fetchMyBookings,
 } from '../../src/services/bookingsService';
 
-function futureIsoRange(
-  daysAhead: number,
-  startHourUtc = 7,
-  durationHours = 2,
-) {
-  const start = new Date(
-    Date.now() +
-      daysAhead * 24 * 60 * 60 * 1000 +
-      startHourUtc * 60 * 60 * 1000,
-  );
-  const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
-  return {
-    starts_at: start.toISOString(),
-    ends_at: end.toISOString(),
-  };
-}
-
 describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RLS', () => {
   const adminClient = createAdminClient();
   const anonClient = createAnonClient();
   const registry = new TestUserRegistry(adminClient);
-  const runSuffix = crypto.randomBytes(4).toString('hex');
+  const runSuffix = uniqueSuffix();
 
-  let hostUser: TestUserContext;
-  let guestA: TestUserContext;
-  let guestB: TestUserContext;
-  let guestC: TestUserContext;
-  let adminUser: TestUserContext;
-
-  let studioId = '';
-  let freeListingId = '';
-  let freeListingSlug = '';
-  let snapshotListingId = '';
-  let paidListingId = '';
-
-  let openFreeSessionId = '';
-  let concurrencySessionId = '';
-  let snapshotSessionId = '';
-  let paidSessionId = '';
-
-  const createdBookingIds: string[] = [];
-
-  beforeAll(async () => {
-    hostUser = await registry.createUser({
-      label: 't5-host',
-      displayName: 'Ari Community Host',
-    });
-    guestA = await registry.createUser({
-      label: 't5-guest-a',
-      displayName: 'Nok Guest A',
-    });
-    guestB = await registry.createUser({
-      label: 't5-guest-b',
-      displayName: 'Beam Guest B',
-    });
-    guestC = await registry.createUser({
-      label: 't5-guest-c',
-      displayName: 'Ploy Guest C',
-    });
-    adminUser = await registry.createUser({
-      label: 't5-admin',
-      displayName: 'Platform Admin',
-      isAdmin: true,
-    });
-
-    // Host creates a Studio and Admin approves it
-    const { data: studio, error: studioErr } = await hostUser.client
-      .from('studios')
-      .insert({
-        owner_id: hostUser.id,
-        name: 'Ari Sketch & Walk Club',
-        bio: 'Free and paid neighborhood creative sessions in Ari.',
-        primary_neighborhood: 'Ari',
-        teaching_categories: ['Craft', 'Social'],
-      })
-      .select('id')
-      .single();
-
-    if (studioErr || !studio) {
-      throw new Error(`Setup studio failed: ${studioErr?.message}`);
-    }
-    studioId = studio.id;
-
-    const { error: approveErr } = await adminUser.client
-      .from('studios')
-      .update({ verification_status: 'approved' })
-      .eq('id', studioId);
-
-    if (approveErr) {
-      throw new Error(`Approve studio failed: ${approveErr.message}`);
-    }
-
-    // 1. Published Free Listing (฿0, free_24h)
-    freeListingSlug = `t5-${runSuffix}-free-sketch`;
-    const { data: freeListing, error: freeListingErr } = await hostUser.client
-      .from('listings')
-      .insert({
-        studio_id: studioId,
-        slug: freeListingSlug,
-        title: 'Sunday Ari Courtyard Sketch Meetup',
-        tagline: 'Bring a notebook and draw Ari shophouses together.',
-        category: 'Social',
-        neighborhood: 'Ari',
-        meeting_point: 'Soi Ari 4 Courtyard',
-        price: 0,
-        youth_allowed: true,
-        youth_price: 0,
-        duration_hours: 2,
-        max_group_size: 6,
-        cancellation_policy: 'free_24h',
-        status: 'published',
-      })
-      .select('id')
-      .single();
-
-    if (freeListingErr || !freeListing) {
-      throw new Error(`Setup free listing failed: ${freeListingErr?.message}`);
-    }
-    freeListingId = freeListing.id;
-
-    // 2. Published Free Listing for snapshot immutability check (starts free_24h, later mutated)
-    const { data: snapListing, error: snapListingErr } = await hostUser.client
-      .from('listings')
-      .insert({
-        studio_id: studioId,
-        slug: `t5-${runSuffix}-snapshot-free`,
-        title: 'Talad Noi Photo Walk',
-        tagline: 'Morning street photography stroll.',
-        category: 'Culture',
-        neighborhood: 'Talad Noi',
-        meeting_point: 'Soi Wanit 2',
-        price: 0,
-        duration_hours: 1.5,
-        max_group_size: 8,
-        cancellation_policy: 'free_24h',
-        status: 'published',
-      })
-      .select('id')
-      .single();
-
-    if (snapListingErr || !snapListing) {
-      throw new Error(
-        `Setup snapshot listing failed: ${snapListingErr?.message}`,
-      );
-    }
-    snapshotListingId = snapListing.id;
-
-    // 3. Published Paid Listing (฿850 with Static PromptPay QR)
-    const { data: paidListing, error: paidListingErr } = await hostUser.client
-      .from('listings')
-      .insert({
-        studio_id: studioId,
-        slug: `t5-${runSuffix}-paid-ceramics`,
-        title: 'Wheel-Thrown Matcha Bowl',
-        tagline: 'Two hours on the wheel with kiln firing.',
-        category: 'Craft',
-        neighborhood: 'Ari',
-        meeting_point: 'Ari Clay Studio',
-        price: 850,
-        duration_hours: 2,
-        max_group_size: 6,
-        cancellation_policy: 'non_refundable',
-        promptpay_qr_url: 'https://example.com/static-promptpay-qr.png',
-        status: 'published',
-      })
-      .select('id')
-      .single();
-
-    if (paidListingErr || !paidListing) {
-      throw new Error(`Setup paid listing failed: ${paidListingErr?.message}`);
-    }
-    paidListingId = paidListing.id;
-
-    // Create upcoming sessions for each test scenario
-    const s1Time = futureIsoRange(3, 7, 2);
-    const s2Time = futureIsoRange(4, 7, 2);
-    const s3Time = futureIsoRange(5, 7, 1.5);
-    const s4Time = futureIsoRange(6, 7, 2);
-
-    const { data: sessions, error: sessionsErr } = await hostUser.client
-      .from('sessions')
-      .insert([
-        {
-          listing_id: freeListingId,
-          starts_at: s1Time.starts_at,
-          ends_at: s1Time.ends_at,
-          capacity: 4,
-          status: 'open',
-        },
-        {
-          listing_id: freeListingId,
-          starts_at: s2Time.starts_at,
-          ends_at: s2Time.ends_at,
-          capacity: 2,
-          status: 'open',
-        },
-        {
-          listing_id: snapshotListingId,
-          starts_at: s3Time.starts_at,
-          ends_at: s3Time.ends_at,
-          capacity: 4,
-          status: 'open',
-        },
-        {
-          listing_id: paidListingId,
-          starts_at: s4Time.starts_at,
-          ends_at: s4Time.ends_at,
-          capacity: 4,
-          status: 'open',
-        },
-      ])
-      .select('id, listing_id, capacity');
-
-    if (sessionsErr || !sessions || sessions.length !== 4) {
-      throw new Error(`Setup sessions failed: ${sessionsErr?.message}`);
-    }
-
-    openFreeSessionId = sessions[0].id;
-    concurrencySessionId = sessions[1].id;
-    snapshotSessionId = sessions[2].id;
-    paidSessionId = sessions[3].id;
-  });
+  const studioIds: string[] = [];
 
   afterAll(async () => {
-    // Delete bookings first because bookings.session_id uses ON DELETE RESTRICT
-    if (createdBookingIds.length > 0) {
-      await adminClient.from('bookings').delete().in('id', createdBookingIds);
-    }
-    if (studioId) {
+    // bookings.session_id uses ON DELETE RESTRICT, so bookings go first
+    for (const studioId of studioIds) {
       await adminClient.from('bookings').delete().eq('studio_id', studioId);
     }
     await registry.cleanupAll();
   });
 
-  it('confirms a free (฿0) booking atomically, issues a GS-* ticket, increments booked_seats, and saves guest contact', async () => {
+  function newGuest(letter: 'a' | 'b' | 'c') {
+    const names = {
+      a: 'Nok Guest A',
+      b: 'Beam Guest B',
+      c: 'Ploy Guest C',
+    };
+    return registry.createUser({
+      label: `t5-guest-${letter}`,
+      displayName: names[letter],
+    });
+  }
+
+  // One approved Studio with a published free Listing and one open Session.
+  async function setup(
+    options: {
+      capacity?: number;
+      listing?: Record<string, unknown>;
+      session?: Record<string, unknown>;
+    } = {},
+  ) {
+    const hostUser = await registry.createUser({
+      label: 't5-host',
+      displayName: 'Ari Community Host',
+    });
+    const adminUser = await registry.createUser({
+      label: 't5-admin',
+      displayName: 'Platform Admin',
+      isAdmin: true,
+    });
+    const fixture = await createBookableSession({
+      host: hostUser,
+      admin: adminUser,
+      studio: { name: 'Ari Sketch & Walk Club' },
+      listing: {
+        category: 'Social',
+        youth_allowed: true,
+        youth_price: 0,
+        ...options.listing,
+      },
+      session: {
+        ...futureIsoRange(3, 7, 2),
+        capacity: options.capacity ?? 4,
+        ...options.session,
+      },
+    });
+    studioIds.push(fixture.studioId);
+    return { hostUser, adminUser, ...fixture };
+  }
+
+  async function bookFree(
+    guest: TestUserContext,
+    sessionId: string,
+    adults: number,
+    youths = 0,
+  ) {
     const { booking, error } = await createFreeBooking(
       {
-        sessionId: openFreeSessionId,
+        sessionId,
+        adults,
+        youths,
+        guestName: 'Nok Guest A',
+        guestContact: '081-555-0199',
+      },
+      guest.client,
+    );
+    if (error || !booking) throw new Error(`Setup booking failed: ${error}`);
+    return booking;
+  }
+
+  it('confirms a free (฿0) booking atomically, issues a GS-* ticket, increments booked_seats, and saves guest contact', async () => {
+    const { sessionId, slug } = await setup();
+    const guestA = await newGuest('a');
+
+    const { booking, error } = await createFreeBooking(
+      {
+        sessionId,
         adults: 2,
         youths: 1,
         guestName: 'Nok Guest A',
@@ -261,7 +121,6 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
 
     expect(error).toBeNull();
     expect(booking).not.toBeNull();
-    createdBookingIds.push(booking!.id);
 
     expect(booking!.status).toBe('confirmed');
     expect(booking!.payment_method).toBe('free');
@@ -282,7 +141,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
     const { data: updatedSession, error: sessErr } = await adminClient
       .from('sessions')
       .select('booked_seats, capacity, status')
-      .eq('id', openFreeSessionId)
+      .eq('id', sessionId)
       .single();
 
     expect(sessErr).toBeNull();
@@ -306,7 +165,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
     expect(myErr).toBeNull();
     const matched = myBookings.find((b) => b.id === booking!.id);
     expect(matched).toBeDefined();
-    expect(matched?.activitySlug).toBe(freeListingSlug);
+    expect(matched?.activitySlug).toBe(slug);
     expect(matched?.dbStatus).toBe('confirmed');
     expect(matched?.dbPaymentMethod).toBe('free');
     expect(matched?.totalPrice).toBe(0);
@@ -321,9 +180,14 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
   });
 
   it('preserves immutable price and cancellation_policy snapshots even after the Host edits the Listing', async () => {
+    const { hostUser, listingId, sessionId } = await setup({
+      listing: { duration_hours: 1.5 },
+    });
+    const guestA = await newGuest('a');
+
     const { booking, error } = await createFreeBooking(
       {
-        sessionId: snapshotSessionId,
+        sessionId,
         adults: 1,
         youths: 0,
         guestName: 'Nok Guest A',
@@ -334,7 +198,6 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
 
     expect(error).toBeNull();
     expect(booking).not.toBeNull();
-    createdBookingIds.push(booking!.id);
     expect(booking!.cancellation_policy_snapshot).toBe('free_24h');
     expect(booking!.unit_price_snapshot).toBe(0);
     expect(booking!.total).toBe(0);
@@ -347,7 +210,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         cancellation_policy: 'non_refundable',
         promptpay_qr_url: 'https://example.com/updated-qr.png',
       })
-      .eq('id', snapshotListingId);
+      .eq('id', listingId);
 
     expect(editErr).toBeNull();
 
@@ -368,70 +231,106 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
     expect(persisted?.cancellation_policy_snapshot).toBe('free_24h');
   });
 
-  it('rejects over-capacity requests, paid listings (price > 0), missing contact, and unauthenticated callers', async () => {
-    // openFreeSessionId has 3/4 seats booked -> requesting 2 seats must fail
-    const overCap = await createFreeBooking(
-      {
-        sessionId: openFreeSessionId,
-        adults: 2,
-        youths: 0,
-        guestName: 'Beam Guest B',
-        guestContact: '089-111-2222',
-      },
-      guestB.client,
-    );
-    expect(overCap.booking).toBeNull();
-    expect(overCap.error).toMatch(/not enough seats|remaining/i);
+  describe('rejections', () => {
+    it('rejects an over-capacity request', async () => {
+      const { sessionId } = await setup();
+      const [guestA, guestB] = await Promise.all([
+        newGuest('a'),
+        newGuest('b'),
+      ]);
+      // 3/4 seats booked -> requesting 2 seats must fail
+      await bookFree(guestA, sessionId, 2, 1);
 
-    // Paid listing (฿850) must be rejected by create_free_booking
-    const paidAttempt = await createFreeBooking(
-      {
-        sessionId: paidSessionId,
-        adults: 1,
-        youths: 0,
-        guestName: 'Beam Guest B',
-        guestContact: '089-111-2222',
-      },
-      guestB.client,
-    );
-    expect(paidAttempt.booking).toBeNull();
-    expect(paidAttempt.error).toMatch(/paid listings|promptpay/i);
+      const overCap = await createFreeBooking(
+        {
+          sessionId,
+          adults: 2,
+          youths: 0,
+          guestName: 'Beam Guest B',
+          guestContact: '089-111-2222',
+        },
+        guestB.client,
+      );
+      expect(overCap.booking).toBeNull();
+      expect(overCap.error).toMatch(/not enough seats|remaining/i);
+    });
 
-    // Empty contact must be rejected
-    const missingContact = await createFreeBooking(
-      {
-        sessionId: openFreeSessionId,
-        adults: 1,
-        youths: 0,
-        guestName: 'Beam Guest B',
-        guestContact: '   ',
-      },
-      guestB.client,
-    );
-    expect(missingContact.booking).toBeNull();
-    expect(missingContact.error).toMatch(/phone|line/i);
+    it('rejects a paid listing (price > 0)', async () => {
+      const { hostUser, studioId } = await setup();
+      const guestB = await newGuest('b');
+      const paidListing = await createListing(hostUser.client, studioId, {
+        price: 850,
+        cancellation_policy: 'non_refundable',
+      });
+      const paidSessionId = await createSession(
+        hostUser.client,
+        paidListing.id,
+        { ...futureIsoRange(6, 7, 2), capacity: 4 },
+      );
 
-    // Unauthenticated anon client cannot invoke create_free_booking
-    const anonAttempt = await createFreeBooking(
-      {
-        sessionId: openFreeSessionId,
-        adults: 1,
-        youths: 0,
-        guestName: 'Anon User',
-        guestContact: '089-000-0000',
-      },
-      anonClient,
-    );
-    expect(anonAttempt.booking).toBeNull();
-    expect(anonAttempt.error).not.toBeNull();
+      const paidAttempt = await createFreeBooking(
+        {
+          sessionId: paidSessionId,
+          adults: 1,
+          youths: 0,
+          guestName: 'Beam Guest B',
+          guestContact: '089-111-2222',
+        },
+        guestB.client,
+      );
+      expect(paidAttempt.booking).toBeNull();
+      expect(paidAttempt.error).toMatch(/paid listings|promptpay/i);
+    });
+
+    it('rejects a missing contact', async () => {
+      const { sessionId } = await setup();
+      const guestB = await newGuest('b');
+
+      const missingContact = await createFreeBooking(
+        {
+          sessionId,
+          adults: 1,
+          youths: 0,
+          guestName: 'Beam Guest B',
+          guestContact: '   ',
+        },
+        guestB.client,
+      );
+      expect(missingContact.booking).toBeNull();
+      expect(missingContact.error).toMatch(/phone|line/i);
+    });
+
+    it('rejects an unauthenticated caller', async () => {
+      const { sessionId } = await setup();
+
+      const anonAttempt = await createFreeBooking(
+        {
+          sessionId,
+          adults: 1,
+          youths: 0,
+          guestName: 'Anon User',
+          guestContact: '089-000-0000',
+        },
+        anonClient,
+      );
+      expect(anonAttempt.booking).toBeNull();
+      expect(anonAttempt.error).not.toBeNull();
+    });
   });
 
-  it('serializes concurrent bookings atomically, flips session status to full at capacity, and blocks further bookings', async () => {
-    // concurrencySessionId has capacity = 2; 3 guests simultaneously request 1 seat each
+  it('serializes concurrent bookings atomically and flips session status to full at capacity', async () => {
+    const { sessionId } = await setup({ capacity: 2 });
+    const [guestA, guestB, guestC] = await Promise.all([
+      newGuest('a'),
+      newGuest('b'),
+      newGuest('c'),
+    ]);
+
+    // capacity = 2; 3 guests simultaneously request 1 seat each
     const results = await Promise.all([
       createFreeBooking(
         {
-          sessionId: concurrencySessionId,
+          sessionId,
           adults: 1,
           youths: 0,
           guestName: 'Nok Guest A',
@@ -441,7 +340,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
       ),
       createFreeBooking(
         {
-          sessionId: concurrencySessionId,
+          sessionId,
           adults: 1,
           youths: 0,
           guestName: 'Beam Guest B',
@@ -451,7 +350,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
       ),
       createFreeBooking(
         {
-          sessionId: concurrencySessionId,
+          sessionId,
           adults: 1,
           youths: 0,
           guestName: 'Ploy Guest C',
@@ -468,10 +367,6 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
       (r) => r.booking === null && r.error !== null,
     );
 
-    for (const s of successes) {
-      createdBookingIds.push(s.booking!.id);
-    }
-
     expect(successes).toHaveLength(2);
     expect(failures).toHaveLength(1);
     expect(failures[0].error).toMatch(
@@ -487,18 +382,24 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
     const { data: fullSession, error: fullErr } = await adminClient
       .from('sessions')
       .select('booked_seats, capacity, status')
-      .eq('id', concurrencySessionId)
+      .eq('id', sessionId)
       .single();
 
     expect(fullErr).toBeNull();
     expect(fullSession?.booked_seats).toBe(2);
     expect(fullSession?.capacity).toBe(2);
     expect(fullSession?.status).toBe('full');
+  });
 
-    // Booking an already-full session must fail cleanly
+  it('blocks further bookings on a session that is already full', async () => {
+    const { sessionId } = await setup({ capacity: 2 });
+    const [guestA, guestB] = await Promise.all([newGuest('a'), newGuest('b')]);
+    await bookFree(guestA, sessionId, 1);
+    await bookFree(guestB, sessionId, 1);
+
     const afterFull = await createFreeBooking(
       {
-        sessionId: concurrencySessionId,
+        sessionId,
         adults: 1,
         youths: 0,
         guestName: 'Late Guest',
@@ -510,101 +411,122 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
     expect(afterFull.error).toMatch(/sold out|no longer open/i);
   });
 
-  it('enforces strict RLS: Guest isolation, Studio owner visibility, Admin visibility, and blocks direct client writes', async () => {
-    const guestABookingId = createdBookingIds[0];
-    expect(guestABookingId).toBeTruthy();
+  describe('strict RLS on bookings', () => {
+    async function setupBooking() {
+      const world = await setup();
+      const [guestA, guestB] = await Promise.all([
+        newGuest('a'),
+        newGuest('b'),
+      ]);
+      const booking = await bookFree(guestA, world.sessionId, 2, 1);
+      return { ...world, guestA, guestB, guestABookingId: booking.id };
+    }
 
-    // 1. Guest A can read their own booking
-    const { data: guestARead, error: guestAErr } = await guestA.client
-      .from('bookings')
-      .select('id, ticket_code')
-      .eq('id', guestABookingId)
-      .maybeSingle();
+    it('lets Guest A read their own booking but hides it from Guest B', async () => {
+      const { guestA, guestB, guestABookingId } = await setupBooking();
 
-    expect(guestAErr).toBeNull();
-    expect(guestARead?.id).toBe(guestABookingId);
+      const { data: guestARead, error: guestAErr } = await guestA.client
+        .from('bookings')
+        .select('id, ticket_code')
+        .eq('id', guestABookingId)
+        .maybeSingle();
 
-    // 2. Guest B CANNOT read Guest A's booking
-    const { data: guestBRead, error: guestBErr } = await guestB.client
-      .from('bookings')
-      .select('id, ticket_code')
-      .eq('id', guestABookingId)
-      .maybeSingle();
+      expect(guestAErr).toBeNull();
+      expect(guestARead?.id).toBe(guestABookingId);
 
-    expect(guestBErr).toBeNull();
-    expect(guestBRead).toBeNull();
+      const { data: guestBRead, error: guestBErr } = await guestB.client
+        .from('bookings')
+        .select('id, ticket_code')
+        .eq('id', guestABookingId)
+        .maybeSingle();
 
-    const { booking: guestBServiceRead } = await fetchBookingById(
-      guestABookingId,
-      guestB.client,
-    );
-    expect(guestBServiceRead).toBeNull();
+      expect(guestBErr).toBeNull();
+      expect(guestBRead).toBeNull();
 
-    // 3. Studio owner CAN read Guest A's booking for their studio
-    const { data: hostRead, error: hostErr } = await hostUser.client
-      .from('bookings')
-      .select('id, guest_user_id, studio_id')
-      .eq('id', guestABookingId)
-      .maybeSingle();
+      const { booking: guestBServiceRead } = await fetchBookingById(
+        guestABookingId,
+        guestB.client,
+      );
+      expect(guestBServiceRead).toBeNull();
+    });
 
-    expect(hostErr).toBeNull();
-    expect(hostRead?.id).toBe(guestABookingId);
-    expect(hostRead?.studio_id).toBe(studioId);
+    it("lets the Studio owner read Guest A's booking for their studio", async () => {
+      const { hostUser, studioId, guestABookingId } = await setupBooking();
 
-    // 4. Platform Admin CAN read Guest A's booking
-    const { data: adminRead, error: adminErr } = await adminUser.client
-      .from('bookings')
-      .select('id')
-      .eq('id', guestABookingId)
-      .maybeSingle();
+      const { data: hostRead, error: hostErr } = await hostUser.client
+        .from('bookings')
+        .select('id, guest_user_id, studio_id')
+        .eq('id', guestABookingId)
+        .maybeSingle();
 
-    expect(adminErr).toBeNull();
-    expect(adminRead?.id).toBe(guestABookingId);
+      expect(hostErr).toBeNull();
+      expect(hostRead?.id).toBe(guestABookingId);
+      expect(hostRead?.studio_id).toBe(studioId);
+    });
 
-    // 5. Direct client INSERT into public.bookings is rejected by RLS
-    const { error: directInsertErr } = await guestA.client
-      .from('bookings')
-      .insert({
-        ticket_code: `GS-HACK-${runSuffix}`,
-        session_id: openFreeSessionId,
-        listing_id: freeListingId,
-        studio_id: studioId,
-        guest_user_id: guestA.id,
-        guest_name: 'RLS Bypass Attempt',
-        guest_contact: '081-000-0000',
-        adults: 1,
-        youths: 0,
-        unit_price_snapshot: 0,
-        youth_price_snapshot: 0,
-        subtotal: 0,
-        total: 0,
-        cancellation_policy_snapshot: 'free_24h',
-        payment_method: 'free',
-        status: 'confirmed',
-      });
-    expect(directInsertErr).not.toBeNull();
+    it("lets a Platform Admin read Guest A's booking", async () => {
+      const { adminUser, guestABookingId } = await setupBooking();
 
-    // 6. Direct client UPDATE and DELETE on public.bookings are blocked by RLS
-    const { data: directUpdateRows } = await guestA.client
-      .from('bookings')
-      .update({ status: 'checked_in' })
-      .eq('id', guestABookingId)
-      .select('id');
-    expect(directUpdateRows ?? []).toHaveLength(0);
+      const { data: adminRead, error: adminErr } = await adminUser.client
+        .from('bookings')
+        .select('id')
+        .eq('id', guestABookingId)
+        .maybeSingle();
 
-    const { data: directDeleteRows } = await guestA.client
-      .from('bookings')
-      .delete()
-      .eq('id', guestABookingId)
-      .select('id');
-    expect(directDeleteRows ?? []).toHaveLength(0);
+      expect(adminErr).toBeNull();
+      expect(adminRead?.id).toBe(guestABookingId);
+    });
 
-    // Verify row was untouched
-    const { data: verifiedRow } = await adminClient
-      .from('bookings')
-      .select('status')
-      .eq('id', guestABookingId)
-      .single();
-    expect(verifiedRow?.status).toBe('confirmed');
+    it('rejects a direct client INSERT into public.bookings', async () => {
+      const { guestA, sessionId, listingId, studioId } = await setupBooking();
+
+      const { error: directInsertErr } = await guestA.client
+        .from('bookings')
+        .insert({
+          ticket_code: `GS-HACK-${runSuffix}`,
+          session_id: sessionId,
+          listing_id: listingId,
+          studio_id: studioId,
+          guest_user_id: guestA.id,
+          guest_name: 'RLS Bypass Attempt',
+          guest_contact: '081-000-0000',
+          adults: 1,
+          youths: 0,
+          unit_price_snapshot: 0,
+          youth_price_snapshot: 0,
+          subtotal: 0,
+          total: 0,
+          cancellation_policy_snapshot: 'free_24h',
+          payment_method: 'free',
+          status: 'confirmed',
+        });
+      expect(directInsertErr).not.toBeNull();
+    });
+
+    it('blocks direct client UPDATE and DELETE on public.bookings', async () => {
+      const { guestA, guestABookingId } = await setupBooking();
+
+      const { data: directUpdateRows } = await guestA.client
+        .from('bookings')
+        .update({ status: 'checked_in' })
+        .eq('id', guestABookingId)
+        .select('id');
+      expect(directUpdateRows ?? []).toHaveLength(0);
+
+      const { data: directDeleteRows } = await guestA.client
+        .from('bookings')
+        .delete()
+        .eq('id', guestABookingId)
+        .select('id');
+      expect(directDeleteRows ?? []).toHaveLength(0);
+
+      // Verify row was untouched
+      const { data: verifiedRow } = await adminClient
+        .from('bookings')
+        .select('status')
+        .eq('id', guestABookingId)
+        .single();
+      expect(verifiedRow?.status).toBe('confirmed');
+    });
   });
 });

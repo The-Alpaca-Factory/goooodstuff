@@ -1,5 +1,4 @@
-import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createAdminClient,
   createAnonClient,
@@ -7,32 +6,42 @@ import {
   type TestUserContext,
 } from './helpers/supabaseTestClients';
 import {
+  createListing,
+  createSession,
+  createStudio,
+  futureIsoRange,
+  listingRow,
+  sessionRow,
+  uniqueSuffix,
+} from './helpers/fixtures';
+import {
   fetchPublishedListingBySlug,
   fetchPublishedListings,
 } from '../../src/services/listingsService';
 
-function futureIsoRange(
-  daysAhead: number,
-  startHourUtc = 7,
-  durationHours = 2,
-) {
-  const start = new Date(
-    Date.now() +
-      daysAhead * 24 * 60 * 60 * 1000 +
-      startHourUtc * 60 * 60 * 1000,
-  );
-  const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
-  return {
-    starts_at: start.toISOString(),
-    ends_at: end.toISOString(),
-  };
-}
+const PAID_LISTING = {
+  title: 'Rug Tufting Workshop · ทอพรมอารีย์',
+  tagline: 'Design and tuft a mini rug in Bangkok',
+  category: 'Other',
+  custom_category_label: 'Tufting · ทอพรม',
+  meeting_point: 'Soi Ari 4, Bangkok',
+  price: 1450,
+  youth_allowed: true,
+  youth_price: 750,
+  duration_hours: 2.5,
+  max_group_size: 6,
+  cancellation_policy: 'non_refundable',
+  promptpay_qr_url: 'https://storage.example.com/promptpay/ari-makers.png',
+  promptpay_account_name: 'Ari Makers Lab',
+  promptpay_id: '081-234-5678',
+  rating_avg: 4.95,
+  review_count: 18,
+};
 
 describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility', () => {
   const adminClient = createAdminClient();
   const anonClient = createAnonClient();
   const registry = new TestUserRegistry(adminClient);
-  const runSuffix = crypto.randomBytes(4).toString('hex');
 
   let pendingHost: TestUserContext;
   let approvedHost: TestUserContext;
@@ -44,28 +53,7 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
   let approvedStudioId = '';
   let rejectedStudioId = '';
 
-  let pendingDraftListingId = '';
-  let unverifiedFreeListingId = '';
-  let approvedPausedListingId = '';
-  let approvedFreeListingId = '';
-  let approvedPaidListingId = '';
-  let rejectedFreeListingId = '';
-  let rejectedDraftListingId = '';
-
-  let openSessionId = '';
-  let fullSessionId = '';
-  let cancelledSessionId = '';
-  let pausedListingSessionId = '';
-
-  const slugPrefix = `t2-${runSuffix}`;
-  const freeSlug = `${slugPrefix}-free-sketch`;
-  const unverifiedFreeSlug = `${slugPrefix}-unverified-free`;
-  const rejectedFreeSlug = `${slugPrefix}-rejected-free`;
-  const paidSlug = `${slugPrefix}-paid-tufting`;
-  const pausedSlug = `${slugPrefix}-approved-paused`;
-  const pendingDraftSlug = `${slugPrefix}-pending-draft`;
-  const rejectedDraftSlug = `${slugPrefix}-rejected-draft`;
-
+  // Hosts and Studios are never mutated; each test creates its own Listings and Sessions.
   beforeAll(async () => {
     pendingHost = await registry.createUser({
       label: 't2-pending-host',
@@ -89,533 +77,587 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
       isAdmin: true,
     });
 
-    // Create 3 studios via their respective hosts (all start as 'unverified')
-    const { data: pendingStudio, error: pendingErr } = await pendingHost.client
-      .from('studios')
-      .insert({
-        owner_id: pendingHost.id,
-        name: 'Pending Ari Studio',
-        bio: 'Awaiting verification.',
-        primary_neighborhood: 'Ari',
-        teaching_categories: ['Craft'],
-      })
-      .select('id')
-      .single();
-    if (pendingErr || !pendingStudio) {
-      throw new Error(`Setup pending studio failed: ${pendingErr?.message}`);
-    }
-    pendingStudioId = pendingStudio.id;
-
-    const { data: approvedStudio, error: approvedErr } =
-      await approvedHost.client
-        .from('studios')
-        .insert({
-          owner_id: approvedHost.id,
-          name: 'สตูดิโออารีย์ · Ari Makers Lab',
-          bio: 'Verified Bangkok studio running small-group craft & sketching sessions.',
-          primary_neighborhood: 'Ari',
-          teaching_categories: ['Craft', 'Other'],
-          custom_categories: ['Tufting'],
-        })
-        .select('id')
-        .single();
-    if (approvedErr || !approvedStudio) {
-      throw new Error(`Setup approved studio failed: ${approvedErr?.message}`);
-    }
-    approvedStudioId = approvedStudio.id;
-
-    const { data: rejectedStudio, error: rejectedErr } =
-      await rejectedHost.client
-        .from('studios')
-        .insert({
-          owner_id: rejectedHost.id,
-          name: 'Rejected Studio',
-          bio: 'Needs more info.',
-          primary_neighborhood: 'Thonglor',
-          teaching_categories: ['Social'],
-        })
-        .select('id')
-        .single();
-    if (rejectedErr || !rejectedStudio) {
-      throw new Error(`Setup rejected studio failed: ${rejectedErr?.message}`);
-    }
-    rejectedStudioId = rejectedStudio.id;
-
-    // Admin approves approvedStudio and rejects rejectedStudio
-    const { error: approveOpErr } = await adminUser.client
-      .from('studios')
-      .update({ verification_status: 'approved' })
-      .eq('id', approvedStudioId);
-    if (approveOpErr) {
-      throw new Error(`Approve studio failed: ${approveOpErr.message}`);
-    }
-
-    const { error: rejectOpErr } = await adminUser.client
+    pendingStudioId = await createStudio(pendingHost, {
+      overrides: { name: 'Pending Ari Studio', bio: 'Awaiting verification.' },
+    });
+    approvedStudioId = await createStudio(approvedHost, {
+      approvedBy: adminUser,
+      overrides: {
+        name: 'สตูดิโออารีย์ · Ari Makers Lab',
+        bio: 'Verified Bangkok studio running small-group craft & sketching sessions.',
+        teaching_categories: ['Craft', 'Other'],
+        custom_categories: ['Tufting'],
+      },
+    });
+    rejectedStudioId = await createStudio(rejectedHost, {
+      overrides: {
+        name: 'Rejected Studio',
+        bio: 'Needs more info.',
+        primary_neighborhood: 'Thonglor',
+        teaching_categories: ['Social'],
+      },
+    });
+    const { error } = await adminUser.client
       .from('studios')
       .update({
         verification_status: 'rejected',
         rejection_note: 'Incomplete neighborhood details',
       })
       .eq('id', rejectedStudioId);
-    if (rejectOpErr) {
-      throw new Error(`Reject studio failed: ${rejectOpErr.message}`);
-    }
+    if (error) throw new Error(`Reject studio failed: ${error.message}`);
   });
 
   afterAll(async () => {
     await registry.cleanupAll();
   });
 
-  it('blocks unverified/rejected studios from publishing paid listings, while allowing published free (price = 0) listings and paused drafts', async () => {
-    // Unverified studio CANNOT insert a paid listing directly as published
-    const { error: pendingPublishErr } = await pendingHost.client
-      .from('listings')
-      .insert({
-        studio_id: pendingStudioId,
-        slug: `${slugPrefix}-pending-pub`,
-        title: 'Unverified Paid Pottery Class',
-        category: 'Craft',
-        neighborhood: 'Ari',
-        price: 850,
-        promptpay_qr_url: 'https://example.com/qr.png',
-        status: 'published',
-      });
-    expect(pendingPublishErr).not.toBeNull();
-
-    // Unverified studio CAN publish a free (price = 0) listing without Host Verification
-    const { data: unverifiedFree, error: unverifiedFreeErr } =
-      await pendingHost.client
+  describe('publishing gate', () => {
+    it('blocks an unverified Studio from publishing a paid Listing directly', async () => {
+      const { error } = await pendingHost.client
         .from('listings')
-        .insert({
-          studio_id: pendingStudioId,
-          slug: unverifiedFreeSlug,
-          title: 'Unverified Studio Free Pottery Social',
-          category: 'Craft',
-          neighborhood: 'Ari',
-          price: 0,
-          status: 'published',
-        })
+        .insert(
+          listingRow(pendingStudioId, { price: 850, status: 'published' }),
+        );
+      expect(error).not.toBeNull();
+    });
+
+    it('lets an unverified Studio publish a free (price = 0) Listing', async () => {
+      const { data, error } = await pendingHost.client
+        .from('listings')
+        .insert(listingRow(pendingStudioId, { price: 0, status: 'published' }))
         .select('id, status, price')
         .single();
-    expect(unverifiedFreeErr).toBeNull();
-    expect(unverifiedFree).toMatchObject({ status: 'published', price: 0 });
-    unverifiedFreeListingId = unverifiedFree!.id;
+      expect(error).toBeNull();
+      expect(data).toMatchObject({ status: 'published', price: 0 });
+    });
 
-    // Unverified studio CAN save a paid paused draft
-    const { data: pendingDraft, error: draftErr } = await pendingHost.client
-      .from('listings')
-      .insert({
-        studio_id: pendingStudioId,
-        slug: pendingDraftSlug,
-        title: 'Pending Studio Draft Listing',
-        category: 'Craft',
-        neighborhood: 'Ari',
-        price: 850,
-        status: 'paused',
-      })
-      .select('id, status')
-      .single();
-    expect(draftErr).toBeNull();
-    expect(pendingDraft?.status).toBe('paused');
-    pendingDraftListingId = pendingDraft!.id;
-
-    // Unverified studio CANNOT promote paid paused draft to published
-    const { error: promoteErr } = await pendingHost.client
-      .from('listings')
-      .update({
-        status: 'published',
-        promptpay_qr_url: 'https://example.com/qr.png',
-      })
-      .eq('id', pendingDraftListingId);
-    expect(promoteErr).not.toBeNull();
-
-    // Rejected studio CANNOT publish a paid listing, CAN publish a free listing, and CAN save a paused draft
-    const { error: rejectedPubErr } = await rejectedHost.client
-      .from('listings')
-      .insert({
-        studio_id: rejectedStudioId,
-        slug: `${slugPrefix}-rejected-pub`,
-        title: 'Rejected Studio Paid Attempt',
-        category: 'Social',
-        neighborhood: 'Thonglor',
-        price: 500,
-        promptpay_qr_url: 'https://example.com/qr.png',
-        status: 'published',
-      });
-    expect(rejectedPubErr).not.toBeNull();
-
-    const { data: rejectedFree, error: rejectedFreeErr } =
-      await rejectedHost.client
+    it('lets an unverified Studio save a paid paused draft', async () => {
+      const { data, error } = await pendingHost.client
         .from('listings')
-        .insert({
-          studio_id: rejectedStudioId,
-          slug: rejectedFreeSlug,
-          title: 'Rejected Studio Free Community Walk',
-          category: 'Social',
-          neighborhood: 'Thonglor',
-          price: 0,
-          status: 'published',
-        })
-        .select('id, status, price')
-        .single();
-    expect(rejectedFreeErr).toBeNull();
-    expect(rejectedFree).toMatchObject({ status: 'published', price: 0 });
-    rejectedFreeListingId = rejectedFree!.id;
-
-    const { data: rejectedDraft, error: rejectedDraftErr } =
-      await rejectedHost.client
-        .from('listings')
-        .insert({
-          studio_id: rejectedStudioId,
-          slug: rejectedDraftSlug,
-          title: 'Rejected Studio Paused Draft',
-          category: 'Social',
-          neighborhood: 'Thonglor',
-          price: 500,
-          status: 'paused',
-        })
+        .insert(
+          listingRow(pendingStudioId, {
+            price: 850,
+            promptpay_qr_url: null,
+            status: 'paused',
+          }),
+        )
         .select('id, status')
         .single();
-    expect(rejectedDraftErr).toBeNull();
-    expect(rejectedDraft?.status).toBe('paused');
-    rejectedDraftListingId = rejectedDraft!.id;
-  });
+      expect(error).toBeNull();
+      expect(data?.status).toBe('paused');
+    });
 
-  it('enforces Static PromptPay QR gate on paid listings while allowing free listings to publish without QR', async () => {
-    // Approved studio CANNOT publish a paid listing (price > 0) without promptpay_qr_url
-    const { error: paidNoQrErr } = await approvedHost.client
-      .from('listings')
-      .insert({
-        studio_id: approvedStudioId,
-        slug: `${slugPrefix}-paid-no-qr`,
-        title: 'Paid Without QR',
-        category: 'Craft',
-        neighborhood: 'Ari',
-        price: 950,
+    it('blocks an unverified Studio from promoting a paid paused draft to published', async () => {
+      const draft = await createListing(pendingHost.client, pendingStudioId, {
+        price: 850,
         promptpay_qr_url: null,
-        status: 'published',
-      });
-    expect(paidNoQrErr).not.toBeNull();
-
-    // Whitespace-only promptpay_qr_url is also rejected
-    const { error: paidBlankQrErr } = await approvedHost.client
-      .from('listings')
-      .insert({
-        studio_id: approvedStudioId,
-        slug: `${slugPrefix}-paid-blank-qr`,
-        title: 'Paid Blank QR',
-        category: 'Craft',
-        neighborhood: 'Ari',
-        price: 950,
-        promptpay_qr_url: '   ',
-        status: 'published',
-      });
-    expect(paidBlankQrErr).not.toBeNull();
-
-    // Approved studio CAN save a paid listing as paused without QR
-    const { data: pausedListing, error: pausedErr } = await approvedHost.client
-      .from('listings')
-      .insert({
-        studio_id: approvedStudioId,
-        slug: pausedSlug,
-        title: 'Approved Studio Paused Draft',
-        category: 'Craft',
-        neighborhood: 'Ari',
-        price: 1100,
         status: 'paused',
-      })
-      .select('id, status')
-      .single();
-    expect(pausedErr).toBeNull();
-    expect(pausedListing?.status).toBe('paused');
-    approvedPausedListingId = pausedListing!.id;
+      });
+      const { error } = await pendingHost.client
+        .from('listings')
+        .update({
+          status: 'published',
+          promptpay_qr_url: 'https://example.com/qr.png',
+        })
+        .eq('id', draft.id);
+      expect(error).not.toBeNull();
+    });
 
-    // Approved studio CAN publish a FREE listing (price = 0) without promptpay_qr_url
-    const { data: freeListing, error: freeErr } = await approvedHost.client
-      .from('listings')
-      .insert({
-        studio_id: approvedStudioId,
-        slug: freeSlug,
-        title: 'Free Urban Sketching Walk',
-        tagline: 'Bring a sketchbook to Ari',
-        category: 'Culture',
-        neighborhood: 'Ari',
-        meeting_point: 'Ari BTS Exit 3',
+    it('blocks a rejected Studio from publishing a paid Listing', async () => {
+      const { error } = await rejectedHost.client
+        .from('listings')
+        .insert(
+          listingRow(rejectedStudioId, { price: 500, status: 'published' }),
+        );
+      expect(error).not.toBeNull();
+    });
+
+    it('lets a rejected Studio publish a free Listing', async () => {
+      const { data, error } = await rejectedHost.client
+        .from('listings')
+        .insert(listingRow(rejectedStudioId, { price: 0, status: 'published' }))
+        .select('id, status, price')
+        .single();
+      expect(error).toBeNull();
+      expect(data).toMatchObject({ status: 'published', price: 0 });
+    });
+
+    it('lets a rejected Studio save a paused draft', async () => {
+      const { data, error } = await rejectedHost.client
+        .from('listings')
+        .insert(
+          listingRow(rejectedStudioId, {
+            price: 500,
+            promptpay_qr_url: null,
+            status: 'paused',
+          }),
+        )
+        .select('id, status')
+        .single();
+      expect(error).toBeNull();
+      expect(data?.status).toBe('paused');
+    });
+  });
+
+  describe('Static PromptPay QR gate', () => {
+    it('blocks an approved Studio from publishing a paid Listing without a QR', async () => {
+      const { error } = await approvedHost.client.from('listings').insert(
+        listingRow(approvedStudioId, {
+          price: 950,
+          promptpay_qr_url: null,
+          status: 'published',
+        }),
+      );
+      expect(error).not.toBeNull();
+    });
+
+    it('rejects a whitespace-only promptpay_qr_url', async () => {
+      const { error } = await approvedHost.client.from('listings').insert(
+        listingRow(approvedStudioId, {
+          price: 950,
+          promptpay_qr_url: '   ',
+          status: 'published',
+        }),
+      );
+      expect(error).not.toBeNull();
+    });
+
+    it('lets an approved Studio save a paid Listing as paused without a QR', async () => {
+      const { data, error } = await approvedHost.client
+        .from('listings')
+        .insert(
+          listingRow(approvedStudioId, {
+            price: 1100,
+            promptpay_qr_url: null,
+            status: 'paused',
+          }),
+        )
+        .select('id, status')
+        .single();
+      expect(error).toBeNull();
+      expect(data?.status).toBe('paused');
+    });
+
+    it('lets an approved Studio publish a free Listing without a QR', async () => {
+      const slug = `t2-${uniqueSuffix()}-free`;
+      const { data, error } = await approvedHost.client
+        .from('listings')
+        .insert(
+          listingRow(approvedStudioId, {
+            slug,
+            title: 'Free Urban Sketching Walk',
+            category: 'Culture',
+            price: 0,
+            promptpay_qr_url: null,
+            status: 'published',
+          }),
+        )
+        .select('id, slug, price, status')
+        .single();
+      expect(error).toBeNull();
+      expect(data).toMatchObject({
+        slug,
         price: 0,
-        promptpay_qr_url: null,
-        cancellation_policy: 'free_24h',
         status: 'published',
-      })
-      .select('id, slug, price, status')
-      .single();
-    expect(freeErr).toBeNull();
-    expect(freeListing).toMatchObject({
-      slug: freeSlug,
-      price: 0,
-      status: 'published',
+      });
     });
-    approvedFreeListingId = freeListing!.id;
 
-    // Approved studio CAN publish a PAID listing WITH promptpay_qr_url (including Thai UTF-8 & Other custom category)
-    const { data: paidListing, error: paidErr } = await approvedHost.client
-      .from('listings')
-      .insert({
-        studio_id: approvedStudioId,
-        slug: paidSlug,
-        title: 'Rug Tufting Workshop · ทอพรมอารีย์',
-        tagline: 'Design and tuft a mini rug in Bangkok',
-        category: 'Other',
-        custom_category_label: 'Tufting · ทอพรม',
-        neighborhood: 'Ari',
-        meeting_point: 'Soi Ari 4, Bangkok',
+    it('lets an approved Studio publish a paid Listing with a QR (Thai UTF-8 and Other category)', async () => {
+      const slug = `t2-${uniqueSuffix()}-paid`;
+      const { data, error } = await approvedHost.client
+        .from('listings')
+        .insert(
+          listingRow(approvedStudioId, {
+            ...PAID_LISTING,
+            slug,
+            status: 'published',
+          }),
+        )
+        .select('id, slug, price, status, cancellation_policy')
+        .single();
+      expect(error).toBeNull();
+      expect(data).toMatchObject({
+        slug,
         price: 1450,
-        youth_allowed: true,
-        youth_price: 750,
-        duration_hours: 2.5,
-        max_group_size: 6,
-        cancellation_policy: 'non_refundable',
-        promptpay_qr_url:
-          'https://storage.example.com/promptpay/ari-makers.png',
-        promptpay_account_name: 'Ari Makers Lab',
-        promptpay_id: '081-234-5678',
-        rating_avg: 4.95,
-        review_count: 18,
         status: 'published',
-      })
-      .select('id, slug, price, status, cancellation_policy')
-      .single();
-    expect(paidErr).toBeNull();
-    expect(paidListing).toMatchObject({
-      slug: paidSlug,
-      price: 1450,
-      status: 'published',
-      cancellation_policy: 'non_refundable',
+        cancellation_policy: 'non_refundable',
+      });
     });
-    approvedPaidListingId = paidListing!.id;
   });
 
-  it('enforces session booked_seats <= capacity and ends_at > starts_at DB constraints', async () => {
-    const validRange = futureIsoRange(2, 5, 2.5);
+  describe('session constraints', () => {
+    const validRange = () => futureIsoRange(2, 5, 2.5);
+    let paidListingId = '';
 
-    // booked_seats > capacity rejected on insert
-    const { error: overbookedInsertErr } = await approvedHost.client
-      .from('sessions')
-      .insert({
-        listing_id: approvedPaidListingId,
-        starts_at: validRange.starts_at,
-        ends_at: validRange.ends_at,
-        capacity: 4,
-        booked_seats: 5,
-        status: 'open',
-      });
-    expect(overbookedInsertErr).not.toBeNull();
+    beforeEach(async () => {
+      paidListingId = (
+        await createListing(approvedHost.client, approvedStudioId, PAID_LISTING)
+      ).id;
+    });
 
-    // ends_at <= starts_at rejected on insert
-    const { error: invertedTimeErr } = await approvedHost.client
-      .from('sessions')
-      .insert({
-        listing_id: approvedPaidListingId,
-        starts_at: validRange.ends_at,
-        ends_at: validRange.starts_at,
-        capacity: 6,
-        booked_seats: 0,
-        status: 'open',
-      });
-    expect(invertedTimeErr).not.toBeNull();
+    it('rejects booked_seats > capacity on insert', async () => {
+      const { error } = await approvedHost.client.from('sessions').insert(
+        sessionRow(paidListingId, {
+          ...validRange(),
+          capacity: 4,
+          booked_seats: 5,
+        }),
+      );
+      expect(error).not.toBeNull();
+    });
 
-    // Valid open session (6 capacity, 2 booked -> 4 remaining)
-    const { data: openSess, error: openErr } = await approvedHost.client
-      .from('sessions')
-      .insert({
-        listing_id: approvedPaidListingId,
-        starts_at: validRange.starts_at,
-        ends_at: validRange.ends_at,
-        capacity: 6,
-        booked_seats: 2,
-        status: 'open',
-      })
-      .select('id, capacity, booked_seats, status')
-      .single();
-    expect(openErr).toBeNull();
-    openSessionId = openSess!.id;
+    it('rejects ends_at <= starts_at on insert', async () => {
+      const range = validRange();
+      const { error } = await approvedHost.client.from('sessions').insert(
+        sessionRow(paidListingId, {
+          starts_at: range.ends_at,
+          ends_at: range.starts_at,
+          capacity: 6,
+          booked_seats: 0,
+        }),
+      );
+      expect(error).not.toBeNull();
+    });
 
-    // Updating booked_seats above capacity is rejected; hosts cannot update sessions directly (#221)
-    const { error: overbookUpdateErr } = await adminClient
-      .from('sessions')
-      .update({ booked_seats: 7 })
-      .eq('id', openSessionId);
-    expect(overbookUpdateErr).not.toBeNull();
+    it('accepts a valid open Session', async () => {
+      const { error } = await approvedHost.client
+        .from('sessions')
+        .insert(
+          sessionRow(paidListingId, {
+            ...validRange(),
+            capacity: 6,
+            booked_seats: 2,
+          }),
+        )
+        .select('id, capacity, booked_seats, status')
+        .single();
+      expect(error).toBeNull();
+    });
 
-    // Create a full session and a cancelled session on the same published listing
-    const fullRange = futureIsoRange(3, 6, 2.5);
-    const { data: fullSess, error: fullErr } = await approvedHost.client
-      .from('sessions')
-      .insert({
-        listing_id: approvedPaidListingId,
-        starts_at: fullRange.starts_at,
-        ends_at: fullRange.ends_at,
-        capacity: 4,
-        booked_seats: 4,
-        status: 'full',
-      })
-      .select('id')
-      .single();
-    expect(fullErr).toBeNull();
-    fullSessionId = fullSess!.id;
+    it('rejects updating booked_seats above capacity', async () => {
+      const openSessionId = await createSession(
+        approvedHost.client,
+        paidListingId,
+        { ...validRange(), capacity: 6, booked_seats: 2 },
+      );
+      const { error } = await adminClient
+        .from('sessions')
+        .update({ booked_seats: 7 })
+        .eq('id', openSessionId);
+      expect(error).not.toBeNull();
+    });
 
-    const cancelledRange = futureIsoRange(4, 6, 2.5);
-    const { data: cancelSess, error: cancelErr } = await approvedHost.client
-      .from('sessions')
-      .insert({
-        listing_id: approvedPaidListingId,
-        starts_at: cancelledRange.starts_at,
-        ends_at: cancelledRange.ends_at,
-        capacity: 6,
-        booked_seats: 0,
-        status: 'cancelled',
-        cancel_reason: 'Host illness',
-      })
-      .select('id')
-      .single();
-    expect(cancelErr).toBeNull();
-    cancelledSessionId = cancelSess!.id;
+    it('accepts a full Session on a published Listing', async () => {
+      const { error } = await approvedHost.client
+        .from('sessions')
+        .insert(
+          sessionRow(paidListingId, {
+            ...futureIsoRange(3, 6, 2.5),
+            capacity: 4,
+            booked_seats: 4,
+            status: 'full',
+          }),
+        )
+        .select('id')
+        .single();
+      expect(error).toBeNull();
+    });
 
-    // Also attach an open session to the approved studio's PAUSED listing (must remain hidden from anon/guest)
-    const pausedRange = futureIsoRange(2, 8, 2);
-    const { data: pausedSess, error: pausedSessErr } = await approvedHost.client
-      .from('sessions')
-      .insert({
-        listing_id: approvedPausedListingId,
-        starts_at: pausedRange.starts_at,
-        ends_at: pausedRange.ends_at,
-        capacity: 8,
-        booked_seats: 0,
-        status: 'open',
-      })
-      .select('id')
-      .single();
-    expect(pausedSessErr).toBeNull();
-    pausedListingSessionId = pausedSess!.id;
+    it('accepts a cancelled Session on a published Listing', async () => {
+      const { error } = await approvedHost.client
+        .from('sessions')
+        .insert(
+          sessionRow(paidListingId, {
+            ...futureIsoRange(4, 6, 2.5),
+            capacity: 6,
+            booked_seats: 0,
+            status: 'cancelled',
+            cancel_reason: 'Host illness',
+          }),
+        )
+        .select('id')
+        .single();
+      expect(error).toBeNull();
+    });
+
+    it('accepts an open Session on a paused Listing', async () => {
+      const paused = await createListing(
+        approvedHost.client,
+        approvedStudioId,
+        {
+          price: 1100,
+          promptpay_qr_url: null,
+          status: 'paused',
+        },
+      );
+      const { error } = await approvedHost.client
+        .from('sessions')
+        .insert(
+          sessionRow(paused.id, {
+            ...futureIsoRange(2, 8, 2),
+            capacity: 8,
+            booked_seats: 0,
+          }),
+        )
+        .select('id')
+        .single();
+      expect(error).toBeNull();
+    });
   });
 
-  it('restricts anon and Guest reads to published free listings or published listings of approved studios and their non-cancelled sessions', async () => {
-    const allTestListingIds = [
-      unverifiedFreeListingId,
-      pendingDraftListingId,
-      approvedPausedListingId,
-      approvedFreeListingId,
-      approvedPaidListingId,
-      rejectedFreeListingId,
-      rejectedDraftListingId,
-    ];
-    const expectedPublicListingIds = [
-      unverifiedFreeListingId,
-      rejectedFreeListingId,
-      approvedFreeListingId,
-      approvedPaidListingId,
-    ].sort();
+  describe('visibility and service mapping', () => {
+    interface World {
+      unverifiedFree: { id: string; slug: string };
+      pendingDraft: { id: string; slug: string };
+      approvedPaused: { id: string; slug: string };
+      approvedFree: { id: string; slug: string };
+      approvedPaid: { id: string; slug: string };
+      rejectedFree: { id: string; slug: string };
+      rejectedDraft: { id: string; slug: string };
+      openSessionId: string;
+      fullSessionId: string;
+      cancelledSessionId: string;
+      pausedListingSessionId: string;
+    }
+    let w: World;
 
-    // Anon sees published free listings (any studio status) and published paid listings (approved studios)
-    const { data: anonListings, error: anonErr } = await anonClient
-      .from('listings')
-      .select('id, slug, status')
-      .in('id', allTestListingIds);
-    expect(anonErr).toBeNull();
-    const anonIds = (anonListings ?? []).map((row) => row.id).sort();
-    expect(anonIds).toEqual(expectedPublicListingIds);
+    beforeEach(async () => {
+      const draft = { promptpay_qr_url: null, status: 'paused' };
+      const [
+        unverifiedFree,
+        pendingDraft,
+        approvedPaused,
+        approvedFree,
+        approvedPaid,
+        rejectedFree,
+        rejectedDraft,
+      ] = [
+        await createListing(pendingHost.client, pendingStudioId, {
+          title: 'Unverified Studio Free Pottery Social',
+        }),
+        await createListing(pendingHost.client, pendingStudioId, {
+          ...draft,
+          price: 850,
+        }),
+        await createListing(approvedHost.client, approvedStudioId, {
+          ...draft,
+          price: 1100,
+        }),
+        await createListing(approvedHost.client, approvedStudioId, {
+          title: 'Free Urban Sketching Walk',
+          category: 'Culture',
+        }),
+        await createListing(
+          approvedHost.client,
+          approvedStudioId,
+          PAID_LISTING,
+        ),
+        await createListing(rejectedHost.client, rejectedStudioId, {
+          title: 'Rejected Studio Free Community Walk',
+        }),
+        await createListing(rejectedHost.client, rejectedStudioId, {
+          ...draft,
+          price: 500,
+        }),
+      ];
+      w = {
+        unverifiedFree,
+        pendingDraft,
+        approvedPaused,
+        approvedFree,
+        approvedPaid,
+        rejectedFree,
+        rejectedDraft,
+        openSessionId: await createSession(
+          approvedHost.client,
+          approvedPaid.id,
+          {
+            ...futureIsoRange(2, 5, 2.5),
+            capacity: 6,
+            booked_seats: 2,
+          },
+        ),
+        fullSessionId: await createSession(
+          approvedHost.client,
+          approvedPaid.id,
+          {
+            ...futureIsoRange(3, 6, 2.5),
+            capacity: 4,
+            booked_seats: 4,
+            status: 'full',
+          },
+        ),
+        cancelledSessionId: await createSession(
+          approvedHost.client,
+          approvedPaid.id,
+          {
+            ...futureIsoRange(4, 6, 2.5),
+            capacity: 6,
+            booked_seats: 0,
+            status: 'cancelled',
+            cancel_reason: 'Host illness',
+          },
+        ),
+        pausedListingSessionId: await createSession(
+          approvedHost.client,
+          approvedPaused.id,
+          { ...futureIsoRange(2, 8, 2), capacity: 8, booked_seats: 0 },
+        ),
+      };
+    });
 
-    // Other authenticated Guest sees the exact same public boundary
-    const { data: guestListings, error: guestErr } = await guestUser.client
-      .from('listings')
-      .select('id')
-      .in('id', allTestListingIds);
-    expect(guestErr).toBeNull();
-    const guestIds = (guestListings ?? []).map((row) => row.id).sort();
-    expect(guestIds).toEqual(expectedPublicListingIds);
+    const allListingIds = () =>
+      [
+        w.unverifiedFree,
+        w.pendingDraft,
+        w.approvedPaused,
+        w.approvedFree,
+        w.approvedPaid,
+        w.rejectedFree,
+        w.rejectedDraft,
+      ].map((l) => l.id);
+    const expectedPublicListingIds = () =>
+      [
+        w.unverifiedFree.id,
+        w.rejectedFree.id,
+        w.approvedFree.id,
+        w.approvedPaid.id,
+      ].sort();
 
-    // Anon sees open + full sessions of published listing, NEVER cancelled or paused-listing sessions
-    const allTestSessionIds = [
-      openSessionId,
-      fullSessionId,
-      cancelledSessionId,
-      pausedListingSessionId,
-    ];
-    const { data: anonSessions, error: anonSessErr } = await anonClient
-      .from('sessions')
-      .select('id, status, capacity, booked_seats')
-      .in('id', allTestSessionIds);
-    expect(anonSessErr).toBeNull();
-    const anonSessionIds = (anonSessions ?? []).map((s) => s.id).sort();
-    expect(anonSessionIds).toEqual([openSessionId, fullSessionId].sort());
+    it('shows anon published free listings of any Studio and published paid listings of approved Studios', async () => {
+      const { data, error } = await anonClient
+        .from('listings')
+        .select('id, slug, status')
+        .in('id', allListingIds());
+      expect(error).toBeNull();
+      expect((data ?? []).map((row) => row.id).sort()).toEqual(
+        expectedPublicListingIds(),
+      );
+    });
 
-    // Studio owner CAN still read their own paused listing and cancelled session
-    const { data: ownerPaused } = await approvedHost.client
-      .from('listings')
-      .select('id, status')
-      .eq('id', approvedPausedListingId)
-      .single();
-    expect(ownerPaused?.status).toBe('paused');
+    it('shows an authenticated Guest the same public boundary as anon', async () => {
+      const { data, error } = await guestUser.client
+        .from('listings')
+        .select('id')
+        .in('id', allListingIds());
+      expect(error).toBeNull();
+      expect((data ?? []).map((row) => row.id).sort()).toEqual(
+        expectedPublicListingIds(),
+      );
+    });
 
-    const { data: ownerCancelled } = await approvedHost.client
-      .from('sessions')
-      .select('id, status')
-      .eq('id', cancelledSessionId)
-      .single();
-    expect(ownerCancelled?.status).toBe('cancelled');
+    it('shows anon open and full Sessions, never cancelled or paused-listing Sessions', async () => {
+      const { data, error } = await anonClient
+        .from('sessions')
+        .select('id, status, capacity, booked_seats')
+        .in('id', [
+          w.openSessionId,
+          w.fullSessionId,
+          w.cancelledSessionId,
+          w.pausedListingSessionId,
+        ]);
+      expect(error).toBeNull();
+      expect((data ?? []).map((s) => s.id).sort()).toEqual(
+        [w.openSessionId, w.fullSessionId].sort(),
+      );
+    });
 
-    // Admin CAN read all 7 listings (including paused, unverified, rejected)
-    const { data: adminListings, error: adminErr } = await adminUser.client
-      .from('listings')
-      .select('id')
-      .in('id', allTestListingIds);
-    expect(adminErr).toBeNull();
-    expect((adminListings ?? []).length).toBe(7);
-  });
+    it('lets the Studio owner read their own paused Listing', async () => {
+      const { data } = await approvedHost.client
+        .from('listings')
+        .select('id, status')
+        .eq('id', w.approvedPaused.id)
+        .single();
+      expect(data?.status).toBe('paused');
+    });
 
-  it('maps live Postgres published listings and sessions accurately through listingsService using anon client', async () => {
-    const { listings, error } = await fetchPublishedListings(anonClient);
-    expect(error).toBeNull();
+    it('lets the Studio owner read their own cancelled Session', async () => {
+      const { data } = await approvedHost.client
+        .from('sessions')
+        .select('id, status')
+        .eq('id', w.cancelledSessionId)
+        .single();
+      expect(data?.status).toBe('cancelled');
+    });
 
-    const paid = listings.find((l) => l.slug === paidSlug);
-    const free = listings.find((l) => l.slug === freeSlug);
-    const unverifiedFree = listings.find((l) => l.slug === unverifiedFreeSlug);
-    const rejectedFree = listings.find((l) => l.slug === rejectedFreeSlug);
-    const paused = listings.find((l) => l.slug === pausedSlug);
-    const pending = listings.find((l) => l.slug === pendingDraftSlug);
+    it('lets an Admin read all 7 listings, including paused, unverified and rejected', async () => {
+      const { data, error } = await adminUser.client
+        .from('listings')
+        .select('id')
+        .in('id', allListingIds());
+      expect(error).toBeNull();
+      expect((data ?? []).length).toBe(7);
+    });
 
-    expect(paused).toBeUndefined();
-    expect(pending).toBeUndefined();
-    expect(free).toBeDefined();
-    expect(unverifiedFree).toBeDefined();
-    expect(unverifiedFree?.hostName).toBe('Pending Ari Studio');
-    expect(rejectedFree).toBeDefined();
-    expect(paid).toBeDefined();
+    it('leaves paused drafts out of the published listings read through listingsService', async () => {
+      const { listings, error } = await fetchPublishedListings(anonClient);
+      expect(error).toBeNull();
+      expect(listings.find((l) => l.slug === w.approvedPaused.slug)).toBe(
+        undefined,
+      );
+      expect(listings.find((l) => l.slug === w.pendingDraft.slug)).toBe(
+        undefined,
+      );
+    });
 
-    expect(paid?.title).toBe('Rug Tufting Workshop · ทอพรมอารีย์');
-    expect(paid?.category).toBe('Other');
-    expect(paid?.customCategoryLabel).toBe('Tufting · ทอพรม');
-    expect(paid?.hostName).toBe('สตูดิโออารีย์ · Ari Makers Lab');
-    expect(paid?.cardOnly).toBe(true);
-    expect(paid?.cancellationPolicyCode).toBeUndefined();
-    expect(paid?.sessions?.length).toBe(2); // open + full; cancelled excluded
-    expect(paid?.remainingSeats).toBe(4); // 6 - 2 on next open session
+    it('maps free listings of unverified and rejected Studios through listingsService', async () => {
+      const { listings, error } = await fetchPublishedListings(anonClient);
+      expect(error).toBeNull();
+      expect(
+        listings.find((l) => l.slug === w.approvedFree.slug),
+      ).toBeDefined();
+      const unverifiedFree = listings.find(
+        (l) => l.slug === w.unverifiedFree.slug,
+      );
+      expect(unverifiedFree).toBeDefined();
+      expect(unverifiedFree?.hostName).toBe('Pending Ari Studio');
+      expect(
+        listings.find((l) => l.slug === w.rejectedFree.slug),
+      ).toBeDefined();
+    });
 
-    // Direct slug fetch works for published (including unverified studio free listing) and returns null for paused
-    const { listing: bySlug, error: bySlugErr } =
-      await fetchPublishedListingBySlug(paidSlug, anonClient);
-    expect(bySlugErr).toBeNull();
-    expect(bySlug?.id).toBe(approvedPaidListingId);
-    expect(bySlug?.cardOnly).toBeUndefined();
-    expect(bySlug?.cancellationPolicyCode).toBe('non_refundable');
+    it('maps the paid Listing and its Sessions through listingsService', async () => {
+      const { listings, error } = await fetchPublishedListings(anonClient);
+      expect(error).toBeNull();
+      const paid = listings.find((l) => l.slug === w.approvedPaid.slug);
+      expect(paid).toBeDefined();
+      expect(paid?.title).toBe('Rug Tufting Workshop · ทอพรมอารีย์');
+      expect(paid?.category).toBe('Other');
+      expect(paid?.customCategoryLabel).toBe('Tufting · ทอพรม');
+      expect(paid?.hostName).toBe('สตูดิโออารีย์ · Ari Makers Lab');
+      expect(paid?.cardOnly).toBe(true);
+      expect(paid?.cancellationPolicyCode).toBeUndefined();
+      expect(paid?.sessions?.length).toBe(2); // open + full; cancelled excluded
+      expect(paid?.remainingSeats).toBe(4); // 6 - 2 on next open session
+    });
 
-    const { listing: freeBySlug, error: freeBySlugErr } =
-      await fetchPublishedListingBySlug(unverifiedFreeSlug, anonClient);
-    expect(freeBySlugErr).toBeNull();
-    expect(freeBySlug?.id).toBe(unverifiedFreeListingId);
+    it('fetches a published paid Listing by slug', async () => {
+      const { listing, error } = await fetchPublishedListingBySlug(
+        w.approvedPaid.slug,
+        anonClient,
+      );
+      expect(error).toBeNull();
+      expect(listing?.id).toBe(w.approvedPaid.id);
+      expect(listing?.cardOnly).toBeUndefined();
+      expect(listing?.cancellationPolicyCode).toBe('non_refundable');
+    });
 
-    const { listing: hiddenBySlug, error: hiddenErr } =
-      await fetchPublishedListingBySlug(pausedSlug, anonClient);
-    expect(hiddenErr).toBeNull();
-    expect(hiddenBySlug).toBeNull();
+    it('fetches a published free Listing of an unverified Studio by slug', async () => {
+      const { listing, error } = await fetchPublishedListingBySlug(
+        w.unverifiedFree.slug,
+        anonClient,
+      );
+      expect(error).toBeNull();
+      expect(listing?.id).toBe(w.unverifiedFree.id);
+    });
+
+    it('returns null when fetching a paused Listing by slug', async () => {
+      const { listing, error } = await fetchPublishedListingBySlug(
+        w.approvedPaused.slug,
+        anonClient,
+      );
+      expect(error).toBeNull();
+      expect(listing).toBeNull();
+    });
   });
 });

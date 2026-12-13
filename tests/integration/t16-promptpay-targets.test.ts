@@ -1,5 +1,5 @@
-import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createStudio, listingRow } from './helpers/fixtures';
 import {
   createAdminClient,
   TestUserRegistry,
@@ -9,43 +9,22 @@ import {
 describe('T16 (#331): PromptPay target columns', () => {
   const admin = createAdminClient();
   const registry = new TestUserRegistry(admin);
-  const run = crypto.randomBytes(4).toString('hex');
   let host: TestUserContext;
   let studioId = '';
-  let count = 0;
 
-  const listing = (extra: Record<string, unknown> = {}) => ({
-    studio_id: studioId,
-    slug: `t16-${run}-${(count += 1)}`,
-    title: 'T16 Class',
-    tagline: 't',
-    category: 'Craft',
-    neighborhood: 'Ari',
-    meeting_point: 'Studio',
-    price: 500,
-    duration_hours: 2,
-    max_group_size: 4,
-    cancellation_policy: 'free_24h',
-    promptpay_qr_url: 'https://example.com/qr.png',
-    status: 'paused',
-    ...extra,
-  });
+  const listing = (extra: Record<string, unknown> = {}) =>
+    listingRow(studioId, {
+      title: 'T16 Class',
+      price: 500,
+      max_group_size: 4,
+      promptpay_qr_url: 'https://example.com/qr.png',
+      status: 'paused',
+      ...extra,
+    });
 
   beforeAll(async () => {
     host = await registry.createUser({ label: 't16-host', displayName: 'T16' });
-    const { data, error } = await host.client
-      .from('studios')
-      .insert({
-        owner_id: host.id,
-        name: `T16 Studio ${run}`,
-        bio: 'b',
-        primary_neighborhood: 'Ari',
-        teaching_categories: ['Craft'],
-      })
-      .select('id')
-      .single();
-    if (error || !data) throw new Error(`studio: ${error?.message}`);
-    studioId = data.id;
+    studioId = await createStudio(host);
   });
 
   afterAll(async () => {
@@ -98,41 +77,60 @@ describe('T16 (#331): PromptPay target columns', () => {
     expect(error?.message).toContain('promptpay_target_valid');
   });
 
-  it('requires the type and the target together', async () => {
-    for (const half of [
-      { promptpay_target_type: 'phone' },
-      { promptpay_target: '0812345678' },
-    ]) {
-      const { error } = await host.client
-        .from('listings')
-        .insert(listing(half));
-      expect(error?.message).toContain('promptpay_target_valid');
-    }
+  it.each([
+    ['target without a type', { promptpay_target_type: 'phone' }],
+    ['type without a target', { promptpay_target: '0812345678' }],
+  ])('requires the type and the target together: %s', async (_name, half) => {
+    const { error } = await host.client.from('listings').insert(listing(half));
+    expect(error?.message).toContain('promptpay_target_valid');
   });
 
-  it('applies the same rules to Studio defaults', async () => {
-    const ok = await host.client
-      .from('studios')
-      .update({
-        default_promptpay_target_type: 'ewallet',
-        default_promptpay_target: '004990000000123',
-      })
-      .eq('id', studioId);
-    expect(ok.error).toBeNull();
+  describe('Studio defaults', () => {
+    let defaultsHost: TestUserContext;
+    let defaultsStudioId = '';
 
-    const bad = await host.client
-      .from('studios')
-      .update({
-        default_promptpay_target_type: 'phone',
-        default_promptpay_target: '123',
-      })
-      .eq('id', studioId);
-    expect(bad.error?.message).toContain('promptpay_target_valid');
+    beforeEach(async () => {
+      defaultsHost = await registry.createUser({ label: 't16-defaults-host' });
+      defaultsStudioId = await createStudio(defaultsHost);
+    });
 
-    const half = await host.client
-      .from('studios')
-      .update({ default_promptpay_target: null })
-      .eq('id', studioId);
-    expect(half.error?.message).toContain('promptpay_target_valid');
+    it('accepts a valid default target', async () => {
+      const ok = await defaultsHost.client
+        .from('studios')
+        .update({
+          default_promptpay_target_type: 'ewallet',
+          default_promptpay_target: '004990000000123',
+        })
+        .eq('id', defaultsStudioId);
+      expect(ok.error).toBeNull();
+    });
+
+    it('rejects a default target that does not match its type', async () => {
+      const bad = await defaultsHost.client
+        .from('studios')
+        .update({
+          default_promptpay_target_type: 'phone',
+          default_promptpay_target: '123',
+        })
+        .eq('id', defaultsStudioId);
+      expect(bad.error?.message).toContain('promptpay_target_valid');
+    });
+
+    it('rejects clearing only the default target', async () => {
+      const ok = await defaultsHost.client
+        .from('studios')
+        .update({
+          default_promptpay_target_type: 'ewallet',
+          default_promptpay_target: '004990000000123',
+        })
+        .eq('id', defaultsStudioId);
+      expect(ok.error).toBeNull();
+
+      const half = await defaultsHost.client
+        .from('studios')
+        .update({ default_promptpay_target: null })
+        .eq('id', defaultsStudioId);
+      expect(half.error?.message).toContain('promptpay_target_valid');
+    });
   });
 });
