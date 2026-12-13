@@ -32,22 +32,49 @@ describe('scrubText', () => {
   });
 });
 
+// Wall-clock limits fail under CPU load, so the tests compare how the CPU time grows: 8x the input costs about 8x when linear and 64x when quadratic
+function cpuMs(): number {
+  const { user, system } = process.cpuUsage();
+  return (user + system) / 1000;
+}
+
+function msPerCall(input: string): number {
+  let calls = 0;
+  const start = cpuMs();
+  let elapsed = 0;
+  do {
+    scrubText(input);
+    calls += 1;
+    elapsed = cpuMs() - start;
+  } while (elapsed < 5);
+  return elapsed / calls;
+}
+
+// Small and large samples alternate so a burst of load hits both sizes alike
+function growthFactor(unit: string): number {
+  const make = (length: number) => unit.repeat(Math.ceil(length / unit.length));
+  const small = make(12_500);
+  const large = make(100_000);
+  let bestSmall = Infinity;
+  let bestLarge = Infinity;
+  for (let sample = 0; sample < 7; sample += 1) {
+    bestSmall = Math.min(bestSmall, msPerCall(small));
+    bestLarge = Math.min(bestLarge, msPerCall(large));
+  }
+  return bestLarge / bestSmall;
+}
+
 describe('scrubText limits', () => {
-  it('scrubs a 50k-character string quickly', () => {
-    const long = 'a'.repeat(50_000);
-    const start = performance.now();
-    const out = scrubText(long);
-    expect(performance.now() - start).toBeLessThan(50);
-    expect(out.length).toBeLessThanOrEqual(2000);
+  it('cuts a 50k-character string to the length limit', () => {
+    expect(scrubText('a'.repeat(50_000)).length).toBeLessThanOrEqual(2000);
   });
 
-  it('stays fast on adversarial long inputs', () => {
-    for (const unit of ['eyJ', '/', 'Bearer ', '"access_token":"', 'a@']) {
-      const start = performance.now();
-      scrubText(unit.repeat(Math.ceil(50_000 / unit.length)));
-      expect(performance.now() - start).toBeLessThan(100);
-    }
-  });
+  it.each(['a', 'eyJ', '/', 'Bearer ', '"access_token":"', 'a@'])(
+    'stays linear on long runs of %j',
+    (unit) => {
+      expect(growthFactor(unit)).toBeLessThan(24);
+    },
+  );
 
   it('does not leak a JWT that straddles the cut point', () => {
     for (const cut of [1990, 1999, 2000, 2003]) {
