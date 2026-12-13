@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Sparkles } from 'lucide-react';
 import { submitStudioVerification } from '../../services/studioService';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
@@ -141,16 +142,7 @@ export function HostVerifyPage() {
       </header>
 
       {authLoading || studioLoading ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-5 pb-10 text-center">
-          <Loader2
-            size={28}
-            className="animate-spin text-muted-foreground"
-            aria-hidden="true"
-          />
-          <p className="mt-3 text-[13px] font-semibold text-muted-foreground">
-            Loading your Studio...
-          </p>
-        </div>
+        <LoadingScreen message="Loading your Studio..." />
       ) : needsAuth ? (
         <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
           <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { track } from '../services/analytics';
 import {
   useLocation,
@@ -12,10 +13,7 @@ import { useAuthSession, useAccount } from '../store/auth';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { invalidateListingCache } from '../services/listingPrefetch';
-import {
-  CheckoutListingNotFound,
-  CheckoutLoading,
-} from '../components/booking/CheckoutListingStates';
+import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
 import { ReviewFooter } from '../components/booking/ReviewFooter';
 import { ReviewGuestDetailsForm } from '../components/booking/ReviewGuestDetailsForm';
 import { ReviewGuestsSection } from '../components/booking/ReviewGuestsSection';
@@ -171,7 +169,7 @@ export default function BookingReviewPage() {
   }, [maxGuests, adults, youths]);
 
   if ((fetchingListing || listingsLoading) && !listing) {
-    return <CheckoutLoading message="Loading booking details…" />;
+    return <LoadingScreen message="Loading booking details…" />;
   }
 
   if (!listing) {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -188,16 +189,7 @@ export function AdminVerificationPage() {
       </header>
 
       {authLoading ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-          <Loader2
-            size={28}
-            className="animate-spin text-[var(--ink)]"
-            aria-hidden="true"
-          />
-          <p className="mt-3 text-[13.5px] font-medium text-muted-foreground">
-            Checking admin permissions...
-          </p>
-        </div>
+        <LoadingScreen message="Checking admin permissions..." />
       ) : !isAdmin ? (
         <AdminAccessRestricted hasUser={Boolean(user)} />
       ) : (
