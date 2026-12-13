@@ -6,11 +6,9 @@ import {
 import { getSessionUser } from '../lib/sessionUser';
 import { supabase } from '../lib/supabase';
 import {
-  createWorkerNotifier,
-  createTransportNotifier,
+  resolveNotifier,
   type BookingNotifier,
 } from '../lib/bookingNotifications';
-import type { EmailTransport } from '../lib/emailTransport';
 import {
   ALL_CATEGORIES,
   extractBangkokDateAndTime,
@@ -156,11 +154,6 @@ export interface CreatePaidBookingParams {
 export interface CreatePaidBookingOptions {
   client?: DbClient | null;
   notifier?: BookingNotifier | null;
-  emailTransport?: EmailTransport | null;
-  notificationContext?: {
-    hostEmail: string;
-    listingTitle: string;
-  };
 }
 
 export interface CreatePaidBookingResult {
@@ -828,15 +821,7 @@ export async function createPaidBooking(
   let notificationDispatched = false;
   let notificationError: string | null = null;
 
-  const notifier: BookingNotifier | null =
-    options?.notifier !== undefined
-      ? options.notifier
-      : options?.emailTransport && options?.notificationContext
-        ? createTransportNotifier(
-            options.emailTransport,
-            async () => options.notificationContext!,
-          )
-        : createWorkerNotifier(client);
+  const notifier = resolveNotifier(client, options?.notifier);
 
   if (notifier) {
     try {

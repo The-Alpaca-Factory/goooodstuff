@@ -6,7 +6,7 @@ import {
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
-import { createMockEmailTransport } from '../../src/lib/emailTransport';
+import { createInMemoryNotifier } from './helpers/inMemoryNotifier';
 import {
   createPaidBooking,
   createTransferSlipSignedUrl,
@@ -249,7 +249,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     guestASlipPath = upload.path!;
     uploadedSlipPaths.push(guestASlipPath);
 
-    const mockEmail = createMockEmailTransport();
+    const notified = createInMemoryNotifier();
     const res = await createPaidBooking(
       {
         sessionId: paidSessionId,
@@ -262,11 +262,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
       },
       {
         client: guestA.client,
-        emailTransport: mockEmail.transport,
-        notificationContext: {
-          hostEmail: hostUser.email,
-          listingTitle: 'Wheel-Thrown Matcha Bowl Workshop',
-        },
+        notifier: notified.notifier,
       },
     );
 
@@ -311,14 +307,15 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
       .single();
     expect(guestProfile?.contact_phone_or_line).toBe('089-111-2233');
 
-    // Host email dispatched via mocked emailTransport
-    expect(mockEmail.sentMessages).toHaveLength(1);
-    const sent = mockEmail.sentMessages[0];
-    expect(sent.to).toBe(hostUser.email);
-    expect(sent.subject).toContain('Wheel-Thrown Matcha Bowl Workshop');
-    expect(sent.text).toContain('Mint Guest A');
-    expect(sent.text).toContain('฿2,150');
-    expect(sent.text).toContain(booking.ticket_code);
+    // slip_uploaded event sent through the in-memory notifier
+    expect(notified.sent).toHaveLength(1);
+    expect(notified.sent[0].event).toBe('slip_uploaded');
+    expect(notified.sent[0].booking).toMatchObject({
+      id: booking.id,
+      ticket_code: booking.ticket_code,
+      guest_name: 'Mint Guest A',
+      total: 2150,
+    });
 
     // Guest A sees Pending Verification under Upcoming, with active check-in QR hidden
     const myRes = await fetchMyBookings(guestA.client);
@@ -342,7 +339,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     expect(secondSlip.error).toBeNull();
     uploadedSlipPaths.push(secondSlip.path!);
 
-    const mockEmail = createMockEmailTransport();
+    const notified = createInMemoryNotifier();
     const dupRes = await createPaidBooking(
       {
         sessionId: paidSessionId,
@@ -354,17 +351,13 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
       },
       {
         client: guestA.client,
-        emailTransport: mockEmail.transport,
-        notificationContext: {
-          hostEmail: hostUser.email,
-          listingTitle: 'Wheel-Thrown Matcha Bowl Workshop',
-        },
+        notifier: notified.notifier,
       },
     );
 
     expect(dupRes.booking).toBeNull();
     expect(dupRes.error).toMatch(/awaiting host verification/i);
-    expect(mockEmail.sentMessages).toHaveLength(0);
+    expect(notified.sent).toHaveLength(0);
 
     // Verify booked_seats remained 3 (no extra seats held)
     const { data: sessionAfter } = await adminClient
@@ -512,7 +505,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     expect(slipC.error).toBeNull();
     uploadedSlipPaths.push(slipB.path!, slipC.path!);
 
-    const mockEmail = createMockEmailTransport();
+    const notified = createInMemoryNotifier();
     const [resB, resC] = await Promise.all([
       createPaidBooking(
         {
@@ -525,11 +518,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
         },
         {
           client: guestB.client,
-          emailTransport: mockEmail.transport,
-          notificationContext: {
-            hostEmail: hostUser.email,
-            listingTitle: 'Wheel-Thrown Matcha Bowl Workshop',
-          },
+          notifier: notified.notifier,
         },
       ),
       createPaidBooking(
@@ -543,11 +532,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
         },
         {
           client: guestC.client,
-          emailTransport: mockEmail.transport,
-          notificationContext: {
-            hostEmail: hostUser.email,
-            listingTitle: 'Wheel-Thrown Matcha Bowl Workshop',
-          },
+          notifier: notified.notifier,
         },
       ),
     ]);
@@ -562,7 +547,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     expect(failures[0].error).toMatch(
       /sold out|no longer open|not enough seats/i,
     );
-    expect(mockEmail.sentMessages).toHaveLength(1);
+    expect(notified.sent).toHaveLength(1);
 
     // Session must now be exactly full (2/2)
     const { data: sessionAfter } = await adminClient

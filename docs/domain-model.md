@@ -245,7 +245,7 @@ stateDiagram-v2
 
 ## 5. Domain events
 
-Events are named in the past tense and each one sends an email. They live in `src/lib/bookingNotifications.ts` and `worker/routes/hostVerification.ts`.
+Events are named in the past tense and each one sends an email. The **Booking** events are sent by `worker/routes/bookingLifecycle.ts`, which builds the email. Services send them through the `BookingNotifier` in `src/lib/bookingNotifications.ts`. The **Host Verification** events live in `worker/routes/hostVerification.ts`.
 
 | Event               | Raised when                                                      | Told                    |
 | ------------------- | ---------------------------------------------------------------- | ----------------------- |

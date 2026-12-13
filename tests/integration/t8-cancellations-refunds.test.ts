@@ -6,7 +6,7 @@ import {
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
-import { createMockEmailTransport } from '../../src/lib/emailTransport';
+import { createInMemoryNotifier } from './helpers/inMemoryNotifier';
 import {
   createFreeBooking,
   createPaidBooking,
@@ -383,13 +383,10 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     expect(anonCancel.error).toBeTruthy();
 
     // 3. Guest A self-cancels >24h before start
-    const mockEmail = createMockEmailTransport();
+    const notified = createInMemoryNotifier();
     const cancelRes = await guestCancelBooking(paidBookingId, {
       client: guestA.client,
-      emailTransport: mockEmail.transport,
-      notificationContext: {
-        hostEmail: hostUser.email,
-      },
+      notifier: notified.notifier,
     });
 
     expect(cancelRes.error).toBeNull();
@@ -407,17 +404,15 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     expect(reopenedSession?.booked_seats).toBe(0);
     expect(reopenedSession?.status).toBe('open');
 
-    // Verify Host email includes guest_cancelled event tag + Guest contact for PromptPay refund
-    expect(mockEmail.sentMessages).toHaveLength(1);
-    const hostMsg = mockEmail.sentMessages[0];
-    expect(hostMsg.to).toBe(hostUser.email);
-    expect(hostMsg.subject).toContain(
-      'Ekkamai Wheel Throwing (24h Free Cancel)',
-    );
-    expect(hostMsg.text).toContain('089-123-4567 / LINE @ploy_bkk');
-    expect(hostMsg.text).toContain('฿2,400');
-    expect(hostMsg.text).toContain(cancelRes.booking!.ticket_code);
-    expect(hostMsg.tags).toEqual([{ name: 'event', value: 'guest_cancelled' }]);
+    // Verify the guest_cancelled event carries the Guest contact for the PromptPay refund
+    expect(notified.sent).toHaveLength(1);
+    expect(notified.sent[0].event).toBe('guest_cancelled');
+    expect(notified.sent[0].booking).toMatchObject({
+      id: cancelRes.booking!.id,
+      ticket_code: cancelRes.booking!.ticket_code,
+      guest_contact: '089-123-4567 / LINE @ploy_bkk',
+      total: 2400,
+    });
 
     // 4. Re-cancelling an already cancelled booking is rejected cleanly
     const repeatCancel = await guestCancelBooking(paidBookingId, {
@@ -646,11 +641,11 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
 
     // 4. Owning Host cancels the non_refundable Session with valid reason
     const cancelReason = 'Kiln electrical repair — rescheduling to next week.';
-    const mockEmail = createMockEmailTransport();
+    const notified = createInMemoryNotifier();
     const cancelSessionRes = await hostCancelSession(
       hostCancelNonRefSessionId,
       cancelReason,
-      mockEmail.transport,
+      { notifier: notified.notifier },
       hostUser.client,
     );
 
@@ -674,14 +669,14 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     expect(cancelledSession?.cancel_reason).toBe(cancelReason);
     expect(cancelledSession?.booked_seats).toBe(0);
 
-    // Verify both Guests received session_cancelled emails containing the cancellation reason
-    expect(mockEmail.sentMessages).toHaveLength(2);
-    const recipients = mockEmail.sentMessages.map((m) => m.to).sort();
-    expect(recipients).toEqual([guestA.email, guestB.email].sort());
-    for (const msg of mockEmail.sentMessages) {
-      expect(msg.subject).toContain('Weekend Raku Firing (Non-refundable)');
-      expect(msg.text).toContain(cancelReason);
-      expect(msg.tags).toEqual([{ name: 'event', value: 'session_cancelled' }]);
+    // Verify a session_cancelled event with the reason went out for each affected Booking
+    expect(notified.sent).toHaveLength(2);
+    expect(notified.sent.map((n) => n.booking.id).sort()).toEqual(
+      cancelSessionRes.bookings.map((b) => b.id).sort(),
+    );
+    for (const { event, booking } of notified.sent) {
+      expect(event).toBe('session_cancelled');
+      expect(booking.cancel_reason).toBe(cancelReason);
     }
 
     // Verify Guest A can still fetch their booking with Session details after Session is cancelled
@@ -731,11 +726,11 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     const freeGuestBookingId = freeGuestRes.booking!.id;
     createdBookingIds.push(freeGuestBookingId);
 
-    const mockFreeEmail = createMockEmailTransport();
+    const notifiedFree = createInMemoryNotifier();
     const cancelFreeSessionRes = await hostCancelSession(
       hostCancelFreeSessionId,
       'Heavy rainstorm in Ekkamai',
-      mockFreeEmail.transport,
+      { notifier: notifiedFree.notifier },
       hostUser.client,
     );
     expect(cancelFreeSessionRes.error).toBeNull();
@@ -743,8 +738,10 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     expect(cancelFreeSessionRes.bookings[0].id).toBe(freeGuestBookingId);
     expect(cancelFreeSessionRes.bookings[0].status).toBe('cancelled');
     expect(cancelFreeSessionRes.notificationsDispatched).toBe(1);
-    expect(mockFreeEmail.sentMessages[0].to).toBe(guestC.email);
-    expect(mockFreeEmail.sentMessages[0].text).toContain(
+    expect(notifiedFree.sent).toHaveLength(1);
+    expect(notifiedFree.sent[0].event).toBe('session_cancelled');
+    expect(notifiedFree.sent[0].booking.id).toBe(freeGuestBookingId);
+    expect(notifiedFree.sent[0].booking.cancel_reason).toBe(
       'Heavy rainstorm in Ekkamai',
     );
 
@@ -773,10 +770,10 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     expect(anonMarkRefunded.error).toBeTruthy();
 
     // Owning Host marks refunded -> status = 'refunded', refunded_at set, booking_refunded email sent to Guest A
-    const mockRefundEmail = createMockEmailTransport();
+    const notifiedRefund = createInMemoryNotifier();
     const refundRes = await hostMarkBookingRefunded(
       bookingAId,
-      mockRefundEmail.transport,
+      { notifier: notifiedRefund.notifier },
       hostUser.client,
     );
     expect(refundRes.error).toBeNull();
@@ -785,15 +782,13 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
     expect(refundRes.notificationDispatched).toBe(true);
     expect(refundRes.notificationError).toBeNull();
 
-    expect(mockRefundEmail.sentMessages).toHaveLength(1);
-    const refundMsg = mockRefundEmail.sentMessages[0];
-    expect(refundMsg.to).toBe(guestA.email);
-    expect(refundMsg.subject).toContain('Weekend Raku Firing (Non-refundable)');
-    expect(refundMsg.text).toContain('฿1,800');
-    expect(refundMsg.text).toContain(refundRes.booking!.ticket_code);
-    expect(refundMsg.tags).toEqual([
-      { name: 'event', value: 'booking_refunded' },
-    ]);
+    expect(notifiedRefund.sent).toHaveLength(1);
+    expect(notifiedRefund.sent[0].event).toBe('booking_refunded');
+    expect(notifiedRefund.sent[0].booking).toMatchObject({
+      id: refundRes.booking!.id,
+      ticket_code: refundRes.booking!.ticket_code,
+      total: 1800,
+    });
 
     // Calling mark refunded again on an already-refunded or free-cancelled booking fails cleanly
     const repeatRefund = await hostMarkBookingRefunded(bookingAId, {

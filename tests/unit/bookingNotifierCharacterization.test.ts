@@ -107,7 +107,9 @@ describe('hostMarkBookingRefunded notification', () => {
     const { client } = clientWith(row());
     const notifier = vi.fn().mockRejectedValue('nope');
     const res = await hostMarkBookingRefunded('b1', { client, notifier });
-    expect(res.notificationError).toBe('Guest refund confirmation email failed');
+    expect(res.notificationError).toBe(
+      'Guest refund confirmation email failed',
+    );
   });
 
   it('skips a walk-in without an email address', async () => {
