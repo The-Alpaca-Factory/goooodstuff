@@ -1,7 +1,7 @@
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDateShort } from '../../utils/format';
-import { buildLoginRedirectUrl } from '../../utils/authStatus';
+import { beginSignIn } from '../../checkout/checkout';
 import {
   createListingNavState,
   type ListingOrigin,
@@ -71,13 +71,11 @@ export function UpcomingSessions({
             <Link
               key={session.id}
               to={
-                requiresSignIn
-                  ? buildLoginRedirectUrl(sessionBookUrl)
-                  : sessionBookUrl
+                requiresSignIn ? beginSignIn(sessionBookUrl).to : sessionBookUrl
               }
               state={
                 requiresSignIn
-                  ? { from: sessionBookUrl }
+                  ? beginSignIn(sessionBookUrl).state
                   : createListingNavState(origin)
               }
               className="flex items-center justify-between gap-3 rounded-xl border border-border bg-white px-3.5 py-2.5 transition hover:border-[var(--ink)]/40 active:scale-[0.99]"

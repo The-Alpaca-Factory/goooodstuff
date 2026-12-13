@@ -22,13 +22,10 @@ import { validateEmailAddress } from '../utils/emailContactValidation';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
 import {
   getSessionKey,
-  getSignInBackPath,
-  isSignInRevisit,
-  markSignInReturn,
-  readSignInReturn,
-} from '../utils/signInReturn';
+  readEarlierSignIn,
+  resumeAfterSignIn,
+} from '../checkout/checkout';
 import { parseOAuthCallbackError } from '../utils/oauthCallback';
-import { takeGoogleSignInStarted } from '../utils/googleSignInMarker';
 import { track } from '../services/analytics';
 
 const EXAMPLE_EMAIL = 'mint@example.com';
@@ -53,7 +50,7 @@ export function LoginPage() {
   const isBookingRedirect = Boolean(redirectPath?.startsWith('/listings/'));
   const signUpHref = appendRedirectQuery('/onboarding', redirectPath);
   // Read once on mount: the effect below writes the record, and a StrictMode re-run must not read its own write
-  const [earlierReturn] = useState(() => readSignInReturn());
+  const [earlierReturn] = useState(() => readEarlierSignIn());
   const sessionKey = getSessionKey(session?.access_token);
 
   useEffect(() => {
@@ -85,18 +82,17 @@ export function LoginPage() {
 
   useEffect(() => {
     if (!isSupabaseConfigured || authLoading || !user) return;
-    if (
-      redirectPath &&
-      isSignInRevisit(earlierReturn, redirectPath, sessionKey)
-    ) {
+    const arrival = resumeAfterSignIn({
+      redirectPath,
+      sessionKey,
+      earlierReturn,
+    });
+    if (arrival.kind === 'back') {
       // Back reached a login entry this session already passed; going forward again would trap them
-      navigate(getSignInBackPath(redirectPath), { replace: true });
+      navigate(arrival.to, { replace: true });
       return;
     }
-    if (redirectPath && sessionKey) {
-      markSignInReturn({ redirectPath, sessionKey });
-    }
-    const fromGoogle = takeGoogleSignInStarted();
+    const { fromGoogle } = arrival;
     if (dbProfile && !dbProfile.onboarding_completed) {
       navigate(appendRedirectQuery('/onboarding', redirectPath), {
         replace: true,

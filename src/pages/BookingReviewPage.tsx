@@ -26,12 +26,9 @@ import {
 import { ReviewSummaryCard } from '../components/booking/ReviewSummaryCard';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
-import { buildLoginRedirectUrl, requiresUserSignIn } from '../utils/authStatus';
-import {
-  createListingNavState,
-  getGuestDetails,
-  getListingOrigin,
-} from '../utils/navigation';
+import { requiresUserSignIn } from '../utils/authStatus';
+import { beginSignIn, readCheckout } from '../checkout/checkout';
+import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
 import {
   pickCheckoutDate,
@@ -45,7 +42,7 @@ export default function BookingReviewPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
-  const guestFromState = getGuestDetails(location.state);
+  const guestFromState = readCheckout({ state: location.state });
   const {
     getListing,
     listingsLoading,
@@ -218,7 +215,7 @@ export default function BookingReviewPage() {
     isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
   const currentUrl = `${location.pathname}${location.search}`;
-  const loginRedirectUrl = buildLoginRedirectUrl(currentUrl);
+  const signIn = beginSignIn(currentUrl);
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
 
@@ -251,7 +248,7 @@ export default function BookingReviewPage() {
     const trimmedNote = guestNote.trim();
 
     if (!user) {
-      navigate(loginRedirectUrl, { state: { from: currentUrl } });
+      navigate(signIn.to, { state: signIn.state });
       return;
     }
     if (!selectedSession) {
@@ -326,7 +323,7 @@ export default function BookingReviewPage() {
 
   const handlePrimaryCta = () => {
     if (requiresSignIn) {
-      navigate(loginRedirectUrl, { state: { from: currentUrl } });
+      navigate(signIn.to, { state: signIn.state });
       return;
     }
     if (isFreeListing) {
