@@ -8,10 +8,9 @@ import {
   MapPin,
   Sparkles,
 } from 'lucide-react';
-import type { StudioRow } from '../../lib/supabase';
-import { fetchMyStudio } from '../../services/studioService';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
+import { useMyStudio } from '../../store/useMyStudio';
 import {
   HostSignInPrompt,
   HostStudioLoading,
@@ -40,9 +39,30 @@ export default function HostStudioProfilePage() {
   const { user, authLoading } = useAuthSession();
   const { dbStudio } = useAccount();
 
-  const [studio, setStudio] = useState<StudioRow | null>(dbStudio);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const hydratedRef = useRef(false);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+
+  const {
+    studio,
+    setStudio,
+    loading,
+    error: loadError,
+  } = useMyStudio({
+    onLoaded: (loaded) => {
+      if (loaded && !hydratedRef.current) {
+        hydratedRef.current = true;
+        const nextForm = buildInitialStudioProfileForm(
+          profileRef.current,
+          loaded,
+        );
+        setForm(nextForm);
+        const isCustom = !isPresetNeighborhood(nextForm.primaryNeighborhood);
+        setIsOtherNeighborhood(isCustom);
+        setCustomNeighborhood(isCustom ? nextForm.primaryNeighborhood : '');
+      }
+    },
+  });
 
   const initialForm = buildInitialStudioProfileForm(profile, dbStudio);
   const [form, setForm] = useState<StudioProfileFormValues>(initialForm);
@@ -58,10 +78,7 @@ export default function HostStudioProfilePage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const hydratedRef = useRef(false);
   const lastUserIdRef = useRef<string | null>(null);
-  const profileRef = useRef(profile);
-  profileRef.current = profile;
   const customNeighborhoodInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const neighborhoodSectionRef = useRef<HTMLDivElement>(null);
@@ -72,44 +89,12 @@ export default function HostStudioProfilePage() {
     if (!user) {
       lastUserIdRef.current = null;
       hydratedRef.current = false;
-      setStudio(null);
-      setLoading(false);
       return;
     }
-
     if (lastUserIdRef.current !== user.id) {
       lastUserIdRef.current = user.id;
       hydratedRef.current = false;
     }
-
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(null);
-
-    void fetchMyStudio().then((res) => {
-      if (cancelled) return;
-      if (res.error) {
-        setLoadError(res.error);
-      } else {
-        setStudio(res.studio);
-        if (res.studio && !hydratedRef.current) {
-          hydratedRef.current = true;
-          const nextForm = buildInitialStudioProfileForm(
-            profileRef.current,
-            res.studio,
-          );
-          setForm(nextForm);
-          const isCustom = !isPresetNeighborhood(nextForm.primaryNeighborhood);
-          setIsOtherNeighborhood(isCustom);
-          setCustomNeighborhood(isCustom ? nextForm.primaryNeighborhood : '');
-        }
-      }
-      setLoading(false);
-    });
-
-    return () => {
-      cancelled = true;
-    };
   }, [authLoading, user]);
 
   const needsAuth = !authLoading && !user;

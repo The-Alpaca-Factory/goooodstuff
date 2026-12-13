@@ -5,7 +5,7 @@ import { Loader2, Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
 import type { StudioRow } from '../../lib/supabase';
-import { fetchMyStudio } from '../../services/studioService';
+import { useMyStudio } from '../../store/useMyStudio';
 import {
   createListingWithSessions,
   fetchMyListingBySlug,
@@ -48,45 +48,42 @@ export default function HostListingFormPage() {
 
   const isEditMode = Boolean(slug);
 
-  const [dbStudioState, setDbStudioState] = useState<StudioRow | null>(
-    dbStudio,
-  );
+  const [editStudio, setEditStudio] = useState<StudioRow | null>(dbStudio);
   const [dbListing, setDbListing] = useState<Listing | null>(null);
-  const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
+  const [editLoading, setEditLoading] = useState<boolean>(true);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const newFormStudio = useMyStudio({
+    enabled: !isEditMode,
+    refetchKey: dbStudio,
+  });
+
   useEffect(() => {
+    if (!isEditMode || !slug) return;
     if (authLoading) return;
     if (!user) {
-      setLoadingInitial(false);
+      setEditLoading(false);
       return;
     }
 
     let cancelled = false;
-    setLoadingInitial(true);
+    setEditLoading(true);
 
-    const run = async () => {
-      if (isEditMode && slug) {
-        const res = await fetchMyListingBySlug(slug);
-        if (cancelled) return;
-        setDbStudioState(res.studio ?? dbStudio);
-        setDbListing(res.listing);
-      } else {
-        const res = await fetchMyStudio();
-        if (cancelled) return;
-        setDbStudioState(res.studio ?? dbStudio);
-      }
-      if (!cancelled) {
-        setLoadingInitial(false);
-      }
-    };
+    void fetchMyListingBySlug(slug).then((res) => {
+      if (cancelled) return;
+      setEditStudio(res.studio ?? dbStudio);
+      setDbListing(res.listing);
+      setEditLoading(false);
+    });
 
-    void run();
     return () => {
       cancelled = true;
     };
   }, [isEditMode, slug, user, authLoading, dbStudio]);
+
+  const loadingInitial = isEditMode ? editLoading : newFormStudio.loading;
+  const dbStudioState = isEditMode ? editStudio : newFormStudio.studio;
 
   const existingListing = dbListing ?? undefined;
 
