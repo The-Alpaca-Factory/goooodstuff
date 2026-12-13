@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { track } from '../services/analytics';
 import {
   Link,
@@ -12,10 +13,7 @@ import { useAppStore } from '../store/appStore';
 import { useAuthSession } from '../store/auth';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { BookingCalendar } from '../components/booking/BookingCalendar';
-import {
-  CheckoutListingNotFound,
-  CheckoutLoading,
-} from '../components/booking/CheckoutListingStates';
+import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
 import { DateFooter } from '../components/booking/DateFooter';
 import { DateGuestsSection } from '../components/booking/DateGuestsSection';
 import { SessionTimePicker } from '../components/booking/SessionTimePicker';
@@ -186,7 +184,7 @@ export default function BookingDatePage() {
   }, [maxSelectableSeats, people]);
 
   if ((fetchingListing || listingsLoading) && !listing) {
-    return <CheckoutLoading message="Loading upcoming sessions…" />;
+    return <LoadingScreen message="Loading upcoming sessions…" />;
   }
 
   if (!listing) {

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
   ExternalLink,
-  Loader2,
   Lock,
   RefreshCw,
   Star,
@@ -142,14 +142,7 @@ export default function TicketConfirmationPage() {
   const booking: Booking | LiveBooking | undefined = liveBooking ?? undefined;
 
   if ((authLoading || loadingLive) && !booking) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
-        <Loader2 size={24} className="animate-spin text-muted-foreground" />
-        <p className="text-sm font-medium text-muted-foreground">
-          Loading your Ticket…
-        </p>
-      </div>
-    );
+    return <LoadingScreen message="Loading your Ticket…" />;
   }
 
   if (!authLoading && !user && !booking) {

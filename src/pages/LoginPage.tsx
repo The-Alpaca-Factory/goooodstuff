@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -313,20 +314,7 @@ export function LoginPage() {
       />
 
       {isFinishingAuth ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex flex-1 flex-col items-center justify-center px-6 pb-10 text-center"
-        >
-          <Loader2
-            size={28}
-            className="animate-spin text-[var(--ink)]"
-            aria-hidden="true"
-          />
-          <p className="mt-3 text-[14px] font-semibold text-foreground">
-            Signing you in…
-          </p>
-        </div>
+        <LoadingScreen message="Signing you in…" />
       ) : (
         <form
           onSubmit={(e) => void handleLoginSubmit(e)}

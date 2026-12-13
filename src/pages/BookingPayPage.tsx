@@ -6,6 +6,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { track } from '../services/analytics';
 import {
   useLocation,
@@ -18,10 +19,7 @@ import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { invalidateListingCache } from '../services/listingPrefetch';
-import {
-  CheckoutListingNotFound,
-  CheckoutLoading,
-} from '../components/booking/CheckoutListingStates';
+import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
 import { FreeListingNotice } from '../components/booking/FreeListingNotice';
 import { PayAlert } from '../components/booking/PayAlert';
 import { PayCancellationNotice } from '../components/booking/PayCancellationNotice';
@@ -189,7 +187,7 @@ export default function BookingPayPage() {
   }, []);
 
   if ((fetchingListing || listingsLoading) && !listing) {
-    return <CheckoutLoading message="Loading PromptPay checkout…" />;
+    return <LoadingScreen message="Loading PromptPay checkout…" />;
   }
 
   if (!listing) {
