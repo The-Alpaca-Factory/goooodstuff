@@ -231,3 +231,143 @@ describe('POST /api/notify/booking-lifecycle', () => {
     });
   });
 });
+
+describe('Resend delivery (characterization)', () => {
+  const sendWith = async (
+    env: Record<string, string>,
+    fetchImpl: typeof fetch,
+  ) => {
+    const ctx = makeContext({
+      userId: 'guest',
+      userTables: { bookings: [booking], ...shared },
+      serviceTables,
+      env,
+      fetchImpl,
+    });
+    return call(ctx, 'slip_uploaded');
+  };
+
+  it('dry-run response has the dry_run id shape and a 200', async () => {
+    const res = await call(as('guest'), 'slip_uploaded');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ok: true,
+      event: 'slip_uploaded',
+      provider: 'dry-run',
+      id: expect.stringMatching(/^dry_run_\d+$/),
+    });
+  });
+
+  it('posts the exact Resend request with the default sender and event tag', async () => {
+    const fetchImpl = vi.fn(
+      async () => new Response(JSON.stringify({ id: 'em_9' })),
+    );
+    const res = await sendWith(
+      { RESEND_API_KEY: 're_x' },
+      fetchImpl as unknown as typeof fetch,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ok: true,
+      event: 'slip_uploaded',
+      provider: 'resend',
+      id: 'em_9',
+    });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual({
+      Authorization: 'Bearer re_x',
+      'Content-Type': 'application/json',
+    });
+    const body = JSON.parse(init.body as string);
+    expect(body.from).toBe('Goooodstuff <hello@goooodstuff.th>');
+    expect(body.to).toEqual(['host@example.com']);
+    expect(body.tags).toEqual([{ name: 'event', value: 'slip_uploaded' }]);
+    expect(Object.keys(body).sort()).toEqual(
+      ['from', 'html', 'subject', 'tags', 'text', 'to'].sort(),
+    );
+  });
+
+  it('reads the sender from EMAIL_FROM, not RESEND_FROM_EMAIL', async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({})));
+    const res = await sendWith(
+      {
+        RESEND_API_KEY: 're_x',
+        EMAIL_FROM: 'A <a@x.com>',
+        RESEND_FROM_EMAIL: 'B <b@x.com>',
+      },
+      fetchImpl as unknown as typeof fetch,
+    );
+    const body = JSON.parse(
+      (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1]
+        .body as string,
+    );
+    expect(body.from).toBe('A <a@x.com>');
+    expect(await res.json()).toMatchObject({
+      provider: 'resend',
+      id: expect.stringMatching(/^resend_\d+$/),
+    });
+  });
+
+  it('does not trim the API key', async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({})));
+    await sendWith(
+      { RESEND_API_KEY: ' re_x ' },
+      fetchImpl as unknown as typeof fetch,
+    );
+    const init = (
+      fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
+    )[1];
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer  re_x ',
+    );
+  });
+
+  it('returns 502 with the message when Resend answers 200 with a non-JSON body', async () => {
+    const res = await sendWith(
+      { RESEND_API_KEY: 're_x' },
+      (async () => new Response('not json')) as typeof fetch,
+    );
+    expect(res.status).toBe(502);
+    const body = await res.json();
+    expect(body.ok).toBe(false);
+    expect(typeof body.error).toBe('string');
+  });
+
+  it('returns 502 with the status message when fetch itself throws', async () => {
+    const res = await sendWith({ RESEND_API_KEY: 're_x' }, (async () => {
+      throw new Error('network down');
+    }) as typeof fetch);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ ok: false, error: 'network down' });
+  });
+
+  it('logs the Resend error name, route and event without the body', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await sendWith(
+      { RESEND_API_KEY: 're_x' },
+      (async () =>
+        new Response(JSON.stringify({ name: 'validation_error' }), {
+          status: 422,
+        })) as typeof fetch,
+    );
+    const logged = error.mock.calls.map((c) => JSON.parse(c[0] as string));
+    expect(logged[0]).toMatchObject({
+      message: 'resend error',
+      route: 'booking-lifecycle',
+      event: 'slip_uploaded',
+      status: 422,
+      resendError: 'validation_error',
+    });
+    expect(logged[1]).toMatchObject({
+      message: 'notification send failed',
+      route: 'booking-lifecycle',
+      event: 'slip_uploaded',
+    });
+    error.mockRestore();
+  });
+});

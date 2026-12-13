@@ -1,12 +1,15 @@
 import type { Env, RouteContext } from '../types';
 import { escapeHtml, jsonResponse } from '../http';
-import { log, resendErrorName } from '../log';
+import { sendEmail } from '../email';
 import { canTrigger, loadCallerIsAdmin } from '../triggerAuth';
 
-export type HostVerificationEvent =
-  | 'host_applied'
-  | 'host_approved'
-  | 'host_rejected';
+export const HOST_VERIFICATION_EVENTS = [
+  'host_applied',
+  'host_approved',
+  'host_rejected',
+] as const;
+
+export type HostVerificationEvent = (typeof HOST_VERIFICATION_EVENTS)[number];
 
 interface EmailInput {
   event: HostVerificationEvent;
@@ -128,12 +131,6 @@ function buildEmail(
   };
 }
 
-const VALID_EVENTS: HostVerificationEvent[] = [
-  'host_applied',
-  'host_approved',
-  'host_rejected',
-];
-
 export interface NotifyHostVerificationRequest {
   event: HostVerificationEvent;
   studioId: string;
@@ -159,7 +156,9 @@ export function parseHostVerificationPayload(
   const payload = value as Partial<NotifyHostVerificationRequest> | null;
   if (
     !payload ||
-    !VALID_EVENTS.includes(payload.event as HostVerificationEvent)
+    !(HOST_VERIFICATION_EVENTS as readonly string[]).includes(
+      payload.event as string,
+    )
   ) {
     return 'Invalid event. Expected one of: host_applied, host_approved, host_rejected.';
   }
@@ -263,61 +262,41 @@ export async function handleHostVerification(
     return jsonResponse({ error: email.error }, 400);
   }
 
-  const resendApiKey = ctx.env.RESEND_API_KEY?.trim();
-  const fromAddress =
-    ctx.env.RESEND_FROM_EMAIL?.trim() || 'Goooodstuff <hello@goooodstuff.th>';
+  const result = await sendEmail({
+    apiKey: ctx.env.RESEND_API_KEY?.trim(),
+    from:
+      ctx.env.RESEND_FROM_EMAIL?.trim() || 'Goooodstuff <hello@goooodstuff.th>',
+    email,
+    tags: [
+      { name: 'flow', value: 'host-verification' },
+      { name: 'event', value: payload.event },
+    ],
+    route: 'host-verification',
+    event: payload.event,
+    fetch: ctx.fetch,
+  });
 
-  if (!resendApiKey) {
-    log('info', 'notification dry run', {
-      route: 'host-verification',
-      event: payload.event,
-    });
+  if (result.kind === 'dry-run') {
     return jsonResponse({
       sent: false,
       mode: 'dry-run',
       event: payload.event,
     });
   }
-
-  const resendResponse = await ctx.fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: fromAddress,
-      to: [email.to],
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-      tags: [
-        { name: 'flow', value: 'host-verification' },
-        { name: 'event', value: payload.event },
-      ],
-    }),
-  });
-
-  if (!resendResponse.ok) {
-    log('error', 'resend error', {
-      route: 'host-verification',
-      event: payload.event,
-      status: resendResponse.status,
-      resendError: await resendErrorName(resendResponse),
-    });
+  if (result.kind === 'error') {
     return jsonResponse(
       {
         sent: false,
         mode: 'resend',
-        error: `Resend API error (${resendResponse.status})`,
+        error: `Resend API error (${result.status})`,
       },
       502,
     );
   }
 
-  const resendData = (await resendResponse.json().catch(() => ({}))) as {
-    id?: string;
-  };
+  const resendData = await result
+    .readBody()
+    .catch(() => ({}) as { id?: string });
 
   return jsonResponse({
     sent: true,
