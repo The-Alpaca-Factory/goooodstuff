@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import { formatReviewDate } from '../utils/format';
 import { REVIEW_COLUMNS } from './listingQuery';
 import type { ListingReview } from '../types';
-import { rowsFrom } from './typedSupabase';
+import { rowFrom, rowsFrom } from './typedSupabase';
 
 export { buildReviewsBySlugParams } from './listingQuery';
 import type { DbClient } from '../lib/supabase';
@@ -324,7 +324,7 @@ export async function submitListingReview(
     return { review: null, error: error.message };
   }
 
-  const row = (Array.isArray(data) ? data[0] : data) as DbReviewRow | null;
+  const row = rowFrom<DbReviewRow | null>(Array.isArray(data) ? data[0] : data);
   if (!row) {
     return { review: null, error: 'Review could not be created.' };
   }

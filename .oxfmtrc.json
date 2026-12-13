@@ -8,6 +8,7 @@
     "test-results/",
     "bun.lock",
     "supabase/.temp/",
-    "worker-configuration.d.ts"
+    "worker-configuration.d.ts",
+    "src/lib/database.types.ts"
   ]
 }

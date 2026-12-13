@@ -11,6 +11,7 @@
     "format:check": "oxfmt --check",
     "preview": "vite preview",
     "cf-typegen": "wrangler types",
+    "gen:types": "supabase gen types typescript --project-id xjeajscouihnnsoytfkd --schema public > src/lib/database.types.ts",
     "seed:dev": "node scripts/seed-dev.ts",
     "check:secrets": "node scripts/check-secrets.ts",
     "test": "vitest run",

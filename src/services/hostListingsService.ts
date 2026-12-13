@@ -31,7 +31,7 @@ import type {
 } from '../types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DbClient } from '../lib/supabase';
-import { rowFrom, rowsFrom, type Result } from './typedSupabase';
+import { asJson, rowFrom, rowsFrom, type Result } from './typedSupabase';
 
 export type ListingAssetBucket = 'listing-covers' | 'promptpay-qrs';
 
@@ -505,8 +505,8 @@ function buildListingDbPayload(
     duration_hours: durationHours,
     max_group_size: maxGroupSize,
     cancellation_policy: cancellationPolicy,
-    images,
-    about: {
+    images: asJson(images),
+    about: asJson({
       intro: input.about.intro?.trim() ?? '',
       steps: (input.about.steps ?? []).filter(
         (s) => s.title.trim().length > 0 || s.description.trim().length > 0,
@@ -520,7 +520,7 @@ function buildListingDbPayload(
       goodToKnow: (input.about.goodToKnow ?? [])
         .map((g) => g.trim())
         .filter(Boolean),
-    },
+    }),
     promptpay_qr_url: promptPayQr?.qrImageUrl ?? null,
     promptpay_account_name: promptPayQr?.accountName ?? null,
     promptpay_id: promptPayQr?.promptPayId ?? null,
@@ -808,7 +808,7 @@ export async function updateListingWithSessions(
     };
   }
 
-  const existingSessions = (existingSessionRows ?? []) as DbSessionRow[];
+  const existingSessions = rowsFrom<DbSessionRow>(existingSessionRows);
   const desiredSessions = normalizeDesiredSessions(input);
 
   const existingById = new Map<string, DbSessionRow>();
@@ -989,7 +989,7 @@ export async function updateSessionCapacity(
   }
 
   return {
-    session: (data as DbSessionRow | null) ?? null,
+    session: rowFrom<DbSessionRow | null>(data) ?? null,
     error: null,
   };
 }

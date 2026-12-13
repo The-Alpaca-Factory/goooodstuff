@@ -31,7 +31,13 @@ import type {
   SelectedBookingOptionInput,
 } from '../types';
 import type { DbClient } from '../lib/supabase';
-import { rowFrom, rowsFrom, type Result } from './typedSupabase';
+import {
+  asJson,
+  nullableArg,
+  rowFrom,
+  rowsFrom,
+  type Result,
+} from './typedSupabase';
 
 export type DbBookingStatus =
   | 'pending_verification'
@@ -549,9 +555,9 @@ export async function createFreeBooking(
     p_youths: params.youths,
     p_guest_name: params.guestName.trim(),
     p_guest_contact: params.guestContact.trim(),
-    p_guest_note: params.guestNote?.trim() || null,
+    p_guest_note: nullableArg(params.guestNote?.trim() || null),
     ...(params.selectedOptions && params.selectedOptions.length > 0
-      ? { p_selected_options: params.selectedOptions }
+      ? { p_selected_options: asJson(params.selectedOptions) }
       : {}),
   });
 
@@ -736,9 +742,9 @@ export async function createPaidBooking(
     ...(params.transferSlipRefHint
       ? { p_transfer_slip_ref_hint: params.transferSlipRefHint }
       : {}),
-    p_guest_note: params.guestNote?.trim() || null,
+    p_guest_note: nullableArg(params.guestNote?.trim() || null),
     ...(params.selectedOptions && params.selectedOptions.length > 0
-      ? { p_selected_options: params.selectedOptions }
+      ? { p_selected_options: asJson(params.selectedOptions) }
       : {}),
   });
 

@@ -12,7 +12,7 @@ import {
   type LiveBooking,
 } from './bookingsService';
 import type { DbClient } from '../lib/supabase';
-import { rowFrom, rowsFrom, type Result } from './typedSupabase';
+import { nullableArg, rowFrom, rowsFrom, type Result } from './typedSupabase';
 
 export const OVERDUE_SLIP_THRESHOLD_HOURS = 12;
 export const OVERDUE_SLIP_THRESHOLD_MS =
@@ -575,7 +575,7 @@ export async function addHostWalkInGuest(
     p_guest_contact: params.guestContact?.trim() ?? '',
     p_adults: params.adults,
     p_youths: params.youths,
-    p_guest_note: params.guestNote?.trim() || null,
+    p_guest_note: nullableArg(params.guestNote?.trim() || null),
     p_check_in_now: Boolean(params.checkInNow),
   });
 

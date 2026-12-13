@@ -21,6 +21,7 @@ import {
 } from './studioPrivateFields';
 import type { DbClient } from '../lib/supabase';
 import type { Result } from './typedSupabase';
+import { rowsFrom } from './typedSupabase';
 
 export type { SubmitStudioVerificationInput };
 
@@ -775,7 +776,7 @@ export async function listStudioApplications(
     return { applications: [], error: error.message };
   }
 
-  const rows = (data ?? []) as StudioWithOwnerRow[];
+  const rows = rowsFrom<StudioWithOwnerRow>(data);
   const [draftCounts, withPrivate] = await Promise.all([
     fetchDraftListingCounts(
       client,

@@ -13,6 +13,7 @@ import {
 import { LISTING_PUBLIC_SELECT } from './listingQuery';
 import type { Listing } from '../types';
 import type { DbClient } from '../lib/supabase';
+import { rowFrom } from './typedSupabase';
 
 export * from './listingCardMapper';
 export {
@@ -65,7 +66,7 @@ export async function fetchListingsBySlugs(
 }
 
 export function mapPublicListingRow(row: unknown): Listing | null {
-  const dbRow = row as DbListingRow | null;
+  const dbRow = rowFrom<DbListingRow | null>(row);
   if (!dbRow || !isPubliclyVisibleListingRow(dbRow)) return null;
   return mapDbListingToListing(dbRow, new Date());
 }

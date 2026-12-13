@@ -15,6 +15,7 @@ import {
   mapDbReviewRow,
   type DbReviewRow,
 } from './reviewsService';
+import { rowFrom } from './typedSupabase';
 
 export const LISTING_CACHE_TTL_MS = 30_000;
 
@@ -177,7 +178,7 @@ export function createPlainLoaders(config: PlainFetchConfig) {
       );
       return rows
         ? {
-            reviews: (rows as DbReviewRow[]).map(mapDbReviewRow),
+            reviews: rowFrom<DbReviewRow[]>(rows).map(mapDbReviewRow),
             error: null,
           }
         : null;
