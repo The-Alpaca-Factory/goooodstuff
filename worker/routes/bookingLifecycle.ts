@@ -3,6 +3,7 @@ import type { Env, RouteContext } from '../types';
 import { escapeHtml, jsonResponse } from '../http';
 import { sendEmail } from '../email';
 import { errorFields, log } from '../log';
+import { canTrigger, loadCallerIsAdmin } from '../triggerAuth';
 
 export const BOOKING_LIFECYCLE_EVENTS = [
   'slip_uploaded',
@@ -32,18 +33,6 @@ const REQUIRED_STATUS: Record<BookingLifecycleEvent, string[]> = {
   session_cancelled: ['cancelled_refund_pending', 'cancelled'],
   booking_refunded: ['refunded'],
 };
-
-const GUEST_TRIGGERED: BookingLifecycleEvent[] = [
-  'slip_uploaded',
-  'guest_cancelled',
-];
-const HOST_TRIGGERED: BookingLifecycleEvent[] = [
-  'booking_approved',
-  'booking_rejected',
-  'session_cancelled',
-  'booking_refunded',
-  'slip_overdue',
-];
 
 function formatThb(amount: number): string {
   return `฿${Number(amount).toLocaleString('en-US')}`;
@@ -305,16 +294,12 @@ export async function handleBookingLifecycle(
   }
 
   const [
-    { data: callerProfile },
+    callerIsAdmin,
     { data: studio },
     { data: listing },
     { data: session },
   ] = await Promise.all([
-    db
-      .from('profiles')
-      .select('is_admin')
-      .eq('id', ctx.userId)
-      .maybeSingle<{ is_admin: boolean }>(),
+    loadCallerIsAdmin(db, ctx.userId),
     db
       .from('studios')
       .select('name, owner_id')
@@ -336,14 +321,11 @@ export async function handleBookingLifecycle(
     return jsonResponse({ error: 'Studio not found' }, 404);
   }
 
-  const isGuest = booking.guest_user_id === ctx.userId;
-  const isOwner = studio.owner_id === ctx.userId;
-  const callerIsAdmin = Boolean(callerProfile?.is_admin);
-  const allowed = GUEST_TRIGGERED.includes(payload.event)
-    ? isGuest
-    : HOST_TRIGGERED.includes(payload.event)
-      ? isOwner || callerIsAdmin
-      : false;
+  const allowed = canTrigger(payload.event, {
+    isGuest: booking.guest_user_id === ctx.userId,
+    isOwner: studio.owner_id === ctx.userId,
+    isAdmin: callerIsAdmin,
+  });
   if (!allowed) {
     return jsonResponse(
       { error: 'Not allowed to send this notification' },
