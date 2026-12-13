@@ -10,11 +10,8 @@ import {
   Plus,
   X,
 } from 'lucide-react';
-import {
-  DISCOVER_DATES,
-  formatDateShort,
-  getBangkokDateIso,
-} from '../../data/listings';
+import { DISCOVER_DATES, getBangkokDateIso } from '../../data/listings';
+import { formatDateShort, toIsoDate } from '../../utils/format';
 
 const PRESET_TIMES = ['09:00', '10:00', '14:00', '16:00', '17:30', '19:30'];
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -40,10 +37,6 @@ function parseYearMonth(iso: string): { year: number; month: number } {
   }
   const now = new Date();
   return { year: now.getFullYear(), month: now.getMonth() };
-}
-
-function toIsoDate(year: number, monthIndex: number, day: number): string {
-  return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 interface SessionBuilderProps {

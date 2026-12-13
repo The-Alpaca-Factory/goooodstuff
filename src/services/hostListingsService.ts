@@ -1,12 +1,18 @@
 import { getSessionUser } from '../lib/sessionUser';
-import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
+import { extractBangkokDateAndTime } from '../data/listings';
+import { formatDateShort } from '../utils/format';
 import {
   STUDIO_PUBLIC_COLUMNS,
   getSupabase,
-  supabase as defaultSupabase,
   type StudioPublicRow,
   type StudioRow,
 } from '../lib/supabase';
+import {
+  buildUploadObjectPath,
+  randomShortHex,
+  resolveClient,
+  sanitizeUploadFilename,
+} from './serviceHelpers';
 import { attachStudioPrivateFieldsToOne } from './studioPrivateFields';
 import {
   mapDbListingToListing,
@@ -118,11 +124,7 @@ const HOST_LISTING_SELECT = `
   cancellation_policy,
   images,
   about,
-  promptpay_qr_url,
-  promptpay_account_name,
-  promptpay_id,
-  promptpay_target_type,
-  promptpay_target,
+  payment_destination:listing_payment_destination,
   status,
   rating_avg,
   review_count,
@@ -133,12 +135,7 @@ const HOST_LISTING_SELECT = `
     name,
     bio,
     primary_neighborhood,
-    verification_status,
-    default_promptpay_qr_url,
-    default_promptpay_account_name,
-    default_promptpay_id,
-    default_promptpay_target_type,
-    default_promptpay_target
+    verification_status
   ),
   sessions (
     id,
@@ -151,27 +148,6 @@ const HOST_LISTING_SELECT = `
     cancel_reason
   )
 `;
-
-function resolveClient(options?: HostListingServiceOptions): DbClient | null {
-  return options?.client ?? defaultSupabase;
-}
-
-function randomShortHex(length = 6): string {
-  if (
-    typeof crypto !== 'undefined' &&
-    typeof crypto.getRandomValues === 'function'
-  ) {
-    const bytes = new Uint8Array(Math.ceil(length / 2));
-    crypto.getRandomValues(bytes);
-    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0'))
-      .join('')
-      .slice(0, length);
-  }
-  return Math.random()
-    .toString(16)
-    .slice(2, 2 + length)
-    .padEnd(length, '0');
-}
 
 export function formatHostListingError(
   rawMessage: string | null | undefined,
@@ -227,40 +203,6 @@ export function dataUrlToBlob(dataUrl: string): {
   };
 }
 
-function extensionForMime(mimeType: string): string {
-  switch (mimeType.toLowerCase()) {
-    case 'image/png':
-      return '.png';
-    case 'image/webp':
-      return '.webp';
-    case 'image/jpeg':
-    case 'image/jpg':
-      return '.jpg';
-    default:
-      return '';
-  }
-}
-
-function sanitizeAssetFilename(filename: string, mimeType: string): string {
-  const baseOnly = filename.split(/[\\/]/).pop() ?? 'image';
-  const dotIdx = baseOnly.lastIndexOf('.');
-  const rawStem = dotIdx > 0 ? baseOnly.slice(0, dotIdx) : baseOnly;
-  const rawExt = dotIdx > 0 ? baseOnly.slice(dotIdx).toLowerCase() : '';
-
-  const safeStem =
-    rawStem
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 48) || 'asset';
-
-  const mimeExt = extensionForMime(mimeType);
-  const safeExt =
-    mimeExt || (/^\.[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : '.jpg');
-
-  return `${safeStem}${safeExt}`;
-}
-
 export async function uploadListingAsset(
   bucket: ListingAssetBucket,
   fileOrBlob: File | Blob | string,
@@ -312,8 +254,12 @@ export async function uploadListingAsset(
     };
   }
 
-  const safeName = sanitizeAssetFilename(filename, contentType);
-  const objectPath = `${user.id}/${Date.now()}-${randomShortHex(6)}-${safeName}`;
+  const safeName = sanitizeUploadFilename(filename, contentType, {
+    defaultStem: 'asset',
+    maxStemLength: 48,
+    keepRawExtension: true,
+  });
+  const objectPath = buildUploadObjectPath(user.id, safeName, 6);
 
   const { error: uploadError } = await client.storage
     .from(bucket)

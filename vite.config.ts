@@ -8,6 +8,16 @@ import { inlineCss } from './vite-plugins/inlineCss';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
+  if (mode !== 'test' && !process.env.VITEST) {
+    const missing = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'].filter(
+      (name) => !env[name],
+    );
+    if (missing.length > 0) {
+      throw new Error(
+        `Missing ${missing.join(' and ')}. Run \`supabase start\`, then copy API_URL and ANON_KEY from \`supabase status -o env\` into .env.local as VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (see .env.example).`,
+      );
+    }
+  }
   const rawBase = env.VITE_BASE_PATH || '/';
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 

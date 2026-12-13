@@ -1,15 +1,11 @@
-import { getSessionUser } from '../lib/sessionUser';
 import { supabase as defaultSupabase } from '../lib/supabase';
 import {
-  createWorkerNotifier,
-  createTransportNotifier,
-  type BookingNotificationContext,
+  resolveNotifier,
+  type BookingLifecycleEvent,
   type BookingNotifier,
+  type NotifiableBooking,
 } from '../lib/bookingNotifications';
-import type { EmailTransport } from '../lib/emailTransport';
-import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import type { DbBookingRow, LiveBooking } from './bookingsService';
-import type { DbGuestProfileSummary } from './hostGuestsService';
 import type { DbClient } from '../lib/supabase';
 
 export const FREE_CANCELLATION_CUTOFF_HOURS = 24;
@@ -18,9 +14,7 @@ export const FREE_CANCELLATION_CUTOFF_MS =
 
 export interface CancellationNotificationOptions {
   client?: DbClient | null;
-  emailTransport?: EmailTransport | null;
   notifier?: BookingNotifier | null;
-  notificationContext?: Partial<BookingNotificationContext>;
 }
 
 export interface GuestCancellationEligibility {
@@ -42,145 +36,14 @@ export interface HostCancelSessionResult {
   notificationErrors: string[];
 }
 
-interface DbBookingNotificationRow {
-  id: string;
-  ticket_code: string;
-  guest_name: string;
-  guest_contact: string;
-  adults: number;
-  youths: number;
-  total: number;
-  session?:
-    | {
-        id: string;
-        starts_at: string;
-        cancel_reason?: string | null;
-      }
-    | Array<{
-        id: string;
-        starts_at: string;
-        cancel_reason?: string | null;
-      }>
-    | null;
-  listing?:
-    | {
-        id: string;
-        slug: string;
-        title: string;
-        meeting_point: string;
-      }
-    | Array<{
-        id: string;
-        slug: string;
-        title: string;
-        meeting_point: string;
-      }>
-    | null;
-  studio?:
-    | {
-        id: string;
-        name: string;
-      }
-    | Array<{
-        id: string;
-        name: string;
-      }>
-    | null;
-  guest?: DbGuestProfileSummary | DbGuestProfileSummary[] | null;
-}
-
-const BOOKING_NOTIFY_SELECT_GUEST = `
-  id,
-  ticket_code,
-  guest_name,
-  guest_contact,
-  adults,
-  youths,
-  total,
-  session:sessions (
-    id,
-    starts_at,
-    cancel_reason
-  ),
-  listing:listings (
-    id,
-    slug,
-    title,
-    meeting_point
-  ),
-  studio:studios (
-    id,
-    name
-  )
-`;
-
-const BOOKING_NOTIFY_SELECT_HOST = `
-  id,
-  ticket_code,
-  guest_name,
-  guest_contact,
-  adults,
-  youths,
-  total,
-  session:sessions (
-    id,
-    starts_at,
-    cancel_reason
-  ),
-  listing:listings (
-    id,
-    slug,
-    title,
-    meeting_point
-  ),
-  studio:studios (
-    id,
-    name
-  ),
-  guest:profiles!bookings_guest_user_id_fkey (
-    id,
-    display_name,
-    email,
-    contact_phone_or_line
-  )
-`;
-
-function unwrapJoin<T>(value: T | T[] | null | undefined): T | null {
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value ?? null;
-}
-
-function isEmailTransport(value: unknown): value is EmailTransport {
-  return (
-    Boolean(value) &&
-    typeof value === 'object' &&
-    'send' in (value as Record<string, unknown>) &&
-    typeof (value as { send?: unknown }).send === 'function'
-  );
-}
-
 function normalizeOptions(
-  emailTransportOrOptions?:
-    | EmailTransport
-    | CancellationNotificationOptions
-    | null,
+  options?: CancellationNotificationOptions | null,
   clientOverride?: DbClient | null,
 ): {
   client: DbClient | null;
-  emailTransport: EmailTransport | null | undefined;
   notifier: BookingNotifier | null | undefined;
-  notificationContext: Partial<BookingNotificationContext> | undefined;
 } {
-  if (isEmailTransport(emailTransportOrOptions)) {
-    return {
-      client: clientOverride !== undefined ? clientOverride : defaultSupabase,
-      emailTransport: emailTransportOrOptions,
-      notifier: undefined,
-      notificationContext: undefined,
-    };
-  }
-
-  const opts = emailTransportOrOptions ?? {};
+  const opts = options ?? {};
   return {
     client:
       clientOverride !== undefined
@@ -188,73 +51,43 @@ function normalizeOptions(
         : opts.client !== undefined
           ? opts.client
           : defaultSupabase,
-    emailTransport: opts.emailTransport,
     notifier: opts.notifier,
-    notificationContext: opts.notificationContext,
   };
+}
+
+function toNotifiable(
+  booking: DbBookingRow,
+  extra: Partial<NotifiableBooking> = {},
+): NotifiableBooking {
+  return {
+    id: booking.id,
+    ticket_code: booking.ticket_code,
+    guest_name: booking.guest_name,
+    guest_contact: booking.guest_contact,
+    adults: booking.adults,
+    youths: booking.youths,
+    total: booking.total,
+    ...extra,
+  };
+}
+
+async function notifyBooking(
+  notifier: BookingNotifier,
+  event: BookingLifecycleEvent,
+  booking: NotifiableBooking,
+  fallbackError: string,
+): Promise<string | null> {
+  try {
+    await notifier(event, booking);
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : fallbackError;
+  }
 }
 
 function looksLikeEmail(value: string | null | undefined): boolean {
   const trimmed = value?.trim() ?? '';
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
-}
-
-async function resolveCancellationContext(
-  client: DbClient,
-  bookingId: string,
-  role: 'guest' | 'host',
-  overrides?: Partial<BookingNotificationContext>,
-): Promise<BookingNotificationContext> {
-  const selectClause =
-    role === 'host' ? BOOKING_NOTIFY_SELECT_HOST : BOOKING_NOTIFY_SELECT_GUEST;
-
-  const { data } = await client
-    .from('bookings')
-    .select(selectClause)
-    .eq('id', bookingId)
-    .maybeSingle();
-
-  const row = data as unknown as DbBookingNotificationRow | null;
-  const session = unwrapJoin(row?.session);
-  const listing = unwrapJoin(row?.listing);
-  const studio = unwrapJoin(row?.studio);
-  const guest = unwrapJoin(row?.guest);
-
-  let sessionDateLabel = overrides?.sessionDateLabel ?? null;
-  let sessionTimeLabel = overrides?.sessionTimeLabel ?? null;
-  if ((!sessionDateLabel || !sessionTimeLabel) && session?.starts_at) {
-    const bkk = extractBangkokDateAndTime(session.starts_at);
-    sessionDateLabel = sessionDateLabel ?? formatDateShort(bkk.dateIso);
-    sessionTimeLabel = sessionTimeLabel ?? bkk.time;
-  }
-
-  let hostEmail = overrides?.hostEmail ?? null;
-  if (!hostEmail && role === 'host') {
-    const { data: userData } = await getSessionUser(client);
-    hostEmail = userData.user?.email ?? null;
-  }
-
-  const fallbackGuestContactEmail =
-    row?.guest_contact && looksLikeEmail(row.guest_contact)
-      ? row.guest_contact.trim()
-      : null;
-
-  return {
-    hostEmail,
-    guestEmail:
-      overrides?.guestEmail ??
-      guest?.email?.trim() ??
-      fallbackGuestContactEmail ??
-      null,
-    guestContact: overrides?.guestContact ?? row?.guest_contact ?? null,
-    listingTitle: overrides?.listingTitle ?? listing?.title ?? 'your listing',
-    listingSlug: overrides?.listingSlug ?? listing?.slug ?? null,
-    studioName: overrides?.studioName ?? studio?.name ?? null,
-    sessionDateLabel,
-    sessionTimeLabel,
-    meetingPoint: overrides?.meetingPoint ?? listing?.meeting_point ?? null,
-    cancelReason: overrides?.cancelReason ?? session?.cancel_reason ?? null,
-  };
 }
 
 // Mirrors the guest_cancel_booking RPC rules, so the UI and the server agree
@@ -300,18 +133,13 @@ export function getGuestCancellationEligibility(
 // The Host gets the Guest's contact so they can send the PromptPay refund
 export async function guestCancelBooking(
   bookingId: string,
-  emailTransportOrOptions?:
-    | EmailTransport
-    | CancellationNotificationOptions
-    | null,
+  options?: CancellationNotificationOptions | null,
   clientOverride?: DbClient | null,
 ): Promise<CancellationBookingResult> {
-  const {
-    client,
-    emailTransport,
-    notifier: explicitNotifier,
-    notificationContext,
-  } = normalizeOptions(emailTransportOrOptions, clientOverride);
+  const { client, notifier: explicitNotifier } = normalizeOptions(
+    options,
+    clientOverride,
+  );
 
   if (!client) {
     return {
@@ -349,35 +177,16 @@ export async function guestCancelBooking(
   let notificationDispatched = false;
   let notificationError: string | null = null;
 
-  const notifier: BookingNotifier | null =
-    explicitNotifier !== undefined
-      ? explicitNotifier
-      : emailTransport
-        ? createTransportNotifier(emailTransport, async () =>
-            resolveCancellationContext(client, booking.id, 'guest', {
-              ...notificationContext,
-              guestContact:
-                notificationContext?.guestContact ?? booking.guest_contact,
-            }),
-          )
-        : createWorkerNotifier(client);
+  const notifier = resolveNotifier(client, explicitNotifier);
 
   if (notifier) {
-    try {
-      await notifier('guest_cancelled', {
-        id: booking.id,
-        ticket_code: booking.ticket_code,
-        guest_name: booking.guest_name,
-        guest_contact: booking.guest_contact,
-        adults: booking.adults,
-        youths: booking.youths,
-        total: booking.total,
-      });
-      notificationDispatched = true;
-    } catch (err) {
-      notificationError =
-        err instanceof Error ? err.message : 'Host cancellation email failed';
-    }
+    notificationError = await notifyBooking(
+      notifier,
+      'guest_cancelled',
+      toNotifiable(booking),
+      'Host cancellation email failed',
+    );
+    notificationDispatched = notificationError === null;
   }
 
   return {
@@ -392,18 +201,13 @@ export async function guestCancelBooking(
 export async function hostCancelSession(
   sessionId: string,
   reason: string,
-  emailTransportOrOptions?:
-    | EmailTransport
-    | CancellationNotificationOptions
-    | null,
+  options?: CancellationNotificationOptions | null,
   clientOverride?: DbClient | null,
 ): Promise<HostCancelSessionResult> {
-  const {
-    client,
-    emailTransport,
-    notifier: explicitNotifier,
-    notificationContext,
-  } = normalizeOptions(emailTransportOrOptions, clientOverride);
+  const { client, notifier: explicitNotifier } = normalizeOptions(
+    options,
+    clientOverride,
+  );
 
   if (!client) {
     return {
@@ -448,49 +252,29 @@ export async function hostCancelSession(
   let notificationsDispatched = 0;
   const notificationErrors: string[] = [];
 
+  const notifier = resolveNotifier(client, explicitNotifier);
+
   for (const booking of affectedBookings) {
     // Walk-in bookings without a user profile or email address cannot be emailed
     const isWalkInWithoutEmail =
-      !booking.guest_user_id &&
-      !looksLikeEmail(booking.guest_contact) &&
-      !notificationContext?.guestEmail;
+      !booking.guest_user_id && !looksLikeEmail(booking.guest_contact);
 
     if (isWalkInWithoutEmail) {
       continue;
     }
 
-    const notifier: BookingNotifier | null =
-      explicitNotifier !== undefined
-        ? explicitNotifier
-        : emailTransport
-          ? createTransportNotifier(emailTransport, async () =>
-              resolveCancellationContext(client, booking.id, 'host', {
-                ...notificationContext,
-                cancelReason: trimmedReason,
-              }),
-            )
-          : createWorkerNotifier(client);
-
     if (!notifier) continue;
 
-    try {
-      await notifier('session_cancelled', {
-        id: booking.id,
-        ticket_code: booking.ticket_code,
-        guest_name: booking.guest_name,
-        guest_contact: booking.guest_contact,
-        adults: booking.adults,
-        youths: booking.youths,
-        total: booking.total,
-        cancel_reason: trimmedReason,
-      });
+    const failure = await notifyBooking(
+      notifier,
+      'session_cancelled',
+      toNotifiable(booking, { cancel_reason: trimmedReason }),
+      `Failed to email guest for booking ${booking.ticket_code}`,
+    );
+    if (failure === null) {
       notificationsDispatched += 1;
-    } catch (err) {
-      notificationErrors.push(
-        err instanceof Error
-          ? err.message
-          : `Failed to email guest for booking ${booking.ticket_code}`,
-      );
+    } else {
+      notificationErrors.push(failure);
     }
   }
 
@@ -504,18 +288,13 @@ export async function hostCancelSession(
 
 export async function hostMarkBookingRefunded(
   bookingId: string,
-  emailTransportOrOptions?:
-    | EmailTransport
-    | CancellationNotificationOptions
-    | null,
+  options?: CancellationNotificationOptions | null,
   clientOverride?: DbClient | null,
 ): Promise<CancellationBookingResult> {
-  const {
-    client,
-    emailTransport,
-    notifier: explicitNotifier,
-    notificationContext,
-  } = normalizeOptions(emailTransportOrOptions, clientOverride);
+  const { client, notifier: explicitNotifier } = normalizeOptions(
+    options,
+    clientOverride,
+  );
 
   if (!client) {
     return {
@@ -554,44 +333,20 @@ export async function hostMarkBookingRefunded(
   let notificationError: string | null = null;
 
   const isWalkInWithoutEmail =
-    !booking.guest_user_id &&
-    !looksLikeEmail(booking.guest_contact) &&
-    !notificationContext?.guestEmail;
+    !booking.guest_user_id && !looksLikeEmail(booking.guest_contact);
 
-  if (!isWalkInWithoutEmail) {
-    const notifier: BookingNotifier | null =
-      explicitNotifier !== undefined
-        ? explicitNotifier
-        : emailTransport
-          ? createTransportNotifier(emailTransport, async () =>
-              resolveCancellationContext(
-                client,
-                booking.id,
-                'host',
-                notificationContext,
-              ),
-            )
-          : createWorkerNotifier(client);
+  const notifier = isWalkInWithoutEmail
+    ? null
+    : resolveNotifier(client, explicitNotifier);
 
-    if (notifier) {
-      try {
-        await notifier('booking_refunded', {
-          id: booking.id,
-          ticket_code: booking.ticket_code,
-          guest_name: booking.guest_name,
-          guest_contact: booking.guest_contact,
-          adults: booking.adults,
-          youths: booking.youths,
-          total: booking.total,
-        });
-        notificationDispatched = true;
-      } catch (err) {
-        notificationError =
-          err instanceof Error
-            ? err.message
-            : 'Guest refund confirmation email failed';
-      }
-    }
+  if (notifier) {
+    notificationError = await notifyBooking(
+      notifier,
+      'booking_refunded',
+      toNotifiable(booking),
+      'Guest refund confirmation email failed',
+    );
+    notificationDispatched = notificationError === null;
   }
 
   return {

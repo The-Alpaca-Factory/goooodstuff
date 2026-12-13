@@ -1,5 +1,6 @@
 import { getSessionUser } from '../lib/sessionUser';
 import { supabase } from '../lib/supabase';
+import { formatReviewDate } from '../utils/format';
 import { REVIEW_COLUMNS } from './listingQuery';
 import type { ListingReview } from '../types';
 
@@ -64,19 +65,6 @@ export function getReviewerInitials(name: string): string {
   }
   const chars = Array.from(parts[0]);
   return chars.slice(0, 2).join('').toUpperCase() || 'G';
-}
-
-export function formatReviewDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Bangkok',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
 }
 
 export function mapDbReviewRow(row: DbReviewRow): ListingReviewItem {

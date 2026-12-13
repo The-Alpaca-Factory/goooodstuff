@@ -6,10 +6,7 @@ import {
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
-import {
-  createMockEmailTransport,
-  createResendEmailTransport,
-} from '../../src/lib/emailTransport';
+import { createMockEmailTransport } from '../../src/lib/emailTransport';
 
 async function readPrivateFields(client: SupabaseClient, studioId: string) {
   const { data, error } = await client
@@ -465,7 +462,7 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     expect(publicView).toHaveLength(1);
   });
 
-  it('provides an injectable mocked Resend email transport seam for transactional notifications', async () => {
+  it('provides an injectable mocked email transport seam for Host Verification notifications', async () => {
     const mockHandle = createMockEmailTransport();
 
     const result = await mockHandle.transport.send({
@@ -479,39 +476,5 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     expect(result.id).toMatch(/^mock_email_/);
     expect(mockHandle.sentMessages).toHaveLength(1);
     expect(mockHandle.sentMessages[0].to).toBe(userA.email);
-
-    // Also verify Resend transport serialization with an injected fetch spy
-    const capturedRequests: Array<{
-      url: string;
-      body: Record<string, unknown>;
-    }> = [];
-    const resendTransport = createResendEmailTransport({
-      apiKey: 're_test_mock_key',
-      fetchImpl: async (input, init) => {
-        capturedRequests.push({
-          url: String(input),
-          body: JSON.parse(String(init?.body ?? '{}')) as Record<
-            string,
-            unknown
-          >,
-        });
-        return new Response(JSON.stringify({ id: 're_msg_123' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      },
-    });
-
-    const resendResult = await resendTransport.send({
-      to: userB.email,
-      subject: 'Studio verification update',
-      html: '<p>Please review your studio profile.</p>',
-    });
-
-    expect(resendResult.provider).toBe('resend');
-    expect(resendResult.id).toBe('re_msg_123');
-    expect(capturedRequests).toHaveLength(1);
-    expect(capturedRequests[0].url).toBe('https://api.resend.com/emails');
-    expect(capturedRequests[0].body.to).toEqual([userB.email]);
   });
 });

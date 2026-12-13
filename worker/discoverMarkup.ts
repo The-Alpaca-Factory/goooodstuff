@@ -1,6 +1,7 @@
-import { ALL_CATEGORIES, formatPrice } from '../src/data/listings';
+import { ALL_CATEGORIES } from '../src/data/listings';
 import type { Listing, ListingCategory } from '../src/types';
 import { getListingCategoryLabel } from '../src/utils/category';
+import { formatPrice } from '../src/utils/format';
 import {
   getRemainingSeatsLabel,
   getSessionLabelForDate,

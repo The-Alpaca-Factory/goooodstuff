@@ -1,13 +1,9 @@
-import { getSessionUser } from '../lib/sessionUser';
 import { supabase as defaultSupabase } from '../lib/supabase';
+import { unwrapJoin } from './serviceHelpers';
 import {
-  createWorkerNotifier,
-  createTransportNotifier,
-  type BookingNotificationContext,
+  resolveNotifier,
   type BookingNotifier,
 } from '../lib/bookingNotifications';
-import type { EmailTransport } from '../lib/emailTransport';
-import { extractBangkokDateAndTime, formatDateShort } from '../data/listings';
 import {
   mapDbBookingToLiveBooking,
   mapDbStatusToTabStatus,
@@ -61,9 +57,7 @@ export interface HostGuestServiceOptions {
 
 export interface HostNotificationOptions {
   client?: DbClient | null;
-  emailTransport?: EmailTransport | null;
   notifier?: BookingNotifier | null;
-  notificationContext?: Partial<BookingNotificationContext>;
 }
 
 export interface HostBookingMutationResult {
@@ -187,20 +181,6 @@ const HOST_BOOKING_SELECT = `
   )
 `;
 
-function unwrapJoin<T>(value: T | T[] | null | undefined): T | null {
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value ?? null;
-}
-
-function isEmailTransport(value: unknown): value is EmailTransport {
-  return (
-    Boolean(value) &&
-    typeof value === 'object' &&
-    'send' in (value as Record<string, unknown>) &&
-    typeof (value as { send?: unknown }).send === 'function'
-  );
-}
-
 function isSupabaseClientLike(value: unknown): value is DbClient {
   return (
     Boolean(value) &&
@@ -211,24 +191,13 @@ function isSupabaseClientLike(value: unknown): value is DbClient {
 }
 
 function normalizeNotificationOptions(
-  emailTransportOrOptions?: EmailTransport | HostNotificationOptions | null,
+  options?: HostNotificationOptions | null,
   clientOverride?: DbClient | null,
 ): {
   client: DbClient | null;
-  emailTransport: EmailTransport | null | undefined;
   notifier: BookingNotifier | null | undefined;
-  notificationContext: Partial<BookingNotificationContext> | undefined;
 } {
-  if (isEmailTransport(emailTransportOrOptions)) {
-    return {
-      client: clientOverride !== undefined ? clientOverride : defaultSupabase,
-      emailTransport: emailTransportOrOptions,
-      notifier: undefined,
-      notificationContext: undefined,
-    };
-  }
-
-  const opts = emailTransportOrOptions ?? {};
+  const opts = options ?? {};
   return {
     client:
       clientOverride !== undefined
@@ -236,9 +205,7 @@ function normalizeNotificationOptions(
         : opts.client !== undefined
           ? opts.client
           : defaultSupabase,
-    emailTransport: opts.emailTransport,
     notifier: opts.notifier,
-    notificationContext: opts.notificationContext,
   };
 }
 
@@ -295,51 +262,6 @@ export function mapDbHostBookingRow(
     sessionCapacity: session?.capacity ?? null,
     sessionBookedSeats: session?.booked_seats ?? null,
     sessionStatus: session?.status ?? null,
-  };
-}
-
-async function resolveBookingNotificationContext(
-  client: DbClient,
-  bookingId: string,
-  overrides?: Partial<BookingNotificationContext>,
-): Promise<BookingNotificationContext> {
-  const { data } = await client
-    .from('bookings')
-    .select(HOST_BOOKING_SELECT)
-    .eq('id', bookingId)
-    .maybeSingle();
-
-  const row = data as unknown as DbHostBookingRow | null;
-  const session = unwrapJoin(row?.session);
-  const listing = unwrapJoin(row?.listing);
-  const studio = unwrapJoin(row?.studio);
-  const guest = unwrapJoin(row?.guest);
-
-  let sessionDateLabel = overrides?.sessionDateLabel ?? null;
-  let sessionTimeLabel = overrides?.sessionTimeLabel ?? null;
-  if ((!sessionDateLabel || !sessionTimeLabel) && session?.starts_at) {
-    const bkk = extractBangkokDateAndTime(session.starts_at);
-    sessionDateLabel = sessionDateLabel ?? formatDateShort(bkk.dateIso);
-    sessionTimeLabel = sessionTimeLabel ?? bkk.time;
-  }
-
-  let hostEmail = overrides?.hostEmail ?? null;
-  if (!hostEmail) {
-    const { data: userData } = await getSessionUser(client);
-    hostEmail = userData.user?.email ?? null;
-  }
-
-  return {
-    hostEmail,
-    guestEmail: overrides?.guestEmail ?? guest?.email ?? null,
-    listingTitle: overrides?.listingTitle ?? listing?.title ?? 'your listing',
-    listingSlug: overrides?.listingSlug ?? listing?.slug ?? null,
-    studioName: overrides?.studioName ?? studio?.name ?? null,
-    sessionDateLabel,
-    sessionTimeLabel,
-    meetingPoint: overrides?.meetingPoint ?? listing?.meeting_point ?? null,
-    rejectionReason:
-      overrides?.rejectionReason ?? row?.rejection_reason ?? null,
   };
 }
 
@@ -509,15 +431,13 @@ export function applyHostBookingUpdate(
 
 export async function approveHostBooking(
   bookingId: string,
-  emailTransportOrOptions?: EmailTransport | HostNotificationOptions | null,
+  options?: HostNotificationOptions | null,
   clientOverride?: DbClient | null,
 ): Promise<HostBookingMutationResult> {
-  const {
-    client,
-    emailTransport,
-    notifier: explicitNotifier,
-    notificationContext,
-  } = normalizeNotificationOptions(emailTransportOrOptions, clientOverride);
+  const { client, notifier: explicitNotifier } = normalizeNotificationOptions(
+    options,
+    clientOverride,
+  );
 
   if (!client) {
     return {
@@ -549,18 +469,7 @@ export async function approveHostBooking(
 
   const booking = data as unknown as DbBookingRow;
 
-  const notifier: BookingNotifier | null =
-    explicitNotifier !== undefined
-      ? explicitNotifier
-      : emailTransport
-        ? createTransportNotifier(emailTransport, async () =>
-            resolveBookingNotificationContext(
-              client,
-              booking.id,
-              notificationContext,
-            ),
-          )
-        : createWorkerNotifier(client);
+  const notifier = resolveNotifier(client, explicitNotifier);
 
   const notification = notifier
     ? dispatchNotification(
@@ -583,15 +492,13 @@ export async function approveHostBooking(
 export async function rejectHostBooking(
   bookingId: string,
   reason: string,
-  emailTransportOrOptions?: EmailTransport | HostNotificationOptions | null,
+  options?: HostNotificationOptions | null,
   clientOverride?: DbClient | null,
 ): Promise<HostBookingMutationResult> {
-  const {
-    client,
-    emailTransport,
-    notifier: explicitNotifier,
-    notificationContext,
-  } = normalizeNotificationOptions(emailTransportOrOptions, clientOverride);
+  const { client, notifier: explicitNotifier } = normalizeNotificationOptions(
+    options,
+    clientOverride,
+  );
 
   if (!client) {
     return {
@@ -633,17 +540,7 @@ export async function rejectHostBooking(
 
   const booking = data as unknown as DbBookingRow;
 
-  const notifier: BookingNotifier | null =
-    explicitNotifier !== undefined
-      ? explicitNotifier
-      : emailTransport
-        ? createTransportNotifier(emailTransport, async () =>
-            resolveBookingNotificationContext(client, booking.id, {
-              ...notificationContext,
-              rejectionReason: booking.rejection_reason ?? trimmedReason,
-            }),
-          )
-        : createWorkerNotifier(client);
+  const notifier = resolveNotifier(client, explicitNotifier);
 
   const notification = notifier
     ? dispatchNotification(
@@ -726,15 +623,13 @@ export async function addHostWalkInGuest(
 
 export async function sendOverdueSlipReminder(
   booking: OverdueSlipReminderTarget,
-  emailTransportOrOptions?: EmailTransport | HostNotificationOptions | null,
+  options?: HostNotificationOptions | null,
   clientOverride?: DbClient | null,
 ): Promise<SendOverdueReminderResult> {
-  const {
-    client,
-    emailTransport,
-    notifier: explicitNotifier,
-    notificationContext,
-  } = normalizeNotificationOptions(emailTransportOrOptions, clientOverride);
+  const { client, notifier: explicitNotifier } = normalizeNotificationOptions(
+    options,
+    clientOverride,
+  );
 
   const dbStatus =
     ('dbStatus' in booking && booking.dbStatus) ||
@@ -775,49 +670,7 @@ export async function sendOverdueSlipReminder(
         ? booking.total
         : 0;
 
-  const notifier: BookingNotifier | null =
-    explicitNotifier !== undefined
-      ? explicitNotifier
-      : emailTransport
-        ? createTransportNotifier(emailTransport, async () => {
-            const directHostEmail =
-              notificationContext?.hostEmail ??
-              ('hostEmail' in booking ? booking.hostEmail : null);
-            const directListingTitle =
-              notificationContext?.listingTitle ??
-              ('activityTitle' in booking ? booking.activityTitle : undefined);
-
-            if (directHostEmail && directListingTitle) {
-              return {
-                hostEmail: directHostEmail,
-                listingTitle: directListingTitle,
-                sessionDateLabel:
-                  notificationContext?.sessionDateLabel ??
-                  ('date' in booking && booking.date
-                    ? formatDateShort(booking.date)
-                    : null),
-                sessionTimeLabel:
-                  notificationContext?.sessionTimeLabel ??
-                  ('time' in booking ? (booking.time ?? null) : null),
-              };
-            }
-
-            if (client) {
-              return resolveBookingNotificationContext(
-                client,
-                booking.id,
-                notificationContext,
-              );
-            }
-
-            return {
-              hostEmail: directHostEmail ?? null,
-              listingTitle: directListingTitle ?? 'your listing',
-            };
-          })
-        : client
-          ? createWorkerNotifier(client)
-          : null;
+  const notifier = resolveNotifier(client, explicitNotifier);
 
   if (!notifier) {
     return {

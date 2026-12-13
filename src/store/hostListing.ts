@@ -8,9 +8,8 @@ import type {
   ListingImage,
   TimeOfDay,
 } from '../types';
+import { formatSessionBadge } from '../utils/format';
 import { sanitizePromptPayQr } from './savedItems';
-
-const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function computeBudgetTier(price: number): BudgetTier {
   if (price <= 600) return '฿';
@@ -38,18 +37,6 @@ export function computeTimeOfDay(timeStr: string): TimeOfDay {
   if (hour < 12) return 'Morning';
   if (hour < 17) return 'Afternoon';
   return 'Evening';
-}
-
-export function formatNextSessionLabel(
-  dateIso: string,
-  timeStr: string,
-): string {
-  const parts = dateIso.split('-').map(Number);
-  if (parts.length === 3 && !parts.some((n) => Number.isNaN(n))) {
-    const d = new Date(parts[0], parts[1] - 1, parts[2]);
-    return `${WEEKDAYS_SHORT[d.getDay()]} ${timeStr}`;
-  }
-  return timeStr;
 }
 
 export function normalizeSessionTimes(
@@ -156,7 +143,7 @@ export function buildHostListing(
     reviewCount: existing?.reviewCount ?? 0,
     distanceKm,
     timeOfDay: computeTimeOfDay(defaultTime),
-    nextSlotLabel: formatNextSessionLabel(defaultDate, defaultTime),
+    nextSlotLabel: formatSessionBadge(defaultDate, defaultTime),
     defaultDate,
     defaultTime,
     slots: cleanSessionTimes,

@@ -1,4 +1,4 @@
-import { formatSessionBadge } from '../data/listings';
+import { formatSessionBadge } from './format';
 import type { Listing } from '../types';
 
 export function getSessionLabelForDate(

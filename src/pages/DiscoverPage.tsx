@@ -7,7 +7,8 @@ import {
   useState,
 } from 'react';
 import { track } from '../services/analytics';
-import { ALL_CATEGORIES, formatDateShort } from '../data/listings';
+import { ALL_CATEGORIES } from '../data/listings';
+import { formatDateShort } from '../utils/format';
 import {
   useAppActions,
   useListingsSlice,

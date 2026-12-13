@@ -4,9 +4,9 @@ import {
   DISCOVER_DATES,
   extractBangkokDateAndTime,
   formatCancellationPolicyLabel,
-  formatSessionBadge,
   getPresetPhotoForCategory,
 } from '../data/listings';
+import { formatSessionBadge } from '../utils/format';
 import type {
   ListingAbout,
   ListingAboutStep,
@@ -33,11 +33,14 @@ export interface DbStudioSummary {
   bio: string;
   primary_neighborhood: string;
   verification_status: StudioVerificationStatus;
-  default_promptpay_qr_url?: string | null;
-  default_promptpay_account_name?: string | null;
-  default_promptpay_id?: string | null;
-  default_promptpay_target_type?: string | null;
-  default_promptpay_target?: string | null;
+}
+
+export interface DbPaymentDestination {
+  qr_url: string | null;
+  account_name: string | null;
+  promptpay_id: string | null;
+  target_type: string | null;
+  target: string | null;
 }
 
 export interface DbSessionRow {
@@ -78,11 +81,7 @@ export interface DbListingRow {
   cancellation_policy: CancellationPolicy;
   images: unknown;
   about: unknown;
-  promptpay_qr_url: string | null;
-  promptpay_account_name: string | null;
-  promptpay_id: string | null;
-  promptpay_target_type?: string | null;
-  promptpay_target?: string | null;
+  payment_destination?: DbPaymentDestination | null;
   status: ListingStatus;
   rating_avg: number | string;
   review_count: number;
@@ -396,29 +395,13 @@ export function mapDbListingToListing(
     studio?.bio?.trim() ||
     `Independent Bangkok host sharing hands-on sessions in ${row.neighborhood}.`;
 
-  const effectiveQrUrl =
-    row.promptpay_qr_url?.trim() ||
-    studio?.default_promptpay_qr_url?.trim() ||
-    '';
-  const hasListingQr = Boolean(row.promptpay_qr_url?.trim());
-  const effectiveAccountName = hasListingQr
-    ? row.promptpay_account_name?.trim() ||
-      studio?.default_promptpay_account_name?.trim()
-    : studio?.default_promptpay_account_name?.trim() ||
-      row.promptpay_account_name?.trim();
-  const effectivePromptPayId = hasListingQr
-    ? row.promptpay_id?.trim() || studio?.default_promptpay_id?.trim()
-    : studio?.default_promptpay_id?.trim() || row.promptpay_id?.trim();
-
-  const targetType = hasListingQr
-    ? row.promptpay_target_type
-    : studio?.default_promptpay_target_type;
-  const targetValue = hasListingQr
-    ? row.promptpay_target
-    : studio?.default_promptpay_target;
+  const destination = row.payment_destination;
+  const effectiveQrUrl = destination?.qr_url ?? '';
+  const effectiveAccountName = destination?.account_name;
+  const effectivePromptPayId = destination?.promptpay_id;
   const listingTarget =
-    targetValue && isPromptPayTargetType(targetType)
-      ? { type: targetType, target: targetValue }
+    destination?.target && isPromptPayTargetType(destination.target_type)
+      ? { type: destination.target_type, target: destination.target }
       : undefined;
 
   const promptPayQr: PromptPayQrConfig | undefined = effectiveQrUrl
@@ -531,9 +514,7 @@ export function mapDbListingCardToListing(
       youth_note: null,
       cancellation_policy: 'free_24h',
       about: null,
-      promptpay_qr_url: null,
-      promptpay_account_name: null,
-      promptpay_id: null,
+      payment_destination: null,
       updated_at: row.created_at,
       studio: studio ? { ...studio, bio: '', primary_neighborhood: '' } : null,
       sessions: row.sessions?.map((session) => ({

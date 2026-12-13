@@ -8,7 +8,7 @@ import {
   Ticket,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatDateShort, formatPrice } from '../../data/listings';
+import { formatDateShort, formatPrice } from '../../utils/format';
 import {
   formatBookingPaymentLabel,
   getBookingStatusDisplay,

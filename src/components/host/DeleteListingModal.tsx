@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Trash2, X } from 'lucide-react';
 import type { Listing } from '../../types';
-import { formatPrice } from '../../data/listings';
+import { formatPrice } from '../../utils/format';
 
 interface DeleteListingModalProps {
   listing: Listing | null;

@@ -6,16 +6,19 @@ import {
 import { getSessionUser } from '../lib/sessionUser';
 import { supabase } from '../lib/supabase';
 import {
-  createWorkerNotifier,
-  createTransportNotifier,
+  resolveNotifier,
   type BookingNotifier,
 } from '../lib/bookingNotifications';
-import type { EmailTransport } from '../lib/emailTransport';
 import {
   ALL_CATEGORIES,
   extractBangkokDateAndTime,
   getPresetPhotoForCategory,
 } from '../data/listings';
+import {
+  buildUploadObjectPath,
+  sanitizeUploadFilename,
+  unwrapJoin,
+} from './serviceHelpers';
 import { formatPaymentMethodLabel } from '../utils/payment';
 import { migrateLegacyActivityImageUrl } from '../utils/url';
 import type {
@@ -156,11 +159,6 @@ export interface CreatePaidBookingParams {
 export interface CreatePaidBookingOptions {
   client?: DbClient | null;
   notifier?: BookingNotifier | null;
-  emailTransport?: EmailTransport | null;
-  notificationContext?: {
-    hostEmail: string;
-    listingTitle: string;
-  };
 }
 
 export interface CreatePaidBookingResult {
@@ -209,11 +207,6 @@ export interface BookingStatusDisplay {
 }
 
 const VALID_CATEGORIES = new Set<string>([...ALL_CATEGORIES, 'Other']);
-
-function unwrapJoin<T>(value: T | T[] | null | undefined): T | null {
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value ?? null;
-}
 
 function resolveCategory(raw: string | undefined): ListingCategory {
   if (raw && VALID_CATEGORIES.has(raw)) {
@@ -584,21 +577,6 @@ export async function createFreeBooking(
   };
 }
 
-function randomShortHex(bytes = 6): string {
-  if (
-    typeof crypto !== 'undefined' &&
-    typeof crypto.getRandomValues === 'function'
-  ) {
-    const arr = new Uint8Array(bytes);
-    crypto.getRandomValues(arr);
-    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
-  }
-  return Math.random()
-    .toString(16)
-    .slice(2, 2 + bytes * 2)
-    .padEnd(bytes * 2, '0');
-}
-
 function slipDataUrlToBlob(dataUrl: string): { blob: Blob; mimeType: string } {
   const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
   if (!match) {
@@ -616,34 +594,6 @@ function slipDataUrlToBlob(dataUrl: string): { blob: Blob; mimeType: string } {
     blob: new Blob([bytes], { type: mimeType }),
     mimeType,
   };
-}
-
-function extensionForSlipMime(mimeType: string): string {
-  switch (mimeType.toLowerCase()) {
-    case 'image/png':
-      return '.png';
-    case 'image/webp':
-      return '.webp';
-    case 'image/jpeg':
-    case 'image/jpg':
-      return '.jpg';
-    default:
-      return '';
-  }
-}
-
-function sanitizeSlipFilename(filename: string, mimeType: string): string {
-  const baseOnly = filename.split(/[\\/]/).pop() ?? 'transfer-slip';
-  const dotIdx = baseOnly.lastIndexOf('.');
-  const rawStem = dotIdx > 0 ? baseOnly.slice(0, dotIdx) : baseOnly;
-  const safeStem =
-    rawStem
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 40) || 'transfer-slip';
-  const safeExt = extensionForSlipMime(mimeType) || '.jpg';
-  return `${safeStem}${safeExt}`;
 }
 
 function formatTransferSlipError(raw: string): string {
@@ -726,8 +676,12 @@ export async function uploadTransferSlip(
     };
   }
 
-  const safeName = sanitizeSlipFilename(filename, contentType);
-  const objectPath = `${user.id}/${Date.now()}-${randomShortHex(6)}-${safeName}`;
+  const safeName = sanitizeUploadFilename(filename, contentType, {
+    defaultStem: 'transfer-slip',
+    maxStemLength: 40,
+    keepRawExtension: false,
+  });
+  const objectPath = buildUploadObjectPath(user.id, safeName, 12);
 
   const { error: uploadError } = await client.storage
     .from(TRANSFER_SLIPS_BUCKET)
@@ -828,15 +782,7 @@ export async function createPaidBooking(
   let notificationDispatched = false;
   let notificationError: string | null = null;
 
-  const notifier: BookingNotifier | null =
-    options?.notifier !== undefined
-      ? options.notifier
-      : options?.emailTransport && options?.notificationContext
-        ? createTransportNotifier(
-            options.emailTransport,
-            async () => options.notificationContext!,
-          )
-        : createWorkerNotifier(client);
+  const notifier = resolveNotifier(client, options?.notifier);
 
   if (notifier) {
     try {

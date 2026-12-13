@@ -11,7 +11,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Booking } from '../../types';
-import { formatDateShort, formatPrice } from '../../data/listings';
+import {
+  formatDateShort,
+  formatPartySummary,
+  formatPrice,
+} from '../../utils/format';
 import { getListingCategoryLabel } from '../../utils/category';
 import {
   formatBookingPaymentLabel,
@@ -19,7 +23,6 @@ import {
   isLiveBooking,
   type LiveBooking,
 } from '../../services/bookingsService';
-import { formatParticipantsSummary } from '../../utils/booking';
 
 interface TicketCardProps {
   booking: Booking | LiveBooking;
@@ -227,7 +230,7 @@ export function TicketCard({ booking }: TicketCardProps) {
                 Guests
               </p>
               <p className="mt-1 text-[13px] font-bold text-ink">
-                {formatParticipantsSummary(booking.adults, booking.youths)}
+                {formatPartySummary(booking.adults, booking.youths, '1 Adult')}
               </p>
               {booking.guestName && (
                 <p className="mt-0.5 truncate text-[11px] font-medium text-ink/65">

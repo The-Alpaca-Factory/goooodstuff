@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Listing, Booking, Session } from '../../types';
-import { formatDateShort, formatPrice } from '../../data/listings';
+import { formatDateShort, formatPrice } from '../../utils/format';
 import { useAppStore } from '../../store/appStore';
 
 interface AddWalkInModalProps {
@@ -84,7 +84,7 @@ export function AddWalkInModal({
     const preferred =
       sessionsOnDate.find((s) => s.remainingSeats > 0) ?? sessionsOnDate[0];
     setSelectedSessionId(preferred?.id ?? '');
-  }, [open, initialDate, liveSessions, listing.defaultTime]);
+  }, [open, initialDate, liveSessions]);
 
   useEffect(() => {
     if (!open) return;

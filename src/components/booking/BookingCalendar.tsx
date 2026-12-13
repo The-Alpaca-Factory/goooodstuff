@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getBangkokDateIso } from '../../data/listings';
 import type { Session } from '../../types';
+import { toIsoDate } from '../../utils/format';
 
 interface BookingCalendarProps {
   /** Map of ISO date (YYYY-MM-DD) -> available Session start times */
@@ -33,10 +34,6 @@ function parseYearMonth(iso: string): { year: number; month: number } | null {
   const [year, month] = parts;
   if (month < 1 || month > 12) return null;
   return { year, month: month - 1 };
-}
-
-function toIso(year: number, monthIndex: number, day: number): string {
-  return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 export function BookingCalendar({
@@ -120,7 +117,7 @@ export function BookingCalendar({
     cells.push({ day: null });
   }
   for (let day = 1; day <= daysInMonth; day++) {
-    cells.push({ day, iso: toIso(year, month, day) });
+    cells.push({ day, iso: toIsoDate(year, month, day) });
   }
 
   const goPrevMonth = () => {
