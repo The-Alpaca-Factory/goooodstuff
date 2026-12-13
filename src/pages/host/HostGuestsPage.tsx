@@ -1,23 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { track } from '../../services/analytics';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '../../store/appStore';
 import { useAuth } from '../../store/auth';
 import { isSupabaseConfigured } from '../../lib/supabase';
-import {
-  createTransferSlipSignedUrl,
-  isLiveBooking,
-} from '../../services/bookingsService';
+import { isLiveBooking } from '../../services/bookingsService';
 import {
   approveHostBooking,
   rejectHostBooking,
   type HostGuestBooking,
 } from '../../services/hostGuestsService';
-import {
-  hostCancelSession,
-  hostMarkBookingRefunded,
-} from '../../services/cancellationService';
-import type { Session } from '../../types';
+import { hostMarkBookingRefunded } from '../../services/cancellationService';
 import { AddWalkInModal } from '../../components/host/AddWalkInModal';
 import { GuestsLoadErrorBanner } from '../../components/host/GuestsLoadErrorBanner';
 import { GuestsPageHeader } from '../../components/host/GuestsPageHeader';
@@ -33,7 +26,11 @@ import {
 } from '../../components/host/HostGuestsStateScreens';
 import { HostTransferSlipModal } from '../../components/host/HostTransferSlipModal';
 import { useHostGuestsLiveList } from '../../components/host/useHostGuestsLiveList';
+import { useHostAction } from '../../components/host/useHostAction';
 import { useHostGuestsView } from '../../components/host/useHostGuestsView';
+import { useSessionCancel } from '../../components/host/useSessionCancel';
+import { useSlipViewer } from '../../components/host/useSlipViewer';
+import { guestDisplayName } from '../../utils/guestName';
 import { buildGuestListCsv } from '../../utils/guestListCsv';
 import { copyTextToClipboard } from '../../utils/browserActions';
 import { downloadCsvFile } from '../../utils/guestListFileActions';
@@ -51,27 +48,20 @@ export default function HostGuestsPage() {
 
   const localListing = getListing(slug);
 
-  const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
+  const { busyBookingId, runHostAction } = useHostAction();
 
   const [selectedDate, setSelectedDate] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<HostStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [walkInOpen, setWalkInOpen] = useState(false);
 
-  const [sessionToCancel, setSessionToCancel] = useState<Session | null>(null);
-  const [sessionCancelReason, setSessionCancelReason] = useState('');
-  const [sessionCancelError, setSessionCancelError] = useState<string | null>(
-    null,
-  );
-  const [cancellingSession, setCancellingSession] = useState(false);
-
-  const [slipBooking, setSlipBooking] = useState<HostGuestBooking | null>(null);
-  const [slipSignedUrl, setSlipSignedUrl] = useState<string | null>(null);
-  const [slipLoading, setSlipLoading] = useState(false);
-  const [slipError, setSlipError] = useState<string | null>(null);
-  const [slipRejectOpen, setSlipRejectOpen] = useState(false);
-  const [slipRejectReason, setSlipRejectReason] = useState('');
-  const [slipRejectError, setSlipRejectError] = useState<string | null>(null);
+  const slip = useSlipViewer();
+  const {
+    slipBooking,
+    open: openSlipViewer,
+    close: closeSlip,
+    closeFor: closeSlipFor,
+  } = slip;
 
   const {
     liveListing,
@@ -82,32 +72,46 @@ export default function HostGuestsPage() {
     applyBookingUpdate,
   } = useHostGuestsLiveList({ slug, authLoading, user });
 
+  const sessionCancel = useSessionCancel(() =>
+    loadLiveGuestList({ silent: true }),
+  );
+  const {
+    session: sessionToCancel,
+    cancelling: cancellingSession,
+    reset: resetSessionCancel,
+    close: closeSessionModal,
+  } = sessionCancel;
+
   useEffect(() => {
     setSelectedDate('all');
     setStatusFilter('all');
     setSearchQuery('');
     setWalkInOpen(false);
-    setSlipBooking(null);
-    setSessionToCancel(null);
-    setSessionCancelReason('');
-    setSessionCancelError(null);
-  }, [slug]);
+    closeSlip();
+    resetSessionCancel();
+  }, [slug, closeSlip, resetSessionCancel]);
 
   useEffect(() => {
     if (!slipBooking && !sessionToCancel) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (sessionToCancel && !cancellingSession) {
-          setSessionToCancel(null);
-          setSessionCancelError(null);
+          closeSessionModal();
         } else if (slipBooking && busyBookingId !== slipBooking.id) {
-          setSlipBooking(null);
+          closeSlip();
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [slipBooking, sessionToCancel, cancellingSession, busyBookingId]);
+  }, [
+    slipBooking,
+    sessionToCancel,
+    cancellingSession,
+    busyBookingId,
+    closeSlip,
+    closeSessionModal,
+  ]);
 
   const listing = isSupabaseConfigured ? liveListing : localListing;
 
@@ -134,143 +138,60 @@ export default function HostGuestsPage() {
     sessionToCancel,
   });
 
-  const openSlipViewer = useCallback(async (booking: HostGuestBooking) => {
-    setSlipBooking(booking);
-    setSlipSignedUrl(null);
-    setSlipError(null);
-    setSlipRejectOpen(false);
-    setSlipRejectReason('');
-    setSlipRejectError(null);
-
-    if (!booking.transferSlipPath) {
-      setSlipError('No Transfer Slip file is attached to this booking.');
-      return;
-    }
-
-    setSlipLoading(true);
-    const { signedUrl, error } = await createTransferSlipSignedUrl(
-      booking.transferSlipPath,
-      300,
-    );
-    setSlipLoading(false);
-
-    if (error || !signedUrl) {
-      setSlipError(error || 'Unable to load private Transfer Slip.');
-      return;
-    }
-    setSlipSignedUrl(signedUrl);
-  }, []);
-
   const handleApproveBooking = async (booking: HostGuestBooking) => {
-    setBusyBookingId(booking.id);
-    const res = await approveHostBooking(booking.id);
-    setBusyBookingId(null);
-
-    if (res.error || !res.booking) {
-      showToast(res.error || 'Could not approve booking');
-      return;
-    }
-
-    if (slipBooking?.id === booking.id) {
-      setSlipBooking(null);
-    }
-
-    showToast(
-      `Approved ${booking.guestName?.trim() || 'Guest'} · Ticket unlocked`,
+    await runHostAction(
+      booking.id,
+      () => approveHostBooking(booking.id),
+      'Could not approve booking',
+      (updated) => {
+        closeSlipFor(booking.id);
+        showToast(`Approved ${guestDisplayName(booking)} · Ticket unlocked`);
+        track('booking_confirmed');
+        applyBookingUpdate(updated);
+        void loadLiveGuestList({ silent: true });
+      },
     );
-    track('booking_confirmed');
-    applyBookingUpdate(res.booking);
-    void loadLiveGuestList({ silent: true });
   };
 
-  const handleRejectBooking = async (
-    booking: HostGuestBooking,
-    reason: string,
-  ): Promise<boolean> => {
-    setBusyBookingId(booking.id);
-    const res = await rejectHostBooking(booking.id, reason);
-    setBusyBookingId(null);
-
-    if (res.error || !res.booking) {
-      showToast(res.error || 'Could not reject booking');
-      return false;
-    }
-
-    if (slipBooking?.id === booking.id) {
-      setSlipBooking(null);
-    }
-
-    showToast(
-      `Rejected ${booking.guestName?.trim() || 'Guest'} · Seats released`,
+  const handleRejectBooking = (booking: HostGuestBooking, reason: string) =>
+    runHostAction(
+      booking.id,
+      () => rejectHostBooking(booking.id, reason),
+      'Could not reject booking',
+      (updated) => {
+        closeSlipFor(booking.id);
+        showToast(`Rejected ${guestDisplayName(booking)} · Seats released`);
+        applyBookingUpdate(updated);
+        void loadLiveGuestList({ silent: true });
+      },
     );
-    applyBookingUpdate(res.booking);
-    void loadLiveGuestList({ silent: true });
-    return true;
-  };
 
   const handleCheckIn = async (booking: GuestBooking) => {
     if (!isLiveBooking(booking)) return;
-    setBusyBookingId(booking.id);
-    const { booking: updated, error } = await bookingActions.checkIn(
+    await runHostAction(
       booking.id,
+      () => bookingActions.checkIn(booking.id),
+      'Could not check in guest',
+      async () => {
+        track('guest_checked_in');
+        showToast(`Checked in ${guestDisplayName(booking)}`);
+        await loadLiveGuestList({ silent: true });
+      },
     );
-    setBusyBookingId(null);
-
-    if (error || !updated) {
-      showToast(error || 'Could not check in guest');
-      return;
-    }
-
-    track('guest_checked_in');
-    showToast(`Checked in ${booking.guestName?.trim() || 'Guest'}`);
-    await loadLiveGuestList({ silent: true });
   };
 
   const handleMarkRefunded = async (booking: HostGuestBooking) => {
-    setBusyBookingId(booking.id);
-    const res = await hostMarkBookingRefunded(booking.id);
-    setBusyBookingId(null);
-
-    if (res.error || !res.booking) {
-      showToast(res.error || 'Could not mark booking refunded');
-      return;
-    }
-
-    showToast(
-      `Marked ${booking.guestName?.trim() || 'Guest'} refunded · Guest notified`,
+    await runHostAction(
+      booking.id,
+      () => hostMarkBookingRefunded(booking.id),
+      'Could not mark booking refunded',
+      async () => {
+        showToast(
+          `Marked ${guestDisplayName(booking)} refunded · Guest notified`,
+        );
+        await loadLiveGuestList({ silent: true });
+      },
     );
-    await loadLiveGuestList({ silent: true });
-  };
-
-  const handleConfirmCancelSession = async () => {
-    if (!sessionToCancel) return;
-    const trimmed = sessionCancelReason.trim();
-    if (!trimmed) {
-      setSessionCancelError('Please enter a cancellation reason.');
-      return;
-    }
-
-    setCancellingSession(true);
-    setSessionCancelError(null);
-    const res = await hostCancelSession(sessionToCancel.id, trimmed);
-    setCancellingSession(false);
-
-    if (res.error) {
-      setSessionCancelError(res.error);
-      return;
-    }
-
-    const affected = res.bookings.length;
-    track('session_cancelled', { guests_affected: affected });
-    setSessionToCancel(null);
-    setSessionCancelReason('');
-    setSessionCancelError(null);
-    showToast(
-      affected > 0
-        ? `Session cancelled · ${affected} ${affected === 1 ? 'guest' : 'guests'} notified`
-        : 'Session cancelled',
-    );
-    await loadLiveGuestList({ silent: true });
   };
 
   if (isSupabaseConfigured && !authLoading && !user) {
@@ -336,18 +257,8 @@ export default function HostGuestsPage() {
 
   const handleSlipModalReject = async () => {
     if (!slipBooking) return;
-    const trimmed = slipRejectReason.trim();
-    if (!trimmed) {
-      setSlipRejectError('Please enter a reason for rejecting this slip.');
-      return;
-    }
-    setSlipRejectError(null);
-    await handleRejectBooking(slipBooking, trimmed);
-  };
-
-  const closeSessionModal = () => {
-    setSessionToCancel(null);
-    setSessionCancelError(null);
+    const reason = slip.takeRejectReason();
+    if (reason) await handleRejectBooking(slipBooking, reason);
   };
 
   return (
@@ -381,11 +292,7 @@ export default function HostGuestsPage() {
           totalCount={allBookings.length}
           sessionsForSelectedDate={sessionsForSelectedDate}
           onSelectDate={setSelectedDate}
-          onRequestCancelSession={(sess) => {
-            setSessionToCancel(sess);
-            setSessionCancelReason('');
-            setSessionCancelError(null);
-          }}
+          onRequestCancelSession={sessionCancel.request}
         />
 
         <GuestSearchFilters
@@ -428,24 +335,18 @@ export default function HostGuestsPage() {
         <HostTransferSlipModal
           booking={slipBooking}
           busy={busyBookingId === slipBooking.id}
-          loading={slipLoading}
-          error={slipError}
-          signedUrl={slipSignedUrl}
-          rejectOpen={slipRejectOpen}
-          rejectReason={slipRejectReason}
-          rejectError={slipRejectError}
-          onClose={() => setSlipBooking(null)}
+          loading={slip.loading}
+          error={slip.error}
+          signedUrl={slip.signedUrl}
+          rejectOpen={slip.rejectOpen}
+          rejectReason={slip.rejectReason}
+          rejectError={slip.rejectError}
+          onClose={closeSlip}
           onRetry={() => void openSlipViewer(slipBooking)}
           onApprove={() => void handleApproveBooking(slipBooking)}
-          onToggleReject={() => setSlipRejectOpen((prev) => !prev)}
-          onCancelReject={() => {
-            setSlipRejectOpen(false);
-            setSlipRejectError(null);
-          }}
-          onReasonChange={(value) => {
-            setSlipRejectReason(value);
-            if (slipRejectError) setSlipRejectError(null);
-          }}
+          onToggleReject={slip.toggleReject}
+          onCancelReject={slip.cancelReject}
+          onReasonChange={slip.changeReason}
           onConfirmReject={() => void handleSlipModalReject()}
         />
       )}
@@ -454,19 +355,13 @@ export default function HostGuestsPage() {
         <HostCancelSessionModal
           session={sessionToCancel}
           affectedCount={sessionToCancelAffectedCount}
-          reason={sessionCancelReason}
-          error={sessionCancelError}
+          reason={sessionCancel.reason}
+          error={sessionCancel.error}
           cancelling={cancellingSession}
           onClose={closeSessionModal}
-          onPickPreset={(preset) => {
-            setSessionCancelReason(preset);
-            setSessionCancelError(null);
-          }}
-          onReasonChange={(value) => {
-            setSessionCancelReason(value);
-            if (sessionCancelError) setSessionCancelError(null);
-          }}
-          onConfirm={() => void handleConfirmCancelSession()}
+          onPickPreset={sessionCancel.pickPreset}
+          onReasonChange={sessionCancel.changeReason}
+          onConfirm={() => void sessionCancel.confirm()}
         />
       )}
     </div>

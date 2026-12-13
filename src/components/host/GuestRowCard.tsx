@@ -25,7 +25,8 @@ import {
 } from '../../utils/format';
 import { isLiveBooking } from '../../services/bookingsService';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
-import { hostSlipBadge } from '../../utils/slipCheck';
+import { guestDisplayName } from '../../utils/guestName';
+import { deriveGuestStatus } from '../../utils/guestStatus';
 import { SlipCheckBadge } from './SlipCheckBadge';
 
 interface GuestRowCardProps {
@@ -79,7 +80,7 @@ export function GuestRowCard({
   >(null);
 
   const liveBooking = isHostGuestBooking(booking) ? booking : null;
-  const guestName = booking.guestName?.trim() || 'Guest';
+  const guestName = guestDisplayName(booking);
   const initials = getInitials(guestName);
   const contact =
     booking.guestContact?.trim() ||
@@ -100,28 +101,16 @@ export function GuestRowCard({
     '1 Guest',
   );
 
-  const isPendingVerification =
-    liveBooking?.dbStatus === 'pending_verification';
-  const isConfirmed = liveBooking
-    ? liveBooking.dbStatus === 'confirmed'
-    : booking.status === 'upcoming';
-  const isCheckedIn = liveBooking
-    ? liveBooking.dbStatus === 'checked_in'
-    : booking.status === 'completed';
-  const isRejected = liveBooking?.dbStatus === 'rejected';
-  const isRefundPending = liveBooking?.dbStatus === 'cancelled_refund_pending';
-  const isRefunded = liveBooking?.dbStatus === 'refunded';
-  const isPlainCancelled = liveBooking
-    ? liveBooking.dbStatus === 'cancelled'
-    : booking.status === 'cancelled';
+  const { status, isOverdueSlip, overdueWindow, slipBadge } =
+    deriveGuestStatus(booking);
+  const isPendingVerification = status === 'pending_verification';
+  const isConfirmed = status === 'confirmed';
+  const isCheckedIn = status === 'checked_in';
+  const isRejected = status === 'rejected';
+  const isRefundPending = status === 'cancelled_refund_pending';
+  const isRefunded = status === 'refunded';
+  const isPlainCancelled = status === 'cancelled';
   const isInactive = isRejected || isPlainCancelled || isRefunded;
-  const isOverdueSlip = Boolean(liveBooking?.isOverdueSlip);
-  const slipBadge = liveBooking
-    ? hostSlipBadge(liveBooking.slipCheck, {
-        confirmed: isConfirmed || isCheckedIn,
-        replaced: Boolean(liveBooking.slipReplaced),
-      })
-    : null;
   const refundedTime = formatClockTime(liveBooking?.refundedAt ?? undefined);
 
   const handleConfirmReject = async () => {
@@ -214,7 +203,7 @@ export function GuestRowCard({
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-orange-300 bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-orange-900">
               <AlertTriangle size={10} aria-hidden="true" />
               Overdue (&gt;
-              {liveBooking?.slipCheck?.status === 'fraud' ? '1h' : '12h'})
+              {overdueWindow})
             </span>
           )}
           {isConfirmed && (
