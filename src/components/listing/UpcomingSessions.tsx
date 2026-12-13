@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatDateShort } from '../../data/listings';
+import { formatDateShort } from '../../utils/format';
 import { buildLoginRedirectUrl } from '../../utils/authStatus';
 import {
   createListingNavState,

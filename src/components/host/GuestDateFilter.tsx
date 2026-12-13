@@ -1,5 +1,5 @@
 import { Ban, Clock } from 'lucide-react';
-import { formatDateShort } from '../../data/listings';
+import { formatDateShort } from '../../utils/format';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import type { Session } from '../../types';
 

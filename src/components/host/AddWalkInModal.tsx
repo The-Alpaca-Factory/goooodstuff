@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Listing, Booking, Session } from '../../types';
-import { formatDateShort, formatPrice } from '../../data/listings';
+import { formatDateShort, formatPrice } from '../../utils/format';
 import { useAppStore } from '../../store/appStore';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { addHostWalkInGuest } from '../../services/hostGuestsService';

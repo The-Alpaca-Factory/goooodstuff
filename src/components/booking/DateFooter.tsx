@@ -1,4 +1,4 @@
-import { formatDateShort, formatPrice } from '../../data/listings';
+import { formatDateShort, formatPrice } from '../../utils/format';
 
 interface DateFooterProps {
   total: number;
