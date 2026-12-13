@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Loader2, Sparkles } from 'lucide-react';
-import type { StudioRow } from '../../lib/supabase';
-import {
-  fetchMyStudio,
-  submitStudioVerification,
-} from '../../services/studioService';
+import { submitStudioVerification } from '../../services/studioService';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
+import { useMyStudio } from '../../store/useMyStudio';
 import {
   buildLoginRedirectUrl,
   requiresUserSignIn,
@@ -30,9 +27,12 @@ export function HostVerifyPage() {
   const { authLoading, user } = useAuthSession();
   const { dbProfile, dbStudio, refreshProfileAndStudio } = useAccount();
 
-  const [studioState, setStudioState] = useState<StudioRow | null>(dbStudio);
-  const [studioLoading, setStudioLoading] = useState<boolean>(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const {
+    studio: studioState,
+    setStudio: setStudioState,
+    loading: studioLoading,
+    error: loadError,
+  } = useMyStudio();
 
   const [contact, setContact] = useState('');
   const [verificationLink, setVerificationLink] = useState('');
@@ -43,38 +43,10 @@ export function HostVerifyPage() {
   const hydratedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      setStudioState(null);
-      setLoadError(null);
-      setStudioLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    setStudioLoading(true);
-    setLoadError(null);
-
-    void fetchMyStudio().then(({ studio, error }) => {
-      if (cancelled) return;
-      if (error) {
-        setLoadError(error);
-      } else {
-        setStudioState(studio);
-      }
-      setStudioLoading(false);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, user]);
-
-  useEffect(() => {
     if (dbStudio && !studioState) {
       setStudioState(dbStudio);
     }
-  }, [dbStudio, studioState]);
+  }, [dbStudio, studioState, setStudioState]);
 
   const activeStudio = studioState ?? dbStudio;
 
