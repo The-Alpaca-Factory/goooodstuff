@@ -46,11 +46,9 @@ const c = makeWorkshop({ slug: 'c' });
 
 let root: Root;
 let store: AppStoreContextValue;
-let renders: number;
 
 function Reader() {
   store = useAppStore();
-  renders += 1;
   return null;
 }
 
@@ -75,7 +73,6 @@ const ok = (listings: Listing[]) => ({ listings, error: null });
 
 beforeEach(() => {
   window.localStorage.clear();
-  renders = 0;
   fetchPublished.mockReset();
   fetchBySlugs.mockReset();
   takeEarly.mockReset();

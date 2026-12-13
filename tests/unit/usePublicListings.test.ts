@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { createElement, act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeWorkshop } from './fixtures';
+
+const fetchPublished = vi.fn();
+const fetchBySlugs = vi.fn();
+const takeEarly = vi.fn();
+const readInjected = vi.fn();
+
+vi.mock('../../src/services/listingsService', () => ({
+  fetchPublishedListings: () => fetchPublished(),
+  fetchListingsBySlugs: (slugs: string[]) => fetchBySlugs(slugs),
+}));
+vi.mock('../../src/services/prefetchedListings', () => ({
+  readInjectedListings: () => readInjected(),
+  takeEarlyListings: () => takeEarly(),
+}));
+
+import { usePublicListings } from '../../src/store/usePublicListings';
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const a = makeWorkshop({ slug: 'a' });
+const c = makeWorkshop({ slug: 'c' });
+
+let root: Root;
+let hook: ReturnType<typeof usePublicListings>;
+
+function Probe({ savedSlugs }: { savedSlugs: string[] }) {
+  hook = usePublicListings(savedSlugs);
+  return null;
+}
+
+function mount(savedSlugs: string[] = []) {
+  act(() => root.render(createElement(Probe, { savedSlugs })));
+}
+
+beforeEach(() => {
+  root = createRoot(document.createElement('div'));
+  readInjected.mockReset().mockReturnValue(null);
+  takeEarly.mockReset().mockResolvedValue(null);
+  fetchPublished.mockReset().mockResolvedValue({ listings: [a], error: null });
+  fetchBySlugs.mockReset().mockResolvedValue({ listings: [c], error: null });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+});
+
+describe('usePublicListings', () => {
+  it('starts empty, not loaded and without a request', () => {
+    mount();
+    expect(hook.allListings).toEqual([]);
+    expect(hook.listingsLoaded).toBe(false);
+    expect(hook.listingsLoading).toBe(false);
+    expect(fetchPublished).not.toHaveBeenCalled();
+  });
+
+  it('starts loaded from the injected listings and skips the request', () => {
+    readInjected.mockReturnValue([a]);
+    mount();
+    expect(hook.allListings).toEqual([a]);
+    expect(hook.listingsLoaded).toBe(true);
+    act(() => hook.ensurePublicListings());
+    expect(fetchPublished).not.toHaveBeenCalled();
+  });
+
+  it('ensurePublicListings requests once', async () => {
+    mount();
+    await act(async () => hook.ensurePublicListings());
+    await act(async () => hook.ensurePublicListings());
+    expect(fetchPublished).toHaveBeenCalledTimes(1);
+    expect(hook.allListings).toEqual([a]);
+    expect(hook.listingsLoaded).toBe(true);
+  });
+
+  it('prefers the early prefetch', async () => {
+    takeEarly.mockResolvedValue([c]);
+    mount();
+    await act(async () => hook.refreshPublicListings());
+    expect(hook.allListings).toEqual([c]);
+    expect(fetchPublished).not.toHaveBeenCalled();
+  });
+
+  it('keeps the list and reports the error when the request fails', async () => {
+    mount();
+    await act(async () => hook.refreshPublicListings());
+    fetchPublished.mockResolvedValue({ listings: [], error: 'boom' });
+    await act(async () => hook.refreshPublicListings());
+    expect(hook.allListings).toEqual([a]);
+    expect(hook.listingsError).toBe('boom');
+    expect(hook.listingsLoaded).toBe(true);
+  });
+
+  it('getListing falls back to saved extras fetched by slug', async () => {
+    mount(['a', 'c']);
+    await act(async () => hook.refreshPublicListings());
+    await act(async () => hook.ensureSavedListings());
+    expect(fetchBySlugs).toHaveBeenCalledWith(['c']);
+    expect(hook.getListing('c')).toEqual(c);
+    expect(hook.getListing(undefined)).toBeUndefined();
+    expect(hook.allListings).toEqual([a]);
+  });
+
+  it('does not fetch saved listings before ensureSavedListings', async () => {
+    mount(['c']);
+    await act(async () => hook.refreshPublicListings());
+    expect(fetchBySlugs).not.toHaveBeenCalled();
+  });
+});

@@ -1,33 +1,9 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ALL_CATEGORIES } from '../data/listings';
-import {
-  fetchListingsBySlugs,
-  fetchPublishedListings,
-} from '../services/listingsService';
-import {
-  readInjectedListings,
-  takeEarlyListings,
-} from '../services/prefetchedListings';
 import { useAuthSession, useAccount } from './auth';
-import {
-  identify,
-  reset as resetAnalytics,
-  setAnalyticsConsent,
-  track,
-  trackPageview,
-} from '../services/analytics';
-import {
-  createAnalyticsConsent,
-  hasAnalyticsConsent,
-} from '../utils/analyticsConsent';
-import type { ListingCategory, Listing } from '../types';
+import { setAnalyticsConsent } from '../services/analytics';
+import { hasAnalyticsConsent } from '../utils/analyticsConsent';
+import type { ListingCategory } from '../types';
 import {
   DEFAULT_PROFILE,
   loadInitialState,
@@ -49,6 +25,8 @@ import {
   type ProfileSlice,
   type SavedSlice,
 } from './appStore';
+import { usePublicListings } from './usePublicListings';
+import { useAnalyticsConsent } from './useAnalyticsConsent';
 import { useSavedActions } from './useSavedActions';
 import { useProfileActions } from './useProfileActions';
 import {
@@ -78,21 +56,6 @@ export function AppStoreProvider({
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const injectedListings = readInjectedListings();
-  const listingsFromHtmlRef = useRef(injectedListings !== null);
-  const [publicListings, setPublicListings] = useState<Listing[]>(
-    () => injectedListings ?? [],
-  );
-  const [savedExtraListings, setSavedExtraListings] = useState<Listing[]>([]);
-  const savedFetchAttemptedRef = useRef(new Set<string>());
-  const [listingsLoading, setListingsLoading] = useState<boolean>(false);
-  const [listingsLoaded, setListingsLoaded] = useState<boolean>(
-    injectedListings !== null,
-  );
-  const listingsRequestedRef = useRef(listingsFromHtmlRef.current);
-  const [savedListingsWanted, setSavedListingsWanted] = useState(false);
-  const [listingsError, setListingsError] = useState<string | null>(null);
-
   const { showToast, clearToast } = useToastActions();
   const isFirstPersistRef = useRef(true);
 
@@ -101,62 +64,6 @@ export function AppStoreProvider({
       showToast("You've been signed out. Please sign in again.");
     }
   }, [forcedSignOutCount, showToast]);
-
-  const refreshPublicListings = useCallback(async () => {
-    listingsRequestedRef.current = true;
-    listingsFromHtmlRef.current = false;
-    setListingsLoading(true);
-    setListingsError(null);
-    const early = await takeEarlyListings();
-    if (early) {
-      setPublicListings(early);
-    } else {
-      const { listings, error } = await fetchPublishedListings();
-      if (error) {
-        setListingsError(error);
-      } else {
-        setPublicListings(listings);
-      }
-    }
-    setListingsLoading(false);
-    setListingsLoaded(true);
-  }, []);
-
-  // Only Discover needs the card list; other routes skip the request (#263)
-  const ensurePublicListings = useCallback(() => {
-    if (listingsRequestedRef.current) return;
-    void refreshPublicListings();
-  }, [refreshPublicListings]);
-
-  const ensureSavedListings = useCallback(
-    () => setSavedListingsWanted(true),
-    [],
-  );
-
-  // Saved listings outside the first Discover page are fetched by slug (#236)
-  useEffect(() => {
-    if (!savedListingsWanted || listingsLoading) {
-      return;
-    }
-    const known = new Set(publicListings.map((l) => l.slug));
-    const missing = state.savedSlugs.filter(
-      (slug) => !known.has(slug) && !savedFetchAttemptedRef.current.has(slug),
-    );
-    if (missing.length === 0) return;
-    missing.forEach((slug) => savedFetchAttemptedRef.current.add(slug));
-    const retry = () =>
-      missing.forEach((slug) => savedFetchAttemptedRef.current.delete(slug));
-    void fetchListingsBySlugs(missing)
-      .then(({ listings, error }) => {
-        if (error) retry();
-        if (listings.length === 0) return;
-        setSavedExtraListings((prev) => [
-          ...prev.filter((p) => !listings.some((l) => l.slug === p.slug)),
-          ...listings,
-        ]);
-      })
-      .catch(retry);
-  }, [savedListingsWanted, listingsLoading, publicListings, state.savedSlugs]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -258,45 +165,23 @@ export function AppStoreProvider({
     isFirstPersistRef.current = false;
   }, [savedSlugs, savedProfile, analyticsConsent, showToast]);
 
-  const analyticsAccepted = hasAnalyticsConsent(state.analyticsConsent);
-  useEffect(() => {
-    setAnalyticsConsent(analyticsAccepted);
-  }, [analyticsAccepted]);
+  const { setAnalyticsChoice } = useAnalyticsConsent({
+    analyticsConsent,
+    setState,
+    authLoading,
+    userId: user?.id,
+  });
 
-  const userId = user?.id;
-  useEffect(() => {
-    if (authLoading) return;
-    if (userId) identify(userId);
-    else resetAnalytics();
-  }, [authLoading, userId]);
-
-  const setAnalyticsChoice = useCallback((accepted: boolean) => {
-    setAnalyticsConsent(accepted);
-    if (accepted) {
-      const base = import.meta.env.BASE_URL;
-      const { pathname } = window.location;
-      const path = pathname.startsWith(base)
-        ? `/${pathname.slice(base.length)}`
-        : pathname;
-      trackPageview(path);
-      if (path === '/discover') track('discover_viewed');
-    }
-    setState((prev) => ({
-      ...prev,
-      analyticsConsent: createAnalyticsConsent(accepted),
-    }));
-  }, []);
-
-  const getListing = useCallback(
-    (slug: string | undefined): Listing | undefined => {
-      if (!slug) return undefined;
-      return (
-        publicListings.find((l) => l.slug === slug) ??
-        savedExtraListings.find((l) => l.slug === slug)
-      );
-    },
-    [publicListings, savedExtraListings],
-  );
+  const {
+    refreshPublicListings,
+    ensurePublicListings,
+    ensureSavedListings,
+    allListings,
+    listingsLoading,
+    listingsLoaded,
+    listingsError,
+    getListing,
+  } = usePublicListings(savedSlugs);
 
   const { toggleSave } = useSavedActions(setState);
 
@@ -365,19 +250,13 @@ export function AppStoreProvider({
 
   const listings = useMemo<ListingsSlice>(
     () => ({
-      allListings: publicListings,
+      allListings,
       listingsLoading,
       listingsLoaded,
       listingsError,
       getListing,
     }),
-    [
-      publicListings,
-      listingsLoading,
-      listingsLoaded,
-      listingsError,
-      getListing,
-    ],
+    [allListings, listingsLoading, listingsLoaded, listingsError, getListing],
   );
 
   return (
