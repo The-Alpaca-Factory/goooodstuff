@@ -140,7 +140,6 @@ beforeEach(() => {
   mocks.sendPasswordResetEmail.mockResolvedValue({ error: null } as Result);
   mocks.signInWithGoogle.mockResolvedValue({ error: null } as Result);
   Object.assign(mocks.auth, {
-    isSupabaseConfigured: true,
     authLoading: false,
     session: null,
     user: null,
@@ -278,27 +277,6 @@ describe('OnboardingPage email OTP', () => {
         ) as HTMLInputElement
       ).value,
     ).toBe('');
-  });
-
-  it('skips the network without Supabase', async () => {
-    mocks.auth.isSupabaseConfigured = false;
-    await toVerifyStep();
-    expect(mocks.sendEmailOtp).not.toHaveBeenCalled();
-    expect(text()).toContain('Verify your email');
-    await typeInto(
-      container.querySelector('input[aria-label="Digit 1 of 6"]'),
-      '123456',
-    );
-    await submit('input[aria-label="Digit 1 of 6"]');
-    expect(mocks.verifyEmailOtp).not.toHaveBeenCalled();
-    expect(
-      container.querySelector('input[aria-label="Digit 1 of 6"]'),
-    ).toBeNull();
-    expect(
-      container.querySelector(
-        'button[aria-label="Back to email verification"]',
-      ),
-    ).not.toBeNull();
   });
 
   it('shows a Google error and clears it on the next attempt', async () => {
