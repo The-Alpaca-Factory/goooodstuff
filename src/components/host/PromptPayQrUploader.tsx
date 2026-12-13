@@ -48,7 +48,7 @@ async function readQrText(file: File, optimizedDataUrl: string) {
   }
 }
 
-function optimizeQrImageToDataUrl(file: File): Promise<string> {
+export function optimizeQrImageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Could not read selected file.'));
