@@ -14,7 +14,7 @@ import {
   type NormalizedStudioProfileInput,
 } from '../utils/studioProfile';
 import { formatStudioAddress } from '../utils/studioAddress';
-import { useAuth } from './auth';
+import { useAuthSession, useAccount } from './auth';
 import type { ProfileDbPatch } from '../services/accountService';
 import { DEFAULT_PROFILE, sanitizeCustomCategories } from './persistedState';
 import { buildContactSync } from './profileOnboarding';
@@ -27,14 +27,9 @@ interface Params extends Pick<StoreActionRefs, 'stateRef'> {
 }
 
 export function useProfileActions({ setState, stateRef }: Params) {
-  const {
-    isSupabaseConfigured,
-    user,
-    saveProfileToDb,
-    saveStudioToDb,
-    refreshProfileAndStudio,
-    signOutAuth,
-  } = useAuth();
+  const { isSupabaseConfigured, user, signOutAuth } = useAuthSession();
+  const { saveProfileToDb, saveStudioToDb, refreshProfileAndStudio } =
+    useAccount();
   const { showToast, clearToast } = useToastActions();
 
   const updateProfile = useCallback(

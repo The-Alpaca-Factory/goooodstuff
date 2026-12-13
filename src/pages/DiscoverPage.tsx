@@ -14,7 +14,7 @@ import {
   useListingsSlice,
   useProfileSlice,
 } from '../store/appStore';
-import { useAuth } from '../store/auth';
+import { useAuthSession } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 import { getPersonalizationScore } from '../utils/personalization';
 import { DiscoverScreen } from '../components/discover/DiscoverScreen';
@@ -56,7 +56,7 @@ export function DiscoverPage() {
   }, []);
   const { profile } = useProfileSlice();
 
-  const { isSupabaseConfigured, user } = useAuth();
+  const { isSupabaseConfigured, user } = useAuthSession();
   const signedIn = isUserSignedIn({
     isSupabaseConfigured,
     hasSupabaseUser: Boolean(user),

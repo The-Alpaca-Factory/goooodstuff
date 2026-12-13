@@ -19,7 +19,13 @@ import {
   type ProfileDbPatch,
   type StudioDbUpsertInput,
 } from '../services/accountService';
-import { AuthContext, type AuthContextValue } from './auth';
+import {
+  AccountContext,
+  AuthSessionContext,
+  type AccountValue,
+  type AuthSessionValue,
+} from './auth';
+import { SignInSessionProvider } from './useAuthActions';
 import { startAuthSession } from './authSession';
 import { clearCheckoutSignIn } from '../checkout/checkout';
 
@@ -39,8 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const hydrateForUser = useCallback(async (userId: string) => {
     if (!supabase) return;
     try {
-      const snapshot = await fetchAccount(supabase, userId);
-      if ('profile' in snapshot) setDbProfile(snapshot.profile ?? null);
+      const snapshot = await fetchAccount(supabase, userId, setDbProfile);
       if ('studio' in snapshot) setDbStudio(snapshot.studio ?? null);
     } finally {
       setHydratedUserId(userId);
@@ -127,35 +132,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, dbStudio],
   );
 
-  const value = useMemo<AuthContextValue>(
+  const sessionValue = useMemo<AuthSessionValue>(
     () => ({
       isSupabaseConfigured,
       authLoading,
       forcedSignOutCount,
       session,
       user,
+      signOutAuth,
+    }),
+    [authLoading, forcedSignOutCount, session, user, signOutAuth],
+  );
+
+  const accountValue = useMemo<AccountValue>(
+    () => ({
       dbProfile,
       dbStudio,
-      applySignedInSession,
-      signOutAuth,
       refreshProfileAndStudio,
       saveProfileToDb,
       saveStudioToDb,
     }),
     [
-      authLoading,
-      forcedSignOutCount,
-      session,
-      user,
       dbProfile,
       dbStudio,
-      applySignedInSession,
-      signOutAuth,
       refreshProfileAndStudio,
       saveProfileToDb,
       saveStudioToDb,
     ],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthSessionContext.Provider value={sessionValue}>
+      <AccountContext.Provider value={accountValue}>
+        <SignInSessionProvider applySignedInSession={applySignedInSession}>
+          {children}
+        </SignInSessionProvider>
+      </AccountContext.Provider>
+    </AuthSessionContext.Provider>
+  );
 }

@@ -15,7 +15,7 @@ import {
   readInjectedListings,
   takeEarlyListings,
 } from '../services/prefetchedListings';
-import { useAuth } from './auth';
+import { useAuthSession, useAccount } from './auth';
 import {
   identify,
   reset as resetAnalytics,
@@ -69,14 +69,9 @@ export function AppStoreProvider({
   // Tests inject an in-memory fake; the app uses the Supabase adapter
   bookingActions?: BookingActions;
 }) {
-  const {
-    isSupabaseConfigured,
-    authLoading,
-    forcedSignOutCount,
-    user,
-    dbProfile,
-    dbStudio,
-  } = useAuth();
+  const { isSupabaseConfigured, authLoading, forcedSignOutCount, user } =
+    useAuthSession();
+  const { dbProfile, dbStudio } = useAccount();
 
   const [state, setState] = useState<StoreState>(() => {
     const initial = loadInitialState();

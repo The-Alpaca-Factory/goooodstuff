@@ -7,7 +7,7 @@ import {
   submitStudioVerification,
 } from '../../services/studioService';
 import { useAppStore } from '../../store/appStore';
-import { useAuth } from '../../store/auth';
+import { useAuthSession, useAccount } from '../../store/auth';
 import {
   buildLoginRedirectUrl,
   requiresUserSignIn,
@@ -31,8 +31,8 @@ export function HostVerifyPage() {
     submitStudioVerification: submitLocalVerification,
     showToast,
   } = useAppStore();
-  const { authLoading, user, dbProfile, dbStudio, refreshProfileAndStudio } =
-    useAuth();
+  const { authLoading, user } = useAuthSession();
+  const { dbProfile, dbStudio, refreshProfileAndStudio } = useAccount();
 
   const [studioState, setStudioState] = useState<StudioRow | null>(dbStudio);
   const [studioLoading, setStudioLoading] =

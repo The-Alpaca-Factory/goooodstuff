@@ -11,7 +11,7 @@ import {
   Ticket,
   XCircle,
 } from 'lucide-react';
-import { useAuth } from '../store/auth';
+import { useAuthSession } from '../store/auth';
 import {
   fetchBookingById,
   isLiveBooking,
@@ -56,7 +56,7 @@ export default function TicketConfirmationPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { isSupabaseConfigured, authLoading, user } = useAuth();
+  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
 
   const [liveBooking, setLiveBooking] = useState<LiveBooking | null>(null);
   const [loadingLive, setLoadingLive] = useState<boolean>(

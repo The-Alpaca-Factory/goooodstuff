@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { track } from '../../services/analytics';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '../../store/appStore';
-import { useAuth } from '../../store/auth';
+import { useAuthSession } from '../../store/auth';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { isLiveBooking } from '../../services/bookingsService';
 import {
@@ -44,7 +44,7 @@ export default function HostGuestsPage() {
   const navigate = useNavigate();
   const { getListing, getBookingsForListing, bookingActions, showToast } =
     useAppStore();
-  const { user, authLoading } = useAuth();
+  const { user, authLoading } = useAuthSession();
 
   const localListing = getListing(slug);
 

@@ -16,7 +16,7 @@ import {
   useHostSlice,
   useProfileSlice,
 } from '../store/appStore';
-import { useAuth } from '../store/auth';
+import { useAuthSession, useAccount } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
 
@@ -31,7 +31,8 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { bookings } = useBookingsSlice();
   const { hostListings } = useHostSlice();
   const { profile } = useProfileSlice();
-  const { isSupabaseConfigured, user, dbProfile } = useAuth();
+  const { isSupabaseConfigured, user } = useAuthSession();
+  const { dbProfile } = useAccount();
 
   const signedIn = isUserSignedIn({
     isSupabaseConfigured,

@@ -7,7 +7,8 @@ import {
   useAppStore,
   type AppStoreContextValue,
 } from '../../src/store/appStore';
-import { AuthContext, type AuthContextValue } from '../../src/store/auth';
+import { AuthFake } from './fakes/authFake';
+import type { AuthFakeValue as AuthContextValue } from './fakes/authFake';
 import { ToastProvider } from '../../src/store/ToastContext';
 
 (
@@ -38,7 +39,7 @@ function mount() {
   act(() => {
     root.render(
       createElement(
-        AuthContext.Provider,
+        AuthFake,
         { value: auth },
         createElement(
           ToastProvider,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
-import { useAuth } from '../store/auth';
+import { useAuthSession } from '../store/auth';
 import { NavDrawer } from '../components/NavDrawer';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { BookingListCard } from '../components/booking/BookingListCard';
@@ -27,7 +27,7 @@ const TABS: Array<{ id: BookingTab; label: string }> = [
 export default function BookingsPage() {
   const navigate = useNavigate();
   const { profile } = useAppStore();
-  const { isSupabaseConfigured, authLoading, user } = useAuth();
+  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
 
   const [liveBookings, setLiveBookings] = useState<LiveBooking[]>([]);
   const [loadingLive, setLoadingLive] = useState<boolean>(isSupabaseConfigured);

@@ -15,7 +15,7 @@ import {
   toListingReview,
 } from '../services/reviewsService';
 import { useAppStore } from '../store/appStore';
-import { useAuth } from '../store/auth';
+import { useAuthSession } from '../store/auth';
 import { PhotoCarousel } from '../components/listing/PhotoCarousel';
 import { AboutListingSheet } from '../components/listing/AboutListingSheet';
 import { ReviewsList } from '../components/listing/ReviewsList';
@@ -52,7 +52,7 @@ export default function ListingDetailPage() {
     profile,
     showToast,
   } = useAppStore();
-  const { authLoading, user } = useAuth();
+  const { authLoading, user } = useAuthSession();
   const origin = getListingOrigin(location.state);
   const requiresSignIn = requiresUserSignIn({
     isSupabaseConfigured,

@@ -31,9 +31,11 @@ export interface AccountSnapshot {
   studio?: StudioRow | null;
 }
 
+// onProfile runs before the Studio private-fields call, so the profile lands first as it always has.
 export async function fetchAccount(
   client: DbClient,
   userId: string,
+  onProfile: (profile: ProfileRow | null) => void = () => {},
 ): Promise<AccountSnapshot> {
   const [profileRes, studioRes] = await Promise.all([
     client
@@ -51,6 +53,7 @@ export async function fetchAccount(
   const snapshot: AccountSnapshot = {};
   if (!profileRes.error) {
     snapshot.profile = profileRes.data ?? null;
+    onProfile(snapshot.profile);
   }
   if (!studioRes.error) {
     const withPrivate = await attachStudioPrivateFieldsToOne(

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
-import { useAuth } from '../../store/auth';
+import { useAuthSession, useAccount } from '../../store/auth';
 import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
 import {
   deleteListing,
@@ -47,7 +47,8 @@ export default function HostDashboardPage() {
     refreshPublicListings,
     showToast,
   } = useAppStore();
-  const { user, dbStudio, authLoading } = useAuth();
+  const { user, authLoading } = useAuthSession();
+  const { dbStudio } = useAccount();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filter, setFilter] = useState<HostStatusFilter>('all');

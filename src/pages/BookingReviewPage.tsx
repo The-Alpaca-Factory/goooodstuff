@@ -8,7 +8,7 @@ import {
 } from 'react-router-dom';
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
-import { useAuth } from '../store/auth';
+import { useAuthSession, useAccount } from '../store/auth';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { invalidateListingCache } from '../services/listingPrefetch';
@@ -52,13 +52,8 @@ export default function BookingReviewPage() {
     refreshPublicListings,
     showToast,
   } = useAppStore();
-  const {
-    isSupabaseConfigured,
-    authLoading,
-    user,
-    dbProfile,
-    refreshProfileAndStudio,
-  } = useAuth();
+  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { dbProfile, refreshProfileAndStudio } = useAccount();
 
   const storeListing = getListing(slug);
   const { liveListing, setLiveListing, fetchingListing } = useLiveListing(

@@ -1,9 +1,15 @@
-import { useMemo } from 'react';
+import {
+  createContext,
+  createElement,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { parseSafeRedirectPath } from '../utils/navigation';
 import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
 import { beginGoogleSignIn } from '../checkout/checkout';
-import { useAuth } from './auth';
 
 type AuthResult = Promise<{ error: string | null }>;
 
@@ -17,6 +23,25 @@ export interface AuthActions {
     redirectPath?: string | null,
   ) => AuthResult;
   signInWithGoogle: (redirectPath?: string | null) => AuthResult;
+}
+
+type ApplySession = (session: Session) => Promise<void>;
+
+// Not exported: only AuthProvider and useAuthActions share it, so no screen can apply a session.
+const SignInSessionContext = createContext<ApplySession | null>(null);
+
+export function SignInSessionProvider({
+  applySignedInSession,
+  children,
+}: {
+  applySignedInSession: ApplySession;
+  children: ReactNode;
+}) {
+  return createElement(
+    SignInSessionContext.Provider,
+    { value: applySignedInSession },
+    children,
+  );
 }
 
 const NOT_CONFIGURED = 'Supabase is not configured.';
@@ -40,7 +65,10 @@ function getOAuthCallbackUrl(redirectPath?: string | null): string {
 }
 
 export function useAuthActions(): AuthActions {
-  const { applySignedInSession } = useAuth();
+  const applySignedInSession = useContext(SignInSessionContext);
+  if (!applySignedInSession) {
+    throw new Error('useAuthActions must be used within an AuthProvider');
+  }
 
   return useMemo<AuthActions>(
     () => ({

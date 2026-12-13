@@ -11,7 +11,7 @@ import {
 import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
 import { fetchMyStudio } from '../../services/studioService';
 import { useAppStore } from '../../store/appStore';
-import { useAuth } from '../../store/auth';
+import { useAuthSession, useAccount } from '../../store/auth';
 import {
   HostSignInPrompt,
   HostStudioLoading,
@@ -38,7 +38,8 @@ import {
 
 export default function HostStudioProfilePage() {
   const { profile, updateStudioProfile } = useAppStore();
-  const { user, dbStudio, authLoading } = useAuth();
+  const { user, authLoading } = useAuthSession();
+  const { dbStudio } = useAccount();
 
   const [studio, setStudio] = useState<StudioRow | null>(dbStudio);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);

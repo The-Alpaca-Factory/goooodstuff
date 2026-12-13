@@ -42,6 +42,22 @@ describe('fetchAccount', () => {
     expect(snap.studio).toMatchObject({ id: 's1', host_contact: 'line' });
   });
 
+  it('reports the profile before it reads the private Studio fields', async () => {
+    const order: string[] = [];
+    const client = readClient({
+      profile: { data: profile, error: null },
+      studio: { data: studio, error: null },
+    });
+    (client.rpc as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      async () => {
+        order.push('private fields');
+        return { data: [], error: null };
+      },
+    );
+    await fetchAccount(client, 'u1', () => order.push('profile'));
+    expect(order).toEqual(['profile', 'private fields']);
+  });
+
   it('returns null for a missing profile and Studio', async () => {
     const snap = await fetchAccount(readClient({}), 'u1');
     expect(snap).toEqual({ profile: null, studio: null });
