@@ -21,7 +21,7 @@ A worker implements one GitHub issue, or one named part of it, and opens a pull 
    - Start the body with `Closes #<n>`, or with `Refs #<n>` for a partial change.
    - Tick a box only for what you did.
    - Write plain Global English: short sentences, no idioms, no em-dashes.
-9. Confirm that `gh pr checks <pr>` passes, including `evidence`.
+9. Confirm that `gh pr checks <pr>` passes. After a push, `description` may be missing from it, because the `PR description` check does not run on new commits. Then run `gh run list --workflow pr-description.yml --branch <head-branch> --json conclusion --jq '[.[] | select(.conclusion != "skipped")][0].conclusion'`. It ignores skipped runs (title-only edits). Check that it prints `success`.
 
 ## Report
 
