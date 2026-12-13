@@ -25,7 +25,7 @@ export function AccountStep({
   loginHref = '/login',
   guestBrowseHref,
 }: AccountStepProps) {
-  const { isSupabaseConfigured, user } = useAuthSession();
+  const { user } = useAuthSession();
   const [nameError, setNameError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
 
@@ -168,11 +168,9 @@ export function AccountStep({
               aria-hidden="true"
             />
             <span>
-              {isSupabaseConfigured
-                ? user
-                  ? 'Saved securely to your Goooodstuff account'
-                  : 'Used for booking confirmations and your e-tickets'
-                : 'Stored locally on this device for POC testing'}
+              {user
+                ? 'Saved securely to your Goooodstuff account'
+                : 'Used for booking confirmations and your e-tickets'}
             </span>
           </div>
         </div>

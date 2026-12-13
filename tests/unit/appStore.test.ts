@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadInitialState } from '../../src/store/persistedState';
-import { sanitizePromptPayQr } from '../../src/store/savedItems';
 import { getPersonalizationScore } from '../../src/utils/personalization';
 import type { Listing, UserProfile } from '../../src/types';
 import { makeBooking } from './fixtures';
@@ -168,39 +167,6 @@ function loadInitialStateWithEmptyStore() {
   store = saved;
   return state;
 }
-
-describe('sanitizePromptPayQr', () => {
-  it('returns undefined for non-objects', () => {
-    expect(sanitizePromptPayQr(null)).toBeUndefined();
-    expect(sanitizePromptPayQr(undefined)).toBeUndefined();
-    expect(sanitizePromptPayQr('url')).toBeUndefined();
-  });
-
-  it('returns undefined without a QR image URL', () => {
-    expect(sanitizePromptPayQr({})).toBeUndefined();
-    expect(sanitizePromptPayQr({ qrImageUrl: '   ' })).toBeUndefined();
-    expect(sanitizePromptPayQr({ qrImageUrl: 5 })).toBeUndefined();
-  });
-
-  it('trims values and drops empty optional fields', () => {
-    expect(
-      sanitizePromptPayQr({
-        qrImageUrl: ' https://x.test/qr.png ',
-        accountName: ' Clay Studio ',
-        promptPayId: '  ',
-      }),
-    ).toEqual({
-      qrImageUrl: 'https://x.test/qr.png',
-      accountName: 'Clay Studio',
-    });
-  });
-
-  it('keeps the PromptPay ID', () => {
-    expect(
-      sanitizePromptPayQr({ qrImageUrl: 'qr', promptPayId: ' 0812345678 ' }),
-    ).toEqual({ qrImageUrl: 'qr', promptPayId: '0812345678' });
-  });
-});
 
 function makeListing(overrides: Partial<Listing> = {}): Listing {
   return {

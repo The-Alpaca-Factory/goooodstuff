@@ -13,7 +13,6 @@ import {
   buildInitialStudioProfileForm,
   getSafeGoogleMapsUrl,
   getStudioVerificationNotice,
-  hasHostStudioProfile,
   normalizeStudioProfileInput,
   validateStudioProfileForm,
   type StudioProfileFormValues,
@@ -320,18 +319,6 @@ describe('studioProfile helpers', () => {
     expect(cleared.defaultMeetingNote).toBeUndefined();
     expect(cleared.hostContact).toBeUndefined();
     expect(cleared.customCategories).toBeUndefined();
-  });
-
-  it('checks studio presence in both Supabase and localStorage modes', () => {
-    const guestProfile = makeProfile({ role: 'guest', studioName: undefined });
-    const hostProfile = makeProfile({ role: 'host', studioName: 'Ari Clay' });
-
-    expect(hasHostStudioProfile(true, hostProfile, null)).toBe(false);
-    expect(hasHostStudioProfile(true, guestProfile, makeStudioRow())).toBe(
-      true,
-    );
-    expect(hasHostStudioProfile(false, guestProfile, null)).toBe(false);
-    expect(hasHostStudioProfile(false, hostProfile, null)).toBe(true);
   });
 
   it('builds verification notices with /host/verify link when not approved', () => {

@@ -12,7 +12,6 @@ describe('T12 (#263): lazy supabase facade against the local stack', () => {
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', SUPABASE_ANON_KEY);
     vi.resetModules();
     const mod = await import('../../src/lib/supabase');
-    if (!mod.supabase) throw new Error('facade is not configured');
     facade = mod.supabase;
   });
 

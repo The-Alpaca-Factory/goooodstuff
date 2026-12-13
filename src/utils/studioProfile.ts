@@ -185,17 +185,6 @@ export function applyStudioProfileUpdateToUserProfile(
   };
 }
 
-export function hasHostStudioProfile(
-  isSupabaseConfigured: boolean,
-  profile: UserProfile,
-  studio?: StudioRow | null,
-): boolean {
-  if (isSupabaseConfigured) {
-    return Boolean(studio);
-  }
-  return profile.role === 'host' || Boolean(profile.studioName?.trim());
-}
-
 export function getStudioVerificationNotice(
   status: StudioVerificationStatus,
   rejectionNote?: string | null,

@@ -73,7 +73,7 @@ export default function BookingPayPage() {
     refreshPublicListings,
     showToast,
   } = useAppStore();
-  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { authLoading, user } = useAuthSession();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
   const handoffHandled = useRef(false);
   useEffect(() => {
@@ -103,7 +103,6 @@ export default function BookingPayPage() {
   const { liveListing, setLiveListing, fetchingListing } = useLiveListing(
     slug,
     storeListing,
-    isSupabaseConfigured,
   );
 
   const listing =
@@ -206,10 +205,8 @@ export default function BookingPayPage() {
       selectedSession.remainingSeats < totalGuests),
   );
   const requiresSignIn = requiresUserSignIn({
-    isSupabaseConfigured,
     authLoading,
     hasSupabaseUser: Boolean(user),
-    isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
   const currentUrl = `${location.pathname}${location.search}`;
   const loginRedirectUrl = beginSignIn(currentUrl).to;
@@ -302,18 +299,16 @@ export default function BookingPayPage() {
       setPreparedSlip(optimized);
       setSlipGate(null);
       setSlipRefHint(null);
-      if (isSupabaseConfigured) {
-        // The bank reference is sent as a hint whether or not the check is on; the gate UI shows only when it is on
-        if (await isSlipCheckEnabled()) {
-          const gate = await runSlipGate(file);
-          setSlipRefHint(gate.transRef);
-          if (!gate.ok) {
-            setSlipGate(gate.reason);
-            setGateFailures((count) => count + 1);
-          }
-        } else {
-          setSlipRefHint(await readSlipRef(file));
+      // The bank reference is sent as a hint whether or not the check is on; the gate UI shows only when it is on
+      if (await isSlipCheckEnabled()) {
+        const gate = await runSlipGate(file);
+        setSlipRefHint(gate.transRef);
+        if (!gate.ok) {
+          setSlipGate(gate.reason);
+          setGateFailures((count) => count + 1);
         }
+      } else {
+        setSlipRefHint(await readSlipRef(file));
       }
     } catch (err) {
       setSlipError(

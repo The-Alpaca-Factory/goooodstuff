@@ -1,25 +1,12 @@
 import type {
   StudioVerificationStatus,
   SubmitStudioVerificationInput,
-  UserProfile,
 } from '../types';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function resolveVerificationContactPrefill(options: {
-  isSupabaseConfigured: boolean;
-  dbContact?: string | null;
-  localContact?: string | null;
-}): string {
-  if (options.isSupabaseConfigured) {
-    return options.dbContact?.trim() || '';
-  }
-
-  const cleanLocalContact = options.localContact?.trim() || '';
-  if (!cleanLocalContact || EMAIL_PATTERN.test(cleanLocalContact)) {
-    return '';
-  }
-  return cleanLocalContact;
+export function resolveVerificationContactPrefill(
+  dbContact?: string | null,
+): string {
+  return dbContact?.trim() || '';
 }
 
 export function getSafeExternalHttpUrl(raw: unknown): string | null {
@@ -96,37 +83,5 @@ export function validateStudioVerificationInput(
     verificationLink: linkCheck.url,
     verificationNote: normalizeVerificationNote(input.verificationNote),
     contact: input.contact?.trim() ?? '',
-  };
-}
-
-export function buildLocalVerificationProfilePatch(
-  profile: UserProfile,
-  input: SubmitStudioVerificationInput,
-):
-  | { patch: Partial<UserProfile>; error: null }
-  | { patch: null; error: string } {
-  const statusError = getVerificationSubmissionRejection(
-    profile.studioVerificationStatus,
-  );
-  if (statusError) {
-    return { patch: null, error: statusError };
-  }
-
-  const validated = validateStudioVerificationInput(input);
-  if (!validated.valid) {
-    return { patch: null, error: validated.error };
-  }
-
-  const contactPatch = validated.contact ? { contact: validated.contact } : {};
-
-  return {
-    patch: {
-      ...contactPatch,
-      studioVerificationStatus: 'pending',
-      studioVerificationLink: validated.verificationLink,
-      studioVerificationNote: validated.verificationNote,
-      studioRejectionNote: null,
-    },
-    error: null,
   };
 }

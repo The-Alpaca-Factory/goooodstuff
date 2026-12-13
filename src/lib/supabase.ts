@@ -63,17 +63,10 @@ const supabaseUrl =
 const supabaseAnonKey =
   (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
 
-export const isSupabaseConfigured: boolean = Boolean(
-  supabaseUrl && supabaseAnonKey,
-);
-
 let clientPromise: Promise<SupabaseClient> | null = null;
 
 // supabase-js is a separate chunk that loads on first use, so the first screen never waits for it.
 export function getSupabase(): Promise<SupabaseClient> {
-  if (!isSupabaseConfigured) {
-    return Promise.reject(new Error('Supabase is not configured.'));
-  }
   clientPromise ??= import('@supabase/supabase-js').then(
     ({ createClient }) =>
       createClient(supabaseUrl, supabaseAnonKey, {
@@ -181,6 +174,4 @@ const lazyClient = new Proxy({} as DbClient, {
   has: (_target, prop) => typeof prop === 'string' && CLIENT_KEYS.has(prop),
 });
 
-export const supabase: DbClient | null = isSupabaseConfigured
-  ? lazyClient
-  : null;
+export const supabase: DbClient = lazyClient;

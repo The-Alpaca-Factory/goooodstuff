@@ -4,14 +4,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Loader2, Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
-import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
+import type { StudioRow } from '../../lib/supabase';
 import { fetchMyStudio } from '../../services/studioService';
 import {
   createListingWithSessions,
   fetchMyListingBySlug,
   updateListingWithSessions,
 } from '../../services/hostListingsService';
-import { formatCancellationPolicyLabel } from '../../data/listings';
 import { ListingBasicsSection } from '../../components/host/ListingBasicsSection';
 import { ListingFormFooter } from '../../components/host/ListingFormFooter';
 import { ListingFormHeader } from '../../components/host/ListingFormHeader';
@@ -22,10 +21,6 @@ import { ListingPricingSection } from '../../components/host/ListingPricingSecti
 import { ListingPromptPaySection } from '../../components/host/ListingPromptPaySection';
 import { ListingScheduleSection } from '../../components/host/ListingScheduleSection';
 import { useListingFormState } from '../../components/host/useListingFormState';
-import {
-  getNeighborhoodMapPos,
-  isPresetNeighborhood,
-} from '../../utils/neighborhoods';
 import {
   buildListingSubmissionFields,
   canPublishListing,
@@ -39,7 +34,6 @@ import {
   type FormErrors,
 } from '../../utils/listingForm';
 import type {
-  CreateHostListingInput,
   Listing,
   ListingStatus,
   StudioVerificationStatus,
@@ -48,14 +42,7 @@ import type {
 export default function HostListingFormPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const {
-    profile,
-    getListing,
-    createHostListing,
-    updateHostListing,
-    refreshPublicListings,
-    showToast,
-  } = useAppStore();
+  const { profile, refreshPublicListings, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const { dbStudio } = useAccount();
 
@@ -65,16 +52,11 @@ export default function HostListingFormPage() {
     dbStudio,
   );
   const [dbListing, setDbListing] = useState<Listing | null>(null);
-  const [loadingInitial, setLoadingInitial] =
-    useState<boolean>(isSupabaseConfigured);
+  const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) {
-      setLoadingInitial(false);
-      return;
-    }
     if (authLoading) return;
     if (!user) {
       setLoadingInitial(false);
@@ -106,20 +88,11 @@ export default function HostListingFormPage() {
     };
   }, [isEditMode, slug, user, authLoading, dbStudio]);
 
-  const localListing = useMemo(
-    () => (isEditMode && !isSupabaseConfigured ? getListing(slug) : undefined),
-    [isEditMode, getListing, slug],
-  );
-
-  const existingListing = isSupabaseConfigured
-    ? (dbListing ?? undefined)
-    : localListing;
+  const existingListing = dbListing ?? undefined;
 
   const activeStudio = dbStudioState ?? dbStudio;
   const studioVerificationStatus: StudioVerificationStatus =
-    (isSupabaseConfigured
-      ? activeStudio?.verification_status
-      : profile.studioVerificationStatus) ?? 'unverified';
+    activeStudio?.verification_status ?? 'unverified';
 
   const defaults = resolveListingFormDefaults(profile, activeStudio);
   const { defaultStudioName } = defaults;
@@ -137,7 +110,6 @@ export default function HostListingFormPage() {
     category,
     customCategoryLabel,
     hostName,
-    hostBio,
     tagline,
     level,
     neighborhood,
@@ -303,104 +275,56 @@ export default function HostListingFormPage() {
       takeHome,
       goodToKnow,
     });
-    const resolvedMapPos = getNeighborhoodMapPos(
-      cleanNeighborhood,
-      isEditMode &&
-        existingListing?.mapPos &&
-        !isPresetNeighborhood(cleanNeighborhood)
-        ? existingListing.mapPos
-        : { x: 50, y: 50 },
-    );
+    setIsSubmitting(true);
+    try {
+      const dbInput = {
+        title: title.trim(),
+        tagline: resolvedTagline,
+        category,
+        customCategoryLabel: cleanCustomCategoryLabel,
+        neighborhood: cleanNeighborhood,
+        meetingPoint: meetingPoint.trim(),
+        meetingNote: meetingNote.trim() || undefined,
+        level,
+        price: roundedPrice,
+        youthAllowed,
+        youthPrice: youthAllowed ? Math.round(roundedPrice / 2) : roundedPrice,
+        youthNote: resolvedYouthNote,
+        durationHours,
+        maxGroupSize,
+        cancellationPolicy,
+        images,
+        about: cleanAbout,
+        promptPayQr: promptPayQr?.qrImageUrl ? promptPayQr : null,
+        status: targetStatus,
+        slots: sessionTimes,
+      };
 
-    if (isSupabaseConfigured) {
-      setIsSubmitting(true);
-      try {
-        const dbInput = {
-          title: title.trim(),
-          tagline: resolvedTagline,
-          category,
-          customCategoryLabel: cleanCustomCategoryLabel,
-          neighborhood: cleanNeighborhood,
-          meetingPoint: meetingPoint.trim(),
-          meetingNote: meetingNote.trim() || undefined,
-          level,
-          price: roundedPrice,
-          youthAllowed,
-          youthPrice: youthAllowed
-            ? Math.round(roundedPrice / 2)
-            : roundedPrice,
-          youthNote: resolvedYouthNote,
-          durationHours,
-          maxGroupSize,
-          cancellationPolicy,
-          images,
-          about: cleanAbout,
-          promptPayQr: promptPayQr?.qrImageUrl ? promptPayQr : null,
-          status: targetStatus,
-          slots: sessionTimes,
-        };
+      const result =
+        isEditMode && existingListing?.id
+          ? await updateListingWithSessions(existingListing.id, dbInput)
+          : await createListingWithSessions(dbInput);
 
-        const result =
-          isEditMode && existingListing?.id
-            ? await updateListingWithSessions(existingListing.id, dbInput)
-            : await createListingWithSessions(dbInput);
-
-        if (result.error || !result.listing) {
-          setSubmitError(
-            result.error || 'Unable to save workshop. Please try again.',
-          );
-          return;
-        }
-
-        if (!isEditMode) track('listing_created');
-        await refreshPublicListings();
-        showToast(
-          targetStatus === 'published'
-            ? isEditMode
-              ? 'Workshop changes published'
-              : 'Workshop published to Discover'
-            : 'Workshop saved as draft',
+      if (result.error || !result.listing) {
+        setSubmitError(
+          result.error || 'Unable to save workshop. Please try again.',
         );
-        navigate('/host');
-      } finally {
-        setIsSubmitting(false);
+        return;
       }
-      return;
+
+      if (!isEditMode) track('listing_created');
+      await refreshPublicListings();
+      showToast(
+        targetStatus === 'published'
+          ? isEditMode
+            ? 'Workshop changes published'
+            : 'Workshop published to Discover'
+          : 'Workshop saved as draft',
+      );
+      navigate('/host');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    // Local demo fallback when Supabase is not configured
-    const payload: CreateHostListingInput = {
-      title: title.trim(),
-      category,
-      customCategoryLabel: cleanCustomCategoryLabel,
-      hostName: hostName.trim() || defaultStudioName,
-      hostBio: hostBio.trim() || undefined,
-      neighborhood: cleanNeighborhood,
-      meetingPoint: meetingPoint.trim(),
-      meetingNote: meetingNote.trim() || undefined,
-      tagline: resolvedTagline,
-      level,
-      price: roundedPrice,
-      youthAllowed,
-      youthNote: resolvedYouthNote,
-      durationHours,
-      maxGroupSize,
-      mapPos: resolvedMapPos,
-      images,
-      slots: sessionTimes,
-      about: cleanAbout,
-      cancellationPolicy: formatCancellationPolicyLabel(cancellationPolicy),
-      status: targetStatus,
-      promptPayQr: promptPayQr?.qrImageUrl ? promptPayQr : undefined,
-    };
-
-    if (isEditMode && slug) {
-      updateHostListing(slug, payload);
-    } else {
-      createHostListing(payload);
-    }
-
-    navigate('/host');
   };
 
   return (

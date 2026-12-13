@@ -44,8 +44,6 @@ export function SignInSessionProvider({
   );
 }
 
-const NOT_CONFIGURED = 'Supabase is not configured.';
-
 function getRedirectUrl(redirectPath?: string | null): string {
   if (typeof window === 'undefined') return '';
   const base = import.meta.env.BASE_URL || '/';
@@ -73,7 +71,6 @@ export function useAuthActions(): AuthActions {
   return useMemo<AuthActions>(
     () => ({
       async sendEmailOtp(email, redirectPath) {
-        if (!supabase) return { error: NOT_CONFIGURED };
         const trimmed = email.trim().toLowerCase();
         const { error } = await supabase.auth.signInWithOtp({
           email: trimmed,
@@ -86,7 +83,6 @@ export function useAuthActions(): AuthActions {
       },
 
       async verifyEmailOtp(email, token) {
-        if (!supabase) return { error: NOT_CONFIGURED };
         const trimmedEmail = email.trim().toLowerCase();
         const trimmedToken = token.trim().replace(/\s+/g, '');
         const { data, error } = await supabase.auth.verifyOtp({
@@ -100,7 +96,6 @@ export function useAuthActions(): AuthActions {
       },
 
       async signInWithPassword(email, password) {
-        if (!supabase) return { error: NOT_CONFIGURED };
         const trimmedEmail = email.trim().toLowerCase();
         const { data, error } = await supabase.auth.signInWithPassword({
           email: trimmedEmail,
@@ -112,13 +107,11 @@ export function useAuthActions(): AuthActions {
       },
 
       async updatePassword(password) {
-        if (!supabase) return { error: NOT_CONFIGURED };
         const { error } = await supabase.auth.updateUser({ password });
         return { error: error ? error.message : null };
       },
 
       async sendPasswordResetEmail(email, redirectPath) {
-        if (!supabase) return { error: NOT_CONFIGURED };
         const trimmedEmail = email.trim().toLowerCase();
         const { error } = await supabase.auth.resetPasswordForEmail(
           trimmedEmail,
@@ -128,7 +121,6 @@ export function useAuthActions(): AuthActions {
       },
 
       async signInWithGoogle(redirectPath) {
-        if (!supabase) return { error: NOT_CONFIGURED };
         beginGoogleSignIn();
         const { error } = await supabase.auth.signInWithOAuth({
           provider: 'google',

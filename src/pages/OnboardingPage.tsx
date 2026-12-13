@@ -1,9 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  GoogleAccountPickerModal,
-  type MockGoogleAccount,
-} from '../components/auth/GoogleAccountPickerModal';
 import { CreatePasswordStep } from '../components/onboarding/CreatePasswordStep';
 import { EmailVerifyStep } from '../components/onboarding/EmailVerifyStep';
 import { NameStep } from '../components/onboarding/NameStep';
@@ -27,7 +23,7 @@ type FlowStep = 'signup' | 'verify' | 'password' | 'name' | 'role';
 export function OnboardingPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isSupabaseConfigured, user } = useAuthSession();
+  const { user } = useAuthSession();
   const { dbProfile } = useAccount();
   const { sendEmailOtp, verifyEmailOtp, updatePassword, signInWithGoogle } =
     useAuthActions();
@@ -60,13 +56,12 @@ export function OnboardingPage() {
     if (initialDraft?.step === 'name' || initialDraft?.step === 'account') {
       return 'name';
     }
-    if (isSupabaseConfigured && user) {
+    if (user) {
       return 'name';
     }
     return 'signup';
   });
 
-  const [showGooglePicker, setShowGooglePicker] = useState(false);
   const form = useAuthFormState();
   const {
     error,
@@ -78,7 +73,6 @@ export function OnboardingPage() {
   } = form;
   const otp = useEmailOtp({
     form,
-    remote: isSupabaseConfigured,
     exampleEmail: 'mint@example.com',
     sendOtp: (address) => sendEmailOtp(address, redirectPath),
     verifyOtp: verifyEmailOtp,
@@ -97,10 +91,10 @@ export function OnboardingPage() {
     hydratedRef.current = true;
     if (!name && dbName) setName(dbName);
     if (!email && dbEmail) setEmail(dbEmail);
-    if (isSupabaseConfigured && user && step === 'signup') {
+    if (user && step === 'signup') {
       setStep('name');
     }
-  }, [dbProfile, user, name, email, isSupabaseConfigured, step]);
+  }, [dbProfile, user, name, email, step]);
 
   const loginHref = appendRedirectQuery('/login', redirectPath);
 
@@ -112,7 +106,7 @@ export function OnboardingPage() {
       return;
     }
     if (step === 'name') {
-      if (isSupabaseConfigured && user) {
+      if (user) {
         navigate('/');
         return;
       }
@@ -135,24 +129,12 @@ export function OnboardingPage() {
     setError(null);
     setOauthError(null);
 
-    if (!isSupabaseConfigured) {
-      setShowGooglePicker(true);
-      return;
-    }
-
     setGoogleLoading(true);
     const { error: nextOAuthError } = await signInWithGoogle(redirectPath);
     if (nextOAuthError) {
       setGoogleLoading(false);
       setOauthError(nextOAuthError);
     }
-  };
-
-  const handlePickMockGoogleAccount = (account: MockGoogleAccount) => {
-    setShowGooglePicker(false);
-    setAuthMethod('google');
-    setEmail(account.email);
-    setStep('name');
   };
 
   const handleSubmitEmail = async (e: FormEvent<HTMLFormElement>) => {
@@ -179,7 +161,7 @@ export function OnboardingPage() {
     }
 
     setError(null);
-    if (isSupabaseConfigured && user) {
+    if (user) {
       setSubmitting(true);
       const { error: passwordError } = await updatePassword(password);
       setSubmitting(false);
@@ -293,13 +275,6 @@ export function OnboardingPage() {
           loginHref={loginHref}
         />
       )}
-
-      <GoogleAccountPickerModal
-        open={showGooglePicker}
-        mode="signup"
-        onSelect={handlePickMockGoogleAccount}
-        onClose={() => setShowGooglePicker(false)}
-      />
     </div>
   );
 }

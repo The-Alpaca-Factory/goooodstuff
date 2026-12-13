@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { track } from '../../services/analytics';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';
-import { isSupabaseConfigured } from '../../lib/supabase';
 import { isLiveBooking } from '../../services/bookingsService';
 import {
   approveHostBooking,
@@ -42,11 +41,8 @@ import type {
 export default function HostGuestsPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { getListing, getBookingsForListing, bookingActions, showToast } =
-    useAppStore();
+  const { bookingActions, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
-
-  const localListing = getListing(slug);
 
   const { busyBookingId, runHostAction } = useHostAction();
 
@@ -113,12 +109,8 @@ export default function HostGuestsPage() {
     closeSessionModal,
   ]);
 
-  const listing = isSupabaseConfigured ? liveListing : localListing;
-
-  const allBookings = useMemo<GuestBooking[]>(() => {
-    if (isSupabaseConfigured) return liveBookings;
-    return listing ? getBookingsForListing(listing.slug) : [];
-  }, [liveBookings, listing, getBookingsForListing]);
+  const listing = liveListing;
+  const allBookings: GuestBooking[] = liveBookings;
 
   const {
     sessionDates,
@@ -194,10 +186,10 @@ export default function HostGuestsPage() {
     );
   };
 
-  if (isSupabaseConfigured && !authLoading && !user) {
+  if (!authLoading && !user) {
     return <GuestsSignInRequired />;
   }
-  if (isSupabaseConfigured && (authLoading || loadingLive)) {
+  if (authLoading || loadingLive) {
     return <GuestsLoading />;
   }
   if (!listing) return <GuestsListingNotFound loadError={loadError} />;
@@ -250,9 +242,7 @@ export default function HostGuestsPage() {
     if (searchQuery.trim()) {
       setSearchQuery('');
     }
-    if (isSupabaseConfigured) {
-      await loadLiveGuestList({ silent: true });
-    }
+    await loadLiveGuestList({ silent: true });
   };
 
   const handleSlipModalReject = async () => {

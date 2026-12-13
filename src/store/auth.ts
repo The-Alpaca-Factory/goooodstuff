@@ -7,7 +7,6 @@ import type {
 import { createContext, useContext } from 'react';
 
 export interface AuthSessionValue {
-  isSupabaseConfigured: boolean;
   authLoading: boolean;
   forcedSignOutCount: number;
   session: Session | null;

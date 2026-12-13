@@ -37,7 +37,6 @@ vi.mock('../../src/store/appStore', () => {
 });
 vi.mock('../../src/store/auth', () => {
   const value = {
-    isSupabaseConfigured: true,
     authLoading: false,
     user: { id: 'u1' },
   };

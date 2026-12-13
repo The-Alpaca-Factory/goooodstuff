@@ -132,7 +132,6 @@ beforeEach(() => {
   });
   for (const key of Object.keys(mocks.auth)) delete mocks.auth[key];
   Object.assign(mocks.auth, {
-    isSupabaseConfigured: true,
     authLoading: false,
     user: { id: 'u1', email: 'ploy@example.com' },
     dbProfile: profile,

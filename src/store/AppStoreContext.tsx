@@ -40,19 +40,16 @@ import { useToastActions } from './toast';
 import {
   AppActionsContext,
   BookingsContext,
-  HostContext,
   ListingsContext,
   ProfileContext,
   SavedContext,
   type AppActions,
   type BookingsSlice,
-  type HostSlice,
   type ListingsSlice,
   type ProfileSlice,
   type SavedSlice,
 } from './appStore';
 import { useSavedActions } from './useSavedActions';
-import { useHostListingActions } from './useHostListingActions';
 import { useProfileActions } from './useProfileActions';
 import {
   createSupabaseBookingActions,
@@ -69,40 +66,30 @@ export function AppStoreProvider({
   // Tests inject an in-memory fake; the app uses the Supabase adapter
   bookingActions?: BookingActions;
 }) {
-  const { isSupabaseConfigured, authLoading, forcedSignOutCount, user } =
-    useAuthSession();
+  const { authLoading, forcedSignOutCount, user } = useAuthSession();
   const { dbProfile, dbStudio } = useAccount();
 
   const [state, setState] = useState<StoreState>(() => {
     const initial = loadInitialState();
     // Before the first render, so child effects' first events are not dropped
     setAnalyticsConsent(hasAnalyticsConsent(initial.analyticsConsent));
-    return {
-      ...initial,
-      bookings: [],
-      hostWorkshops: [],
-      hostPromptPayQr: null,
-    };
+    return { ...initial, bookings: [] };
   });
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const injectedListings = isSupabaseConfigured ? readInjectedListings() : null;
+  const injectedListings = readInjectedListings();
   const listingsFromHtmlRef = useRef(injectedListings !== null);
   const [publicListings, setPublicListings] = useState<Listing[]>(
     () => injectedListings ?? [],
   );
-  const publicListingsRef = useRef(publicListings);
-  publicListingsRef.current = publicListings;
   const [savedExtraListings, setSavedExtraListings] = useState<Listing[]>([]);
   const savedFetchAttemptedRef = useRef(new Set<string>());
   const [listingsLoading, setListingsLoading] = useState<boolean>(false);
   const [listingsLoaded, setListingsLoaded] = useState<boolean>(
-    !isSupabaseConfigured || injectedListings !== null,
+    injectedListings !== null,
   );
-  const listingsRequestedRef = useRef(
-    !isSupabaseConfigured || listingsFromHtmlRef.current,
-  );
+  const listingsRequestedRef = useRef(listingsFromHtmlRef.current);
   const [savedListingsWanted, setSavedListingsWanted] = useState(false);
   const [listingsError, setListingsError] = useState<string | null>(null);
 
@@ -117,14 +104,6 @@ export function AppStoreProvider({
 
   const refreshPublicListings = useCallback(async () => {
     listingsRequestedRef.current = true;
-    if (!isSupabaseConfigured) {
-      setPublicListings([]);
-      setListingsLoading(false);
-      setListingsLoaded(true);
-      setListingsError(null);
-      return;
-    }
-
     listingsFromHtmlRef.current = false;
     setListingsLoading(true);
     setListingsError(null);
@@ -141,7 +120,7 @@ export function AppStoreProvider({
     }
     setListingsLoading(false);
     setListingsLoaded(true);
-  }, [isSupabaseConfigured]);
+  }, []);
 
   // Only Discover needs the card list; other routes skip the request (#263)
   const ensurePublicListings = useCallback(() => {
@@ -156,13 +135,10 @@ export function AppStoreProvider({
 
   // Saved listings outside the first Discover page are fetched by slug (#236)
   useEffect(() => {
-    if (!isSupabaseConfigured || !savedListingsWanted || listingsLoading) {
+    if (!savedListingsWanted || listingsLoading) {
       return;
     }
-    const known = new Set([
-      ...publicListings.map((l) => l.slug),
-      ...state.hostWorkshops.map((w) => w.slug),
-    ]);
+    const known = new Set(publicListings.map((l) => l.slug));
     const missing = state.savedSlugs.filter(
       (slug) => !known.has(slug) && !savedFetchAttemptedRef.current.has(slug),
     );
@@ -180,17 +156,10 @@ export function AppStoreProvider({
         ]);
       })
       .catch(retry);
-  }, [
-    isSupabaseConfigured,
-    savedListingsWanted,
-    listingsLoading,
-    publicListings,
-    state.hostWorkshops,
-    state.savedSlugs,
-  ]);
+  }, [savedListingsWanted, listingsLoading, publicListings, state.savedSlugs]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || authLoading) return;
+    if (authLoading) return;
 
     if (!user) {
       setState((prev) => {
@@ -270,7 +239,7 @@ export function AppStoreProvider({
         onboardingCompleted: Boolean(dbProfile.onboarding_completed),
       },
     }));
-  }, [isSupabaseConfigured, authLoading, user, dbProfile, dbStudio]);
+  }, [authLoading, user, dbProfile, dbStudio]);
 
   const { savedSlugs, profile: savedProfile, analyticsConsent } = state;
   useEffect(() => {
@@ -318,59 +287,23 @@ export function AppStoreProvider({
     }));
   }, []);
 
-  const publishedHostListings = useMemo(
-    () => state.hostWorkshops.filter((w) => w.status !== 'paused'),
-    [state.hostWorkshops],
-  );
-
-  // When Supabase is configured, public Discover loads 100% from Postgres (zero hardcoded samples).
-  const allListings = useMemo(
-    () => (isSupabaseConfigured ? publicListings : publishedHostListings),
-    [isSupabaseConfigured, publicListings, publishedHostListings],
-  );
-
   const getListing = useCallback(
     (slug: string | undefined): Listing | undefined => {
       if (!slug) return undefined;
-      if (isSupabaseConfigured) {
-        return (
-          publicListings.find((l) => l.slug === slug) ??
-          state.hostWorkshops.find((w) => w.slug === slug) ??
-          savedExtraListings.find((l) => l.slug === slug)
-        );
-      }
-      return state.hostWorkshops.find((w) => w.slug === slug);
+      return (
+        publicListings.find((l) => l.slug === slug) ??
+        savedExtraListings.find((l) => l.slug === slug)
+      );
     },
-    [
-      isSupabaseConfigured,
-      publicListings,
-      state.hostWorkshops,
-      savedExtraListings,
-    ],
+    [publicListings, savedExtraListings],
   );
 
   const { toggleSave } = useSavedActions(setState);
 
   const {
-    createHostListing,
-    updateHostListing,
-    toggleHostListingStatus,
-    deleteHostListing,
-    setHostPromptPayQr,
-  } = useHostListingActions({
-    setState,
-    stateRef,
-    publicListingsRef,
-    showToast,
-  });
-
-  const {
     updateProfile,
     updateStudioProfile,
     completeSignUpOnboarding,
-    completeHostOnboarding,
-    submitStudioVerification,
-    loginUser,
     signOut,
   } = useProfileActions({ setState, stateRef });
 
@@ -381,17 +314,9 @@ export function AppStoreProvider({
       ensureSavedListings,
       toggleSave,
       bookingActions,
-      createHostListing,
-      updateHostListing,
-      toggleHostListingStatus,
-      deleteHostListing,
-      setHostPromptPayQr,
       updateProfile,
       updateStudioProfile,
       completeSignUpOnboarding,
-      completeHostOnboarding,
-      submitStudioVerification,
-      loginUser,
       signOut,
       setAnalyticsChoice,
       showToast,
@@ -403,17 +328,9 @@ export function AppStoreProvider({
       ensureSavedListings,
       toggleSave,
       bookingActions,
-      createHostListing,
-      updateHostListing,
-      toggleHostListingStatus,
-      deleteHostListing,
-      setHostPromptPayQr,
       updateProfile,
       updateStudioProfile,
       completeSignUpOnboarding,
-      completeHostOnboarding,
-      submitStudioVerification,
-      loginUser,
       signOut,
       setAnalyticsChoice,
       showToast,
@@ -434,10 +351,6 @@ export function AppStoreProvider({
       bookings: state.bookings,
       getBookingById: (id) =>
         id ? state.bookings.find((b) => b.id === id) : undefined,
-      getBookingsForListing: (slug) =>
-        state.bookings
-          .filter((b) => b.activitySlug === slug)
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     }),
     [state.bookings],
   );
@@ -450,24 +363,21 @@ export function AppStoreProvider({
     [state.profile, state.analyticsConsent],
   );
 
-  const host = useMemo<HostSlice>(
-    () => ({
-      hostListings: state.hostWorkshops,
-      publishedHostListings,
-      hostPromptPayQr: state.hostPromptPayQr,
-    }),
-    [state.hostWorkshops, publishedHostListings, state.hostPromptPayQr],
-  );
-
   const listings = useMemo<ListingsSlice>(
     () => ({
-      allListings,
+      allListings: publicListings,
       listingsLoading,
       listingsLoaded,
       listingsError,
       getListing,
     }),
-    [allListings, listingsLoading, listingsLoaded, listingsError, getListing],
+    [
+      publicListings,
+      listingsLoading,
+      listingsLoaded,
+      listingsError,
+      getListing,
+    ],
   );
 
   return (
@@ -475,11 +385,9 @@ export function AppStoreProvider({
       <SavedContext.Provider value={saved}>
         <BookingsContext.Provider value={bookings}>
           <ProfileContext.Provider value={profile}>
-            <HostContext.Provider value={host}>
-              <ListingsContext.Provider value={listings}>
-                {children}
-              </ListingsContext.Provider>
-            </HostContext.Provider>
+            <ListingsContext.Provider value={listings}>
+              {children}
+            </ListingsContext.Provider>
           </ProfileContext.Provider>
         </BookingsContext.Provider>
       </SavedContext.Provider>

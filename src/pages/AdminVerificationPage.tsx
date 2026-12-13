@@ -27,11 +27,11 @@ import {
 } from '../utils/studioApplicationDisplay';
 
 export function AdminVerificationPage() {
-  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { authLoading, user } = useAuthSession();
   const { dbProfile } = useAccount();
   const { showToast } = useAppStore();
 
-  const isAdmin = Boolean(isSupabaseConfigured && user && dbProfile?.is_admin);
+  const isAdmin = Boolean(user && dbProfile?.is_admin);
 
   const [filter, setFilter] = useState<StudioVerificationStatus>('pending');
   const [applications, setApplications] = useState<StudioApplication[]>([]);
@@ -199,10 +199,7 @@ export function AdminVerificationPage() {
           </p>
         </div>
       ) : !isAdmin ? (
-        <AdminAccessRestricted
-          isSupabaseConfigured={isSupabaseConfigured}
-          hasUser={Boolean(user)}
-        />
+        <AdminAccessRestricted hasUser={Boolean(user)} />
       ) : (
         <>
           <StudioApplicationFilterTabs

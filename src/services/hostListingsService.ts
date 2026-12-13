@@ -210,9 +210,6 @@ export async function uploadListingAsset(
   options?: HostListingServiceOptions,
 ): Promise<UploadListingAssetResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return { url: null, path: null, error: 'Supabase is not configured.' };
-  }
 
   const {
     data: { user },
@@ -563,9 +560,6 @@ export async function fetchMyStudioListings(
   options?: HostListingServiceOptions,
 ): Promise<FetchMyStudioListingsResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return { studio: null, listings: [], error: 'Supabase is not configured.' };
-  }
 
   const {
     data: { user },
@@ -622,7 +616,7 @@ export async function fetchMyListingBySlug(
 ): Promise<FetchMyListingResult> {
   const client = resolveClient(options);
   const cleanSlug = slug.trim();
-  if (!client || !cleanSlug) {
+  if (!cleanSlug) {
     return { studio: null, listing: null, error: null };
   }
 
@@ -680,9 +674,6 @@ export async function createListingWithSessions(
   options?: HostListingServiceOptions,
 ): Promise<HostListingMutationResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return { listing: null, error: 'Supabase is not configured.' };
-  }
 
   const {
     data: { user },
@@ -803,9 +794,6 @@ export async function updateListingWithSessions(
   options?: HostListingServiceOptions,
 ): Promise<HostListingMutationResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return { listing: null, error: 'Supabase is not configured.' };
-  }
 
   if (!listingId.trim()) {
     return { listing: null, error: 'Listing ID is required.' };
@@ -991,9 +979,6 @@ export async function updateSessionCapacity(
   options?: HostListingServiceOptions,
 ): Promise<UpdateSessionCapacityResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return { session: null, error: 'Supabase is not configured.' };
-  }
 
   const { data, error } = await client.rpc('host_update_session', {
     p_session_id: sessionId,
@@ -1019,9 +1004,6 @@ export async function toggleListingStatus(
   options?: HostListingServiceOptions,
 ): Promise<HostListingMutationResult> {
   const client = resolveClient(options);
-  if (!client) {
-    return { listing: null, error: 'Supabase is not configured.' };
-  }
 
   if (!listingId.trim()) {
     return { listing: null, error: 'Listing ID is required.' };
@@ -1056,9 +1038,6 @@ export async function deleteListing(
   options?: HostListingServiceOptions,
 ): Promise<{ error: string | null }> {
   const client = resolveClient(options);
-  if (!client) {
-    return { error: 'Supabase is not configured.' };
-  }
 
   if (!listingId.trim()) {
     return { error: 'Listing ID is required.' };

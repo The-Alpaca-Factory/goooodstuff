@@ -56,12 +56,10 @@ export default function TicketConfirmationPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { authLoading, user } = useAuthSession();
 
   const [liveBooking, setLiveBooking] = useState<LiveBooking | null>(null);
-  const [loadingLive, setLoadingLive] = useState<boolean>(
-    Boolean(isSupabaseConfigured && id),
-  );
+  const [loadingLive, setLoadingLive] = useState<boolean>(Boolean(id));
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
 
@@ -74,7 +72,7 @@ export default function TicketConfirmationPage() {
   const [slipQueued, setSlipQueued] = useState(checkingSlip);
 
   const loadLiveBooking = useCallback(async () => {
-    if (!isSupabaseConfigured || !id) {
+    if (!id) {
       setLiveBooking(null);
       setLoadingLive(false);
       setFetchError(null);
@@ -99,7 +97,7 @@ export default function TicketConfirmationPage() {
       setLiveBooking(fetched);
     }
     setLoadingLive(false);
-  }, [isSupabaseConfigured, authLoading, user, id]);
+  }, [authLoading, user, id]);
 
   useEffect(() => {
     void loadLiveBooking();
@@ -143,7 +141,7 @@ export default function TicketConfirmationPage() {
 
   const booking: Booking | LiveBooking | undefined = liveBooking ?? undefined;
 
-  if (isSupabaseConfigured && (authLoading || loadingLive) && !booking) {
+  if ((authLoading || loadingLive) && !booking) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
         <Loader2 size={24} className="animate-spin text-muted-foreground" />
@@ -154,7 +152,7 @@ export default function TicketConfirmationPage() {
     );
   }
 
-  if (isSupabaseConfigured && !authLoading && !user && !booking) {
+  if (!authLoading && !user && !booking) {
     const returnUrl = `${location.pathname}${location.search}`;
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">

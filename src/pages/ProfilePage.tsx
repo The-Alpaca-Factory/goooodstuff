@@ -39,14 +39,12 @@ export default function ProfilePage() {
     ensureSavedListings();
   }, [ensureSavedListings]);
 
-  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { authLoading, user } = useAuthSession();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const requiresSignIn = requiresUserSignIn({
-    isSupabaseConfigured,
     authLoading,
     hasSupabaseUser: Boolean(user),
-    isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
 
   const upcomingCount = useMemo(

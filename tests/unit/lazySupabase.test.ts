@@ -15,14 +15,6 @@ afterEach(() => {
 });
 
 describe('lazy supabase client', () => {
-  it('is null and rejects getSupabase when env is missing', async () => {
-    vi.stubEnv('VITE_SUPABASE_URL', '');
-    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
-    const mod = await loadModule();
-    expect(mod.supabase).toBeNull();
-    await expect(mod.getSupabase()).rejects.toThrow('not configured');
-  });
-
   it('does not create the client until it is used, then caches it', async () => {
     vi.stubEnv('VITE_SUPABASE_URL', 'http://localhost:54321');
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon');
@@ -34,8 +26,8 @@ describe('lazy supabase client', () => {
     const mod = await loadModule();
     expect(createClient).not.toHaveBeenCalled();
 
-    const result = await mod
-      .supabase!.from('profiles')
+    const result = await mod.supabase
+      .from('profiles')
       .select('*')
       .eq('id', 'u1')
       .maybeSingle();
@@ -51,8 +43,8 @@ describe('lazy supabase client', () => {
     vi.stubEnv('VITE_SUPABASE_URL', 'http://localhost:54321');
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon');
     const { supabase } = await loadModule();
-    expect('rpc' in supabase!).toBe(true);
-    expect('send' in supabase!).toBe(false);
+    expect('rpc' in supabase).toBe(true);
+    expect('send' in supabase).toBe(false);
   });
 
   it('turns a chunk load failure into an error result', async () => {
@@ -64,11 +56,11 @@ describe('lazy supabase client', () => {
     });
     const { supabase } = await import('../../src/lib/supabase');
 
-    const query = await supabase!.from('profiles').select('*');
+    const query = await supabase.from('profiles').select('*');
     expect(query.data).toBeNull();
     expect(query.error?.message).toBeTruthy();
 
-    const session = await supabase!.auth.getSession();
+    const session = await supabase.auth.getSession();
     expect(session.data.session).toBeNull();
     expect(session.error?.message).toBeTruthy();
     vi.doUnmock('@supabase/supabase-js');
