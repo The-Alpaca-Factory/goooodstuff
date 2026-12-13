@@ -12,6 +12,7 @@ import {
   NOT_AUTO_CHECKED,
   type PaymentVerifier,
   type VerificationResult,
+  type VerifyOutcome,
 } from './payments/verifier';
 import { sendLifecycleEmail, type BookingRow } from './routes/bookingLifecycle';
 import type { Env } from './types';
@@ -394,31 +395,14 @@ function unchecked(rawCode: string | null): VerificationResult {
   };
 }
 
-export async function processSlipCheck(
+// True when the booking already has a result for its current slip, so the job ends here
+async function replayRecordedResult(
   message: JobMessage,
   deps: SlipCheckDeps,
-): Promise<void> {
-  const { bookingId, notFoundRetried } = message.body;
+  booking: BookingRecord,
+): Promise<boolean> {
+  const { bookingId } = message.body;
   const { admin } = deps;
-
-  const { data: booking, error: bookingError } = await admin
-    .from('bookings')
-    .select(
-      'id, status, total, created_at, guest_user_id, transfer_slip_path, slip_replaced_at, listing_id, studio_id, session_id',
-    )
-    .eq('id', bookingId)
-    .maybeSingle<BookingRecord>();
-  if (bookingError)
-    throw new Error(`booking read failed: ${bookingError.message}`);
-  if (
-    !booking ||
-    booking.status !== ACTIVE_STATUS ||
-    !booking.transfer_slip_path
-  ) {
-    message.ack();
-    return;
-  }
-
   const { data: latest } = await admin
     .from('payment_verifications')
     .select('id, status, reason, created_at')
@@ -437,27 +421,17 @@ export async function processSlipCheck(
       await finishReject(deps, bookingId, latest.id);
     }
     message.ack();
-    return;
+    return true;
   }
+  return false;
+}
 
-  if (!isSafeSlipPath(booking.transfer_slip_path, booking.guest_user_id)) {
-    reportError(
-      deps.env,
-      deps.ctx,
-      new Error('Slip check refused an unsafe slip path'),
-    );
-    await applyResult(deps, bookingId, {
-      status: 'needs_host_review',
-      reason: 'Transfer Slip could not be read automatically',
-      providerRef: null,
-      amount: null,
-      rawCode: null,
-    });
-    message.ack();
-    return;
-  }
-
-  const { data: listing, error: listingError } = await admin
+async function loadListingTarget(
+  deps: SlipCheckDeps,
+  booking: BookingRecord,
+): Promise<ListingTargetRow | null | undefined> {
+  const bookingId = booking.id;
+  const { data: listing, error: listingError } = await deps.admin
     .from('listings')
     .select('payment_destination:listing_payment_destination')
     .eq('id', booking.listing_id)
@@ -469,31 +443,15 @@ export async function processSlipCheck(
       message: listingError.message,
     });
   }
+  return listing;
+}
 
-  // Only the job that claimed the slip may call the provider (it charges per call)
-  const { data: owns, error: startError } = await admin.rpc(
-    'system_start_slip_check',
-    { p_booking_id: bookingId, p_job_id: message.body.jobId ?? null },
-  );
-  if (startError) {
-    throw new Error(`system_start_slip_check failed: ${startError.message}`);
-  }
-  if (owns !== true) {
-    message.ack();
-    return;
-  }
-
-  const path = booking.transfer_slip_path;
-  const outcome = await deps.verifier.verify(
-    {
-      id: booking.id,
-      total: booking.total,
-      createdAt: booking.created_at,
-      ...promptpayTargetOf(listing),
-    },
-    { path, load: () => loadSlip(admin, path, booking.guest_user_id) },
-  );
-
+async function applyOutcome(
+  message: JobMessage,
+  deps: SlipCheckDeps,
+  outcome: VerifyOutcome,
+): Promise<void> {
+  const { bookingId, notFoundRetried } = message.body;
   if (outcome.kind === 'retry') {
     log('warn', 'slip check will retry', {
       bookingId,
@@ -543,6 +501,79 @@ export async function processSlipCheck(
   }
   await applyResult(deps, bookingId, outcome.result);
   message.ack();
+}
+
+export async function processSlipCheck(
+  message: JobMessage,
+  deps: SlipCheckDeps,
+): Promise<void> {
+  const { bookingId } = message.body;
+  const { admin } = deps;
+
+  const { data: booking, error: bookingError } = await admin
+    .from('bookings')
+    .select(
+      'id, status, total, created_at, guest_user_id, transfer_slip_path, slip_replaced_at, listing_id, studio_id, session_id',
+    )
+    .eq('id', bookingId)
+    .maybeSingle<BookingRecord>();
+  if (bookingError)
+    throw new Error(`booking read failed: ${bookingError.message}`);
+  if (
+    !booking ||
+    booking.status !== ACTIVE_STATUS ||
+    !booking.transfer_slip_path
+  ) {
+    message.ack();
+    return;
+  }
+
+  if (await replayRecordedResult(message, deps, booking)) return;
+
+  if (!isSafeSlipPath(booking.transfer_slip_path, booking.guest_user_id)) {
+    reportError(
+      deps.env,
+      deps.ctx,
+      new Error('Slip check refused an unsafe slip path'),
+    );
+    await applyResult(deps, bookingId, {
+      status: 'needs_host_review',
+      reason: 'Transfer Slip could not be read automatically',
+      providerRef: null,
+      amount: null,
+      rawCode: null,
+    });
+    message.ack();
+    return;
+  }
+
+  const listing = await loadListingTarget(deps, booking);
+
+  // Only the job that claimed the slip may call the provider (it charges per call)
+  const { data: owns, error: startError } = await admin.rpc(
+    'system_start_slip_check',
+    { p_booking_id: bookingId, p_job_id: message.body.jobId ?? null },
+  );
+  if (startError) {
+    throw new Error(`system_start_slip_check failed: ${startError.message}`);
+  }
+  if (owns !== true) {
+    message.ack();
+    return;
+  }
+
+  const path = booking.transfer_slip_path;
+  const outcome = await deps.verifier.verify(
+    {
+      id: booking.id,
+      total: booking.total,
+      createdAt: booking.created_at,
+      ...promptpayTargetOf(listing),
+    },
+    { path, load: () => loadSlip(admin, path, booking.guest_user_id) },
+  );
+
+  await applyOutcome(message, deps, outcome);
 }
 
 // An exception is retried with backoff; on the last attempt the Host gets a "Not auto-checked" badge
