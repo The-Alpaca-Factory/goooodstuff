@@ -203,7 +203,11 @@ const EVENT_TAGS: EventTags = {
 let clientPromise: Promise<AnalyticsClient> | null = null;
 
 function loadPostHog(): Promise<AnalyticsClient> {
-  clientPromise ??= import('posthog-js/no-external').then(({ default: ph }) => {
+  clientPromise ??= Promise.all([
+    import('posthog-js/no-external'),
+    // The no-external bundle cannot fetch the web-vitals script, so it is bundled here
+    import('posthog-js/dist/web-vitals'),
+  ]).then(([{ default: ph }]) => {
     ph.init((import.meta.env.VITE_POSTHOG_KEY as string).trim(), {
       api_host: `${import.meta.env.BASE_URL}ingest`,
       ui_host: 'https://eu.posthog.com',
@@ -211,6 +215,7 @@ function loadPostHog(): Promise<AnalyticsClient> {
       capture_pageview: false,
       // Fires on unload only (manual pageviews); before_send still drops it without consent
       capture_pageleave: true,
+      capture_performance: { web_vitals: true },
       disable_session_recording: true,
       disable_surveys: true,
       advanced_disable_flags: true,
