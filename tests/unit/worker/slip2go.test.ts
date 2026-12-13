@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   Slip2GoVerifier,
+  fetchTransport,
   buildCheckCondition,
   maskForLog,
   mapSlip2GoResponse,
   receiverCondition,
 } from '../../../worker/payments/slip2go';
-import { StubVerifier } from '../../../worker/payments/stub';
+import { cannedTransport } from '../../../worker/payments/stub';
 import { createVerifier } from '../../../worker/slipCheck';
 import type {
   VerifiableBooking,
@@ -210,7 +211,7 @@ describe('Slip2GoVerifier', () => {
     const verifier = new Slip2GoVerifier(
       'https://api.example.test/',
       'sk',
-      doFetch,
+      fetchTransport(doFetch),
     );
     const outcome = await verifier.verify(booking, slip);
 
@@ -246,7 +247,11 @@ describe('Slip2GoVerifier', () => {
       const doFetch = vi.fn(async () =>
         Response.json({ code: '200000', message: 'ok', data }),
       );
-      await new Slip2GoVerifier('https://x', 'sk', doFetch as never).verify(
+      await new Slip2GoVerifier(
+        'https://x',
+        'sk',
+        fetchTransport(doFetch as never),
+      ).verify(
         { ...booking, promptpayTargetType: type, promptpayTarget: target },
         slip,
       );
@@ -268,7 +273,7 @@ describe('Slip2GoVerifier', () => {
       const outcome = await new Slip2GoVerifier(
         'https://x',
         'sk',
-        doFetch as never,
+        fetchTransport(doFetch as never),
       ).verify(
         { ...booking, promptpayTargetType: type, promptpayTarget: target },
         slip,
@@ -299,7 +304,7 @@ describe('Slip2GoVerifier', () => {
       const outcome = await new Slip2GoVerifier(
         'https://x',
         'sk',
-        doFetch as never,
+        fetchTransport(doFetch as never),
       ).verify(
         { ...booking, promptpayTargetType: type, promptpayTarget: target },
         slip,
@@ -320,7 +325,7 @@ describe('Slip2GoVerifier', () => {
     const outcome = await new Slip2GoVerifier(
       'https://x',
       'sk',
-      doFetch as never,
+      fetchTransport(doFetch as never),
     ).verify(
       { ...booking, promptpayTargetType: null, promptpayTarget: null },
       slip,
@@ -342,7 +347,11 @@ describe('Slip2GoVerifier', () => {
         },
       }),
     );
-    await new Slip2GoVerifier('https://x', 'sk', doFetch as never).verify(
+    await new Slip2GoVerifier(
+      'https://x',
+      'sk',
+      fetchTransport(doFetch as never),
+    ).verify(
       {
         ...booking,
         promptpayTargetType: 'ewallet',
@@ -379,7 +388,7 @@ describe('Slip2GoVerifier', () => {
     const outcome = await new Slip2GoVerifier(
       'https://x',
       'sk',
-      doFetch as never,
+      fetchTransport(doFetch as never),
     ).verify(booking, slip);
     expect(result(outcome).status).toBe('passed');
     expect(doFetch).toHaveBeenCalledOnce();
@@ -403,15 +412,21 @@ describe('Slip2GoVerifier', () => {
   });
 
   it('retries on a network error and on an HTTP 5xx without a body code', async () => {
-    const down = new Slip2GoVerifier('https://x', 'sk', (async () => {
-      throw new Error('boom');
-    }) as never);
+    const down = new Slip2GoVerifier(
+      'https://x',
+      'sk',
+      fetchTransport((async () => {
+        throw new Error('boom');
+      }) as never),
+    );
     expect((await down.verify(booking, slip)).kind).toBe('retry');
 
     const bad = new Slip2GoVerifier(
       'https://x',
       'sk',
-      (async () => new Response('oops', { status: 502 })) as never,
+      fetchTransport(
+        (async () => new Response('oops', { status: 502 })) as never,
+      ),
     );
     expect((await bad.verify(booking, slip)).kind).toBe('retry');
   });
@@ -423,7 +438,10 @@ describe('Slip2GoVerifier characterization', () => {
     load: async () => ({ base64: 'QUJD', mimeType: 'image/jpeg' }),
   };
   const verifyWith = (doFetch: typeof fetch, b = booking) =>
-    new Slip2GoVerifier('https://x', 'sk', doFetch).verify(b, slip);
+    new Slip2GoVerifier('https://x', 'sk', fetchTransport(doFetch)).verify(
+      b,
+      slip,
+    );
 
   it('reports a duplicate slip with its reference', async () => {
     const outcome = await verifyWith(async () =>
@@ -521,41 +539,121 @@ describe('Slip2GoVerifier characterization', () => {
   });
 });
 
-describe('StubVerifier', () => {
+describe('cannedTransport', () => {
   const slip = (path: string) => ({
     path,
     load: async () => ({ base64: '', mimeType: '' }),
   });
+  const stub = (code: string | null = null) =>
+    new Slip2GoVerifier('https://x', 'sk', cannedTransport(code));
 
   it('passes by default', async () => {
-    expect(
-      result(await new StubVerifier().verify(booking, slip('u/a.jpg'))).status,
-    ).toBe('passed');
+    expect(result(await stub().verify(booking, slip('u/a.jpg'))).status).toBe(
+      'passed',
+    );
   });
 
   it('reads the code from the slip path, and the header wins', async () => {
     expect(
-      result(
-        await new StubVerifier().verify(booking, slip('u/1-stub-200402.jpg')),
-      ),
+      result(await stub().verify(booking, slip('u/1-stub-200402.jpg'))),
     ).toMatchObject({ status: 'mismatch', reason: 'Paid ฿400, expected ฿500' });
     expect(
-      result(
-        await new StubVerifier('200500').verify(
-          booking,
-          slip('u/1-stub-200402.jpg'),
-        ),
-      ).status,
+      result(await stub('200500').verify(booking, slip('u/1-stub-200402.jpg')))
+        .status,
     ).toBe('fraud');
   });
 
   it('can share one reference between two slips', async () => {
     const a = result(
-      await new StubVerifier().verify(
-        booking,
-        slip('u/stub-200000-ref-abc.jpg'),
-      ),
+      await stub().verify(booking, slip('u/stub-200000-ref-abc.jpg')),
     );
     expect(a.providerRef).toBe('STUBabc');
+  });
+
+  it('defaults the reference to the booking id', async () => {
+    expect(
+      result(await stub().verify(booking, slip('u/a.jpg'))).providerRef,
+    ).toBe('STUBb1');
+  });
+
+  it('sends a shop QR pass to the Host, like production', async () => {
+    expect(
+      result(
+        await stub().verify(
+          {
+            ...booking,
+            promptpayTargetType: 'biller',
+            promptpayTarget: '010753600031501',
+          },
+          slip('u/a.jpg'),
+        ),
+      ),
+    ).toMatchObject({
+      status: 'needs_host_review',
+      reason: 'Shop QR: check the receiver',
+    });
+  });
+
+  it('sends an unreadable QR pass to the Host, like production', async () => {
+    expect(
+      result(
+        await stub().verify(
+          { ...booking, promptpayTargetType: null, promptpayTarget: null },
+          slip('u/a.jpg'),
+        ),
+      ).status,
+    ).toBe('needs_host_review');
+  });
+
+  it.each([
+    ['200401', 'mismatch'],
+    ['200501', 'duplicate'],
+    ['401005', 'unchecked'],
+  ])('replays %s as %s', async (code, status) => {
+    expect(
+      result(await stub().verify(booking, slip(`u/stub-${code}.jpg`))).status,
+    ).toBe(status);
+  });
+
+  it.each([
+    ['200404', 'retry_once'],
+    ['200502', 'retry'],
+    ['429000', 'retry'],
+    ['500503', 'retry'],
+  ])('replays %s as %s', async (code, kind) => {
+    expect(
+      (await stub().verify(booking, slip(`u/stub-${code}.jpg`))).kind,
+    ).toBe(kind);
+  });
+});
+
+describe('fetchTransport', () => {
+  const request = { url: 'https://x/api', headers: {}, body: '{}' };
+  const context = { bookingId: 'b1', slipPath: 'u/a.jpg' };
+
+  it('calls the injected fetch without a this binding', async () => {
+    const doFetch = vi.fn(function (this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError('Illegal invocation');
+      }
+      return Promise.resolve(Response.json({ code: '200000' }));
+    });
+    const reply = await fetchTransport(doFetch as never)(request, context);
+    expect(reply).toEqual({ status: 200, body: { code: '200000' } });
+  });
+
+  it('returns a null body when the reply is not JSON', async () => {
+    const reply = await fetchTransport(
+      (async () => new Response('oops', { status: 502 })) as never,
+    )(request, context);
+    expect(reply).toEqual({ status: 502, body: null });
+  });
+
+  it('rejects when the request fails', async () => {
+    await expect(
+      fetchTransport((async () => {
+        throw new Error('boom');
+      }) as never)(request, context),
+    ).rejects.toThrow('boom');
   });
 });

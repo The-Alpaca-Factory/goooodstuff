@@ -190,13 +190,58 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+export interface Slip2GoRequest {
+  url: string;
+  headers: Record<string, string>;
+  body: string;
+}
+
+// `body` is null when the reply is not JSON
+export interface Slip2GoReply {
+  status: number;
+  body: unknown;
+}
+
+// Lets a canned transport build a reply that depends on the booking
+export interface Slip2GoRequestContext {
+  bookingId: string;
+  slipPath: string;
+}
+
+// Rejects when the request cannot be completed (network error, timeout)
+export type Slip2GoTransport = (
+  request: Slip2GoRequest,
+  context: Slip2GoRequestContext,
+) => Promise<Slip2GoReply>;
+
+export function fetchTransport(
+  doFetch: typeof fetch = fetch,
+): Slip2GoTransport {
+  return async (request) => {
+    // Called as a plain function: Workers throws "Illegal invocation" for this.doFetch(...) when it is the global fetch.
+    const response = await doFetch(request.url, {
+      method: 'POST',
+      headers: request.headers,
+      body: request.body,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    return { status: response.status, body };
+  };
+}
+
 export class Slip2GoVerifier implements PaymentVerifier {
   readonly provider = 'slip2go';
 
   constructor(
     private readonly apiUrl: string,
     private readonly secretKey: string,
-    private readonly doFetch: typeof fetch = fetch,
+    private readonly transport: Slip2GoTransport,
   ) {}
 
   async verify(
@@ -209,14 +254,11 @@ export class Slip2GoVerifier implements PaymentVerifier {
     });
 
     const { base64, mimeType } = await slip.load();
-    let response: Response;
+    let reply: Slip2GoReply;
     try {
-      // Called as a plain function: Workers throws "Illegal invocation" for this.doFetch(...) when it is the global fetch.
-      const doFetch = this.doFetch;
-      response = await doFetch(
-        `${this.apiUrl.replace(/\/+$/, '')}/api/verify-slip/qr-base64/info`,
+      reply = await this.transport(
         {
-          method: 'POST',
+          url: `${this.apiUrl.replace(/\/+$/, '')}/api/verify-slip/qr-base64/info`,
           headers: {
             Authorization: `Bearer ${this.secretKey}`,
             'Content-Type': 'application/json',
@@ -227,8 +269,8 @@ export class Slip2GoVerifier implements PaymentVerifier {
               checkCondition: buildCheckCondition(booking, receiver),
             },
           }),
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         },
+        { bookingId: booking.id, slipPath: slip.path },
       );
     } catch (error) {
       log('warn', 'slip2go request failed', errorFields(error));
@@ -239,21 +281,16 @@ export class Slip2GoVerifier implements PaymentVerifier {
       };
     }
 
-    let body = null as { code?: unknown; data?: unknown } | null;
-    try {
-      body = (await response.json()) as typeof body;
-    } catch {
-      body = null;
-    }
+    const body = reply.body as { code?: unknown; data?: unknown } | null;
     const code = typeof body?.code === 'string' ? body.code : null;
     if (!code) {
-      return response.status >= 500 || response.status === 429
+      return reply.status >= 500 || reply.status === 429
         ? {
             kind: 'retry',
-            rawCode: String(response.status),
-            reason: `Slip2Go HTTP ${response.status}`,
+            rawCode: String(reply.status),
+            reason: `Slip2Go HTTP ${reply.status}`,
           }
-        : mapSlip2GoResponse(String(response.status), null, booking);
+        : mapSlip2GoResponse(String(reply.status), null, booking);
     }
     const outcome = mapSlip2GoResponse(code, body?.data, booking);
     // What Slip2Go read from the bank record, to compare against the receiver we sent (#336)
