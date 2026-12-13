@@ -10,7 +10,6 @@ import {
 } from '../../services/bookingsService';
 import {
   approveHostBooking,
-  checkInHostBooking,
   rejectHostBooking,
   type HostGuestBooking,
 } from '../../services/hostGuestsService';
@@ -18,7 +17,7 @@ import {
   hostCancelSession,
   hostMarkBookingRefunded,
 } from '../../services/cancellationService';
-import type { Booking, Session } from '../../types';
+import type { Session } from '../../types';
 import { AddWalkInModal } from '../../components/host/AddWalkInModal';
 import { GuestsLoadErrorBanner } from '../../components/host/GuestsLoadErrorBanner';
 import { GuestsPageHeader } from '../../components/host/GuestsPageHeader';
@@ -26,7 +25,6 @@ import { GuestDateFilter } from '../../components/host/GuestDateFilter';
 import { GuestListSection } from '../../components/host/GuestListSection';
 import { GuestSearchFilters } from '../../components/host/GuestSearchFilters';
 import { GuestSummaryPanel } from '../../components/host/GuestSummaryPanel';
-import { HostCancelGuestBookingModal } from '../../components/host/HostCancelGuestBookingModal';
 import { HostCancelSessionModal } from '../../components/host/HostCancelSessionModal';
 import {
   GuestsListingNotFound,
@@ -47,13 +45,8 @@ import type {
 export default function HostGuestsPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const {
-    getListing,
-    getBookingsForListing,
-    checkInBooking: checkInLocalBooking,
-    cancelBooking: cancelLocalBooking,
-    showToast,
-  } = useAppStore();
+  const { getListing, getBookingsForListing, bookingActions, showToast } =
+    useAppStore();
   const { user, authLoading } = useAuth();
 
   const localListing = getListing(slug);
@@ -64,7 +57,6 @@ export default function HostGuestsPage() {
   const [statusFilter, setStatusFilter] = useState<HostStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [walkInOpen, setWalkInOpen] = useState(false);
-  const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null);
 
   const [sessionToCancel, setSessionToCancel] = useState<Session | null>(null);
   const [sessionCancelReason, setSessionCancelReason] = useState('');
@@ -95,7 +87,6 @@ export default function HostGuestsPage() {
     setStatusFilter('all');
     setSearchQuery('');
     setWalkInOpen(false);
-    setBookingToCancel(null);
     setSlipBooking(null);
     setSessionToCancel(null);
     setSessionCancelReason('');
@@ -103,7 +94,7 @@ export default function HostGuestsPage() {
   }, [slug]);
 
   useEffect(() => {
-    if (!bookingToCancel && !slipBooking && !sessionToCancel) return;
+    if (!slipBooking && !sessionToCancel) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (sessionToCancel && !cancellingSession) {
@@ -111,20 +102,12 @@ export default function HostGuestsPage() {
           setSessionCancelError(null);
         } else if (slipBooking && busyBookingId !== slipBooking.id) {
           setSlipBooking(null);
-        } else if (bookingToCancel) {
-          setBookingToCancel(null);
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    bookingToCancel,
-    slipBooking,
-    sessionToCancel,
-    cancellingSession,
-    busyBookingId,
-  ]);
+  }, [slipBooking, sessionToCancel, cancellingSession, busyBookingId]);
 
   const listing = isSupabaseConfigured ? liveListing : localListing;
 
@@ -226,30 +209,21 @@ export default function HostGuestsPage() {
   };
 
   const handleCheckIn = async (booking: GuestBooking) => {
-    if (isSupabaseConfigured && isLiveBooking(booking)) {
-      setBusyBookingId(booking.id);
-      const { booking: updated, error } = await checkInHostBooking(booking.id);
-      setBusyBookingId(null);
+    if (!isLiveBooking(booking)) return;
+    setBusyBookingId(booking.id);
+    const { booking: updated, error } = await bookingActions.checkIn(
+      booking.id,
+    );
+    setBusyBookingId(null);
 
-      if (error || !updated) {
-        showToast(error || 'Could not check in guest');
-        return;
-      }
-
-      track('guest_checked_in');
-      showToast(`Checked in ${booking.guestName?.trim() || 'Guest'}`);
-      await loadLiveGuestList({ silent: true });
+    if (error || !updated) {
+      showToast(error || 'Could not check in guest');
       return;
     }
 
-    checkInLocalBooking(booking.id);
+    track('guest_checked_in');
     showToast(`Checked in ${booking.guestName?.trim() || 'Guest'}`);
-  };
-
-  const handleConfirmCancel = (booking: Booking) => {
-    cancelLocalBooking(booking.id);
-    setBookingToCancel(null);
-    showToast(`Cancelled & refunded ${booking.guestName?.trim() || 'Guest'}`);
+    await loadLiveGuestList({ silent: true });
   };
 
   const handleMarkRefunded = async (booking: HostGuestBooking) => {
@@ -439,7 +413,6 @@ export default function HostGuestsPage() {
           onReject={handleRejectBooking}
           onMarkRefunded={handleMarkRefunded}
           onViewSlip={openSlipViewer}
-          onRequestCancel={setBookingToCancel}
         />
       </div>
 
@@ -494,14 +467,6 @@ export default function HostGuestsPage() {
             if (sessionCancelError) setSessionCancelError(null);
           }}
           onConfirm={() => void handleConfirmCancelSession()}
-        />
-      )}
-
-      {bookingToCancel && (
-        <HostCancelGuestBookingModal
-          booking={bookingToCancel}
-          onClose={() => setBookingToCancel(null)}
-          onConfirm={() => handleConfirmCancel(bookingToCancel)}
         />
       )}
     </div>

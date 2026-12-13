@@ -12,8 +12,6 @@ import {
 import type { Listing, Booking, Session } from '../../types';
 import { formatDateShort, formatPrice } from '../../utils/format';
 import { useAppStore } from '../../store/appStore';
-import { isSupabaseConfigured } from '../../lib/supabase';
-import { addHostWalkInGuest } from '../../services/hostGuestsService';
 
 interface AddWalkInModalProps {
   open: boolean;
@@ -34,55 +32,31 @@ export function AddWalkInModal({
   onClose,
   onAdded,
 }: AddWalkInModalProps) {
-  const { addWalkInGuest, showToast } = useAppStore();
-
-  const useSupabaseRpc =
-    isSupabaseConfigured &&
-    Boolean(listing.id) &&
-    Array.isArray(listing.sessions);
+  const { bookingActions, showToast } = useAppStore();
 
   const liveSessions = useMemo<Session[]>(() => {
-    if (!useSupabaseRpc || !listing.sessions) return [];
-    return listing.sessions
+    return (listing.sessions ?? [])
       .filter((s) => s.status !== 'cancelled')
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  }, [useSupabaseRpc, listing.sessions]);
+  }, [listing.sessions]);
 
   const availableDates = useMemo(() => {
-    if (useSupabaseRpc) {
-      const dateSet = new Set<string>(liveSessions.map((s) => s.dateIso));
-      return Array.from(dateSet).sort();
-    }
-    const sessionTimeDates = Object.keys(listing.slots)
-      .filter((d) => (listing.slots[d]?.length ?? 0) > 0)
-      .sort();
-    if (sessionTimeDates.length > 0) return sessionTimeDates;
-    return listing.defaultDate ? [listing.defaultDate] : [];
-  }, [useSupabaseRpc, liveSessions, listing.slots, listing.defaultDate]);
+    const dateSet = new Set<string>(liveSessions.map((s) => s.dateIso));
+    return Array.from(dateSet).sort();
+  }, [liveSessions]);
 
   const initialDate = useMemo(() => {
     if (defaultDate && availableDates.includes(defaultDate)) {
       return defaultDate;
     }
-    if (useSupabaseRpc) {
-      const firstOpen = liveSessions.find((s) => s.remainingSeats > 0);
-      if (firstOpen) return firstOpen.dateIso;
-    }
+    const firstOpen = liveSessions.find((s) => s.remainingSeats > 0);
+    if (firstOpen) return firstOpen.dateIso;
     return availableDates[0] ?? listing.defaultDate;
-  }, [
-    defaultDate,
-    availableDates,
-    useSupabaseRpc,
-    liveSessions,
-    listing.defaultDate,
-  ]);
+  }, [defaultDate, availableDates, liveSessions, listing.defaultDate]);
 
   const [guestName, setGuestName] = useState('');
   const [guestContact, setGuestContact] = useState('');
   const [selectedDate, setSelectedDate] = useState(initialDate);
-  const [selectedTime, setSelectedTime] = useState(
-    () => listing.slots[initialDate]?.[0] ?? listing.defaultTime,
-  );
   const [selectedSessionId, setSelectedSessionId] = useState<string>('');
   const [adults, setAdults] = useState(1);
   const [youth, setYouth] = useState(0);
@@ -106,25 +80,11 @@ export function AddWalkInModal({
     setSubmitError(null);
     setSubmitting(false);
 
-    if (useSupabaseRpc) {
-      const sessionsOnDate = liveSessions.filter((s) => s.dateIso === nextDate);
-      const preferred =
-        sessionsOnDate.find((s) => s.remainingSeats > 0) ?? sessionsOnDate[0];
-      setSelectedSessionId(preferred?.id ?? '');
-      setSelectedTime(preferred?.startTime ?? listing.defaultTime);
-    } else {
-      const nextTimes = listing.slots[nextDate] ?? [];
-      setSelectedTime(nextTimes[0] ?? listing.defaultTime);
-      setSelectedSessionId('');
-    }
-  }, [
-    open,
-    initialDate,
-    useSupabaseRpc,
-    liveSessions,
-    listing.slots,
-    listing.defaultTime,
-  ]);
+    const sessionsOnDate = liveSessions.filter((s) => s.dateIso === nextDate);
+    const preferred =
+      sessionsOnDate.find((s) => s.remainingSeats > 0) ?? sessionsOnDate[0];
+    setSelectedSessionId(preferred?.id ?? '');
+  }, [open, initialDate, liveSessions]);
 
   useEffect(() => {
     if (!open) return;
@@ -137,24 +97,16 @@ export function AddWalkInModal({
 
   if (!open) return null;
 
-  const sessionsForSelectedDate = useSupabaseRpc
-    ? liveSessions.filter((s) => s.dateIso === selectedDate)
-    : [];
+  const sessionsForSelectedDate = liveSessions.filter(
+    (s) => s.dateIso === selectedDate,
+  );
 
-  const selectedLiveSession = useSupabaseRpc
-    ? (sessionsForSelectedDate.find((s) => s.id === selectedSessionId) ??
-      sessionsForSelectedDate[0] ??
-      null)
-    : null;
+  const selectedLiveSession =
+    sessionsForSelectedDate.find((s) => s.id === selectedSessionId) ??
+    sessionsForSelectedDate[0] ??
+    null;
 
-  const sessionStartTimes =
-    listing.slots[selectedDate] && listing.slots[selectedDate].length > 0
-      ? listing.slots[selectedDate]
-      : [listing.defaultTime];
-
-  const maxGuests = useSupabaseRpc
-    ? Math.max(0, selectedLiveSession?.remainingSeats ?? 0)
-    : Math.max(1, listing.maxGroupSize);
+  const maxGuests = Math.max(0, selectedLiveSession?.remainingSeats ?? 0);
 
   const totalGuests = adults + youth;
   const liveTotal =
@@ -165,33 +117,18 @@ export function AddWalkInModal({
     setSelectedDate(dateIso);
     setSubmitError(null);
 
-    if (useSupabaseRpc) {
-      const matching = liveSessions.filter((s) => s.dateIso === dateIso);
-      const preferred =
-        matching.find((s) => s.remainingSeats > 0) ?? matching[0];
-      setSelectedSessionId(preferred?.id ?? '');
-      setSelectedTime(preferred?.startTime ?? listing.defaultTime);
-      if (preferred && adults + youth > preferred.remainingSeats) {
-        const cap = Math.max(1, preferred.remainingSeats);
-        setAdults(Math.min(adults, cap));
-        setYouth(0);
-      }
-    } else {
-      const nextSessionTimes = listing.slots[dateIso] ?? [];
-      if (
-        nextSessionTimes.length > 0 &&
-        !nextSessionTimes.includes(selectedTime)
-      ) {
-        setSelectedTime(nextSessionTimes[0]);
-      } else if (nextSessionTimes.length === 0) {
-        setSelectedTime(listing.defaultTime);
-      }
+    const matching = liveSessions.filter((s) => s.dateIso === dateIso);
+    const preferred = matching.find((s) => s.remainingSeats > 0) ?? matching[0];
+    setSelectedSessionId(preferred?.id ?? '');
+    if (preferred && adults + youth > preferred.remainingSeats) {
+      const cap = Math.max(1, preferred.remainingSeats);
+      setAdults(Math.min(adults, cap));
+      setYouth(0);
     }
   };
 
   const handleSelectLiveSession = (session: Session) => {
     setSelectedSessionId(session.id);
-    setSelectedTime(session.startTime);
     setSubmitError(null);
     if (session.remainingSeats > 0 && adults + youth > session.remainingSeats) {
       setAdults(Math.min(adults, session.remainingSeats));
@@ -209,71 +146,47 @@ export function AddWalkInModal({
       return;
     }
 
-    if (useSupabaseRpc) {
-      if (!selectedLiveSession) {
-        setSubmitError('Please select a session for this walk-in guest.');
-        return;
-      }
-      if (selectedLiveSession.remainingSeats < totalGuests) {
-        setSubmitError(
-          `Only ${selectedLiveSession.remainingSeats} seat${
-            selectedLiveSession.remainingSeats === 1 ? '' : 's'
-          } remaining for this session.`,
-        );
-        return;
-      }
-
-      setSubmitting(true);
-      const { booking, error } = await addHostWalkInGuest({
-        sessionId: selectedLiveSession.id,
-        guestName: trimmedName,
-        guestContact: guestContact.trim(),
-        adults,
-        youths: listing.youthAllowed ? youth : 0,
-        guestNote: guestNote.trim() || null,
-        checkInNow,
-      });
-      setSubmitting(false);
-
-      if (error || !booking) {
-        setSubmitError(
-          error || 'Unable to add walk-in guest. Please try again.',
-        );
-        return;
-      }
-
-      if (checkInNow) track('guest_checked_in');
-      showToast(
-        checkInNow
-          ? `Added & checked in ${trimmedName}`
-          : `Added Walk-in Guest ${trimmedName}`,
+    if (!selectedLiveSession) {
+      setSubmitError('Please select a session for this walk-in guest.');
+      return;
+    }
+    if (selectedLiveSession.remainingSeats < totalGuests) {
+      setSubmitError(
+        `Only ${selectedLiveSession.remainingSeats} seat${
+          selectedLiveSession.remainingSeats === 1 ? '' : 's'
+        } remaining for this session.`,
       );
-      onAdded?.({ date: selectedLiveSession.dateIso, checkedIn: checkInNow });
-      onClose();
       return;
     }
 
-    const created = addWalkInGuest({
-      activitySlug: listing.slug,
+    setSubmitting(true);
+    const { booking, error } = await bookingActions.addWalkIn({
+      sessionId: selectedLiveSession.id,
       guestName: trimmedName,
-      guestContact: guestContact.trim() || undefined,
-      guestNote: guestNote.trim() || undefined,
-      dateIso: selectedDate,
-      time: selectedTime || listing.defaultTime,
+      guestContact: guestContact.trim(),
       adults,
-      youth: listing.youthAllowed ? youth : 0,
+      youths: listing.youthAllowed ? youth : 0,
+      guestNote: guestNote.trim() || null,
       checkInNow,
     });
+    setSubmitting(false);
 
-    onAdded?.({
-      date: created.date,
-      checkedIn: checkInNow,
-      booking: created,
-    });
+    if (error || !booking) {
+      setSubmitError(error || 'Unable to add walk-in guest. Please try again.');
+      return;
+    }
+
+    if (checkInNow) track('guest_checked_in');
+    showToast(
+      checkInNow
+        ? `Added & checked in ${trimmedName}`
+        : `Added Walk-in Guest ${trimmedName}`,
+    );
+    onAdded?.({ date: selectedLiveSession.dateIso, checkedIn: checkInNow });
     onClose();
   };
 
-  const sessionHasNoCapacity = useSupabaseRpc && maxGuests === 0;
+  const sessionHasNoCapacity = maxGuests === 0;
 
   return (
     <div
@@ -426,67 +339,43 @@ export function AddWalkInModal({
                   <p className="text-[13px] font-bold text-foreground">
                     Session Time
                   </p>
-                  {useSupabaseRpc ? (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {sessionsForSelectedDate.map((session) => {
-                        const active = session.id === selectedLiveSession?.id;
-                        const full = session.remainingSeats <= 0;
-                        return (
-                          <button
-                            key={session.id}
-                            type="button"
-                            disabled={submitting}
-                            onClick={() => handleSelectLiveSession(session)}
-                            aria-pressed={active}
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
-                              active
-                                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                                : full
-                                  ? 'border-border/70 bg-secondary/60 text-muted-foreground'
-                                  : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                            }`}
-                          >
-                            <span>{session.startTime}</span>
-                            <span
-                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-                                active
-                                  ? full
-                                    ? 'bg-destructive text-white'
-                                    : 'bg-brand text-brand-foreground'
-                                  : full
-                                    ? 'bg-destructive/15 text-destructive'
-                                    : 'bg-secondary text-muted-foreground'
-                              }`}
-                            >
-                              {full ? 'Full' : `${session.remainingSeats} left`}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {sessionStartTimes.map((sessionTime) => {
-                        const active = sessionTime === selectedTime;
-                        return (
-                          <button
-                            key={sessionTime}
-                            type="button"
-                            disabled={submitting}
-                            onClick={() => setSelectedTime(sessionTime)}
-                            aria-pressed={active}
-                            className={`rounded-full border px-4 py-2 text-[13px] font-bold transition active:scale-95 ${
-                              active
-                                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {sessionsForSelectedDate.map((session) => {
+                      const active = session.id === selectedLiveSession?.id;
+                      const full = session.remainingSeats <= 0;
+                      return (
+                        <button
+                          key={session.id}
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => handleSelectLiveSession(session)}
+                          aria-pressed={active}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
+                            active
+                              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                              : full
+                                ? 'border-border/70 bg-secondary/60 text-muted-foreground'
                                 : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                          }`}
+                        >
+                          <span>{session.startTime}</span>
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                              active
+                                ? full
+                                  ? 'bg-destructive text-white'
+                                  : 'bg-brand text-brand-foreground'
+                                : full
+                                  ? 'bg-destructive/15 text-destructive'
+                                  : 'bg-secondary text-muted-foreground'
                             }`}
                           >
-                            {sessionTime}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                            {full ? 'Full' : `${session.remainingSeats} left`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -496,11 +385,9 @@ export function AddWalkInModal({
                     Participants
                   </p>
                   <span className="text-[12px] font-medium text-muted-foreground">
-                    {useSupabaseRpc
-                      ? sessionHasNoCapacity
-                        ? 'Session is full'
-                        : `${totalGuests} / ${maxGuests} left`
-                      : `${totalGuests} / ${maxGuests} max`}
+                    {sessionHasNoCapacity
+                      ? 'Session is full'
+                      : `${totalGuests} / ${maxGuests} left`}
                   </span>
                 </div>
 
@@ -674,9 +561,7 @@ export function AddWalkInModal({
               <button
                 type="submit"
                 disabled={
-                  submitting ||
-                  sessionHasNoCapacity ||
-                  (useSupabaseRpc && !selectedLiveSession)
+                  submitting || sessionHasNoCapacity || !selectedLiveSession
                 }
                 className="gs-btn w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               >

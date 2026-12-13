@@ -230,23 +230,6 @@ export interface Booking {
   createdAt: string;
 }
 
-export type CreateBookingInput = Omit<
-  Booking,
-  | 'id'
-  | 'ticketCode'
-  | 'status'
-  | 'createdAt'
-  | 'checkedIn'
-  | 'checkedInAt'
-  | 'guestName'
-  | 'paymentMethod'
-  | 'cardLast4'
-> & {
-  guestName?: string;
-  paymentMethod: PaymentMethod;
-  status?: BookingTab;
-};
-
 export interface CreateHostListingInput {
   title: string;
   category: ListingCategory;
@@ -270,18 +253,6 @@ export interface CreateHostListingInput {
   cancellationPolicy?: string;
   status: ListingStatus;
   promptPayQr?: PromptPayQrConfig;
-}
-
-export interface AddWalkInGuestInput {
-  activitySlug: string;
-  guestName: string;
-  guestContact?: string;
-  guestNote?: string;
-  dateIso: string;
-  time: string;
-  adults: number;
-  youth: number;
-  checkInNow?: boolean;
 }
 
 export interface FilterState {

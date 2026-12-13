@@ -39,7 +39,6 @@ interface GuestRowCardProps {
   ) => Promise<boolean> | void;
   onMarkRefunded?: (booking: HostGuestBooking) => void;
   onViewSlip?: (booking: HostGuestBooking) => void;
-  onRequestCancel?: (booking: Booking) => void;
 }
 
 const QUICK_REJECT_REASONS = [
@@ -72,7 +71,6 @@ export function GuestRowCard({
   onReject,
   onMarkRefunded,
   onViewSlip,
-  onRequestCancel,
 }: GuestRowCardProps) {
   const [rejectFormOpen, setRejectFormOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
@@ -528,15 +526,6 @@ export function GuestRowCard({
               )}
               Check In
             </button>
-            {!liveBooking && onRequestCancel && (
-              <button
-                type="button"
-                onClick={() => onRequestCancel(booking)}
-                className="inline-flex items-center justify-center rounded-2xl border border-border bg-background px-3.5 py-2.5 text-[13px] font-semibold text-muted-foreground transition hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive active:scale-[0.98]"
-              >
-                Cancel / Refund
-              </button>
-            )}
           </div>
         )}
 

@@ -12,16 +12,11 @@ import {
   BookingsLoading,
   BookingsSignInPrompt,
 } from '../components/booking/BookingsEmptyStates';
-import {
-  fetchMyBookings,
-  isLiveBooking,
-  type LiveBooking,
-} from '../services/bookingsService';
-import { guestCancelBooking } from '../services/cancellationService';
+import { fetchMyBookings, type LiveBooking } from '../services/bookingsService';
+import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { countBookingsByTab, filterBookingsByTab } from '../utils/bookingsList';
 import type { Booking, BookingTab } from '../types';
-import { track } from '../services/analytics';
 
 const TABS: Array<{ id: BookingTab; label: string }> = [
   { id: 'upcoming', label: 'Upcoming' },
@@ -31,13 +26,7 @@ const TABS: Array<{ id: BookingTab; label: string }> = [
 
 export default function BookingsPage() {
   const navigate = useNavigate();
-  const {
-    bookings: localBookings,
-    profile,
-    checkInBooking,
-    cancelBooking,
-    showToast,
-  } = useAppStore();
+  const { profile } = useAppStore();
   const { isSupabaseConfigured, authLoading, user } = useAuth();
 
   const [liveBookings, setLiveBookings] = useState<LiveBooking[]>([]);
@@ -49,8 +38,6 @@ export default function BookingsPage() {
   const [bookingToCancel, setBookingToCancel] = useState<
     Booking | LiveBooking | null
   >(null);
-  const [cancelling, setCancelling] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
     if (!isSupabaseConfigured || !user) {
@@ -80,9 +67,7 @@ export default function BookingsPage() {
     void loadBookings();
   }, [isSupabaseConfigured, authLoading, loadBookings]);
 
-  const bookings: Array<Booking | LiveBooking> = isSupabaseConfigured
-    ? liveBookings
-    : localBookings;
+  const bookings = liveBookings;
 
   const counts = useMemo(() => countBookingsByTab(bookings), [bookings]);
 
@@ -91,47 +76,12 @@ export default function BookingsPage() {
     [bookings, activeTab],
   );
 
-  const handleCheckIn = (booking: Booking) => {
-    checkInBooking(booking.id);
-    showToast(`Checked in to ${booking.activityTitle}`);
-  };
-
-  const handleConfirmCancel = async (bookingId: string) => {
-    if (
-      isSupabaseConfigured &&
-      bookingToCancel &&
-      isLiveBooking(bookingToCancel) &&
-      bookingToCancel.source === 'supabase'
-    ) {
-      setCancelling(true);
-      setCancelError(null);
-      const res = await guestCancelBooking(bookingId);
-      setCancelling(false);
-
-      if (res.error || !res.booking) {
-        setCancelError(res.error || 'Could not cancel this booking.');
-        return;
-      }
-
-      track('booking_cancelled', { cancelled_by: 'guest' });
+  const { cancelling, cancelError, setCancelError, confirmCancel } =
+    useGuestCancel(async () => {
       setBookingToCancel(null);
-      setCancelError(null);
-      showToast(
-        res.booking.status === 'cancelled_refund_pending'
-          ? 'Booking cancelled · Host notified to transfer your PromptPay refund'
-          : 'Booking cancelled · Seats released',
-      );
       setActiveTab('cancelled');
       await loadBookings();
-      return;
-    }
-
-    cancelBooking(bookingId);
-    track('booking_cancelled', { cancelled_by: 'guest' });
-    setBookingToCancel(null);
-    setCancelError(null);
-    showToast('Booking cancelled');
-  };
+    });
 
   const requiresSignIn = requiresUserSignIn({
     isSupabaseConfigured,
@@ -224,7 +174,6 @@ export default function BookingsPage() {
               <BookingListCard
                 key={booking.id}
                 booking={booking}
-                onCheckIn={handleCheckIn}
                 onRequestCancel={(b) => {
                   setCancelError(null);
                   setBookingToCancel(b);
@@ -247,7 +196,7 @@ export default function BookingsPage() {
             setCancelError(null);
           }
         }}
-        onConfirm={handleConfirmCancel}
+        onConfirm={confirmCancel}
       />
     </div>
   );

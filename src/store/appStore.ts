@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, type Context } from 'react';
+import type { BookingActions } from '../services/bookingActions';
 import type { StudioRow } from '../lib/supabase';
 import type { NormalizedStudioProfileInput } from '../utils/studioProfile';
 import type {
@@ -7,9 +8,7 @@ import type {
   UserProfile,
   Listing,
   PromptPayQrConfig,
-  CreateBookingInput,
   CreateHostListingInput,
-  AddWalkInGuestInput,
   SignUpOnboardingInput,
   HostOnboardingInput,
   SubmitStudioVerificationInput,
@@ -21,9 +20,7 @@ export interface AppActions {
   ensurePublicListings: () => void;
   ensureSavedListings: () => void;
   toggleSave: (slug: string) => void;
-  createBooking: (data: CreateBookingInput) => Booking;
-  cancelBooking: (id: string) => void;
-  checkInBooking: (id: string) => void;
+  bookingActions: BookingActions;
   createHostListing: (input: CreateHostListingInput) => Listing;
   updateHostListing: (
     slug: string,
@@ -31,7 +28,6 @@ export interface AppActions {
   ) => Listing | undefined;
   toggleHostListingStatus: (slug: string) => void;
   deleteHostListing: (slug: string) => void;
-  addWalkInGuest: (input: AddWalkInGuestInput) => Booking;
   setHostPromptPayQr: (config: PromptPayQrConfig | null) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
   updateStudioProfile: (

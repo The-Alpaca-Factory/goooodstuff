@@ -24,13 +24,11 @@ import type { Booking } from '../../types';
 
 interface BookingListCardProps {
   booking: Booking | LiveBooking;
-  onCheckIn: (booking: Booking) => void;
   onRequestCancel: (booking: Booking | LiveBooking) => void;
 }
 
 export function BookingListCard({
   booking,
-  onCheckIn,
   onRequestCancel,
 }: BookingListCardProps) {
   const totalPeople = booking.adults + booking.youths;
@@ -187,27 +185,6 @@ export function BookingListCard({
               >
                 Cancel
               </button>
-            )}
-
-            {!isSupabaseBooking && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onCheckIn(booking)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-brand/25 px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground transition hover:bg-brand/35 active:scale-[0.98]"
-                >
-                  <CheckCircle2 size={14} aria-hidden="true" />
-                  Check In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onRequestCancel(booking)}
-                  aria-label={`Cancel ${booking.activityTitle}`}
-                  className="inline-flex items-center justify-center rounded-2xl border border-border px-3 py-2.5 text-[13px] font-semibold text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive active:scale-[0.98]"
-                >
-                  Cancel
-                </button>
-              </>
             )}
           </div>
 

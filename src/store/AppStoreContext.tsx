@@ -51,11 +51,24 @@ import {
   type ProfileSlice,
   type SavedSlice,
 } from './appStore';
-import { useBookingActions } from './useBookingActions';
+import { useSavedActions } from './useSavedActions';
 import { useHostListingActions } from './useHostListingActions';
 import { useProfileActions } from './useProfileActions';
+import {
+  createSupabaseBookingActions,
+  type BookingActions,
+} from '../services/bookingActions';
 
-export function AppStoreProvider({ children }: { children: ReactNode }) {
+const supabaseBookingActions = createSupabaseBookingActions();
+
+export function AppStoreProvider({
+  children,
+  bookingActions = supabaseBookingActions,
+}: {
+  children: ReactNode;
+  // Tests inject an in-memory fake; the app uses the Supabase adapter
+  bookingActions?: BookingActions;
+}) {
   const {
     isSupabaseConfigured,
     authLoading,
@@ -341,15 +354,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  const { toggleSave, createBooking, cancelBooking, checkInBooking } =
-    useBookingActions({ setState, stateRef });
+  const { toggleSave } = useSavedActions(setState);
 
   const {
     createHostListing,
     updateHostListing,
     toggleHostListingStatus,
     deleteHostListing,
-    addWalkInGuest,
     setHostPromptPayQr,
   } = useHostListingActions({
     setState,
@@ -374,14 +385,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       ensurePublicListings,
       ensureSavedListings,
       toggleSave,
-      createBooking,
-      cancelBooking,
-      checkInBooking,
+      bookingActions,
       createHostListing,
       updateHostListing,
       toggleHostListingStatus,
       deleteHostListing,
-      addWalkInGuest,
       setHostPromptPayQr,
       updateProfile,
       updateStudioProfile,
@@ -399,14 +407,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       ensurePublicListings,
       ensureSavedListings,
       toggleSave,
-      createBooking,
-      cancelBooking,
-      checkInBooking,
+      bookingActions,
       createHostListing,
       updateHostListing,
       toggleHostListingStatus,
       deleteHostListing,
-      addWalkInGuest,
       setHostPromptPayQr,
       updateProfile,
       updateStudioProfile,

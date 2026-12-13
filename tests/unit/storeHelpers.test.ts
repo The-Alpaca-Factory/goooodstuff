@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildBooking,
-  buildWalkInBooking,
-} from '../../src/store/bookingBuilders';
-import {
   buildHostListing,
   computeBudgetTier,
   computeDurationBucket,
@@ -151,77 +147,6 @@ describe('buildHostListing', () => {
     expect(listing.rating).toBe(4.2);
     expect(listing.reviewCount).toBe(3);
     expect(listing.createdAt).toBe('2026-01-01T00:00:00.000Z');
-  });
-});
-
-describe('booking builders', () => {
-  const base = {
-    activitySlug: 'clay-ari',
-    activityTitle: 'Clay Night',
-    activityImage: '',
-    category: 'Craft' as const,
-    neighborhood: 'Ari',
-    meetingPoint: 'Ari BTS',
-    hostName: 'Nok',
-    date: '2026-08-20',
-    time: '18:00',
-    durationLabel: '2 hr',
-    adults: 1,
-    youths: 0,
-    unitAdultPrice: 900,
-    unitYouthPrice: 450,
-    totalPrice: 900,
-    paymentMethod: 'promptpay' as const,
-  };
-
-  it('falls back to the profile name and picks the first contact', () => {
-    const booking = buildBooking(
-      { ...base, guestName: ' ', guestPhone: ' 081 ', guestEmail: 'a@b.co' },
-      'Fallback',
-    );
-    expect(booking.guestName).toBe('Fallback');
-    expect(booking.guestContact).toBe('081');
-    expect(booking.status).toBe('upcoming');
-    expect(booking.checkedIn).toBe(false);
-    expect(booking.isWalkIn).toBe(false);
-  });
-
-  it('builds a walk-in booking with prices from the listing', () => {
-    const listing = makeWorkshop({ youthAllowed: true });
-    const booking = buildWalkInBooking(
-      {
-        activitySlug: listing.slug,
-        guestName: ' ',
-        dateIso: '2026-08-20',
-        time: '18:00',
-        adults: 1,
-        youth: 2,
-        checkInNow: true,
-      },
-      listing,
-    );
-    expect(booking.guestName).toBe('Walk-in Guest');
-    expect(booking.totalPrice).toBe(900 + 2 * 450);
-    expect(booking.status).toBe('completed');
-    expect(booking.checkedIn).toBe(true);
-    expect(booking.paymentMethod).toBe('walk_in');
-  });
-
-  it('counts one adult when a walk-in has no guests', () => {
-    const listing = makeWorkshop({ youthAllowed: false });
-    const booking = buildWalkInBooking(
-      {
-        activitySlug: listing.slug,
-        guestName: 'A',
-        dateIso: '2026-08-20',
-        time: '18:00',
-        adults: 0,
-        youth: 3,
-      },
-      listing,
-    );
-    expect(booking.adults).toBe(1);
-    expect(booking.youths).toBe(0);
   });
 });
 

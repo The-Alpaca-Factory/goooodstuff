@@ -11,23 +11,19 @@ import {
   Ticket,
   XCircle,
 } from 'lucide-react';
-import { useAppStore } from '../store/appStore';
 import { useAuth } from '../store/auth';
 import {
   fetchBookingById,
   isLiveBooking,
   type LiveBooking,
 } from '../services/bookingsService';
-import {
-  getGuestCancellationEligibility,
-  guestCancelBooking,
-} from '../services/cancellationService';
+import { getGuestCancellationEligibility } from '../services/cancellationService';
 import { TicketCard } from '../components/booking/TicketCard';
+import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { SlipCheckPanel } from '../components/booking/SlipCheckPanel';
 import { createListingNavState } from '../utils/navigation';
 import type { Booking } from '../types';
-import { track } from '../services/analytics';
 
 const SLIP_POLL_INTERVAL_MS = 2500;
 const SLIP_POLL_TIMEOUT_MS = 45_000;
@@ -60,8 +56,6 @@ export default function TicketConfirmationPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { getBookingById, checkInBooking, cancelBooking, showToast } =
-    useAppStore();
   const { isSupabaseConfigured, authLoading, user } = useAuth();
 
   const [liveBooking, setLiveBooking] = useState<LiveBooking | null>(null);
@@ -70,8 +64,6 @@ export default function TicketConfirmationPage() {
   );
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
 
   // Set by checkout (or a replacement) when the Worker queued a Slip Check; polling ends at the result or after a timeout
   const [checkingSlip, setCheckingSlip] = useState<boolean>(
@@ -143,10 +135,13 @@ export default function TicketConfirmationPage() {
     return () => window.clearTimeout(timer);
   }, [checkingSlip]);
 
-  const localBooking = getBookingById(id);
-  const booking: Booking | LiveBooking | undefined = isSupabaseConfigured
-    ? (liveBooking ?? localBooking)
-    : localBooking;
+  const { cancelling, cancelError, setCancelError, confirmCancel } =
+    useGuestCancel(async () => {
+      setCancelModalOpen(false);
+      await loadLiveBooking();
+    });
+
+  const booking: Booking | LiveBooking | undefined = liveBooking ?? undefined;
 
   if (isSupabaseConfigured && (authLoading || loadingLive) && !booking) {
     return (
@@ -229,42 +224,6 @@ export default function TicketConfirmationPage() {
   const live = isLiveBooking(booking) ? booking : null;
   const cancelEligibility =
     isSupabaseBooking && live ? getGuestCancellationEligibility(live) : null;
-
-  const handleCheckIn = () => {
-    checkInBooking(booking.id);
-    showToast('Checked in! Enjoy the experience.');
-  };
-
-  const handleConfirmCancel = async (bookingId: string) => {
-    if (isSupabaseBooking) {
-      setCancelling(true);
-      setCancelError(null);
-      const res = await guestCancelBooking(bookingId);
-      setCancelling(false);
-
-      if (res.error || !res.booking) {
-        setCancelError(res.error || 'Could not cancel this booking.');
-        return;
-      }
-
-      track('booking_cancelled', { cancelled_by: 'guest' });
-      setCancelModalOpen(false);
-      setCancelError(null);
-      showToast(
-        res.booking.status === 'cancelled_refund_pending'
-          ? 'Booking cancelled · Host notified to transfer your PromptPay refund'
-          : 'Booking cancelled · Seats released',
-      );
-      await loadLiveBooking();
-      return;
-    }
-
-    cancelBooking(bookingId);
-    track('booking_cancelled', { cancelled_by: 'guest' });
-    setCancelModalOpen(false);
-    setCancelError(null);
-    showToast('Booking cancelled');
-  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-secondary/40">
@@ -414,35 +373,6 @@ export default function TicketConfirmationPage() {
               )}
             </div>
           )}
-
-        {!isSupabaseBooking && booking.status === 'upcoming' && (
-          <div className="mt-5 flex items-center justify-center gap-3 border-t border-border/80 pt-5">
-            <button
-              type="button"
-              onClick={handleCheckIn}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-xs font-bold text-foreground transition hover:bg-secondary active:scale-95"
-            >
-              <CheckCircle2
-                size={14}
-                className="text-star"
-                aria-hidden="true"
-              />
-              Mark Checked In
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCancelError(null);
-                setCancelModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-destructive/25 bg-card px-4 py-2 text-xs font-bold text-destructive transition hover:bg-destructive/5 active:scale-95"
-            >
-              <XCircle size={14} aria-hidden="true" />
-              Cancel Booking
-            </button>
-          </div>
-        )}
       </div>
 
       <CancelBookingModal
@@ -455,7 +385,7 @@ export default function TicketConfirmationPage() {
             setCancelError(null);
           }
         }}
-        onConfirm={handleConfirmCancel}
+        onConfirm={confirmCancel}
       />
     </div>
   );
