@@ -4,7 +4,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies. The Feature and Bug issue forms (`.github/ISSUE_TEMPLATE/`) make their fields required only in the GitHub web form, so a body from `gh` must use the same headings: Problem, Scope, Acceptance criteria and Out of scope for a feature; Steps to reproduce, Expected result, Actual result, Screen width and browser, and Acceptance criteria for a bug. Add the `needs-triage` label.
+- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies. The Feature and Bug issue forms (`.github/ISSUE_TEMPLATE/`) make their fields required only in the GitHub web form, so a body from `gh` must use the same headings: Problem, Scope, Acceptance criteria and Out of scope for a feature; Steps to reproduce, Expected result, Actual result, Screen width and browser, and Acceptance criteria for a bug. Add the `needs-triage` label and a milestone: `--label needs-triage --milestone "<milestone title>"`.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
@@ -13,6 +13,26 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Close**: `gh issue close <number> --comment "..."`
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
+
+## Milestones
+
+Every issue has exactly one milestone. Set it when you create the issue. An issue with no milestone does not show in the board's milestone swimlanes or in the Discord post when its milestone is finished, and the `Triage gate` refuses `ready-for-agent` and `ready-for-human` on it.
+
+Each milestone title starts with its kind:
+
+| Kind         | Use it when                                                                                                              | Example                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| `Business:`  | Guests, Hosts or Admins see or can do something new or different, or the work gates launch, legal compliance or revenue. | `Business: MVP product rules`                      |
+| `Technical:` | The work changes code, tests, tooling, CI, infrastructure or process, and users see no change.                           | `Technical: Architecture and code health refactor` |
+
+Pick the kind from the milestone's outcome, not from one issue's type: a `test:` issue can sit in a `Business:` milestone. Keep business and technical work in separate milestones; when a review finds both, split them (for example, `Technical: Architecture and code health refactor` and `Business: Behaviour fixes from the architecture review`).
+
+- **List milestones**: `gh api 'repos/The-Alpaca-Factory/goooodstuff/milestones?state=open' --jq '.[] | "\(.number) \(.title)"'`.
+- **Set an issue's milestone**: `gh issue edit <n> --milestone "<milestone title>"`.
+- **Create a milestone**: `gh api -X POST repos/The-Alpaca-Factory/goooodstuff/milestones -f title="Business: <outcome>" -f description="<what is done when it closes>"`.
+- **Find issues with no milestone**: `gh issue list --state open --search "no:milestone"`.
+
+The `Close milestone` workflow closes a milestone when its last open issue closes. To add an issue to a closed milestone, reopen the milestone first.
 
 ## Project board
 
