@@ -21,10 +21,38 @@ jobs:
       (github.event.action != 'edited' || github.event.changes.body != null || github.event.changes.base != null)
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts
+      # A step, not a job, so it bills no extra minute; a fork PR's read-only token makes it warn instead.
+      - name: Copy the linked issue's milestone onto the PR
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          HAS_MILESTONE: ${{ github.event.pull_request.milestone != null }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [ "$HAS_MILESTONE" = true ]; then
+            echo "The PR already has a milestone."
+            exit 0
+          fi
+          body=$(printf '%s' "$PR_BODY" | perl -0pe 's/<!--.*?-->//gs')
+          for issue in $(printf '%s' "$body" | grep -Eio '(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?) #[0-9]+' | grep -Eo '[0-9]+'); do
+            # A missing issue prints the error body, so only a number counts.
+            milestone=$(gh api "repos/$REPO/issues/$issue" --jq '.milestone.number // empty' 2>/dev/null || true)
+            if [[ "$milestone" =~ ^[0-9]+$ ]]; then
+              gh api -X PATCH "repos/$REPO/issues/$NUMBER" -F milestone="$milestone" --jq "\"Set the milestone to \\(.milestone.title), from #$issue\""
+              exit 0
+            fi
+          done
+          echo "::warning::No linked issue has a milestone, so this PR has none. Give the issue a milestone, then edit the PR description to run this again."
       - name: Check the PR description for an issue reference
         env:
           PR_BODY: ${{ github.event.pull_request.body }}

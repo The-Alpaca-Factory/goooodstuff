@@ -32,6 +32,8 @@ Pick the kind from the milestone's outcome, not from one issue's type: a `test:`
 - **Create a milestone**: `gh api -X POST repos/The-Alpaca-Factory/goooodstuff/milestones -f title="Business: <outcome>" -f description="<what is done when it closes>"`.
 - **Find issues with no milestone**: `gh issue list --state open --search "no:milestone"`.
 
+A pull request takes the milestone of the first issue it links (`Closes #<n>` or `Refs #<n>`): the `PR description` workflow copies it when the PR is opened or its description changes. If it warns that no linked issue has a milestone, give the issue one and edit the PR description.
+
 The `Close milestone` workflow closes a milestone when its last open issue closes. To add an issue to a closed milestone, reopen the milestone first.
 
 ## Project board
