@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createAdminClient,
@@ -6,6 +5,7 @@ import {
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
+import { createListing, createStudio, uniqueSuffix } from './helpers/fixtures';
 import {
   fetchListingsBySlugs,
   fetchPublishedListings,
@@ -15,7 +15,7 @@ describe('T11 (#236): public_listings view and saved listings by slug', () => {
   const adminClient = createAdminClient();
   const anonClient = createAnonClient();
   const registry = new TestUserRegistry(adminClient);
-  const suffix = crypto.randomBytes(4).toString('hex');
+  const suffix = uniqueSuffix();
   const hiddenSlug = `t11-${suffix}-hidden-paid`;
   const freeSlug = `t11-${suffix}-free`;
 
@@ -33,68 +33,42 @@ describe('T11 (#236): public_listings view and saved listings by slug', () => {
       isAdmin: true,
     });
 
-    const { data: studio, error: studioErr } = await host.client
-      .from('studios')
-      .insert({
-        owner_id: host.id,
-        name: 'T11 Studio',
-        bio: 'Visibility test.',
-        primary_neighborhood: 'Ari',
-        teaching_categories: ['Craft'],
-      })
-      .select('id')
-      .single();
-    if (studioErr || !studio) throw new Error(`studio: ${studioErr?.message}`);
-
-    const setStatus = async (status: 'approved' | 'rejected') => {
-      const { error } = await admin.client
-        .from('studios')
-        .update({ verification_status: status })
-        .eq('id', studio.id);
-      if (error) throw new Error(`status ${status}: ${error.message}`);
-    };
-
-    await setStatus('approved');
-    const base = {
-      studio_id: studio.id,
-      title: 'T11 listing',
-      tagline: 'Visibility test',
-      category: 'Craft',
-      neighborhood: 'Ari',
-      meeting_point: 'Ari BTS',
-      cancellation_policy: 'free_24h',
-      status: 'published',
-    };
-    const { error: paidErr } = await host.client.from('listings').insert({
-      ...base,
+    const studioId = await createStudio(host, { approvedBy: admin });
+    await createListing(host.client, studioId, {
       slug: hiddenSlug,
       price: 900,
       promptpay_qr_url: 'https://storage.example.com/promptpay/t11.png',
     });
-    if (paidErr) throw new Error(`paid listing: ${paidErr.message}`);
-    const { error: freeErr } = await host.client
-      .from('listings')
-      .insert({ ...base, slug: freeSlug, price: 0 });
-    if (freeErr) throw new Error(`free listing: ${freeErr.message}`);
+    await createListing(host.client, studioId, { slug: freeSlug, price: 0 });
 
     // The paid listing is already published, so it stays in `listings` but must leave the view
-    await setStatus('rejected');
+    const { error } = await admin.client
+      .from('studios')
+      .update({ verification_status: 'rejected' })
+      .eq('id', studioId);
+    if (error) throw new Error(`status rejected: ${error.message}`);
   });
 
   afterAll(async () => {
     await registry.cleanupAll();
   });
 
-  it('keeps a paid listing of an unapproved studio out of the view for anon and for its owner', async () => {
-    for (const client of [anonClient, host.client]) {
-      const { data, error } = await client
+  it.each([
+    ['anon', () => anonClient],
+    ['its owner', () => host.client],
+  ])(
+    'keeps a paid listing of an unapproved studio out of the view for %s',
+    async (_who, getClient) => {
+      const { data, error } = await getClient()
         .from('public_listings')
         .select('slug')
         .in('slug', [hiddenSlug, freeSlug]);
       expect(error).toBeNull();
       expect((data ?? []).map((r) => r.slug)).toEqual([freeSlug]);
-    }
+    },
+  );
 
+  it('still lets the owner read the hidden listing from listings', async () => {
     const { data: ownRows } = await host.client
       .from('listings')
       .select('slug')

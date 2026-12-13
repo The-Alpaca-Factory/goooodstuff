@@ -1,11 +1,17 @@
-import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
   createAdminClient,
   createAnonClient,
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
+import {
+  createBookableSession,
+  createListing,
+  createSession,
+  futureIsoRange,
+  uniqueSuffix,
+} from './helpers/fixtures';
 import { createInMemoryNotifier } from './helpers/inMemoryNotifier';
 import {
   createPaidBooking,
@@ -27,217 +33,131 @@ function makeSlipBlob(mime = 'image/png'): Blob {
   return new Blob([TINY_PNG_BYTES], { type: mime });
 }
 
-function futureIsoRange(
-  daysAhead: number,
-  startHourUtc = 7,
-  durationHours = 2,
-) {
-  const start = new Date(
-    Date.now() +
-      daysAhead * 24 * 60 * 60 * 1000 +
-      startHourUtc * 60 * 60 * 1000,
-  );
-  const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
-  return {
-    starts_at: start.toISOString(),
-    ends_at: end.toISOString(),
-  };
-}
-
 describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS & Atomic Seat Hold', () => {
   const adminClient = createAdminClient();
   const anonClient = createAnonClient();
   const registry = new TestUserRegistry(adminClient);
-  const runSuffix = crypto.randomBytes(4).toString('hex');
+  const runSuffix = uniqueSuffix();
 
-  let hostUser: TestUserContext;
-  let guestA: TestUserContext;
-  let guestB: TestUserContext;
-  let guestC: TestUserContext;
-  let adminUser: TestUserContext;
-
-  let studioId = '';
-  let paidListingId = '';
-  let freeListingId = '';
-
-  let paidSessionId = '';
-  let concurrencySessionId = '';
-  let freeSessionId = '';
-
-  let guestASlipPath = '';
-  let guestBUnattachedSlipPath = '';
-
+  const studioIds: string[] = [];
   const uploadedSlipPaths: string[] = [];
-  const createdBookingIds: string[] = [];
 
-  beforeAll(async () => {
-    hostUser = await registry.createUser({
-      label: 't6-host',
-      displayName: 'Thonglor Clay Studio Host',
-    });
-    guestA = await registry.createUser({
-      label: 't6-guest-a',
-      displayName: 'Mint Guest A',
-    });
-    guestB = await registry.createUser({
-      label: 't6-guest-b',
-      displayName: 'Beam Guest B',
-    });
-    guestC = await registry.createUser({
-      label: 't6-guest-c',
-      displayName: 'Ploy Guest C',
-    });
-    adminUser = await registry.createUser({
-      label: 't6-admin',
-      displayName: 'Platform Admin',
-      isAdmin: true,
-    });
-
-    // Host creates Studio and Admin approves it
-    const { data: studio, error: studioErr } = await hostUser.client
-      .from('studios')
-      .insert({
-        owner_id: hostUser.id,
-        name: 'Thonglor Clay & Glaze Studio',
-        bio: 'Small-batch wheel-throwing and handbuilding sessions.',
-        primary_neighborhood: 'Thonglor',
-        teaching_categories: ['Craft'],
-      })
-      .select('id')
-      .single();
-
-    if (studioErr || !studio) {
-      throw new Error(`Setup studio failed: ${studioErr?.message}`);
-    }
-    studioId = studio.id;
-
-    const { error: approveErr } = await adminUser.client
-      .from('studios')
-      .update({ verification_status: 'approved' })
-      .eq('id', studioId);
-
-    if (approveErr) {
-      throw new Error(`Approve studio failed: ${approveErr.message}`);
-    }
-
-    // 1. Published Paid Listing (฿850 adult, ฿450 youth, non_refundable, Static PromptPay QR)
-    const { data: paidListing, error: paidListingErr } = await hostUser.client
-      .from('listings')
-      .insert({
-        studio_id: studioId,
-        slug: `t6-${runSuffix}-wheel-ceramics`,
-        title: 'Wheel-Thrown Matcha Bowl Workshop',
-        tagline: 'Hands-on ceramics with kiln firing included.',
-        category: 'Craft',
-        neighborhood: 'Thonglor',
-        meeting_point: 'Thonglor Soi 13 Courtyard',
-        price: 850,
-        youth_allowed: true,
-        youth_price: 450,
-        duration_hours: 2,
-        max_group_size: 6,
-        cancellation_policy: 'non_refundable',
-        promptpay_qr_url: 'https://example.com/thonglor-static-promptpay.png',
-        promptpay_account_name: 'Thonglor Clay Studio Co.',
-        promptpay_id: '081-234-5678',
-        status: 'published',
-      })
-      .select('id')
-      .single();
-
-    if (paidListingErr || !paidListing) {
-      throw new Error(`Setup paid listing failed: ${paidListingErr?.message}`);
-    }
-    paidListingId = paidListing.id;
-
-    // 2. Published Free Listing (฿0) to verify create_paid_booking rejects free listings
-    const { data: freeListing, error: freeListingErr } = await hostUser.client
-      .from('listings')
-      .insert({
-        studio_id: studioId,
-        slug: `t6-${runSuffix}-free-open-studio`,
-        title: 'Sunday Open Kiln Visit',
-        tagline: 'Free studio walk-through and tea.',
-        category: 'Social',
-        neighborhood: 'Thonglor',
-        meeting_point: 'Thonglor Soi 13 Courtyard',
-        price: 0,
-        duration_hours: 1,
-        max_group_size: 10,
-        cancellation_policy: 'free_24h',
-        status: 'published',
-      })
-      .select('id')
-      .single();
-
-    if (freeListingErr || !freeListing) {
-      throw new Error(`Setup free listing failed: ${freeListingErr?.message}`);
-    }
-    freeListingId = freeListing.id;
-
-    // Sessions: 1 main paid session (cap 5), 1 concurrency session (cap 2), 1 free session (cap 5)
-    const t1 = futureIsoRange(3, 7, 2);
-    const t2 = futureIsoRange(4, 7, 2);
-    const t3 = futureIsoRange(5, 7, 1);
-
-    const { data: sessions, error: sessionsErr } = await hostUser.client
-      .from('sessions')
-      .insert([
-        {
-          listing_id: paidListingId,
-          starts_at: t1.starts_at,
-          ends_at: t1.ends_at,
-          capacity: 5,
-          status: 'open',
-        },
-        {
-          listing_id: paidListingId,
-          starts_at: t2.starts_at,
-          ends_at: t2.ends_at,
-          capacity: 2,
-          status: 'open',
-        },
-        {
-          listing_id: freeListingId,
-          starts_at: t3.starts_at,
-          ends_at: t3.ends_at,
-          capacity: 5,
-          status: 'open',
-        },
-      ])
-      .select('id, listing_id, capacity');
-
-    if (sessionsErr || !sessions || sessions.length !== 3) {
-      throw new Error(`Setup sessions failed: ${sessionsErr?.message}`);
-    }
-
-    const paidSessions = sessions.filter((s) => s.listing_id === paidListingId);
-    paidSessionId = paidSessions.find((s) => s.capacity === 5)!.id;
-    concurrencySessionId = paidSessions.find((s) => s.capacity === 2)!.id;
-    freeSessionId = sessions.find((s) => s.listing_id === freeListingId)!.id;
-  });
+  const GUESTS = {
+    a: 'Mint Guest A',
+    b: 'Beam Guest B',
+    c: 'Ploy Guest C',
+  } as const;
 
   afterAll(async () => {
-    // 1. Delete bookings first because bookings.session_id uses ON DELETE RESTRICT
-    if (createdBookingIds.length > 0) {
-      await adminClient.from('bookings').delete().in('id', createdBookingIds);
-    }
-    if (studioId) {
+    // bookings.session_id uses ON DELETE RESTRICT, so bookings go first
+    for (const studioId of studioIds) {
       await adminClient.from('bookings').delete().eq('studio_id', studioId);
     }
 
-    // 2. Remove all uploaded transfer slip objects from private storage
     if (uploadedSlipPaths.length > 0) {
       await adminClient.storage
         .from(TRANSFER_SLIPS_BUCKET)
         .remove(uploadedSlipPaths);
     }
 
-    // 3. Delete test users (cascades profiles, studios, listings, sessions)
     await registry.cleanupAll();
   });
 
+  // Paid listing (฿850 adult, ฿450 youth, non_refundable) with a cap 5 session, plus a free listing with a session.
+  async function setup() {
+    const hostUser = await registry.createUser({
+      label: 't6-host',
+      displayName: 'Thonglor Clay Studio Host',
+    });
+    const adminUser = await registry.createUser({
+      label: 't6-admin',
+      displayName: 'Platform Admin',
+      isAdmin: true,
+    });
+    const paid = await createBookableSession({
+      host: hostUser,
+      admin: adminUser,
+      studio: { primary_neighborhood: 'Thonglor' },
+      listing: {
+        neighborhood: 'Thonglor',
+        price: 850,
+        youth_allowed: true,
+        youth_price: 450,
+        cancellation_policy: 'non_refundable',
+        promptpay_qr_url: 'https://example.com/thonglor-static-promptpay.png',
+        promptpay_account_name: 'Thonglor Clay Studio Co.',
+        promptpay_id: '081-234-5678',
+      },
+      session: { ...futureIsoRange(3, 7, 2), capacity: 5 },
+    });
+    studioIds.push(paid.studioId);
+
+    const freeListing = await createListing(hostUser.client, paid.studioId, {
+      neighborhood: 'Thonglor',
+      price: 0,
+      duration_hours: 1,
+    });
+    const freeSessionId = await createSession(hostUser.client, freeListing.id, {
+      ...futureIsoRange(5, 7, 1),
+      capacity: 5,
+    });
+
+    return {
+      hostUser,
+      adminUser,
+      studioId: paid.studioId,
+      paidListingId: paid.listingId,
+      paidSessionId: paid.sessionId,
+      freeSessionId,
+    };
+  }
+
+  function newGuest(letter: keyof typeof GUESTS) {
+    return registry.createUser({
+      label: `t6-guest-${letter}`,
+      displayName: GUESTS[letter],
+    });
+  }
+
+  async function uploadSlip(guest: TestUserContext, fileName: string) {
+    const upload = await uploadTransferSlip(
+      makeSlipBlob('image/png'),
+      fileName,
+      guest.client,
+    );
+    if (upload.error || !upload.path) {
+      throw new Error(`Setup slip upload failed: ${upload.error}`);
+    }
+    uploadedSlipPaths.push(upload.path);
+    return upload.path;
+  }
+
+  async function holdSeats(
+    guest: TestUserContext,
+    sessionId: string,
+    seats: { adults: number; youths: number },
+  ) {
+    const slipPath = await uploadSlip(guest, 'held-slip.png');
+    const res = await createPaidBooking(
+      {
+        sessionId,
+        ...seats,
+        guestName: guest.email,
+        guestContact: '089-111-2233',
+        transferSlipPath: slipPath,
+      },
+      { client: guest.client, notifier: null },
+    );
+    if (res.error || !res.booking) {
+      throw new Error(`Setup booking failed: ${res.error}`);
+    }
+    return { slipPath, booking: res.booking };
+  }
+
   it('uploads Transfer Slip to private bucket, creates Pending Verification Booking with immediate Seat Hold, server-computed THB snapshot, and dispatches mocked Host email', async () => {
+    const { paidSessionId } = await setup();
+    const guestA = await newGuest('a');
+
     const upload = await uploadTransferSlip(
       makeSlipBlob('image/png'),
       'kplus-slip.png',
@@ -246,7 +166,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     expect(upload.error).toBeNull();
     expect(upload.path).toBeTruthy();
     expect(upload.path!.startsWith(`${guestA.id}/`)).toBe(true);
-    guestASlipPath = upload.path!;
+    const guestASlipPath = upload.path!;
     uploadedSlipPaths.push(guestASlipPath);
 
     const notified = createInMemoryNotifier();
@@ -272,7 +192,6 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     expect(res.notificationError).toBeNull();
 
     const booking = res.booking!;
-    createdBookingIds.push(booking.id);
 
     // Server-side THB snapshot & Pending Verification status
     expect(booking.status).toBe('pending_verification');
@@ -331,6 +250,10 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
   });
 
   it('enforces max 1 active Pending Verification booking per User per Session without holding extra seats', async () => {
+    const { paidSessionId, paidListingId, studioId } = await setup();
+    const guestA = await newGuest('a');
+    await holdSeats(guestA, paidSessionId, { adults: 2, youths: 1 });
+
     const secondSlip = await uploadTransferSlip(
       makeSlipBlob('image/png'),
       'second-slip.png',
@@ -391,104 +314,141 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     expect(directIdxErr?.code).toBe('23505');
   });
 
-  it('isolates private transfer-slips via Storage RLS: blocks anon & other Guests, allows owning Guest, owning Studio Host, and Admin', async () => {
-    // 1. Anon cannot download or sign Guest A's slip
-    const anonDownload = await anonClient.storage
-      .from(TRANSFER_SLIPS_BUCKET)
-      .download(guestASlipPath);
-    expect(anonDownload.error).toBeTruthy();
-    expect(anonDownload.data).toBeNull();
+  describe('private transfer-slips Storage RLS', () => {
+    async function setupSlip() {
+      const world = await setup();
+      const guestA = await newGuest('a');
+      const { slipPath } = await holdSeats(guestA, world.paidSessionId, {
+        adults: 1,
+        youths: 0,
+      });
+      return { ...world, guestA, guestASlipPath: slipPath };
+    }
 
-    const anonSign = await createTransferSlipSignedUrl(
-      guestASlipPath,
-      60,
-      anonClient,
-    );
-    expect(anonSign.signedUrl).toBeNull();
-    expect(anonSign.error).toBeTruthy();
+    it('blocks anon from downloading or signing the slip', async () => {
+      const { guestASlipPath } = await setupSlip();
 
-    // 2. Guest B cannot download or sign Guest A's slip
-    const guestBDownload = await guestB.client.storage
-      .from(TRANSFER_SLIPS_BUCKET)
-      .download(guestASlipPath);
-    expect(guestBDownload.error).toBeTruthy();
-    expect(guestBDownload.data).toBeNull();
+      const anonDownload = await anonClient.storage
+        .from(TRANSFER_SLIPS_BUCKET)
+        .download(guestASlipPath);
+      expect(anonDownload.error).toBeTruthy();
+      expect(anonDownload.data).toBeNull();
 
-    const guestBSign = await createTransferSlipSignedUrl(
-      guestASlipPath,
-      60,
-      guestB.client,
-    );
-    expect(guestBSign.signedUrl).toBeNull();
-    expect(guestBSign.error).toBeTruthy();
-
-    // 3. Guest B cannot upload into Guest A's private folder
-    const spoofUpload = await guestB.client.storage
-      .from(TRANSFER_SLIPS_BUCKET)
-      .upload(
-        `${guestA.id}/spoof-${runSuffix}.png`,
-        makeSlipBlob('image/png'),
-        {
-          contentType: 'image/png',
-        },
+      const anonSign = await createTransferSlipSignedUrl(
+        guestASlipPath,
+        60,
+        anonClient,
       );
-    expect(spoofUpload.error).toBeTruthy();
+      expect(anonSign.signedUrl).toBeNull();
+      expect(anonSign.error).toBeTruthy();
+    });
 
-    // 4. Guest A CAN sign & download their own slip
-    const guestASign = await createTransferSlipSignedUrl(
-      guestASlipPath,
-      60,
-      guestA.client,
-    );
-    expect(guestASign.error).toBeNull();
-    expect(guestASign.signedUrl).toContain('token=');
+    it('blocks another Guest from downloading, signing or uploading into the slip folder', async () => {
+      const { guestA, guestASlipPath } = await setupSlip();
+      const guestB = await newGuest('b');
 
-    const guestADownload = await guestA.client.storage
-      .from(TRANSFER_SLIPS_BUCKET)
-      .download(guestASlipPath);
-    expect(guestADownload.error).toBeNull();
-    expect(guestADownload.data).toBeTruthy();
+      const guestBDownload = await guestB.client.storage
+        .from(TRANSFER_SLIPS_BUCKET)
+        .download(guestASlipPath);
+      expect(guestBDownload.error).toBeTruthy();
+      expect(guestBDownload.data).toBeNull();
 
-    // 5. Owning Studio Host CAN sign & download Guest A's slip (linked via bookings.transfer_slip_path)
-    const hostSign = await createTransferSlipSignedUrl(
-      guestASlipPath,
-      60,
-      hostUser.client,
-    );
-    expect(hostSign.error).toBeNull();
-    expect(hostSign.signedUrl).toContain('token=');
+      const guestBSign = await createTransferSlipSignedUrl(
+        guestASlipPath,
+        60,
+        guestB.client,
+      );
+      expect(guestBSign.signedUrl).toBeNull();
+      expect(guestBSign.error).toBeTruthy();
 
-    const hostDownload = await hostUser.client.storage
-      .from(TRANSFER_SLIPS_BUCKET)
-      .download(guestASlipPath);
-    expect(hostDownload.error).toBeNull();
-    expect(hostDownload.data).toBeTruthy();
+      // Guest B cannot upload into Guest A's private folder
+      const spoofUpload = await guestB.client.storage
+        .from(TRANSFER_SLIPS_BUCKET)
+        .upload(
+          `${guestA.id}/spoof-${runSuffix}.png`,
+          makeSlipBlob('image/png'),
+          {
+            contentType: 'image/png',
+          },
+        );
+      expect(spoofUpload.error).toBeTruthy();
+    });
 
-    // 6. Owning Studio Host CANNOT read an unrelated slip from Guest B not attached to any Booking
-    const guestBSlip = await uploadTransferSlip(
-      makeSlipBlob('image/png'),
-      'unattached-slip.png',
-      guestB.client,
-    );
-    expect(guestBSlip.error).toBeNull();
-    guestBUnattachedSlipPath = guestBSlip.path!;
-    uploadedSlipPaths.push(guestBUnattachedSlipPath);
+    it('lets the owning Guest sign and download their own slip', async () => {
+      const { guestA, guestASlipPath } = await setupSlip();
 
-    const hostReadUnattached = await hostUser.client.storage
-      .from(TRANSFER_SLIPS_BUCKET)
-      .download(guestBUnattachedSlipPath);
-    expect(hostReadUnattached.error).toBeTruthy();
-    expect(hostReadUnattached.data).toBeNull();
+      const guestASign = await createTransferSlipSignedUrl(
+        guestASlipPath,
+        60,
+        guestA.client,
+      );
+      expect(guestASign.error).toBeNull();
+      expect(guestASign.signedUrl).toContain('token=');
 
-    // 7. Admin CAN read any transfer slip
-    const adminDownload = await adminUser.client.storage
-      .from(TRANSFER_SLIPS_BUCKET)
-      .download(guestASlipPath);
-    expect(adminDownload.error).toBeNull();
-    expect(adminDownload.data).toBeTruthy();
+      const guestADownload = await guestA.client.storage
+        .from(TRANSFER_SLIPS_BUCKET)
+        .download(guestASlipPath);
+      expect(guestADownload.error).toBeNull();
+      expect(guestADownload.data).toBeTruthy();
+    });
+
+    it("lets the owning Studio Host sign and download the Guest's slip linked via bookings.transfer_slip_path", async () => {
+      const { hostUser, guestASlipPath } = await setupSlip();
+
+      const hostSign = await createTransferSlipSignedUrl(
+        guestASlipPath,
+        60,
+        hostUser.client,
+      );
+      expect(hostSign.error).toBeNull();
+      expect(hostSign.signedUrl).toContain('token=');
+
+      const hostDownload = await hostUser.client.storage
+        .from(TRANSFER_SLIPS_BUCKET)
+        .download(guestASlipPath);
+      expect(hostDownload.error).toBeNull();
+      expect(hostDownload.data).toBeTruthy();
+    });
+
+    it('blocks the owning Studio Host from an unrelated slip that is not attached to any Booking', async () => {
+      const { hostUser } = await setupSlip();
+      const guestB = await newGuest('b');
+
+      const guestBSlip = await uploadTransferSlip(
+        makeSlipBlob('image/png'),
+        'unattached-slip.png',
+        guestB.client,
+      );
+      expect(guestBSlip.error).toBeNull();
+      uploadedSlipPaths.push(guestBSlip.path!);
+
+      const hostReadUnattached = await hostUser.client.storage
+        .from(TRANSFER_SLIPS_BUCKET)
+        .download(guestBSlip.path!);
+      expect(hostReadUnattached.error).toBeTruthy();
+      expect(hostReadUnattached.data).toBeNull();
+    });
+
+    it('lets an Admin read any transfer slip', async () => {
+      const { adminUser, guestASlipPath } = await setupSlip();
+
+      const adminDownload = await adminUser.client.storage
+        .from(TRANSFER_SLIPS_BUCKET)
+        .download(guestASlipPath);
+      expect(adminDownload.error).toBeNull();
+      expect(adminDownload.data).toBeTruthy();
+    });
   });
 
   it('serializes concurrent Seat Hold submissions via SELECT ... FOR UPDATE without overbooking', async () => {
+    const { hostUser, paidListingId } = await setup();
+    const concurrencySessionId = await createSession(
+      hostUser.client,
+      paidListingId,
+      { ...futureIsoRange(4, 7, 2), capacity: 2 },
+    );
+    const [guestB, guestC] = await Promise.all([newGuest('b'), newGuest('c')]);
+
     const [slipB, slipC] = await Promise.all([
       uploadTransferSlip(
         makeSlipBlob('image/png'),
@@ -542,7 +502,6 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
 
     expect(successes).toHaveLength(1);
     expect(failures).toHaveLength(1);
-    createdBookingIds.push(successes[0].booking!.id);
 
     expect(failures[0].error).toMatch(
       /sold out|no longer open|not enough seats/i,
@@ -561,59 +520,96 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     expect(sessionAfter?.status).toBe('full');
   });
 
-  it('rejects over-capacity requests, free (฿0) listings, mismatched slip paths, and invalid MIME types', async () => {
-    // 1. Invalid MIME type blocked before upload
-    const badMime = await uploadTransferSlip(
-      new Blob(['hello world'], { type: 'text/plain' }),
-      'not-an-image.txt',
-      guestB.client,
-    );
-    expect(badMime.path).toBeNull();
-    expect(badMime.error).toMatch(/jpg, png, or webp/i);
+  describe('rejections', () => {
+    it('rejects an invalid MIME type before upload', async () => {
+      await setup();
+      const guestB = await newGuest('b');
 
-    // 2. Over-capacity on paidSessionId (capacity 5, already 3 held -> requesting 3 fails)
-    const overCapRes = await createPaidBooking(
-      {
-        sessionId: paidSessionId,
-        adults: 3,
-        youths: 0,
-        guestName: 'Beam Guest B',
-        guestContact: '082-222-3333',
-        transferSlipPath: guestBUnattachedSlipPath,
-      },
-      { client: guestB.client, notifier: null },
-    );
-    expect(overCapRes.booking).toBeNull();
-    expect(overCapRes.error).toMatch(/not enough seats/i);
+      const badMime = await uploadTransferSlip(
+        new Blob(['hello world'], { type: 'text/plain' }),
+        'not-an-image.txt',
+        guestB.client,
+      );
+      expect(badMime.path).toBeNull();
+      expect(badMime.error).toMatch(/jpg, png, or webp/i);
+    });
 
-    // 3. Free listing (price = 0) rejected by create_paid_booking
-    const freeRes = await createPaidBooking(
-      {
-        sessionId: freeSessionId,
-        adults: 1,
-        youths: 0,
-        guestName: 'Beam Guest B',
-        guestContact: '082-222-3333',
-        transferSlipPath: guestBUnattachedSlipPath,
-      },
-      { client: guestB.client, notifier: null },
-    );
-    expect(freeRes.booking).toBeNull();
-    expect(freeRes.error).toMatch(/free listings/i);
+    it('rejects over-capacity requests', async () => {
+      const { paidSessionId } = await setup();
+      const [guestA, guestB] = await Promise.all([
+        newGuest('a'),
+        newGuest('b'),
+      ]);
+      // capacity 5, already 3 held -> requesting 3 fails
+      await holdSeats(guestA, paidSessionId, { adults: 2, youths: 1 });
+      const guestBUnattachedSlipPath = await uploadSlip(
+        guestB,
+        'unattached-slip.png',
+      );
 
-    // 4. Mismatched slip path (Guest B passing Guest A's folder path) rejected
-    const mismatchRes = await createPaidBooking(
-      {
-        sessionId: paidSessionId,
-        adults: 1,
-        youths: 0,
-        guestName: 'Beam Guest B',
-        guestContact: '082-222-3333',
-        transferSlipPath: guestASlipPath,
-      },
-      { client: guestB.client, notifier: null },
-    );
-    expect(mismatchRes.booking).toBeNull();
-    expect(mismatchRes.error).toMatch(/own private folder/i);
+      const overCapRes = await createPaidBooking(
+        {
+          sessionId: paidSessionId,
+          adults: 3,
+          youths: 0,
+          guestName: 'Beam Guest B',
+          guestContact: '082-222-3333',
+          transferSlipPath: guestBUnattachedSlipPath,
+        },
+        { client: guestB.client, notifier: null },
+      );
+      expect(overCapRes.booking).toBeNull();
+      expect(overCapRes.error).toMatch(/not enough seats/i);
+    });
+
+    it('rejects a free (฿0) listing', async () => {
+      const { freeSessionId } = await setup();
+      const guestB = await newGuest('b');
+      const guestBUnattachedSlipPath = await uploadSlip(
+        guestB,
+        'unattached-slip.png',
+      );
+
+      const freeRes = await createPaidBooking(
+        {
+          sessionId: freeSessionId,
+          adults: 1,
+          youths: 0,
+          guestName: 'Beam Guest B',
+          guestContact: '082-222-3333',
+          transferSlipPath: guestBUnattachedSlipPath,
+        },
+        { client: guestB.client, notifier: null },
+      );
+      expect(freeRes.booking).toBeNull();
+      expect(freeRes.error).toMatch(/free listings/i);
+    });
+
+    it('rejects a slip path from another Guest folder', async () => {
+      const { paidSessionId } = await setup();
+      const [guestA, guestB] = await Promise.all([
+        newGuest('a'),
+        newGuest('b'),
+      ]);
+      const { slipPath: guestASlipPath } = await holdSeats(
+        guestA,
+        paidSessionId,
+        { adults: 2, youths: 1 },
+      );
+
+      const mismatchRes = await createPaidBooking(
+        {
+          sessionId: paidSessionId,
+          adults: 1,
+          youths: 0,
+          guestName: 'Beam Guest B',
+          guestContact: '082-222-3333',
+          transferSlipPath: guestASlipPath,
+        },
+        { client: guestB.client, notifier: null },
+      );
+      expect(mismatchRes.booking).toBeNull();
+      expect(mismatchRes.error).toMatch(/own private folder/i);
+    });
   });
 });

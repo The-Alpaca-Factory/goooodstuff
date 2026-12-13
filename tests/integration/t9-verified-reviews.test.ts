@@ -6,6 +6,12 @@ import {
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
+import {
+  createListing,
+  createSession,
+  createStudio,
+  futureIsoRange,
+} from './helpers/fixtures';
 import { fetchPublishedListingBySlug } from '../../src/services/listingsService';
 import {
   fetchListingReviews,
@@ -14,339 +20,43 @@ import {
   submitListingReview,
 } from '../../src/services/reviewsService';
 
-function isoRangeOffset(
-  daysOffset: number,
-  durationHours = 2,
-): { starts_at: string; ends_at: string } {
-  const start = new Date(Date.now() + daysOffset * 24 * 60 * 60 * 1000);
-  const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
-  return {
-    starts_at: start.toISOString(),
-    ends_at: end.toISOString(),
-  };
-}
-
 describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
   const adminClient = createAdminClient();
   const anonClient = createAnonClient();
   const registry = new TestUserRegistry(adminClient);
-  const runSuffix = crypto.randomBytes(4).toString('hex');
 
   let hostUser: TestUserContext;
-  let adminUser: TestUserContext;
-  let neverBookedUser: TestUserContext;
-  let pendingGuest: TestUserContext;
-  let rejectedGuest: TestUserContext;
-  let cancelledGuest: TestUserContext;
-  let futureConfirmedGuest: TestUserContext;
-  let checkedInGuest: TestUserContext;
-  let pastConfirmedGuest: TestUserContext;
-
   let studioId = '';
-  let listingId = '';
-  const listingSlug = `t9-${runSuffix}-ari-ceramics`;
-  let futureSessionId = '';
-  let pastSessionId = '';
 
-  let checkedInBookingId = '';
-  let pastConfirmedBookingId = '';
-  let checkedInReviewId = '';
-  let pastConfirmedReviewId = '';
-
+  const listingIds: string[] = [];
   const createdBookingIds: string[] = [];
 
   beforeAll(async () => {
-    [
-      hostUser,
-      adminUser,
-      neverBookedUser,
-      pendingGuest,
-      rejectedGuest,
-      cancelledGuest,
-      futureConfirmedGuest,
-      checkedInGuest,
-      pastConfirmedGuest,
-    ] = await Promise.all([
-      registry.createUser({
-        label: 't9-host',
-        displayName: 'Ari Clay Studio Host',
-      }),
-      registry.createUser({
-        label: 't9-admin',
-        displayName: 'T9 Platform Admin',
-        isAdmin: true,
-      }),
-      registry.createUser({
-        label: 't9-never-booked',
-        displayName: 'Never Booked User',
-      }),
-      registry.createUser({
-        label: 't9-pending',
-        displayName: 'Pending Slip Guest',
-      }),
-      registry.createUser({
-        label: 't9-rejected',
-        displayName: 'Rejected Slip Guest',
-      }),
-      registry.createUser({
-        label: 't9-cancelled',
-        displayName: 'Cancelled Guest',
-      }),
-      registry.createUser({
-        label: 't9-future',
-        displayName: 'Future Confirmed Guest',
-      }),
-      registry.createUser({
-        label: 't9-checked-in',
-        displayName: 'Pim Checked-In',
-      }),
-      registry.createUser({
-        label: 't9-past',
-        displayName: 'Nont Past Attendee',
-      }),
-    ]);
-
-    // 1. Create & approve Host Studio
-    const { data: studio, error: studioErr } = await hostUser.client
-      .from('studios')
-      .insert({
-        owner_id: hostUser.id,
-        name: 'Ari Handbuilt Clay Collective',
-        bio: 'Small-group stoneware & glaze sessions in Ari.',
-        primary_neighborhood: 'Ari',
-        teaching_categories: ['Craft'],
-      })
-      .select('id')
-      .single();
-
-    if (studioErr || !studio) {
-      throw new Error(`Setup studio failed: ${studioErr?.message}`);
-    }
-    studioId = studio.id;
-
-    const { error: approveErr } = await adminUser.client
-      .from('studios')
-      .update({ verification_status: 'approved' })
-      .eq('id', studioId);
-
-    if (approveErr) {
-      throw new Error(`Approve studio failed: ${approveErr.message}`);
-    }
-
-    // 2. Publish a free Listing (starts with rating_avg = 0, review_count = 0)
-    const { data: listing, error: listingErr } = await hostUser.client
-      .from('listings')
-      .insert({
-        studio_id: studioId,
-        slug: listingSlug,
-        title: 'Ari Handbuilt Matcha Bowl',
-        tagline: 'Shape and carve your own ceramic matcha bowl in 2 hours.',
-        category: 'Craft',
-        neighborhood: 'Ari',
-        meeting_point: 'Ari Soi 4 North',
-        price: 0,
-        duration_hours: 2,
-        max_group_size: 10,
-        cancellation_policy: 'free_24h',
-        status: 'published',
-      })
-      .select('id')
-      .single();
-
-    if (listingErr || !listing) {
-      throw new Error(`Setup listing failed: ${listingErr?.message}`);
-    }
-    listingId = listing.id;
-
-    // 3. Create one future Session and one past Session
-    const futureRange = isoRangeOffset(3, 2);
-    const pastRange = isoRangeOffset(-2, 2);
-
-    const { data: sessions, error: sessionsErr } = await hostUser.client
-      .from('sessions')
-      .insert([
-        {
-          listing_id: listingId,
-          starts_at: futureRange.starts_at,
-          ends_at: futureRange.ends_at,
-          capacity: 10,
-          status: 'open',
-        },
-        {
-          listing_id: listingId,
-          starts_at: pastRange.starts_at,
-          ends_at: pastRange.ends_at,
-          capacity: 10,
-          status: 'open',
-        },
-      ])
-      .select('id, starts_at');
-
-    if (sessionsErr || !sessions || sessions.length !== 2) {
-      throw new Error(`Setup sessions failed: ${sessionsErr?.message}`);
-    }
-
-    const futureRow = sessions.find(
-      (s) => new Date(s.starts_at).getTime() > Date.now(),
-    );
-    const pastRow = sessions.find(
-      (s) => new Date(s.starts_at).getTime() <= Date.now(),
-    );
-    if (!futureRow || !pastRow) {
-      throw new Error('Could not resolve future and past sessions');
-    }
-    futureSessionId = futureRow.id;
-    pastSessionId = pastRow.id;
-
-    // 4. Real checkout for futureConfirmedGuest and checkedInGuest on futureSession
-    const { data: futureBooking, error: futureBookErr } =
-      await futureConfirmedGuest.client.rpc('create_free_booking', {
-        p_session_id: futureSessionId,
-        p_adults: 1,
-        p_youths: 0,
-        p_guest_name: 'Future Confirmed Guest',
-        p_guest_contact: '@future_guest',
-        p_guest_note: null,
-      });
-
-    if (futureBookErr || !futureBooking) {
-      throw new Error(`Future booking failed: ${futureBookErr?.message}`);
-    }
-    createdBookingIds.push((futureBooking as { id: string }).id);
-
-    const { data: checkedInBooking, error: checkedInBookErr } =
-      await checkedInGuest.client.rpc('create_free_booking', {
-        p_session_id: futureSessionId,
-        p_adults: 1,
-        p_youths: 0,
-        p_guest_name: 'Pim Checked-In',
-        p_guest_contact: '@pim_guest',
-        p_guest_note: null,
-      });
-
-    if (checkedInBookErr || !checkedInBooking) {
-      throw new Error(
-        `Checked-in booking failed: ${checkedInBookErr?.message}`,
-      );
-    }
-    checkedInBookingId = (checkedInBooking as { id: string }).id;
-    createdBookingIds.push(checkedInBookingId);
-
-    // Host checks in checkedInGuest via real host_check_in_booking RPC
-    const { error: checkInErr } = await hostUser.client.rpc(
-      'host_check_in_booking',
-      { p_booking_id: checkedInBookingId },
-    );
-    if (checkInErr) {
-      throw new Error(`Host check-in failed: ${checkInErr.message}`);
-    }
-
-    // 5. Seed ineligible status bookings (pending_verification, rejected, cancelled)
-    //    and past confirmed booking via adminClient
-    const makeCode = (tag: string) =>
-      `GS-${tag}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-
-    const { data: seededBookings, error: seedErr } = await adminClient
-      .from('bookings')
-      .insert([
-        {
-          ticket_code: makeCode('P'),
-          session_id: futureSessionId,
-          listing_id: listingId,
-          studio_id: studioId,
-          guest_user_id: pendingGuest.id,
-          guest_name: 'Pending Slip Guest',
-          guest_contact: '@pending',
-          adults: 1,
-          youths: 0,
-          unit_price_snapshot: 0,
-          youth_price_snapshot: 0,
-          subtotal: 0,
-          total: 0,
-          cancellation_policy_snapshot: 'free_24h',
-          payment_method: 'promptpay',
-          status: 'pending_verification',
-        },
-        {
-          ticket_code: makeCode('R'),
-          session_id: futureSessionId,
-          listing_id: listingId,
-          studio_id: studioId,
-          guest_user_id: rejectedGuest.id,
-          guest_name: 'Rejected Slip Guest',
-          guest_contact: '@rejected',
-          adults: 1,
-          youths: 0,
-          unit_price_snapshot: 0,
-          youth_price_snapshot: 0,
-          subtotal: 0,
-          total: 0,
-          cancellation_policy_snapshot: 'free_24h',
-          payment_method: 'promptpay',
-          rejection_reason: 'Slip unclear',
-          status: 'rejected',
-        },
-        {
-          ticket_code: makeCode('C'),
-          session_id: futureSessionId,
-          listing_id: listingId,
-          studio_id: studioId,
-          guest_user_id: cancelledGuest.id,
-          guest_name: 'Cancelled Guest',
-          guest_contact: '@cancelled',
-          adults: 1,
-          youths: 0,
-          unit_price_snapshot: 0,
-          youth_price_snapshot: 0,
-          subtotal: 0,
-          total: 0,
-          cancellation_policy_snapshot: 'free_24h',
-          payment_method: 'free',
-          status: 'cancelled',
-          cancelled_at: new Date().toISOString(),
-        },
-        {
-          ticket_code: makeCode('E'),
-          session_id: pastSessionId,
-          listing_id: listingId,
-          studio_id: studioId,
-          guest_user_id: pastConfirmedGuest.id,
-          guest_name: 'Nont Past Attendee',
-          guest_contact: '@nont_past',
-          adults: 1,
-          youths: 0,
-          unit_price_snapshot: 0,
-          youth_price_snapshot: 0,
-          subtotal: 0,
-          total: 0,
-          cancellation_policy_snapshot: 'free_24h',
-          payment_method: 'free',
-          status: 'confirmed',
-        },
-      ])
-      .select('id, guest_user_id');
-
-    if (seedErr || !seededBookings) {
-      throw new Error(`Seed bookings failed: ${seedErr?.message}`);
-    }
-    for (const row of seededBookings) {
-      createdBookingIds.push(row.id);
-      if (row.guest_user_id === pastConfirmedGuest.id) {
-        pastConfirmedBookingId = row.id;
-      }
-    }
+    hostUser = await registry.createUser({
+      label: 't9-host',
+      displayName: 'Ari Clay Studio Host',
+    });
+    const adminUser = await registry.createUser({
+      label: 't9-admin',
+      displayName: 'T9 Platform Admin',
+      isAdmin: true,
+    });
+    studioId = await createStudio(hostUser, {
+      approvedBy: adminUser,
+      overrides: { name: 'Ari Handbuilt Clay Collective' },
+    });
   });
 
   afterAll(async () => {
-    if (listingId) {
-      await adminClient.from('reviews').delete().eq('listing_id', listingId);
+    if (listingIds.length > 0) {
+      await adminClient.from('reviews').delete().in('listing_id', listingIds);
     }
     if (createdBookingIds.length > 0) {
       await adminClient.from('bookings').delete().in('id', createdBookingIds);
     }
-    if (listingId) {
-      await adminClient.from('sessions').delete().eq('listing_id', listingId);
-      await adminClient.from('listings').delete().eq('id', listingId);
+    if (listingIds.length > 0) {
+      await adminClient.from('sessions').delete().in('listing_id', listingIds);
+      await adminClient.from('listings').delete().in('id', listingIds);
     }
     if (studioId) {
       await adminClient.from('studios').delete().eq('id', studioId);
@@ -354,7 +64,165 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     await registry.cleanupAll();
   });
 
+  // A free Listing (rating_avg 0, review_count 0) with one future and one past Session
+  async function createReviewListing() {
+    const listing = await createListing(hostUser.client, studioId, {
+      title: 'Ari Handbuilt Matcha Bowl',
+      meeting_point: 'Ari Soi 4 North',
+      max_group_size: 10,
+    });
+    listingIds.push(listing.id);
+    const futureSessionId = await createSession(
+      hostUser.client,
+      listing.id,
+      futureIsoRange(3, 0, 2),
+    );
+    const pastSessionId = await createSession(
+      hostUser.client,
+      listing.id,
+      futureIsoRange(-2, 0, 2),
+    );
+    return {
+      listingId: listing.id,
+      slug: listing.slug,
+      futureSessionId,
+      pastSessionId,
+    };
+  }
+
+  type ReviewListing = Awaited<ReturnType<typeof createReviewListing>>;
+
+  const newUser = (label: string, displayName: string) =>
+    registry.createUser({ label: `t9-${label}`, displayName });
+
+  async function bookFree(
+    user: TestUserContext,
+    sessionId: string,
+    guestName: string,
+    guestContact: string,
+  ) {
+    const { data, error } = await user.client.rpc('create_free_booking', {
+      p_session_id: sessionId,
+      p_adults: 1,
+      p_youths: 0,
+      p_guest_name: guestName,
+      p_guest_contact: guestContact,
+      p_guest_note: null,
+    });
+    if (error || !data) throw new Error(`Booking failed: ${error?.message}`);
+    const id = (data as { id: string }).id;
+    createdBookingIds.push(id);
+    return id;
+  }
+
+  // A Guest whose real free booking was checked in by the Host
+  async function createCheckedInGuest(listing: ReviewListing) {
+    const user = await newUser('checked-in', 'Pim Checked-In');
+    const bookingId = await bookFree(
+      user,
+      listing.futureSessionId,
+      'Pim Checked-In',
+      '@pim_guest',
+    );
+    const { error } = await hostUser.client.rpc('host_check_in_booking', {
+      p_booking_id: bookingId,
+    });
+    if (error) throw new Error(`Host check-in failed: ${error.message}`);
+    return { user, bookingId };
+  }
+
+  // Seeds a booking in any status through the service role
+  async function seedBooking(
+    listing: ReviewListing,
+    user: TestUserContext,
+    options: {
+      tag: string;
+      sessionId: string;
+      guestName: string;
+      guestContact: string;
+      paymentMethod: 'promptpay' | 'free';
+      status: string;
+      extra?: Record<string, unknown>;
+    },
+  ) {
+    const { data, error } = await adminClient
+      .from('bookings')
+      .insert({
+        ticket_code: `GS-${options.tag}${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+        session_id: options.sessionId,
+        listing_id: listing.listingId,
+        studio_id: studioId,
+        guest_user_id: user.id,
+        guest_name: options.guestName,
+        guest_contact: options.guestContact,
+        adults: 1,
+        youths: 0,
+        unit_price_snapshot: 0,
+        youth_price_snapshot: 0,
+        subtotal: 0,
+        total: 0,
+        cancellation_policy_snapshot: 'free_24h',
+        payment_method: options.paymentMethod,
+        status: options.status,
+        ...options.extra,
+      })
+      .select('id')
+      .single();
+    if (error || !data)
+      throw new Error(`Seed booking failed: ${error?.message}`);
+    createdBookingIds.push(data.id);
+    return data.id;
+  }
+
+  // A Guest with a confirmed booking on the past Session
+  async function createPastConfirmedGuest(listing: ReviewListing) {
+    const user = await newUser('past', 'Nont Past Attendee');
+    const bookingId = await seedBooking(listing, user, {
+      tag: 'E',
+      sessionId: listing.pastSessionId,
+      guestName: 'Nont Past Attendee',
+      guestContact: '@nont_past',
+      paymentMethod: 'free',
+      status: 'confirmed',
+    });
+    return { user, bookingId };
+  }
+
+  async function submitFiveStar(listing: ReviewListing, user: TestUserContext) {
+    const res = await submitListingReview(
+      listing.listingId,
+      5,
+      'Great session',
+      user.client,
+    );
+    expect(res.error).toBeNull();
+    return res.review!;
+  }
+
+  async function submitFourStar(listing: ReviewListing, user: TestUserContext) {
+    const res = await submitListingReview(
+      listing.listingId,
+      4,
+      'Great studio vibe in Ari, slightly cozy space but lovely glaze options.',
+      user.client,
+    );
+    expect(res.error).toBeNull();
+    return res.review!;
+  }
+
+  async function listingRating(listingId: string) {
+    const { data, error } = await adminClient
+      .from('listings')
+      .select('rating_avg, review_count')
+      .eq('id', listingId)
+      .single();
+    expect(error).toBeNull();
+    return data;
+  }
+
   it('rejects unauthenticated users from submitting reviews', async () => {
+    const { listingId } = await createReviewListing();
+
     const eligRes = await getReviewEligibility(listingId, anonClient);
     expect(eligRes.error).toBeNull();
     expect(eligRes.eligibility.canSubmit).toBe(false);
@@ -370,17 +238,83 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     expect(error).toBeTruthy();
   });
 
-  it('rejects non-booked, pending_verification, rejected, cancelled, and future un-checked-in users', async () => {
-    const ineligibleUsers: Array<{ label: string; user: TestUserContext }> = [
-      { label: 'never booked', user: neverBookedUser },
-      { label: 'pending_verification', user: pendingGuest },
-      { label: 'rejected', user: rejectedGuest },
-      { label: 'cancelled', user: cancelledGuest },
-      { label: 'future confirmed not checked in', user: futureConfirmedGuest },
-    ];
+  const ineligibleCases: Array<{
+    label: string;
+    setup: (listing: ReviewListing) => Promise<TestUserContext>;
+  }> = [
+    {
+      label: 'never booked',
+      setup: () => newUser('never-booked', 'Never Booked User'),
+    },
+    {
+      label: 'pending_verification',
+      setup: async (listing) => {
+        const user = await newUser('pending', 'Pending Slip Guest');
+        await seedBooking(listing, user, {
+          tag: 'P',
+          sessionId: listing.futureSessionId,
+          guestName: 'Pending Slip Guest',
+          guestContact: '@pending',
+          paymentMethod: 'promptpay',
+          status: 'pending_verification',
+        });
+        return user;
+      },
+    },
+    {
+      label: 'rejected',
+      setup: async (listing) => {
+        const user = await newUser('rejected', 'Rejected Slip Guest');
+        await seedBooking(listing, user, {
+          tag: 'R',
+          sessionId: listing.futureSessionId,
+          guestName: 'Rejected Slip Guest',
+          guestContact: '@rejected',
+          paymentMethod: 'promptpay',
+          status: 'rejected',
+          extra: { rejection_reason: 'Slip unclear' },
+        });
+        return user;
+      },
+    },
+    {
+      label: 'cancelled',
+      setup: async (listing) => {
+        const user = await newUser('cancelled', 'Cancelled Guest');
+        await seedBooking(listing, user, {
+          tag: 'C',
+          sessionId: listing.futureSessionId,
+          guestName: 'Cancelled Guest',
+          guestContact: '@cancelled',
+          paymentMethod: 'free',
+          status: 'cancelled',
+          extra: { cancelled_at: new Date().toISOString() },
+        });
+        return user;
+      },
+    },
+    {
+      label: 'future confirmed not checked in',
+      setup: async (listing) => {
+        const user = await newUser('future', 'Future Confirmed Guest');
+        await bookFree(
+          user,
+          listing.futureSessionId,
+          'Future Confirmed Guest',
+          '@future_guest',
+        );
+        return user;
+      },
+    },
+  ];
 
-    for (const { label, user } of ineligibleUsers) {
-      const elig = await getReviewEligibility(listingId, user.client);
+  it.each(ineligibleCases)(
+    'rejects a $label user and leaves the rating at 0 / 0',
+    async ({ label, setup }) => {
+      const listing = await createReviewListing();
+      const user = await setup(listing);
+
+      const elig = await getReviewEligibility(listing.listingId, user.client);
       expect(elig.error, `eligibility error for ${label}`).toBeNull();
       expect(elig.eligibility.canSubmit, `canSubmit for ${label}`).toBe(false);
       expect(elig.eligibility.hasReviewed, `hasReviewed for ${label}`).toBe(
@@ -388,7 +322,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       );
 
       const res = await submitListingReview(
-        listingId,
+        listing.listingId,
         5,
         `Attempt by ${label}`,
         user.client,
@@ -397,25 +331,23 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       expect(res.error, `error expected for ${label}`).toMatch(
         /verified guests|checked in|completed/i,
       );
-    }
 
-    // Listing rating should still be 0 / 0
-    const { data: listingRow } = await adminClient
-      .from('listings')
-      .select('rating_avg, review_count')
-      .eq('id', listingId)
-      .single();
-    expect(Number(listingRow?.rating_avg)).toBe(0);
-    expect(listingRow?.review_count).toBe(0);
-  });
+      const listingRow = await listingRating(listing.listingId);
+      expect(Number(listingRow?.rating_avg)).toBe(0);
+      expect(listingRow?.review_count).toBe(0);
+    },
+  );
 
   it('blocks direct client INSERT into public.reviews via RLS (even for eligible guests and anon)', async () => {
-    const { error: guestInsertErr } = await checkedInGuest.client
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing);
+
+    const { error: guestInsertErr } = await checkedIn.user.client
       .from('reviews')
       .insert({
-        listing_id: listingId,
-        booking_id: checkedInBookingId,
-        user_id: checkedInGuest.id,
+        listing_id: listing.listingId,
+        booking_id: checkedIn.bookingId,
+        user_id: checkedIn.user.id,
         reviewer_name: 'Bypass Attempt',
         rating: 5,
         comment: 'Direct insert bypass',
@@ -423,9 +355,9 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     expect(guestInsertErr).toBeTruthy();
 
     const { error: anonInsertErr } = await anonClient.from('reviews').insert({
-      listing_id: listingId,
-      booking_id: checkedInBookingId,
-      user_id: checkedInGuest.id,
+      listing_id: listing.listingId,
+      booking_id: checkedIn.bookingId,
+      user_id: checkedIn.user.id,
       reviewer_name: 'Anon Bypass',
       rating: 5,
       comment: 'Anon direct insert',
@@ -434,20 +366,23 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
   });
 
   it('rejects out-of-range ratings at the RPC layer', async () => {
-    const { error: zeroErr } = await checkedInGuest.client.rpc(
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing);
+
+    const { error: zeroErr } = await checkedIn.user.client.rpc(
       'submit_listing_review',
       {
-        p_listing_id: listingId,
+        p_listing_id: listing.listingId,
         p_rating: 0,
         p_comment: 'Too low',
       },
     );
     expect(zeroErr).toBeTruthy();
 
-    const { error: sixErr } = await checkedInGuest.client.rpc(
+    const { error: sixErr } = await checkedIn.user.client.rpc(
       'submit_listing_review',
       {
-        p_listing_id: listingId,
+        p_listing_id: listing.listingId,
         p_rating: 6,
         p_comment: 'Too high',
       },
@@ -455,23 +390,26 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     expect(sixErr).toBeTruthy();
   });
 
-  it('allows a checked_in Guest to submit a 5-star UTF-8 review, updates rating_avg to 5.00 & review_count = 1, and blocks duplicate reviews', async () => {
+  it('lets a checked_in Guest submit a 5-star UTF-8 review and updates rating_avg to 5.00 and review_count to 1', async () => {
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing);
+
     const beforeElig = await getReviewEligibility(
-      listingId,
-      checkedInGuest.client,
+      listing.listingId,
+      checkedIn.user.client,
     );
     expect(beforeElig.error).toBeNull();
     expect(beforeElig.eligibility.canSubmit).toBe(true);
     expect(beforeElig.eligibility.hasReviewed).toBe(false);
-    expect(beforeElig.eligibility.eligibleBookingId).toBe(checkedInBookingId);
+    expect(beforeElig.eligibility.eligibleBookingId).toBe(checkedIn.bookingId);
 
     const thaiEnglishComment =
       'สนุกมากครับ! The host explained every step clearly and my matcha bowl turned out gorgeous.';
     const { review, error } = await submitListingReview(
-      listingId,
+      listing.listingId,
       5,
       thaiEnglishComment,
-      checkedInGuest.client,
+      checkedIn.user.client,
     );
 
     expect(error).toBeNull();
@@ -479,137 +417,147 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     expect(review!.rating).toBe(5);
     expect(review!.reviewerName).toBe('Pim Checked-In');
     expect(review!.comment).toBe(thaiEnglishComment);
-    expect(review!.userId).toBe(checkedInGuest.id);
-    expect(review!.bookingId).toBe(checkedInBookingId);
-    checkedInReviewId = review!.id;
+    expect(review!.userId).toBe(checkedIn.user.id);
+    expect(review!.bookingId).toBe(checkedIn.bookingId);
 
-    // Live rating_avg and review_count must update atomically via trigger
-    const { data: listingRow, error: listingErr } = await adminClient
-      .from('listings')
-      .select('rating_avg, review_count')
-      .eq('id', listingId)
-      .single();
-
-    expect(listingErr).toBeNull();
+    const listingRow = await listingRating(listing.listingId);
     expect(Number(listingRow?.rating_avg)).toBe(5);
     expect(listingRow?.review_count).toBe(1);
+  });
 
-    // Eligibility now shows already reviewed
+  it('shows a Guest who already reviewed as not eligible to review again', async () => {
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing);
+    const review = await submitFiveStar(listing, checkedIn.user);
+
     const afterElig = await getReviewEligibility(
-      listingId,
-      checkedInGuest.client,
+      listing.listingId,
+      checkedIn.user.client,
     );
     expect(afterElig.error).toBeNull();
     expect(afterElig.eligibility.canSubmit).toBe(false);
     expect(afterElig.eligibility.hasReviewed).toBe(true);
-    expect(afterElig.eligibility.existingReviewId).toBe(checkedInReviewId);
+    expect(afterElig.eligibility.existingReviewId).toBe(review.id);
+  });
 
-    // 2nd review by the same User for the same Listing MUST be rejected
+  it('rejects a 2nd review by the same User for the same Listing and keeps the rating', async () => {
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing);
+    await submitFiveStar(listing, checkedIn.user);
+
     const dupRes = await submitListingReview(
-      listingId,
+      listing.listingId,
       4,
       'Trying to review twice',
-      checkedInGuest.client,
+      checkedIn.user.client,
     );
     expect(dupRes.review).toBeNull();
     expect(dupRes.error).toMatch(/already reviewed/i);
 
-    const { data: listingAfterDup } = await adminClient
-      .from('listings')
-      .select('rating_avg, review_count')
-      .eq('id', listingId)
-      .single();
+    const listingAfterDup = await listingRating(listing.listingId);
     expect(Number(listingAfterDup?.rating_avg)).toBe(5);
     expect(listingAfterDup?.review_count).toBe(1);
   });
 
-  it('allows a 2nd Guest with a past confirmed Session (ends_at <= now()) to submit a 4-star review and updates rating_avg to 4.50 & review_count = 2', async () => {
+  it('lets a 2nd Guest with a past confirmed Session submit a 4-star review and updates rating_avg to 4.50 and review_count to 2', async () => {
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing);
+    await submitFiveStar(listing, checkedIn.user);
+    const past = await createPastConfirmedGuest(listing);
+
     const elig = await getReviewEligibility(
-      listingId,
-      pastConfirmedGuest.client,
+      listing.listingId,
+      past.user.client,
     );
     expect(elig.error).toBeNull();
     expect(elig.eligibility.canSubmit).toBe(true);
     expect(elig.eligibility.hasReviewed).toBe(false);
-    expect(elig.eligibility.eligibleBookingId).toBe(pastConfirmedBookingId);
+    expect(elig.eligibility.eligibleBookingId).toBe(past.bookingId);
 
     const { review, error } = await submitListingReview(
-      listingId,
+      listing.listingId,
       4,
       'Great studio vibe in Ari, slightly cozy space but lovely glaze options.',
-      pastConfirmedGuest.client,
+      past.user.client,
     );
 
     expect(error).toBeNull();
     expect(review).not.toBeNull();
     expect(review!.rating).toBe(4);
     expect(review!.reviewerName).toBe('Nont Past Attendee');
-    expect(review!.bookingId).toBe(pastConfirmedBookingId);
-    pastConfirmedReviewId = review!.id;
+    expect(review!.bookingId).toBe(past.bookingId);
 
-    // Trigger recalculates exact average (5 + 4) / 2 = 4.50 and count = 2
-    const { data: listingRow, error: listingErr } = await adminClient
-      .from('listings')
-      .select('rating_avg, review_count')
-      .eq('id', listingId)
-      .single();
-
-    expect(listingErr).toBeNull();
+    const listingRow = await listingRating(listing.listingId);
     expect(Number(listingRow?.rating_avg)).toBe(4.5);
     expect(listingRow?.review_count).toBe(2);
   });
 
-  it('allows anon to read published listing reviews newest-first and live rating via fetchPublishedListingBySlug', async () => {
-    const { reviews, error } = await fetchListingReviews(listingId, anonClient);
+  // Two reviews in order: 5 stars by a checked-in Guest, then 4 stars by a past attendee
+  async function createTwoReviews() {
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing);
+    const checkedInReview = await submitFiveStar(listing, checkedIn.user);
+    const past = await createPastConfirmedGuest(listing);
+    const pastReview = await submitFourStar(listing, past.user);
+    return { listing, checkedIn, checkedInReview, pastReview };
+  }
+
+  it('lets anon read published listing reviews newest-first and the live rating via fetchPublishedListingBySlug', async () => {
+    const { listing, checkedInReview, pastReview } = await createTwoReviews();
+
+    const { reviews, error } = await fetchListingReviews(
+      listing.listingId,
+      anonClient,
+    );
     expect(error).toBeNull();
     expect(reviews).toHaveLength(2);
-    expect(reviews[0].id).toBe(pastConfirmedReviewId);
+    expect(reviews[0].id).toBe(pastReview.id);
     expect(reviews[0].rating).toBe(4);
-    expect(reviews[1].id).toBe(checkedInReviewId);
+    expect(reviews[1].id).toBe(checkedInReview.id);
     expect(reviews[1].rating).toBe(5);
 
-    const bySlug = await fetchListingReviewsBySlug(listingSlug, anonClient);
+    const bySlug = await fetchListingReviewsBySlug(listing.slug, anonClient);
     expect(bySlug.error).toBeNull();
     expect(bySlug.reviews.map((r) => r.id)).toEqual(reviews.map((r) => r.id));
 
-    const { listing, error: listingErr } = await fetchPublishedListingBySlug(
-      listingSlug,
-      anonClient,
-    );
+    const { listing: published, error: listingErr } =
+      await fetchPublishedListingBySlug(listing.slug, anonClient);
     expect(listingErr).toBeNull();
-    expect(listing).not.toBeNull();
-    expect(listing!.rating).toBe(4.5);
-    expect(listing!.reviewCount).toBe(2);
+    expect(published).not.toBeNull();
+    expect(published!.rating).toBe(4.5);
+    expect(published!.reviewCount).toBe(2);
   });
 
-  it('blocks direct client UPDATE and DELETE on public.reviews via RLS, and recomputes rating on admin delete', async () => {
-    // Author cannot directly mutate or delete their review bypassing RLS
-    const { data: updatedRows } = await checkedInGuest.client
+  it('blocks the author from directly updating or deleting a review via RLS', async () => {
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing);
+    const review = await submitFiveStar(listing, checkedIn.user);
+
+    const { data: updatedRows } = await checkedIn.user.client
       .from('reviews')
       .update({ rating: 1 })
-      .eq('id', checkedInReviewId)
+      .eq('id', review.id)
       .select('id');
     expect(updatedRows ?? []).toHaveLength(0);
 
-    const { data: deletedRows } = await checkedInGuest.client
+    const { data: deletedRows } = await checkedIn.user.client
       .from('reviews')
       .delete()
-      .eq('id', checkedInReviewId)
+      .eq('id', review.id)
       .select('id');
     expect(deletedRows ?? []).toHaveLength(0);
+  });
 
-    // Admin delete triggers recompute_listing_rating() cleanly
+  it('recomputes the rating when an admin deletes a review', async () => {
+    const { listing, pastReview } = await createTwoReviews();
+
     const { error: adminDelErr } = await adminClient
       .from('reviews')
       .delete()
-      .eq('id', pastConfirmedReviewId);
+      .eq('id', pastReview.id);
     expect(adminDelErr).toBeNull();
 
-    const { data: afterOneDelete } = await adminClient
-      .from('listings')
-      .select('rating_avg, review_count')
-      .eq('id', listingId)
-      .single();
+    const afterOneDelete = await listingRating(listing.listingId);
     expect(Number(afterOneDelete?.rating_avg)).toBe(5);
     expect(afterOneDelete?.review_count).toBe(1);
   });

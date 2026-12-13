@@ -1,11 +1,16 @@
-import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createAdminClient,
   createAnonClient,
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
+import {
+  createListing,
+  createSession,
+  createStudio,
+  futureIsoRange,
+} from './helpers/fixtures';
 import { createInMemoryNotifier } from './helpers/inMemoryNotifier';
 import {
   createPaidBooking,
@@ -35,47 +40,15 @@ function makeSlipBlob(mime = 'image/png'): Blob {
   return new Blob([TINY_PNG_BYTES], { type: mime });
 }
 
-function futureIsoRange(
-  daysAhead: number,
-  startHourUtc = 7,
-  durationHours = 2,
-) {
-  const start = new Date(
-    Date.now() +
-      daysAhead * 24 * 60 * 60 * 1000 +
-      startHourUtc * 60 * 60 * 1000,
-  );
-  const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
-  return {
-    starts_at: start.toISOString(),
-    ends_at: end.toISOString(),
-  };
-}
-
 describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips & Walk-in Guests', () => {
   const adminClient = createAdminClient();
   const anonClient = createAnonClient();
   const registry = new TestUserRegistry(adminClient);
-  const runSuffix = crypto.randomBytes(4).toString('hex');
 
   let hostUser: TestUserContext;
   let otherHostUser: TestUserContext;
-  let guestA: TestUserContext;
-  let guestB: TestUserContext;
   let adminUser: TestUserContext;
-
   let studioId = '';
-  let otherStudioId = '';
-  let listingId = '';
-  const listingSlug = `t7-${runSuffix}-bangkok-woodblock`;
-
-  let approveSessionId = ''; // cap 5
-  let rejectSessionId = ''; // cap 2 (fills completely, then reopens on reject)
-  let walkInSessionId = ''; // cap 3
-  let cancelledSessionId = ''; // cancelled session
-
-  let guestABookingId = '';
-  let guestBBookingId = '';
 
   const uploadedSlipPaths: string[] = [];
   const createdBookingIds: string[] = [];
@@ -89,149 +62,23 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
       label: 't7-other-host',
       displayName: 'Rival Studio Host',
     });
-    guestA = await registry.createUser({
-      label: 't7-guest-a',
-      displayName: 'Nok Guest A',
-    });
-    guestB = await registry.createUser({
-      label: 't7-guest-b',
-      displayName: 'Ton Guest B',
-    });
     adminUser = await registry.createUser({
       label: 't7-admin',
       displayName: 'T7 Platform Admin',
       isAdmin: true,
     });
 
-    // Primary Host Studio (approved)
-    const { data: studio, error: studioErr } = await hostUser.client
-      .from('studios')
-      .insert({
-        owner_id: hostUser.id,
+    studioId = await createStudio(hostUser, {
+      approvedBy: adminUser,
+      overrides: {
         name: 'Talad Noi Printmaking Collective',
-        bio: 'Linocut & woodblock printing in old-town Bangkok.',
         primary_neighborhood: 'Talad Noi',
-        teaching_categories: ['Craft'],
-      })
-      .select('id')
-      .single();
-
-    if (studioErr || !studio) {
-      throw new Error(`Setup primary studio failed: ${studioErr?.message}`);
-    }
-    studioId = studio.id;
-
-    // Secondary unrelated Host Studio (approved)
-    const { data: otherStudio, error: otherStudioErr } =
-      await otherHostUser.client
-        .from('studios')
-        .insert({
-          owner_id: otherHostUser.id,
-          name: 'Unrelated Rival Studio',
-          bio: 'Different studio for authorization isolation tests.',
-          primary_neighborhood: 'Ari',
-          teaching_categories: ['Craft'],
-        })
-        .select('id')
-        .single();
-
-    if (otherStudioErr || !otherStudio) {
-      throw new Error(`Setup rival studio failed: ${otherStudioErr?.message}`);
-    }
-    otherStudioId = otherStudio.id;
-
-    const { error: approveErr } = await adminUser.client
-      .from('studios')
-      .update({ verification_status: 'approved' })
-      .in('id', [studioId, otherStudioId]);
-
-    if (approveErr) {
-      throw new Error(`Approve studios failed: ${approveErr.message}`);
-    }
-
-    // Paid Listing (฿900 adult, ฿500 youth)
-    const { data: listing, error: listingErr } = await hostUser.client
-      .from('listings')
-      .insert({
-        studio_id: studioId,
-        slug: listingSlug,
-        title: 'Talad Noi Woodblock Tote Print',
-        tagline: 'Carve and hand-press your own Thai motif tote bag.',
-        category: 'Craft',
-        neighborhood: 'Talad Noi',
-        meeting_point: 'Soi Wanit 2 Courtyard',
-        price: 900,
-        youth_allowed: true,
-        youth_price: 500,
-        duration_hours: 2,
-        max_group_size: 5,
-        cancellation_policy: 'free_24h',
-        promptpay_qr_url: 'https://example.com/talad-noi-promptpay.png',
-        promptpay_account_name: 'Talad Noi Print Collective',
-        promptpay_id: '089-777-8888',
-        status: 'published',
-      })
-      .select('id')
-      .single();
-
-    if (listingErr || !listing) {
-      throw new Error(`Setup listing failed: ${listingErr?.message}`);
-    }
-    listingId = listing.id;
-
-    const r1 = futureIsoRange(3, 4, 2);
-    const r2 = futureIsoRange(4, 4, 2);
-    const r3 = futureIsoRange(5, 4, 2);
-    const r4 = futureIsoRange(6, 4, 2);
-
-    const { data: sessions, error: sessionsErr } = await hostUser.client
-      .from('sessions')
-      .insert([
-        {
-          listing_id: listingId,
-          starts_at: r1.starts_at,
-          ends_at: r1.ends_at,
-          capacity: 5,
-          status: 'open',
-        },
-        {
-          listing_id: listingId,
-          starts_at: r2.starts_at,
-          ends_at: r2.ends_at,
-          capacity: 2,
-          status: 'open',
-        },
-        {
-          listing_id: listingId,
-          starts_at: r3.starts_at,
-          ends_at: r3.ends_at,
-          capacity: 3,
-          status: 'open',
-        },
-        {
-          listing_id: listingId,
-          starts_at: r4.starts_at,
-          ends_at: r4.ends_at,
-          capacity: 4,
-          status: 'cancelled',
-        },
-      ])
-      .select('id, capacity, status');
-
-    if (sessionsErr || !sessions || sessions.length !== 4) {
-      throw new Error(`Setup sessions failed: ${sessionsErr?.message}`);
-    }
-
-    approveSessionId = sessions.find(
-      (s) => s.capacity === 5 && s.status === 'open',
-    )!.id;
-    rejectSessionId = sessions.find(
-      (s) => s.capacity === 2 && s.status === 'open',
-    )!.id;
-    walkInSessionId = sessions.find(
-      (s) => s.capacity === 3 && s.status === 'open',
-    )!.id;
-    cancelledSessionId = sessions.find((s) => s.status === 'cancelled')!.id;
+      },
+    });
+    await createStudio(otherHostUser, {
+      approvedBy: adminUser,
+      overrides: { name: 'Unrelated Rival Studio' },
+    });
   });
 
   afterAll(async () => {
@@ -249,48 +96,135 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     await registry.cleanupAll();
   });
 
-  it('allows Host to inspect signed Transfer Slip, approve booking (unlocking Ticket + emailing Guest), and check in Guest', async () => {
-    // 1. Guest A uploads Transfer Slip and submits Pending Verification booking (2 adults + 1 youth = 3 seats)
-    const slipUpload = await uploadTransferSlip(
-      makeSlipBlob('image/png'),
-      'guest-a-slip.png',
-      guestA.client,
-    );
-    expect(slipUpload.error).toBeNull();
-    uploadedSlipPaths.push(slipUpload.path!);
+  // Paid Listing (900 adult, 500 youth) with one Session per entry, on the shared Studio
+  async function createListingWithSessions(
+    sessions: { capacity: number; status?: string }[],
+  ) {
+    const listing = await createListing(hostUser.client, studioId, {
+      title: 'Talad Noi Woodblock Tote Print',
+      neighborhood: 'Talad Noi',
+      meeting_point: 'Soi Wanit 2 Courtyard',
+      price: 900,
+      youth_allowed: true,
+      youth_price: 500,
+      max_group_size: 5,
+      promptpay_qr_url: 'https://example.com/talad-noi-promptpay.png',
+      promptpay_account_name: 'Talad Noi Print Collective',
+      promptpay_id: '089-777-8888',
+    });
+    const sessionIds: string[] = [];
+    for (const [index, session] of sessions.entries()) {
+      sessionIds.push(
+        await createSession(hostUser.client, listing.id, {
+          ...futureIsoRange(3 + index, 4, 2),
+          ...session,
+        }),
+      );
+    }
+    return { listingId: listing.id, sessionIds };
+  }
 
-    const createRes = await createPaidBooking(
+  const newGuest = (label: string, displayName: string) =>
+    registry.createUser({ label: `t7-${label}`, displayName });
+
+  async function submitPending(
+    guest: TestUserContext,
+    sessionId: string,
+    options: { adults?: number; youths?: number; guestName?: string } = {},
+  ) {
+    const slip = await uploadTransferSlip(
+      makeSlipBlob('image/png'),
+      'guest-slip.png',
+      guest.client,
+    );
+    expect(slip.error).toBeNull();
+    uploadedSlipPaths.push(slip.path!);
+
+    const created = await createPaidBooking(
       {
-        sessionId: approveSessionId,
-        adults: 2,
-        youths: 1,
-        guestName: 'Nok Guest A',
+        sessionId,
+        adults: options.adults ?? 2,
+        youths: options.youths ?? 1,
+        guestName: options.guestName ?? 'Nok Guest A',
         guestContact: '081-999-0001 / @nok_bkk',
-        transferSlipPath: slipUpload.path!,
+        transferSlipPath: slip.path!,
         guestNote: 'Bringing my niece',
       },
-      { client: guestA.client, notifier: null },
+      { client: guest.client, notifier: null },
     );
-    expect(createRes.error).toBeNull();
-    expect(createRes.booking).toBeTruthy();
-    guestABookingId = createRes.booking!.id;
-    createdBookingIds.push(guestABookingId);
+    expect(created.error).toBeNull();
+    expect(created.booking).toBeTruthy();
+    createdBookingIds.push(created.booking!.id);
+    return { bookingId: created.booking!.id, slipPath: slip.path! };
+  }
 
-    // 2. Host fetches listing Guest List (joined with sessions + guest profiles.email)
+  async function approvePending(bookingId: string) {
+    const approved = await approveHostBooking(bookingId, {
+      client: hostUser.client,
+      notifier: null,
+    });
+    expect(approved.error).toBeNull();
+  }
+
+  async function addWalkIn(
+    sessionId: string,
+    overrides: Partial<Parameters<typeof addHostWalkInGuest>[0]> = {},
+  ) {
+    const result = await addHostWalkInGuest(
+      {
+        sessionId,
+        guestName: 'Somchai Walk-in',
+        guestContact: '089-444-5555',
+        adults: 1,
+        youths: 0,
+        checkInNow: false,
+        ...overrides,
+      },
+      hostUser.client,
+    );
+    if (result.booking) createdBookingIds.push(result.booking.id);
+    return result;
+  }
+
+  async function backdateBooking(bookingId: string) {
+    const thirteenHoursAgo = new Date(
+      Date.now() - 13 * 60 * 60 * 1000,
+    ).toISOString();
+    const { error } = await adminClient
+      .from('bookings')
+      .update({ created_at: thirteenHoursAgo })
+      .eq('id', bookingId);
+    expect(error).toBeNull();
+  }
+
+  async function sessionSeats(sessionId: string) {
+    const { data } = await adminClient
+      .from('sessions')
+      .select('booked_seats, capacity, status')
+      .eq('id', sessionId)
+      .single();
+    return data;
+  }
+
+  it('shows the Host a Pending Verification booking in the Guest List and a signed Transfer Slip URL', async () => {
+    const guestA = await newGuest('guest-a', 'Nok Guest A');
+    const {
+      listingId,
+      sessionIds: [sessionId],
+    } = await createListingWithSessions([{ capacity: 5 }]);
+    const { bookingId, slipPath } = await submitPending(guestA, sessionId);
+
     const hostListBefore = await fetchListingBookingsForHost(listingId, {
       client: hostUser.client,
     });
     expect(hostListBefore.error).toBeNull();
-    const guestARow = hostListBefore.bookings.find(
-      (b) => b.id === guestABookingId,
-    );
+    const guestARow = hostListBefore.bookings.find((b) => b.id === bookingId);
     expect(guestARow).toBeTruthy();
     expect(guestARow?.dbStatus).toBe('pending_verification');
     expect(guestARow?.guestProfileEmail).toBe(guestA.email);
     expect(guestARow?.isOverdueSlip).toBe(false);
-    expect(guestARow?.transferSlipPath).toBe(slipUpload.path);
+    expect(guestARow?.transferSlipPath).toBe(slipPath);
 
-    // 3. Host generates short-lived signed URL for Guest A's Transfer Slip
     const signedRes = await createTransferSlipSignedUrl(
       guestARow!.transferSlipPath!,
       120,
@@ -298,11 +232,18 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     );
     expect(signedRes.error).toBeNull();
     expect(signedRes.signedUrl).toContain('token=');
+  });
 
-    // 4. Host approves booking -> status = confirmed, seats stay held, booking_approved email sent to Guest A
+  it('approves a booking: confirmed, seats stay held, booking_approved sent, Guest sees the Ticket', async () => {
+    const guestA = await newGuest('guest-a', 'Nok Guest A');
+    const {
+      sessionIds: [sessionId],
+    } = await createListingWithSessions([{ capacity: 5 }]);
+    const { bookingId } = await submitPending(guestA, sessionId);
+
     const notified = createInMemoryNotifier();
     const approveRes = await approveHostBooking(
-      guestABookingId,
+      bookingId,
       { notifier: notified.notifier },
       hostUser.client,
     );
@@ -312,16 +253,10 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     expect(approveNotification?.dispatched).toBe(true);
     expect(approveNotification?.error).toBeNull();
 
-    // Verify booked_seats remained held at 3
-    const { data: sessionAfterApprove } = await adminClient
-      .from('sessions')
-      .select('booked_seats, status')
-      .eq('id', approveSessionId)
-      .single();
+    const sessionAfterApprove = await sessionSeats(sessionId);
     expect(sessionAfterApprove?.booked_seats).toBe(3);
     expect(sessionAfterApprove?.status).toBe('open');
 
-    // Verify the booking_approved event was sent for Guest A's Booking
     expect(notified.sent).toHaveLength(1);
     expect(notified.sent[0].event).toBe('booking_approved');
     expect(notified.sent[0].booking.id).toBe(approveRes.booking!.id);
@@ -329,32 +264,43 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
       approveRes.booking!.ticket_code,
     );
 
-    // 5. Guest A now sees Confirmed Ticket with QR unlocked
-    const guestView = await fetchBookingById(guestABookingId, guestA.client);
+    const guestView = await fetchBookingById(bookingId, guestA.client);
     expect(guestView.error).toBeNull();
     expect(guestView.booking?.dbStatus).toBe('confirmed');
     expect(getBookingStatusDisplay(guestView.booking!).isTicketIssued).toBe(
       true,
     );
+  });
 
-    // 6. Host checks in Guest A -> status = checked_in with checked_in_at timestamp
-    const checkInRes = await checkInHostBooking(
-      guestABookingId,
-      hostUser.client,
-    );
+  it('checks in a confirmed Guest with a checked_in_at timestamp', async () => {
+    const guestA = await newGuest('guest-a', 'Nok Guest A');
+    const {
+      sessionIds: [sessionId],
+    } = await createListingWithSessions([{ capacity: 5 }]);
+    const { bookingId } = await submitPending(guestA, sessionId);
+    await approvePending(bookingId);
+
+    const checkInRes = await checkInHostBooking(bookingId, hostUser.client);
     expect(checkInRes.error).toBeNull();
     expect(checkInRes.booking?.status).toBe('checked_in');
     expect(checkInRes.booking?.checked_in_at).toBeTruthy();
+  });
 
-    // 7. Re-checking-in or approving a checked_in booking fails cleanly
-    const repeatCheckIn = await checkInHostBooking(
-      guestABookingId,
-      hostUser.client,
-    );
+  it('fails cleanly when re-checking-in or approving a checked_in booking', async () => {
+    const guestA = await newGuest('guest-a', 'Nok Guest A');
+    const {
+      sessionIds: [sessionId],
+    } = await createListingWithSessions([{ capacity: 5 }]);
+    const { bookingId } = await submitPending(guestA, sessionId);
+    await approvePending(bookingId);
+    const checkInRes = await checkInHostBooking(bookingId, hostUser.client);
+    expect(checkInRes.error).toBeNull();
+
+    const repeatCheckIn = await checkInHostBooking(bookingId, hostUser.client);
     expect(repeatCheckIn.booking).toBeNull();
     expect(repeatCheckIn.error).toMatch(/only confirmed bookings/i);
 
-    const repeatApprove = await approveHostBooking(guestABookingId, {
+    const repeatApprove = await approveHostBooking(bookingId, {
       client: hostUser.client,
       notifier: null,
     });
@@ -362,361 +308,400 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     expect(repeatApprove.error).toMatch(/only pending verification/i);
   });
 
-  it('rejects a Pending Verification booking with reason, releases held seats atomically, reopens a full Session, enforces terminal immutability, and allows Guest to Book Again', async () => {
-    // 1. Guest B uploads slip and takes all 2/2 seats on rejectSessionId -> Session becomes 'full'
-    const slipB1 = await uploadTransferSlip(
-      makeSlipBlob('image/png'),
-      'guest-b-slip-1.png',
-      guestB.client,
-    );
-    expect(slipB1.error).toBeNull();
-    uploadedSlipPaths.push(slipB1.path!);
+  describe('rejecting a booking on a full Session (cap 2)', () => {
+    let guestB: TestUserContext;
+    let sessionId = '';
+    let bookingId = '';
 
-    const firstBooking = await createPaidBooking(
-      {
-        sessionId: rejectSessionId,
+    beforeEach(async () => {
+      guestB = await newGuest('guest-b', 'Ton Guest B');
+      ({
+        sessionIds: [sessionId],
+      } = await createListingWithSessions([{ capacity: 2 }]));
+      ({ bookingId } = await submitPending(guestB, sessionId, {
         adults: 2,
         youths: 0,
         guestName: 'Ton Guest B',
-        guestContact: '082-555-6666',
-        transferSlipPath: slipB1.path!,
-      },
-      { client: guestB.client, notifier: null },
-    );
-    expect(firstBooking.error).toBeNull();
-    guestBBookingId = firstBooking.booking!.id;
-    createdBookingIds.push(guestBBookingId);
-
-    const { data: fullSession } = await adminClient
-      .from('sessions')
-      .select('booked_seats, status')
-      .eq('id', rejectSessionId)
-      .single();
-    expect(fullSession?.booked_seats).toBe(2);
-    expect(fullSession?.status).toBe('full');
-
-    // 2. Empty rejection reason is rejected both by service and by RPC directly
-    const emptyReasonRpc = await hostUser.client.rpc('host_reject_booking', {
-      p_booking_id: guestBBookingId,
-      p_reason: '   ',
+      }));
     });
-    expect(emptyReasonRpc.error).toBeTruthy();
-    expect(emptyReasonRpc.error?.message).toMatch(/reason is required/i);
 
-    // 3. Host rejects with required reason -> terminal 'rejected', seats released, session reopened, email sent
     const rejectionReason = 'Transfer amount was ฿900 instead of ฿1,800.';
-    const notified = createInMemoryNotifier();
-    const rejectRes = await rejectHostBooking(
-      guestBBookingId,
-      rejectionReason,
-      { notifier: notified.notifier },
-      hostUser.client,
-    );
-    expect(rejectRes.error).toBeNull();
-    expect(rejectRes.booking?.status).toBe('rejected');
-    expect(rejectRes.booking?.rejection_reason).toBe(rejectionReason);
-    expect((await rejectRes.notification)?.dispatched).toBe(true);
 
-    // Verify Session atomically decremented to 0 and reopened from 'full' -> 'open'
-    const { data: reopenedSession } = await adminClient
-      .from('sessions')
-      .select('booked_seats, status')
-      .eq('id', rejectSessionId)
-      .single();
-    expect(reopenedSession?.booked_seats).toBe(0);
-    expect(reopenedSession?.status).toBe('open');
+    it('rejects with a reason, releases held seats, reopens the full Session and emails the Guest', async () => {
+      const fullSession = await sessionSeats(sessionId);
+      expect(fullSession?.booked_seats).toBe(2);
+      expect(fullSession?.status).toBe('full');
 
-    // Verify the booking_rejected event carries the reason
-    expect(notified.sent).toHaveLength(1);
-    expect(notified.sent[0].event).toBe('booking_rejected');
-    expect(notified.sent[0].booking.id).toBe(rejectRes.booking!.id);
-    expect(notified.sent[0].booking.rejection_reason).toBe(rejectionReason);
+      const notified = createInMemoryNotifier();
+      const rejectRes = await rejectHostBooking(
+        bookingId,
+        rejectionReason,
+        { notifier: notified.notifier },
+        hostUser.client,
+      );
+      expect(rejectRes.error).toBeNull();
+      expect(rejectRes.booking?.status).toBe('rejected');
+      expect(rejectRes.booking?.rejection_reason).toBe(rejectionReason);
+      expect((await rejectRes.notification)?.dispatched).toBe(true);
 
-    // Verify Guest B sees rejection_reason on My Bookings
-    const guestBBookings = await fetchMyBookings(guestB.client);
-    const rejectedInList = guestBBookings.bookings.find(
-      (b) => b.id === guestBBookingId,
-    );
-    expect(rejectedInList?.dbStatus).toBe('rejected');
-    expect(rejectedInList?.rejectionReason).toBe(rejectionReason);
-    expect(rejectedInList?.status).toBe('cancelled');
+      const reopenedSession = await sessionSeats(sessionId);
+      expect(reopenedSession?.booked_seats).toBe(0);
+      expect(reopenedSession?.status).toBe('open');
 
-    // 4. Terminal Rejected immutability: cannot approve, re-reject, or check in
-    const approveRejected = await approveHostBooking(guestBBookingId, {
-      client: hostUser.client,
-      notifier: null,
+      expect(notified.sent).toHaveLength(1);
+      expect(notified.sent[0].event).toBe('booking_rejected');
+      expect(notified.sent[0].booking.id).toBe(rejectRes.booking!.id);
+      expect(notified.sent[0].booking.rejection_reason).toBe(rejectionReason);
     });
-    expect(approveRejected.booking).toBeNull();
-    expect(approveRejected.error).toMatch(/only pending verification/i);
 
-    const reReject = await rejectHostBooking(
-      guestBBookingId,
-      'Duplicate reject attempt',
-      { client: hostUser.client, notifier: null },
-    );
-    expect(reReject.booking).toBeNull();
-    expect(reReject.error).toMatch(/only pending verification/i);
-
-    const checkInRejected = await checkInHostBooking(
-      guestBBookingId,
-      hostUser.client,
-    );
-    expect(checkInRejected.booking).toBeNull();
-    expect(checkInRejected.error).toMatch(/only confirmed bookings/i);
-
-    // 5. Same Guest B can now submit a fresh Pending Verification booking on that reopened Session!
-    const slipB2 = await uploadTransferSlip(
-      makeSlipBlob('image/png'),
-      'guest-b-slip-2.png',
-      guestB.client,
-    );
-    expect(slipB2.error).toBeNull();
-    uploadedSlipPaths.push(slipB2.path!);
-
-    const freshBooking = await createPaidBooking(
-      {
-        sessionId: rejectSessionId,
-        adults: 2,
-        youths: 0,
-        guestName: 'Ton Guest B',
-        guestContact: '082-555-6666',
-        transferSlipPath: slipB2.path!,
-      },
-      { client: guestB.client, notifier: null },
-    );
-    expect(freshBooking.error).toBeNull();
-    expect(freshBooking.booking?.status).toBe('pending_verification');
-    createdBookingIds.push(freshBooking.booking!.id);
-
-    const { data: reheldSession } = await adminClient
-      .from('sessions')
-      .select('booked_seats, status')
-      .eq('id', rejectSessionId)
-      .single();
-    expect(reheldSession?.booked_seats).toBe(2);
-    expect(reheldSession?.status).toBe('full');
-  });
-
-  it('flags Pending Verification slips older than 12 hours as overdue, surfaces dashboard counts, and dispatches overdue Host reminders without spam', async () => {
-    // Use the fresh pending booking created on rejectSessionId (last item in createdBookingIds)
-    const pendingId = createdBookingIds[createdBookingIds.length - 1];
-
-    // Backdate created_at by 13 hours using service-role client
-    const thirteenHoursAgo = new Date(
-      Date.now() - 13 * 60 * 60 * 1000,
-    ).toISOString();
-    const { error: backdateErr } = await adminClient
-      .from('bookings')
-      .update({ created_at: thirteenHoursAgo })
-      .eq('id', pendingId);
-    expect(backdateErr).toBeNull();
-
-    // fetchListingBookingsForHost flags it as overdue
-    const listRes = await fetchListingBookingsForHost(listingId, {
-      client: hostUser.client,
+    it('requires a rejection reason when calling the RPC directly', async () => {
+      const emptyReasonRpc = await hostUser.client.rpc('host_reject_booking', {
+        p_booking_id: bookingId,
+        p_reason: '   ',
+      });
+      expect(emptyReasonRpc.error).toBeTruthy();
+      expect(emptyReasonRpc.error?.message).toMatch(/reason is required/i);
     });
-    expect(listRes.error).toBeNull();
-    const overdueRow = listRes.bookings.find((b) => b.id === pendingId);
-    expect(overdueRow).toBeTruthy();
-    expect(overdueRow?.isOverdueSlip).toBe(true);
 
-    // Dashboard studio summary accurately reports pending & overdue counts
-    const summaryRes = await fetchHostStudioBookingSummaries(studioId, {
-      client: hostUser.client,
-    });
-    expect(summaryRes.error).toBeNull();
-    const listingSummary = summaryRes.summariesByListingId[listingId];
-    expect(listingSummary?.pendingSlipsCount).toBe(1);
-    expect(listingSummary?.overdueSlipsCount).toBe(1);
-    expect(listingSummary?.checkedInSeats).toBe(3);
-
-    // sendOverdueSlipReminder dispatches slip_overdue email to Host
-    const notified = createInMemoryNotifier();
-    const reminderRes = await sendOverdueSlipReminder(
-      overdueRow!,
-      { notifier: notified.notifier },
-      hostUser.client,
-    );
-    expect(reminderRes.error).toBeNull();
-    expect(reminderRes.sent).toBe(true);
-    expect(notified.sent).toHaveLength(1);
-    expect(notified.sent[0].event).toBe('slip_overdue');
-    expect(notified.sent[0].booking.id).toBe(overdueRow!.id);
-
-    // Duplicate spam guard: if overdueReminderSentAt is already populated, skip sending
-    const duplicateRes = await sendOverdueSlipReminder(
-      {
-        ...overdueRow!,
-        overdueReminderSentAt: new Date().toISOString(),
-      },
-      { notifier: notified.notifier },
-      hostUser.client,
-    );
-    expect(duplicateRes.sent).toBe(false);
-    expect(duplicateRes.skipped).toMatch(/already sent/i);
-    expect(notified.sent).toHaveLength(1);
-  });
-
-  it('blocks unauthorized users (other Host, Guest, and anon) from calling any Host operation RPC', async () => {
-    const pendingId = createdBookingIds[createdBookingIds.length - 1];
-
-    // Create a confirmed walk-in first via primary host so we can also test unauthorized check-in
-    const tempWalkIn = await addHostWalkInGuest(
-      {
-        sessionId: approveSessionId, // has 3/5 booked -> 2 seats left
-        guestName: 'Auth Target Guest',
-        guestContact: '080-000-0000',
-        adults: 1,
-        youths: 0,
-        checkInNow: false,
-      },
-      hostUser.client,
-    );
-    expect(tempWalkIn.error).toBeNull();
-    const confirmedId = tempWalkIn.booking!.id;
-    createdBookingIds.push(confirmedId);
-
-    const unauthorizedActors = [
-      { name: 'otherHost', client: otherHostUser.client },
-      { name: 'guestA', client: guestA.client },
-      { name: 'anon', client: anonClient },
-    ];
-
-    for (const actor of unauthorizedActors) {
-      const approveAttempt = await approveHostBooking(pendingId, {
-        client: actor.client,
+    it('shows the rejection reason to the Guest on My Bookings', async () => {
+      const rejectRes = await rejectHostBooking(bookingId, rejectionReason, {
+        client: hostUser.client,
         notifier: null,
       });
-      expect(approveAttempt.booking, `${actor.name} approve`).toBeNull();
-      expect(approveAttempt.error, `${actor.name} approve error`).toBeTruthy();
+      expect(rejectRes.error).toBeNull();
 
-      const rejectAttempt = await rejectHostBooking(
-        pendingId,
-        'Unauthorized reject',
-        { client: actor.client, notifier: null },
+      const guestBBookings = await fetchMyBookings(guestB.client);
+      const rejectedInList = guestBBookings.bookings.find(
+        (b) => b.id === bookingId,
       );
-      expect(rejectAttempt.booking, `${actor.name} reject`).toBeNull();
-      expect(rejectAttempt.error, `${actor.name} reject error`).toBeTruthy();
-
-      const checkInAttempt = await checkInHostBooking(
-        confirmedId,
-        actor.client,
-      );
-      expect(checkInAttempt.booking, `${actor.name} check-in`).toBeNull();
-      expect(checkInAttempt.error, `${actor.name} check-in error`).toBeTruthy();
-
-      const walkInAttempt = await addHostWalkInGuest(
-        {
-          sessionId: walkInSessionId,
-          guestName: 'Unauthorized Walk-in',
-          guestContact: '080-111-2222',
-          adults: 1,
-          youths: 0,
-        },
-        actor.client,
-      );
-      expect(walkInAttempt.booking, `${actor.name} walk-in`).toBeNull();
-      expect(walkInAttempt.error, `${actor.name} walk-in error`).toBeTruthy();
-    }
-
-    // Other Host also cannot read primary Host's bookings or Guest A's profile email
-    const rivalBookings = await fetchListingBookingsForHost(listingId, {
-      client: otherHostUser.client,
+      expect(rejectedInList?.dbStatus).toBe('rejected');
+      expect(rejectedInList?.rejectionReason).toBe(rejectionReason);
+      expect(rejectedInList?.status).toBe('cancelled');
     });
-    expect(rivalBookings.bookings).toEqual([]);
 
-    const { data: rivalProfileRead } = await otherHostUser.client
-      .from('profiles')
-      .select('id, email')
-      .eq('id', guestA.id);
-    expect(rivalProfileRead).toEqual([]);
+    it('keeps a Rejected booking terminal: no approve, re-reject or check-in', async () => {
+      const rejectRes = await rejectHostBooking(bookingId, rejectionReason, {
+        client: hostUser.client,
+        notifier: null,
+      });
+      expect(rejectRes.error).toBeNull();
+
+      const approveRejected = await approveHostBooking(bookingId, {
+        client: hostUser.client,
+        notifier: null,
+      });
+      expect(approveRejected.booking).toBeNull();
+      expect(approveRejected.error).toMatch(/only pending verification/i);
+
+      const reReject = await rejectHostBooking(
+        bookingId,
+        'Duplicate reject attempt',
+        { client: hostUser.client, notifier: null },
+      );
+      expect(reReject.booking).toBeNull();
+      expect(reReject.error).toMatch(/only pending verification/i);
+
+      const checkInRejected = await checkInHostBooking(
+        bookingId,
+        hostUser.client,
+      );
+      expect(checkInRejected.booking).toBeNull();
+      expect(checkInRejected.error).toMatch(/only confirmed bookings/i);
+    });
+
+    it('lets the same Guest book again on the reopened Session', async () => {
+      const rejectRes = await rejectHostBooking(bookingId, rejectionReason, {
+        client: hostUser.client,
+        notifier: null,
+      });
+      expect(rejectRes.error).toBeNull();
+
+      const slipB2 = await uploadTransferSlip(
+        makeSlipBlob('image/png'),
+        'guest-b-slip-2.png',
+        guestB.client,
+      );
+      expect(slipB2.error).toBeNull();
+      uploadedSlipPaths.push(slipB2.path!);
+
+      const freshBooking = await createPaidBooking(
+        {
+          sessionId,
+          adults: 2,
+          youths: 0,
+          guestName: 'Ton Guest B',
+          guestContact: '082-555-6666',
+          transferSlipPath: slipB2.path!,
+        },
+        { client: guestB.client, notifier: null },
+      );
+      expect(freshBooking.error).toBeNull();
+      expect(freshBooking.booking?.status).toBe('pending_verification');
+      createdBookingIds.push(freshBooking.booking!.id);
+
+      const reheldSession = await sessionSeats(sessionId);
+      expect(reheldSession?.booked_seats).toBe(2);
+      expect(reheldSession?.status).toBe('full');
+    });
   });
 
-  it('adds Walk-in Guests (both checkInNow: false and checkInNow: true), updates booked_seats/status atomically, and rejects over-capacity or cancelled-session walk-ins', async () => {
-    // 1. Walk-in with checkInNow: false (1 adult + 1 youth = 2 seats on walkInSessionId cap 3)
-    const walkInConfirmed = await addHostWalkInGuest(
-      {
-        sessionId: walkInSessionId,
-        guestName: 'Somchai Walk-in',
-        guestContact: '089-444-5555',
+  describe('overdue Pending Verification slips', () => {
+    let listingId = '';
+    let pendingId = '';
+
+    beforeEach(async () => {
+      const guestA = await newGuest('guest-a', 'Nok Guest A');
+      const guestB = await newGuest('guest-b', 'Ton Guest B');
+      let sessionIds: string[];
+      ({ listingId, sessionIds } = await createListingWithSessions([
+        { capacity: 5 },
+        { capacity: 2 },
+      ]));
+      // A checked-in booking of 3 seats on the same Listing, for the dashboard seat count
+      const checkedIn = await submitPending(guestA, sessionIds[0]);
+      await approvePending(checkedIn.bookingId);
+      const checkInRes = await checkInHostBooking(
+        checkedIn.bookingId,
+        hostUser.client,
+      );
+      expect(checkInRes.error).toBeNull();
+
+      ({ bookingId: pendingId } = await submitPending(guestB, sessionIds[1], {
+        adults: 2,
+        youths: 0,
+        guestName: 'Ton Guest B',
+      }));
+      await backdateBooking(pendingId);
+    });
+
+    async function overdueRow() {
+      const listRes = await fetchListingBookingsForHost(listingId, {
+        client: hostUser.client,
+      });
+      expect(listRes.error).toBeNull();
+      return listRes.bookings.find((b) => b.id === pendingId);
+    }
+
+    it('flags slips older than 12 hours as overdue in the Guest List', async () => {
+      const row = await overdueRow();
+      expect(row).toBeTruthy();
+      expect(row?.isOverdueSlip).toBe(true);
+    });
+
+    it('reports pending, overdue and checked-in counts in the dashboard summary', async () => {
+      const summaryRes = await fetchHostStudioBookingSummaries(studioId, {
+        client: hostUser.client,
+      });
+      expect(summaryRes.error).toBeNull();
+      const listingSummary = summaryRes.summariesByListingId[listingId];
+      expect(listingSummary?.pendingSlipsCount).toBe(1);
+      expect(listingSummary?.overdueSlipsCount).toBe(1);
+      expect(listingSummary?.checkedInSeats).toBe(3);
+    });
+
+    it('dispatches a slip_overdue reminder to the Host', async () => {
+      const row = await overdueRow();
+      const notified = createInMemoryNotifier();
+      const reminderRes = await sendOverdueSlipReminder(
+        row!,
+        { notifier: notified.notifier },
+        hostUser.client,
+      );
+      expect(reminderRes.error).toBeNull();
+      expect(reminderRes.sent).toBe(true);
+      expect(notified.sent).toHaveLength(1);
+      expect(notified.sent[0].event).toBe('slip_overdue');
+      expect(notified.sent[0].booking.id).toBe(row!.id);
+    });
+
+    it('skips the reminder when overdueReminderSentAt is already set', async () => {
+      const row = await overdueRow();
+      const notified = createInMemoryNotifier();
+      const duplicateRes = await sendOverdueSlipReminder(
+        {
+          ...row!,
+          overdueReminderSentAt: new Date().toISOString(),
+        },
+        { notifier: notified.notifier },
+        hostUser.client,
+      );
+      expect(duplicateRes.sent).toBe(false);
+      expect(duplicateRes.skipped).toMatch(/already sent/i);
+      expect(notified.sent).toHaveLength(0);
+    });
+  });
+
+  describe('unauthorized users', () => {
+    let guestA: TestUserContext;
+    let listingId = '';
+    let pendingId = '';
+    let confirmedId = '';
+    let walkInSessionId = '';
+
+    beforeEach(async () => {
+      guestA = await newGuest('guest-a', 'Nok Guest A');
+      let sessionIds: string[];
+      ({ listingId, sessionIds } = await createListingWithSessions([
+        { capacity: 5 },
+        { capacity: 3 },
+      ]));
+      walkInSessionId = sessionIds[1];
+      ({ bookingId: pendingId } = await submitPending(guestA, sessionIds[0]));
+
+      const tempWalkIn = await addWalkIn(sessionIds[0], {
+        guestName: 'Auth Target Guest',
+        guestContact: '080-000-0000',
+      });
+      expect(tempWalkIn.error).toBeNull();
+      confirmedId = tempWalkIn.booking!.id;
+    });
+
+    it('blocks other Host, Guest and anon from every Host operation RPC', async () => {
+      const unauthorizedActors = [
+        { name: 'otherHost', client: otherHostUser.client },
+        { name: 'guestA', client: guestA.client },
+        { name: 'anon', client: anonClient },
+      ];
+
+      for (const actor of unauthorizedActors) {
+        const approveAttempt = await approveHostBooking(pendingId, {
+          client: actor.client,
+          notifier: null,
+        });
+        expect(approveAttempt.booking, `${actor.name} approve`).toBeNull();
+        expect(
+          approveAttempt.error,
+          `${actor.name} approve error`,
+        ).toBeTruthy();
+
+        const rejectAttempt = await rejectHostBooking(
+          pendingId,
+          'Unauthorized reject',
+          { client: actor.client, notifier: null },
+        );
+        expect(rejectAttempt.booking, `${actor.name} reject`).toBeNull();
+        expect(rejectAttempt.error, `${actor.name} reject error`).toBeTruthy();
+
+        const checkInAttempt = await checkInHostBooking(
+          confirmedId,
+          actor.client,
+        );
+        expect(checkInAttempt.booking, `${actor.name} check-in`).toBeNull();
+        expect(
+          checkInAttempt.error,
+          `${actor.name} check-in error`,
+        ).toBeTruthy();
+
+        const walkInAttempt = await addHostWalkInGuest(
+          {
+            sessionId: walkInSessionId,
+            guestName: 'Unauthorized Walk-in',
+            guestContact: '080-111-2222',
+            adults: 1,
+            youths: 0,
+          },
+          actor.client,
+        );
+        expect(walkInAttempt.booking, `${actor.name} walk-in`).toBeNull();
+        expect(walkInAttempt.error, `${actor.name} walk-in error`).toBeTruthy();
+      }
+    });
+
+    it('stops another Host from reading the Host bookings or a Guest profile email', async () => {
+      const rivalBookings = await fetchListingBookingsForHost(listingId, {
+        client: otherHostUser.client,
+      });
+      expect(rivalBookings.bookings).toEqual([]);
+
+      const { data: rivalProfileRead } = await otherHostUser.client
+        .from('profiles')
+        .select('id, email')
+        .eq('id', guestA.id);
+      expect(rivalProfileRead).toEqual([]);
+    });
+  });
+
+  describe('Walk-in Guests', () => {
+    it('adds a confirmed Walk-in with checkInNow false and prices it from the Listing', async () => {
+      const {
+        sessionIds: [sessionId],
+      } = await createListingWithSessions([{ capacity: 3 }]);
+
+      const walkInConfirmed = await addWalkIn(sessionId, {
         adults: 1,
         youths: 1,
         guestNote: 'Paid cash at studio desk',
-        checkInNow: false,
-      },
-      hostUser.client,
-    );
-    expect(walkInConfirmed.error).toBeNull();
-    expect(walkInConfirmed.booking).toBeTruthy();
-    createdBookingIds.push(walkInConfirmed.booking!.id);
+      });
+      expect(walkInConfirmed.error).toBeNull();
+      expect(walkInConfirmed.booking).toBeTruthy();
 
-    expect(walkInConfirmed.booking?.is_walk_in).toBe(true);
-    expect(walkInConfirmed.booking?.payment_method).toBe('walk_in');
-    expect(walkInConfirmed.booking?.guest_user_id).toBeNull();
-    expect(walkInConfirmed.booking?.status).toBe('confirmed');
-    expect(walkInConfirmed.booking?.checked_in_at).toBeNull();
-    expect(walkInConfirmed.booking?.ticket_code).toMatch(/^GS-[A-Z0-9]{5,}$/);
-    expect(walkInConfirmed.booking?.seat_count).toBe(2);
-    expect(walkInConfirmed.booking?.total).toBe(900 + 500);
+      expect(walkInConfirmed.booking?.is_walk_in).toBe(true);
+      expect(walkInConfirmed.booking?.payment_method).toBe('walk_in');
+      expect(walkInConfirmed.booking?.guest_user_id).toBeNull();
+      expect(walkInConfirmed.booking?.status).toBe('confirmed');
+      expect(walkInConfirmed.booking?.checked_in_at).toBeNull();
+      expect(walkInConfirmed.booking?.ticket_code).toMatch(/^GS-[A-Z0-9]{5,}$/);
+      expect(walkInConfirmed.booking?.seat_count).toBe(2);
+      expect(walkInConfirmed.booking?.total).toBe(900 + 500);
+    });
 
-    // 2. Over-capacity walk-in (2 more seats when only 1 seat left) must fail cleanly
-    const overCapacity = await addHostWalkInGuest(
-      {
-        sessionId: walkInSessionId,
+    it('rejects an over-capacity Walk-in', async () => {
+      const {
+        sessionIds: [sessionId],
+      } = await createListingWithSessions([{ capacity: 3 }]);
+      const first = await addWalkIn(sessionId, { adults: 1, youths: 1 });
+      expect(first.error).toBeNull();
+
+      const overCapacity = await addWalkIn(sessionId, {
         guestName: 'Too Many Guests',
         guestContact: '',
         adults: 2,
-        youths: 0,
-        checkInNow: false,
-      },
-      hostUser.client,
-    );
-    expect(overCapacity.booking).toBeNull();
-    expect(overCapacity.error).toMatch(/not enough seats/i);
+      });
+      expect(overCapacity.booking).toBeNull();
+      expect(overCapacity.error).toMatch(/not enough seats/i);
+    });
 
-    // 3. Walk-in with checkInNow: true (1 adult = final 3rd seat -> Session becomes 'full')
-    const walkInCheckedIn = await addHostWalkInGuest(
-      {
-        sessionId: walkInSessionId,
+    it('checks in a Walk-in on the final seat and marks the Session full', async () => {
+      const {
+        sessionIds: [sessionId],
+      } = await createListingWithSessions([{ capacity: 3 }]);
+      const first = await addWalkIn(sessionId, { adults: 1, youths: 1 });
+      expect(first.error).toBeNull();
+
+      const walkInCheckedIn = await addWalkIn(sessionId, {
         guestName: 'Malee Door Check-in',
         guestContact: '@malee_bkk',
         adults: 1,
-        youths: 0,
         checkInNow: true,
-      },
-      hostUser.client,
-    );
-    expect(walkInCheckedIn.error).toBeNull();
-    expect(walkInCheckedIn.booking).toBeTruthy();
-    createdBookingIds.push(walkInCheckedIn.booking!.id);
+      });
+      expect(walkInCheckedIn.error).toBeNull();
+      expect(walkInCheckedIn.booking).toBeTruthy();
 
-    expect(walkInCheckedIn.booking?.is_walk_in).toBe(true);
-    expect(walkInCheckedIn.booking?.payment_method).toBe('walk_in');
-    expect(walkInCheckedIn.booking?.status).toBe('checked_in');
-    expect(walkInCheckedIn.booking?.checked_in_at).toBeTruthy();
-    expect(walkInCheckedIn.booking?.total).toBe(900);
+      expect(walkInCheckedIn.booking?.is_walk_in).toBe(true);
+      expect(walkInCheckedIn.booking?.payment_method).toBe('walk_in');
+      expect(walkInCheckedIn.booking?.status).toBe('checked_in');
+      expect(walkInCheckedIn.booking?.checked_in_at).toBeTruthy();
+      expect(walkInCheckedIn.booking?.total).toBe(900);
 
-    const { data: fullWalkInSession } = await adminClient
-      .from('sessions')
-      .select('booked_seats, capacity, status')
-      .eq('id', walkInSessionId)
-      .single();
-    expect(fullWalkInSession?.booked_seats).toBe(3);
-    expect(fullWalkInSession?.capacity).toBe(3);
-    expect(fullWalkInSession?.status).toBe('full');
+      const fullWalkInSession = await sessionSeats(sessionId);
+      expect(fullWalkInSession?.booked_seats).toBe(3);
+      expect(fullWalkInSession?.capacity).toBe(3);
+      expect(fullWalkInSession?.status).toBe('full');
+    });
 
-    // 4. Walk-in on a cancelled Session must fail cleanly
-    const cancelledWalkIn = await addHostWalkInGuest(
-      {
-        sessionId: cancelledSessionId,
+    it('rejects a Walk-in on a cancelled Session', async () => {
+      const {
+        sessionIds: [sessionId],
+      } = await createListingWithSessions([
+        { capacity: 4, status: 'cancelled' },
+      ]);
+
+      const cancelledWalkIn = await addWalkIn(sessionId, {
         guestName: 'Cancelled Session Guest',
         guestContact: '',
-        adults: 1,
-        youths: 0,
-      },
-      hostUser.client,
-    );
-    expect(cancelledWalkIn.booking).toBeNull();
-    expect(cancelledWalkIn.error).toMatch(/cancelled session/i);
+      });
+      expect(cancelledWalkIn.booking).toBeNull();
+      expect(cancelledWalkIn.error).toMatch(/cancelled session/i);
+    });
   });
 });
