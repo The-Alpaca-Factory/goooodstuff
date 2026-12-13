@@ -92,25 +92,16 @@ export interface SlipCheckDeps {
 }
 
 interface ListingTargetRow {
-  promptpay_qr_url: string | null;
-  promptpay_target_type: string | null;
-  promptpay_target: string | null;
-  studio?: {
-    default_promptpay_target_type: string | null;
-    default_promptpay_target: string | null;
+  payment_destination: {
+    target_type: string | null;
+    target: string | null;
   } | null;
 }
 
-// The QR the Guest paid to is the Listing's own, else the Studio default: the receiver comes from that same QR
 function promptpayTargetOf(listing: ListingTargetRow | null | undefined) {
-  const own = Boolean(listing?.promptpay_qr_url?.trim());
   return {
-    promptpayTargetType: own
-      ? (listing?.promptpay_target_type ?? null)
-      : (listing?.studio?.default_promptpay_target_type ?? null),
-    promptpayTarget: own
-      ? (listing?.promptpay_target ?? null)
-      : (listing?.studio?.default_promptpay_target ?? null),
+    promptpayTargetType: listing?.payment_destination?.target_type ?? null,
+    promptpayTarget: listing?.payment_destination?.target ?? null,
   };
 }
 
@@ -465,9 +456,7 @@ export async function processSlipCheck(
 
   const { data: listing, error: listingError } = await admin
     .from('listings')
-    .select(
-      'promptpay_qr_url, promptpay_target_type, promptpay_target, studio:studios(default_promptpay_target_type, default_promptpay_target)',
-    )
+    .select('payment_destination:listing_payment_destination')
     .eq('id', booking.listing_id)
     .maybeSingle<ListingTargetRow>();
   if (listingError) {

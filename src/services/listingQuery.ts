@@ -24,9 +24,7 @@ export const LISTING_PUBLIC_SELECT = `
   cancellation_policy,
   images,
   about,
-  promptpay_qr_url,
-  promptpay_account_name,
-  promptpay_id,
+  payment_destination:listing_payment_destination,
   status,
   rating_avg,
   review_count,
@@ -37,12 +35,7 @@ export const LISTING_PUBLIC_SELECT = `
     name,
     bio,
     primary_neighborhood,
-    verification_status,
-    default_promptpay_qr_url,
-    default_promptpay_account_name,
-    default_promptpay_id,
-    default_promptpay_target_type,
-    default_promptpay_target
+    verification_status
   ),
   sessions (
     id,

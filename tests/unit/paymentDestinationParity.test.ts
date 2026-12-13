@@ -8,10 +8,7 @@ import {
   type PaymentDestination,
 } from '../shared/paymentDestinationCases';
 
-function rowFor(
-  c: (typeof paymentDestinationCases)[number],
-  resolved: PaymentDestination,
-): DbListingRow {
+function rowFor(resolved: PaymentDestination): DbListingRow {
   return {
     id: 'l1',
     studio_id: 's1',
@@ -33,11 +30,7 @@ function rowFor(
     cancellation_policy: 'free_24h',
     images: [],
     about: {},
-    promptpay_qr_url: c.listing.qr_url,
-    promptpay_account_name: c.listing.account_name,
-    promptpay_id: c.listing.id,
-    promptpay_target_type: c.listing.target_type,
-    promptpay_target: c.listing.target,
+    payment_destination: resolved,
     status: 'published',
     rating_avg: 0,
     review_count: 0,
@@ -49,15 +42,9 @@ function rowFor(
       bio: 'b',
       primary_neighborhood: 'Ari',
       verification_status: 'approved',
-      default_promptpay_qr_url: c.studio.qr_url,
-      default_promptpay_account_name: c.studio.account_name,
-      default_promptpay_id: c.studio.id,
-      default_promptpay_target_type: c.studio.target_type,
-      default_promptpay_target: c.studio.target,
     },
     sessions: [],
-    ...(resolved ? {} : {}),
-  } as DbListingRow;
+  };
 }
 
 function expectedConfig(e: PaymentDestination) {
@@ -74,7 +61,7 @@ function expectedConfig(e: PaymentDestination) {
 
 describe('Listing card mapper: effective PromptPay destination (#359)', () => {
   it.each(paymentDestinationCases)('$name', (c) => {
-    const mapped = mapDbListingToListing(rowFor(c, c.expected));
+    const mapped = mapDbListingToListing(rowFor(c.expected));
     expect(mapped.promptPayQr).toEqual(expectedConfig(c.expected));
   });
 });
