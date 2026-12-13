@@ -1,7 +1,5 @@
 import { useCallback } from 'react';
 import type {
-  AddWalkInGuestInput,
-  Booking,
   CreateHostListingInput,
   Listing,
   ListingStatus,
@@ -9,7 +7,6 @@ import type {
   StudioVerificationStatus,
 } from '../types';
 import { canPublishListing } from '../utils/listingForm';
-import { buildWalkInBooking } from './bookingBuilders';
 import { buildHostListing } from './hostListing';
 import { sanitizePromptPayQr, type PersistedState } from './persistedState';
 import type { SetPersistedState, StoreActionRefs } from './storeActionDeps';
@@ -205,28 +202,6 @@ export function useHostListingActions({
     [showToast, setState],
   );
 
-  const addWalkInGuest = useCallback(
-    (input: AddWalkInGuestInput): Booking => {
-      const listing =
-        publicListingsRef.current.find((l) => l.slug === input.activitySlug) ??
-        stateRef.current.hostWorkshops.find(
-          (w) => w.slug === input.activitySlug,
-        );
-      const newBooking = buildWalkInBooking(input, listing);
-      setState((prev) => ({
-        ...prev,
-        bookings: [newBooking, ...prev.bookings],
-      }));
-      showToast(
-        newBooking.checkedIn
-          ? `${newBooking.guestName} added & checked in`
-          : `${newBooking.guestName} added to guest list`,
-      );
-      return newBooking;
-    },
-    [showToast, setState, stateRef, publicListingsRef],
-  );
-
   const setHostPromptPayQr = useCallback(
     (config: PromptPayQrConfig | null) => {
       const sanitized = sanitizePromptPayQr(config) ?? null;
@@ -246,7 +221,6 @@ export function useHostListingActions({
     updateHostListing,
     toggleHostListingStatus,
     deleteHostListing,
-    addWalkInGuest,
     setHostPromptPayQr,
   };
 }

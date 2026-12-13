@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { ExternalLink, RotateCcw, SearchX, Users } from 'lucide-react';
-import { isSupabaseConfigured } from '../../lib/supabase';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
 import type { Booking, Listing } from '../../types';
 import { createListingNavState } from '../../utils/navigation';
@@ -18,7 +17,6 @@ interface GuestListSectionProps {
   onReject: (booking: HostGuestBooking, reason: string) => Promise<boolean>;
   onMarkRefunded: (booking: HostGuestBooking) => void | Promise<void>;
   onViewSlip: (booking: HostGuestBooking) => void | Promise<void>;
-  onRequestCancel: (booking: Booking) => void;
 }
 
 export function GuestListSection({
@@ -33,7 +31,6 @@ export function GuestListSection({
   onReject,
   onMarkRefunded,
   onViewSlip,
-  onRequestCancel,
 }: GuestListSectionProps) {
   return (
     <section aria-label="Guest list">
@@ -100,9 +97,6 @@ export function GuestListSection({
               onReject={(b, reason) => onReject(b, reason)}
               onMarkRefunded={(b) => void onMarkRefunded(b)}
               onViewSlip={(b) => void onViewSlip(b)}
-              onRequestCancel={
-                isSupabaseConfigured ? undefined : onRequestCancel
-              }
             />
           ))}
         </div>

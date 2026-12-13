@@ -19,10 +19,6 @@ import { useAuth } from '../store/auth';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { invalidateListingCache } from '../services/listingPrefetch';
 import {
-  createPaidBooking,
-  uploadTransferSlip,
-} from '../services/bookingsService';
-import {
   CheckoutListingNotFound,
   CheckoutLoading,
 } from '../components/booking/CheckoutListingStates';
@@ -61,7 +57,6 @@ import { compressSlipImage } from '../utils/transferSlipImage';
 import {
   isSlipCheckEnabled,
   readSlipRef,
-  requestSlipCheck,
   runSlipGate,
   SLIP_GATE_MAX_TRIES,
 } from '../services/slipCheckService';
@@ -79,7 +74,7 @@ export default function BookingPayPage() {
       : readGuestHandoff(location.pathname, handoffNonce);
   });
   const {
-    createBooking,
+    bookingActions,
     getListing,
     listingsLoading,
     profile,
@@ -401,107 +396,62 @@ export default function BookingPayPage() {
     setSlipError(null);
     setIsSubmitting(true);
 
-    if (isSupabaseConfigured) {
-      if (!selectedSession) {
-        setIsSubmitting(false);
-        setErrorMsg('Please select an upcoming session before paying.');
-        return;
-      }
-
-      const upload = await uploadTransferSlip(
-        preparedSlip.blob,
-        preparedSlip.filename,
-      );
-      if (upload.error || !upload.path) {
-        setIsSubmitting(false);
-        setErrorMsg(
-          upload.error ?? 'Failed to upload Transfer Slip. Please try again.',
-        );
-        return;
-      }
-
-      const result = await createPaidBooking({
-        sessionId: selectedSession.id,
-        adults: safeAdults,
-        youths,
-        guestName,
-        guestContact: trimmedContact,
-        transferSlipPath: upload.path,
-        transferSlipRefHint: slipRefHint,
-        guestNote: guestNote || null,
-      });
-
-      const slipCheckQueued =
-        result.booking && !result.error
-          ? await requestSlipCheck(result.booking.id)
-          : false;
+    if (!selectedSession) {
       setIsSubmitting(false);
-      if (slug) invalidateListingCache(slug);
-
-      if (result.error || !result.booking) {
-        setErrorMsg(
-          result.error ??
-            'Unable to submit your Transfer Slip right now. Please try again.',
-        );
-        if (slug) {
-          const { listing: freshListing } =
-            await fetchPublishedListingBySlug(slug);
-          if (freshListing) setLiveListing(freshListing);
-        }
-        return;
-      }
-
-      track('slip_uploaded', slug ? { listing_slug: slug } : undefined);
-      updateProfile({
-        name: guestName,
-        contact: trimmedContact,
-      });
-      void refreshProfileAndStudio();
-      void refreshPublicListings();
-      showToast(
-        slipCheckQueued
-          ? 'Transfer Slip submitted! Checking your slip now.'
-          : 'Transfer Slip submitted! Your seats are held while the Host verifies payment.',
-      );
-      navigate(`/booking/${result.booking.id}/ticket`, {
-        replace: true,
-        ...(slipCheckQueued ? { state: { slipChecking: true } } : {}),
-      });
+      setErrorMsg('Please select an upcoming session before paying.');
       return;
     }
 
-    // Local preview fallback when Supabase env vars are absent
-    const booking = createBooking({
-      activitySlug: listing.slug,
-      activityTitle: listing.title,
-      activityImage: listing.images[0]?.url ?? '',
-      category: listing.category,
-      customCategoryLabel:
-        listing.category === 'Other'
-          ? listing.customCategoryLabel?.trim() || undefined
-          : undefined,
-      neighborhood: listing.neighborhood,
-      meetingPoint: listing.meetingPoint,
-      hostName: listing.hostName,
-      date: selectedDate,
-      time: selectedTime,
-      durationLabel: listing.durationLabel,
+    const result = await bookingActions.createPaid({
+      slip: { blob: preparedSlip.blob, filename: preparedSlip.filename },
+      sessionId: selectedSession.id,
       adults: safeAdults,
       youths,
-      unitAdultPrice: listing.price,
-      unitYouthPrice: listing.youthPrice,
-      totalPrice,
       guestName,
       guestContact: trimmedContact,
-      guestNote: guestNote || undefined,
-      notes: guestNote || undefined,
-      paymentMethod: 'promptpay',
+      transferSlipRefHint: slipRefHint,
+      guestNote: guestNote || null,
     });
-
     setIsSubmitting(false);
-    updateProfile({ contact: trimmedContact });
-    showToast('Transfer Slip submitted! Your seats are held.');
-    navigate(`/booking/${booking.id}/ticket`, { replace: true });
+
+    if (result.failedAt === 'upload') {
+      setErrorMsg(
+        result.error ?? 'Failed to upload Transfer Slip. Please try again.',
+      );
+      return;
+    }
+
+    if (slug) invalidateListingCache(slug);
+
+    if (result.error || !result.booking) {
+      setErrorMsg(
+        result.error ??
+          'Unable to submit your Transfer Slip right now. Please try again.',
+      );
+      if (slug) {
+        const { listing: freshListing } =
+          await fetchPublishedListingBySlug(slug);
+        if (freshListing) setLiveListing(freshListing);
+      }
+      return;
+    }
+
+    track('slip_uploaded', slug ? { listing_slug: slug } : undefined);
+    updateProfile({
+      name: guestName,
+      contact: trimmedContact,
+    });
+    void refreshProfileAndStudio();
+    void refreshPublicListings();
+    showToast(
+      result.slipCheckQueued
+        ? 'Transfer Slip submitted! Checking your slip now.'
+        : 'Transfer Slip submitted! Your seats are held while the Host verifies payment.',
+    );
+    navigate(`/booking/${result.booking.id}/ticket`, {
+      replace: true,
+      ...(result.slipCheckQueued ? { state: { slipChecking: true } } : {}),
+    });
   };
 
   return (

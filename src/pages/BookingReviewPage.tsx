@@ -12,7 +12,6 @@ import { useAuth } from '../store/auth';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { invalidateListingCache } from '../services/listingPrefetch';
-import { createFreeBooking } from '../services/bookingsService';
 import {
   CheckoutListingNotFound,
   CheckoutLoading,
@@ -51,7 +50,7 @@ export default function BookingReviewPage() {
     getListing,
     listingsLoading,
     profile,
-    createBooking,
+    bookingActions,
     updateProfile,
     refreshPublicListings,
     showToast,
@@ -251,80 +250,48 @@ export default function BookingReviewPage() {
       'Guest';
     const trimmedNote = guestNote.trim();
 
-    if (isSupabaseConfigured) {
-      if (!user) {
-        navigate(loginRedirectUrl, { state: { from: currentUrl } });
-        return;
-      }
-      if (!selectedSession) {
-        setSubmitError('Please select an upcoming session before confirming.');
-        return;
-      }
-
-      setSubmitting(true);
-      const { booking, error } = await createFreeBooking({
-        sessionId: selectedSession.id,
-        adults: safeAdults,
-        youths,
-        guestName: resolvedName,
-        guestContact: trimmedContact,
-        guestNote: trimmedNote || null,
-      });
-      setSubmitting(false);
-      if (slug) invalidateListingCache(slug);
-
-      if (error || !booking) {
-        setSubmitError(
-          error ??
-            'Unable to confirm your booking right now. Please try again.',
-        );
-        // Refresh listing so seat counts stay accurate if sold out concurrently
-        if (slug) {
-          const { listing: freshListing } =
-            await fetchPublishedListingBySlug(slug);
-          if (freshListing) setLiveListing(freshListing);
-        }
-        return;
-      }
-
-      updateProfile({
-        name: resolvedName,
-        contact: trimmedContact,
-      });
-      void refreshProfileAndStudio();
-      void refreshPublicListings();
-      showToast('Booking confirmed! Your Ticket is ready.');
-      navigate(`/booking/${booking.id}/ticket`, { replace: true });
+    if (!user) {
+      navigate(loginRedirectUrl, { state: { from: currentUrl } });
+      return;
+    }
+    if (!selectedSession) {
+      setSubmitError('Please select an upcoming session before confirming.');
       return;
     }
 
-    // Local preview fallback when Supabase env vars are absent
-    const created = createBooking({
-      activitySlug: listing.slug,
-      activityTitle: listing.title,
-      activityImage: listing.images[0]?.url ?? '',
-      category: listing.category,
-      customCategoryLabel: listing.customCategoryLabel,
-      neighborhood: listing.neighborhood,
-      meetingPoint: listing.meetingPoint,
-      hostName: listing.hostName,
-      date: selectedDate,
-      time: selectedTime,
-      durationLabel: listing.durationLabel,
+    setSubmitting(true);
+    const { booking, error } = await bookingActions.createFree({
+      sessionId: selectedSession.id,
       adults: safeAdults,
       youths,
-      unitAdultPrice: 0,
-      unitYouthPrice: 0,
-      totalPrice: 0,
       guestName: resolvedName,
       guestContact: trimmedContact,
-      guestNote: trimmedNote || undefined,
-      notes: trimmedNote || undefined,
-      paymentMethod: 'promptpay',
+      guestNote: trimmedNote || null,
     });
-    updateProfile({ contact: trimmedContact });
+    setSubmitting(false);
+    if (slug) invalidateListingCache(slug);
+
+    if (error || !booking) {
+      setSubmitError(
+        error ?? 'Unable to confirm your booking right now. Please try again.',
+      );
+      // Refresh listing so seat counts stay accurate if sold out concurrently
+      if (slug) {
+        const { listing: freshListing } =
+          await fetchPublishedListingBySlug(slug);
+        if (freshListing) setLiveListing(freshListing);
+      }
+      return;
+    }
+
+    updateProfile({
+      name: resolvedName,
+      contact: trimmedContact,
+    });
+    void refreshProfileAndStudio();
+    void refreshPublicListings();
     showToast('Booking confirmed! Your Ticket is ready.');
-    navigate(`/booking/${created.id}/ticket`, { replace: true });
+    navigate(`/booking/${booking.id}/ticket`, { replace: true });
   };
 
   const handleProceedToPayment = () => {

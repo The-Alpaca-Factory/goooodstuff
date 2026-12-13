@@ -39,7 +39,7 @@ describe('booking pages read fresh seats', () => {
     '%s invalidates the cache after a booking submit',
     (page) => {
       const source = readFileSync(`src/pages/${page}.tsx`, 'utf8');
-      const submit = /await create(?:Free|Paid)Booking\(/.exec(source);
+      const submit = /await bookingActions\.create(?:Free|Paid)\(/.exec(source);
       const invalidate = source.indexOf('invalidateListingCache(slug)');
       const outcome = source.search(
         /if \((?:result\.error \|\| !result\.booking|error \|\| !booking)\)/,
