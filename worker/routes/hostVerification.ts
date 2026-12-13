@@ -1,6 +1,7 @@
 import type { Env, RouteContext } from '../types';
 import { escapeHtml, jsonResponse } from '../http';
 import { log, resendErrorName } from '../log';
+import { canTrigger, loadCallerIsAdmin } from '../triggerAuth';
 
 export type HostVerificationEvent =
   | 'host_applied'
@@ -189,7 +190,13 @@ export async function handleHostVerification(
       .eq('id', payload.studioId)
       .eq('owner_id', ctx.userId)
       .maybeSingle<StudioRecord>();
-    if (!studio) return forbidden();
+    const isOwner = Boolean(studio);
+    if (
+      !studio ||
+      !canTrigger(payload.event, { isGuest: false, isOwner, isAdmin: false })
+    ) {
+      return forbidden();
+    }
 
     const { data: owner } = await db
       .from('profiles')
@@ -208,12 +215,12 @@ export async function handleHostVerification(
       isResubmission: payload.isResubmission === true,
     };
   } else {
-    const { data: caller } = await db
-      .from('profiles')
-      .select('is_admin')
-      .eq('id', ctx.userId)
-      .maybeSingle<{ is_admin: boolean }>();
-    if (!caller?.is_admin) return forbidden();
+    const isAdmin = await loadCallerIsAdmin(db, ctx.userId);
+    if (
+      !canTrigger(payload.event, { isGuest: false, isOwner: false, isAdmin })
+    ) {
+      return forbidden();
+    }
 
     const { data: studio } = await db
       .from('studios')
