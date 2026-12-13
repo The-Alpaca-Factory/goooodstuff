@@ -1,4 +1,8 @@
-import { formatDateShort, formatPrice } from '../../utils/format';
+import {
+  formatDateShort,
+  formatPartySummary,
+  formatPrice,
+} from '../../utils/format';
 
 interface DateFooterProps {
   total: number;
@@ -28,8 +32,8 @@ export function DateFooter({
           </p>
           <p className="mt-0.5 text-xs font-medium text-muted-foreground">
             {selectedDate ? formatDateShort(selectedDate) : 'Select date'}
-            {selectedTime ? ` · ${selectedTime}` : ''} · {people}{' '}
-            {people === 1 ? 'person' : 'people'}
+            {selectedTime ? ` · ${selectedTime}` : ''} ·{' '}
+            {formatPartySummary({ adults: people, youths: 0 })}
           </p>
         </div>
         <button

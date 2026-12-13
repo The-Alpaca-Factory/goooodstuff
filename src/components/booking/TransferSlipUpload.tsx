@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
+import { formatPartySummary } from '../../utils/format';
 import { formatBytes, type PreparedSlip } from '../../utils/transferSlip';
 
 export interface SlipGateNotice {
@@ -17,7 +18,8 @@ export interface SlipGateNotice {
 }
 
 interface TransferSlipUploadProps {
-  totalGuests: number;
+  adults: number;
+  youths: number;
   hostName: string;
   preparedSlip: PreparedSlip | null;
   processingSlip: boolean;
@@ -30,7 +32,8 @@ interface TransferSlipUploadProps {
 }
 
 export function TransferSlipUpload({
-  totalGuests,
+  adults,
+  youths,
   hostName,
   preparedSlip,
   processingSlip,
@@ -52,9 +55,8 @@ export function TransferSlipUpload({
             Upload Transfer Slip
           </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Required to hold your{' '}
-            {totalGuests === 1 ? 'seat' : `${totalGuests} seats`} while the Host
-            verifies payment
+            Required to hold {formatPartySummary({ adults, youths })} while the
+            Host verifies payment
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">

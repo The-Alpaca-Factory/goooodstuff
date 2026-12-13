@@ -1,10 +1,15 @@
-import { formatDateShort, formatPrice } from '../../utils/format';
+import {
+  formatDateShort,
+  formatPartySummary,
+  formatPrice,
+} from '../../utils/format';
 
 interface PaySummaryBarProps {
   title: string;
   date: string;
   time: string;
-  totalGuests: number;
+  adults: number;
+  youths: number;
   totalPrice: number;
 }
 
@@ -12,7 +17,8 @@ export function PaySummaryBar({
   title,
   date,
   time,
-  totalGuests,
+  adults,
+  youths,
   totalPrice,
 }: PaySummaryBarProps) {
   return (
@@ -22,8 +28,8 @@ export function PaySummaryBar({
           {title}
         </p>
         <p className="mt-0.5 text-[12px] font-medium text-muted-foreground">
-          {formatDateShort(date)} · {time} · {totalGuests}{' '}
-          {totalGuests === 1 ? 'person' : 'people'}
+          {formatDateShort(date)} · {time} ·{' '}
+          {formatPartySummary({ adults, youths })}
         </p>
       </div>
       <span className="shrink-0 text-[15px] font-bold tabular-nums text-foreground">

@@ -497,7 +497,7 @@ describe('updateListingWithSessions', () => {
     expect(res).toEqual({
       listing: null,
       error:
-        'Cannot lower capacity to 3 for Sun, 20 Dec at 10:00 because 5 guest seat(s) are already booked.',
+        'Cannot lower capacity to 3 for Sun 20 Dec 2026 at 10:00 because 5 guest seat(s) are already booked.',
     });
     expect(calls).toHaveLength(1);
   });
@@ -514,7 +514,7 @@ describe('updateListingWithSessions', () => {
     expect(res).toEqual({
       listing: null,
       error:
-        'Cannot remove the session on Sun, 20 Dec at 10:00 because 2 guest seat(s) are already booked.',
+        'Cannot remove the session on Sun 20 Dec 2026 at 10:00 because 2 guest seat(s) are already booked.',
     });
     expect(calls).toHaveLength(1);
   });

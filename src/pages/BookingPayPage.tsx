@@ -33,6 +33,7 @@ import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
 import type { Session } from '../types';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { requiresUserSignIn } from '../utils/authStatus';
+import { formatPartySummary } from '../utils/format';
 import { isSafeQrImageUrl } from '../utils/url';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import {
@@ -459,7 +460,8 @@ export default function BookingPayPage() {
           title={listing.title}
           date={selectedDate}
           time={selectedTime}
-          totalGuests={totalGuests}
+          adults={safeAdults}
+          youths={youths}
           totalPrice={totalPrice}
         />
 
@@ -494,7 +496,8 @@ export default function BookingPayPage() {
         )}
 
         <TransferSlipUpload
-          totalGuests={totalGuests}
+          adults={safeAdults}
+          youths={youths}
           hostName={listing.hostName}
           preparedSlip={preparedSlip}
           processingSlip={processingSlip}
@@ -517,9 +520,9 @@ export default function BookingPayPage() {
 
         {isSessionSoldOut && (
           <PayAlert>
-            This session doesn&apos;t have enough seats left for {totalGuests}{' '}
-            {totalGuests === 1 ? 'guest' : 'guests'}. Go back to choose another
-            session.
+            This session doesn&apos;t have enough seats left for{' '}
+            {formatPartySummary({ adults: safeAdults, youths })}. Go back to
+            choose another session.
           </PayAlert>
         )}
 

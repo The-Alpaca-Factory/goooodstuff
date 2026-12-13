@@ -95,11 +95,7 @@ export function GuestRowCard({
   const note = booking.guestNote?.trim() || booking.notes?.trim() || '';
   const isContactEmail = contact.includes('@');
   const checkedInTime = formatClockTime(booking.checkedInAt);
-  const partySummary = formatPartySummary(
-    booking.adults,
-    booking.youths,
-    '1 Guest',
-  );
+  const partySummary = formatPartySummary(booking);
 
   const { status, isOverdueSlip, overdueWindow, slipBadge } =
     deriveGuestStatus(booking);
