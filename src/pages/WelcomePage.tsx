@@ -1,17 +1,13 @@
 import { Link, Navigate } from 'react-router-dom';
 import { GooodStuffLogo } from '../components/Brand';
 import { CatRunningIllustration } from '../components/BrandIllustrations';
-import { useProfileSlice } from '../store/appStore';
 import { useAuthSession } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 
 export function WelcomePage() {
-  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
-  const { profile } = useProfileSlice();
+  const { authLoading, user } = useAuthSession();
   const signedIn = isUserSignedIn({
-    isSupabaseConfigured,
     hasSupabaseUser: Boolean(user),
-    isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
 
   if (!authLoading && signedIn) {

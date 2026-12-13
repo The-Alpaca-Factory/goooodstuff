@@ -4,9 +4,8 @@ import {
   filterListingsByStatus,
   getCancellationChipLabel,
   getLiveGuestMetrics,
-  getLocalGuestMetrics,
 } from '../../src/utils/hostDashboardMetrics';
-import { makeBooking, makeWorkshop } from './fixtures';
+import { makeWorkshop } from './fixtures';
 
 describe('getCancellationChipLabel', () => {
   it('labels non-refundable by code or by policy text', () => {
@@ -50,23 +49,6 @@ describe('listing status counts and filters', () => {
     expect(
       filterListingsByStatus(listings, 'paused').map((l) => l.slug),
     ).toEqual(['b']);
-  });
-});
-
-describe('getLocalGuestMetrics', () => {
-  it('skips cancelled bookings and counts checked-in and completed guests', () => {
-    const metrics = getLocalGuestMetrics([
-      makeBooking({ id: '1', adults: 2, youths: 1 }),
-      makeBooking({ id: '2', adults: 1, youths: 0, checkedIn: true }),
-      makeBooking({ id: '3', adults: 3, youths: 0, status: 'completed' }),
-      makeBooking({ id: '4', adults: 5, youths: 0, status: 'cancelled' }),
-    ]);
-    expect(metrics).toEqual({
-      bookedGuests: 7,
-      checkedInGuests: 4,
-      pendingSlipsCount: 0,
-      overdueSlipsCount: 0,
-    });
   });
 });
 

@@ -6,9 +6,7 @@ import {
   listStudioApplications,
   submitStudioVerification,
 } from '../../src/services/studioService';
-import type { UserProfile } from '../../src/types';
 import {
-  buildLocalVerificationProfilePatch,
   getSafeExternalHttpUrl,
   getVerificationSubmissionRejection,
   normalizeVerificationNote,
@@ -41,23 +39,6 @@ function makeStudioRow(overrides: Partial<StudioRow> = {}): StudioRow {
     host_contact: null,
     created_at: '2026-12-01T00:00:00.000Z',
     updated_at: '2026-12-01T00:00:00.000Z',
-    ...overrides,
-  };
-}
-
-function makeLocalProfile(overrides: Partial<UserProfile> = {}): UserProfile {
-  return {
-    name: 'Ploy',
-    tagline: 'Ari Clay · Bangkok host',
-    email: 'ploy@example.com',
-    phone: '+66 81 234 5678',
-    contact: '081-234-5678',
-    role: 'host',
-    studioName: 'Ari Clay',
-    studioVerificationStatus: 'unverified',
-    interests: ['Craft'],
-    savedAreas: ['Ari'],
-    onboardingCompleted: true,
     ...overrides,
   };
 }
@@ -304,127 +285,12 @@ describe('normalizeVerificationNote and validateStudioVerificationInput', () => 
 });
 
 describe('resolveVerificationContactPrefill', () => {
-  it('reads dbContact directly in Supabase mode without falling back to local email', () => {
-    expect(
-      resolveVerificationContactPrefill({
-        isSupabaseConfigured: true,
-        dbContact: ' 089-111-2233 ',
-        localContact: 'ploy@example.com',
-      }),
-    ).toBe('089-111-2233');
-
-    expect(
-      resolveVerificationContactPrefill({
-        isSupabaseConfigured: true,
-        dbContact: null,
-        localContact: 'ploy@example.com',
-      }),
-    ).toBe('');
-
-    expect(
-      resolveVerificationContactPrefill({
-        isSupabaseConfigured: true,
-        dbContact: '   ',
-        localContact: '081-234-5678',
-      }),
-    ).toBe('');
-  });
-
-  it('keeps phone and @line_id in local mode while skipping email addresses', () => {
-    expect(
-      resolveVerificationContactPrefill({
-        isSupabaseConfigured: false,
-        localContact: ' 081-234-5678 ',
-      }),
-    ).toBe('081-234-5678');
-
-    expect(
-      resolveVerificationContactPrefill({
-        isSupabaseConfigured: false,
-        localContact: ' @ariclay_bkk ',
-      }),
-    ).toBe('@ariclay_bkk');
-
-    expect(
-      resolveVerificationContactPrefill({
-        isSupabaseConfigured: false,
-        localContact: 'panisara@example.com',
-      }),
-    ).toBe('');
-
-    expect(
-      resolveVerificationContactPrefill({
-        isSupabaseConfigured: false,
-        localContact: undefined,
-      }),
-    ).toBe('');
-  });
-});
-
-describe('buildLocalVerificationProfilePatch', () => {
-  it('builds a pending patch from unverified and clears rejection note', () => {
-    const profile = makeLocalProfile({
-      studioVerificationStatus: 'rejected',
-      studioRejectionNote: 'Add a working Instagram link',
-      contact: '081-000-0000',
-    });
-
-    const res = buildLocalVerificationProfilePatch(profile, {
-      verificationLink: 'https://instagram.com/ariclay',
-      verificationNote: '  Updated handle  ',
-      contact: '@ariclay_bkk',
-    });
-
-    expect(res.error).toBeNull();
-    expect(res.patch).toEqual({
-      contact: '@ariclay_bkk',
-      studioVerificationStatus: 'pending',
-      studioVerificationLink: 'https://instagram.com/ariclay',
-      studioVerificationNote: 'Updated handle',
-      studioRejectionNote: null,
-    });
-  });
-
-  it('does not overwrite contact when contact input is blank', () => {
-    const profile = makeLocalProfile({
-      studioVerificationStatus: 'unverified',
-    });
-    const res = buildLocalVerificationProfilePatch(profile, {
-      verificationLink: 'https://maps.app.goo.gl/abc',
-      verificationNote: '   ',
-      contact: '  ',
-    });
-
-    expect(res.error).toBeNull();
-    expect(res.patch).toEqual({
-      studioVerificationStatus: 'pending',
-      studioVerificationLink: 'https://maps.app.goo.gl/abc',
-      studioVerificationNote: null,
-      studioRejectionNote: null,
-    });
-  });
-
-  it('rejects approved, pending, and invalid links', () => {
-    expect(
-      buildLocalVerificationProfilePatch(
-        makeLocalProfile({ studioVerificationStatus: 'approved' }),
-        { verificationLink: 'https://instagram.com/ariclay' },
-      ).error,
-    ).toMatch(/already verified/i);
-
-    expect(
-      buildLocalVerificationProfilePatch(
-        makeLocalProfile({ studioVerificationStatus: 'pending' }),
-        { verificationLink: 'https://instagram.com/ariclay' },
-      ).error,
-    ).toMatch(/pending/i);
-
-    expect(
-      buildLocalVerificationProfilePatch(
-        makeLocalProfile({ studioVerificationStatus: 'unverified' }),
-        { verificationLink: 'javascript:alert(1)' },
-      ).error,
-    ).toMatch(/http:\/\//i);
+  it('reads dbContact directly without falling back to an email', () => {
+    expect(resolveVerificationContactPrefill(' 089-111-2233 ')).toBe(
+      '089-111-2233',
+    );
+    expect(resolveVerificationContactPrefill(null)).toBe('');
+    expect(resolveVerificationContactPrefill('   ')).toBe('');
   });
 });
 

@@ -52,14 +52,13 @@ export default function BookingReviewPage() {
     refreshPublicListings,
     showToast,
   } = useAppStore();
-  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { authLoading, user } = useAuthSession();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
 
   const storeListing = getListing(slug);
   const { liveListing, setLiveListing, fetchingListing } = useLiveListing(
     slug,
     storeListing,
-    isSupabaseConfigured,
   );
 
   const listing =
@@ -116,12 +115,7 @@ export default function BookingReviewPage() {
   const [guestContact, setGuestContact] = useState(() => {
     return (
       guestFromState.contact ||
-      resolveInitialContact(
-        dbProfile?.contact_phone_or_line,
-        profile.contact,
-        profile.phone,
-        isSupabaseConfigured,
-      )
+      resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact)
     );
   });
 
@@ -143,19 +137,11 @@ export default function BookingReviewPage() {
     const nextContact = resolveInitialContact(
       dbProfile?.contact_phone_or_line,
       profile.contact,
-      profile.phone,
-      isSupabaseConfigured,
     );
     if (!guestContact && nextContact) {
       setGuestContact(nextContact);
     }
-  }, [
-    dbProfile?.contact_phone_or_line,
-    profile.contact,
-    profile.phone,
-    isSupabaseConfigured,
-    guestContact,
-  ]);
+  }, [dbProfile?.contact_phone_or_line, profile.contact, guestContact]);
 
   const reviewSlug = listing?.slug;
   useEffect(() => {
@@ -204,10 +190,8 @@ export default function BookingReviewPage() {
     (selectedSession.status !== 'open' || selectedSession.remainingSeats <= 0),
   );
   const requiresSignIn = requiresUserSignIn({
-    isSupabaseConfigured,
     authLoading,
     hasSupabaseUser: Boolean(user),
-    isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
   const currentUrl = `${location.pathname}${location.search}`;
   const signIn = beginSignIn(currentUrl);

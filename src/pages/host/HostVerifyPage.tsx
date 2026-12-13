@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Loader2, Sparkles } from 'lucide-react';
-import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
+import type { StudioRow } from '../../lib/supabase';
 import {
   fetchMyStudio,
   submitStudioVerification,
@@ -26,17 +26,12 @@ import { VerificationForm } from '../../components/host/verify/VerificationForm'
 import { VerifiedStatusCard } from '../../components/host/verify/VerifiedStatusCard';
 
 export function HostVerifyPage() {
-  const {
-    profile,
-    submitStudioVerification: submitLocalVerification,
-    showToast,
-  } = useAppStore();
+  const { showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
   const { dbProfile, dbStudio, refreshProfileAndStudio } = useAccount();
 
   const [studioState, setStudioState] = useState<StudioRow | null>(dbStudio);
-  const [studioLoading, setStudioLoading] =
-    useState<boolean>(isSupabaseConfigured);
+  const [studioLoading, setStudioLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [contact, setContact] = useState('');
@@ -48,10 +43,6 @@ export function HostVerifyPage() {
   const hydratedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) {
-      setStudioLoading(false);
-      return;
-    }
     if (authLoading) return;
     if (!user) {
       setStudioState(null);
@@ -85,31 +76,19 @@ export function HostVerifyPage() {
     }
   }, [dbStudio, studioState]);
 
-  const activeStudio = isSupabaseConfigured ? (studioState ?? dbStudio) : null;
+  const activeStudio = studioState ?? dbStudio;
 
   const needsAuth = requiresUserSignIn({
-    isSupabaseConfigured,
     authLoading,
     hasSupabaseUser: Boolean(user),
-    isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
 
-  const hasLocalStudio =
-    profile.role === 'host' || Boolean(profile.studioName?.trim());
-  const needsStudioOnboarding = isSupabaseConfigured
-    ? !authLoading && !studioLoading && Boolean(user) && !activeStudio
-    : !needsAuth && !hasLocalStudio;
+  const needsStudioOnboarding =
+    !authLoading && !studioLoading && Boolean(user) && !activeStudio;
 
   const summary = useMemo(
-    () =>
-      buildStudioSummary({
-        isSupabaseConfigured,
-        activeStudio,
-        dbProfile,
-        hasLocalStudio,
-        profile,
-      }),
-    [activeStudio, dbProfile, hasLocalStudio, profile],
+    () => buildStudioSummary({ activeStudio, dbProfile }),
+    [activeStudio, dbProfile],
   );
 
   useEffect(() => {
@@ -138,20 +117,6 @@ export function HostVerifyPage() {
     }
 
     setSubmitError(null);
-
-    if (!isSupabaseConfigured) {
-      const localRes = submitLocalVerification({
-        verificationLink: validated.verificationLink,
-        verificationNote: validated.verificationNote,
-        contact: validated.contact,
-      });
-      if (localRes.error) {
-        setSubmitError(localRes.error);
-        return;
-      }
-      showToast('Studio submitted for Host Verification');
-      return;
-    }
 
     setSubmitting(true);
     const res = await submitStudioVerification({
@@ -203,7 +168,7 @@ export function HostVerifyPage() {
         )}
       </header>
 
-      {(isSupabaseConfigured && authLoading) || studioLoading ? (
+      {authLoading || studioLoading ? (
         <div className="flex flex-1 flex-col items-center justify-center px-5 pb-10 text-center">
           <Loader2
             size={28}

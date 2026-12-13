@@ -7,11 +7,7 @@ import type {
   Booking,
   UserProfile,
   Listing,
-  PromptPayQrConfig,
-  CreateHostListingInput,
   SignUpOnboardingInput,
-  HostOnboardingInput,
-  SubmitStudioVerificationInput,
 } from '../types';
 
 // Actions keep a stable identity so action-only consumers skip state changes
@@ -21,24 +17,11 @@ export interface AppActions {
   ensureSavedListings: () => void;
   toggleSave: (slug: string) => void;
   bookingActions: BookingActions;
-  createHostListing: (input: CreateHostListingInput) => Listing;
-  updateHostListing: (
-    slug: string,
-    input: CreateHostListingInput,
-  ) => Listing | undefined;
-  toggleHostListingStatus: (slug: string) => void;
-  deleteHostListing: (slug: string) => void;
-  setHostPromptPayQr: (config: PromptPayQrConfig | null) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
   updateStudioProfile: (
     input: NormalizedStudioProfileInput,
   ) => Promise<{ studio: StudioRow | null; error: string | null }>;
   completeSignUpOnboarding: (input: SignUpOnboardingInput) => void;
-  completeHostOnboarding: (input: HostOnboardingInput) => void;
-  submitStudioVerification: (input: SubmitStudioVerificationInput) => {
-    error: string | null;
-  };
-  loginUser: (contact?: string) => void;
   signOut: () => void;
   setAnalyticsChoice: (accepted: boolean) => void;
   showToast: (msg: string) => void;
@@ -53,18 +36,11 @@ export interface SavedSlice {
 export interface BookingsSlice {
   bookings: Booking[];
   getBookingById: (id: string | undefined) => Booking | undefined;
-  getBookingsForListing: (slug: string) => Booking[];
 }
 
 export interface ProfileSlice {
   profile: UserProfile;
   analyticsConsent: AnalyticsConsent | null;
-}
-
-export interface HostSlice {
-  hostListings: Listing[];
-  publishedHostListings: Listing[];
-  hostPromptPayQr: PromptPayQrConfig | null;
 }
 
 export interface ListingsSlice {
@@ -80,14 +56,12 @@ export type AppStoreContextValue = AppActions &
   SavedSlice &
   BookingsSlice &
   ProfileSlice &
-  HostSlice &
   ListingsSlice;
 
 export const AppActionsContext = createContext<AppActions | null>(null);
 export const SavedContext = createContext<SavedSlice | null>(null);
 export const BookingsContext = createContext<BookingsSlice | null>(null);
 export const ProfileContext = createContext<ProfileSlice | null>(null);
-export const HostContext = createContext<HostSlice | null>(null);
 export const ListingsContext = createContext<ListingsSlice | null>(null);
 
 function useRequired<T>(ctx: Context<T | null>): T {
@@ -102,7 +76,6 @@ export const useAppActions = () => useRequired(AppActionsContext);
 export const useSavedSlice = () => useRequired(SavedContext);
 export const useBookingsSlice = () => useRequired(BookingsContext);
 export const useProfileSlice = () => useRequired(ProfileContext);
-export const useHostSlice = () => useRequired(HostContext);
 export const useListingsSlice = () => useRequired(ListingsContext);
 
 // Re-renders on any store change; prefer the slice hooks in always-mounted components
@@ -111,7 +84,6 @@ export function useAppStore(): AppStoreContextValue {
   const saved = useSavedSlice();
   const bookings = useBookingsSlice();
   const profile = useProfileSlice();
-  const host = useHostSlice();
   const listings = useListingsSlice();
   return useMemo(
     () => ({
@@ -119,9 +91,8 @@ export function useAppStore(): AppStoreContextValue {
       ...saved,
       ...bookings,
       ...profile,
-      ...host,
       ...listings,
     }),
-    [actions, saved, bookings, profile, host, listings],
+    [actions, saved, bookings, profile, listings],
   );
 }

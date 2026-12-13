@@ -35,15 +35,11 @@ export default function BookingDatePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
-  const { getListing, listingsLoading, profile } = useAppStore();
-  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { getListing, listingsLoading } = useAppStore();
+  const { authLoading, user } = useAuthSession();
 
   const storeListing = getListing(slug);
-  const { liveListing, fetchingListing } = useLiveListing(
-    slug,
-    storeListing,
-    isSupabaseConfigured,
-  );
+  const { liveListing, fetchingListing } = useLiveListing(slug, storeListing);
   const listing =
     liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
   const sessions = useMemo(
@@ -205,10 +201,8 @@ export default function BookingDatePage() {
 
   const sessionStartTimes = listing.slots[selectedDate] ?? [];
   const requiresSignIn = requiresUserSignIn({
-    isSupabaseConfigured,
     authLoading,
     hasSupabaseUser: Boolean(user),
-    isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
   const currentUrl = `${location.pathname}${location.search}`;
   const signIn = beginSignIn(currentUrl);

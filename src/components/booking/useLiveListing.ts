@@ -5,15 +5,14 @@ import type { Listing } from '../../types';
 export function useLiveListing(
   slug: string | undefined,
   storeListing: Listing | undefined,
-  isSupabaseConfigured: boolean,
 ) {
   const [liveListing, setLiveListing] = useState<Listing | null>(null);
   const [fetchingListing, setFetchingListing] = useState<boolean>(
-    isSupabaseConfigured && (!storeListing || Boolean(storeListing.cardOnly)),
+    !storeListing || Boolean(storeListing.cardOnly),
   );
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !slug) {
+    if (!slug) {
       setLiveListing(null);
       setFetchingListing(false);
       return;
@@ -33,7 +32,7 @@ export function useLiveListing(
     return () => {
       cancelled = true;
     };
-  }, [isSupabaseConfigured, slug, storeListing]);
+  }, [slug, storeListing]);
 
   return { liveListing, setLiveListing, fetchingListing };
 }

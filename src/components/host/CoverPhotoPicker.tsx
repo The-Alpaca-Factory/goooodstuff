@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Check, ImagePlus, Images, Link2, Star, Upload, X } from 'lucide-react';
 import { PRESET_COVER_PHOTOS } from '../../data/listings';
-import { isSupabaseConfigured } from '../../lib/supabase';
 import { uploadListingAsset } from '../../services/hostListingsService';
 import type { ListingImage } from '../../types';
 import { JPEG_MIME, resizeImageToCanvas } from '../../utils/imageResize';
@@ -160,21 +159,18 @@ export function CoverPhotoPicker({
     setIsUploading(true);
     try {
       const dataUrl = await compressImageToDataUrl(file);
-      let finalUrl = dataUrl;
-      if (isSupabaseConfigured) {
-        const uploaded = await uploadListingAsset(
-          'listing-covers',
-          dataUrl,
-          file.name,
+      const uploaded = await uploadListingAsset(
+        'listing-covers',
+        dataUrl,
+        file.name,
+      );
+      if (uploaded.error || !uploaded.url) {
+        setUploadError(
+          uploaded.error || 'Failed to upload cover photo to storage.',
         );
-        if (uploaded.error || !uploaded.url) {
-          setUploadError(
-            uploaded.error || 'Failed to upload cover photo to storage.',
-          );
-          return;
-        }
-        finalUrl = uploaded.url;
+        return;
       }
+      const finalUrl = uploaded.url;
       const cleanName = file.name
         .replace(/\.[^.]+$/, '')
         .replace(/[-_]+/g, ' ');
@@ -423,9 +419,7 @@ export function CoverPhotoPicker({
               </div>
               <p className="mt-2.5 text-[13px] font-bold text-foreground">
                 {isUploading
-                  ? isSupabaseConfigured
-                    ? 'Uploading photo...'
-                    : 'Optimizing photo...'
+                  ? 'Uploading photo...'
                   : canAddMore
                     ? 'Tap to choose a photo from device'
                     : `Maximum ${MAX_PHOTOS} photos added`}

@@ -10,8 +10,6 @@ interface Result {
 
 interface EmailOtpOptions {
   form: AuthFormState;
-  // False skips every network call (localStorage mode), as the pages did before
-  remote: boolean;
   exampleEmail: string;
   sendOtp: (email: string) => Promise<Result>;
   verifyOtp: (email: string, code: string) => Promise<Result>;
@@ -23,7 +21,7 @@ interface EmailOtpOptions {
 }
 
 export function useEmailOtp(options: EmailOtpOptions) {
-  const { form, remote } = options;
+  const { form } = options;
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
 
@@ -36,14 +34,12 @@ export function useEmailOtp(options: EmailOtpOptions) {
     form.setError(null);
     form.setStatusMessage(null);
     onValid?.();
-    if (remote) {
-      form.setSubmitting(true);
-      const { error } = await options.sendOtp(email);
-      form.setSubmitting(false);
-      if (error) {
-        form.setError(error);
-        return false;
-      }
+    form.setSubmitting(true);
+    const { error } = await options.sendOtp(email);
+    form.setSubmitting(false);
+    if (error) {
+      form.setError(error);
+      return false;
     }
     setCode('');
     setSent(true);
@@ -58,14 +54,12 @@ export function useEmailOtp(options: EmailOtpOptions) {
       return false;
     }
     form.setError(null);
-    if (remote) {
-      form.setSubmitting(true);
-      const { error } = await options.verifyOtp(email, cleaned);
-      form.setSubmitting(false);
-      if (error) {
-        form.setError(error);
-        return false;
-      }
+    form.setSubmitting(true);
+    const { error } = await options.verifyOtp(email, cleaned);
+    form.setSubmitting(false);
+    if (error) {
+      form.setError(error);
+      return false;
     }
     return true;
   };
@@ -73,14 +67,12 @@ export function useEmailOtp(options: EmailOtpOptions) {
   const resend = async (email: string) => {
     form.setError(null);
     if (options.clearInfoOnResend) form.setStatusMessage(null);
-    if (remote) {
-      form.setSubmitting(true);
-      const { error } = await options.sendOtp(email);
-      form.setSubmitting(false);
-      if (error) {
-        form.setError(error);
-        return false;
-      }
+    form.setSubmitting(true);
+    const { error } = await options.sendOtp(email);
+    form.setSubmitting(false);
+    if (error) {
+      form.setError(error);
+      return false;
     }
     form.setStatusMessage(options.resendInfo(email));
     return true;

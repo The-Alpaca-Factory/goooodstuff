@@ -8,7 +8,7 @@ import {
   MapPin,
   Sparkles,
 } from 'lucide-react';
-import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
+import type { StudioRow } from '../../lib/supabase';
 import { fetchMyStudio } from '../../services/studioService';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
@@ -29,7 +29,6 @@ import {
   applyStudioProfileUpdateToUserProfile,
   buildInitialStudioProfileForm,
   getStudioVerificationNotice,
-  hasHostStudioProfile,
   normalizeStudioProfileInput,
   validateStudioProfileForm,
   type StudioProfileFormErrors,
@@ -42,7 +41,7 @@ export default function HostStudioProfilePage() {
   const { dbStudio } = useAccount();
 
   const [studio, setStudio] = useState<StudioRow | null>(dbStudio);
-  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const initialForm = buildInitialStudioProfileForm(profile, dbStudio);
@@ -69,10 +68,6 @@ export default function HostStudioProfilePage() {
   const googleMapsInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) {
-      setLoading(false);
-      return;
-    }
     if (authLoading) return;
     if (!user) {
       lastUserIdRef.current = null;
@@ -117,21 +112,13 @@ export default function HostStudioProfilePage() {
     };
   }, [authLoading, user]);
 
-  const needsAuth = isSupabaseConfigured && !authLoading && !user;
-  const activeStudio = isSupabaseConfigured ? (studio ?? dbStudio) : null;
-  const hasStudio = hasHostStudioProfile(
-    isSupabaseConfigured,
-    profile,
-    activeStudio,
-  );
+  const needsAuth = !authLoading && !user;
+  const activeStudio = studio ?? dbStudio;
+  const hasStudio = Boolean(activeStudio);
 
   const verificationStatus: StudioVerificationStatus =
-    (isSupabaseConfigured
-      ? activeStudio?.verification_status
-      : profile.studioVerificationStatus) ?? 'unverified';
-  const rejectionNote = isSupabaseConfigured
-    ? activeStudio?.rejection_note
-    : profile.studioRejectionNote;
+    activeStudio?.verification_status ?? 'unverified';
+  const rejectionNote = activeStudio?.rejection_note;
 
   const statusBadge = getStatusBadgeConfig(verificationStatus);
   const verificationNotice = getStudioVerificationNotice(
@@ -246,7 +233,7 @@ export default function HostStudioProfilePage() {
         <span className="h-10 w-10 shrink-0" aria-hidden="true" />
       </header>
 
-      {loading || (isSupabaseConfigured && authLoading) ? (
+      {loading || authLoading ? (
         <HostStudioLoading />
       ) : needsAuth ? (
         <HostSignInPrompt />

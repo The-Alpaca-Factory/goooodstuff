@@ -30,8 +30,8 @@ type HostStep = 'account' | 'studioName' | 'categories' | 'location' | 'done';
 export function HostOnboardingPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { completeHostOnboarding, clearToast, showToast } = useAppStore();
-  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { clearToast, showToast } = useAppStore();
+  const { authLoading, user } = useAuthSession();
   const { dbProfile, dbStudio, saveProfileToDb, refreshProfileAndStudio } =
     useAccount();
   const { sendEmailOtp, verifyEmailOtp, signInWithGoogle } = useAuthActions();
@@ -45,11 +45,9 @@ export function HostOnboardingPage() {
     dbProfile?.email?.trim() ||
     '';
 
-  const [includeAccountStep] = useState<boolean>(
-    () => (isSupabaseConfigured && !user) || !initialName,
-  );
+  const [includeAccountStep] = useState<boolean>(() => !user || !initialName);
   const [step, setStep] = useState<HostStep>(() =>
-    (isSupabaseConfigured && !user) || !initialName ? 'account' : 'studioName',
+    !user || !initialName ? 'account' : 'studioName',
   );
   const { name, setName, email, setEmail, authEmail, setAuthEmail } =
     useHostAccountForm(dbProfile, user, initialName, initialEmail);
@@ -64,7 +62,6 @@ export function HostOnboardingPage() {
   const form = useAuthFormState();
   const otp = useEmailOtp({
     form,
-    remote: true,
     exampleEmail: 'ploy@goooodstuff.th',
     sendOtp: (address) => sendEmailOtp(address),
     verifyOtp: verifyEmailOtp,
@@ -83,7 +80,7 @@ export function HostOnboardingPage() {
   const handleBack = () => {
     setSubmitError(null);
     if (step === 'account') {
-      if (otp.sent && isSupabaseConfigured && !user) {
+      if (otp.sent && !user) {
         otp.restart();
         form.setStatusMessage(null);
         return;
@@ -154,7 +151,6 @@ export function HostOnboardingPage() {
     if (submitting) return;
 
     const cleanName = name.trim();
-    const cleanEmail = email.trim();
     const cleanStudioName = studioName.trim();
     const cleanAddress: StudioAddress = {
       line1: studioAddress.line1.trim(),
@@ -167,65 +163,48 @@ export function HostOnboardingPage() {
     const primaryArea = derivePrimaryAreaFromAddress(cleanAddress);
     const formattedAddress = formatStudioAddress(cleanAddress);
 
-    if (isSupabaseConfigured) {
-      if (!user) {
-        setSubmitError('Please sign in first to save your Studio Profile.');
-        setStep('account');
-        return;
-      }
-
-      setSubmitting(true);
-      setSubmitError(null);
-
-      const profileRes = await saveProfileToDb({
-        display_name: cleanName,
-        interests: teachingCategories,
-        custom_categories: parsedCustomCategories,
-        favorite_neighborhoods: [primaryArea],
-        onboarding_completed: true,
-      });
-
-      if (profileRes.error) {
-        setSubmitting(false);
-        setSubmitError(profileRes.error);
-        return;
-      }
-
-      const studioRes = await submitHostApplication({
-        name: cleanStudioName,
-        primaryNeighborhood: primaryArea,
-        defaultMeetingPoint: formattedAddress,
-        teachingCategories,
-        customCategories: parsedCustomCategories,
-      });
-
-      if (studioRes.error || !studioRes.studio) {
-        setSubmitting(false);
-        setSubmitError(
-          studioRes.error ??
-            'Could not save your Studio Profile. Please try again.',
-        );
-        return;
-      }
-
-      await refreshProfileAndStudio();
-      setSubmitting(false);
-      track('signup_completed', { role: 'host' });
-      clearToast();
-      setStep('done');
+    if (!user) {
+      setSubmitError('Please sign in first to save your Studio Profile.');
+      setStep('account');
       return;
     }
 
-    completeHostOnboarding({
-      name: cleanName,
-      email: cleanEmail,
-      studioName: cleanStudioName,
-      defaultMeetingPoint: formattedAddress || undefined,
-      primaryArea,
-      studioAddress: cleanAddress,
+    setSubmitting(true);
+    setSubmitError(null);
+
+    const profileRes = await saveProfileToDb({
+      display_name: cleanName,
+      interests: teachingCategories,
+      custom_categories: parsedCustomCategories,
+      favorite_neighborhoods: [primaryArea],
+      onboarding_completed: true,
+    });
+
+    if (profileRes.error) {
+      setSubmitting(false);
+      setSubmitError(profileRes.error);
+      return;
+    }
+
+    const studioRes = await submitHostApplication({
+      name: cleanStudioName,
+      primaryNeighborhood: primaryArea,
+      defaultMeetingPoint: formattedAddress,
       teachingCategories,
       customCategories: parsedCustomCategories,
     });
+
+    if (studioRes.error || !studioRes.studio) {
+      setSubmitting(false);
+      setSubmitError(
+        studioRes.error ??
+          'Could not save your Studio Profile. Please try again.',
+      );
+      return;
+    }
+
+    await refreshProfileAndStudio();
+    setSubmitting(false);
     track('signup_completed', { role: 'host' });
     clearToast();
     setStep('done');
@@ -267,7 +246,7 @@ export function HostOnboardingPage() {
         : step === 'categories'
           ? 76
           : 100;
-  const needsAuthOnStep1 = isSupabaseConfigured && !user;
+  const needsAuthOnStep1 = !user;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
@@ -317,7 +296,7 @@ export function HostOnboardingPage() {
       )}
 
       {step === 'account' &&
-        (authLoading && isSupabaseConfigured ? (
+        (authLoading ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
             <Loader2
               size={28}

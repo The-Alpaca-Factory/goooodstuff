@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
-import { useAppStore } from '../store/appStore';
 import { useAuthSession } from '../store/auth';
 import { NavDrawer } from '../components/NavDrawer';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
@@ -26,11 +25,10 @@ const TABS: Array<{ id: BookingTab; label: string }> = [
 
 export default function BookingsPage() {
   const navigate = useNavigate();
-  const { profile } = useAppStore();
-  const { isSupabaseConfigured, authLoading, user } = useAuthSession();
+  const { authLoading, user } = useAuthSession();
 
   const [liveBookings, setLiveBookings] = useState<LiveBooking[]>([]);
-  const [loadingLive, setLoadingLive] = useState<boolean>(isSupabaseConfigured);
+  const [loadingLive, setLoadingLive] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<BookingTab>('upcoming');
@@ -40,7 +38,7 @@ export default function BookingsPage() {
   >(null);
 
   const loadBookings = useCallback(async () => {
-    if (!isSupabaseConfigured || !user) {
+    if (!user) {
       setLiveBookings([]);
       setLoadingLive(false);
       setLoadError(null);
@@ -56,16 +54,12 @@ export default function BookingsPage() {
       setLiveBookings(rows);
     }
     setLoadingLive(false);
-  }, [isSupabaseConfigured, user]);
+  }, [user]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) {
-      setLoadingLive(false);
-      return;
-    }
     if (authLoading) return;
     void loadBookings();
-  }, [isSupabaseConfigured, authLoading, loadBookings]);
+  }, [authLoading, loadBookings]);
 
   const bookings = liveBookings;
 
@@ -84,10 +78,8 @@ export default function BookingsPage() {
     });
 
   const requiresSignIn = requiresUserSignIn({
-    isSupabaseConfigured,
     authLoading,
     hasSupabaseUser: Boolean(user),
-    isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
 
   return (
@@ -159,7 +151,7 @@ export default function BookingsPage() {
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         {requiresSignIn ? (
           <BookingsSignInPrompt />
-        ) : isSupabaseConfigured && (authLoading || loadingLive) ? (
+        ) : authLoading || loadingLive ? (
           <BookingsLoading />
         ) : loadError ? (
           <BookingsLoadError

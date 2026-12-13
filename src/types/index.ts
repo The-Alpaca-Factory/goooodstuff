@@ -282,19 +282,6 @@ export interface StudioAddress {
   postalCode: string;
 }
 
-export interface HostOnboardingInput {
-  name: string;
-  email?: string;
-  contact?: string;
-  studioName: string;
-  hostBio?: string;
-  defaultMeetingPoint?: string;
-  primaryArea: string;
-  studioAddress?: StudioAddress;
-  teachingCategories: ListingCategory[];
-  customCategories?: string[];
-}
-
 export type StudioVerificationStatus =
   | 'unverified'
   | 'pending'

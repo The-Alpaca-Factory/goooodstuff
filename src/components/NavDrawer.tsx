@@ -13,7 +13,6 @@ import {
 import {
   useAppActions,
   useBookingsSlice,
-  useHostSlice,
   useProfileSlice,
 } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
@@ -29,25 +28,19 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
   const { signOut } = useAppActions();
   const { bookings } = useBookingsSlice();
-  const { hostListings } = useHostSlice();
   const { profile } = useProfileSlice();
-  const { isSupabaseConfigured, user } = useAuthSession();
+  const { user } = useAuthSession();
   const { dbProfile } = useAccount();
 
   const signedIn = isUserSignedIn({
-    isSupabaseConfigured,
     hasSupabaseUser: Boolean(user),
-    isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
   const upcomingCount = signedIn
     ? bookings.filter((b) => b.status === 'upcoming').length
     : 0;
-  const hostListingCount = hostListings.length;
   const isHostActive = pathname === '/host' || pathname.startsWith('/host/');
   const isAdminActive = pathname === '/admin' || pathname.startsWith('/admin/');
-  const isAdmin = Boolean(
-    isSupabaseConfigured && user && dbProfile?.is_admin === true,
-  );
+  const isAdmin = Boolean(user && dbProfile?.is_admin === true);
 
   useEffect(() => {
     if (!open) return;
@@ -177,17 +170,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                     <span>Host Studio</span>
                   </span>
                   <span className="flex items-center gap-1.5">
-                    {hostListingCount > 0 && (
-                      <span
-                        className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
-                          isHostActive
-                            ? 'bg-brand text-brand-foreground'
-                            : 'bg-brand/25 text-brand-foreground'
-                        }`}
-                      >
-                        {hostListingCount}
-                      </span>
-                    )}
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                         isHostActive

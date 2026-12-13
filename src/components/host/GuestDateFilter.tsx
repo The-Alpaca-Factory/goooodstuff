@@ -1,6 +1,5 @@
 import { Ban, Clock } from 'lucide-react';
 import { formatDateShort } from '../../utils/format';
-import { isSupabaseConfigured } from '../../lib/supabase';
 import type { Session } from '../../types';
 
 interface GuestDateFilterProps {
@@ -77,62 +76,60 @@ export function GuestDateFilter({
         })}
       </div>
 
-      {isSupabaseConfigured &&
-        selectedDate !== 'all' &&
-        sessionsForSelectedDate.length > 0 && (
-          <div className="mt-2.5 space-y-2">
-            {sessionsForSelectedDate.map((sess) => {
-              const isCancelledSession = sess.status === 'cancelled';
-              return (
-                <div
-                  key={sess.id}
-                  className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-[12px] ${
-                    isCancelledSession
-                      ? 'border-destructive/25 bg-destructive/5 text-destructive'
-                      : 'border-border bg-card text-foreground'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 font-bold">
-                      <Clock
-                        size={12}
-                        className="shrink-0 opacity-70"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {formatDateShort(sess.dateIso)} · {sess.startTime}
-                      </span>
-                      <span className="text-[11px] font-semibold text-muted-foreground">
-                        ({sess.bookedSeats}/{sess.capacity} seats)
-                      </span>
-                    </div>
-                    {isCancelledSession && (
-                      <p className="mt-0.5 text-[11px] font-medium text-destructive/90">
-                        Session cancelled
-                        {sess.cancelReason ? ` · ${sess.cancelReason}` : ''}
-                      </p>
-                    )}
-                  </div>
-
-                  {!isCancelledSession ? (
-                    <button
-                      type="button"
-                      onClick={() => onRequestCancelSession(sess)}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/5 px-3 py-1.5 text-[11px] font-bold text-destructive transition hover:bg-destructive/10 active:scale-95"
-                    >
-                      <Ban size={12} aria-hidden="true" />
-                      Cancel Session
-                    </button>
-                  ) : (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-destructive">
-                      Cancelled
+      {selectedDate !== 'all' && sessionsForSelectedDate.length > 0 && (
+        <div className="mt-2.5 space-y-2">
+          {sessionsForSelectedDate.map((sess) => {
+            const isCancelledSession = sess.status === 'cancelled';
+            return (
+              <div
+                key={sess.id}
+                className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-[12px] ${
+                  isCancelledSession
+                    ? 'border-destructive/25 bg-destructive/5 text-destructive'
+                    : 'border-border bg-card text-foreground'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 font-bold">
+                    <Clock
+                      size={12}
+                      className="shrink-0 opacity-70"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {formatDateShort(sess.dateIso)} · {sess.startTime}
                     </span>
+                    <span className="text-[11px] font-semibold text-muted-foreground">
+                      ({sess.bookedSeats}/{sess.capacity} seats)
+                    </span>
+                  </div>
+                  {isCancelledSession && (
+                    <p className="mt-0.5 text-[11px] font-medium text-destructive/90">
+                      Session cancelled
+                      {sess.cancelReason ? ` · ${sess.cancelReason}` : ''}
+                    </p>
                   )}
                 </div>
-              );
-            })}
-          </div>
-        )}
+
+                {!isCancelledSession ? (
+                  <button
+                    type="button"
+                    onClick={() => onRequestCancelSession(sess)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/5 px-3 py-1.5 text-[11px] font-bold text-destructive transition hover:bg-destructive/10 active:scale-95"
+                  >
+                    <Ban size={12} aria-hidden="true" />
+                    Cancel Session
+                  </button>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-destructive">
+                    Cancelled
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

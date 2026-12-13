@@ -9,10 +9,6 @@ import {
   Loader2,
   Lock,
 } from 'lucide-react';
-import {
-  GoogleAccountPickerModal,
-  type MockGoogleAccount,
-} from '../components/auth/GoogleAccountPickerModal';
 import { LoginGoogleButton } from '../components/auth/LoginGoogleButton';
 import { LoginOrDivider } from '../components/auth/LoginOrDivider';
 import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
@@ -35,8 +31,8 @@ const EXAMPLE_EMAIL = 'mint@example.com';
 export function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { loginUser, clearToast, showToast } = useAppStore();
-  const { isSupabaseConfigured, authLoading, user, session } = useAuthSession();
+  const { clearToast, showToast } = useAppStore();
+  const { authLoading, user, session } = useAuthSession();
   const { dbProfile } = useAccount();
   const { signInWithPassword, sendPasswordResetEmail, signInWithGoogle } =
     useAuthActions();
@@ -57,7 +53,6 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showGooglePicker, setShowGooglePicker] = useState(false);
   const form = useAuthFormState(
     parseOAuthCallbackError(location.search, location.hash),
   );
@@ -85,7 +80,7 @@ export function LoginPage() {
   }, [location.search, location.hash, navigate, redirectPath, setOauthError]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || authLoading || !user) return;
+    if (authLoading || !user) return;
     const arrival = resumeAfterSignIn({
       redirectPath,
       sessionKey,
@@ -112,7 +107,6 @@ export function LoginPage() {
     if (fromGoogle) track('login_completed', { method: 'google' });
     navigate(destination, { replace: true });
   }, [
-    isSupabaseConfigured,
     authLoading,
     user,
     dbProfile,
@@ -142,21 +136,15 @@ export function LoginPage() {
 
     setError(null);
 
-    if (isSupabaseConfigured) {
-      setSubmitting(true);
-      const { error: signInError } = await signInWithPassword(email, password);
-      setSubmitting(false);
-      if (signInError) {
-        setError(signInError);
-        return;
-      }
-      track('login_completed', { method: 'password' });
-      showToast('Signed in to Goooodstuff!');
-      navigate(destination, { replace: true });
+    setSubmitting(true);
+    const { error: signInError } = await signInWithPassword(email, password);
+    setSubmitting(false);
+    if (signInError) {
+      setError(signInError);
       return;
     }
-
-    loginUser(email.trim());
+    track('login_completed', { method: 'password' });
+    showToast('Signed in to Goooodstuff!');
     navigate(destination, { replace: true });
   };
 
@@ -171,17 +159,15 @@ export function LoginPage() {
     setError(null);
     setResetSentMessage(null);
 
-    if (isSupabaseConfigured) {
-      setSubmitting(true);
-      const { error: resetError } = await sendPasswordResetEmail(
-        email,
-        redirectPath,
-      );
-      setSubmitting(false);
-      if (resetError) {
-        setError(resetError);
-        return;
-      }
+    setSubmitting(true);
+    const { error: resetError } = await sendPasswordResetEmail(
+      email,
+      redirectPath,
+    );
+    setSubmitting(false);
+    if (resetError) {
+      setError(resetError);
+      return;
     }
 
     setResetSentMessage(
@@ -193,11 +179,6 @@ export function LoginPage() {
     setError(null);
     setOauthError(null);
 
-    if (!isSupabaseConfigured) {
-      setShowGooglePicker(true);
-      return;
-    }
-
     setGoogleLoading(true);
     const { error: nextOAuthError } = await signInWithGoogle(redirectPath);
     if (nextOAuthError) {
@@ -206,14 +187,7 @@ export function LoginPage() {
     }
   };
 
-  const handlePickMockGoogleAccount = (account: MockGoogleAccount) => {
-    setShowGooglePicker(false);
-    loginUser(account.email);
-    navigate(destination, { replace: true });
-  };
-
-  const isFinishingAuth =
-    isSupabaseConfigured && (authLoading || Boolean(user));
+  const isFinishingAuth = authLoading || Boolean(user);
 
   if (view === 'forgot') {
     return (
@@ -539,13 +513,6 @@ export function LoginPage() {
           </div>
         </form>
       )}
-
-      <GoogleAccountPickerModal
-        open={showGooglePicker}
-        mode="login"
-        onSelect={handlePickMockGoogleAccount}
-        onClose={() => setShowGooglePicker(false)}
-      />
     </main>
   );
 }

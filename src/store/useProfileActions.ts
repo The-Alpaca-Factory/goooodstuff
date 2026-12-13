@@ -1,24 +1,16 @@
 import { useCallback } from 'react';
 import type { StudioRow } from '../lib/supabase';
 import { updateStudioProfile as updateStudioProfileService } from '../services/studioService';
-import type {
-  HostOnboardingInput,
-  SignUpOnboardingInput,
-  SubmitStudioVerificationInput,
-  UserProfile,
-  UserRole,
-} from '../types';
+import type { SignUpOnboardingInput, UserProfile, UserRole } from '../types';
 import {
   applyStudioProfileUpdateToUserProfile,
   getSafeGoogleMapsUrl,
   type NormalizedStudioProfileInput,
 } from '../utils/studioProfile';
-import { formatStudioAddress } from '../utils/studioAddress';
 import { useAuthSession, useAccount } from './auth';
 import type { ProfileDbPatch } from '../services/accountService';
 import { DEFAULT_PROFILE, sanitizeCustomCategories } from './persistedState';
 import { buildContactSync } from './profileOnboarding';
-import { buildLocalVerificationProfilePatch } from '../utils/studioVerification';
 import type { SetPersistedState, StoreActionRefs } from './storeActionDeps';
 import { useToastActions } from './toast';
 
@@ -27,10 +19,9 @@ interface Params extends Pick<StoreActionRefs, 'stateRef'> {
 }
 
 export function useProfileActions({ setState, stateRef }: Params) {
-  const { isSupabaseConfigured, user, signOutAuth } = useAuthSession();
-  const { saveProfileToDb, saveStudioToDb, refreshProfileAndStudio } =
-    useAccount();
-  const { showToast, clearToast } = useToastActions();
+  const { user, signOutAuth } = useAuthSession();
+  const { saveProfileToDb, refreshProfileAndStudio } = useAccount();
+  const { showToast } = useToastActions();
 
   const updateProfile = useCallback(
     (patch: Partial<UserProfile>) => {
@@ -42,7 +33,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
         },
       }));
 
-      if (isSupabaseConfigured && user) {
+      if (user) {
         const dbPatch: ProfileDbPatch = {};
         if (patch.name !== undefined) {
           dbPatch.display_name = patch.name.trim();
@@ -71,7 +62,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
         }
       }
     },
-    [isSupabaseConfigured, user, saveProfileToDb, showToast, setState],
+    [user, saveProfileToDb, showToast, setState],
   );
 
   const completeSignUpOnboarding = useCallback(
@@ -108,12 +99,12 @@ export function useProfileActions({ setState, stateRef }: Params) {
           interests,
           customCategories,
           savedAreas,
-          isAuthenticated: isSupabaseConfigured ? Boolean(user) : true,
+          isAuthenticated: Boolean(user),
           onboardingCompleted: true,
         },
       }));
 
-      if (isSupabaseConfigured && user) {
+      if (user) {
         const dbPatch: ProfileDbPatch = {
           display_name: cleanName,
           interests,
@@ -134,110 +125,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
       const firstName = cleanName.split(/\s+/)[0] || cleanName;
       showToast(`Welcome to GOOOODSTUFF, ${firstName}!`);
     },
-    [
-      isSupabaseConfigured,
-      user,
-      saveProfileToDb,
-      showToast,
-      setState,
-      stateRef,
-    ],
-  );
-
-  const completeHostOnboarding = useCallback(
-    (input: HostOnboardingInput) => {
-      const prevProfile = stateRef.current.profile;
-      const cleanName =
-        input.name.trim() || prevProfile.name || DEFAULT_PROFILE.name;
-      const cleanEmail = input.email?.trim() || '';
-      const cleanContact = input.contact?.trim() || '';
-      const cleanStudioName =
-        input.studioName.trim() || `${cleanName}'s Studio`;
-      const cleanHostBio = input.hostBio?.trim() || undefined;
-      const cleanPrimaryArea = input.primaryArea.trim() || 'Ari';
-      const cleanStudioAddress = input.studioAddress
-        ? {
-            line1: input.studioAddress.line1.trim(),
-            ...(input.studioAddress.line2?.trim()
-              ? { line2: input.studioAddress.line2.trim() }
-              : {}),
-            city: input.studioAddress.city.trim(),
-            postalCode: input.studioAddress.postalCode.trim(),
-          }
-        : undefined;
-      const cleanDefaultMeetingPoint =
-        input.defaultMeetingPoint?.trim() ||
-        (cleanStudioAddress ? formatStudioAddress(cleanStudioAddress) : '') ||
-        undefined;
-      const teachingCategories = Array.from(new Set(input.teachingCategories));
-      const customCategories = sanitizeCustomCategories(input.customCategories);
-      const contactSync = buildContactSync(cleanContact || cleanEmail);
-      const emailPatch: Partial<UserProfile> = cleanEmail
-        ? { email: cleanEmail }
-        : {};
-
-      setState((prev) => ({
-        ...prev,
-        profile: {
-          ...prev.profile,
-          ...contactSync,
-          ...emailPatch,
-          name: cleanName,
-          role: 'host',
-          studioName: cleanStudioName,
-          ...(cleanStudioAddress ? { studioAddress: cleanStudioAddress } : {}),
-          ...(cleanHostBio !== undefined
-            ? { hostBio: cleanHostBio }
-            : prev.profile.hostBio
-              ? { hostBio: prev.profile.hostBio }
-              : {}),
-          ...(cleanDefaultMeetingPoint
-            ? { defaultMeetingPoint: cleanDefaultMeetingPoint }
-            : {}),
-          studioVerificationStatus:
-            prev.profile.studioVerificationStatus ?? 'unverified',
-          savedAreas: [cleanPrimaryArea],
-          interests: teachingCategories,
-          customCategories,
-          tagline: `${cleanStudioName} · Bangkok host`,
-          isAuthenticated: isSupabaseConfigured ? Boolean(user) : true,
-          onboardingCompleted: true,
-        },
-      }));
-
-      if (isSupabaseConfigured && user) {
-        const dbPatch: ProfileDbPatch = {
-          display_name: cleanName,
-          interests: teachingCategories,
-          custom_categories: customCategories ?? [],
-          favorite_neighborhoods: [cleanPrimaryArea],
-          onboarding_completed: true,
-        };
-        if (cleanContact) {
-          dbPatch.contact_phone_or_line = cleanContact;
-        }
-        void saveProfileToDb(dbPatch);
-        void saveStudioToDb({
-          name: cleanStudioName,
-          ...(cleanHostBio !== undefined ? { bio: cleanHostBio } : {}),
-          primary_neighborhood: cleanPrimaryArea,
-          default_meeting_point: cleanDefaultMeetingPoint ?? '',
-          teaching_categories: teachingCategories,
-          custom_categories: customCategories ?? [],
-        });
-      }
-
-      clearToast();
-    },
-    [
-      isSupabaseConfigured,
-      user,
-      saveProfileToDb,
-      saveStudioToDb,
-      clearToast,
-      setState,
-      stateRef,
-    ],
+    [user, saveProfileToDb, showToast, setState, stateRef],
   );
 
   const updateStudioProfile = useCallback(
@@ -262,45 +150,33 @@ export function useProfileActions({ setState, stateRef }: Params) {
           sanitizeCustomCategories(input.customCategories) ?? [],
       };
 
-      if (isSupabaseConfigured) {
-        if (!user) {
-          return {
-            studio: null,
-            error: 'Please sign in to update your Studio profile.',
-          };
-        }
-
-        const res = await updateStudioProfileService({
-          name: normalized.name,
-          bio: normalized.bio,
-          primaryNeighborhood: normalized.primaryNeighborhood,
-          defaultMeetingPoint: normalized.defaultMeetingPoint,
-          defaultGoogleMapsUrl: normalized.defaultGoogleMapsUrl,
-          defaultMeetingNote: normalized.defaultMeetingNote,
-          hostContact: normalized.hostContact,
-          teachingCategories: normalized.teachingCategories,
-          customCategories: normalized.customCategories,
-        });
-
-        if (res.error || !res.studio) {
-          return {
-            studio: null,
-            error: res.error ?? 'Could not update your Studio profile.',
-          };
-        }
-
-        await refreshProfileAndStudio();
-        setState((prev) => ({
-          ...prev,
-          profile: applyStudioProfileUpdateToUserProfile(
-            prev.profile,
-            normalized,
-          ),
-        }));
-        showToast('Studio profile saved');
-        return { studio: res.studio, error: null };
+      if (!user) {
+        return {
+          studio: null,
+          error: 'Please sign in to update your Studio profile.',
+        };
       }
 
+      const res = await updateStudioProfileService({
+        name: normalized.name,
+        bio: normalized.bio,
+        primaryNeighborhood: normalized.primaryNeighborhood,
+        defaultMeetingPoint: normalized.defaultMeetingPoint,
+        defaultGoogleMapsUrl: normalized.defaultGoogleMapsUrl,
+        defaultMeetingNote: normalized.defaultMeetingNote,
+        hostContact: normalized.hostContact,
+        teachingCategories: normalized.teachingCategories,
+        customCategories: normalized.customCategories,
+      });
+
+      if (res.error || !res.studio) {
+        return {
+          studio: null,
+          error: res.error ?? 'Could not update your Studio profile.',
+        };
+      }
+
+      await refreshProfileAndStudio();
       setState((prev) => ({
         ...prev,
         profile: applyStudioProfileUpdateToUserProfile(
@@ -309,76 +185,13 @@ export function useProfileActions({ setState, stateRef }: Params) {
         ),
       }));
       showToast('Studio profile saved');
-      return { studio: null, error: null };
+      return { studio: res.studio, error: null };
     },
-    [isSupabaseConfigured, user, refreshProfileAndStudio, setState, showToast],
-  );
-
-  const submitStudioVerification = useCallback(
-    (input: SubmitStudioVerificationInput): { error: string | null } => {
-      const result = buildLocalVerificationProfilePatch(
-        stateRef.current.profile,
-        input,
-      );
-      if (result.error !== null) {
-        return { error: result.error };
-      }
-
-      setState((prev) => ({
-        ...prev,
-        profile: {
-          ...prev.profile,
-          ...result.patch,
-        },
-      }));
-
-      return { error: null };
-    },
-    [setState, stateRef],
-  );
-
-  const loginUser = useCallback(
-    (contact?: string) => {
-      const cleanContact = contact?.trim() || '';
-
-      if (!cleanContact) {
-        setState((prev) => ({
-          ...prev,
-          profile: {
-            ...DEFAULT_PROFILE,
-            contact: DEFAULT_PROFILE.email,
-            interests: [...DEFAULT_PROFILE.interests],
-            customCategories: undefined,
-            savedAreas: [...DEFAULT_PROFILE.savedAreas],
-            isAuthenticated: true,
-            onboardingCompleted: true,
-          },
-        }));
-        showToast(`Welcome back, ${DEFAULT_PROFILE.name}!`);
-        return;
-      }
-
-      const currentProfile = stateRef.current.profile;
-      const contactPatch = buildContactSync(cleanContact);
-      const displayName = currentProfile.name.trim() || DEFAULT_PROFILE.name;
-
-      setState((prev) => ({
-        ...prev,
-        profile: {
-          ...prev.profile,
-          ...contactPatch,
-          isAuthenticated: true,
-          onboardingCompleted: true,
-        },
-      }));
-
-      showToast(`Welcome back, ${displayName}!`);
-    },
-    [showToast, setState, stateRef],
+    [user, refreshProfileAndStudio, setState, showToast],
   );
 
   const signOut = useCallback(() => {
-    if (isSupabaseConfigured && user) {
+    if (user) {
       void signOutAuth();
     }
     setState((prev) => ({
@@ -392,21 +205,18 @@ export function useProfileActions({ setState, stateRef }: Params) {
         studioVerificationLink: undefined,
         studioVerificationNote: undefined,
         studioRejectionNote: undefined,
-        ...(isSupabaseConfigured ? { hostContact: undefined } : {}),
+        hostContact: undefined,
         isAuthenticated: false,
         onboardingCompleted: false,
       },
     }));
     showToast('Signed out');
-  }, [isSupabaseConfigured, user, signOutAuth, showToast, setState]);
+  }, [user, signOutAuth, showToast, setState]);
 
   return {
     updateProfile,
     updateStudioProfile,
     completeSignUpOnboarding,
-    completeHostOnboarding,
-    submitStudioVerification,
-    loginUser,
     signOut,
   };
 }

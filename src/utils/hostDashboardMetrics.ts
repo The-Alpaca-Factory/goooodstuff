@@ -1,4 +1,4 @@
-import type { Booking, Listing } from '../types';
+import type { Listing } from '../types';
 
 export type HostStatusFilter = 'all' | 'published' | 'paused';
 
@@ -55,26 +55,5 @@ export function getLiveGuestMetrics(
     checkedInGuests: liveSummary?.checkedInSeats ?? 0,
     pendingSlipsCount: liveSummary?.pendingSlipsCount ?? 0,
     overdueSlipsCount: liveSummary?.overdueSlipsCount ?? 0,
-  };
-}
-
-export function getLocalGuestMetrics(bookings: Booking[]): HostGuestMetrics {
-  let bookedGuests = 0;
-  let checkedInGuests = 0;
-
-  for (const b of bookings) {
-    if (b.status === 'cancelled') continue;
-    const count = b.adults + b.youths;
-    bookedGuests += count;
-    if (b.checkedIn || b.status === 'completed') {
-      checkedInGuests += count;
-    }
-  }
-
-  return {
-    bookedGuests,
-    checkedInGuests,
-    pendingSlipsCount: 0,
-    overdueSlipsCount: 0,
   };
 }

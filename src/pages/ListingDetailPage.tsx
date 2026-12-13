@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { track } from '../services/analytics';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { isSupabaseConfigured } from '../lib/supabase';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import {
   fetchListingCached,
@@ -49,16 +48,13 @@ export default function ListingDetailPage() {
     refreshPublicListings,
     isSaved,
     toggleSave,
-    profile,
     showToast,
   } = useAppStore();
   const { authLoading, user } = useAuthSession();
   const origin = getListingOrigin(location.state);
   const requiresSignIn = requiresUserSignIn({
-    isSupabaseConfigured,
     authLoading,
     hasSupabaseUser: Boolean(user),
-    isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
 
   const [activeTab, setActiveTab] = useState<DetailTab>(() => {
@@ -80,7 +76,7 @@ export default function ListingDetailPage() {
 
   const cachedListing = getListing(slug);
   const hasFullCache = Boolean(cachedListing && !cachedListing.cardOnly);
-  const needsDirect = isSupabaseConfigured && Boolean(slug) && !hasFullCache;
+  const needsDirect = Boolean(slug) && !hasFullCache;
   // A card-only listing lacks detail fields, so never render it here.
   const listing = (hasFullCache ? cachedListing : undefined) ?? directListing;
   const listingId = listing?.id;
@@ -122,7 +118,7 @@ export default function ListingDetailPage() {
   }, [slug, needsDirect]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !slug) {
+    if (!slug) {
       setLiveReviews([]);
       setReviewsLoading(false);
       return;
@@ -143,7 +139,7 @@ export default function ListingDetailPage() {
   }, [slug]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !listingId || !user?.id) {
+    if (!listingId || !user?.id) {
       setCanSubmitReview(false);
       setHasReviewed(false);
       return;
@@ -167,7 +163,7 @@ export default function ListingDetailPage() {
       rating: number,
       comment: string,
     ): Promise<{ error: string | null }> => {
-      if (!isSupabaseConfigured || !listingId || !listingSlug) {
+      if (!listingId || !listingSlug) {
         return { error: 'Reviews are not available right now.' };
       }
 
@@ -234,7 +230,6 @@ export default function ListingDetailPage() {
   const bookPath = getListingPath(listing.slug, 'book');
   const { rating: displayedRating, reviewCount: displayedReviewCount } =
     resolveDisplayedRating(listing, ratingOverride);
-  const displayedReviews = isSupabaseConfigured ? liveReviews : listing.reviews;
 
   const handleBack = () => {
     navigate(origin, { replace: true });
@@ -343,13 +338,11 @@ export default function ListingDetailPage() {
               <ReviewsList
                 rating={displayedRating}
                 reviewCount={displayedReviewCount}
-                reviews={displayedReviews}
-                loading={isSupabaseConfigured && reviewsLoading}
-                canSubmitReview={isSupabaseConfigured && canSubmitReview}
-                hasReviewed={isSupabaseConfigured && hasReviewed}
-                onSubmitReview={
-                  isSupabaseConfigured ? handleSubmitReview : undefined
-                }
+                reviews={liveReviews}
+                loading={reviewsLoading}
+                canSubmitReview={canSubmitReview}
+                hasReviewed={hasReviewed}
+                onSubmitReview={handleSubmitReview}
               />
             </div>
           )}

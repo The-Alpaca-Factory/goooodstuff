@@ -2,14 +2,10 @@ import { Link } from 'react-router-dom';
 import { Lock, ShieldAlert } from 'lucide-react';
 
 interface AdminAccessRestrictedProps {
-  isSupabaseConfigured: boolean;
   hasUser: boolean;
 }
 
-export function AdminAccessRestricted({
-  isSupabaseConfigured,
-  hasUser,
-}: AdminAccessRestrictedProps) {
+export function AdminAccessRestricted({ hasUser }: AdminAccessRestrictedProps) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
       <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
@@ -26,11 +22,9 @@ export function AdminAccessRestricted({
           Access Restricted
         </h2>
         <p className="mx-auto mt-3 max-w-[290px] text-[14px] leading-relaxed text-muted-foreground">
-          {!isSupabaseConfigured
-            ? 'Host Verification requires a live Supabase connection and platform admin credentials.'
-            : !hasUser
-              ? 'Please sign in with a platform admin account to review pending Studio applications.'
-              : 'Your account does not have platform admin access to review Studio applications.'}
+          {!hasUser
+            ? 'Please sign in with a platform admin account to review pending Studio applications.'
+            : 'Your account does not have platform admin access to review Studio applications.'}
         </p>
 
         <Link
@@ -40,7 +34,7 @@ export function AdminAccessRestricted({
           Back to Discover
         </Link>
 
-        {isSupabaseConfigured && !hasUser && (
+        {!hasUser && (
           <Link
             to="/login"
             className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground underline decoration-[var(--brand)] decoration-2 underline-offset-4 transition hover:opacity-80"

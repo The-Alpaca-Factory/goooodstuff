@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
-import { isSupabaseConfigured, type StudioRow } from '../../lib/supabase';
+import type { StudioRow } from '../../lib/supabase';
 import {
   deleteListing,
   fetchMyStudioListings,
@@ -30,23 +30,13 @@ import {
   countListingsByStatus,
   filterListingsByStatus,
   getLiveGuestMetrics,
-  getLocalGuestMetrics,
   type HostStatusFilter,
 } from '../../utils/hostDashboardMetrics';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
-import { hasHostStudioProfile } from '../../utils/studioProfile';
 import type { Listing } from '../../types';
 
 export default function HostDashboardPage() {
-  const {
-    profile,
-    hostListings: localHostListings,
-    getBookingsForListing,
-    toggleHostListingStatus: toggleLocalListingStatus,
-    deleteHostListing: deleteLocalListing,
-    refreshPublicListings,
-    showToast,
-  } = useAppStore();
+  const { refreshPublicListings, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const { dbStudio } = useAccount();
 
@@ -59,15 +49,11 @@ export default function HostDashboardPage() {
   const [bookingSummaries, setBookingSummaries] = useState<
     Record<string, HostListingBookingSummary>
   >({});
-  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [loading, setLoading] = useState<boolean>(true);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyListingId, setBusyListingId] = useState<string | null>(null);
 
   const loadHostStudio = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setLoading(false);
-      return;
-    }
     if (authLoading) return;
     if (!user) {
       setStudio(null);
@@ -107,25 +93,18 @@ export default function HostDashboardPage() {
     }
   }, [dbStudio, studio]);
 
-  const hostListings = isSupabaseConfigured ? dbListings : localHostListings;
-
-  const counts = useMemo(
-    () => countListingsByStatus(hostListings),
-    [hostListings],
-  );
+  const counts = useMemo(() => countListingsByStatus(dbListings), [dbListings]);
 
   const filteredListings = useMemo(
-    () => filterListingsByStatus(hostListings, filter),
-    [hostListings, filter],
+    () => filterListingsByStatus(dbListings, filter),
+    [dbListings, filter],
   );
 
   const getGuestMetrics = (listing: Listing) =>
-    isSupabaseConfigured
-      ? getLiveGuestMetrics(
-          listing,
-          listing.id ? bookingSummaries[listing.id] : undefined,
-        )
-      : getLocalGuestMetrics(getBookingsForListing(listing.slug));
+    getLiveGuestMetrics(
+      listing,
+      listing.id ? bookingSummaries[listing.id] : undefined,
+    );
 
   const deleteModalGuestCount = listingToDelete
     ? getGuestMetrics(listingToDelete).bookedGuests
@@ -133,11 +112,6 @@ export default function HostDashboardPage() {
 
   const handleToggleStatus = async (listing: Listing) => {
     setActionError(null);
-    if (!isSupabaseConfigured) {
-      toggleLocalListingStatus(listing.slug);
-      return;
-    }
-
     if (!listing.id) return;
     const nextStatus = listing.status === 'paused' ? 'published' : 'paused';
     setBusyListingId(listing.id);
@@ -168,12 +142,6 @@ export default function HostDashboardPage() {
 
   const handleConfirmDelete = async (slug: string) => {
     setActionError(null);
-    if (!isSupabaseConfigured) {
-      deleteLocalListing(slug);
-      setListingToDelete(null);
-      return;
-    }
-
     const target = dbListings.find((w) => w.slug === slug);
     setListingToDelete(null);
     if (!target?.id) return;
@@ -203,29 +171,15 @@ export default function HostDashboardPage() {
     { id: 'paused', label: 'Paused', count: counts.paused },
   ];
 
-  const needsAuth = isSupabaseConfigured && !authLoading && !user;
+  const needsAuth = !authLoading && !user;
   const needsStudioOnboarding =
-    isSupabaseConfigured &&
-    !authLoading &&
-    !loading &&
-    Boolean(user) &&
-    !studio;
+    !authLoading && !loading && Boolean(user) && !studio;
   const isDashboardReady =
-    !loading &&
-    !(isSupabaseConfigured && authLoading) &&
-    !needsAuth &&
-    !needsStudioOnboarding;
-  const hasStudio = hasHostStudioProfile(isSupabaseConfigured, profile, studio);
-  const studioDisplayName = isSupabaseConfigured
-    ? studio?.name
-    : profile.studioName?.trim() || 'Your Studio Profile';
-  const studioNeighborhood = isSupabaseConfigured
-    ? studio?.primary_neighborhood
-    : profile.savedAreas?.[0];
-  const effectiveStatus =
-    (isSupabaseConfigured
-      ? studio?.verification_status
-      : profile.studioVerificationStatus) ?? 'unverified';
+    !loading && !authLoading && !needsAuth && !needsStudioOnboarding;
+  const hasStudio = Boolean(studio);
+  const studioDisplayName = studio?.name;
+  const studioNeighborhood = studio?.primary_neighborhood;
+  const effectiveStatus = studio?.verification_status ?? 'unverified';
   const statusBadge = getStatusBadgeConfig(effectiveStatus);
 
   return (
@@ -299,13 +253,7 @@ export default function HostDashboardPage() {
       )}
 
       {isDashboardReady && hasStudio && effectiveStatus === 'rejected' && (
-        <VerificationRejectedNotice
-          rejectionNote={
-            isSupabaseConfigured
-              ? studio?.rejection_note
-              : profile.studioRejectionNote
-          }
-        />
+        <VerificationRejectedNotice rejectionNote={studio?.rejection_note} />
       )}
 
       {actionError && (
@@ -315,13 +263,13 @@ export default function HostDashboardPage() {
         />
       )}
 
-      {loading || (isSupabaseConfigured && authLoading) ? (
+      {loading || authLoading ? (
         <HostStudioLoading />
       ) : needsAuth ? (
         <HostSignInPrompt />
       ) : needsStudioOnboarding ? (
         <HostStudioOnboardingPrompt />
-      ) : hostListings.length === 0 ? (
+      ) : dbListings.length === 0 ? (
         <HostFirstListingPrompt />
       ) : (
         <>

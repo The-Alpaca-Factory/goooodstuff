@@ -56,11 +56,9 @@ export function DiscoverPage() {
   }, []);
   const { profile } = useProfileSlice();
 
-  const { isSupabaseConfigured, user } = useAuthSession();
+  const { user } = useAuthSession();
   const signedIn = isUserSignedIn({
-    isSupabaseConfigured,
     hasSupabaseUser: Boolean(user),
-    isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
 
   const hasPersonalizationPrefs =
