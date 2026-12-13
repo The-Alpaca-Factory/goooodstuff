@@ -1,0 +1,203 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`booking display helpers > maps each database status to a tab 1`] = `
+{
+  "cancelled": "cancelled",
+  "cancelled_refund_pending": "cancelled",
+  "checked_in": "completed",
+  "confirmed": "upcoming",
+  "pending_verification": "upcoming",
+  "refunded": "cancelled",
+  "rejected": "cancelled",
+}
+`;
+
+exports[`booking display helpers > pins the payment label 1`] = `"Card •••• 4242"`;
+
+exports[`booking display helpers > pins the status display for live and local bookings 1`] = `
+{
+  "live": {
+    "cancelled": {
+      "code": "cancelled",
+      "isTicketIssued": false,
+      "label": "Cancelled",
+      "shortLabel": "Cancelled",
+      "tone": "destructive",
+    },
+    "cancelled_refund_pending": {
+      "code": "cancelled_refund_pending",
+      "isTicketIssued": false,
+      "label": "Cancelled · Refund Pending",
+      "shortLabel": "Refund pending",
+      "tone": "warning",
+    },
+    "checked_in": {
+      "code": "checked_in",
+      "isTicketIssued": true,
+      "label": "Checked In",
+      "shortLabel": "Checked In",
+      "tone": "checked_in",
+    },
+    "confirmed": {
+      "code": "confirmed",
+      "isTicketIssued": true,
+      "label": "Confirmed",
+      "shortLabel": "Confirmed",
+      "tone": "confirmed",
+    },
+    "pending_verification": {
+      "code": "pending_verification",
+      "isTicketIssued": false,
+      "label": "Pending Host Verification",
+      "shortLabel": "Pending Verification",
+      "tone": "pending",
+    },
+    "refunded": {
+      "code": "refunded",
+      "isTicketIssued": false,
+      "label": "Refunded",
+      "shortLabel": "Refunded",
+      "tone": "neutral",
+    },
+    "rejected": {
+      "code": "rejected",
+      "isTicketIssued": false,
+      "label": "Payment Rejected",
+      "shortLabel": "Rejected",
+      "tone": "destructive",
+    },
+  },
+  "local": {
+    "cancelled": {
+      "code": "cancelled",
+      "isTicketIssued": false,
+      "label": "Cancelled",
+      "shortLabel": "Cancelled",
+      "tone": "destructive",
+    },
+    "completed": {
+      "code": "completed",
+      "isTicketIssued": true,
+      "label": "Checked In",
+      "shortLabel": "Checked In",
+      "tone": "checked_in",
+    },
+    "upcoming": {
+      "code": "upcoming",
+      "isTicketIssued": true,
+      "label": "Confirmed · Upcoming",
+      "shortLabel": "Confirmed",
+      "tone": "confirmed",
+    },
+  },
+}
+`;
+
+exports[`mapDbBookingToLiveBooking > maps a full row 1`] = `
+{
+  "activityImage": "https://img.test/a.jpg",
+  "activitySlug": "pottery",
+  "activityTitle": "Pottery",
+  "adults": 2,
+  "cancellationPolicySnapshot": "free_24h",
+  "cancelledAt": null,
+  "category": "Craft",
+  "checkedIn": false,
+  "checkedInAt": undefined,
+  "createdAt": "2026-12-01T00:00:00Z",
+  "customCategoryLabel": undefined,
+  "date": "2026-12-20",
+  "dbPaymentMethod": "promptpay",
+  "dbStatus": "confirmed",
+  "durationLabel": "2 hrs",
+  "endsAt": "2026-12-20T05:30:00.000Z",
+  "guestContact": "0812345678",
+  "guestName": "Nok",
+  "guestNote": "Allergic",
+  "hostName": "Ari Clay",
+  "id": "b1",
+  "isWalkIn": false,
+  "listingId": "l1",
+  "meetingPoint": "Gate 2",
+  "neighborhood": "Ari",
+  "notes": "Allergic",
+  "paymentMethod": "promptpay",
+  "refundedAt": null,
+  "rejectionReason": null,
+  "sessionId": "ss1",
+  "slipCheck": {
+    "amount": 1250,
+    "checkedAt": "2026-12-01T00:00:00Z",
+    "providerRef": "ref",
+    "rawCode": null,
+    "reason": null,
+    "status": "passed",
+  },
+  "slipReplaced": true,
+  "slipReplacedAt": "2026-12-02T00:00:00Z",
+  "source": "supabase",
+  "startsAt": "2026-12-20T03:00:00.000Z",
+  "status": "upcoming",
+  "studioId": "s1",
+  "ticketCode": "T-1",
+  "time": "10:00",
+  "totalPrice": 1250,
+  "transferSlipPath": "u/slip.jpg",
+  "unitAdultPrice": 500,
+  "unitYouthPrice": 250,
+  "youths": 1,
+}
+`;
+
+exports[`mapDbBookingToLiveBooking > maps a row with no joins and nullable fields 1`] = `
+{
+  "activityImage": "/images/activities/pottery-1.webp",
+  "activitySlug": "",
+  "activityTitle": "Local Listing",
+  "adults": 2,
+  "cancellationPolicySnapshot": "free_24h",
+  "cancelledAt": null,
+  "category": "Other",
+  "checkedIn": true,
+  "checkedInAt": "2026-12-20T04:00:00Z",
+  "createdAt": "2026-12-01T00:00:00Z",
+  "customCategoryLabel": undefined,
+  "date": "2026-12-01",
+  "dbPaymentMethod": "promptpay",
+  "dbStatus": "checked_in",
+  "durationLabel": "2 hrs",
+  "endsAt": "2026-12-01T00:00:00Z",
+  "guestContact": "0812345678",
+  "guestName": "Nok",
+  "guestNote": undefined,
+  "hostName": "Local Studio",
+  "id": "b1",
+  "isWalkIn": false,
+  "listingId": "l1",
+  "meetingPoint": "Bangkok",
+  "neighborhood": "Bangkok",
+  "notes": undefined,
+  "paymentMethod": "promptpay",
+  "refundedAt": null,
+  "rejectionReason": null,
+  "sessionId": "ss1",
+  "slipCheck": null,
+  "slipReplaced": false,
+  "slipReplacedAt": null,
+  "source": "supabase",
+  "startsAt": "2026-12-01T00:00:00Z",
+  "status": "completed",
+  "studioId": "s1",
+  "ticketCode": "T-1",
+  "time": "07:00",
+  "totalPrice": 1250,
+  "transferSlipPath": null,
+  "unitAdultPrice": 500,
+  "unitYouthPrice": 250,
+  "youths": 1,
+}
+`;
+
+exports[`mapDbBookingToLiveBooking > resolves cover images > preset for no images 1`] = `"/images/activities/pottery-1.webp"`;
+
+exports[`mapDbBookingToLiveBooking > resolves cover images > preset for other 1`] = `"/images/activities/pottery-1.webp"`;

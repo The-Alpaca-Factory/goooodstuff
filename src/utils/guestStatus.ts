@@ -1,8 +1,6 @@
 import type { Booking } from '../types';
-import {
-  isLiveBooking,
-  type DbBookingStatus,
-} from '../services/bookingsService';
+import { type DbBookingStatus } from '../services/bookingsService';
+import { isLiveBooking } from '../services/bookingDisplay';
 import type { HostGuestBooking } from '../services/hostGuestsService';
 import { hostSlipBadge, type SlipBadge } from './slipCheck';
 

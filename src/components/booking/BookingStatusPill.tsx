@@ -1,9 +1,9 @@
 import { CheckCircle2, Hourglass, RefreshCw, XCircle } from 'lucide-react';
+import { type LiveBooking } from '../../services/bookingsService';
 import {
   getBookingStatusDisplay,
   isLiveBooking,
-  type LiveBooking,
-} from '../../services/bookingsService';
+} from '../../services/bookingDisplay';
 import { getStatusToneClass } from '../../utils/bookingsList';
 import type { Booking } from '../../types';
 

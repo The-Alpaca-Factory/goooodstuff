@@ -6,7 +6,11 @@ import {
   type StudioRow,
   type StudioVerificationStatus,
 } from '../lib/supabase';
-import type { EmailMessage, EmailTransport } from '../lib/emailTransport';
+import type { EmailTransport } from '../lib/emailTransport';
+import {
+  buildHostVerificationEmail,
+  type HostVerificationEmailPayload,
+} from '../lib/hostVerificationEmail';
 import { resolveClient } from './serviceHelpers';
 import { createApiClient, readSuccess } from '../lib/notificationApi';
 import type { SubmitStudioVerificationInput } from '../types';
@@ -24,11 +28,6 @@ import type { Result } from './typedSupabase';
 import { rowsFrom } from './typedSupabase';
 
 export type { SubmitStudioVerificationInput };
-
-export type HostVerificationEvent =
-  | 'host_applied'
-  | 'host_approved'
-  | 'host_rejected';
 
 export interface SubmitHostApplicationInput {
   name: string;
@@ -100,20 +99,6 @@ interface StudioWithOwnerRow extends StudioPublicRow {
   owner: StudioOwnerSummary | StudioOwnerSummary[] | null;
 }
 
-interface HostVerificationEmailPayload {
-  event: HostVerificationEvent;
-  studioId: string;
-  studioName: string;
-  ownerEmail: string | null;
-  ownerName?: string;
-  adminEmail: string;
-  primaryNeighborhood?: string;
-  teachingCategories?: string[];
-  customCategories?: string[];
-  rejectionNote?: string;
-  isResubmission?: boolean;
-}
-
 const DEFAULT_ADMIN_EMAIL = 'admin@goooodstuff.th';
 
 function getConfiguredAdminEmail(override?: string): string {
@@ -123,15 +108,6 @@ function getConfiguredAdminEmail(override?: string): string {
       ? (import.meta.env.VITE_ADMIN_NOTIFICATION_EMAIL as string | undefined)
       : undefined;
   return envValue?.trim() || DEFAULT_ADMIN_EMAIL;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
 }
 
 function normalizeOwner(
@@ -168,102 +144,6 @@ function cleanStringList(items?: string[]): string[] {
     result.push(trimmed);
   }
   return result;
-}
-
-export function buildHostVerificationEmail(
-  payload: HostVerificationEmailPayload,
-): EmailMessage | null {
-  const safeStudio = escapeHtml(payload.studioName);
-  const safeOwnerName = escapeHtml(payload.ownerName?.trim() || 'Host');
-
-  if (payload.event === 'host_applied') {
-    const recipient = payload.adminEmail.trim();
-    if (!recipient) return null;
-
-    const categoryLabels = [
-      ...(payload.teachingCategories ?? []),
-      ...(payload.customCategories ?? []),
-    ];
-    const categoriesText =
-      categoryLabels.length > 0 ? categoryLabels.join(', ') : 'Not specified';
-    const neighborhood = payload.primaryNeighborhood?.trim() || 'Bangkok';
-    const actionLabel = payload.isResubmission
-      ? 'Updated Host Verification application'
-      : 'New Host Verification application';
-
-    return {
-      to: recipient,
-      subject: `[Goooodstuff] ${actionLabel}: ${payload.studioName}`,
-      html: [
-        `<p><strong>${escapeHtml(actionLabel)}</strong></p>`,
-        `<p><strong>Studio:</strong> ${safeStudio}</p>`,
-        `<p><strong>Host:</strong> ${safeOwnerName}${payload.ownerEmail ? ` (${escapeHtml(payload.ownerEmail)})` : ''}</p>`,
-        `<p><strong>Neighborhood:</strong> ${escapeHtml(neighborhood)}</p>`,
-        `<p><strong>Categories:</strong> ${escapeHtml(categoriesText)}</p>`,
-        `<p>Review this Studio in the <strong>/admin</strong> Host Verification queue.</p>`,
-      ].join('\n'),
-      text: [
-        `${actionLabel}`,
-        `Studio: ${payload.studioName}`,
-        `Host: ${payload.ownerName?.trim() || 'Host'}${payload.ownerEmail ? ` (${payload.ownerEmail})` : ''}`,
-        `Neighborhood: ${neighborhood}`,
-        `Categories: ${categoriesText}`,
-        `Review this Studio in the /admin Host Verification queue.`,
-      ].join('\n'),
-      tags: [
-        { name: 'flow', value: 'host-verification' },
-        { name: 'event', value: payload.event },
-      ],
-    };
-  }
-
-  const recipient = payload.ownerEmail?.trim();
-  if (!recipient) return null;
-
-  if (payload.event === 'host_approved') {
-    return {
-      to: recipient,
-      subject: `Your Studio "${payload.studioName}" is approved on Goooodstuff!`,
-      html: [
-        `<p>Sawasdee ${safeOwnerName},</p>`,
-        `<p>Great news — <strong>${safeStudio}</strong> has passed one-time Host Verification on Goooodstuff.</p>`,
-        `<p>Your draft Listings are now ready to publish live on Discover.</p>`,
-      ].join('\n'),
-      text: [
-        `Sawasdee ${payload.ownerName?.trim() || 'Host'},`,
-        `Great news — ${payload.studioName} has passed one-time Host Verification on Goooodstuff.`,
-        `Your draft Listings are now ready to publish live on Discover.`,
-      ].join('\n'),
-      tags: [
-        { name: 'flow', value: 'host-verification' },
-        { name: 'event', value: payload.event },
-      ],
-    };
-  }
-
-  const note =
-    payload.rejectionNote?.trim() ||
-    'Please update your Studio details and resubmit.';
-  return {
-    to: recipient,
-    subject: `Action needed for your Goooodstuff Studio "${payload.studioName}"`,
-    html: [
-      `<p>Sawasdee ${safeOwnerName},</p>`,
-      `<p>We reviewed <strong>${safeStudio}</strong> and need a few updates before approving Host Verification:</p>`,
-      `<blockquote>${escapeHtml(note)}</blockquote>`,
-      `<p>You can update your Studio details in Host Onboarding and resubmit anytime.</p>`,
-    ].join('\n'),
-    text: [
-      `Sawasdee ${payload.ownerName?.trim() || 'Host'},`,
-      `We reviewed ${payload.studioName} and need a few updates before approving Host Verification:`,
-      `Reason: ${note}`,
-      `You can update your Studio details in Host Onboarding and resubmit anytime.`,
-    ].join('\n'),
-    tags: [
-      { name: 'flow', value: 'host-verification' },
-      { name: 'event', value: payload.event },
-    ],
-  };
 }
 
 async function dispatchHostVerificationNotification(
@@ -588,53 +468,41 @@ export async function submitHostApplication(
   };
 }
 
-export async function submitStudioVerification(
-  input: SubmitStudioVerificationInput,
-  options?: StudioServiceOptions,
-): Promise<SubmitStudioVerificationResult> {
-  const client = resolveClient(options);
+function verificationFailure(error: string): SubmitStudioVerificationResult {
+  return {
+    studio: null,
+    notification: { sent: false, mode: 'skipped' },
+    error,
+  };
+}
 
-  const validated = validateStudioVerificationInput(input);
-  if (!validated.valid) {
-    return {
-      studio: null,
-      notification: { sent: false, mode: 'skipped' },
-      error: validated.error,
-    };
-  }
+type OwnerProfile = Pick<ProfileRow, 'display_name' | 'email'>;
 
-  const {
-    data: { user },
-    error: authError,
-  } = await getSessionUser(client);
+type VerifiableStudioResult =
+  | { studio: StudioPublicRow; profile: OwnerProfile | null; error: null }
+  | { studio: null; profile: null; error: string };
 
-  if (authError || !user) {
-    return {
-      studio: null,
-      notification: { sent: false, mode: 'skipped' },
-      error:
-        authError?.message ||
-        'Please sign in to submit your Studio for verification.',
-    };
-  }
-
+async function loadVerifiableStudio(
+  client: DbClient,
+  userId: string,
+): Promise<VerifiableStudioResult> {
   const [existingStudioRes, profileRes] = await Promise.all([
     client
       .from('studios')
       .select(STUDIO_PUBLIC_COLUMNS)
-      .eq('owner_id', user.id)
+      .eq('owner_id', userId)
       .maybeSingle<StudioPublicRow>(),
     client
       .from('profiles')
       .select('display_name, email')
-      .eq('id', user.id)
-      .maybeSingle<Pick<ProfileRow, 'display_name' | 'email'>>(),
+      .eq('id', userId)
+      .maybeSingle<OwnerProfile>(),
   ]);
 
   if (existingStudioRes.error) {
     return {
       studio: null,
-      notification: { sent: false, mode: 'skipped' },
+      profile: null,
       error: existingStudioRes.error.message,
     };
   }
@@ -643,7 +511,7 @@ export async function submitStudioVerification(
   if (!existing) {
     return {
       studio: null,
-      notification: { sent: false, mode: 'skipped' },
+      profile: null,
       error: 'Please set up your Studio before submitting for verification.',
     };
   }
@@ -652,26 +520,34 @@ export async function submitStudioVerification(
     existing.verification_status,
   );
   if (statusError) {
-    return {
-      studio: null,
-      notification: { sent: false, mode: 'skipped' },
-      error: statusError,
-    };
+    return { studio: null, profile: null, error: statusError };
   }
 
+  return { studio: existing, profile: profileRes.data, error: null };
+}
+
+type ValidVerificationInput = Extract<
+  ReturnType<typeof validateStudioVerificationInput>,
+  { valid: true }
+>;
+
+type SavedVerificationResult =
+  | { studio: StudioPublicRow; error: null }
+  | { studio: null; error: string };
+
+async function saveVerificationRequest(
+  client: DbClient,
+  userId: string,
+  studioId: string,
+  validated: ValidVerificationInput,
+): Promise<SavedVerificationResult> {
   if (validated.contact) {
     const { error: contactError } = await client
       .from('profiles')
       .update({ contact_phone_or_line: validated.contact })
-      .eq('id', user.id);
+      .eq('id', userId);
 
-    if (contactError) {
-      return {
-        studio: null,
-        notification: { sent: false, mode: 'skipped' },
-        error: contactError.message,
-      };
-    }
+    if (contactError) return { studio: null, error: contactError.message };
   }
 
   const { data: savedStudio, error: updateError } = await client
@@ -681,23 +557,64 @@ export async function submitStudioVerification(
       verification_note: validated.verificationNote,
       verification_status: 'pending',
     })
-    .eq('id', existing.id)
-    .eq('owner_id', user.id)
+    .eq('id', studioId)
+    .eq('owner_id', userId)
     .select(STUDIO_PUBLIC_COLUMNS)
     .single<StudioPublicRow>();
 
   if (updateError || !savedStudio) {
     return {
       studio: null,
-      notification: { sent: false, mode: 'skipped' },
       error: updateError?.message || 'Could not submit verification request.',
     };
   }
+  return { studio: savedStudio, error: null };
+}
+
+export async function submitStudioVerification(
+  input: SubmitStudioVerificationInput,
+  options?: StudioServiceOptions,
+): Promise<SubmitStudioVerificationResult> {
+  const client = resolveClient(options);
+
+  const validated = validateStudioVerificationInput(input);
+  if (!validated.valid) {
+    return verificationFailure(validated.error);
+  }
+
+  const {
+    data: { user },
+    error: authError,
+  } = await getSessionUser(client);
+
+  if (authError || !user) {
+    return verificationFailure(
+      authError?.message ||
+        'Please sign in to submit your Studio for verification.',
+    );
+  }
+
+  const loaded = await loadVerifiableStudio(client, user.id);
+  if (loaded.error !== null) {
+    return verificationFailure(loaded.error);
+  }
+  const existing = loaded.studio;
+
+  const saved = await saveVerificationRequest(
+    client,
+    user.id,
+    existing.id,
+    validated,
+  );
+  if (saved.error !== null) {
+    return verificationFailure(saved.error);
+  }
+  const savedStudio = saved.studio;
 
   const withPrivate = await attachStudioPrivateFieldsToOne(client, savedStudio);
 
-  const ownerEmail = profileRes.data?.email ?? user.email ?? null;
-  const ownerName = profileRes.data?.display_name?.trim() || undefined;
+  const ownerEmail = loaded.profile?.email ?? user.email ?? null;
+  const ownerName = loaded.profile?.display_name?.trim() || undefined;
 
   const notification = await dispatchHostVerificationNotification(
     client,

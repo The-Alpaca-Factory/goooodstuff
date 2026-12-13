@@ -9,12 +9,12 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDateShort, formatPrice } from '../../utils/format';
+import { type LiveBooking } from '../../services/bookingsService';
 import {
   formatBookingPaymentLabel,
   getBookingStatusDisplay,
   isLiveBooking,
-  type LiveBooking,
-} from '../../services/bookingsService';
+} from '../../services/bookingDisplay';
 import { getGuestCancellationEligibility } from '../../services/cancellationService';
 import { createListingNavState } from '../../utils/navigation';
 import { getListingCategoryLabel } from '../../utils/category';

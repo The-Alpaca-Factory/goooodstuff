@@ -1,0 +1,556 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createListingWithSessions,
+  updateListingWithSessions,
+  type HostListingInput,
+} from '../../src/services/hostListingsService';
+import {
+  fail,
+  ok,
+  recordingClient,
+  type Outcome,
+  type RecordedCall,
+} from './fakes/recordingClient';
+
+const STUDIO = { id: 's1', owner_id: 'u1', name: 'Studio' };
+const LISTING_ROW = {
+  id: 'l1',
+  studio_id: 's1',
+  slug: 'pottery',
+  title: 'Pottery',
+  neighborhood: 'Ari',
+};
+
+const INPUT: HostListingInput = {
+  title: ' Pottery ',
+  category: 'Craft',
+  neighborhood: ' Ari ',
+  meetingPoint: ' Gate ',
+  price: 500,
+  durationHours: 2,
+  maxGroupSize: 6,
+  cancellationPolicy: 'free_24h',
+  images: [{ url: ' https://img.test/a.jpg ', alt: '' }],
+  about: { intro: ' Hi ', steps: [], included: [], goodToKnow: [] },
+  status: 'draft',
+  sessions: [
+    {
+      startsAt: '2026-12-20T03:00:00.000Z',
+      endsAt: '2026-12-20T05:00:00.000Z',
+      capacity: 6,
+    },
+  ],
+};
+
+const ops = (c: RecordedCall) => c.ops.map(([name]) => name).join('.');
+const sequence = (calls: RecordedCall[]) =>
+  calls.map((c) => `${c.target}:${ops(c)}`);
+
+beforeEach(() => {
+  vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(((
+    arr: Uint8Array,
+  ) => {
+    arr.fill(0xab);
+    return arr;
+  }) as never);
+});
+afterEach(() => vi.restoreAllMocks());
+
+function createResponder(
+  overrides: {
+    studio?: Outcome;
+    listingInserts?: Outcome[];
+    sessionsInsert?: Outcome;
+    fetched?: Outcome;
+  } = {},
+) {
+  const inserts = [...(overrides.listingInserts ?? [ok({ id: 'l1' })])];
+  return (call: RecordedCall): Outcome | undefined => {
+    const first = call.ops[0]?.[0];
+    if (call.target === 'from:studios') return overrides.studio ?? ok(STUDIO);
+    if (call.target === 'from:listings' && first === 'insert') {
+      return inserts.shift();
+    }
+    if (call.target === 'from:listings' && first === 'select') {
+      return overrides.fetched ?? ok(LISTING_ROW);
+    }
+    if (call.target === 'from:sessions') return overrides.sessionsInsert;
+    return undefined;
+  };
+}
+
+describe('createListingWithSessions', () => {
+  it('inserts the listing and sessions, then fetches the listing', async () => {
+    const { client, calls } = recordingClient(createResponder());
+    const res = await createListingWithSessions(INPUT, { client });
+    expect(res.error).toBeNull();
+    expect(res.listing).toMatchObject({ id: 'l1', isHostCreated: true });
+    expect(sequence(calls)).toEqual([
+      'from:studios:select.eq.maybeSingle',
+      'from:listings:insert.select.single',
+      'from:sessions:insert',
+      'from:listings:select.eq.maybeSingle',
+    ]);
+    expect(calls[1].ops[0][1]).toMatchSnapshot();
+    expect(calls[2].ops).toEqual([
+      [
+        'insert',
+        [
+          [
+            {
+              listing_id: 'l1',
+              starts_at: '2026-12-20T03:00:00.000Z',
+              ends_at: '2026-12-20T05:00:00.000Z',
+              capacity: 6,
+              status: 'open',
+            },
+          ],
+        ],
+      ],
+    ]);
+  });
+
+  it('skips the sessions insert when there are no sessions', async () => {
+    const { client, calls } = recordingClient(createResponder());
+    const res = await createListingWithSessions(
+      { ...INPUT, sessions: undefined },
+      { client },
+    );
+    expect(res.error).toBeNull();
+    expect(sequence(calls)).toEqual([
+      'from:studios:select.eq.maybeSingle',
+      'from:listings:insert.select.single',
+      'from:listings:select.eq.maybeSingle',
+    ]);
+  });
+
+  it('uses the trimmed input slug, or a slug from the title', async () => {
+    const withSlug = recordingClient(createResponder());
+    await createListingWithSessions(
+      { ...INPUT, slug: ' my-slug ', sessions: undefined },
+      { client: withSlug.client },
+    );
+    expect(withSlug.calls[1].ops[0][1]).toMatchObject([{ slug: 'my-slug' }]);
+    const fromTitle = recordingClient(createResponder());
+    await createListingWithSessions(
+      { ...INPUT, title: ' Hello, World! ', sessions: undefined },
+      { client: fromTitle.client },
+    );
+    expect(fromTitle.calls[1].ops[0][1]).toMatchObject([
+      { slug: 'hello-world' },
+    ]);
+    const blank = recordingClient(createResponder());
+    await createListingWithSessions(
+      { ...INPUT, title: '!!!', sessions: undefined },
+      { client: blank.client },
+    );
+    expect(blank.calls[1].ops[0][1]).toMatchObject([
+      { slug: 'listing-ababab' },
+    ]);
+  });
+
+  it('returns early for sign-in, studio and upload failures', async () => {
+    const signedOut = recordingClient(createResponder(), null);
+    expect(
+      await createListingWithSessions(INPUT, { client: signedOut.client }),
+    ).toEqual({ listing: null, error: 'Please sign in to create a listing.' });
+    expect(signedOut.calls).toEqual([]);
+
+    const studioError = recordingClient(
+      createResponder({ studio: fail('studio down') }),
+    );
+    expect(
+      await createListingWithSessions(INPUT, { client: studioError.client }),
+    ).toEqual({ listing: null, error: 'studio down' });
+    expect(studioError.calls).toHaveLength(1);
+
+    const noStudio = recordingClient(createResponder({ studio: ok(null) }));
+    expect(
+      await createListingWithSessions(INPUT, { client: noStudio.client }),
+    ).toEqual({
+      listing: null,
+      error:
+        'Complete Host onboarding to create your Studio before adding listings.',
+    });
+
+    const badImage = recordingClient(createResponder());
+    expect(
+      await createListingWithSessions(
+        { ...INPUT, images: [{ url: 'data:bad', alt: '' }] },
+        { client: badImage.client },
+      ),
+    ).toEqual({ listing: null, error: 'Invalid image data URL.' });
+    expect(badImage.calls).toHaveLength(1);
+
+    const badQr = recordingClient(createResponder());
+    expect(
+      await createListingWithSessions(
+        { ...INPUT, promptPayQr: { qrImageUrl: 'data:bad' } },
+        { client: badQr.client },
+      ),
+    ).toEqual({ listing: null, error: 'Invalid image data URL.' });
+  });
+
+  it('retries a slug collision with a random suffix, up to four attempts', async () => {
+    const collision = fail('duplicate key value violates slug', '23505');
+    const retried = recordingClient(
+      createResponder({ listingInserts: [collision, ok({ id: 'l1' })] }),
+    );
+    const res = await createListingWithSessions(
+      { ...INPUT, sessions: undefined },
+      { client: retried.client },
+    );
+    expect(res.error).toBeNull();
+    const slugs = retried.calls
+      .filter(
+        (c) => c.target === 'from:listings' && ops(c).startsWith('insert'),
+      )
+      .map((c) => (c.ops[0][1][0] as { slug: string }).slug);
+    expect(slugs).toEqual(['pottery', 'pottery-abab']);
+
+    const exhausted = recordingClient(
+      createResponder({
+        listingInserts: [collision, collision, collision, collision],
+      }),
+    );
+    expect(
+      await createListingWithSessions(INPUT, { client: exhausted.client }),
+    ).toEqual({ listing: null, error: 'duplicate key value violates slug' });
+    expect(
+      exhausted.calls.filter((c) => ops(c).startsWith('insert')),
+    ).toHaveLength(4);
+  });
+
+  it('formats a non-slug insert error and stops', async () => {
+    const { client, calls } = recordingClient(
+      createResponder({
+        listingInserts: [fail('new row violates row-level security')],
+      }),
+    );
+    expect(await createListingWithSessions(INPUT, { client })).toEqual({
+      listing: null,
+      error:
+        'Permission denied. Make sure you are signed in as the Studio owner.',
+    });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('formats the empty message when the insert returns no id and no error', async () => {
+    const { client } = recordingClient(
+      createResponder({ listingInserts: [ok(null)] }),
+    );
+    expect(await createListingWithSessions(INPUT, { client })).toEqual({
+      listing: null,
+      error: 'Something went wrong while saving your listing.',
+    });
+  });
+
+  it('deletes the listing when the sessions insert fails', async () => {
+    const { client, calls } = recordingClient(
+      createResponder({
+        sessionsInsert: fail('chk_sessions_booked_le_capacity'),
+      }),
+    );
+    expect(await createListingWithSessions(INPUT, { client })).toEqual({
+      listing: null,
+      error: 'Cannot lower session capacity below already-booked seats.',
+    });
+    expect(sequence(calls)).toEqual([
+      'from:studios:select.eq.maybeSingle',
+      'from:listings:insert.select.single',
+      'from:sessions:insert',
+      'from:listings:delete.eq',
+    ]);
+    expect(calls[3].ops[1]).toEqual(['eq', ['id', 'l1']]);
+  });
+
+  it('reports a fetch failure after the insert', async () => {
+    const { client } = recordingClient(createResponder({ fetched: ok(null) }));
+    expect(await createListingWithSessions(INPUT, { client })).toEqual({
+      listing: null,
+      error: 'Listing not found.',
+    });
+  });
+});
+
+const existingSession = (over: Record<string, unknown> = {}) => ({
+  id: 'ss1',
+  listing_id: 'l1',
+  starts_at: '2026-12-20T03:00:00.000Z',
+  ends_at: '2026-12-20T05:00:00.000Z',
+  capacity: 6,
+  booked_seats: 0,
+  status: 'open',
+  ...over,
+});
+
+function updateResponder(
+  o: {
+    existing?: Outcome;
+    update?: Outcome;
+    rpc?: Outcome;
+    sessions?: Outcome[];
+  } = {},
+) {
+  const sessionWrites = [...(o.sessions ?? [])];
+  return (call: RecordedCall): Outcome | undefined => {
+    const first = call.ops[0]?.[0];
+    if (call.target === 'from:sessions' && first === 'select') {
+      return o.existing ?? ok([]);
+    }
+    if (call.target === 'from:listings' && first === 'update') {
+      return o.update ?? ok({ id: 'l1' });
+    }
+    if (call.target === 'from:listings' && first === 'select') {
+      return ok(LISTING_ROW);
+    }
+    if (call.target === 'rpc:host_update_session') return o.rpc;
+    if (call.target === 'from:sessions') return sessionWrites.shift();
+    return undefined;
+  };
+}
+
+describe('updateListingWithSessions', () => {
+  it('requires a listing id', async () => {
+    const { client, calls } = recordingClient(updateResponder());
+    expect(await updateListingWithSessions(' ', INPUT, { client })).toEqual({
+      listing: null,
+      error: 'Listing ID is required.',
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it('updates, inserts and deletes sessions in order', async () => {
+    const existing = [
+      existingSession(),
+      existingSession({
+        id: 'ss2',
+        starts_at: '2026-12-21T03:00:00.000Z',
+        ends_at: '2026-12-21T05:00:00.000Z',
+      }),
+      existingSession({ id: 'ss3', status: 'cancelled', booked_seats: 3 }),
+    ];
+    const { client, calls } = recordingClient(
+      updateResponder({ existing: ok(existing) }),
+    );
+    const res = await updateListingWithSessions(
+      'l1',
+      {
+        ...INPUT,
+        sessions: [
+          { ...INPUT.sessions![0], capacity: 4, status: 'open' },
+          {
+            startsAt: '2026-12-22T03:00:00.000Z',
+            endsAt: '2026-12-22T05:00:00.000Z',
+            capacity: 5,
+          },
+        ],
+      },
+      { client },
+    );
+    expect(res.error).toBeNull();
+    expect(res.listing?.id).toBe('l1');
+    expect(sequence(calls)).toEqual([
+      'from:sessions:select.eq',
+      'from:listings:update.eq.select.maybeSingle',
+      'rpc:host_update_session:args',
+      'from:sessions:insert',
+      'from:sessions:delete.in',
+      'from:listings:select.eq.maybeSingle',
+    ]);
+    expect(calls[0].ops).toEqual([
+      ['select', ['*']],
+      ['eq', ['listing_id', 'l1']],
+    ]);
+    expect(calls[1].ops[0][1]).toMatchSnapshot();
+    expect(calls[2].ops[0][1]).toEqual([
+      {
+        p_session_id: 'ss1',
+        p_capacity: 4,
+        p_starts_at: '2026-12-20T03:00:00.000Z',
+        p_ends_at: '2026-12-20T05:00:00.000Z',
+        p_status: 'open',
+      },
+    ]);
+    expect(calls[3].ops[0][1]).toEqual([
+      [
+        {
+          listing_id: 'l1',
+          starts_at: '2026-12-22T03:00:00.000Z',
+          ends_at: '2026-12-22T05:00:00.000Z',
+          capacity: 5,
+          status: 'open',
+        },
+      ],
+    ]);
+    expect(calls[4].ops[0]).toEqual(['delete', []]);
+    expect(calls[4].ops[1]).toEqual(['in', ['id', ['ss2']]]);
+  });
+
+  it('matches by id first, then by Bangkok date and time', async () => {
+    const { client, calls } = recordingClient(
+      updateResponder({
+        existing: ok([
+          existingSession(),
+          existingSession({
+            id: 'ss2',
+            starts_at: '2026-12-21T03:00:00.000Z',
+            ends_at: '2026-12-21T05:00:00.000Z',
+          }),
+        ]),
+      }),
+    );
+    await updateListingWithSessions(
+      'l1',
+      {
+        ...INPUT,
+        sessions: [
+          { ...INPUT.sessions![0], id: 'ss2' },
+          {
+            startsAt: '2026-12-20T03:00:00.000Z',
+            endsAt: '2026-12-20T05:00:00.000Z',
+            capacity: 6,
+          },
+        ],
+      },
+      { client },
+    );
+    const rpcs = calls
+      .filter((c) => c.target.startsWith('rpc:'))
+      .map((c) => (c.ops[0][1][0] as { p_session_id: string }).p_session_id);
+    expect(rpcs).toEqual(['ss2', 'ss1']);
+  });
+
+  it('derives the next status: cancelled stays, full at capacity, else desired', async () => {
+    const run = async (
+      row: Record<string, unknown>,
+      desired: Record<string, unknown>,
+    ) => {
+      const { client, calls } = recordingClient(
+        updateResponder({ existing: ok([existingSession(row)]) }),
+      );
+      await updateListingWithSessions(
+        'l1',
+        {
+          ...INPUT,
+          sessions: [{ ...INPUT.sessions![0], ...desired } as never],
+        },
+        { client },
+      );
+      return (
+        calls.find((c) => c.target.startsWith('rpc:'))!.ops[0][1][0] as {
+          p_status: string;
+        }
+      ).p_status;
+    };
+    expect(await run({ status: 'cancelled' }, { id: 'ss1' })).toBe('cancelled');
+    expect(await run({ booked_seats: 6 }, { capacity: 6 })).toBe('full');
+    expect(await run({}, { status: 'closed' })).toBe('closed');
+    expect(await run({}, {})).toBe('open');
+  });
+
+  it('rejects lowering capacity below booked seats before any write', async () => {
+    const { client, calls } = recordingClient(
+      updateResponder({ existing: ok([existingSession({ booked_seats: 5 })]) }),
+    );
+    const res = await updateListingWithSessions(
+      'l1',
+      { ...INPUT, sessions: [{ ...INPUT.sessions![0], capacity: 3 }] },
+      { client },
+    );
+    expect(res).toEqual({
+      listing: null,
+      error:
+        'Cannot lower capacity to 3 for Sun, 20 Dec at 10:00 because 5 guest seat(s) are already booked.',
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('rejects removing a booked session before any write', async () => {
+    const { client, calls } = recordingClient(
+      updateResponder({ existing: ok([existingSession({ booked_seats: 2 })]) }),
+    );
+    const res = await updateListingWithSessions(
+      'l1',
+      { ...INPUT, sessions: undefined },
+      { client },
+    );
+    expect(res).toEqual({
+      listing: null,
+      error:
+        'Cannot remove the session on Sun, 20 Dec at 10:00 because 2 guest seat(s) are already booked.',
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('returns the error for each failing step and stops there', async () => {
+    const row = ok([
+      existingSession(),
+      existingSession({ id: 'ss9', starts_at: '2026-12-25T03:00:00.000Z' }),
+    ]);
+    const input = {
+      ...INPUT,
+      sessions: [
+        { ...INPUT.sessions![0], capacity: 5 },
+        {
+          startsAt: '2026-12-22T03:00:00.000Z',
+          endsAt: '2026-12-22T05:00:00.000Z',
+          capacity: 5,
+        },
+      ],
+    };
+    const run = async (o: Parameters<typeof updateResponder>[0]) => {
+      const r = recordingClient(updateResponder({ existing: row, ...o }));
+      const res = await updateListingWithSessions('l1', input, {
+        client: r.client,
+      });
+      return { res, seq: sequence(r.calls) };
+    };
+
+    expect((await run({ existing: fail('read failed') })).res).toEqual({
+      listing: null,
+      error: 'read failed',
+    });
+    expect((await run({ update: fail('row-level security') })).res.error).toBe(
+      'Permission denied. Make sure you are signed in as the Studio owner.',
+    );
+    expect((await run({ update: ok(null) })).res).toEqual({
+      listing: null,
+      error: 'Listing not found or you do not have permission to edit it.',
+    });
+    const rpc = await run({ rpc: fail('reduce session capacity') });
+    expect(rpc.res.error).toBe(
+      'Cannot lower session capacity below already-booked seats.',
+    );
+    expect(rpc.seq).toEqual([
+      'from:sessions:select.eq',
+      'from:listings:update.eq.select.maybeSingle',
+      'rpc:host_update_session:args',
+    ]);
+    const insert = await run({ sessions: [fail('ins failed')] });
+    expect(insert.res.error).toBe('ins failed');
+    expect(insert.seq.at(-1)).toBe('from:sessions:insert');
+    const del = await run({
+      sessions: [
+        ok(),
+        fail('Cannot delete a session that already has bookings'),
+      ],
+    });
+    expect(del.res.error).toBe(
+      'Cannot delete a session that already has bookings',
+    );
+    expect(del.seq.at(-1)).toBe('from:sessions:delete.in');
+  });
+
+  it('uploads fail before the listing update', async () => {
+    const { client, calls } = recordingClient(updateResponder());
+    expect(
+      await updateListingWithSessions(
+        'l1',
+        { ...INPUT, images: [{ url: 'data:bad', alt: '' }] },
+        { client },
+      ),
+    ).toEqual({ listing: null, error: 'Invalid image data URL.' });
+    expect(calls).toHaveLength(1);
+  });
+});

@@ -17,10 +17,10 @@ import {
   createTransferSlipSignedUrl,
   fetchBookingById,
   fetchMyBookings,
-  getBookingStatusDisplay,
   TRANSFER_SLIPS_BUCKET,
   uploadTransferSlip,
 } from '../../src/services/bookingsService';
+import { getBookingStatusDisplay } from '../../src/services/bookingDisplay';
 import {
   addHostWalkInGuest,
   approveHostBooking,

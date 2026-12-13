@@ -19,7 +19,6 @@ import {
   sanitizeUploadFilename,
   unwrapJoin,
 } from './serviceHelpers';
-import { formatPaymentMethodLabel } from '../utils/payment';
 import { migrateLegacyActivityImageUrl } from '../utils/url';
 import type {
   ListingCategory,
@@ -197,20 +196,6 @@ const ALLOWED_TRANSFER_SLIP_MIMES = new Set([
   'image/webp',
 ]);
 
-export interface BookingStatusDisplay {
-  code: DbBookingStatus | BookingTab;
-  label: string;
-  shortLabel: string;
-  tone:
-    | 'confirmed'
-    | 'pending'
-    | 'checked_in'
-    | 'warning'
-    | 'destructive'
-    | 'neutral';
-  isTicketIssued: boolean;
-}
-
 const VALID_CATEGORIES = new Set<string>([...ALL_CATEGORIES, 'Other']);
 
 function resolveCategory(raw: string | undefined): ListingCategory {
@@ -292,132 +277,26 @@ export function mapDbStatusToTabStatus(status: DbBookingStatus): BookingTab {
   }
 }
 
-export function isLiveBooking(booking: Booking): booking is LiveBooking {
-  return (
-    'dbStatus' in booking &&
-    typeof (booking as LiveBooking).dbStatus === 'string'
-  );
-}
+type BookingListingFields = Pick<
+  LiveBooking,
+  | 'activitySlug'
+  | 'activityTitle'
+  | 'activityImage'
+  | 'category'
+  | 'customCategoryLabel'
+  | 'neighborhood'
+  | 'meetingPoint'
+  | 'hostName'
+  | 'durationLabel'
+>;
 
-export function getBookingStatusDisplay(
-  booking: Booking | LiveBooking,
-): BookingStatusDisplay {
-  if (isLiveBooking(booking)) {
-    switch (booking.dbStatus) {
-      case 'confirmed':
-        return {
-          code: 'confirmed',
-          label: 'Confirmed',
-          shortLabel: 'Confirmed',
-          tone: 'confirmed',
-          isTicketIssued: true,
-        };
-      case 'checked_in':
-        return {
-          code: 'checked_in',
-          label: 'Checked In',
-          shortLabel: 'Checked In',
-          tone: 'checked_in',
-          isTicketIssued: true,
-        };
-      case 'pending_verification':
-        return {
-          code: 'pending_verification',
-          label: 'Pending Host Verification',
-          shortLabel: 'Pending Verification',
-          tone: 'pending',
-          isTicketIssued: false,
-        };
-      case 'rejected':
-        return {
-          code: 'rejected',
-          label: 'Payment Rejected',
-          shortLabel: 'Rejected',
-          tone: 'destructive',
-          isTicketIssued: false,
-        };
-      case 'cancelled_refund_pending':
-        return {
-          code: 'cancelled_refund_pending',
-          label: 'Cancelled · Refund Pending',
-          shortLabel: 'Refund pending',
-          tone: 'warning',
-          isTicketIssued: false,
-        };
-      case 'refunded':
-        return {
-          code: 'refunded',
-          label: 'Refunded',
-          shortLabel: 'Refunded',
-          tone: 'neutral',
-          isTicketIssued: false,
-        };
-      case 'cancelled':
-        return {
-          code: 'cancelled',
-          label: 'Cancelled',
-          shortLabel: 'Cancelled',
-          tone: 'destructive',
-          isTicketIssued: false,
-        };
-    }
-  }
-
-  switch (booking.status) {
-    case 'completed':
-      return {
-        code: 'completed',
-        label: 'Checked In',
-        shortLabel: 'Checked In',
-        tone: 'checked_in',
-        isTicketIssued: true,
-      };
-    case 'cancelled':
-      return {
-        code: 'cancelled',
-        label: 'Cancelled',
-        shortLabel: 'Cancelled',
-        tone: 'destructive',
-        isTicketIssued: false,
-      };
-    default:
-      return {
-        code: 'upcoming',
-        label: 'Confirmed · Upcoming',
-        shortLabel: 'Confirmed',
-        tone: 'confirmed',
-        isTicketIssued: true,
-      };
-  }
-}
-
-export function formatBookingPaymentLabel(
-  booking: Booking | LiveBooking,
-): string {
-  if (isLiveBooking(booking)) {
-    switch (booking.dbPaymentMethod) {
-      case 'free':
-        return 'Free booking';
-      case 'walk_in':
-        return 'Walk-in Guest';
-      case 'promptpay':
-        return 'PromptPay';
-    }
-  }
-  if (booking.totalPrice <= 0) {
-    return 'Free booking';
-  }
-  return formatPaymentMethodLabel(booking.paymentMethod, booking.cardLast4);
-}
-
-export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
-  const session = unwrapJoin(row.session);
+function mapBookingListingFields(
+  row: DbBookingRow,
+  startsAt: string,
+  endsAt: string,
+): BookingListingFields {
   const listing = unwrapJoin(row.listing);
   const studio = unwrapJoin(row.studio);
-
-  const startsAt = session?.starts_at ?? row.created_at;
-  const endsAt = session?.ends_at ?? startsAt;
-  const startBangkok = extractBangkokDateAndTime(startsAt);
 
   const category = resolveCategory(listing?.category);
   const title = listing?.title?.trim() || 'Local Listing';
@@ -425,8 +304,6 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
   const meetingPoint = listing?.meeting_point?.trim() || neighborhood;
 
   return {
-    id: row.id,
-    ticketCode: row.ticket_code,
     activitySlug: listing?.slug ?? '',
     activityTitle: title,
     activityImage: extractCoverImage(listing?.images, category, title),
@@ -438,13 +315,58 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
     neighborhood,
     meetingPoint,
     hostName: studio?.name?.trim() || 'Local Studio',
-    date: startBangkok.dateIso,
-    time: startBangkok.time,
     durationLabel: computeDurationLabel(
       listing?.duration_hours,
       startsAt,
       endsAt,
     ),
+  };
+}
+
+type BookingLifecycleFields = Pick<
+  LiveBooking,
+  | 'status'
+  | 'checkedIn'
+  | 'checkedInAt'
+  | 'dbStatus'
+  | 'transferSlipPath'
+  | 'slipCheck'
+  | 'slipReplaced'
+  | 'slipReplacedAt'
+  | 'rejectionReason'
+  | 'cancelledAt'
+  | 'refundedAt'
+>;
+
+function mapBookingLifecycleFields(row: DbBookingRow): BookingLifecycleFields {
+  return {
+    status: mapDbStatusToTabStatus(row.status),
+    checkedIn: row.status === 'checked_in' || Boolean(row.checked_in_at),
+    checkedInAt: row.checked_in_at ?? undefined,
+    dbStatus: row.status,
+    transferSlipPath: row.transfer_slip_path,
+    slipCheck: latestSlipCheck(row.payment_verifications),
+    slipReplaced: Boolean(row.slip_replaced_at),
+    slipReplacedAt: row.slip_replaced_at ?? null,
+    rejectionReason: row.rejection_reason,
+    cancelledAt: row.cancelled_at,
+    refundedAt: row.refunded_at,
+  };
+}
+
+export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
+  const session = unwrapJoin(row.session);
+
+  const startsAt = session?.starts_at ?? row.created_at;
+  const endsAt = session?.ends_at ?? startsAt;
+  const startBangkok = extractBangkokDateAndTime(startsAt);
+
+  return {
+    id: row.id,
+    ticketCode: row.ticket_code,
+    ...mapBookingListingFields(row, startsAt, endsAt),
+    date: startBangkok.dateIso,
+    time: startBangkok.time,
     adults: row.adults,
     youths: row.youths,
     unitAdultPrice: row.unit_price_snapshot,
@@ -459,9 +381,6 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
     notes: row.guest_note ?? undefined,
     isWalkIn: row.is_walk_in,
     paymentMethod: row.payment_method,
-    status: mapDbStatusToTabStatus(row.status),
-    checkedIn: row.status === 'checked_in' || Boolean(row.checked_in_at),
-    checkedInAt: row.checked_in_at ?? undefined,
     createdAt: row.created_at,
     source: 'supabase',
     sessionId: row.session_id,
@@ -469,16 +388,9 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
     studioId: row.studio_id,
     startsAt,
     endsAt,
-    dbStatus: row.status,
     dbPaymentMethod: row.payment_method,
     cancellationPolicySnapshot: row.cancellation_policy_snapshot,
-    transferSlipPath: row.transfer_slip_path,
-    slipCheck: latestSlipCheck(row.payment_verifications),
-    slipReplaced: Boolean(row.slip_replaced_at),
-    slipReplacedAt: row.slip_replaced_at ?? null,
-    rejectionReason: row.rejection_reason,
-    cancelledAt: row.cancelled_at,
-    refundedAt: row.refunded_at,
+    ...mapBookingLifecycleFields(row),
   };
 }
 

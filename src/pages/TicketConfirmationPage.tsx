@@ -14,9 +14,9 @@ import {
 import { useAuthSession } from '../store/auth';
 import {
   fetchBookingById,
-  isLiveBooking,
   type LiveBooking,
 } from '../services/bookingsService';
+import { isLiveBooking } from '../services/bookingDisplay';
 import { getGuestCancellationEligibility } from '../services/cancellationService';
 import { TicketCard } from '../components/booking/TicketCard';
 import { useGuestCancel } from '../components/booking/useGuestCancel';

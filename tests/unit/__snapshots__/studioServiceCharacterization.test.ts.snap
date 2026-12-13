@@ -1,0 +1,132 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildHostVerificationEmail > pins the host_applied message 1`] = `
+{
+  "html": "<p><strong>Updated Host Verification application</strong></p>
+<p><strong>Studio:</strong> Ari &lt;Clay&gt; &amp; &quot;Co&quot;</p>
+<p><strong>Host:</strong> Ploy &lt;b&gt; (ploy@example.com)</p>
+<p><strong>Neighborhood:</strong> Ari</p>
+<p><strong>Categories:</strong> Craft, Raku</p>
+<p>Review this Studio in the <strong>/admin</strong> Host Verification queue.</p>",
+  "subject": "[Goooodstuff] Updated Host Verification application: Ari <Clay> & "Co"",
+  "tags": [
+    {
+      "name": "flow",
+      "value": "host-verification",
+    },
+    {
+      "name": "event",
+      "value": "host_applied",
+    },
+  ],
+  "text": "Updated Host Verification application
+Studio: Ari <Clay> & "Co"
+Host: Ploy <b> (ploy@example.com)
+Neighborhood: Ari
+Categories: Craft, Raku
+Review this Studio in the /admin Host Verification queue.",
+  "to": "admin@goooodstuff.th",
+}
+`;
+
+exports[`buildHostVerificationEmail > pins the host_applied message 2`] = `
+{
+  "html": "<p><strong>New Host Verification application</strong></p>
+<p><strong>Studio:</strong> Ari &lt;Clay&gt; &amp; &quot;Co&quot;</p>
+<p><strong>Host:</strong> Host</p>
+<p><strong>Neighborhood:</strong> Bangkok</p>
+<p><strong>Categories:</strong> Not specified</p>
+<p>Review this Studio in the <strong>/admin</strong> Host Verification queue.</p>",
+  "subject": "[Goooodstuff] New Host Verification application: Ari <Clay> & "Co"",
+  "tags": [
+    {
+      "name": "flow",
+      "value": "host-verification",
+    },
+    {
+      "name": "event",
+      "value": "host_applied",
+    },
+  ],
+  "text": "New Host Verification application
+Studio: Ari <Clay> & "Co"
+Host: Host
+Neighborhood: Bangkok
+Categories: Not specified
+Review this Studio in the /admin Host Verification queue.",
+  "to": "admin@goooodstuff.th",
+}
+`;
+
+exports[`buildHostVerificationEmail > pins the host_approved and host_rejected messages 1`] = `
+{
+  "html": "<p>Sawasdee Ploy &lt;b&gt;,</p>
+<p>Great news — <strong>Ari &lt;Clay&gt; &amp; &quot;Co&quot;</strong> has passed one-time Host Verification on Goooodstuff.</p>
+<p>Your draft Listings are now ready to publish live on Discover.</p>",
+  "subject": "Your Studio "Ari <Clay> & "Co"" is approved on Goooodstuff!",
+  "tags": [
+    {
+      "name": "flow",
+      "value": "host-verification",
+    },
+    {
+      "name": "event",
+      "value": "host_approved",
+    },
+  ],
+  "text": "Sawasdee Ploy <b>,
+Great news — Ari <Clay> & "Co" has passed one-time Host Verification on Goooodstuff.
+Your draft Listings are now ready to publish live on Discover.",
+  "to": "ploy@example.com",
+}
+`;
+
+exports[`buildHostVerificationEmail > pins the host_approved and host_rejected messages 2`] = `
+{
+  "html": "<p>Sawasdee Ploy &lt;b&gt;,</p>
+<p>We reviewed <strong>Ari &lt;Clay&gt; &amp; &quot;Co&quot;</strong> and need a few updates before approving Host Verification:</p>
+<blockquote>Need &lt;i&gt;photos&lt;/i&gt;</blockquote>
+<p>You can update your Studio details in Host Onboarding and resubmit anytime.</p>",
+  "subject": "Action needed for your Goooodstuff Studio "Ari <Clay> & "Co""",
+  "tags": [
+    {
+      "name": "flow",
+      "value": "host-verification",
+    },
+    {
+      "name": "event",
+      "value": "host_rejected",
+    },
+  ],
+  "text": "Sawasdee Ploy <b>,
+We reviewed Ari <Clay> & "Co" and need a few updates before approving Host Verification:
+Reason: Need <i>photos</i>
+You can update your Studio details in Host Onboarding and resubmit anytime.",
+  "to": "ploy@example.com",
+}
+`;
+
+exports[`buildHostVerificationEmail > pins the host_approved and host_rejected messages 3`] = `
+{
+  "html": "<p>Sawasdee Ploy &lt;b&gt;,</p>
+<p>We reviewed <strong>Ari &lt;Clay&gt; &amp; &quot;Co&quot;</strong> and need a few updates before approving Host Verification:</p>
+<blockquote>Please update your Studio details and resubmit.</blockquote>
+<p>You can update your Studio details in Host Onboarding and resubmit anytime.</p>",
+  "subject": "Action needed for your Goooodstuff Studio "Ari <Clay> & "Co""",
+  "tags": [
+    {
+      "name": "flow",
+      "value": "host-verification",
+    },
+    {
+      "name": "event",
+      "value": "host_rejected",
+    },
+  ],
+  "text": "Sawasdee Ploy <b>,
+We reviewed Ari <Clay> & "Co" and need a few updates before approving Host Verification:
+Reason: Please update your Studio details and resubmit.
+You can update your Studio details in Host Onboarding and resubmit anytime.",
+  "to": "ploy@example.com",
+}
+`;

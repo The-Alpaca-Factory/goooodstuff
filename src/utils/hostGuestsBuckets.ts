@@ -1,4 +1,4 @@
-import { isLiveBooking } from '../services/bookingsService';
+import { isLiveBooking } from '../services/bookingDisplay';
 import type { HostGuestBooking } from '../services/hostGuestsService';
 import type { Booking, Listing, Session } from '../types';
 
