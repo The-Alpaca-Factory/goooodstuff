@@ -1,17 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { track } from '../../services/analytics';
-import {
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  Minus,
-  Plus,
-  UserPlus,
-  X,
-} from 'lucide-react';
-import type { Listing, Booking, Session } from '../../types';
-import { formatDateShort, formatPrice } from '../../utils/format';
-import { useAppStore } from '../../store/appStore';
+import { AlertCircle, CheckCircle2, Loader2, UserPlus, X } from 'lucide-react';
+import type { Booking, Listing } from '../../types';
+import { useWalkInForm } from './useWalkInForm';
+import { WalkInParticipants } from './WalkInParticipants';
+import { WalkInSessionPicker } from './WalkInSessionPicker';
 
 interface AddWalkInModalProps {
   open: boolean;
@@ -32,159 +23,37 @@ export function AddWalkInModal({
   onClose,
   onAdded,
 }: AddWalkInModalProps) {
-  const { bookingActions, showToast } = useAppStore();
-
-  const liveSessions = useMemo<Session[]>(() => {
-    return (listing.sessions ?? [])
-      .filter((s) => s.status !== 'cancelled')
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  }, [listing.sessions]);
-
-  const availableDates = useMemo(() => {
-    const dateSet = new Set<string>(liveSessions.map((s) => s.dateIso));
-    return Array.from(dateSet).sort();
-  }, [liveSessions]);
-
-  const initialDate = useMemo(() => {
-    if (defaultDate && availableDates.includes(defaultDate)) {
-      return defaultDate;
-    }
-    const firstOpen = liveSessions.find((s) => s.remainingSeats > 0);
-    if (firstOpen) return firstOpen.dateIso;
-    return availableDates[0] ?? listing.defaultDate;
-  }, [defaultDate, availableDates, liveSessions, listing.defaultDate]);
-
-  const [guestName, setGuestName] = useState('');
-  const [guestContact, setGuestContact] = useState('');
-  const [selectedDate, setSelectedDate] = useState(initialDate);
-  const [selectedSessionId, setSelectedSessionId] = useState<string>('');
-  const [adults, setAdults] = useState(1);
-  const [youth, setYouth] = useState(0);
-  const [guestNote, setGuestNote] = useState('');
-  const [checkInNow, setCheckInNow] = useState(false);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    const nextDate = initialDate;
-    setGuestName('');
-    setGuestContact('');
-    setSelectedDate(nextDate);
-    setAdults(1);
-    setYouth(0);
-    setGuestNote('');
-    setCheckInNow(false);
-    setNameError(null);
-    setSubmitError(null);
-    setSubmitting(false);
-
-    const sessionsOnDate = liveSessions.filter((s) => s.dateIso === nextDate);
-    const preferred =
-      sessionsOnDate.find((s) => s.remainingSeats > 0) ?? sessionsOnDate[0];
-    setSelectedSessionId(preferred?.id ?? '');
-  }, [open, initialDate, liveSessions]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, submitting, onClose]);
+  const form = useWalkInForm({ open, listing, defaultDate, onClose, onAdded });
+  const {
+    availableDates,
+    selectedDate,
+    selectedLiveSession,
+    sessionsForSelectedDate,
+    guestName,
+    setGuestName,
+    guestContact,
+    setGuestContact,
+    adults,
+    setAdults,
+    youth,
+    setYouth,
+    guestNote,
+    setGuestNote,
+    checkInNow,
+    setCheckInNow,
+    nameError,
+    setNameError,
+    submitError,
+    submitting,
+    maxGuests,
+    totalGuests,
+    liveTotal,
+    handleSelectDate,
+    handleSelectLiveSession,
+    handleSubmit,
+  } = form;
 
   if (!open) return null;
-
-  const sessionsForSelectedDate = liveSessions.filter(
-    (s) => s.dateIso === selectedDate,
-  );
-
-  const selectedLiveSession =
-    sessionsForSelectedDate.find((s) => s.id === selectedSessionId) ??
-    sessionsForSelectedDate[0] ??
-    null;
-
-  const maxGuests = Math.max(0, selectedLiveSession?.remainingSeats ?? 0);
-
-  const totalGuests = adults + youth;
-  const liveTotal =
-    adults * listing.price +
-    (listing.youthAllowed ? youth * listing.youthPrice : 0);
-
-  const handleSelectDate = (dateIso: string) => {
-    setSelectedDate(dateIso);
-    setSubmitError(null);
-
-    const matching = liveSessions.filter((s) => s.dateIso === dateIso);
-    const preferred = matching.find((s) => s.remainingSeats > 0) ?? matching[0];
-    setSelectedSessionId(preferred?.id ?? '');
-    if (preferred && adults + youth > preferred.remainingSeats) {
-      const cap = Math.max(1, preferred.remainingSeats);
-      setAdults(Math.min(adults, cap));
-      setYouth(0);
-    }
-  };
-
-  const handleSelectLiveSession = (session: Session) => {
-    setSelectedSessionId(session.id);
-    setSubmitError(null);
-    if (session.remainingSeats > 0 && adults + youth > session.remainingSeats) {
-      setAdults(Math.min(adults, session.remainingSeats));
-      setYouth(0);
-    }
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setSubmitError(null);
-
-    const trimmedName = guestName.trim();
-    if (!trimmedName) {
-      setNameError('Please enter the guest’s name');
-      return;
-    }
-
-    if (!selectedLiveSession) {
-      setSubmitError('Please select a session for this walk-in guest.');
-      return;
-    }
-    if (selectedLiveSession.remainingSeats < totalGuests) {
-      setSubmitError(
-        `Only ${selectedLiveSession.remainingSeats} seat${
-          selectedLiveSession.remainingSeats === 1 ? '' : 's'
-        } remaining for this session.`,
-      );
-      return;
-    }
-
-    setSubmitting(true);
-    const { booking, error } = await bookingActions.addWalkIn({
-      sessionId: selectedLiveSession.id,
-      guestName: trimmedName,
-      guestContact: guestContact.trim(),
-      adults,
-      youths: listing.youthAllowed ? youth : 0,
-      guestNote: guestNote.trim() || null,
-      checkInNow,
-    });
-    setSubmitting(false);
-
-    if (error || !booking) {
-      setSubmitError(error || 'Unable to add walk-in guest. Please try again.');
-      return;
-    }
-
-    if (checkInNow) track('guest_checked_in');
-    showToast(
-      checkInNow
-        ? `Added & checked in ${trimmedName}`
-        : `Added Walk-in Guest ${trimmedName}`,
-    );
-    onAdded?.({ date: selectedLiveSession.dateIso, checkedIn: checkInNow });
-    onClose();
-  };
 
   const sessionHasNoCapacity = maxGuests === 0;
 
@@ -300,200 +169,28 @@ export function AddWalkInModal({
                 />
               </div>
 
-              <div>
-                <p className="text-[13px] font-bold text-foreground">
-                  Session Date
-                </p>
-                {availableDates.length === 0 ? (
-                  <p className="mt-2 rounded-2xl border border-border bg-secondary/60 px-3.5 py-2.5 text-[12px] text-muted-foreground">
-                    No active sessions scheduled yet. Add a session in Edit
-                    Workshop first.
-                  </p>
-                ) : (
-                  <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
-                    {availableDates.map((dateIso) => {
-                      const active = dateIso === selectedDate;
-                      return (
-                        <button
-                          key={dateIso}
-                          type="button"
-                          disabled={submitting}
-                          onClick={() => handleSelectDate(dateIso)}
-                          aria-pressed={active}
-                          className={`shrink-0 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
-                            active
-                              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                              : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                          }`}
-                        >
-                          {formatDateShort(dateIso)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <WalkInSessionPicker
+                availableDates={availableDates}
+                selectedDate={selectedDate}
+                sessionsForSelectedDate={sessionsForSelectedDate}
+                selectedSessionId={selectedLiveSession?.id}
+                submitting={submitting}
+                onSelectDate={handleSelectDate}
+                onSelectSession={handleSelectLiveSession}
+              />
 
-              {availableDates.length > 0 && (
-                <div>
-                  <p className="text-[13px] font-bold text-foreground">
-                    Session Time
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {sessionsForSelectedDate.map((session) => {
-                      const active = session.id === selectedLiveSession?.id;
-                      const full = session.remainingSeats <= 0;
-                      return (
-                        <button
-                          key={session.id}
-                          type="button"
-                          disabled={submitting}
-                          onClick={() => handleSelectLiveSession(session)}
-                          aria-pressed={active}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-bold transition active:scale-95 ${
-                            active
-                              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                              : full
-                                ? 'border-border/70 bg-secondary/60 text-muted-foreground'
-                                : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                          }`}
-                        >
-                          <span>{session.startTime}</span>
-                          <span
-                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-                              active
-                                ? full
-                                  ? 'bg-destructive text-white'
-                                  : 'bg-brand text-brand-foreground'
-                                : full
-                                  ? 'bg-destructive/15 text-destructive'
-                                  : 'bg-secondary text-muted-foreground'
-                            }`}
-                          >
-                            {full ? 'Full' : `${session.remainingSeats} left`}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <div className="flex items-baseline justify-between">
-                  <p className="text-[13px] font-bold text-foreground">
-                    Participants
-                  </p>
-                  <span className="text-[12px] font-medium text-muted-foreground">
-                    {sessionHasNoCapacity
-                      ? 'Session is full'
-                      : `${totalGuests} / ${maxGuests} left`}
-                  </span>
-                </div>
-
-                <div className="mt-2 space-y-3 rounded-3xl border border-border bg-secondary/50 p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-[14px] font-bold text-foreground">
-                        Adult (18+)
-                      </p>
-                      <p className="text-[12px] text-muted-foreground">
-                        {formatPrice(listing.price)} each
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setAdults((a) => (a > 0 && a + youth > 1 ? a - 1 : a))
-                        }
-                        disabled={submitting || adults <= 0 || totalGuests <= 1}
-                        aria-label="Decrease adults"
-                        className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <span
-                        className="min-w-[1.5rem] text-center text-[15px] font-bold tabular-nums text-foreground"
-                        aria-live="polite"
-                      >
-                        {adults}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setAdults((a) =>
-                            totalGuests < maxGuests ? a + 1 : a,
-                          )
-                        }
-                        disabled={submitting || totalGuests >= maxGuests}
-                        aria-label="Increase adults"
-                        className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {listing.youthAllowed && (
-                    <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
-                      <div>
-                        <p className="text-[14px] font-bold text-foreground">
-                          Youth (8–17)
-                        </p>
-                        <p className="text-[12px] text-muted-foreground">
-                          {formatPrice(listing.youthPrice)} each
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setYouth((y) =>
-                              y > 0 && adults + y > 1 ? y - 1 : y,
-                            )
-                          }
-                          disabled={
-                            submitting || youth <= 0 || totalGuests <= 1
-                          }
-                          aria-label="Decrease youth"
-                          className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
-                        >
-                          <Minus size={14} />
-                        </button>
-                        <span
-                          className="min-w-[1.5rem] text-center text-[15px] font-bold tabular-nums text-foreground"
-                          aria-live="polite"
-                        >
-                          {youth}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setYouth((y) =>
-                              totalGuests < maxGuests ? y + 1 : y,
-                            )
-                          }
-                          disabled={submitting || totalGuests >= maxGuests}
-                          aria-label="Increase youth"
-                          className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
-                        >
-                          <Plus size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between border-t border-border/70 pt-3">
-                    <span className="text-[13px] font-semibold text-muted-foreground">
-                      Estimated total
-                    </span>
-                    <span className="text-[17px] font-bold tabular-nums text-foreground">
-                      {formatPrice(liveTotal)}
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <WalkInParticipants
+                listing={listing}
+                adults={adults}
+                youth={youth}
+                totalGuests={totalGuests}
+                maxGuests={maxGuests}
+                liveTotal={liveTotal}
+                submitting={submitting}
+                sessionHasNoCapacity={sessionHasNoCapacity}
+                setAdults={setAdults}
+                setYouth={setYouth}
+              />
 
               <div>
                 <label
