@@ -7,7 +7,7 @@ import {
   isSignInRevisit,
   markSignInReturn,
   readSignInReturn,
-} from '../../src/utils/signInReturn';
+} from '../../../src/checkout/signInReturn';
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>();

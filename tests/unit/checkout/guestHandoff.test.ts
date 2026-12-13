@@ -5,7 +5,7 @@ import {
   pruneExpiredGuestHandoff,
   readGuestHandoff,
   saveGuestHandoff,
-} from '../../src/utils/guestHandoff';
+} from '../../../src/checkout/guestHandoff';
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>();

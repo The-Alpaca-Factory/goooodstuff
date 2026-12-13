@@ -1,4 +1,4 @@
-import { getGuestDetails, type GuestDetails } from './navigation';
+import { getGuestDetails, type GuestDetails } from '../utils/navigation';
 
 const HANDOFF_KEY = 'goooodstuff_guest_handoff_v2';
 // Query parameter that carries the one-time code back from sign-in

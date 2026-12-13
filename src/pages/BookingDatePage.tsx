@@ -21,7 +21,8 @@ import { DateGuestsSection } from '../components/booking/DateGuestsSection';
 import { SessionTimePicker } from '../components/booking/SessionTimePicker';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
-import { buildLoginRedirectUrl, requiresUserSignIn } from '../utils/authStatus';
+import { requiresUserSignIn } from '../utils/authStatus';
+import { beginSignIn } from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import {
   isSessionOpen,
@@ -210,7 +211,7 @@ export default function BookingDatePage() {
     isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
   const currentUrl = `${location.pathname}${location.search}`;
-  const loginRedirectUrl = buildLoginRedirectUrl(currentUrl);
+  const signIn = beginSignIn(currentUrl);
 
   const handleSelectDate = (isoDate: string) => {
     setSelectedDate(isoDate);
@@ -261,9 +262,8 @@ export default function BookingDatePage() {
 
     if (requiresSignIn) {
       const targetBookUrl = `/listings/${listing.slug}/book?${qs.toString()}`;
-      navigate(buildLoginRedirectUrl(targetBookUrl), {
-        state: { from: targetBookUrl },
-      });
+      const bookSignIn = beginSignIn(targetBookUrl);
+      navigate(bookSignIn.to, { state: bookSignIn.state });
       return;
     }
     if (!canContinue) return;
@@ -307,8 +307,8 @@ export default function BookingDatePage() {
             description="You'll need a Goooodstuff account to confirm your booking and receive your Ticket."
           >
             <Link
-              to={loginRedirectUrl}
-              state={{ from: currentUrl }}
+              to={signIn.to}
+              state={signIn.state}
               className="mt-2 inline-flex text-[12.5px] font-bold text-foreground underline decoration-[var(--brand)] decoration-2 underline-offset-4"
             >
               Sign in now →

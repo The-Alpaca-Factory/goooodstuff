@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
-import { buildLoginRedirectUrl } from '../../utils/authStatus';
+import { beginSignIn } from '../../checkout/checkout';
 import {
   createListingNavState,
   type ListingOrigin,
@@ -20,9 +20,10 @@ export function ListingBookBar({
   origin,
   requiresSignIn = false,
 }: ListingBookBarProps) {
-  const targetUrl = requiresSignIn ? buildLoginRedirectUrl(bookPath) : bookPath;
+  const signIn = beginSignIn(bookPath);
+  const targetUrl = requiresSignIn ? signIn.to : bookPath;
   const linkState = requiresSignIn
-    ? { from: bookPath }
+    ? signIn.state
     : createListingNavState(origin);
 
   return (

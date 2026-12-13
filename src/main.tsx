@@ -4,7 +4,7 @@ import App from './App';
 import './index.css';
 import { captureException, startErrorTracking } from './services/analytics';
 import { startBootListingFetch } from './services/listingQuery';
-import { pruneExpiredGuestHandoff } from './utils/guestHandoff';
+import { pruneExpiredCheckout } from './checkout/checkout';
 
 const RELOAD_FLAG = 'goooodstuff_chunk_reload';
 const RELOAD_COOLDOWN_MS = 60_000;
@@ -29,7 +29,7 @@ if (
   void import('./pages/ListingDetailPage');
 }
 
-pruneExpiredGuestHandoff();
+pruneExpiredCheckout();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

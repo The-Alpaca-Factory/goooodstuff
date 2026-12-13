@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   markGoogleSignInStarted,
   takeGoogleSignInStarted,
-} from '../../src/utils/googleSignInMarker';
+} from '../../../src/checkout/googleSignInMarker';
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
