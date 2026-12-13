@@ -1,6 +1,6 @@
 # Goooodstuff
 
-A mobile-first React 19 + Vite proof of concept (POC) for finding and booking activities in Bangkok. It runs on Supabase, which a build and the dev server require (`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`). `localStorage` holds only Saved Listings and the analytics consent. Every push to `main` deploys to the dev environment (a Cloudflare Worker). Production deploys only from a release tag.
+A mobile-first React 19 + Vite proof of concept (POC) for finding and booking activities in Bangkok. It runs on Supabase, which a build and the dev server require (`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`). The `goooodstuff_poc_v1` key will keep only Saved Listings and the analytics consent (#385). Every push to `main` deploys to the dev environment (a Cloudflare Worker). Production deploys only from a release tag.
 
 ## Project rules
 
@@ -11,7 +11,7 @@ These rules protect the app and the deploy. Follow them on every change.
 3. **Never hard-code a root path.** Every deploy serves the app at `/`, but the base path stays configurable through `VITE_BASE_PATH`. Use router links for routes and `import.meta.env.BASE_URL` for assets. Keep `BrowserRouter basename={import.meta.env.BASE_URL}` in `src/App.tsx`.
 4. **Do not break saved state.** The `localStorage` key is `goooodstuff_poc_v1` (`src/store/AppStoreContext.tsx`). If the stored state shape changes, read old values safely (see `src/utils/payment.ts`) or change the key to `goooodstuff_poc_v2`.
 5. **Use `src/utils/navigation.ts` for back navigation.** Pass `createListingNavState(...)` when you open a listing, and read it with `getListingOrigin(...)`. Do not use `navigate(-1)` in the listing or booking flow, because it can loop between the listing and booking steps in the browser history.
-6. **No secrets in the frontend, no real payments.** Supabase is the backend (`docs/adr/0012-remove-the-local-preview-mode.md`). Card payments are a mock flow, and PromptPay uses a static QR with a Transfer Slip check. Every `VITE_*` value is public in the bundle.
+6. **No secrets in the frontend; the app never takes payment.** Supabase is the backend (`docs/adr/0012-remove-the-local-preview-mode.md`). Guests pay the Host directly to the Host's Static PromptPay QR and upload a Transfer Slip, which Slip Check verifies on the Worker. Card payment is not offered; only old Bookings show it. Every `VITE_*` value is public in the bundle.
 7. **Keep migrations backward-compatible.** A deploy applies migrations before the new frontend goes live, so the frontend that is live must keep working on the new schema.
 8. **Keep environments isolated.** Dev and production use separate Workers, Supabase projects and GitHub environments (`docs/adr/0006-dev-on-merge-production-on-release-tag.md`). Never put a production value in the `dev` environment or at repo level. The one exception is the write-only PostHog project key `VITE_POSTHOG_KEY`, which is the same in both (`docs/adr/0010-one-posthog-project-for-all-environments.md`).
 
