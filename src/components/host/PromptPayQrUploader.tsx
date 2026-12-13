@@ -8,6 +8,11 @@ import {
   promptPayIdMirror,
   parsePromptPayQr,
 } from '../../utils/promptpayQr';
+import {
+  JPEG_MIME,
+  PNG_MIME,
+  resizeImageToCanvas,
+} from '../../utils/imageResize';
 import { decodeSlipQrText } from '../../utils/slipQr';
 
 const MAX_QR_DIMENSION = 640;
@@ -48,65 +53,24 @@ async function readQrText(file: File, optimizedDataUrl: string) {
   }
 }
 
-export function optimizeQrImageToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read selected file.'));
-    reader.onload = () => {
-      const src = typeof reader.result === 'string' ? reader.result : '';
-      if (!src) {
-        reject(new Error('Invalid image data.'));
-        return;
-      }
-
-      const img = new Image();
-      img.onerror = () =>
-        reject(new Error('Please choose a valid PNG, JPG, or WebP QR image.'));
-      img.onload = () => {
-        const { naturalWidth: w, naturalHeight: h } = img;
-        if (!w || !h) {
-          reject(new Error('Could not read image dimensions.'));
-          return;
-        }
-
-        const scale = Math.min(1, MAX_QR_DIMENSION / Math.max(w, h));
-        const targetW = Math.max(1, Math.round(w * scale));
-        const targetH = Math.max(1, Math.round(h * scale));
-
-        const canvas = document.createElement('canvas');
-        canvas.width = targetW;
-        canvas.height = targetH;
-
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Canvas processing is unavailable.'));
-          return;
-        }
-
-        // Crisp white backing so transparent PNG QRs stay scannable on any theme
-        // Canvas 2D cannot read CSS variables
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, targetW, targetH);
-        ctx.imageSmoothingEnabled = scale < 1;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, targetW, targetH);
-
-        try {
-          const pngUrl = canvas.toDataURL('image/png');
-          if (pngUrl.length <= MAX_PNG_DATA_URL_LENGTH) {
-            resolve(pngUrl);
-            return;
-          }
-          const jpegUrl = canvas.toDataURL('image/jpeg', QR_JPEG_QUALITY);
-          resolve(jpegUrl);
-        } catch {
-          reject(new Error('Could not process this QR image.'));
-        }
-      };
-      img.src = src;
-    };
-    reader.readAsDataURL(file);
+export async function optimizeQrImageToDataUrl(file: File): Promise<string> {
+  const canvas = await resizeImageToCanvas(file, {
+    maxDimension: MAX_QR_DIMENSION,
+    smoothOnDownscale: true,
+    errors: {
+      read: 'Could not read selected file.',
+      invalid: 'Invalid image data.',
+      decode: 'Please choose a valid PNG, JPG, or WebP QR image.',
+      noContext: 'Canvas processing is unavailable.',
+    },
   });
+  try {
+    const pngUrl = canvas.toDataURL(PNG_MIME);
+    if (pngUrl.length <= MAX_PNG_DATA_URL_LENGTH) return pngUrl;
+    return canvas.toDataURL(JPEG_MIME, QR_JPEG_QUALITY);
+  } catch {
+    throw new Error('Could not process this QR image.');
+  }
 }
 
 export function PromptPayQrUploader({

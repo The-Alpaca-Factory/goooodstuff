@@ -4,6 +4,7 @@ import { PRESET_COVER_PHOTOS } from '../../data/listings';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { uploadListingAsset } from '../../services/hostListingsService';
 import type { ListingImage } from '../../types';
+import { JPEG_MIME, resizeImageToCanvas } from '../../utils/imageResize';
 import { isSafeListingImageUrl } from '../../utils/url';
 
 type PickerTab = 'preset' | 'url' | 'upload';
@@ -18,56 +19,22 @@ interface CoverPhotoPickerProps {
   error?: string;
 }
 
-export function compressImageToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read selected file.'));
-    reader.onload = () => {
-      const src = typeof reader.result === 'string' ? reader.result : '';
-      if (!src) {
-        reject(new Error('Invalid image data.'));
-        return;
-      }
-
-      const img = new Image();
-      img.onerror = () => reject(new Error('File is not a supported image.'));
-      img.onload = () => {
-        const { naturalWidth: w, naturalHeight: h } = img;
-        if (!w || !h) {
-          reject(new Error('Could not read image dimensions.'));
-          return;
-        }
-
-        const scale = Math.min(1, MAX_UPLOAD_DIMENSION / Math.max(w, h));
-        const targetW = Math.max(1, Math.round(w * scale));
-        const targetH = Math.max(1, Math.round(h * scale));
-
-        const canvas = document.createElement('canvas');
-        canvas.width = targetW;
-        canvas.height = targetH;
-
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Canvas compression is unavailable.'));
-          return;
-        }
-
-        // Canvas 2D cannot read CSS variables
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, targetW, targetH);
-        ctx.drawImage(img, 0, 0, targetW, targetH);
-
-        try {
-          const dataUrl = canvas.toDataURL('image/jpeg', UPLOAD_JPEG_QUALITY);
-          resolve(dataUrl);
-        } catch {
-          reject(new Error('Could not compress this image.'));
-        }
-      };
-      img.src = src;
-    };
-    reader.readAsDataURL(file);
+export async function compressImageToDataUrl(file: File): Promise<string> {
+  const canvas = await resizeImageToCanvas(file, {
+    maxDimension: MAX_UPLOAD_DIMENSION,
+    smoothOnDownscale: false,
+    errors: {
+      read: 'Could not read selected file.',
+      invalid: 'Invalid image data.',
+      decode: 'File is not a supported image.',
+      noContext: 'Canvas compression is unavailable.',
+    },
   });
+  try {
+    return canvas.toDataURL(JPEG_MIME, UPLOAD_JPEG_QUALITY);
+  } catch {
+    throw new Error('Could not compress this image.');
+  }
 }
 
 export function CoverPhotoPicker({
