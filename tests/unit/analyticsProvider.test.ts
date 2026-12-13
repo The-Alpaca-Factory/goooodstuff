@@ -26,7 +26,6 @@ import { createAnalyticsConsent } from '../../src/utils/analyticsConsent';
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const auth = {
-  isSupabaseConfigured: false,
   authLoading: false,
   session: null,
   user: null,

@@ -20,7 +20,6 @@ import { ToastProvider } from '../../src/store/ToastContext';
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const auth = {
-  isSupabaseConfigured: false,
   authLoading: false,
   session: null,
   user: null,

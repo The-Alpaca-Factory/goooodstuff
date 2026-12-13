@@ -18,7 +18,6 @@ import { ToastProvider } from '../../src/store/ToastContext';
 const KEY = 'goooodstuff_poc_v1';
 
 const auth = {
-  isSupabaseConfigured: false,
   authLoading: false,
   session: null,
   user: null,
