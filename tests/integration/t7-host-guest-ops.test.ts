@@ -6,7 +6,7 @@ import {
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
-import { createMockEmailTransport } from '../../src/lib/emailTransport';
+import { createInMemoryNotifier } from './helpers/inMemoryNotifier';
 import {
   createPaidBooking,
   createTransferSlipSignedUrl,
@@ -300,10 +300,10 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     expect(signedRes.signedUrl).toContain('token=');
 
     // 4. Host approves booking -> status = confirmed, seats stay held, booking_approved email sent to Guest A
-    const mockEmail = createMockEmailTransport();
+    const notified = createInMemoryNotifier();
     const approveRes = await approveHostBooking(
       guestABookingId,
-      mockEmail.transport,
+      { notifier: notified.notifier },
       hostUser.client,
     );
     expect(approveRes.error).toBeNull();
@@ -321,16 +321,13 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     expect(sessionAfterApprove?.booked_seats).toBe(3);
     expect(sessionAfterApprove?.status).toBe('open');
 
-    // Verify booking_approved email payload sent to Guest A
-    expect(mockEmail.sentMessages).toHaveLength(1);
-    const approvedEmail = mockEmail.sentMessages[0];
-    expect(approvedEmail.to).toBe(guestA.email);
-    expect(approvedEmail.subject).toContain('Talad Noi Woodblock Tote Print');
-    expect(approvedEmail.text).toContain(approveRes.booking!.ticket_code);
-    expect(approvedEmail.text).toContain('Soi Wanit 2 Courtyard');
-    expect(approvedEmail.tags).toEqual([
-      { name: 'event', value: 'booking_approved' },
-    ]);
+    // Verify the booking_approved event was sent for Guest A's Booking
+    expect(notified.sent).toHaveLength(1);
+    expect(notified.sent[0].event).toBe('booking_approved');
+    expect(notified.sent[0].booking.id).toBe(approveRes.booking!.id);
+    expect(notified.sent[0].booking.ticket_code).toBe(
+      approveRes.booking!.ticket_code,
+    );
 
     // 5. Guest A now sees Confirmed Ticket with QR unlocked
     const guestView = await fetchBookingById(guestABookingId, guestA.client);
@@ -408,11 +405,11 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
 
     // 3. Host rejects with required reason -> terminal 'rejected', seats released, session reopened, email sent
     const rejectionReason = 'Transfer amount was ฿900 instead of ฿1,800.';
-    const mockEmail = createMockEmailTransport();
+    const notified = createInMemoryNotifier();
     const rejectRes = await rejectHostBooking(
       guestBBookingId,
       rejectionReason,
-      mockEmail.transport,
+      { notifier: notified.notifier },
       hostUser.client,
     );
     expect(rejectRes.error).toBeNull();
@@ -429,15 +426,11 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     expect(reopenedSession?.booked_seats).toBe(0);
     expect(reopenedSession?.status).toBe('open');
 
-    // Verify booking_rejected email payload
-    expect(mockEmail.sentMessages).toHaveLength(1);
-    const rejectedEmail = mockEmail.sentMessages[0];
-    expect(rejectedEmail.to).toBe(guestB.email);
-    expect(rejectedEmail.text).toContain(rejectionReason);
-    expect(rejectedEmail.text).toContain(`/listings/${listingSlug}/book`);
-    expect(rejectedEmail.tags).toEqual([
-      { name: 'event', value: 'booking_rejected' },
-    ]);
+    // Verify the booking_rejected event carries the reason
+    expect(notified.sent).toHaveLength(1);
+    expect(notified.sent[0].event).toBe('booking_rejected');
+    expect(notified.sent[0].booking.id).toBe(rejectRes.booking!.id);
+    expect(notified.sent[0].booking.rejection_reason).toBe(rejectionReason);
 
     // Verify Guest B sees rejection_reason on My Bookings
     const guestBBookings = await fetchMyBookings(guestB.client);
@@ -538,20 +531,17 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     expect(listingSummary?.checkedInSeats).toBe(3);
 
     // sendOverdueSlipReminder dispatches slip_overdue email to Host
-    const mockEmail = createMockEmailTransport();
+    const notified = createInMemoryNotifier();
     const reminderRes = await sendOverdueSlipReminder(
       overdueRow!,
-      mockEmail.transport,
+      { notifier: notified.notifier },
       hostUser.client,
     );
     expect(reminderRes.error).toBeNull();
     expect(reminderRes.sent).toBe(true);
-    expect(mockEmail.sentMessages).toHaveLength(1);
-    expect(mockEmail.sentMessages[0].to).toBe(hostUser.email);
-    expect(mockEmail.sentMessages[0].subject).toMatch(/over 12 hours/i);
-    expect(mockEmail.sentMessages[0].tags).toEqual([
-      { name: 'event', value: 'slip_overdue' },
-    ]);
+    expect(notified.sent).toHaveLength(1);
+    expect(notified.sent[0].event).toBe('slip_overdue');
+    expect(notified.sent[0].booking.id).toBe(overdueRow!.id);
 
     // Duplicate spam guard: if overdueReminderSentAt is already populated, skip sending
     const duplicateRes = await sendOverdueSlipReminder(
@@ -559,12 +549,12 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
         ...overdueRow!,
         overdueReminderSentAt: new Date().toISOString(),
       },
-      mockEmail.transport,
+      { notifier: notified.notifier },
       hostUser.client,
     );
     expect(duplicateRes.sent).toBe(false);
     expect(duplicateRes.skipped).toMatch(/already sent/i);
-    expect(mockEmail.sentMessages).toHaveLength(1);
+    expect(notified.sent).toHaveLength(1);
   });
 
   it('blocks unauthorized users (other Host, Guest, and anon) from calling any Host operation RPC', async () => {
