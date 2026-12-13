@@ -1,4 +1,5 @@
 import { supabase as defaultSupabase } from '../lib/supabase';
+import { unwrapJoin } from './serviceHelpers';
 import {
   resolveNotifier,
   type BookingNotifier,
@@ -179,11 +180,6 @@ const HOST_BOOKING_SELECT = `
     contact_phone_or_line
   )
 `;
-
-function unwrapJoin<T>(value: T | T[] | null | undefined): T | null {
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value ?? null;
-}
 
 function isSupabaseClientLike(value: unknown): value is DbClient {
   return (
