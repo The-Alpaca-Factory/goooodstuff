@@ -32,13 +32,9 @@ import { PromptPayQrCard } from '../components/booking/PromptPayQrCard';
 import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
 import type { Session } from '../types';
 import { useLiveListing } from '../components/booking/useLiveListing';
-import { buildLoginRedirectUrl, requiresUserSignIn } from '../utils/authStatus';
+import { requiresUserSignIn } from '../utils/authStatus';
 import { isSafeQrImageUrl } from '../utils/url';
-import {
-  createListingNavState,
-  getGuestDetails,
-  getListingOrigin,
-} from '../utils/navigation';
+import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import {
   pickCheckoutDate,
   pickCheckoutSession,
@@ -46,11 +42,12 @@ import {
 } from '../utils/bookingSessionSelection';
 import { copyTextToClipboard } from '../utils/browserActions';
 import {
-  clearGuestHandoff,
-  GUEST_HANDOFF_PARAM,
-  readGuestHandoff,
-  saveGuestHandoff,
-} from '../utils/guestHandoff';
+  beginSignIn,
+  beginSignInFromPay,
+  readCheckout,
+  resumeCheckout,
+  updateCheckout,
+} from '../checkout/checkout';
 import { savePromptPayQr } from '../utils/promptpayQrDownload';
 import type { PreparedSlip } from '../utils/transferSlip';
 import { compressSlipImage } from '../utils/transferSlipImage';
@@ -66,13 +63,7 @@ export default function BookingPayPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
-  const handoffNonce = searchParams.get(GUEST_HANDOFF_PARAM);
-  const [guestFromState] = useState(() => {
-    const fromState = getGuestDetails(location.state);
-    return Object.keys(fromState).length > 0
-      ? fromState
-      : readGuestHandoff(location.pathname, handoffNonce);
-  });
+  const [guestFromState] = useState(() => readCheckout(location));
   const {
     bookingActions,
     getListing,
@@ -92,29 +83,25 @@ export default function BookingPayPage() {
   const handoffHandled = useRef(false);
   useEffect(() => {
     // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
-    if (!handoffNonce || authLoading || handoffHandled.current) return;
+    if (authLoading || handoffHandled.current) return;
+    const resume = resumeCheckout(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        state: location.state,
+      },
+      guestFromState,
+    );
+    if (!resume) return;
     handoffHandled.current = true;
-    clearGuestHandoff();
-    // Drop the used code from the URL, and keep the details in history state so a reload still has them
-    const params = new URLSearchParams(location.search);
-    params.delete(GUEST_HANDOFF_PARAM);
-    const query = params.toString();
-    navigate(`${location.pathname}${query ? `?${query}` : ''}`, {
-      replace: true,
-      state:
-        Object.keys(guestFromState).length > 0
-          ? createListingNavState(origin, guestFromState)
-          : location.state,
-    });
+    navigate(resume.to, { replace: true, state: resume.state });
   }, [
     authLoading,
     guestFromState,
-    handoffNonce,
     location.pathname,
     location.search,
     location.state,
     navigate,
-    origin,
   ]);
 
   const storeListing = getListing(slug);
@@ -230,7 +217,7 @@ export default function BookingPayPage() {
     isLocalAuthenticated: Boolean(profile.isAuthenticated),
   });
   const currentUrl = `${location.pathname}${location.search}`;
-  const loginRedirectUrl = buildLoginRedirectUrl(currentUrl);
+  const loginRedirectUrl = beginSignIn(currentUrl).to;
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
 
@@ -251,20 +238,17 @@ export default function BookingPayPage() {
     'Guest';
   const guestNote = guestFromState.note ?? '';
   const startSignIn = () => {
-    const nonce = saveGuestHandoff(location.pathname, {
-      ...guestFromState,
-      contact: guestContact.trim() || undefined,
-    });
-    const params = new URLSearchParams(location.search);
-    if (nonce) params.set(GUEST_HANDOFF_PARAM, nonce);
-    const returnUrl = `${location.pathname}?${params.toString()}`;
-    navigate(buildLoginRedirectUrl(returnUrl), { state: { from: returnUrl } });
+    const signIn = beginSignInFromPay(
+      location,
+      updateCheckout(guestFromState, guestContact),
+    );
+    navigate(signIn.to, { state: signIn.state });
   };
   // Going back to Review keeps the details the Guest entered
-  const reviewNavState = createListingNavState(origin, {
-    ...guestFromState,
-    contact: guestContact.trim() || undefined,
-  });
+  const reviewNavState = createListingNavState(
+    origin,
+    updateCheckout(guestFromState, guestContact),
+  );
 
   const canSubmit =
     !isSubmitting &&

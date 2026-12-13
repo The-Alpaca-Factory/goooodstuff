@@ -24,10 +24,8 @@ import {
 } from './auth';
 import { parseSafeRedirectPath } from '../utils/navigation';
 import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
-import { clearGuestHandoff } from '../utils/guestHandoff';
-import { clearSignInReturn } from '../utils/signInReturn';
 import { isInvalidAuthSessionError } from '../utils/authSessionError';
-import { markGoogleSignInStarted } from '../utils/googleSignInMarker';
+import { beginGoogleSignIn, clearCheckoutSignIn } from '../checkout/checkout';
 
 function getRedirectUrl(redirectPath?: string | null): string {
   if (typeof window === 'undefined') return '';
@@ -134,8 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ]);
           if (!active) return;
           if (userCheck && isInvalidAuthSessionError(userCheck.error)) {
-            clearGuestHandoff();
-            clearSignInReturn();
+            clearCheckoutSignIn();
             await client.auth.signOut({ scope: 'local' }).catch(() => null);
             if (!active) return;
             setSession(null);
@@ -277,7 +274,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!supabase) {
         return { error: 'Supabase is not configured.' };
       }
-      markGoogleSignInStarted();
+      beginGoogleSignIn();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -294,8 +291,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOutAuth = useCallback(async () => {
     // The next person on this tab must not see this Guest's booking details
-    clearGuestHandoff();
-    clearSignInReturn();
+    clearCheckoutSignIn();
     if (!supabase) return;
     await supabase.auth.signOut();
     setSession(null);
