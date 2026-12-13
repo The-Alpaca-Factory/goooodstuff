@@ -7,7 +7,7 @@ import {
   useAppStore,
   type AppStoreContextValue,
 } from '../../src/store/appStore';
-import { AuthContext, type AuthContextValue } from '../../src/store/auth';
+import { AuthFake, type AuthFakeValue } from './fakes/authFake';
 import { ToastProvider } from '../../src/store/ToastContext';
 import { useToast } from '../../src/store/toast';
 
@@ -25,7 +25,7 @@ const saveProfileToDb = vi.fn();
 const signOutAuth = vi.fn();
 const refreshProfileAndStudio = vi.fn();
 
-function makeAuth(user: { id: string } | null): AuthContextValue {
+function makeAuth(user: { id: string } | null): AuthFakeValue {
   return {
     authLoading: false,
     forcedSignOutCount: 0,
@@ -36,7 +36,7 @@ function makeAuth(user: { id: string } | null): AuthContextValue {
     saveProfileToDb,
     signOutAuth,
     refreshProfileAndStudio,
-  } as unknown as AuthContextValue;
+  } as unknown as AuthFakeValue;
 }
 
 let root: Root;
@@ -54,7 +54,7 @@ function mount(user: { id: string } | null) {
   act(() => {
     root.render(
       createElement(
-        AuthContext.Provider,
+        AuthFake,
         { value: makeAuth(user) },
         createElement(
           ToastProvider,
