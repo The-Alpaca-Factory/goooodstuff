@@ -21,6 +21,7 @@ import { HostLocationStep } from '../components/onboarding/HostLocationStep';
 import { HostStudioNameStep } from '../components/onboarding/HostStudioNameStep';
 import { NameStep } from '../components/onboarding/NameStep';
 import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
+import { track } from '../services/analytics';
 
 type HostStep = 'account' | 'studioName' | 'categories' | 'location' | 'done';
 
@@ -313,6 +314,7 @@ export function HostOnboardingPage() {
 
       await refreshProfileAndStudio();
       setSubmitting(false);
+      track('signup_completed', { role: 'host' });
       clearToast();
       setStep('done');
       return;
@@ -328,6 +330,7 @@ export function HostOnboardingPage() {
       teachingCategories,
       customCategories: parsedCustomCategories,
     });
+    track('signup_completed', { role: 'host' });
     clearToast();
     setStep('done');
   };

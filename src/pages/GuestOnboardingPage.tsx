@@ -15,6 +15,7 @@ import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 import { InterestsStep } from '../components/onboarding/InterestsStep';
 import { NeighborhoodsStep } from '../components/onboarding/NeighborhoodsStep';
 import { CelebrationStep } from '../components/onboarding/CelebrationStep';
+import { track } from '../services/analytics';
 
 type GuestStep = 'name' | 'interests' | 'neighborhoods' | 'celebration';
 
@@ -161,6 +162,7 @@ export function GuestOnboardingPage() {
       customCategories: parsedCustomInterests,
       savedAreas: combinedAreas,
     });
+    track('signup_completed', { role: 'guest' });
     clearToast();
     setStep('celebration');
   };

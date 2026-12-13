@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { captureWorkerEvent } from './analytics';
 import { reportError } from './errorTracking';
 import { errorFields, log } from './log';
 import { bytesToBase64, Slip2GoVerifier } from './payments/slip2go';
@@ -227,6 +228,19 @@ async function insertVerification(
     })
     .select('id')
     .single<{ id: string }>();
+  if (!error && data?.id) {
+    captureWorkerEvent(
+      deps.env,
+      deps.ctx,
+      'slip_checked',
+      {
+        status: result.status,
+        raw_code: result.rawCode,
+        provider: deps.verifier.provider,
+      },
+      deps.fetchImpl ?? fetch,
+    );
+  }
   return { id: data?.id ?? null, error };
 }
 

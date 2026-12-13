@@ -28,6 +28,8 @@ import {
   readSignInReturn,
 } from '../utils/signInReturn';
 import { parseOAuthCallbackError } from '../utils/oauthCallback';
+import { takeGoogleSignInStarted } from '../utils/googleSignInMarker';
+import { track } from '../services/analytics';
 
 const EXAMPLE_EMAIL = 'mint@example.com';
 
@@ -94,6 +96,7 @@ export function LoginPage() {
     if (redirectPath && sessionKey) {
       markSignInReturn({ redirectPath, sessionKey });
     }
+    const fromGoogle = takeGoogleSignInStarted();
     if (dbProfile && !dbProfile.onboarding_completed) {
       navigate(appendRedirectQuery('/onboarding', redirectPath), {
         replace: true,
@@ -106,6 +109,7 @@ export function LoginPage() {
       });
       return;
     }
+    if (fromGoogle) track('login_completed', { method: 'google' });
     navigate(destination, { replace: true });
   }, [
     isSupabaseConfigured,
@@ -146,6 +150,7 @@ export function LoginPage() {
         setError(signInError);
         return;
       }
+      track('login_completed', { method: 'password' });
       showToast('Signed in to Goooodstuff!');
       navigate(destination, { replace: true });
       return;

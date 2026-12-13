@@ -27,6 +27,7 @@ import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { SlipCheckPanel } from '../components/booking/SlipCheckPanel';
 import { createListingNavState } from '../utils/navigation';
 import type { Booking } from '../types';
+import { track } from '../services/analytics';
 
 const SLIP_POLL_INTERVAL_MS = 2500;
 const SLIP_POLL_TIMEOUT_MS = 45_000;
@@ -246,6 +247,7 @@ export default function TicketConfirmationPage() {
         return;
       }
 
+      track('booking_cancelled', { cancelled_by: 'guest' });
       setCancelModalOpen(false);
       setCancelError(null);
       showToast(
@@ -258,6 +260,7 @@ export default function TicketConfirmationPage() {
     }
 
     cancelBooking(bookingId);
+    track('booking_cancelled', { cancelled_by: 'guest' });
     setCancelModalOpen(false);
     setCancelError(null);
     showToast('Booking cancelled');

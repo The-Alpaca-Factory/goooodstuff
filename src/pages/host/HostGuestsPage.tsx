@@ -287,6 +287,7 @@ export default function HostGuestsPage() {
     }
 
     const affected = res.bookings.length;
+    track('session_cancelled', { guests_affected: affected });
     setSessionToCancel(null);
     setSessionCancelReason('');
     setSessionCancelError(null);
