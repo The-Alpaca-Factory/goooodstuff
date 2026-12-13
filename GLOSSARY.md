@@ -179,7 +179,7 @@ A **Host**-uploaded Thai PromptPay QR image that transfers funds directly into t
 _Avoid_: Dynamic QR, Platform QR
 
 **PromptPay Target**:
-The account a **Static PromptPay QR** pays, decoded from the QR at upload: a phone number, a national or tax ID, an e-wallet ID, or a biller ID (shop QR). A **Booking** keeps the **PromptPay Target** it was made with, and that copy is the receiver **Slip Check** compares with the **Transfer Slip**. A QR that cannot be read has no **PromptPay Target**, so its slips go to the **Host**.
+The account a **Static PromptPay QR** pays, decoded from the QR at upload: a phone number, a national or tax ID, an e-wallet ID, or a biller ID (shop QR). It is the receiver that **Slip Check** compares with the **Transfer Slip**. A QR that cannot be read has no **PromptPay Target**, so its slips go to the **Host**.
 _Avoid_: PromptPay ID, Receiver
 
 **Payment Method**:
