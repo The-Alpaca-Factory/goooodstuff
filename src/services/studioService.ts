@@ -1,13 +1,13 @@
 import { getSessionUser } from '../lib/sessionUser';
 import {
   STUDIO_PUBLIC_COLUMNS,
-  supabase as defaultSupabase,
   type ProfileRow,
   type StudioPublicRow,
   type StudioRow,
   type StudioVerificationStatus,
 } from '../lib/supabase';
 import type { EmailMessage, EmailTransport } from '../lib/emailTransport';
+import { resolveClient } from './serviceHelpers';
 import { createApiClient, readSuccess } from '../lib/notificationApi';
 import type { SubmitStudioVerificationInput } from '../types';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
@@ -127,10 +127,6 @@ function getConfiguredAdminEmail(override?: string): string {
       ? (import.meta.env.VITE_ADMIN_NOTIFICATION_EMAIL as string | undefined)
       : undefined;
   return envValue?.trim() || DEFAULT_ADMIN_EMAIL;
-}
-
-function resolveClient(options?: StudioServiceOptions): DbClient | null {
-  return options?.client ?? defaultSupabase;
 }
 
 function escapeHtml(value: string): string {
