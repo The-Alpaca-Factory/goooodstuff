@@ -35,6 +35,7 @@ jobs:
           SENDER_TYPE: ${{ github.event.sender.type }}
           ISSUE_BODY: ${{ github.event.issue.body }}
           ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+          MILESTONE: ${{ github.event.issue.milestone.title }}
         run: |
           # REST only: a GraphQL outage once left the label on an issue with no brief (#274).
           retry() {
@@ -61,6 +62,13 @@ jobs:
               *) echo "- @$SENDER has \`$permission\` access. Only a maintainer with write access can add \`$LABEL\`." >> "$problems" ;;
             esac
           fi
+
+          # The board's swimlanes and the Discord milestone post only see issues with a milestone.
+          case "$MILESTONE" in
+            Business:*|Technical:*) ;;
+            "") echo "- The issue has no milestone. Add one whose title starts with \`Business:\` or \`Technical:\` (see **Milestones** in \`docs/agents/issue-tracker.md\`)." >> "$problems" ;;
+            *) echo "- The milestone \`$MILESTONE\` does not start with \`Business:\` or \`Technical:\`. Move the issue to a milestone that does (see **Milestones** in \`docs/agents/issue-tracker.md\`)." >> "$problems" ;;
+          esac
 
           # shellcheck disable=SC2329 # called through retry
           get_comments() { gh api --paginate --slurp "repos/$REPO/issues/$NUMBER/comments" > "$RUNNER_TEMP/comments.json"; }
@@ -94,7 +102,7 @@ jobs:
           {
             echo "> *This was posted by the Triage gate workflow.*"
             echo
-            echo "I removed \`$LABEL\` and put back \`needs-triage\`. Before an issue is ready, it is grilled with docs and gets an Agent Brief comment (see \`docs/agents/triage-labels.md\`). Fix these, then add \`$LABEL\` again:"
+            echo "I removed \`$LABEL\` and put back \`needs-triage\`. Before an issue is ready, it has a milestone, is grilled with docs and gets an Agent Brief comment (see \`docs/agents/triage-labels.md\`). Fix these, then add \`$LABEL\` again:"
             echo
             cat "$problems"
           } > "$RUNNER_TEMP/comment.md"

@@ -11,6 +11,8 @@ Every pull request links at least one issue in its description:
 
 If no issue exists for the work, create one before you open the pull request. Use the Feature or Bug issue form (`.github/ISSUE_TEMPLATE/`), and give it acceptance criteria. Then link it.
 
+The pull request takes the milestone of the linked issue. The `PR description` workflow copies it, so give the issue a milestone first (see **Milestones** in `docs/agents/issue-tracker.md`).
+
 This rule applies to agents and to people. The `PR description` workflow (`.github/workflows/pr-description.yml`) fails a pull request whose description has no issue reference.
 
 ## Before merge to `main`
