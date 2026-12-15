@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { User } from '@supabase/supabase-js';
-import { fetchMyListingBySlug } from '../../services/hostListingsService';
+import {
+  fetchMyListingBySlug,
+  type FetchMyListingResult,
+} from '../../services/hostListingsService';
 import {
   applyHostBookingUpdate,
   fetchListingBookingsForHost,
   type HostGuestBooking,
 } from '../../services/hostGuestsService';
 import type { DbBookingRow } from '../../services/bookingsService';
-import type { Listing } from '../../types';
+import { queryKeys } from '../../lib/queryKeys';
+import { unwrapService } from '../../lib/queryResult';
 
 interface LiveListOptions {
   slug: string | undefined;
@@ -15,77 +20,103 @@ interface LiveListOptions {
   user: User | null;
 }
 
+type ListingData = Omit<FetchMyListingResult, 'error'>;
+
+interface BookingsData {
+  bookings: HostGuestBooking[];
+}
+
 export function useHostGuestsLiveList({
   slug,
   authLoading,
   user,
 }: LiveListOptions) {
-  const [liveListing, setLiveListing] = useState<Listing | null>(null);
-  const [liveBookings, setLiveBookings] = useState<HostGuestBooking[]>([]);
-  const [loadingLive, setLoadingLive] = useState<boolean>(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  // Background reloads can overlap after quick actions; only the latest may write state.
-  const loadSeq = useRef(0);
+  const client = useQueryClient();
+  const userId = user?.id;
+  const listingEnabled = Boolean(slug) && !authLoading && Boolean(userId);
+  const listingKey = queryKeys.hostListing(userId ?? '', slug ?? '');
+
+  const listingQuery = useQuery<ListingData>({
+    queryKey: listingKey,
+    queryFn: () => unwrapService(fetchMyListingBySlug(slug ?? '')),
+    enabled: listingEnabled,
+    staleTime: 0,
+  });
+  const liveListing = listingQuery.data?.listing ?? null;
+  const listingId = liveListing?.id;
+
+  const bookingsKey = queryKeys.hostGuestBookings(
+    userId ?? '',
+    listingId ?? '',
+  );
+  const bookingsQuery = useQuery<BookingsData>({
+    queryKey: bookingsKey,
+    queryFn: () => unwrapService(fetchListingBookingsForHost(listingId ?? '')),
+    enabled: listingEnabled && Boolean(listingId),
+    staleTime: 0,
+  });
+  const liveBookings = bookingsQuery.data?.bookings ?? [];
+
+  // Retry shows the loading screen; silent reloads do not. The slug keeps a hung Retry from holding another Listing.
+  const [retryingSlug, setRetryingSlug] = useState<string | null>(null);
+  const loadingLive =
+    (slug !== undefined && retryingSlug === slug) ||
+    (listingEnabled &&
+      (listingQuery.isPending ||
+        (Boolean(listingId) && bookingsQuery.isPending)));
+
+  const loadError =
+    listingQuery.error?.message ?? bookingsQuery.error?.message ?? null;
 
   const loadLiveGuestList = useCallback(
     async (opts?: { silent?: boolean }) => {
-      if (!slug) {
-        setLoadingLive(false);
-        return;
+      if (!listingEnabled || !userId || !slug) return;
+      if (!opts?.silent) setRetryingSlug(slug);
+      try {
+        // Without data, invalidate would join a read already in flight, which may predate this action.
+        const listingFilter = {
+          queryKey: queryKeys.hostListing(userId, slug),
+          exact: true,
+        };
+        await client.cancelQueries(listingFilter);
+        await client.invalidateQueries(listingFilter);
+        const freshId = client.getQueryData<ListingData>(
+          queryKeys.hostListing(userId, slug),
+        )?.listing?.id;
+        if (freshId) {
+          const bookingsFilter = {
+            queryKey: queryKeys.hostGuestBookings(userId, freshId),
+            exact: true,
+          };
+          await client.cancelQueries(bookingsFilter);
+          await client.invalidateQueries(bookingsFilter);
+        }
+      } finally {
+        if (!opts?.silent) setRetryingSlug((s) => (s === slug ? null : s));
       }
-      if (authLoading) return;
-      if (!user) {
-        setLiveListing(null);
-        setLiveBookings([]);
-        setLoadingLive(false);
-        return;
-      }
-
-      if (!opts?.silent) {
-        setLoadingLive(true);
-      }
-      setLoadError(null);
-      const seq = ++loadSeq.current;
-
-      const listingRes = await fetchMyListingBySlug(slug);
-      if (seq !== loadSeq.current) return;
-      if (listingRes.error) {
-        setLoadError(listingRes.error);
-        setLoadingLive(false);
-        return;
-      }
-
-      const foundListing = listingRes.listing;
-      setLiveListing(foundListing);
-
-      if (!foundListing?.id) {
-        setLiveBookings([]);
-        setLoadingLive(false);
-        return;
-      }
-
-      const bookingsRes = await fetchListingBookingsForHost(foundListing.id);
-      if (seq !== loadSeq.current) return;
-      if (bookingsRes.error) {
-        setLoadError(bookingsRes.error);
-      } else {
-        setLiveBookings(bookingsRes.bookings);
-      }
-
-      setLoadingLive(false);
     },
-    [slug, authLoading, user],
+    [client, listingEnabled, userId, slug],
   );
 
-  const applyBookingUpdate = useCallback((row: DbBookingRow) => {
-    setLiveBookings((prev) =>
-      prev.map((b) => (b.id === row.id ? applyHostBookingUpdate(b, row) : b)),
-    );
-  }, []);
-
-  useEffect(() => {
-    void loadLiveGuestList();
-  }, [loadLiveGuestList]);
+  // Cancel reads in flight first so an older response cannot bring the old status back.
+  const applyBookingUpdate = useCallback(
+    async (row: DbBookingRow) => {
+      if (!userId || !listingId) return;
+      const key = queryKeys.hostGuestBookings(userId, listingId);
+      await client.cancelQueries({ queryKey: key, exact: true });
+      client.setQueryData<BookingsData>(
+        key,
+        (prev) =>
+          prev && {
+            ...prev,
+            bookings: prev.bookings.map((b) =>
+              b.id === row.id ? applyHostBookingUpdate(b, row) : b,
+            ),
+          },
+      );
+    },
+    [client, userId, listingId],
+  );
 
   return {
     liveListing,
