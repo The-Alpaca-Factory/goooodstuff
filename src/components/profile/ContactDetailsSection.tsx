@@ -30,22 +30,43 @@ export function ContactDetailsSection({
   const form = useForm({
     defaultValues,
     onSubmit: ({ value }) => {
-      updateProfile(
-        buildContactUpdate(profileRef.current.name, value.name, value.contact),
+      const update = buildContactUpdate(
+        profileRef.current.name,
+        value.name,
+        value.contact,
       );
+      // Marks the fields as unchanged, so they follow the saved values again
+      form.reset(
+        {
+          name: update.name ?? '',
+          contact: update.contact ?? '',
+        },
+        { keepDefaultValues: true },
+      );
+      updateProfile(update);
       setContactSaved(true);
       window.setTimeout(() => setContactSaved(false), 1800);
       showToast('Profile details saved');
     },
   });
 
-  // A touched form ignores new defaultValues, so follow the saved values on purpose
+  const userIdRef = useRef(profile.id);
   useEffect(() => {
-    form.reset(
-      { name: profile.name, contact: profile.contact ?? '' },
-      { keepDefaultValues: true },
-    );
-  }, [form, profile.name, profile.contact]);
+    const previousUserId = userIdRef.current;
+    userIdRef.current = profile.id;
+    const saved = { name: profile.name, contact: profile.contact ?? '' };
+
+    // An id that appears is the same User's profile loading late, so typed text stays
+    if (previousUserId && previousUserId !== profile.id) {
+      form.reset(saved, { keepDefaultValues: true });
+      return;
+    }
+    for (const field of ['name', 'contact'] as const) {
+      // Not isTouched: a submit marks every field as touched
+      if (form.getFieldMeta(field)?.isDirty) continue;
+      form.setFieldValue(field, saved[field], { dontUpdateMeta: true });
+    }
+  }, [form, profile.id, profile.name, profile.contact]);
 
   const handleSaveContactDetails = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
