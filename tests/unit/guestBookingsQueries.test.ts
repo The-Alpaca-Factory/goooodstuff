@@ -1,0 +1,424 @@
+// @vitest-environment jsdom
+import { createElement, act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../src/lib/queryClient';
+import { queryKeys } from '../../src/lib/queryKeys';
+import type {
+  DbBookingStatus,
+  LiveBooking,
+} from '../../src/services/bookingsService';
+import { makeBooking } from './fixtures';
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mocks = vi.hoisted(() => ({
+  user: { id: 'u1' } as { id: string } | null,
+  guestCancelBooking: vi.fn(),
+  fetchMyBookings: vi.fn(),
+  fetchBookingById: vi.fn(),
+}));
+
+vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
+vi.mock('../../src/components/NavDrawer', () => ({ NavDrawer: () => null }));
+vi.mock('../../src/store/appStore', () => {
+  const value = {
+    showToast: vi.fn(),
+    refreshLoadedListings: vi.fn(),
+    bookingActions: {
+      cancel: async (id: string) => mocks.guestCancelBooking(id),
+    },
+  };
+  return { useAppStore: () => value };
+});
+vi.mock('../../src/store/auth', () => ({
+  useAuthSession: () => ({ authLoading: false, user: mocks.user }),
+}));
+vi.mock('../../src/services/bookingsService', async (orig) => ({
+  ...(await orig<typeof import('../../src/services/bookingsService')>()),
+  fetchMyBookings: mocks.fetchMyBookings,
+  fetchBookingById: mocks.fetchBookingById,
+}));
+
+import BookingsPage from '../../src/pages/BookingsPage';
+import TicketConfirmationPage from '../../src/pages/TicketConfirmationPage';
+
+const T0 = '2099-01-01T03:00:00.000Z';
+
+function live(
+  dbStatus: DbBookingStatus,
+  over: Partial<LiveBooking> = {},
+): LiveBooking {
+  return {
+    ...makeBooking({ id: 'b1', totalPrice: 0 }),
+    source: 'supabase',
+    sessionId: 's1',
+    listingId: 'l1',
+    studioId: 'st1',
+    startsAt: T0,
+    endsAt: '2099-01-01T05:00:00.000Z',
+    status:
+      dbStatus === 'cancelled' || dbStatus === 'cancelled_refund_pending'
+        ? 'cancelled'
+        : 'upcoming',
+    dbStatus,
+    dbPaymentMethod: 'promptpay',
+    cancellationPolicySnapshot: 'free_24h',
+    ...over,
+  };
+}
+
+const failedCheck = {
+  status: 'mismatch' as const,
+  reason: null,
+  providerRef: null,
+  amount: null,
+  checkedAt: '2026-01-01T10:00:10Z',
+};
+const passedCheck = { ...failedCheck, status: 'passed' as const };
+
+const ok = (booking: LiveBooking | null) => ({ booking, error: null });
+
+let container: HTMLDivElement;
+let root: Root;
+let client: QueryClient;
+
+async function advance(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+// Query hands its updates to React through a timer, so let a few zero-delay timers pass
+async function settle() {
+  for (let i = 0; i < 4; i++) await advance(0);
+}
+
+async function mount(
+  path: string,
+  state?: unknown,
+  withClient: QueryClient = client,
+) {
+  await act(async () => {
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: withClient },
+        createElement(
+          MemoryRouter,
+          { initialEntries: [{ pathname: path, state }] },
+          createElement(
+            Routes,
+            null,
+            createElement(Route, {
+              path: '/bookings',
+              element: createElement(BookingsPage),
+            }),
+            createElement(Route, {
+              path: '/booking/:id/ticket',
+              element: createElement(TicketConfirmationPage),
+            }),
+          ),
+        ),
+      ),
+    );
+  });
+  await settle();
+}
+
+const text = () => container.textContent ?? '';
+const checking = () =>
+  container.querySelector('[data-testid="slip-check-checking"]') !== null;
+
+function button(label: string): HTMLButtonElement {
+  const found = Array.from(container.querySelectorAll('button')).find((b) =>
+    (b.getAttribute('aria-label') ?? b.textContent ?? '')
+      .trim()
+      .includes(label),
+  );
+  if (!found) throw new Error(`No button: ${label}`);
+  return found as HTMLButtonElement;
+}
+
+async function click(label: string) {
+  await act(async () => button(label).click());
+  await settle();
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  mocks.user = { id: 'u1' };
+  client = createQueryClient();
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  mocks.fetchMyBookings.mockResolvedValue({ bookings: [], error: null });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  client.clear();
+  vi.useRealTimers();
+});
+
+const polls = () => mocks.fetchBookingById.mock.calls.length;
+
+describe('Slip Check polling on the Ticket', () => {
+  it('does not poll when no Slip Check was queued', async () => {
+    mocks.fetchBookingById.mockResolvedValue(ok(live('pending_verification')));
+    await mount('/booking/b1/ticket');
+    await advance(10_000);
+    expect(polls()).toBe(1);
+    expect(checking()).toBe(false);
+  });
+
+  it('polls after a queued check and keeps going after a pass until the status changes', async () => {
+    mocks.fetchBookingById.mockResolvedValue(
+      ok(live('pending_verification', { slipCheck: passedCheck })),
+    );
+    await mount('/booking/b1/ticket', { slipChecking: true });
+    expect(checking()).toBe(true);
+    await advance(2500 * 3);
+    expect(polls()).toBe(4);
+    expect(checking()).toBe(true);
+
+    mocks.fetchBookingById.mockResolvedValue(
+      ok(live('confirmed', { slipCheck: passedCheck })),
+    );
+    await advance(2500);
+    expect(polls()).toBe(5);
+    await advance(2500 * 4);
+    expect(polls()).toBe(5);
+    expect(text()).toContain("You're going!");
+  });
+
+  it('stops at a failed result', async () => {
+    mocks.fetchBookingById.mockResolvedValue(ok(live('pending_verification')));
+    await mount('/booking/b1/ticket', { slipChecking: true });
+    mocks.fetchBookingById.mockResolvedValue(
+      ok(live('pending_verification', { slipCheck: failedCheck })),
+    );
+    await advance(2500);
+    await advance(2500 * 4);
+    expect(polls()).toBe(2);
+    expect(checking()).toBe(false);
+  });
+
+  it('keeps the Ticket and keeps polling after a failed poll', async () => {
+    mocks.fetchBookingById.mockResolvedValueOnce(
+      ok(live('pending_verification')),
+    );
+    await mount('/booking/b1/ticket', { slipChecking: true });
+    mocks.fetchBookingById.mockResolvedValueOnce({
+      booking: null,
+      error: 'network down',
+    });
+    await advance(2500);
+    expect(polls()).toBe(2);
+    expect(text()).toContain('Wheel Pottery');
+    expect(text()).not.toContain('Ticket not found');
+    expect(checking()).toBe(true);
+
+    mocks.fetchBookingById.mockResolvedValue(
+      ok(live('pending_verification', { slipCheck: failedCheck })),
+    );
+    await advance(2500);
+    await settle();
+    expect(polls()).toBe(3);
+    await advance(5000);
+    expect(polls()).toBe(3);
+    expect(checking()).toBe(false);
+  });
+
+  it('stops at the timeout, 45 s after checking starts', async () => {
+    mocks.fetchBookingById.mockResolvedValue(ok(live('pending_verification')));
+    await mount('/booking/b1/ticket', { slipChecking: true });
+    await advance(44_000);
+    expect(checking()).toBe(true);
+    await advance(1000);
+    await settle();
+    expect(checking()).toBe(false);
+    const after = polls();
+    await advance(10_000);
+    expect(polls()).toBe(after);
+  });
+
+  it('does not let a Booking cached from the list end the check before the first read', async () => {
+    mocks.fetchMyBookings.mockResolvedValue({ bookings: [], error: null });
+    client.setQueryData(queryKeys.userBookings('u1'), [
+      live('pending_verification', { slipCheck: failedCheck }),
+    ]);
+    await advance(1000);
+    let release: (v: unknown) => void = () => undefined;
+    mocks.fetchBookingById.mockReturnValueOnce(
+      new Promise((r) => (release = r)),
+    );
+    await mount('/booking/b1/ticket', { slipChecking: true });
+    expect(text()).toContain('Wheel Pottery');
+    expect(checking()).toBe(true);
+    await act(async () => release(ok(live('pending_verification'))));
+    await settle();
+    expect(checking()).toBe(true);
+  });
+
+  it('shows a Booking from the cached list at once while the read runs', async () => {
+    client.setQueryData(queryKeys.userBookings('u1'), [live('confirmed')]);
+    mocks.fetchBookingById.mockReturnValueOnce(new Promise(() => undefined));
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain('Wheel Pottery');
+    expect(text()).not.toContain('Loading your Ticket');
+    expect(polls()).toBe(1);
+  });
+
+  it('shows the loading screen with nothing cached, then the error', async () => {
+    let fail: (v: unknown) => void = () => undefined;
+    mocks.fetchBookingById.mockReturnValueOnce(new Promise((r) => (fail = r)));
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain('Loading your Ticket');
+    await act(async () => fail({ booking: null, error: 'boom' }));
+    await settle();
+    expect(text()).toContain('Ticket not found');
+    expect(text()).toContain('boom');
+  });
+
+  it('ignores a poll that answers after a newer read', async () => {
+    mocks.fetchBookingById.mockResolvedValueOnce(
+      ok(live('pending_verification')),
+    );
+    await mount('/booking/b1/ticket', { slipChecking: true });
+    let late: (v: unknown) => void = () => undefined;
+    mocks.fetchBookingById.mockReturnValueOnce(new Promise((r) => (late = r)));
+    await advance(2500);
+    mocks.guestCancelBooking.mockResolvedValue({
+      booking: { status: 'cancelled' },
+      error: null,
+    });
+    mocks.fetchBookingById.mockResolvedValue(ok(live('cancelled')));
+    await click('Cancel Booking');
+    await click('YES, CANCEL');
+    expect(text()).toContain('Cancelled Ticket');
+    await act(async () => late(ok(live('pending_verification'))));
+    await settle();
+    expect(text()).toContain('Cancelled Ticket');
+  });
+});
+
+describe('Bookings cache', () => {
+  it('shows the new Booking Status on My Bookings after a cancel on the Ticket', async () => {
+    mocks.fetchMyBookings.mockResolvedValue({
+      bookings: [live('confirmed')],
+      error: null,
+    });
+    mocks.fetchBookingById.mockResolvedValue(ok(live('confirmed')));
+    await mount('/bookings');
+    expect(text()).toContain('Wheel Pottery');
+    act(() => root.unmount());
+    root = createRoot(container);
+
+    mocks.guestCancelBooking.mockImplementation(async () => {
+      mocks.fetchBookingById.mockResolvedValue(ok(live('cancelled')));
+      mocks.fetchMyBookings.mockResolvedValue({
+        bookings: [live('cancelled')],
+        error: null,
+      });
+      return { booking: { status: 'cancelled' }, error: null };
+    });
+    await mount('/booking/b1/ticket');
+    await click('Cancel Booking');
+    await click('YES, CANCEL');
+    expect(
+      client.getQueryState(queryKeys.userBookings('u1'))?.isInvalidated,
+    ).toBe(true);
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    await mount('/bookings');
+    await click('Cancelled');
+    expect(text()).toContain('Wheel Pottery');
+    expect(text()).not.toContain('Loading your bookings');
+  });
+
+  it('shows the cached list at once on a later visit, then the fresh one', async () => {
+    mocks.fetchMyBookings.mockResolvedValueOnce({
+      bookings: [live('confirmed')],
+      error: null,
+    });
+    await mount('/bookings');
+    act(() => root.unmount());
+    root = createRoot(container);
+
+    let release: (v: unknown) => void = () => undefined;
+    mocks.fetchMyBookings.mockReturnValueOnce(
+      new Promise((r) => (release = r)),
+    );
+    await mount('/bookings');
+    expect(text()).toContain('Wheel Pottery');
+    expect(text()).not.toContain('Loading your bookings');
+    await act(async () => release({ bookings: [], error: null }));
+    await settle();
+    expect(text()).not.toContain('Wheel Pottery');
+  });
+
+  it('shows the error with nothing cached, and loads again on retry', async () => {
+    mocks.fetchMyBookings.mockResolvedValueOnce({
+      bookings: [],
+      error: 'offline',
+    });
+    await mount('/bookings');
+    expect(text()).toContain('offline');
+    mocks.fetchMyBookings.mockResolvedValueOnce({
+      bookings: [live('confirmed')],
+      error: null,
+    });
+    await click('Try again');
+    expect(text()).toContain('Wheel Pottery');
+  });
+
+  it('never shows User A Bookings to User B', async () => {
+    mocks.fetchMyBookings.mockResolvedValueOnce({
+      bookings: [live('confirmed')],
+      error: null,
+    });
+    await mount('/bookings');
+    expect(text()).toContain('Wheel Pottery');
+    act(() => root.unmount());
+    root = createRoot(container);
+
+    mocks.user = null;
+    await mount('/bookings');
+    expect(text()).not.toContain('Wheel Pottery');
+
+    mocks.user = { id: 'u2' };
+    let release: (v: unknown) => void = () => undefined;
+    mocks.fetchMyBookings.mockReturnValueOnce(
+      new Promise((r) => (release = r)),
+    );
+    act(() => root.unmount());
+    root = createRoot(container);
+    await mount('/bookings');
+    expect(text()).not.toContain('Wheel Pottery');
+    expect(text()).toContain('Loading your bookings');
+    await act(async () => release({ bookings: [], error: null }));
+    await settle();
+    expect(text()).not.toContain('Wheel Pottery');
+  });
+
+  it('follows a User change on a mounted page', async () => {
+    mocks.fetchMyBookings.mockResolvedValueOnce({
+      bookings: [live('confirmed')],
+      error: null,
+    });
+    await mount('/bookings');
+    expect(text()).toContain('Wheel Pottery');
+    mocks.user = { id: 'u2' };
+    mocks.fetchMyBookings.mockReturnValueOnce(new Promise(() => undefined));
+    await mount('/bookings');
+    expect(text()).not.toContain('Wheel Pottery');
+  });
+});

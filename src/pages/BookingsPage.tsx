@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
 import { useAuthSession } from '../store/auth';
@@ -11,7 +11,8 @@ import {
   BookingsLoading,
   BookingsSignInPrompt,
 } from '../components/booking/BookingsEmptyStates';
-import { fetchMyBookings, type LiveBooking } from '../services/bookingsService';
+import type { LiveBooking } from '../services/bookingsService';
+import { useMyBookingsQuery } from '../hooks/useGuestBookings';
 import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { countBookingsByTab, filterBookingsByTab } from '../utils/bookingsList';
@@ -23,13 +24,11 @@ const TABS: Array<{ id: BookingTab; label: string }> = [
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
+const EMPTY_BOOKINGS: LiveBooking[] = [];
+
 export default function BookingsPage() {
   const navigate = useNavigate();
   const { authLoading, user } = useAuthSession();
-
-  const [liveBookings, setLiveBookings] = useState<LiveBooking[]>([]);
-  const [loadingLive, setLoadingLive] = useState<boolean>(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<BookingTab>('upcoming');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -37,31 +36,12 @@ export default function BookingsPage() {
     Booking | LiveBooking | null
   >(null);
 
-  const loadBookings = useCallback(async () => {
-    if (!user) {
-      setLiveBookings([]);
-      setLoadingLive(false);
-      setLoadError(null);
-      return;
-    }
-
-    setLoadingLive(true);
-    setLoadError(null);
-    const { bookings: rows, error } = await fetchMyBookings();
-    if (error) {
-      setLoadError(error);
-    } else {
-      setLiveBookings(rows);
-    }
-    setLoadingLive(false);
-  }, [user]);
-
-  useEffect(() => {
-    if (authLoading) return;
-    void loadBookings();
-  }, [authLoading, loadBookings]);
-
-  const bookings = liveBookings;
+  const query = useMyBookingsQuery();
+  const bookings = query.data ?? EMPTY_BOOKINGS;
+  // Retry and a remount after a failure show the loading screen again, as before; a background refresh does not
+  const loadingLive =
+    Boolean(user) && (query.isPending || (query.isError && query.isFetching));
+  const loadError = query.isError ? query.error.message : null;
 
   const counts = useMemo(() => countBookingsByTab(bookings), [bookings]);
 
@@ -74,7 +54,6 @@ export default function BookingsPage() {
     useGuestCancel(async () => {
       setBookingToCancel(null);
       setActiveTab('cancelled');
-      await loadBookings();
     }, bookingToCancel?.activitySlug);
 
   const requiresSignIn = requiresUserSignIn({
@@ -156,7 +135,7 @@ export default function BookingsPage() {
         ) : loadError ? (
           <BookingsLoadError
             message={loadError}
-            onRetry={() => void loadBookings()}
+            onRetry={() => void query.refetch()}
           />
         ) : filteredBookings.length === 0 ? (
           <BookingsEmptyTab activeTab={activeTab} />
