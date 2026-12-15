@@ -11,21 +11,10 @@ import {
 // Stale time 0: Booking Status matters more than saving a request, so a cached Booking shows while a fresh read runs
 export function useMyBookingsQuery() {
   const { authLoading, user } = useAuthSession();
-  const queryClient = useQueryClient();
   const userId = user?.id ?? null;
   return useQuery({
     queryKey: queryKeys.userBookings(userId ?? ''),
-    queryFn: async () => {
-      const startedAt = Date.now();
-      const { bookings } = await unwrapService(fetchMyBookings());
-      for (const booking of bookings) {
-        const key = queryKeys.userBooking(userId ?? '', booking.id);
-        const known = queryClient.getQueryState(key)?.dataUpdatedAt ?? 0;
-        // A single read that answered after this list read began is newer: keep it
-        if (known <= startedAt) queryClient.setQueryData(key, booking);
-      }
-      return bookings;
-    },
+    queryFn: async () => (await unwrapService(fetchMyBookings())).bookings,
     enabled: !authLoading && userId !== null,
     staleTime: 0,
   });
@@ -43,8 +32,9 @@ export function useBookingQuery(
 ) {
   const { authLoading, user } = useAuthSession();
   const userId = user?.id ?? null;
+  const queryClient = useQueryClient();
   const { refetchInterval } = options;
-  return useQuery({
+  const query = useQuery({
     queryKey: queryKeys.userBooking(userId ?? '', bookingId ?? ''),
     queryFn: async () =>
       (await unwrapService(fetchBookingById(bookingId ?? ''))).booking,
@@ -59,6 +49,22 @@ export function useBookingQuery(
           })
       : false,
   });
+
+  // The list holds the same columns and mapping as a single Booking. Whichever was read later stands in, so an older single entry
+  // never beats a newer list. Nothing is written to the cache: a read that was cancelled or whose User left cannot leave a trace.
+  const list = queryClient.getQueryState<LiveBooking[]>(
+    queryKeys.userBookings(userId ?? ''),
+  );
+  const row = list?.data?.find((b) => b.id === bookingId);
+  if (row && list && list.dataUpdatedAt > query.dataUpdatedAt) {
+    return {
+      ...query,
+      data: row,
+      dataUpdatedAt: list.dataUpdatedAt,
+      isPending: false,
+    };
+  }
+  return query;
 }
 
 // One prefix covers the list and every single Booking, so a write refreshes both. The cancel starts at once, before the first await.

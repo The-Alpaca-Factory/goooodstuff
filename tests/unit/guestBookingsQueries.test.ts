@@ -649,3 +649,65 @@ describe('A User-wide invalidation', () => {
     expect(modalOpen()).toBeNull();
   });
 });
+
+describe('A list read that is no longer wanted', () => {
+  const entriesOf = (id: string) =>
+    client.getQueryCache().findAll({ queryKey: ['user', id] });
+
+  it('leaves no entry for the old User after a sign-out', async () => {
+    const answer = holdNext(mocks.fetchMyBookings);
+    await mount('/bookings');
+    client.removeQueries({ queryKey: ['user', 'u1'] });
+    mocks.user = null;
+    await remount();
+    await mount('/bookings');
+    await answer({ bookings: [live('confirmed')], error: null });
+    await settle();
+    expect(entriesOf('u1')).toHaveLength(0);
+  });
+
+  it('leaves no entry for the old User after a User change', async () => {
+    const answer = holdNext(mocks.fetchMyBookings);
+    await mount('/bookings');
+    client.removeQueries({ queryKey: ['user', 'u1'] });
+    mocks.user = { id: 'u2' };
+    await remount();
+    await mount('/bookings');
+    await answer({ bookings: [live('confirmed')], error: null });
+    await settle();
+    expect(entriesOf('u1')).toHaveLength(0);
+  });
+
+  it('does not bring back the old status on a Ticket after a cancel', async () => {
+    const answerOld = holdNext(mocks.fetchMyBookings);
+    await mount('/bookings');
+    await remount();
+
+    mocks.fetchBookingById.mockResolvedValue(ok(live('confirmed')));
+    mocks.guestCancelBooking.mockImplementation(async () => {
+      mocks.fetchBookingById.mockResolvedValue(ok(live('cancelled')));
+      return { booking: { status: 'cancelled' }, error: null };
+    });
+    await mount('/booking/b1/ticket');
+    await click('Cancel Booking');
+    await click('YES, CANCEL');
+    expect(text()).toContain('Cancelled Ticket');
+    await answerOld({ bookings: [live('confirmed')], error: null });
+    await settle();
+    expect(text()).toContain('Cancelled Ticket');
+    expect(text()).not.toContain("You're going!");
+  });
+
+  it('shows a Booking from a loaded list at once on the Ticket', async () => {
+    mocks.fetchMyBookings.mockResolvedValue({
+      bookings: [live('confirmed')],
+      error: null,
+    });
+    await mount('/bookings');
+    await remount();
+    mocks.fetchBookingById.mockReturnValueOnce(new Promise(() => undefined));
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain('Wheel Pottery');
+    expect(text()).not.toContain('Loading your Ticket');
+  });
+});
