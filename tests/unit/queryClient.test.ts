@@ -2,6 +2,7 @@
 import { createElement, act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import {
+  onlineManager,
   QueryClientProvider,
   QueryObserver,
   useQuery,
@@ -68,6 +69,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  onlineManager.setOnline(true);
   act(() => root.unmount());
   container.remove();
   vi.restoreAllMocks();
@@ -89,6 +91,12 @@ describe('unwrapService', () => {
 });
 
 describe('query client defaults', () => {
+  it('turns off refetch on window focus and on reconnect', () => {
+    const defaults = createQueryClient().getDefaultOptions().queries;
+    expect(defaults?.refetchOnWindowFocus).toBe(false);
+    expect(defaults?.refetchOnReconnect).toBe(false);
+  });
+
   let seen: { status: string; message: string | null };
 
   function Probe() {
@@ -116,8 +124,8 @@ describe('query client defaults', () => {
     expect(seen).toEqual({ status: 'error', message: 'nope' });
   });
 
-  it('still runs and fails when the browser reports offline', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  it('still runs and fails when the online manager reports offline', async () => {
+    onlineManager.setOnline(false);
     mountProbe();
     await flush();
     expect(seen.status).toBe('error');

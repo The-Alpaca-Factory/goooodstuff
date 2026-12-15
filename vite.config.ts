@@ -54,6 +54,11 @@ export default defineConfig(({ mode }) => {
               { name: 'supabase-js', test: /node_modules[\\/]@supabase[\\/]/ },
               // Own chunk so the shared vendor chunk stays PostHog-free and PostHog loads only after consent
               { name: 'posthog', test: /node_modules[\\/]posthog-js[\\/]/ },
+              // Own chunk so Discover does not load the form library
+              {
+                name: 'tanstack-form',
+                test: /node_modules[\\/]@tanstack[\\/](react-form|form-core|react-store|store|pacer-lite|devtools-event-client)[\\/]/,
+              },
               { name: 'vendor', test: /node_modules[\\/]/ },
             ],
           },

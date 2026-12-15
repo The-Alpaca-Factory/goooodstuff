@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { isUserScopedKey, userIdOfKey } from '../lib/queryKeys';
 
-// Cancel first: removing a query does not stop its response in flight from being written back.
-export function removeUserQueriesExcept(
+// Removing a query cancels its fetch, so a response in flight is not written back.
+function removeUserQueriesExcept(
   client: QueryClient,
   keepUserId: string | null,
 ): void {
@@ -12,7 +12,6 @@ export function removeUserQueriesExcept(
       isUserScopedKey(query.queryKey) &&
       userIdOfKey(query.queryKey) !== keepUserId,
   };
-  void client.cancelQueries(filters);
   client.removeQueries(filters);
 }
 

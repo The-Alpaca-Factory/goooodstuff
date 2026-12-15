@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 
 // Every key under this prefix holds one User's data and has the User ID second, so one call removes it.
-export const USER_SCOPE = 'user';
+const USER_SCOPE = 'user';
 
 const user = (userId: string) => [USER_SCOPE, userId] as const;
 
@@ -14,16 +14,17 @@ export function userIdOfKey(key: QueryKey): unknown {
 }
 
 export const queryKeys = {
+  // One prefix for the list and each Booking: invalidate it all, or pass exact: true for the list only.
   userBookings: (userId: string) => [...user(userId), 'bookings'] as const,
   userBooking: (userId: string, bookingId: string) =>
-    [...user(userId), 'booking', bookingId] as const,
+    [...user(userId), 'bookings', bookingId] as const,
   hostStudio: (userId: string) => [...user(userId), 'host', 'studio'] as const,
   hostListings: (userId: string) =>
     [...user(userId), 'host', 'listings'] as const,
   hostListing: (userId: string, slug: string) =>
     [...user(userId), 'host', 'listing', slug.trim()] as const,
-  hostGuestListing: (userId: string, slug: string) =>
-    [...user(userId), 'host', 'guests', 'listing', slug.trim()] as const,
+  hostBookingSummaries: (userId: string, studioId: string) =>
+    [...user(userId), 'host', 'bookingSummaries', studioId] as const,
   hostGuestBookings: (userId: string, listingId: string) =>
     [...user(userId), 'host', 'guests', 'bookings', listingId] as const,
   adminStudioQueue: (userId: string) =>
