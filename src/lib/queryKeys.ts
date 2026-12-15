@@ -29,12 +29,18 @@ export const queryKeys = {
     [...user(userId), 'host', 'guests', 'bookings', listingId] as const,
   adminStudioQueue: (userId: string) =>
     [...user(userId), 'admin', 'studioQueue'] as const,
-  reviewEligibility: (userId: string, slug: string) =>
-    [...user(userId), 'reviewEligibility', slug.trim()] as const,
+  reviewEligibility: (userId: string, listingId: string) =>
+    [...user(userId), 'reviewEligibility', listingId] as const,
   discoverListings: () => ['listings', 'discover'] as const,
   savedListings: (slugs: readonly string[]) =>
     ['listings', 'saved', [...slugs].sort()] as const,
   listing: (slug: string) => ['listings', 'detail', slug.trim()] as const,
   listingReviews: (slug: string) =>
     ['listings', 'reviews', slug.trim()] as const,
+  // Prefixes of every Listing page read, for an invalidation that does not know the slug
+  listingDetails: () => ['listings', 'detail'] as const,
+  allListingReviews: () => ['listings', 'reviews'] as const,
+  // One read per opened Checkout step: no other read can be joined, so the first answer is always fresh
+  checkoutListing: (slug: string, readId: number) =>
+    ['listings', 'checkout', slug.trim(), readId] as const,
 };

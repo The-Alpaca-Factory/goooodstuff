@@ -165,7 +165,10 @@ async function open(path: string) {
   await flush();
 }
 
-const go = (path: string) => act(async () => void navigate(path));
+const go = async (path: string) => {
+  await act(async () => void navigate(path));
+  await flush();
+};
 const text = () => container.textContent ?? '';
 
 function resetCaches() {
@@ -238,9 +241,9 @@ describe('Listing page: 30-second window', () => {
     await go('/listings/pottery');
     expect(mocks.fetchListing).toHaveBeenCalledTimes(1);
 
+    await go('/away');
     resetCaches();
     mocks.fetchListing.mockResolvedValueOnce({ listing: null, error: 'boom' });
-    await go('/away');
     await go('/listings/pottery');
     expect(text()).toContain('Listing not found');
     await go('/away');
