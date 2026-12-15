@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useForm, useSelector } from '@tanstack/react-form';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -20,7 +21,7 @@ import { BookedGuestContactSection } from '../../components/host/studioProfile/B
 import { NeighborhoodPicker } from '../../components/host/studioProfile/NeighborhoodPicker';
 import { TeachingCategoriesField } from '../../components/host/studioProfile/TeachingCategoriesField';
 import { VerificationStatusSection } from '../../components/host/studioProfile/VerificationStatusSection';
-import type { ListingCategory, StudioVerificationStatus } from '../../types';
+import type { StudioVerificationStatus } from '../../types';
 import { isPresetNeighborhood } from '../../utils/neighborhoods';
 import { parseCustomCategories } from '../../utils/personalization';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
@@ -30,9 +31,25 @@ import {
   getStudioVerificationNotice,
   normalizeStudioProfileInput,
   validateStudioProfileForm,
-  type StudioProfileFormErrors,
   type StudioProfileFormValues,
 } from '../../utils/studioProfile';
+import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
+
+interface StudioProfilePageValues extends StudioProfileFormValues {
+  isOtherNeighborhood: boolean;
+  customNeighborhood: string;
+}
+
+function buildPageValues(
+  values: StudioProfileFormValues,
+): StudioProfilePageValues {
+  const isOtherNeighborhood = !isPresetNeighborhood(values.primaryNeighborhood);
+  return {
+    ...values,
+    isOtherNeighborhood,
+    customNeighborhood: isOtherNeighborhood ? values.primaryNeighborhood : '',
+  };
+}
 
 export default function HostStudioProfilePage() {
   const { profile, updateStudioProfile } = useAppStore();
@@ -52,31 +69,60 @@ export default function HostStudioProfilePage() {
     onLoaded: (loaded) => {
       if (loaded && !hydratedRef.current) {
         hydratedRef.current = true;
-        const nextForm = buildInitialStudioProfileForm(
-          profileRef.current,
-          loaded,
+        form.reset(
+          buildPageValues(
+            buildInitialStudioProfileForm(profileRef.current, loaded),
+          ),
+          { keepDefaultValues: true },
         );
-        setForm(nextForm);
-        const isCustom = !isPresetNeighborhood(nextForm.primaryNeighborhood);
-        setIsOtherNeighborhood(isCustom);
-        setCustomNeighborhood(isCustom ? nextForm.primaryNeighborhood : '');
       }
     },
   });
 
-  const initialForm = buildInitialStudioProfileForm(profile, dbStudio);
-  const [form, setForm] = useState<StudioProfileFormValues>(initialForm);
-  const [isOtherNeighborhood, setIsOtherNeighborhood] = useState<boolean>(
-    () => !isPresetNeighborhood(initialForm.primaryNeighborhood),
-  );
-  const [customNeighborhood, setCustomNeighborhood] = useState<string>(() =>
-    isPresetNeighborhood(initialForm.primaryNeighborhood)
-      ? ''
-      : initialForm.primaryNeighborhood,
-  );
-  const [errors, setErrors] = useState<StudioProfileFormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
+  const [defaultValues] = useState(() =>
+    buildPageValues(buildInitialStudioProfileForm(profile, dbStudio)),
+  );
+
+  const form = useForm({
+    defaultValues,
+    validators: {
+      onSubmit: ({ value }) => toFormErrors(validateStudioProfileForm(value)),
+    },
+    onSubmitInvalid: ({ value }) => focusFirstError(value),
+    onSubmit: async ({ value, formApi }) => {
+      const normalized = normalizeStudioProfileInput(value);
+      const res = await updateStudioProfile(normalized);
+      if (res.error) {
+        setSubmitError(res.error);
+        return;
+      }
+
+      if (res.studio) setStudio(res.studio);
+      const savedProfile = res.studio
+        ? profileRef.current
+        : applyStudioProfileUpdateToUserProfile(profileRef.current, normalized);
+      const { isOtherNeighborhood, customNeighborhood } = formApi.state.values;
+      formApi.reset(
+        {
+          ...buildInitialStudioProfileForm(savedProfile, res.studio ?? null),
+          isOtherNeighborhood,
+          customNeighborhood,
+        },
+        { keepDefaultValues: true },
+      );
+    },
+  });
+  const saving = useSelector(form.store, (state) => state.isSubmitting);
+  const isOtherNeighborhood = useSelector(
+    form.store,
+    (state) => state.values.isOtherNeighborhood,
+  );
+  const customNeighborhood = useSelector(
+    form.store,
+    (state) => state.values.customNeighborhood,
+  );
 
   const lastUserIdRef = useRef<string | null>(null);
   const customNeighborhoodInputRef = useRef<HTMLInputElement>(null);
@@ -110,96 +156,34 @@ export default function HostStudioProfilePage() {
     verificationStatus,
     rejectionNote,
   );
-  const parsedCustomPreview = parseCustomCategories(form.customCategoriesText);
 
-  const handleToggleCategory = (category: ListingCategory) => {
-    setForm((prev) => ({
-      ...prev,
-      teachingCategories: prev.teachingCategories.includes(category)
-        ? prev.teachingCategories.filter((item) => item !== category)
-        : [...prev.teachingCategories, category],
-    }));
-  };
+  const scrollToField = (element: HTMLElement | null) =>
+    element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-  const handleSelectPresetNeighborhood = (presetName: string) => {
-    setIsOtherNeighborhood(false);
-    setForm((prev) => ({ ...prev, primaryNeighborhood: presetName }));
-    setErrors((prev) => ({ ...prev, primaryNeighborhood: undefined }));
-  };
-
-  const handleSelectOtherNeighborhood = () => {
-    setIsOtherNeighborhood(true);
-    setForm((prev) => ({ ...prev, primaryNeighborhood: customNeighborhood }));
-    setErrors((prev) => ({ ...prev, primaryNeighborhood: undefined }));
-    setTimeout(() => customNeighborhoodInputRef.current?.focus(), 0);
-  };
-
-  const handleCustomNeighborhoodChange = (next: string) => {
-    setCustomNeighborhood(next);
-    setForm((prev) => ({ ...prev, primaryNeighborhood: next }));
-    if (next.trim() && errors.primaryNeighborhood) {
-      setErrors((prev) => ({ ...prev, primaryNeighborhood: undefined }));
+  const focusFirstError = (values: StudioProfilePageValues) => {
+    const errors = validateStudioProfileForm(values);
+    if (errors.name) {
+      scrollToField(nameInputRef.current);
+      nameInputRef.current?.focus();
+    } else if (errors.primaryNeighborhood) {
+      if (values.isOtherNeighborhood) {
+        scrollToField(customNeighborhoodInputRef.current);
+        customNeighborhoodInputRef.current?.focus();
+      } else {
+        scrollToField(neighborhoodSectionRef.current);
+      }
+    } else if (errors.defaultGoogleMapsUrl) {
+      scrollToField(googleMapsInputRef.current);
+      googleMapsInputRef.current?.focus();
     }
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (saving) return;
-
+    if (form.state.isSubmitting) return;
     setSubmitError(null);
-    const nextErrors = validateStudioProfileForm(form);
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      if (nextErrors.name) {
-        nameInputRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-        });
-        nameInputRef.current?.focus();
-      } else if (nextErrors.primaryNeighborhood) {
-        if (isOtherNeighborhood) {
-          customNeighborhoodInputRef.current?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'center',
-          });
-          customNeighborhoodInputRef.current?.focus();
-        } else {
-          neighborhoodSectionRef.current?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'center',
-          });
-        }
-      } else if (nextErrors.defaultGoogleMapsUrl) {
-        googleMapsInputRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-        });
-        googleMapsInputRef.current?.focus();
-      }
-      return;
-    }
-
-    setSaving(true);
-    const normalized = normalizeStudioProfileInput(form);
-    const res = await updateStudioProfile(normalized);
-    setSaving(false);
-
-    if (res.error) {
-      setSubmitError(res.error);
-      return;
-    }
-
-    if (res.studio) {
-      setStudio(res.studio);
-      setForm(buildInitialStudioProfileForm(profileRef.current, res.studio));
-    } else {
-      setForm(
-        buildInitialStudioProfileForm(
-          applyStudioProfileUpdateToUserProfile(profileRef.current, normalized),
-          null,
-        ),
-      );
-    }
+    clearSubmitErrors(form);
+    await form.handleSubmit();
   };
 
   return (
@@ -247,8 +231,12 @@ export default function HostStudioProfilePage() {
         </div>
       ) : !hasStudio ? (
         <HostStudioOnboardingPrompt />
-      ) : (
+      ) : null}
+
+      {/* Hidden, not unmounted, during a reload: a form.Field drops its error when it unmounts */}
+      {hasStudio && !needsAuth && (
         <form
+          hidden={loading || authLoading}
           onSubmit={(e) => void handleSubmit(e)}
           noValidate
           className="flex min-h-0 flex-1 flex-col"
@@ -287,65 +275,72 @@ export default function HostStudioProfilePage() {
               </div>
             )}
 
-            <div>
-              <label
-                htmlFor="studio-profile-name"
-                className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-              >
-                Studio name <span className="text-destructive">*</span>
-              </label>
-              <input
-                ref={nameInputRef}
-                id="studio-profile-name"
-                type="text"
-                value={form.name}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setForm((prev) => ({ ...prev, name: next }));
-                  if (errors.name && next.trim()) {
-                    setErrors((prev) => ({ ...prev, name: undefined }));
-                  }
-                }}
-                placeholder="e.g. Ari Clay Collective"
-                aria-invalid={Boolean(errors.name)}
-                aria-describedby={
-                  errors.name ? 'studio-profile-name-error' : undefined
-                }
-                className={`h-13 w-full rounded-2xl border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
-                  errors.name
-                    ? 'border-destructive focus:border-destructive'
-                    : 'border-border focus:border-2 focus:border-[var(--ink)]/60'
-                }`}
-              />
-              {errors.name && (
-                <p
-                  id="studio-profile-name-error"
-                  role="alert"
-                  className="mt-1.5 text-[12.5px] font-medium text-destructive"
-                >
-                  {errors.name}
-                </p>
-              )}
-            </div>
+            <form.Field name="name">
+              {(field) => {
+                const error = field.state.meta.errors[0];
+                return (
+                  <div>
+                    <label
+                      htmlFor="studio-profile-name"
+                      className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                    >
+                      Studio name <span className="text-destructive">*</span>
+                    </label>
+                    <input
+                      ref={nameInputRef}
+                      id="studio-profile-name"
+                      type="text"
+                      value={field.state.value}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        // Blank text keeps the required error on screen
+                        field.setValue(next, { dontValidate: !next.trim() });
+                      }}
+                      placeholder="e.g. Ari Clay Collective"
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={
+                        error ? 'studio-profile-name-error' : undefined
+                      }
+                      className={`h-13 w-full rounded-2xl border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
+                        error
+                          ? 'border-destructive focus:border-destructive'
+                          : 'border-border focus:border-2 focus:border-[var(--ink)]/60'
+                      }`}
+                    />
+                    {error && (
+                      <p
+                        id="studio-profile-name-error"
+                        role="alert"
+                        className="mt-1.5 text-[12.5px] font-medium text-destructive"
+                      >
+                        {error}
+                      </p>
+                    )}
+                  </div>
+                );
+              }}
+            </form.Field>
 
-            <div>
-              <label
-                htmlFor="studio-profile-bio"
-                className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-              >
-                Studio bio
-              </label>
-              <textarea
-                id="studio-profile-bio"
-                rows={4}
-                value={form.bio}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, bio: e.target.value }))
-                }
-                placeholder="Share your Bangkok studio story, teaching approach, and neighborhood landmarks."
-                className="w-full rounded-2xl border border-border bg-card px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
-              />
-            </div>
+            <form.Field name="bio">
+              {(field) => (
+                <div>
+                  <label
+                    htmlFor="studio-profile-bio"
+                    className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                  >
+                    Studio bio
+                  </label>
+                  <textarea
+                    id="studio-profile-bio"
+                    rows={4}
+                    value={field.state.value}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                    placeholder="Share your Bangkok studio story, teaching approach, and neighborhood landmarks."
+                    className="w-full rounded-2xl border border-border bg-card px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
+                  />
+                </div>
+              )}
+            </form.Field>
 
             <section
               aria-label="Default Workshop Location"
@@ -362,181 +357,205 @@ export default function HostStudioProfilePage() {
                 </p>
               </div>
 
-              <NeighborhoodPicker
-                sectionRef={neighborhoodSectionRef}
-                customInputRef={customNeighborhoodInputRef}
-                primaryNeighborhood={form.primaryNeighborhood}
-                isOtherNeighborhood={isOtherNeighborhood}
-                customNeighborhood={customNeighborhood}
-                error={errors.primaryNeighborhood}
-                onSelectPreset={handleSelectPresetNeighborhood}
-                onSelectOther={handleSelectOtherNeighborhood}
-                onCustomChange={handleCustomNeighborhoodChange}
-              />
-
-              <div>
-                <label
-                  htmlFor="studio-profile-meeting-point"
-                  className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-                >
-                  Default venue / meeting point
-                </label>
-                <input
-                  id="studio-profile-meeting-point"
-                  type="text"
-                  value={form.defaultMeetingPoint}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      defaultMeetingPoint: e.target.value,
-                    }))
-                  }
-                  placeholder="Ari Clay Studio, Soi Ari 4 (2 min from BTS Ari)"
-                  className="h-13 w-full rounded-2xl border border-border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="studio-profile-google-maps-url"
-                  className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-                >
-                  Default Google Maps link
-                </label>
-                <div className="relative">
-                  <Link2
-                    size={16}
-                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <input
-                    ref={googleMapsInputRef}
-                    id="studio-profile-google-maps-url"
-                    type="url"
-                    inputMode="url"
-                    value={form.defaultGoogleMapsUrl}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setForm((prev) => ({
-                        ...prev,
-                        defaultGoogleMapsUrl: next,
-                      }));
-                      if (errors.defaultGoogleMapsUrl) {
-                        setErrors((prev) => ({
-                          ...prev,
-                          defaultGoogleMapsUrl: undefined,
-                        }));
-                      }
+              <form.Field name="primaryNeighborhood">
+                {(field) => (
+                  <NeighborhoodPicker
+                    sectionRef={neighborhoodSectionRef}
+                    customInputRef={customNeighborhoodInputRef}
+                    primaryNeighborhood={field.state.value}
+                    isOtherNeighborhood={isOtherNeighborhood}
+                    customNeighborhood={customNeighborhood}
+                    error={field.state.meta.errors[0]}
+                    onSelectPreset={(presetName) => {
+                      form.setFieldValue('isOtherNeighborhood', false);
+                      field.handleChange(presetName);
                     }}
-                    placeholder="https://maps.app.goo.gl/..."
-                    aria-invalid={Boolean(errors.defaultGoogleMapsUrl)}
-                    aria-describedby={
-                      errors.defaultGoogleMapsUrl
-                        ? 'studio-profile-google-maps-error'
-                        : 'studio-profile-google-maps-hint'
-                    }
-                    className={`h-13 w-full rounded-2xl border bg-card pl-10 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
-                      errors.defaultGoogleMapsUrl
-                        ? 'border-destructive focus:border-destructive'
-                        : 'border-border focus:border-2 focus:border-[var(--ink)]/60'
-                    }`}
+                    onSelectOther={() => {
+                      form.setFieldValue('isOtherNeighborhood', true);
+                      field.handleChange(customNeighborhood);
+                      setTimeout(
+                        () => customNeighborhoodInputRef.current?.focus(),
+                        0,
+                      );
+                    }}
+                    onCustomChange={(next) => {
+                      form.setFieldValue('customNeighborhood', next);
+                      field.setValue(next, { dontValidate: !next.trim() });
+                    }}
                   />
-                </div>
-                {errors.defaultGoogleMapsUrl ? (
-                  <p
-                    id="studio-profile-google-maps-error"
-                    role="alert"
-                    className="mt-1.5 text-[12.5px] font-medium text-destructive"
-                  >
-                    {errors.defaultGoogleMapsUrl}
-                  </p>
-                ) : (
-                  <p
-                    id="studio-profile-google-maps-hint"
-                    className="mt-1.5 text-[12px] text-muted-foreground"
-                  >
-                    Optional · Must be a valid https:// link.
-                  </p>
                 )}
-              </div>
+              </form.Field>
 
-              <div>
-                <label
-                  htmlFor="studio-profile-meeting-note"
-                  className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-                >
-                  Default arrival directions / note
-                </label>
-                <textarea
-                  id="studio-profile-meeting-note"
-                  rows={3}
-                  value={form.defaultMeetingNote}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      defaultMeetingNote: e.target.value,
-                    }))
-                  }
-                  placeholder="2nd floor above the matcha cafe, ring green gate"
-                  className="w-full rounded-2xl border border-border bg-card px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
-                />
-              </div>
+              <form.Field name="defaultMeetingPoint">
+                {(field) => (
+                  <div>
+                    <label
+                      htmlFor="studio-profile-meeting-point"
+                      className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                    >
+                      Default venue / meeting point
+                    </label>
+                    <input
+                      id="studio-profile-meeting-point"
+                      type="text"
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      placeholder="Ari Clay Studio, Soi Ari 4 (2 min from BTS Ari)"
+                      className="h-13 w-full rounded-2xl border border-border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
+                    />
+                  </div>
+                )}
+              </form.Field>
+
+              <form.Field name="defaultGoogleMapsUrl">
+                {(field) => {
+                  const error = field.state.meta.errors[0];
+                  return (
+                    <div>
+                      <label
+                        htmlFor="studio-profile-google-maps-url"
+                        className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                      >
+                        Default Google Maps link
+                      </label>
+                      <div className="relative">
+                        <Link2
+                          size={16}
+                          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        <input
+                          ref={googleMapsInputRef}
+                          id="studio-profile-google-maps-url"
+                          type="url"
+                          inputMode="url"
+                          value={field.state.value}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                          placeholder="https://maps.app.goo.gl/..."
+                          aria-invalid={Boolean(error)}
+                          aria-describedby={
+                            error
+                              ? 'studio-profile-google-maps-error'
+                              : 'studio-profile-google-maps-hint'
+                          }
+                          className={`h-13 w-full rounded-2xl border bg-card pl-10 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
+                            error
+                              ? 'border-destructive focus:border-destructive'
+                              : 'border-border focus:border-2 focus:border-[var(--ink)]/60'
+                          }`}
+                        />
+                      </div>
+                      {error ? (
+                        <p
+                          id="studio-profile-google-maps-error"
+                          role="alert"
+                          className="mt-1.5 text-[12.5px] font-medium text-destructive"
+                        >
+                          {error}
+                        </p>
+                      ) : (
+                        <p
+                          id="studio-profile-google-maps-hint"
+                          className="mt-1.5 text-[12px] text-muted-foreground"
+                        >
+                          Optional · Must be a valid https:// link.
+                        </p>
+                      )}
+                    </div>
+                  );
+                }}
+              </form.Field>
+
+              <form.Field name="defaultMeetingNote">
+                {(field) => (
+                  <div>
+                    <label
+                      htmlFor="studio-profile-meeting-note"
+                      className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                    >
+                      Default arrival directions / note
+                    </label>
+                    <textarea
+                      id="studio-profile-meeting-note"
+                      rows={3}
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      placeholder="2nd floor above the matcha cafe, ring green gate"
+                      className="w-full rounded-2xl border border-border bg-card px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
+                    />
+                  </div>
+                )}
+              </form.Field>
             </section>
 
-            <BookedGuestContactSection
-              value={form.hostContact}
-              onChange={(hostContact) =>
-                setForm((prev) => ({ ...prev, hostContact }))
-              }
-            />
-
-            <TeachingCategoriesField
-              selectedCategories={form.teachingCategories}
-              onToggle={handleToggleCategory}
-            />
-
-            <div>
-              <label
-                htmlFor="studio-profile-custom-categories"
-                className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-              >
-                Custom specialties
-              </label>
-              <input
-                id="studio-profile-custom-categories"
-                type="text"
-                value={form.customCategoriesText}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    customCategoriesText: e.target.value,
-                  }))
-                }
-                placeholder="e.g. Wheel Throwing, Glazing, Matcha"
-                className="h-13 w-full rounded-2xl border border-border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
-              />
-              <p className="mt-1.5 text-[12px] text-muted-foreground">
-                Separate multiple specialties with commas.
-              </p>
-
-              {parsedCustomPreview.length > 0 && (
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {parsedCustomPreview.map((item) => (
-                    <span
-                      key={item}
-                      className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11.5px] font-semibold text-foreground"
-                    >
-                      <Sparkles
-                        size={11}
-                        className="text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                      <span>{item}</span>
-                    </span>
-                  ))}
-                </div>
+            <form.Field name="hostContact">
+              {(field) => (
+                <BookedGuestContactSection
+                  value={field.state.value}
+                  onChange={field.handleChange}
+                />
               )}
-            </div>
+            </form.Field>
+
+            <form.Field name="teachingCategories">
+              {(field) => (
+                <TeachingCategoriesField
+                  selectedCategories={field.state.value}
+                  onToggle={(category) =>
+                    field.handleChange((prev) =>
+                      prev.includes(category)
+                        ? prev.filter((item) => item !== category)
+                        : [...prev, category],
+                    )
+                  }
+                />
+              )}
+            </form.Field>
+
+            <form.Field name="customCategoriesText">
+              {(field) => {
+                const customPreview = parseCustomCategories(field.state.value);
+                return (
+                  <div>
+                    <label
+                      htmlFor="studio-profile-custom-categories"
+                      className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                    >
+                      Custom specialties
+                    </label>
+                    <input
+                      id="studio-profile-custom-categories"
+                      type="text"
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      placeholder="e.g. Wheel Throwing, Glazing, Matcha"
+                      className="h-13 w-full rounded-2xl border border-border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
+                    />
+                    <p className="mt-1.5 text-[12px] text-muted-foreground">
+                      Separate multiple specialties with commas.
+                    </p>
+
+                    {customPreview.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {customPreview.map((item) => (
+                          <span
+                            key={item}
+                            className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11.5px] font-semibold text-foreground"
+                          >
+                            <Sparkles
+                              size={11}
+                              className="text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            <span>{item}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              }}
+            </form.Field>
           </div>
 
           <div className="shrink-0 border-t border-border/70 bg-background px-5 pb-8 pt-4">

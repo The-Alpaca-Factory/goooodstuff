@@ -10,7 +10,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 
 - **Package manager**: Bun (Bun installs packages and runs scripts; `tsc` and `vite` still run on Node.js)
 - **Local state**: the `goooodstuff_poc_v1` `localStorage` key will keep only Saved Listings and the analytics consent (#385); everything else is in Supabase
-- **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
+- **Frontend**: React 19 + TypeScript + Vite + TanStack Form + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
 - **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-covers`, `promptpay-qrs`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
 - **Transactional Email**: Resend REST API (with automatic dry-run fallback when `RESEND_API_KEY` is unset)
