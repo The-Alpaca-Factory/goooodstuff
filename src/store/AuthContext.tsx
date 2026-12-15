@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, type ProfileRow, type StudioRow } from '../lib/supabase';
 import {
@@ -21,6 +22,7 @@ import {
 import { SignInSessionProvider } from './useAuthActions';
 import { startAuthSession } from './authSession';
 import { clearCheckoutSignIn } from '../checkout/checkout';
+import { invalidateHostStudioReads } from '../lib/hostQueries';
 import { useUserQueryCleanup } from './useUserQueryCleanup';
 import { createProfileReadOrder } from './profileReadOrder';
 
@@ -44,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const user = session?.user ?? null;
   useUserQueryCleanup(user, !sessionLoading);
+  const queryClient = useQueryClient();
   const authLoading =
     sessionLoading || Boolean(user && hydratedUserId !== user.id);
 
@@ -98,7 +101,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshProfileAndStudio = useCallback(async () => {
     if (!user) return;
     await hydrateForUser(user.id);
-  }, [user, hydrateForUser]);
+    // The Studio may have changed on a screen that does not own the Host queries, such as Host onboarding
+    await invalidateHostStudioReads(queryClient, user.id);
+  }, [user, hydrateForUser, queryClient]);
 
   const saveProfileToDb = useCallback(
     async (patch: ProfileDbPatch): Promise<{ error: string | null }> => {

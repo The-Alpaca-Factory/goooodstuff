@@ -78,14 +78,27 @@ export function useListingForm({
     }
   }, [form, isEditMode, activeStudio]);
 
+  // Fills once per opened Listing: a later read has a new object but must not replace what the Host typed
+  const filledListingId = useRef<string | null>(null);
+  const existingListingRef = useRef(existingListing);
+  existingListingRef.current = existingListing;
+  const existingKey = existingListing
+    ? (existingListing.id ?? existingListing.slug)
+    : null;
   useEffect(() => {
-    if (isEditMode && existingListing) {
-      form.reset(buildListingFormValuesFromListing(existingListing), {
-        keepDefaultValues: true,
-      });
-      setSubmitError(null);
+    const listing = existingListingRef.current;
+    if (!isEditMode || !listing) {
+      filledListingId.current = null;
+      return;
     }
-  }, [form, isEditMode, existingListing, setSubmitError]);
+    const key = listing.id ?? listing.slug;
+    if (filledListingId.current === key) return;
+    filledListingId.current = key;
+    form.reset(buildListingFormValuesFromListing(listing), {
+      keepDefaultValues: true,
+    });
+    setSubmitError(null);
+  }, [form, isEditMode, existingKey, setSubmitError]);
 
   return { form, submitAs };
 }

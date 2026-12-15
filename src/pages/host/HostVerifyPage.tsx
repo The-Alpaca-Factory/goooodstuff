@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useForm, useSelector } from '@tanstack/react-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Sparkles } from 'lucide-react';
 import { submitStudioVerification } from '../../services/studioService';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
+import { storeSavedStudio } from '../../lib/hostQueries';
 import { useMyStudio } from '../../store/useMyStudio';
 import {
   buildLoginRedirectUrl,
@@ -30,11 +32,11 @@ import { VerifiedStatusCard } from '../../components/host/verify/VerifiedStatusC
 export function HostVerifyPage() {
   const { showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
-  const { dbProfile, dbStudio, refreshProfileAndStudio } = useAccount();
+  const { dbProfile, refreshProfileAndStudio } = useAccount();
+  const queryClient = useQueryClient();
 
   const {
-    studio: studioState,
-    setStudio: setStudioState,
+    studio: activeStudio,
     loading: studioLoading,
     error: loadError,
   } = useMyStudio();
@@ -70,7 +72,7 @@ export function HostVerifyPage() {
         return;
       }
 
-      setStudioState(res.studio);
+      if (user) await storeSavedStudio(queryClient, user.id, res.studio);
       await refreshProfileAndStudio();
       showToast('Studio submitted for Host Verification');
     },
@@ -78,14 +80,6 @@ export function HostVerifyPage() {
   const submitting = useSelector(form.store, (state) => state.isSubmitting);
 
   const hydratedKeyRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (dbStudio && !studioState) {
-      setStudioState(dbStudio);
-    }
-  }, [dbStudio, studioState, setStudioState]);
-
-  const activeStudio = studioState ?? dbStudio;
 
   const needsAuth = requiresUserSignIn({
     authLoading,

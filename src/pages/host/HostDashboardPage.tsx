@@ -1,19 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
 import { invalidateListingCache } from '../../services/listingPrefetch';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
-import type { StudioRow } from '../../lib/supabase';
+import {
+  hostBookingSummariesQuery,
+  hostListingsQuery,
+  storeDeletedListing,
+  storeSavedListing,
+} from '../../lib/hostQueries';
 import {
   deleteListing,
-  fetchMyStudioListings,
   toggleListingStatus,
 } from '../../services/hostListingsService';
-import {
-  fetchHostStudioBookingSummaries,
-  type HostListingBookingSummary,
-} from '../../services/hostGuestsService';
 import { NavDrawer } from '../../components/NavDrawer';
 import { DeleteListingModal } from '../../components/host/DeleteListingModal';
 import { HostListingCard } from '../../components/host/HostListingCard';
@@ -45,54 +46,48 @@ export default function HostDashboardPage() {
   const [filter, setFilter] = useState<HostStatusFilter>('all');
   const [listingToDelete, setListingToDelete] = useState<Listing | null>(null);
 
-  const [dbListings, setDbListings] = useState<Listing[]>([]);
-  const [studio, setStudio] = useState<StudioRow | null>(dbStudio);
-  const [bookingSummaries, setBookingSummaries] = useState<
-    Record<string, HostListingBookingSummary>
-  >({});
-  const [loading, setLoading] = useState<boolean>(true);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [dismissedLoadErrorAt, setDismissedLoadErrorAt] = useState(0);
   const [busyListingId, setBusyListingId] = useState<string | null>(null);
 
-  const loadHostStudio = useCallback(async () => {
-    if (authLoading) return;
-    if (!user) {
-      setStudio(null);
-      setDbListings([]);
-      setLoading(false);
-      return;
-    }
+  const queryClient = useQueryClient();
+  const userId = user?.id ?? '';
+  const readEnabled = !authLoading && Boolean(user);
 
-    setLoading(true);
-    const result = await fetchMyStudioListings();
-    if (result.error) {
-      setActionError(result.error);
-    } else {
-      setStudio(result.studio);
-      setDbListings(result.listings);
-      if (result.studio?.id) {
-        const summariesRes = await fetchHostStudioBookingSummaries(
-          result.studio.id,
-        );
-        if (!summariesRes.error) {
-          setBookingSummaries(summariesRes.summariesByListingId);
-        }
-      } else {
-        setBookingSummaries({});
-      }
-    }
-    setLoading(false);
-  }, [authLoading, user]);
+  const listingsQuery = useQuery({
+    ...hostListingsQuery(userId),
+    enabled: readEnabled,
+  });
+  const dbListings = useMemo(
+    () => listingsQuery.data?.listings ?? [],
+    [listingsQuery.data],
+  );
+  const studio = listingsQuery.data?.studio ?? dbStudio;
+  const queriedStudioId = listingsQuery.data?.studio?.id ?? '';
 
-  useEffect(() => {
-    void loadHostStudio();
-  }, [loadHostStudio]);
+  // The summaries have their own query, so a failure here still shows the Listings
+  const summariesQuery = useQuery({
+    ...hostBookingSummariesQuery(userId, queriedStudioId),
+    enabled: readEnabled && Boolean(queriedStudioId),
+  });
+  const bookingSummaries = summariesQuery.data?.summariesByListingId;
 
-  useEffect(() => {
-    if (dbStudio && !studio) {
-      setStudio(dbStudio);
-    }
-  }, [dbStudio, studio]);
+  const loading =
+    readEnabled &&
+    (listingsQuery.isPending ||
+      (Boolean(queriedStudioId) && summariesQuery.isPending));
+
+  const loadError =
+    listingsQuery.isError &&
+    listingsQuery.errorUpdatedAt !== dismissedLoadErrorAt
+      ? listingsQuery.error.message
+      : null;
+  const shownError = actionError ?? loadError;
+
+  const clearErrors = () => {
+    setActionError(null);
+    setDismissedLoadErrorAt(listingsQuery.errorUpdatedAt);
+  };
 
   const counts = useMemo(() => countListingsByStatus(dbListings), [dbListings]);
 
@@ -104,7 +99,7 @@ export default function HostDashboardPage() {
   const getGuestMetrics = (listing: Listing) =>
     getLiveGuestMetrics(
       listing,
-      listing.id ? bookingSummaries[listing.id] : undefined,
+      listing.id ? bookingSummaries?.[listing.id] : undefined,
     );
 
   const deleteModalGuestCount = listingToDelete
@@ -112,7 +107,7 @@ export default function HostDashboardPage() {
     : 0;
 
   const handleToggleStatus = async (listing: Listing) => {
-    setActionError(null);
+    clearErrors();
     if (!listing.id) return;
     const nextStatus = listing.status === 'paused' ? 'published' : 'paused';
     setBusyListingId(listing.id);
@@ -130,9 +125,7 @@ export default function HostDashboardPage() {
       return;
     }
 
-    setDbListings((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item)),
-    );
+    await storeSavedListing(queryClient, userId, updated, listing.slug);
     invalidateListingCache(listing.slug);
     await refreshPublicListings();
     showToast(
@@ -143,7 +136,7 @@ export default function HostDashboardPage() {
   };
 
   const handleConfirmDelete = async (slug: string) => {
-    setActionError(null);
+    clearErrors();
     const target = dbListings.find((w) => w.slug === slug);
     setListingToDelete(null);
     if (!target?.id) return;
@@ -158,7 +151,7 @@ export default function HostDashboardPage() {
       return;
     }
 
-    setDbListings((prev) => prev.filter((item) => item.id !== target.id));
+    await storeDeletedListing(queryClient, userId, target);
     invalidateListingCache(slug);
     await refreshPublicListings();
     showToast('Workshop deleted');
@@ -259,11 +252,8 @@ export default function HostDashboardPage() {
         <VerificationRejectedNotice rejectionNote={studio?.rejection_note} />
       )}
 
-      {actionError && (
-        <ActionErrorNotice
-          message={actionError}
-          onDismiss={() => setActionError(null)}
-        />
+      {shownError && (
+        <ActionErrorNotice message={shownError} onDismiss={clearErrors} />
       )}
 
       {loading || authLoading ? (

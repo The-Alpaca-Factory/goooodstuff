@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-form';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { track } from '../../services/analytics';
@@ -6,12 +7,17 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
-import type { StudioRow } from '../../lib/supabase';
+import {
+  hostListingQuery,
+  hostStudioQuery,
+  storeSavedListing,
+  type HostListingData,
+  type HostStudioData,
+} from '../../lib/hostQueries';
+import { partialOf } from '../../lib/queryResult';
 import { invalidateListingCache } from '../../services/listingPrefetch';
-import { fetchMyStudio } from '../../services/studioService';
 import {
   createListingWithSessions,
-  fetchMyListingBySlug,
   updateListingWithSessions,
 } from '../../services/hostListingsService';
 import { ListingBasicsSection } from '../../components/host/ListingBasicsSection';
@@ -37,11 +43,7 @@ import {
   type FormErrors,
   type ListingFormFields,
 } from '../../utils/listingForm';
-import type {
-  Listing,
-  ListingStatus,
-  StudioVerificationStatus,
-} from '../../types';
+import type { ListingStatus, StudioVerificationStatus } from '../../types';
 
 export default function HostListingFormPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -52,50 +54,49 @@ export default function HostListingFormPage() {
 
   const isEditMode = Boolean(slug);
 
-  const [dbStudioState, setDbStudioState] = useState<StudioRow | null>(
-    dbStudio,
-  );
-  const [dbListing, setDbListing] = useState<Listing | null>(null);
-  const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      setLoadingInitial(false);
-      return;
-    }
+  const queryClient = useQueryClient();
+  const userId = user?.id ?? '';
+  const readEnabled = !authLoading && Boolean(user);
 
-    let cancelled = false;
-    setLoadingInitial(true);
+  const listingQuery = useQuery({
+    ...hostListingQuery(userId, slug ?? ''),
+    enabled: readEnabled && isEditMode,
+  });
+  const studioQuery = useQuery({
+    ...hostStudioQuery(userId),
+    enabled: readEnabled && !isEditMode,
+  });
+  const activeQuery = isEditMode ? listingQuery : studioQuery;
 
-    const run = async () => {
-      if (isEditMode && slug) {
-        const res = await fetchMyListingBySlug(slug);
-        if (cancelled) return;
-        setDbStudioState(res.studio ?? dbStudio);
-        setDbListing(res.listing);
-      } else {
-        const res = await fetchMyStudio();
-        if (cancelled) return;
-        setDbStudioState(res.studio ?? dbStudio);
-      }
-      if (!cancelled) {
-        setLoadingInitial(false);
-      }
-    };
+  // A form fills only from a read made after it opened, never from the cache
+  const firstReadDone = activeQuery.isFetchedAfterMount;
+  const loadingInitial = authLoading || (Boolean(user) && !firstReadDone);
 
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [isEditMode, slug, user, authLoading, dbStudio]);
+  // Once filled, a failed refresh keeps the form; before that, a failed read means no Listing, as before
+  const [filledSlug, setFilledSlug] = useState<string | null>(null);
+  const filled = filledSlug === (slug ?? null);
+  if (isEditMode && listingQuery.isSuccess && firstReadDone && !filled) {
+    setFilledSlug(slug ?? null);
+  }
+  const listingData: HostListingData | undefined =
+    filled || (firstReadDone && listingQuery.isSuccess)
+      ? listingQuery.data
+      : undefined;
+  const existingListing = isEditMode
+    ? (listingData?.listing ?? undefined)
+    : undefined;
 
-  const existingListing = dbListing ?? undefined;
-
-  const activeStudio = dbStudioState ?? dbStudio;
+  // The latest read decides, as before: a Studio that came back with an error still counts, and a failed read falls back to the auth provider's copy
+  const queriedStudio = activeQuery.isError
+    ? partialOf<HostListingData | HostStudioData>(activeQuery.error)?.studio
+    : isEditMode
+      ? listingQuery.data?.studio
+      : studioQuery.data?.studio;
+  const activeStudio = queriedStudio ?? dbStudio;
   const studioVerificationStatus: StudioVerificationStatus =
     activeStudio?.verification_status ?? 'unverified';
 
@@ -203,6 +204,14 @@ export default function HostListingFormPage() {
     }
 
     if (!isEditMode) track('listing_created');
+    if (user) {
+      await storeSavedListing(
+        queryClient,
+        user.id,
+        result.listing,
+        existingListing?.slug,
+      );
+    }
     if (existingListing?.slug) invalidateListingCache(existingListing.slug);
     if (result.listing.slug) invalidateListingCache(result.listing.slug);
     await refreshPublicListings();

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useForm, useSelector } from '@tanstack/react-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -10,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
+import { storeSavedStudio } from '../../lib/hostQueries';
 import { useAuthSession, useAccount } from '../../store/auth';
 import { useMyStudio } from '../../store/useMyStudio';
 import {
@@ -55,29 +57,13 @@ export default function HostStudioProfilePage() {
   const { profile, updateStudioProfile } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const { dbStudio } = useAccount();
+  const queryClient = useQueryClient();
 
   const hydratedRef = useRef(false);
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
-  const {
-    studio,
-    setStudio,
-    loading,
-    error: loadError,
-  } = useMyStudio({
-    onLoaded: (loaded) => {
-      if (loaded && !hydratedRef.current) {
-        hydratedRef.current = true;
-        form.reset(
-          buildPageValues(
-            buildInitialStudioProfileForm(profileRef.current, loaded),
-          ),
-          { keepDefaultValues: true },
-        );
-      }
-    },
-  });
+  const { studio, freshStudio, loading, error: loadError } = useMyStudio();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
@@ -99,7 +85,9 @@ export default function HostStudioProfilePage() {
         return;
       }
 
-      if (res.studio) setStudio(res.studio);
+      if (res.studio && user) {
+        await storeSavedStudio(queryClient, user.id, res.studio);
+      }
       const savedProfile = res.studio
         ? profileRef.current
         : applyStudioProfileUpdateToUserProfile(profileRef.current, normalized);
@@ -143,8 +131,20 @@ export default function HostStudioProfilePage() {
     }
   }, [authLoading, user]);
 
+  // The form fills once, from the first read after it opened; a later read never touches it
+  useEffect(() => {
+    if (!freshStudio || hydratedRef.current) return;
+    hydratedRef.current = true;
+    form.reset(
+      buildPageValues(
+        buildInitialStudioProfileForm(profileRef.current, freshStudio),
+      ),
+      { keepDefaultValues: true },
+    );
+  }, [freshStudio, form]);
+
   const needsAuth = !authLoading && !user;
-  const activeStudio = studio ?? dbStudio;
+  const activeStudio = studio;
   const hasStudio = Boolean(activeStudio);
 
   const verificationStatus: StudioVerificationStatus =

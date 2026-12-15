@@ -1,65 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { hostStudioQuery } from '../lib/hostQueries';
 import type { StudioRow } from '../lib/supabase';
-import { fetchMyStudio } from '../services/studioService';
 import { useAccount, useAuthSession } from './auth';
 
-export interface UseMyStudioOptions {
-  onLoaded?: (studio: StudioRow | null) => void;
-}
-
 export interface UseMyStudioResult {
+  // The queried Studio, or the auth provider's copy until a read has finished.
   studio: StudioRow | null;
-  setStudio: (studio: StudioRow | null) => void;
+  // Set only by a successful read made after this screen opened; a form fills from it once.
+  freshStudio: StudioRow | null | undefined;
+  // True until the first read after this screen opened has finished.
   loading: boolean;
   error: string | null;
-  reload: () => void;
 }
 
-export function useMyStudio(
-  options: UseMyStudioOptions = {},
-): UseMyStudioResult {
-  const { onLoaded } = options;
+export function useMyStudio(): UseMyStudioResult {
   const { user, authLoading } = useAuthSession();
   const { dbStudio } = useAccount();
 
-  const [studio, setStudio] = useState<StudioRow | null>(dbStudio);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadCount, setReloadCount] = useState(0);
+  const query = useQuery({
+    ...hostStudioQuery(user?.id ?? ''),
+    enabled: !authLoading && Boolean(user),
+  });
 
-  const onLoadedRef = useRef(onLoaded);
-  onLoadedRef.current = onLoaded;
-
-  useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      setStudio(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-
-    void fetchMyStudio().then((res) => {
-      if (cancelled) return;
-      if (res.error) {
-        setError(res.error);
-      } else {
-        setStudio(res.studio);
-        onLoadedRef.current?.(res.studio);
-      }
-      setLoading(false);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, user, reloadCount]);
-
-  const reload = useCallback(() => setReloadCount((n) => n + 1), []);
-
-  return { studio, setStudio, loading, error, reload };
+  const firstReadDone = query.isFetchedAfterMount;
+  return {
+    studio: query.data?.studio ?? dbStudio,
+    freshStudio:
+      firstReadDone && query.isSuccess ? query.data.studio : undefined,
+    loading: authLoading || (Boolean(user) && !firstReadDone),
+    error: query.error?.message ?? null,
+  };
 }

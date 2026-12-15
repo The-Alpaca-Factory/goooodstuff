@@ -2,6 +2,8 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { createQueryClient } from '../../src/lib/queryClient';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioRow } from '../../src/lib/supabase';
 import type { Listing } from '../../src/types';
@@ -90,6 +92,7 @@ const E = {
 
 let container: HTMLDivElement;
 let root: Root;
+let client: QueryClient;
 let scrolledTo: Element[];
 let navigateTo: (path: string) => void;
 
@@ -122,12 +125,29 @@ function tree(path: string) {
   );
 }
 
+// Query hands results to React through zero-delay timers
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
 async function mount(path: string) {
-  await act(async () => root.render(tree(path)));
+  await act(async () =>
+    root.render(createElement(QueryClientProvider, { client }, tree(path))),
+  );
+  await settle();
 }
 
 async function go(path: string) {
   await act(async () => navigateTo(path));
+  await settle();
+}
+
+// What a tab return does once the Studio and Listing reads refresh: a new read of everything
+async function refreshReads() {
+  await act(async () => void client.invalidateQueries());
+  await settle();
 }
 
 function setAuth(patch: Record<string, unknown> = {}) {
@@ -244,6 +264,7 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
+  client = createQueryClient();
   scrolledTo = [];
   Element.prototype.scrollIntoView = function () {
     scrolledTo.push(this);
@@ -349,7 +370,7 @@ describe('Listing form: new Listing defaults', () => {
       studio: { ...unverified, name: 'Newer Studio', bio: 'Newer' },
       error: null,
     });
-    await mount('/host/new');
+    await refreshReads();
     expect(field(HOST_NAME).value).toBe('Newer Studio');
     expect(field(HOST_BIO).value).toBe('Newer');
   });
@@ -586,11 +607,10 @@ describe('Listing form: a refetch during a save', () => {
     await mount('/host/a/edit');
     await press('SAVE CHANGES');
     expect(button('SAVING...').disabled).toBe(true);
-    setAuth();
-    await mount('/host/a/edit');
+    await refreshReads();
     expect(mocks.fetchMyListingBySlug).toHaveBeenCalledTimes(2);
     expect(button('SAVING...').disabled).toBe(true);
-    await act(async () => finish({ listing: { slug: 'a' }, error: null }));
+    await act(async () => finish({ listing: makeListing(), error: null }));
     expect(mocks.updateListing).toHaveBeenCalledTimes(1);
     expect(text()).toContain('HOST HOME');
   });
@@ -809,8 +829,7 @@ describe('Listing form: clearing errors', () => {
     await type(TITLE, '');
     await press('SAVE');
     expect(text()).toContain(E.title);
-    setAuth({ dbStudio: { ...unverified, name: 'Newer' } });
-    await mount('/host/new');
+    await refreshReads();
     expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(2);
     expect(text()).toContain(E.title);
     await type(TITLE, 'Lab');

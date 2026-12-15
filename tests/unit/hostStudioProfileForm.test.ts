@@ -2,6 +2,8 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { createQueryClient } from '../../src/lib/queryClient';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioRow } from '../../src/lib/supabase';
 
@@ -55,6 +57,7 @@ const MAPS_ERROR = 'Enter a valid https:// Google Maps link';
 
 let container: HTMLDivElement;
 let root: Root;
+let client: QueryClient;
 let scrolledTo: Element[];
 
 function setAuth(userId = 'u1') {
@@ -66,12 +69,24 @@ function setAuth(userId = 'u1') {
   };
 }
 
+// Query hands results to React through zero-delay timers
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
 async function render() {
   await act(async () => {
     root.render(
-      createElement(MemoryRouter, null, createElement(HostStudioProfilePage)),
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(MemoryRouter, null, createElement(HostStudioProfilePage)),
+      ),
     );
   });
+  await settle();
 }
 
 function field(selector: string) {
@@ -112,6 +127,7 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
+  client = createQueryClient();
   scrolledTo = [];
   Element.prototype.scrollIntoView = function () {
     scrolledTo.push(this);
@@ -154,12 +170,12 @@ describe('Studio Profile form: loading', () => {
   it('keeps the form as it is when the Studio loads again for the same User', async () => {
     await render();
     await type(NAME, 'Typed name');
-    setAuth();
     mocks.fetchMyStudio.mockResolvedValue({
       studio: { ...studio, name: 'Reloaded', bio: 'Reloaded bio' },
       error: null,
     });
-    await render();
+    await act(async () => void client.invalidateQueries());
+    await settle();
     expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(2);
     expect(field(NAME).value).toBe('Typed name');
     expect(field('#studio-profile-bio').value).toBe('Clay for all');
@@ -322,10 +338,12 @@ describe('Studio Profile form: errors', () => {
         finish = resolve;
       }),
     );
-    setAuth();
-    await render();
-    expect(container.textContent).toContain('Loading your Host Studio...');
+    await act(async () => void client.invalidateQueries());
+    // The form stays on screen while the Studio loads again
+    expect(container.textContent).not.toContain('Loading your Host Studio...');
+    expect(container.textContent).toContain(MAPS_ERROR);
     await act(async () => finish({ studio, error: null }));
+    await settle();
     expect(field(MAPS).value).toBe('http://bad');
     expect(container.textContent).toContain(MAPS_ERROR);
   });

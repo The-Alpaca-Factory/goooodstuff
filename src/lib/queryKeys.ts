@@ -23,6 +23,9 @@ export const queryKeys = {
     [...user(userId), 'host', 'listings'] as const,
   hostListing: (userId: string, slug: string) =>
     [...user(userId), 'host', 'listing', slug.trim()] as const,
+  // Prefix of every Listing the Host opened by slug.
+  hostListingScope: (userId: string) =>
+    [...user(userId), 'host', 'listing'] as const,
   hostBookingSummaries: (userId: string, studioId: string) =>
     [...user(userId), 'host', 'bookingSummaries', studioId] as const,
   hostGuestBookings: (userId: string, listingId: string) =>
