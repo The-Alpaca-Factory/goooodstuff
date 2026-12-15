@@ -149,11 +149,28 @@ describe('profile reads and saves', () => {
   });
 
   it('uses the read when the save fails, also when it ended during the save', async () => {
+    await reads[0]('First');
+    await startRead();
     await startSave();
-    await reads[0]('Loaded');
+    await reads[1]('Loaded');
+    expect(shownName()).toBe('First');
     await saves[0](failed);
     expect(shownName()).toBe('Loaded');
   });
+
+  it.each([
+    ['works', saved, 'New'],
+    ['fails', failed, 'Loaded'],
+  ])(
+    'shows the first profile at once during a save that %s',
+    async (_label, result, name) => {
+      await startSave();
+      await reads[0]('Loaded');
+      expect(shownName()).toBe('Loaded');
+      await saves[0](result);
+      expect(shownName()).toBe(name);
+    },
+  );
 
   it('uses the read when it ends after a failed save', async () => {
     await startSave();
@@ -181,8 +198,10 @@ describe('profile reads and saves', () => {
   });
 
   it('does not bring a held profile back after sign-out', async () => {
+    await reads[0]('First');
+    await startRead();
     await startSave();
-    await reads[0]('Loaded');
+    await reads[1]('Loaded');
     await act(async () => signOut());
     await saves[0](failed);
     expect(shownName()).toBeNull();
