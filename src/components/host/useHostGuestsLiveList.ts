@@ -59,15 +59,11 @@ export function useHostGuestsLiveList({
 
   // Retry shows the loading screen; silent reloads do not. The slug keeps a hung Retry from holding another Listing.
   const [retryingSlug, setRetryingSlug] = useState<string | null>(null);
-  // A failed first read is settled: a silent reload after it must not bring the loading screen back.
-  const listingLoading =
-    listingQuery.isPending && listingQuery.errorUpdateCount === 0;
-  const bookingsLoading =
-    bookingsQuery.isPending && bookingsQuery.errorUpdateCount === 0;
   const loadingLive =
     (slug !== undefined && retryingSlug === slug) ||
     (listingEnabled &&
-      (listingLoading || (Boolean(listingId) && bookingsLoading)));
+      (listingQuery.isPending ||
+        (Boolean(listingId) && bookingsQuery.isPending)));
 
   const loadError =
     listingQuery.error?.message ?? bookingsQuery.error?.message ?? null;
@@ -77,18 +73,23 @@ export function useHostGuestsLiveList({
       if (!listingEnabled || !userId || !slug) return;
       if (!opts?.silent) setRetryingSlug(slug);
       try {
-        await client.invalidateQueries({
+        // Without data, invalidate would join a read already in flight, which may predate this action.
+        const listingFilter = {
           queryKey: queryKeys.hostListing(userId, slug),
           exact: true,
-        });
+        };
+        await client.cancelQueries(listingFilter);
+        await client.invalidateQueries(listingFilter);
         const freshId = client.getQueryData<ListingData>(
           queryKeys.hostListing(userId, slug),
         )?.listing?.id;
         if (freshId) {
-          await client.invalidateQueries({
+          const bookingsFilter = {
             queryKey: queryKeys.hostGuestBookings(userId, freshId),
             exact: true,
-          });
+          };
+          await client.cancelQueries(bookingsFilter);
+          await client.invalidateQueries(bookingsFilter);
         }
       } finally {
         if (!opts?.silent) setRetryingSlug((s) => (s === slug ? null : s));

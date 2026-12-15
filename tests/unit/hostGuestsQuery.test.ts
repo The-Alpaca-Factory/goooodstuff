@@ -17,10 +17,11 @@ import type { HostGuestBooking } from '../../src/services/hostGuestsService';
 import type { DbBookingRow } from '../../src/services/bookingsService';
 
 const checkIn = vi.fn();
+const addWalkIn = vi.fn();
 const showToast = vi.fn();
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
-    bookingActions: { checkIn },
+    bookingActions: { checkIn, addWalkIn },
     showToast,
     refreshLoadedListings: vi.fn(),
   }),
@@ -229,7 +230,14 @@ async function typeSearch(value: string) {
 const confirmedRow = { id: 'y', status: 'confirmed' } as DbBookingRow;
 
 beforeEach(() => {
-  for (const m of [checkIn, showToast, fetchListing, fetchBookings, approve])
+  for (const m of [
+    addWalkIn,
+    checkIn,
+    showToast,
+    fetchListing,
+    fetchBookings,
+    approve,
+  ])
     m.mockReset();
   fetchListing.mockImplementation(async (slug: string) =>
     listingFor(slug, slug === 'pottery' ? 'Pottery Night' : 'Weaving Night'),
@@ -462,19 +470,98 @@ describe('Guest List on queries', () => {
     expect(text()).toContain('Zed');
   });
 
-  it('keeps the page up when a silent reload follows a failed first Bookings read', async () => {
+  it('shows loading, not an empty list, when a failed Bookings read is reopened', async () => {
     fetchBookings.mockResolvedValueOnce(failure('Bookings broke'));
     await mount();
-    expect(text()).toContain('Bookings broke');
-    const slow = deferred<ReturnType<typeof ok>>();
-    fetchBookings.mockReturnValueOnce(slow.promise);
-    await tabReturn();
-    expect(text()).not.toContain('Loading Guest List');
-    expect(text()).toContain('Pottery Night');
-    await act(async () => slow.resolve(ok([guest('y', 'Yok', 'confirmed')])));
+    await act(async () => void navigate('/host'));
+    await tick();
+    const read = deferred<ReturnType<typeof ok>>();
+    fetchBookings.mockReturnValueOnce(read.promise);
+    await act(async () => void navigate('/host/pottery/guests'));
+    await tick();
+    expect(text()).toContain('Loading Guest List');
+    expect(text()).not.toContain('No guests yet');
+    await act(async () => read.resolve(ok([guest('y', 'Yok', 'confirmed')])));
     await tick();
     expect(text()).toContain('Yok');
     expect(text()).not.toContain('Bookings broke');
+  });
+
+  it('shows loading, not Workshop not found, when a failed Listing read is reopened', async () => {
+    fetchListing.mockResolvedValueOnce({
+      studio: null,
+      listing: null,
+      error: 'Listing broke',
+    });
+    await mount();
+    expect(text()).toContain('Workshop not found');
+    await act(async () => void navigate('/host'));
+    await tick();
+    const read = deferred<ReturnType<typeof listingFor>>();
+    fetchListing.mockReturnValueOnce(read.promise);
+    fetchBookings.mockResolvedValue(ok([guest('y', 'Yok', 'confirmed')]));
+    await act(async () => void navigate('/host/pottery/guests'));
+    await tick();
+    expect(text()).toContain('Loading Guest List');
+    expect(text()).not.toContain('Workshop not found');
+    await act(async () => read.resolve(listingFor('pottery', 'Pottery Night')));
+    await tick();
+    expect(text()).toContain('Yok');
+  });
+
+  it('shows loading, not Workshop not found, on a tab return after a failed Listing read', async () => {
+    fetchListing.mockResolvedValueOnce({
+      studio: null,
+      listing: null,
+      error: 'Listing broke',
+    });
+    await mount();
+    const read = deferred<ReturnType<typeof listingFor>>();
+    fetchListing.mockReturnValueOnce(read.promise);
+    fetchBookings.mockResolvedValue(ok([guest('y', 'Yok', 'confirmed')]));
+    await tabReturn();
+    expect(text()).toContain('Loading Guest List');
+    expect(text()).not.toContain('Workshop not found');
+    await act(async () => read.resolve(listingFor('pottery', 'Pottery Night')));
+    await tick();
+    expect(text()).toContain('Yok');
+  });
+
+  it('shows a Walk-in Guest added while an older read is in flight', async () => {
+    fetchBookings.mockResolvedValueOnce(failure('Bookings broke'));
+    await mount();
+    await click('Add walk-in guest');
+    const nameInput = container.querySelector(
+      'input[placeholder="e.g. Somchai K."]',
+    ) as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!;
+    await act(async () => {
+      setter.call(nameInput, 'Walker');
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const added = deferred<{ booking: object; error: null }>();
+    addWalkIn.mockReturnValueOnce(added.promise);
+    const submit = container.querySelector(
+      'form button[type="submit"]',
+    ) as HTMLButtonElement;
+    await act(async () => submit.click());
+    await tick();
+
+    // The Host's tab comes back while the add is still running: an older read starts.
+    const older = deferred<ReturnType<typeof ok>>();
+    fetchBookings.mockReturnValueOnce(older.promise);
+    await tabReturn();
+    fetchBookings.mockResolvedValueOnce(
+      ok([guest('w', 'Walker Guest', 'confirmed')]),
+    );
+    await act(async () => added.resolve({ booking: {}, error: null }));
+    await tick();
+    await act(async () => older.resolve(ok([])));
+    await tick();
+    expect(text()).toContain('Walker Guest');
   });
 
   it('shows the cached list at once on a revisit, then refreshes it', async () => {
