@@ -25,20 +25,29 @@ export function usePublicListings(savedSlugs: string[]) {
   const [savedListingsWanted, setSavedListingsWanted] = useState(false);
   const [listingsError, setListingsError] = useState<string | null>(null);
 
+  // Overlapping loads can resolve out of order; a result applies only if no newer request has applied one
+  const requestSeqRef = useRef(0);
+  const appliedSeqRef = useRef(0);
+
   const refreshPublicListings = useCallback(async () => {
     listingsRequestedRef.current = true;
     listingsFromHtmlRef.current = false;
+    const seq = ++requestSeqRef.current;
     setListingsLoading(true);
     setListingsError(null);
     const early = await takeEarlyListings();
-    if (early) {
-      setPublicListings(early);
-    } else {
-      const { listings, error } = await fetchPublishedListings();
-      if (error) {
-        setListingsError(error);
+    let result: { listings: Listing[]; error: string | null } = {
+      listings: early ?? [],
+      error: null,
+    };
+    if (!early) result = await fetchPublishedListings();
+    if (seq > appliedSeqRef.current) {
+      if (result.error) {
+        setListingsError(result.error);
       } else {
-        setPublicListings(listings);
+        appliedSeqRef.current = seq;
+        setListingsError(null);
+        setPublicListings(result.listings);
       }
     }
     setListingsLoading(false);
@@ -48,11 +57,15 @@ export function usePublicListings(savedSlugs: string[]) {
   // Background reload after a Seat change; skipped when Discover never loaded the list (#263)
   const refreshLoadedListings = useCallback(async () => {
     if (!listingsRequestedRef.current) return;
+    const seq = ++requestSeqRef.current;
     try {
       const { listings, error } = await fetchPublishedListings();
-      if (!error) setPublicListings(listings);
+      if (error || seq <= appliedSeqRef.current) return;
+      appliedSeqRef.current = seq;
+      setListingsError(null);
+      setPublicListings(listings);
     } catch {
-      // The action already succeeded; the next Discover load fixes the list
+      // The cancel or edit already succeeded; the old list stays until the next refresh
     }
   }, []);
 

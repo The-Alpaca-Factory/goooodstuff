@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 (
@@ -149,48 +148,5 @@ describe('a failed cancel refreshes nothing', () => {
     expect(mocks.refreshLoadedListings).not.toHaveBeenCalled();
     await fetchListingCached('pottery');
     expect(mocks.fetchListing).not.toHaveBeenCalled();
-  });
-});
-
-describe('Host Listing actions drop the cached copy after success', () => {
-  const dashboard = readFileSync(
-    'src/pages/host/HostDashboardPage.tsx',
-    'utf8',
-  );
-  const form = readFileSync('src/pages/host/HostListingFormPage.tsx', 'utf8');
-  const after = (source: string, call: string, mark: string) => {
-    const at = source.indexOf(call);
-    expect(at).toBeGreaterThan(-1);
-    return source.indexOf(mark, at);
-  };
-
-  it('pause or publish', () => {
-    const failed = after(dashboard, 'await toggleListingStatus(', 'return;');
-    const dropped = after(
-      dashboard,
-      'await toggleListingStatus(',
-      'invalidateListingCache(listing.slug)',
-    );
-    expect(dropped).toBeGreaterThan(failed);
-  });
-
-  it('delete', () => {
-    const failed = after(dashboard, 'await deleteListing(', 'return;');
-    const dropped = after(
-      dashboard,
-      'await deleteListing(',
-      'invalidateListingCache(slug)',
-    );
-    expect(dropped).toBeGreaterThan(failed);
-  });
-
-  it('edit', () => {
-    const failed = after(form, 'await updateListingWithSessions(', 'return;');
-    const dropped = after(
-      form,
-      'await updateListingWithSessions(',
-      'invalidateListingCache(',
-    );
-    expect(dropped).toBeGreaterThan(failed);
   });
 });

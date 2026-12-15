@@ -144,5 +144,121 @@ describe('usePublicListings', () => {
       expect(hook.allListings).toEqual([a]);
       expect(hook.listingsError).toBeNull();
     });
+
+    describe('responses that arrive out of order', () => {
+      const newest = makeWorkshop({ slug: 'a', remainingSeats: 2 });
+      type Result = { listings: (typeof newest)[]; error: string | null };
+
+      function deferred() {
+        let resolve!: (value: Result) => void;
+        const promise = new Promise<Result>((r) => (resolve = r));
+        return { promise, resolve };
+      }
+
+      it('drops a slow first load that resolves after a refresh', async () => {
+        const first = deferred();
+        fetchPublished.mockReturnValueOnce(first.promise);
+        mount();
+        let load!: Promise<void>;
+        await act(async () => {
+          load = hook.refreshPublicListings();
+        });
+        fetchPublished.mockResolvedValue({ listings: [fewer], error: null });
+        await act(async () => hook.refreshLoadedListings());
+        expect(hook.allListings).toEqual([fewer]);
+
+        await act(async () => {
+          first.resolve({ listings: [a], error: null });
+          await load;
+        });
+        expect(hook.allListings).toEqual([fewer]);
+        expect(hook.listingsLoading).toBe(false);
+        expect(hook.listingsLoaded).toBe(true);
+      });
+
+      it('drops a slow early request that resolves after a refresh', async () => {
+        let release!: (value: (typeof a)[] | null) => void;
+        takeEarly.mockReturnValueOnce(
+          new Promise((r) => (release = r as typeof release)),
+        );
+        mount();
+        let load!: Promise<void>;
+        await act(async () => {
+          load = hook.refreshPublicListings();
+        });
+        fetchPublished.mockResolvedValue({ listings: [fewer], error: null });
+        await act(async () => hook.refreshLoadedListings());
+
+        await act(async () => {
+          release([a]);
+          await load;
+        });
+        expect(hook.allListings).toEqual([fewer]);
+        expect(hook.listingsLoaded).toBe(true);
+      });
+
+      it('keeps the newest of two refreshes that resolve in reverse order', async () => {
+        mount();
+        await act(async () => hook.ensurePublicListings());
+        const older = deferred();
+        const newer = deferred();
+        fetchPublished
+          .mockReturnValueOnce(older.promise)
+          .mockReturnValueOnce(newer.promise);
+        let one!: Promise<void>;
+        let two!: Promise<void>;
+        await act(async () => {
+          one = hook.refreshLoadedListings();
+          two = hook.refreshLoadedListings();
+        });
+        await act(async () => {
+          newer.resolve({ listings: [newest], error: null });
+          await two;
+        });
+        await act(async () => {
+          older.resolve({ listings: [fewer], error: null });
+          await one;
+        });
+        expect(hook.allListings).toEqual([newest]);
+      });
+
+      it('shows the older success when the newer request fails', async () => {
+        mount();
+        await act(async () => hook.ensurePublicListings());
+        const older = deferred();
+        const newer = deferred();
+        fetchPublished
+          .mockReturnValueOnce(older.promise)
+          .mockReturnValueOnce(newer.promise);
+        let one!: Promise<void>;
+        let two!: Promise<void>;
+        await act(async () => {
+          one = hook.refreshLoadedListings();
+          two = hook.refreshLoadedListings();
+        });
+        await act(async () => {
+          newer.resolve({ listings: [], error: 'boom' });
+          await two;
+        });
+        await act(async () => {
+          older.resolve({ listings: [fewer], error: null });
+          await one;
+        });
+        expect(hook.allListings).toEqual([fewer]);
+        expect(hook.listingsError).toBeNull();
+      });
+    });
+
+    it('clears an earlier load error when a background refresh succeeds', async () => {
+      fetchPublished.mockResolvedValue({ listings: [], error: 'down' });
+      mount();
+      await act(async () => hook.ensurePublicListings());
+      expect(hook.listingsError).toBe('down');
+
+      fetchPublished.mockResolvedValue({ listings: [fewer], error: null });
+      await act(async () => hook.refreshLoadedListings());
+      expect(hook.listingsError).toBeNull();
+      expect(hook.allListings).toEqual([fewer]);
+    });
   });
 });
