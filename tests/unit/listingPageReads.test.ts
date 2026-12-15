@@ -453,6 +453,13 @@ describe('Listing page: a Review submit', () => {
   });
 });
 
+const withProviders = (Probe: () => null) =>
+  createElement(
+    QueryClientProvider,
+    { client: queryClient },
+    createElement(AuthFake, { value: auth }, createElement(Probe)),
+  );
+
 describe('Seat changes that fail refresh nothing', () => {
   let guest: ReturnType<typeof useGuestCancel>;
   let host: ReturnType<typeof useSessionCancel>;
@@ -480,7 +487,7 @@ describe('Seat changes that fail refresh nothing', () => {
     await queryClient.fetchQuery(listingQueryOptions('pottery'));
     m.fetchListing.mockClear();
     cancel.mockResolvedValue({ booking: null, error: 'Too late' });
-    await act(async () => root.render(createElement(GuestProbe)));
+    await act(async () => root.render(withProviders(GuestProbe)));
     await act(async () => guest.confirmCancel('b1'));
     expect(refreshLoadedListings).not.toHaveBeenCalled();
     await queryClient.fetchQuery(listingQueryOptions('pottery'));
@@ -495,7 +502,7 @@ describe('Seat changes that fail refresh nothing', () => {
       bookings: [],
       error: 'No',
     });
-    await act(async () => root.render(createElement(HostProbe)));
+    await act(async () => root.render(withProviders(HostProbe)));
     act(() => host.request({ id: 's1' } as Session));
     act(() => host.changeReason('Sick'));
     await act(async () => host.confirm());

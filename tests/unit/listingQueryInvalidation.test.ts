@@ -158,6 +158,13 @@ describe('invalidateListingCache', () => {
   });
 });
 
+const withProviders = (Probe: () => null) =>
+  createElement(
+    QueryClientProvider,
+    { client: queryClient },
+    createElement(AuthProvider, null, createElement(Probe)),
+  );
+
 describe('seat changes', () => {
   let guest: ReturnType<typeof useGuestCancel>;
   let host: ReturnType<typeof useSessionCancel>;
@@ -172,14 +179,14 @@ describe('seat changes', () => {
 
   it('a Guest cancel does not wait for the Discover refresh before the toast', async () => {
     mocks.refreshLoadedListings.mockReturnValue(new Promise(() => undefined));
-    await act(async () => root.render(createElement(GuestProbe)));
+    await act(async () => root.render(withProviders(GuestProbe)));
     await act(async () => guest.confirmCancel('b1'));
     expect(mocks.showToast).toHaveBeenCalledTimes(1);
   });
 
   it('a Session Cancellation does not wait for the Discover refresh before the toast', async () => {
     mocks.refreshLoadedListings.mockReturnValue(new Promise(() => undefined));
-    await act(async () => root.render(createElement(HostProbe)));
+    await act(async () => root.render(withProviders(HostProbe)));
     act(() => host.request({ id: 's1' } as AppSession));
     act(() => host.changeReason('Sick'));
     await act(async () => host.confirm());
@@ -188,7 +195,7 @@ describe('seat changes', () => {
 
   it('an unknown slug clears every cached Listing', async () => {
     await prime('pottery', 'weaving');
-    await act(async () => root.render(createElement(GuestProbe)));
+    await act(async () => root.render(withProviders(GuestProbe)));
     await act(async () => guest.confirmCancel('b1'));
     expect(await reads('pottery', 'weaving')).toBe(2);
   });
