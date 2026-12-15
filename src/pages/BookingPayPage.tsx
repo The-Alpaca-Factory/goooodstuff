@@ -17,7 +17,6 @@ import {
 import { ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
-import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { invalidateListingCache } from '../services/listingPrefetch';
 import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
 import { FreeListingNotice } from '../components/booking/FreeListingNotice';
@@ -99,10 +98,7 @@ export default function BookingPayPage() {
   ]);
 
   const storeListing = getListing(slug);
-  const { liveListing, setLiveListing, fetchingListing } = useLiveListing(
-    slug,
-    storeListing,
-  );
+  const { liveListing, refreshListing, fetchingListing } = useLiveListing(slug);
 
   const listing =
     liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
@@ -401,11 +397,7 @@ export default function BookingPayPage() {
         result.error ??
           'Unable to submit your Transfer Slip right now. Please try again.',
       );
-      if (slug) {
-        const { listing: freshListing } =
-          await fetchPublishedListingBySlug(slug);
-        if (freshListing) setLiveListing(freshListing);
-      }
+      if (slug) await refreshListing();
       return;
     }
 

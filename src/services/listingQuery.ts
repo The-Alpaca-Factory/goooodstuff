@@ -136,7 +136,7 @@ declare global {
   }
 }
 
-// Starts both requests at boot so they overlap the page chunk download; the cache picks them up later.
+// Starts both requests at boot so they overlap the page chunk download; the Listing queries pick them up later.
 export function startBootListingFetch(
   pathname: string,
   basePath: string,

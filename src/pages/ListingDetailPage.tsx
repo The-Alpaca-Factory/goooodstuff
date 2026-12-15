@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { track } from '../services/analytics';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { fetchPublishedListingBySlug } from '../services/listingsService';
 import {
-  fetchListingCached,
-  fetchReviewsCached,
   invalidateListingCache,
+  listingQueryOptions,
+  listingReviewsQueryOptions,
 } from '../services/listingPrefetch';
+import { queryKeys } from '../lib/queryKeys';
+import { unwrapService } from '../lib/queryResult';
 import {
   fetchListingReviews,
   getReviewEligibility,
+  type ReviewEligibility,
   submitListingReview,
   toListingReview,
 } from '../services/reviewsService';
@@ -32,7 +36,6 @@ import {
   resolveDisplayedRating,
   type RatingOverride,
 } from '../utils/listingRating';
-import type { ListingReview, Listing } from '../types';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { getListingOrigin, getListingPath } from '../utils/navigation';
 
@@ -62,25 +65,62 @@ export default function ListingDetailPage() {
     return params.get('tab') === 'review' ? 'review' : 'detail';
   });
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [directListing, setDirectListing] = useState<Listing | null>(null);
-  const [directLoading, setDirectLoading] = useState(false);
-  const [liveReviews, setLiveReviews] = useState<ListingReview[]>([]);
-  const [reviewsLoading, setReviewsLoading] = useState(false);
-  const [canSubmitReview, setCanSubmitReview] = useState(false);
-  const [hasReviewed, setHasReviewed] = useState(false);
   const [ratingOverride, setRatingOverride] = useState<RatingOverride | null>(
     null,
   );
-
-  const [directSettled, setDirectSettled] = useState(false);
+  const queryClient = useQueryClient();
 
   const cachedListing = getListing(slug);
   const hasFullCache = Boolean(cachedListing && !cachedListing.cardOnly);
   const needsDirect = Boolean(slug) && !hasFullCache;
+  const listingQuery = useQuery({
+    ...listingQueryOptions(slug ?? ''),
+    enabled: needsDirect,
+  });
+  // As on main, a visit waits for its own read when the data is stale or invalidated, so old data is never shown first.
+  // Data that is still fresh shows at once with no read. After a failed read the page shows "not found".
+  const listingSettled = !(
+    listingQuery.isFetching && !listingQuery.isFetchedAfterMount
+  );
+  const directListing =
+    listingSettled && !listingQuery.isRefetchError
+      ? (listingQuery.data?.listing ?? null)
+      : null;
+  const directLoading =
+    needsDirect && (!listingSettled || listingQuery.isPending);
   // A card-only listing lacks detail fields, so never render it here.
   const listing = (hasFullCache ? cachedListing : undefined) ?? directListing;
   const listingId = listing?.id;
   const listingSlug = listing?.slug;
+
+  const reviewsQuery = useQuery({
+    ...listingReviewsQueryOptions(slug ?? ''),
+    enabled: Boolean(slug),
+  });
+  const reviewsSettled = !(
+    reviewsQuery.isFetching && !reviewsQuery.isFetchedAfterMount
+  );
+  const liveReviews = useMemo(
+    () =>
+      reviewsSettled && !reviewsQuery.isRefetchError
+        ? (reviewsQuery.data?.reviews.map(toListingReview) ?? [])
+        : [],
+    [reviewsQuery.data, reviewsQuery.isRefetchError, reviewsSettled],
+  );
+  const reviewsLoading =
+    Boolean(slug) && (!reviewsSettled || reviewsQuery.isPending);
+
+  const userId = user?.id ?? '';
+  const eligibilityKey = queryKeys.reviewEligibility(userId, listingId ?? '');
+  const eligibilityQuery = useQuery({
+    queryKey: eligibilityKey,
+    queryFn: () => unwrapService(getReviewEligibility(listingId ?? '')),
+    enabled: Boolean(listingId && userId),
+    // Read on every visit, as before: a Review or a Booking elsewhere changes the answer
+    gcTime: 0,
+  });
+  const canSubmitReview = eligibilityQuery.data?.eligibility.canSubmit ?? false;
+  const hasReviewed = eligibilityQuery.data?.eligibility.hasReviewed ?? false;
 
   useEffect(() => {
     if (listingSlug) track('listing_opened', { listing_slug: listingSlug });
@@ -92,71 +132,6 @@ export default function ListingDetailPage() {
       setActiveTab('review');
     }
   }, [location.search]);
-
-  useEffect(() => {
-    if (!needsDirect || !slug) {
-      setDirectListing(null);
-      setDirectLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    setDirectListing(null);
-    setDirectLoading(true);
-    setDirectSettled(false);
-
-    void fetchListingCached(slug).then(({ listing: fetchedListing }) => {
-      if (cancelled) return;
-      setDirectListing(fetchedListing);
-      setDirectLoading(false);
-      setDirectSettled(true);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [slug, needsDirect]);
-
-  useEffect(() => {
-    if (!slug) {
-      setLiveReviews([]);
-      setReviewsLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    setReviewsLoading(true);
-
-    void fetchReviewsCached(slug).then(({ reviews }) => {
-      if (cancelled) return;
-      setLiveReviews(reviews.map(toListingReview));
-      setReviewsLoading(false);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
-
-  useEffect(() => {
-    if (!listingId || !user?.id) {
-      setCanSubmitReview(false);
-      setHasReviewed(false);
-      return;
-    }
-
-    let cancelled = false;
-
-    void getReviewEligibility(listingId).then(({ eligibility }) => {
-      if (cancelled) return;
-      setCanSubmitReview(eligibility.canSubmit);
-      setHasReviewed(eligibility.hasReviewed);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [listingId, user?.id]);
 
   const handleSubmitReview = useCallback(
     async (
@@ -179,19 +154,39 @@ export default function ListingDetailPage() {
         return { error: msg };
       }
 
-      setCanSubmitReview(false);
-      setHasReviewed(true);
+      // An updater that returns undefined writes nothing, so a sign-out during the submit does not bring the entry back
+      queryClient.setQueryData(
+        eligibilityKey,
+        (prev: { eligibility: ReviewEligibility } | undefined) =>
+          prev && {
+            eligibility: {
+              ...prev.eligibility,
+              canSubmit: false,
+              hasReviewed: true,
+              existingReviewId: review.id,
+              eligibleBookingId: null,
+              reason: 'already_reviewed' as const,
+            },
+          },
+      );
 
-      invalidateListingCache(listingSlug);
       const [reviewsRes, listingRes] = await Promise.all([
         fetchListingReviews(listingId),
         fetchPublishedListingBySlug(listingSlug),
       ]);
 
+      // A read that started before the submit must not overwrite the new data and then count as fresh
+      const reviewsKey = queryKeys.listingReviews(listingSlug);
+      await queryClient.cancelQueries({ queryKey: reviewsKey });
       if (!reviewsRes.error) {
-        setLiveReviews(reviewsRes.reviews.map(toListingReview));
+        queryClient.setQueryData(reviewsKey, { reviews: reviewsRes.reviews });
       } else {
-        setLiveReviews((prev) => [toListingReview(review), ...prev]);
+        queryClient.setQueryData(
+          reviewsKey,
+          (prev: { reviews: (typeof review)[] } | undefined) => ({
+            reviews: [review, ...(prev?.reviews ?? [])],
+          }),
+        );
       }
 
       if (listingRes.listing) {
@@ -201,23 +196,35 @@ export default function ListingDetailPage() {
           reviewCount: listingRes.listing.reviewCount,
         });
         if (!hasFullCache) {
-          setDirectListing(listingRes.listing);
+          await queryClient.cancelQueries({
+            queryKey: queryKeys.listing(listingSlug),
+          });
+          queryClient.setQueryData(queryKeys.listing(listingSlug), {
+            listing: listingRes.listing,
+          });
         }
       } else if (!reviewsRes.error && reviewsRes.reviews.length > 0) {
         setRatingOverride(averageRatingOverride(listingId, reviewsRes.reviews));
       }
 
+      // What is on screen is right, but the next visit reads again, as it did when the cache entry was dropped
+      invalidateListingCache(listingSlug);
       void refreshPublicListings();
       showToast('Thank you for your review!');
       return { error: null };
     },
-    [listingId, listingSlug, hasFullCache, refreshPublicListings, showToast],
+    [
+      listingId,
+      listingSlug,
+      hasFullCache,
+      eligibilityKey,
+      queryClient,
+      refreshPublicListings,
+      showToast,
+    ],
   );
 
-  if (
-    !listing &&
-    (listingsLoading || directLoading || (needsDirect && !directSettled))
-  ) {
+  if (!listing && (listingsLoading || directLoading)) {
     return <ListingDetailSkeleton />;
   }
 

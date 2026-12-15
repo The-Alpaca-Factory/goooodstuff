@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@supabase/supabase-js';
 import { createQueryClient } from '../../src/lib/queryClient';
-import { queryKeys } from '../../src/lib/queryKeys';
+import { isUserScopedKey, queryKeys } from '../../src/lib/queryKeys';
 import { unwrapService } from '../../src/lib/queryResult';
 
 (
@@ -54,6 +54,10 @@ const { useAuthSession } = await import('../../src/store/auth');
 const sessionOf = (id: string) => ({ user: { id } }) as unknown as Session;
 const flush = () =>
   act(async () => void (await new Promise((r) => setTimeout(r, 5))));
+
+async function flushUntil(done: () => boolean) {
+  for (let i = 0; i < 400 && !done(); i++) await flush();
+}
 
 let root: Root;
 let container: HTMLDivElement;
@@ -120,14 +124,14 @@ describe('query client defaults', () => {
 
   it('puts a service error in the error state with the same message', async () => {
     mountProbe();
-    await flush();
+    await flushUntil(() => seen?.status === 'error');
     expect(seen).toEqual({ status: 'error', message: 'nope' });
   });
 
   it('still runs and fails when the online manager reports offline', async () => {
     onlineManager.setOnline(false);
     mountProbe();
-    await flush();
+    await flushUntil(() => seen?.status === 'error');
     expect(seen.status).toBe('error');
   });
 });
@@ -290,7 +294,12 @@ describe('same User, new User object', () => {
     await flush();
     await act(async () => authState.listener?.('SIGNED_OUT', null));
     await flush();
-    expect(spy).not.toHaveBeenCalled();
+    // Public Listing data is refreshed on a change of User (#466); no User-scoped key may be
+    const userScoped = spy.mock.calls.filter(([filters]) => {
+      const key = filters?.queryKey;
+      return !key || isUserScopedKey(key);
+    });
+    expect(userScoped).toHaveLength(0);
   });
 
   it('does nothing when the same User object renders again', async () => {

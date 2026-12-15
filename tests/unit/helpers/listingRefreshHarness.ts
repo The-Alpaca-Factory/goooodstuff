@@ -10,10 +10,9 @@ import {
   useNavigate,
   type NavigateFunction,
 } from 'react-router-dom';
-import { QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
-import { createQueryClient } from '../../../src/lib/queryClient';
-import { clearListingCacheForTests } from '../../../src/services/listingPrefetch';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '../../../src/lib/queryClient';
 import { AppStoreProvider } from '../../../src/store/AppStoreContext';
 import { ToastProvider } from '../../../src/store/ToastContext';
 import { DiscoverPage } from '../../../src/pages/DiscoverPage';
@@ -41,7 +40,6 @@ const auth = {
 } as unknown as AuthFakeValue;
 
 let navigate: NavigateFunction;
-let queryClient = createQueryClient();
 
 function NavCapture() {
   navigate = useNavigate();
@@ -105,10 +103,10 @@ function Shell({ path, children }: { path: string; children?: ReactNode }) {
   );
 }
 
-// Query hands results to React through zero-delay timers
+// The query library sends its updates through a zero-delay timer, so wait a few after each step
 async function settle() {
   await act(async () => {
-    for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 4; i += 1) await new Promise((r) => setTimeout(r, 0));
   });
 }
 
@@ -125,17 +123,18 @@ let mounted: { root: Root; container: HTMLDivElement } | null = null;
 
 export async function startApp(path: string): Promise<App> {
   resetBackend();
-  queryClient = createQueryClient();
-  clearListingCacheForTests();
+  queryClient.clear();
   window.localStorage.clear();
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
   mounted = { root, container };
   await act(async () => root.render(createElement(Shell, { path })));
+  await settle();
 
   const clickElement = async (el: HTMLElement) => {
     await act(async () => el.click());
+    await settle();
   };
   return {
     container,

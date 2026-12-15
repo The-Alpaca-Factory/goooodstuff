@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { User } from '@supabase/supabase-js';
+import { invalidateListingData } from '../lib/listingInvalidation';
 import { isUserScopedKey, userIdOfKey } from '../lib/queryKeys';
 
 // Removing a query cancels its fetch, so a response in flight is not written back.
@@ -18,14 +19,27 @@ function removeUserQueriesExcept(
 
 // Watching the User ID covers sign-out, forced sign-out and a User change.
 // A new User object with the same ID (tab return, token refresh) refreshes that User's data, as the old page loaders did.
-export function useUserQueryCleanup(user: User | null): void {
+// An owner sees more of a Listing than a Visitor, so a change of ID also refreshes the public Listing data. Restoring a saved session is not a change: it would send a second request on a direct link.
+export function useUserQueryCleanup(
+  user: User | null,
+  sessionRestored: boolean,
+): void {
   const client = useQueryClient();
   const userId = user?.id ?? null;
   const previous = useRef<User | null>(null);
+  const previousId = useRef<{
+    userId: string | null;
+    restored: boolean;
+  } | null>(null);
 
   useEffect(() => {
     removeUserQueriesExcept(client, userId);
-  }, [client, userId]);
+    const before = previousId.current;
+    previousId.current = { userId, restored: sessionRestored };
+    if (before && before.restored && before.userId !== userId) {
+      invalidateListingData(client, { refetchActive: true });
+    }
+  }, [client, userId, sessionRestored]);
 
   useEffect(() => {
     const before = previous.current;

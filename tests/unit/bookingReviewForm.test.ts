@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   listing: null as unknown,
   createFree: vi.fn(),
   updateProfile: vi.fn(),
-  fetchBySlug: vi.fn(),
+  refreshListing: vi.fn(),
   invalidate: vi.fn(),
 }));
 
@@ -31,12 +31,9 @@ vi.mock('../../src/store/auth', () => ({
 vi.mock('../../src/components/booking/useLiveListing', () => ({
   useLiveListing: () => ({
     liveListing: mocks.listing,
-    setLiveListing: vi.fn(),
+    refreshListing: mocks.refreshListing,
     fetchingListing: false,
   }),
-}));
-vi.mock('../../src/services/listingsService', () => ({
-  fetchPublishedListingBySlug: mocks.fetchBySlug,
 }));
 vi.mock('../../src/services/listingPrefetch', () => ({
   invalidateListingCache: mocks.invalidate,
@@ -173,7 +170,7 @@ beforeEach(() => {
   lastPath = null;
   mocks.createFree.mockReset();
   mocks.updateProfile.mockReset();
-  mocks.fetchBySlug.mockReset().mockResolvedValue({ listing: null });
+  mocks.refreshListing.mockReset();
   mocks.invalidate.mockReset();
   mocks.auth = { authLoading: false, user: { id: 'u1' } };
   setListing();
@@ -430,7 +427,7 @@ describe('Review Booking: free Booking', () => {
     await clickCta();
     expect(submitError()).toBe('Sold out');
     expect(mocks.updateProfile).not.toHaveBeenCalled();
-    expect(mocks.fetchBySlug).toHaveBeenCalledWith('clay-ari');
+    expect(mocks.refreshListing).toHaveBeenCalledTimes(1);
     expect(lastPath).toBeNull();
   });
 

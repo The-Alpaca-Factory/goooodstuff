@@ -38,7 +38,7 @@ export default function BookingDatePage() {
   const { authLoading, user } = useAuthSession();
 
   const storeListing = getListing(slug);
-  const { liveListing, fetchingListing } = useLiveListing(slug, storeListing);
+  const { liveListing, fetchingListing } = useLiveListing(slug);
   const listing =
     liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
   const sessions = useMemo(
