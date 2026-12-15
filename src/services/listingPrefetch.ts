@@ -23,7 +23,7 @@ import { rowFrom } from './typedSupabase';
 
 export { invalidateListingCache } from '../lib/listingInvalidation';
 
-export const LISTING_STALE_MS = 30_000;
+const LISTING_STALE_MS = 30_000;
 
 type ListingResult = Awaited<ReturnType<typeof fetchPublishedListingBySlug>>;
 type ReviewsResult = Awaited<ReturnType<typeof fetchListingReviewsBySlug>>;

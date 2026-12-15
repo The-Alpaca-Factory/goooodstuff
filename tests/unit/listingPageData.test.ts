@@ -59,9 +59,7 @@ import ListingDetailPage from '../../src/pages/ListingDetailPage';
 import BookingDatePage from '../../src/pages/BookingDatePage';
 import BookingReviewPage from '../../src/pages/BookingReviewPage';
 import BookingPayPage from '../../src/pages/BookingPayPage';
-import * as listingPrefetchModule from '../../src/services/listingPrefetch';
-
-const { prefetchListing } = listingPrefetchModule;
+import { prefetchListing } from '../../src/services/listingPrefetch';
 import {
   mapDbReviewRow,
   type DbReviewRow,
@@ -173,9 +171,6 @@ const text = () => container.textContent ?? '';
 
 function resetCaches() {
   queryClient.clear();
-  (
-    listingPrefetchModule as { clearListingCacheForTests?: () => void }
-  ).clearListingCacheForTests?.();
 }
 
 beforeEach(() => {
