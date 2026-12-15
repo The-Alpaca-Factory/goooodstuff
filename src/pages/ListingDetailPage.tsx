@@ -77,15 +77,17 @@ export default function ListingDetailPage() {
     ...listingQueryOptions(slug ?? ''),
     enabled: needsDirect,
   });
-  // Old data after a failed refresh must not look current: the page shows what it showed before, "not found"
-  const directListing = listingQuery.isRefetchError
-    ? null
-    : (listingQuery.data?.listing ?? null);
-  // A failed read ends the loading too, so the page shows "not found" as before
+  // As on main, a visit waits for its own read when the data is stale or invalidated, so old data is never shown first.
+  // Data that is still fresh shows at once with no read. After a failed read the page shows "not found".
+  const listingSettled = !(
+    listingQuery.isFetching && !listingQuery.isFetchedAfterMount
+  );
+  const directListing =
+    listingSettled && !listingQuery.isRefetchError
+      ? (listingQuery.data?.listing ?? null)
+      : null;
   const directLoading =
-    needsDirect &&
-    listingQuery.data === undefined &&
-    (listingQuery.isPending || listingQuery.isFetching);
+    needsDirect && (!listingSettled || listingQuery.isPending);
   // A card-only listing lacks detail fields, so never render it here.
   const listing = (hasFullCache ? cachedListing : undefined) ?? directListing;
   const listingId = listing?.id;
@@ -95,17 +97,18 @@ export default function ListingDetailPage() {
     ...listingReviewsQueryOptions(slug ?? ''),
     enabled: Boolean(slug),
   });
+  const reviewsSettled = !(
+    reviewsQuery.isFetching && !reviewsQuery.isFetchedAfterMount
+  );
   const liveReviews = useMemo(
     () =>
-      reviewsQuery.isRefetchError
-        ? []
-        : (reviewsQuery.data?.reviews.map(toListingReview) ?? []),
-    [reviewsQuery.data, reviewsQuery.isRefetchError],
+      reviewsSettled && !reviewsQuery.isRefetchError
+        ? (reviewsQuery.data?.reviews.map(toListingReview) ?? [])
+        : [],
+    [reviewsQuery.data, reviewsQuery.isRefetchError, reviewsSettled],
   );
   const reviewsLoading =
-    Boolean(slug) &&
-    reviewsQuery.data === undefined &&
-    (reviewsQuery.isPending || reviewsQuery.isFetching);
+    Boolean(slug) && (!reviewsSettled || reviewsQuery.isPending);
 
   const userId = user?.id ?? '';
   const eligibilityKey = queryKeys.reviewEligibility(userId, listingId ?? '');
@@ -167,13 +170,19 @@ export default function ListingDetailPage() {
           },
       );
 
-      invalidateListingCache(listingSlug);
       const [reviewsRes, listingRes] = await Promise.all([
         fetchListingReviews(listingId),
         fetchPublishedListingBySlug(listingSlug),
       ]);
 
+      // A read that started before the submit must not overwrite the new data and then count as fresh
       const reviewsKey = queryKeys.listingReviews(listingSlug);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: reviewsKey }),
+        queryClient.cancelQueries({
+          queryKey: queryKeys.listing(listingSlug),
+        }),
+      ]);
       if (!reviewsRes.error) {
         queryClient.setQueryData(reviewsKey, { reviews: reviewsRes.reviews });
       } else {

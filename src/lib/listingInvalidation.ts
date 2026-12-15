@@ -12,10 +12,12 @@ export function invalidateListingData(
     ? [queryKeys.listing(slug), queryKeys.listingReviews(slug)]
     : [queryKeys.listingDetails(), queryKeys.allListingReviews()];
   for (const queryKey of keys) {
-    // A read already in flight started before the change; cancel it so its answer is not stored as fresh.
+    // A read already in flight started before the change, so its answer must not be kept as fresh.
+    // A refresh of what is on screen restarts an observed read as well; otherwise a mounted page keeps its read.
     void client.cancelQueries({
       queryKey,
-      predicate: (query) => query.getObserversCount() === 0,
+      predicate: (query) =>
+        options.refetchActive || query.getObserversCount() === 0,
     });
     void client.invalidateQueries({
       queryKey,

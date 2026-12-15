@@ -113,9 +113,12 @@ async function loadListing(slug: string) {
 async function loadReviews(slug: string) {
   const read = claimEarlyRead(slug, 'reviews');
   if (read) {
-    // An owner can see more reviews than anon, so early reviews count only when the early Listing was found
-    const [listing, reviews] = await Promise.all([read.listing, read.reviews]);
-    if (listing && reviews) return { reviews: reviews.reviews };
+    // An owner can see more reviews than anon, so early reviews count only when the early Listing was found.
+    // When it was not, the signed-in request starts at once and does not wait for the early reviews.
+    if (await read.listing) {
+      const reviews = await read.reviews;
+      if (reviews) return { reviews: reviews.reviews };
+    }
   }
   return unwrapService(fetchListingReviewsBySlug(slug));
 }
