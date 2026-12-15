@@ -1,8 +1,10 @@
 import { Minus, Plus } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
 import type { Listing } from '../../types';
+import type { WalkInFormApi } from './useWalkInForm';
 
 export function WalkInParticipants({
+  form,
   listing,
   adults,
   youth,
@@ -11,9 +13,8 @@ export function WalkInParticipants({
   liveTotal,
   submitting,
   sessionHasNoCapacity,
-  setAdults,
-  setYouth,
 }: {
+  form: WalkInFormApi;
   listing: Listing;
   adults: number;
   youth: number;
@@ -22,8 +23,6 @@ export function WalkInParticipants({
   liveTotal: number;
   submitting: boolean;
   sessionHasNoCapacity: boolean;
-  setAdults: (update: (a: number) => number) => void;
-  setYouth: (update: (y: number) => number) => void;
 }) {
   return (
     <div>
@@ -48,7 +47,9 @@ export function WalkInParticipants({
             <button
               type="button"
               onClick={() =>
-                setAdults((a) => (a > 0 && a + youth > 1 ? a - 1 : a))
+                form.setFieldValue('adults', (a) =>
+                  a > 0 && a + youth > 1 ? a - 1 : a,
+                )
               }
               disabled={submitting || adults <= 0 || totalGuests <= 1}
               aria-label="Decrease adults"
@@ -65,7 +66,9 @@ export function WalkInParticipants({
             <button
               type="button"
               onClick={() =>
-                setAdults((a) => (totalGuests < maxGuests ? a + 1 : a))
+                form.setFieldValue('adults', (a) =>
+                  totalGuests < maxGuests ? a + 1 : a,
+                )
               }
               disabled={submitting || totalGuests >= maxGuests}
               aria-label="Increase adults"
@@ -90,7 +93,9 @@ export function WalkInParticipants({
               <button
                 type="button"
                 onClick={() =>
-                  setYouth((y) => (y > 0 && adults + y > 1 ? y - 1 : y))
+                  form.setFieldValue('youth', (y) =>
+                    y > 0 && adults + y > 1 ? y - 1 : y,
+                  )
                 }
                 disabled={submitting || youth <= 0 || totalGuests <= 1}
                 aria-label="Decrease youth"
@@ -107,7 +112,9 @@ export function WalkInParticipants({
               <button
                 type="button"
                 onClick={() =>
-                  setYouth((y) => (totalGuests < maxGuests ? y + 1 : y))
+                  form.setFieldValue('youth', (y) =>
+                    totalGuests < maxGuests ? y + 1 : y,
+                  )
                 }
                 disabled={submitting || totalGuests >= maxGuests}
                 aria-label="Increase youth"
