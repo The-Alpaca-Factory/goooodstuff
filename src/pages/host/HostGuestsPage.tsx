@@ -68,8 +68,9 @@ export default function HostGuestsPage() {
     applyBookingUpdate,
   } = useHostGuestsLiveList({ slug, authLoading, user });
 
-  const sessionCancel = useSessionCancel(() =>
-    loadLiveGuestList({ silent: true }),
+  const sessionCancel = useSessionCancel(
+    () => loadLiveGuestList({ silent: true }),
+    slug,
   );
   const {
     session: sessionToCancel,

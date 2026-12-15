@@ -137,7 +137,7 @@ export default function TicketConfirmationPage() {
     useGuestCancel(async () => {
       setCancelModalOpen(false);
       await loadLiveBooking();
-    });
+    }, liveBooking?.activitySlug);
 
   const booking: Booking | LiveBooking | undefined = liveBooking ?? undefined;
 
