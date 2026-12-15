@@ -1,5 +1,10 @@
-import { ALL_CATEGORIES, DISCOVER_DATES } from '../data/listings';
+import {
+  ALL_CATEGORIES,
+  DISCOVER_DATES,
+  PRESET_COVER_PHOTOS,
+} from '../data/listings';
 import type { StudioRow } from '../lib/supabase';
+import { findPresetNeighborhood } from './neighborhoods';
 import type {
   CancellationPolicy,
   Listing,
@@ -260,6 +265,56 @@ export function validateListingForm(
   return next;
 }
 
+export interface ListingFormFields extends ListingFormValues {
+  hostName: string;
+  hostBio: string;
+  tagline: string;
+  level: string;
+  meetingNote: string;
+  youthAllowed: boolean;
+  durationHours: number;
+  maxGroupSize: number;
+  cancellationPolicy: CancellationPolicy;
+  steps: ListingAboutStep[];
+  included: string[];
+  takeHome: string;
+  goodToKnow: string[];
+}
+
+export type ListingErrorField =
+  | 'images'
+  | 'title'
+  | 'customCategoryLabel'
+  | 'neighborhood'
+  | 'meetingPoint'
+  | 'priceStr'
+  | 'sessionTimes'
+  | 'promptPayQr';
+
+export type ListingFieldErrors = Partial<Record<ListingErrorField, string>>;
+
+const ERROR_FIELD_BY_KEY = {
+  images: 'images',
+  title: 'title',
+  customCategory: 'customCategoryLabel',
+  neighborhood: 'neighborhood',
+  meetingPoint: 'meetingPoint',
+  price: 'priceStr',
+  slots: 'sessionTimes',
+  promptPayQr: 'promptPayQr',
+} as const satisfies Record<keyof FormErrors, ListingErrorField>;
+
+export function toListingFieldErrors(errors: FormErrors): ListingFieldErrors {
+  const fields: ListingFieldErrors = {};
+  for (const key of Object.keys(ERROR_FIELD_BY_KEY) as Array<
+    keyof FormErrors
+  >) {
+    const message = errors[key];
+    if (message) fields[ERROR_FIELD_BY_KEY[key]] = message;
+  }
+  return fields;
+}
+
 export type ErrorSection =
   | 'photos'
   | 'basics'
@@ -376,5 +431,83 @@ export function resolveListingFormDefaults(
     defaultCategory,
     defaultCustomCategoryLabel,
     defaultNeighborhood,
+  };
+}
+
+function resolveNeighborhoodFields(neighborhood: string) {
+  const preset = findPresetNeighborhood(neighborhood);
+  return {
+    neighborhood: preset ? preset.name : neighborhood,
+    isOtherNeighborhood: !preset,
+    customNeighborhood: preset ? '' : neighborhood,
+  };
+}
+
+export function buildNewListingFormValues(
+  defaults: ReturnType<typeof resolveListingFormDefaults>,
+): ListingFormFields {
+  const first = PRESET_COVER_PHOTOS[0];
+  const defaultCover: ListingImage | null = first
+    ? { url: first.url, alt: first.alt, caption: first.caption }
+    : null;
+  return {
+    images: defaultCover?.url ? [defaultCover] : [],
+    title: '',
+    category: defaults.defaultCategory,
+    customCategoryLabel: defaults.defaultCustomCategoryLabel,
+    hostName: defaults.defaultStudioName,
+    hostBio: defaults.defaultHostBio,
+    tagline: '',
+    level: 'Beginner friendly',
+    ...resolveNeighborhoodFields(defaults.defaultNeighborhood),
+    meetingPoint: '',
+    meetingNote: '',
+    priceStr: '850',
+    youthAllowed: true,
+    durationHours: 2,
+    maxGroupSize: 8,
+    cancellationPolicy: resolveInitialCancellationPolicy(),
+    sessionTimes: buildDefaultSessionTimes(),
+    promptPayQr: null,
+    steps: DEFAULT_STEPS.map((s) => ({ ...s })),
+    included: [...DEFAULT_INCLUDED],
+    takeHome: 'Your finished piece & printed studio guide',
+    goodToKnow: [...DEFAULT_GOOD_TO_KNOW],
+  };
+}
+
+export function buildListingFormValuesFromListing(
+  listing: Listing,
+): ListingFormFields {
+  return {
+    images: listing.images.slice(0, 3),
+    title: listing.title,
+    category: listing.category,
+    customCategoryLabel:
+      listing.category === 'Other' ? (listing.customCategoryLabel ?? '') : '',
+    hostName: listing.hostName,
+    hostBio: listing.hostBio ?? '',
+    tagline: listing.tagline,
+    level: listing.level ?? 'Beginner friendly',
+    ...resolveNeighborhoodFields(listing.neighborhood),
+    meetingPoint: listing.meetingPoint,
+    meetingNote: listing.meetingNote ?? '',
+    priceStr: String(listing.price),
+    youthAllowed: listing.youthAllowed,
+    durationHours: listing.durationHours,
+    maxGroupSize: listing.maxGroupSize,
+    cancellationPolicy: resolveInitialCancellationPolicy(listing),
+    sessionTimes: extractEditableSessionTimes(listing),
+    promptPayQr: listing.promptPayQr ? { ...listing.promptPayQr } : null,
+    steps: listing.about.steps?.length
+      ? listing.about.steps.map((s) => ({ ...s }))
+      : DEFAULT_STEPS.map((s) => ({ ...s })),
+    included: listing.about.included?.length
+      ? [...listing.about.included]
+      : [...DEFAULT_INCLUDED],
+    takeHome: listing.about.takeHome ?? '',
+    goodToKnow: listing.about.goodToKnow?.length
+      ? [...listing.about.goodToKnow]
+      : [...DEFAULT_GOOD_TO_KNOW],
   };
 }

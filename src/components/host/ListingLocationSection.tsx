@@ -1,73 +1,75 @@
 import type { RefObject } from 'react';
+import { useSelector } from '@tanstack/react-form';
 import { LocationFields } from './LocationFields';
-import type { ListingFormState } from './useListingFormState';
-import type { FormErrors } from '../../utils/listingForm';
-type ClearError = (...keys: Array<keyof FormErrors>) => void;
+import {
+  clearListingErrors,
+  fieldError,
+  type ListingFormApi,
+} from './useListingForm';
 
 interface ListingLocationSectionProps {
   sectionRef: RefObject<HTMLElement | null>;
-  form: ListingFormState;
-  clearError: ClearError;
+  form: ListingFormApi;
 }
 
 export function ListingLocationSection({
   sectionRef,
   form,
-  clearError,
 }: ListingLocationSectionProps) {
-  const {
-    neighborhood,
-    setNeighborhood,
-    isOtherNeighborhood,
-    setIsOtherNeighborhood,
-    customNeighborhood,
-    setCustomNeighborhood,
-    meetingPoint,
-    setMeetingPoint,
-    meetingNote,
-    setMeetingNote,
-    errors,
-  } = form;
+  const isOtherNeighborhood = useSelector(
+    form.store,
+    (state) => state.values.isOtherNeighborhood,
+  );
+  const customNeighborhood = useSelector(
+    form.store,
+    (state) => state.values.customNeighborhood,
+  );
+  const meetingNote = useSelector(
+    form.store,
+    (state) => state.values.meetingNote,
+  );
   return (
     <section ref={sectionRef} className="space-y-4">
       <h2 className="gs-title text-[24px] text-foreground">Location</h2>
-      <LocationFields
-        neighborhood={neighborhood}
-        isOtherSelected={isOtherNeighborhood}
-        customNeighborhood={customNeighborhood}
-        meetingPoint={meetingPoint}
-        meetingNote={meetingNote}
-        neighborhoodError={errors.neighborhood}
-        meetingPointError={errors.meetingPoint}
-        onSelectPresetNeighborhood={(presetName) => {
-          setIsOtherNeighborhood(false);
-          setNeighborhood(presetName);
-          if (errors.neighborhood) {
-            clearError('neighborhood');
-          }
-        }}
-        onSelectOtherNeighborhood={() => {
-          setIsOtherNeighborhood(true);
-          setNeighborhood(customNeighborhood);
-          if (errors.neighborhood) {
-            clearError('neighborhood');
-          }
-        }}
-        onChangeCustomNeighborhood={(val) => {
-          setCustomNeighborhood(val);
-          setNeighborhood(val);
-          if (val.trim() && errors.neighborhood) {
-            clearError('neighborhood');
-          }
-        }}
-        onChangeMeetingPoint={(val) => {
-          setMeetingPoint(val);
-          if (val.trim() && errors.meetingPoint) {
-            clearError('meetingPoint');
-          }
-        }}
-        onChangeMeetingNote={setMeetingNote}
-      />
+      <form.Field name="neighborhood">
+        {(area) => (
+          <form.Field name="meetingPoint">
+            {(point) => (
+              <LocationFields
+                neighborhood={area.state.value}
+                isOtherSelected={isOtherNeighborhood}
+                customNeighborhood={customNeighborhood}
+                meetingPoint={point.state.value}
+                meetingNote={meetingNote}
+                neighborhoodError={fieldError(area.state.meta.errors)}
+                meetingPointError={fieldError(point.state.meta.errors)}
+                onSelectPresetNeighborhood={(presetName) => {
+                  form.setFieldValue('isOtherNeighborhood', false);
+                  area.setValue(presetName, { dontValidate: true });
+                  clearListingErrors(form, 'neighborhood');
+                }}
+                onSelectOtherNeighborhood={() => {
+                  form.setFieldValue('isOtherNeighborhood', true);
+                  area.setValue(customNeighborhood, { dontValidate: true });
+                  clearListingErrors(form, 'neighborhood');
+                }}
+                onChangeCustomNeighborhood={(val) => {
+                  form.setFieldValue('customNeighborhood', val);
+                  area.setValue(val, { dontValidate: true });
+                  if (val.trim()) clearListingErrors(form, 'neighborhood');
+                }}
+                onChangeMeetingPoint={(val) => {
+                  point.setValue(val, { dontValidate: true });
+                  if (val.trim()) clearListingErrors(form, 'meetingPoint');
+                }}
+                onChangeMeetingNote={(val) =>
+                  form.setFieldValue('meetingNote', val)
+                }
+              />
+            )}
+          </form.Field>
+        )}
+      </form.Field>
     </section>
   );
 }

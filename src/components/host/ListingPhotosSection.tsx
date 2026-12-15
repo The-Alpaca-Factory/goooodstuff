@@ -1,21 +1,20 @@
 import type { RefObject } from 'react';
 import { CoverPhotoPicker } from './CoverPhotoPicker';
-import type { ListingFormState } from './useListingFormState';
-import type { FormErrors } from '../../utils/listingForm';
-type ClearError = (...keys: Array<keyof FormErrors>) => void;
+import {
+  clearListingErrors,
+  fieldError,
+  type ListingFormApi,
+} from './useListingForm';
 
 interface ListingPhotosSectionProps {
   sectionRef: RefObject<HTMLElement | null>;
-  form: ListingFormState;
-  clearError: ClearError;
+  form: ListingFormApi;
 }
 
 export function ListingPhotosSection({
   sectionRef,
   form,
-  clearError,
 }: ListingPhotosSectionProps) {
-  const { images, setImages, errors } = form;
   return (
     <section ref={sectionRef} className="space-y-3">
       <div className="flex items-baseline justify-between">
@@ -24,16 +23,18 @@ export function ListingPhotosSection({
           1–3 photos
         </span>
       </div>
-      <CoverPhotoPicker
-        images={images}
-        onChange={(next) => {
-          setImages(next);
-          if (next.length > 0 && errors.images) {
-            clearError('images');
-          }
-        }}
-        error={errors.images}
-      />
+      <form.Field name="images">
+        {(field) => (
+          <CoverPhotoPicker
+            images={field.state.value}
+            onChange={(next) => {
+              field.setValue(next, { dontValidate: true });
+              if (next.length > 0) clearListingErrors(form, 'images');
+            }}
+            error={fieldError(field.state.meta.errors)}
+          />
+        )}
+      </form.Field>
     </section>
   );
 }
