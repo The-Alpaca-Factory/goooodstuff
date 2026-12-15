@@ -561,6 +561,37 @@ describe('Listing page: Review', () => {
     expect(text()).toContain('4.0 · 1 review');
   });
 
+  it('writes no User data back when the User signs out while the submit is pending', async () => {
+    const gate = deferred<{ review: typeof newReview; error: null }>();
+    mocks.eligibility.mockResolvedValue({
+      eligibility: { canSubmit: true, hasReviewed: false },
+      error: null,
+    });
+    mocks.submitReview.mockReturnValue(gate.promise);
+    await open('/listings/pottery?tab=review');
+    const star = container.querySelector(
+      '[aria-label="Rate 4 out of 5 stars"]',
+    ) as HTMLElement;
+    await act(async () => star.click());
+    await act(async () => {
+      container
+        .querySelector('form')!
+        .dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        );
+    });
+    const signedIn = auth.user;
+    (auth as { user: unknown }).user = null;
+    queryClient.removeQueries({ queryKey: ['user', 'u1'] });
+    await go('/listings/pottery?tab=review&again=1');
+    gate.resolve({ review: newReview, error: null });
+    await flush();
+    (auth as { user: unknown }).user = signedIn;
+    expect(
+      queryClient.getQueryCache().findAll({ queryKey: ['user', 'u1'] }),
+    ).toHaveLength(0);
+  });
+
   it('keeps the form when the submit fails', async () => {
     mocks.submitReview.mockResolvedValue({ review: null, error: 'Nope' });
     mocks.eligibility.mockResolvedValue({

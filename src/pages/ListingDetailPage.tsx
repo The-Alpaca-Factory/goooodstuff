@@ -13,6 +13,7 @@ import { unwrapService } from '../lib/queryResult';
 import {
   fetchListingReviews,
   getReviewEligibility,
+  type ReviewEligibility,
   submitListingReview,
   toListingReview,
 } from '../services/reviewsService';
@@ -150,15 +151,21 @@ export default function ListingDetailPage() {
         return { error: msg };
       }
 
-      queryClient.setQueryData(eligibilityKey, {
-        eligibility: {
-          canSubmit: false,
-          hasReviewed: true,
-          existingReviewId: review.id,
-          eligibleBookingId: null,
-          reason: 'already_reviewed' as const,
-        },
-      });
+      // An updater that returns undefined writes nothing, so a sign-out during the submit does not bring the entry back
+      queryClient.setQueryData(
+        eligibilityKey,
+        (prev: { eligibility: ReviewEligibility } | undefined) =>
+          prev && {
+            eligibility: {
+              ...prev.eligibility,
+              canSubmit: false,
+              hasReviewed: true,
+              existingReviewId: review.id,
+              eligibleBookingId: null,
+              reason: 'already_reviewed' as const,
+            },
+          },
+      );
 
       invalidateListingCache(listingSlug);
       const [reviewsRes, listingRes] = await Promise.all([
