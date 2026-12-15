@@ -46,7 +46,11 @@ import {
   type FormErrors,
   type ListingFormFields,
 } from '../../utils/listingForm';
-import type { ListingStatus, StudioVerificationStatus } from '../../types';
+import type {
+  ListingStatus,
+  StudioVerificationStatus,
+  UserProfile,
+} from '../../types';
 
 // One form per User: typed text, errors and the loaded Listing never carry over to the next User
 export default function HostListingFormPage() {
@@ -115,7 +119,20 @@ function ListingFormScreen() {
   const studioVerificationStatus: StudioVerificationStatus =
     activeStudio?.verification_status ?? 'unverified';
 
-  const defaults = resolveListingFormDefaults(profile, activeStudio);
+  // The saved profile can still be the earlier User's until this User's account has loaded
+  const ownProfile: UserProfile =
+    !profile.id || profile.id === user?.id
+      ? profile
+      : {
+          ...profile,
+          name: '',
+          studioName: undefined,
+          hostBio: undefined,
+          savedAreas: [],
+          interests: [],
+          customCategories: [],
+        };
+  const defaults = resolveListingFormDefaults(ownProfile, activeStudio);
   const { defaultStudioName } = defaults;
 
   // Section refs for smooth scroll to first validation error

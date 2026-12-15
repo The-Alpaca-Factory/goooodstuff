@@ -302,7 +302,7 @@ describe('Listing form: new Listing defaults', () => {
   it('starts with the defaults and the Studio name and bio', async () => {
     await mount('/host/new');
     expect(field(TITLE).value).toBe('');
-    expect(field(HOST_NAME).value).toBe("Host's Studio");
+    expect(field(HOST_NAME).value).toBe('Fetched Studio');
     expect(field(HOST_BIO).value).toBe('Fetched bio');
     expect(field(TAGLINE).value).toBe('');
     expect(field(POINT).value).toBe('');
@@ -352,11 +352,11 @@ describe('Listing form: new Listing defaults', () => {
     expect(field(HOST_BIO).value).toBe('Fetched bio');
   });
 
-  it('keeps a Studio name and bio the Host already has', async () => {
+  it('fills the name and bio from the Studio over the saved profile', async () => {
     mocks.profile = { name: 'Host', hostBio: 'Own bio' };
     await mount('/host/new');
-    expect(field(HOST_NAME).value).toBe("Host's Studio");
-    expect(field(HOST_BIO).value).toBe('Own bio');
+    expect(field(HOST_NAME).value).toBe('Fetched Studio');
+    expect(field(HOST_BIO).value).toBe('Fetched bio');
   });
 
   it('does not fill a Studio name or bio the Host emptied when the Studio loads again', async () => {
@@ -916,7 +916,7 @@ describe('Listing form: saving', () => {
       images: [defaultCover],
       about: {
         intro:
-          "Join Host's Studio for a small-group Matcha Lab experience in Ari.",
+          'Join Fetched Studio for a small-group Matcha Lab experience in Ari.',
         ...baseAbout,
       },
       promptPayQr: null,

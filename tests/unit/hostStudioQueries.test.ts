@@ -16,6 +16,10 @@ import { makeWorkshop } from './fixtures';
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
+const savedProfile = vi.hoisted(() => ({
+  current: { name: 'Host', teachingCategories: [] } as Record<string, unknown>,
+}));
+
 const mocks = vi.hoisted(() => ({
   fetchMyStudio: vi.fn(),
   fetchMyListingBySlug: vi.fn(),
@@ -53,7 +57,7 @@ vi.mock('../../src/services/listingPrefetch', () => ({
 }));
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
-    profile: { name: 'Host', teachingCategories: [] },
+    profile: savedProfile.current,
     showToast: mocks.showToast,
     refreshPublicListings: mocks.refreshPublicListings,
     updateStudioProfile: mocks.updateStudioProfile,
@@ -203,6 +207,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   client = createQueryClient();
+  savedProfile.current = { name: 'Host', teachingCategories: [] };
   auth = { ...baseAuth, refreshProfileAndStudio: vi.fn() } as AuthFakeValue;
   Element.prototype.scrollIntoView = () => {};
   for (const m of Object.values(mocks)) m.mockReset();
@@ -551,22 +556,20 @@ describe('Host Studio: forms fill only from a real read', () => {
       studio,
       listing: { ...listingA, title: 'OLD cached title' },
     });
-    mocks.fetchMyListingBySlug.mockImplementation(async () => {
-      await new Promise((r) => setTimeout(r, 30));
-      return {
-        studio,
-        listing: { ...listingA, title: 'FRESH title' },
-        error: null,
-      };
-    });
+    const read = deferred<unknown>();
+    mocks.fetchMyListingBySlug.mockReturnValue(read.promise);
     await mount('/host/a/edit');
     expect(text()).toContain('Loading workshop...');
     await act(async () => {
       await storeSavedStudio(client, 'u1', { ...studio, name: 'Renamed' });
     });
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 80));
-    });
+    await act(async () =>
+      read.resolve({
+        studio,
+        listing: { ...listingA, title: 'FRESH title' },
+        error: null,
+      }),
+    );
     await settle();
     expect(value(TITLE)).toBe('FRESH title');
   });
@@ -576,14 +579,8 @@ describe('Host Studio: forms fill only from a real read', () => {
       studio,
       listing: { ...listingA, title: 'OLD cached title' },
     });
-    mocks.fetchMyListingBySlug.mockImplementation(async () => {
-      await new Promise((r) => setTimeout(r, 30));
-      return {
-        studio,
-        listing: { ...listingA, title: 'FRESH title' },
-        error: null,
-      };
-    });
+    const read = deferred<unknown>();
+    mocks.fetchMyListingBySlug.mockReturnValue(read.promise);
     await mount('/host/a/edit');
     const { storeSavedListing } = await import('../../src/lib/hostQueries');
     await act(async () => {
@@ -593,9 +590,13 @@ describe('Host Studio: forms fill only from a real read', () => {
       });
     });
     expect(text()).toContain('Loading workshop...');
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 80));
-    });
+    await act(async () =>
+      read.resolve({
+        studio,
+        listing: { ...listingA, title: 'FRESH title' },
+        error: null,
+      }),
+    );
     await settle();
     expect(value(TITLE)).toBe('FRESH title');
   });
@@ -848,4 +849,65 @@ describe('Host Studio: one form per User', () => {
       expect(hostInputs()).not.toContain('TYPED BY A');
     });
   }
+});
+
+describe('Host Studio: new Listing form follows the Studio that was read', () => {
+  const NAME = '#host-studio-name';
+  const BIO = '#host-studio-bio';
+
+  it('replaces an old Studio name, bio and area after a rename on another device', async () => {
+    savedProfile.current = {
+      id: 'u1',
+      name: 'Host',
+      studioName: 'Ari Clay',
+      hostBio: 'Clay',
+      savedAreas: ['Ari'],
+    };
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: {
+        ...studio,
+        name: 'Renamed Studio',
+        bio: 'New bio',
+        primary_neighborhood: 'Thonglor',
+      },
+      error: null,
+    });
+    await mount('/host/new');
+    expect(value(NAME)).toBe('Renamed Studio');
+    expect(value(BIO)).toBe('New bio');
+    expect(container.textContent).toContain('Thonglor');
+  });
+
+  it('keeps a name the Host typed before the read finished', async () => {
+    const read = deferred<unknown>();
+    mocks.fetchMyStudio.mockReturnValue(read.promise);
+    await mount('/host/new');
+    await act(async () => {
+      read.resolve({
+        studio: { ...studio, name: 'Renamed Studio' },
+        error: null,
+      });
+    });
+    await type(NAME, 'Typed name');
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    await settle();
+    expect(value(NAME)).toBe('Typed name');
+  });
+
+  it('shows nothing from the saved profile of another User when the read fails', async () => {
+    savedProfile.current = {
+      id: 'u0',
+      name: 'Host A',
+      studioName: 'A Studio',
+      hostBio: 'A bio',
+      savedAreas: ['Thonglor'],
+    };
+    auth = { ...auth, dbStudio: null } as unknown as AuthFakeValue;
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'down' });
+    await mount('/host/new');
+    expect(value(NAME)).not.toContain('A Studio');
+    expect(value(BIO)).not.toContain('A bio');
+  });
 });
