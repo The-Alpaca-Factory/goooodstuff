@@ -2,6 +2,8 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from '../../src/lib/queryClient';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveBooking } from '../../src/services/bookingsService';
 import { makeBooking } from './fixtures';
@@ -74,27 +76,39 @@ function liveBooking(): LiveBooking {
 let container: HTMLDivElement;
 let root: Root;
 
+// Query hands its updates to React through a timer, so let a few zero-delay timers pass
+async function settle() {
+  for (let i = 0; i < 4; i++) {
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+  }
+}
+
 async function mount(path: string) {
   await act(async () => {
     root.render(
       createElement(
-        MemoryRouter,
-        { initialEntries: [path] },
+        QueryClientProvider,
+        { client: createQueryClient() },
         createElement(
-          Routes,
-          null,
-          createElement(Route, {
-            path: '/bookings',
-            element: createElement(BookingsPage),
-          }),
-          createElement(Route, {
-            path: '/booking/:id/ticket',
-            element: createElement(TicketConfirmationPage),
-          }),
+          MemoryRouter,
+          { initialEntries: [path] },
+          createElement(
+            Routes,
+            null,
+            createElement(Route, {
+              path: '/bookings',
+              element: createElement(BookingsPage),
+            }),
+            createElement(Route, {
+              path: '/booking/:id/ticket',
+              element: createElement(TicketConfirmationPage),
+            }),
+          ),
         ),
       ),
     );
   });
+  await settle();
 }
 
 function button(label: string): HTMLButtonElement {
@@ -111,6 +125,7 @@ async function click(el: HTMLElement) {
   await act(async () => {
     el.click();
   });
+  await settle();
 }
 
 function modalOpen() {

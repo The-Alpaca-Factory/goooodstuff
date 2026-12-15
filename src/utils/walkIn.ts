@@ -63,13 +63,16 @@ export function buildWalkInValues(
   };
 }
 
+// No fallback: a guest must never move to another Session without the Host choosing it.
 export function resolveSelectedSession(
   liveSessions: Session[],
   dateIso: string,
   sessionId: string,
 ): Session | null {
-  const onDate = liveSessions.filter((s) => s.dateIso === dateIso);
-  return onDate.find((s) => s.id === sessionId) ?? onDate[0] ?? null;
+  return (
+    liveSessions.find((s) => s.id === sessionId && s.dateIso === dateIso) ??
+    null
+  );
 }
 
 // Choosing a date keeps at least one adult even when the Session is full; choosing a Session leaves a full one alone.

@@ -13,6 +13,7 @@ export function WalkInParticipants({
   liveTotal,
   submitting,
   sessionHasNoCapacity,
+  needsSession,
 }: {
   form: WalkInFormApi;
   listing: Listing;
@@ -23,15 +24,18 @@ export function WalkInParticipants({
   liveTotal: number;
   submitting: boolean;
   sessionHasNoCapacity: boolean;
+  needsSession: boolean;
 }) {
   return (
     <div>
       <div className="flex items-baseline justify-between">
         <p className="text-[13px] font-bold text-foreground">Participants</p>
         <span className="text-[12px] font-medium text-muted-foreground">
-          {sessionHasNoCapacity
-            ? 'Session is full'
-            : `${totalGuests} / ${maxGuests} left`}
+          {needsSession
+            ? null
+            : sessionHasNoCapacity
+              ? 'Session is full'
+              : `${totalGuests} / ${maxGuests} left`}
         </span>
       </div>
 

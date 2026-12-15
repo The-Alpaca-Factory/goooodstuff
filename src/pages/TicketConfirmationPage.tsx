@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -12,10 +12,16 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuthSession } from '../store/auth';
+import type { LiveBooking } from '../services/bookingsService';
 import {
-  fetchBookingById,
-  type LiveBooking,
-} from '../services/bookingsService';
+  useBookingQuery,
+  useInvalidateBookings,
+} from '../hooks/useGuestBookings';
+import {
+  SLIP_POLL_TIMEOUT_MS,
+  isSlipCheckSettled,
+  slipPollDelay,
+} from '../utils/slipPolling';
 import { isLiveBooking } from '../services/bookingDisplay';
 import { getGuestCancellationEligibility } from '../services/cancellationService';
 import { TicketCard } from '../components/booking/TicketCard';
@@ -24,9 +30,6 @@ import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { SlipCheckPanel } from '../components/booking/SlipCheckPanel';
 import { createListingNavState } from '../utils/navigation';
 import type { Booking } from '../types';
-
-const SLIP_POLL_INTERVAL_MS = 2500;
-const SLIP_POLL_TIMEOUT_MS = 45_000;
 
 function resolveHeaderTitle(booking: Booking | LiveBooking): string {
   if (isLiveBooking(booking)) {
@@ -58,9 +61,6 @@ export default function TicketConfirmationPage() {
   const navigate = useNavigate();
   const { authLoading, user } = useAuthSession();
 
-  const [liveBooking, setLiveBooking] = useState<LiveBooking | null>(null);
-  const [loadingLive, setLoadingLive] = useState<boolean>(Boolean(id));
-  const [fetchError, setFetchError] = useState<string | null>(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
 
   // Set by checkout (or a replacement) when the Worker queued a Slip Check; polling ends at the result or after a timeout
@@ -70,59 +70,37 @@ export default function TicketConfirmationPage() {
     ),
   );
   const [slipQueued, setSlipQueued] = useState(checkingSlip);
+  // A Booking cached from before this visit must not end the check: only a read after mount can
+  const mountedAt = useRef(Date.now());
 
-  const loadLiveBooking = useCallback(async () => {
-    if (!id) {
-      setLiveBooking(null);
-      setLoadingLive(false);
-      setFetchError(null);
-      return;
-    }
-
-    if (authLoading) return;
-
-    if (!user) {
-      setLiveBooking(null);
-      setLoadingLive(false);
-      setFetchError(null);
-      return;
-    }
-
-    setLoadingLive(true);
-    setFetchError(null);
-    const { booking: fetched, error } = await fetchBookingById(id);
-    if (error) {
-      setFetchError(error);
-    } else {
-      setLiveBooking(fetched);
-    }
-    setLoadingLive(false);
-  }, [authLoading, user, id]);
+  const query = useBookingQuery(id, {
+    refetchInterval: ({ booking, failed, dataUpdatedAt }) =>
+      slipPollDelay({
+        checking: checkingSlip,
+        booking: failed && dataUpdatedAt < mountedAt.current ? null : booking,
+      }),
+  });
+  const invalidateBookings = useInvalidateBookings();
+  const fetchError = query.isError ? query.error.message : null;
+  // A cached Booking that no read has confirmed since mount must not hide a failed read; while a read runs, show loading
+  const unconfirmed = query.isError && query.dataUpdatedAt < mountedAt.current;
+  const loadingLive =
+    Boolean(user) && (query.isPending || (unconfirmed && query.isFetching));
+  const liveBooking = unconfirmed ? null : (query.data ?? null);
 
   useEffect(() => {
-    void loadLiveBooking();
-  }, [loadLiveBooking]);
-
-  const pollSlip = liveBooking;
-  useEffect(() => {
-    if (!checkingSlip || !id || !pollSlip) return;
-    const done =
-      pollSlip.dbStatus !== 'pending_verification' ||
-      // A passed check is followed by the confirm a moment later, so keep polling until the status changes
-      (pollSlip.slipCheck &&
-        pollSlip.slipCheck.status !== 'passed' &&
-        (!pollSlip.slipReplacedAt ||
-          pollSlip.slipCheck.checkedAt > pollSlip.slipReplacedAt));
-    if (done) {
+    if (!checkingSlip || !liveBooking) return;
+    if (
+      query.dataUpdatedAt >= mountedAt.current &&
+      isSlipCheckSettled(liveBooking)
+    ) {
       setCheckingSlip(false);
-      return;
     }
-    const timer = window.setTimeout(async () => {
-      const { booking: fetched } = await fetchBookingById(id);
-      if (fetched) setLiveBooking(fetched);
-    }, SLIP_POLL_INTERVAL_MS);
-    return () => window.clearTimeout(timer);
-  }, [checkingSlip, id, pollSlip]);
+  }, [checkingSlip, liveBooking, query.dataUpdatedAt]);
+
+  useEffect(() => {
+    if (unconfirmed && !query.isFetching) setCheckingSlip(false);
+  }, [unconfirmed, query.isFetching]);
 
   useEffect(() => {
     if (!checkingSlip) return;
@@ -136,7 +114,6 @@ export default function TicketConfirmationPage() {
   const { cancelling, cancelError, setCancelError, confirmCancel } =
     useGuestCancel(async () => {
       setCancelModalOpen(false);
-      await loadLiveBooking();
     }, liveBooking?.activitySlug);
 
   const booking: Booking | LiveBooking | undefined = liveBooking ?? undefined;
@@ -244,7 +221,7 @@ export default function TicketConfirmationPage() {
             queued={slipQueued}
             // Reload first: polling must see the new replaced-at, or the old failed result would end it at once
             onReplaced={async () => {
-              await loadLiveBooking();
+              await invalidateBookings();
               setCheckingSlip(true);
               setSlipQueued(true);
             }}
