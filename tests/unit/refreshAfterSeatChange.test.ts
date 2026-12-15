@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from '../../src/lib/queryClient';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 (
@@ -16,6 +18,9 @@ const mocks = vi.hoisted(() => ({
   fetchReviews: vi.fn(),
 }));
 
+vi.mock('../../src/store/auth', () => ({
+  useAuthSession: () => ({ authLoading: false, user: { id: 'u1' } }),
+}));
 vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
@@ -60,7 +65,15 @@ function HostProbe({ slug }: { slug?: string }) {
 }
 
 async function cancelAsGuest(slug?: string) {
-  await act(async () => root.render(createElement(GuestProbe, { slug })));
+  await act(async () =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: createQueryClient() },
+        createElement(GuestProbe, { slug }),
+      ),
+    ),
+  );
   await act(async () => guest.confirmCancel('b1'));
 }
 
