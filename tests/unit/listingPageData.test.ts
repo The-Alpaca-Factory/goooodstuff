@@ -247,6 +247,15 @@ describe('Listing page: 30-second window', () => {
     expect(text()).toContain('Pottery Night');
   });
 
+  it('shows not found, not the old Listing, when a read after the 30 seconds fails', async () => {
+    await open('/listings/pottery');
+    await go('/away');
+    vi.setSystemTime(Date.now() + 31_000);
+    mocks.fetchListing.mockResolvedValueOnce({ listing: null, error: 'boom' });
+    await go('/listings/pottery');
+    expect(text()).toContain('Listing not found');
+  });
+
   it('tracks listing_opened once per opened Listing', async () => {
     await open('/listings/pottery');
     expect(

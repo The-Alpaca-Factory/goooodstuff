@@ -76,7 +76,10 @@ export default function ListingDetailPage() {
     ...listingQueryOptions(slug ?? ''),
     enabled: needsDirect,
   });
-  const directListing = listingQuery.data?.listing ?? null;
+  // Old data after a failed refresh must not look current: the page shows what it showed before, "not found"
+  const directListing = listingQuery.isRefetchError
+    ? null
+    : (listingQuery.data?.listing ?? null);
   // A failed read ends the loading too, so the page shows "not found" as before
   const directLoading =
     needsDirect &&
@@ -92,8 +95,11 @@ export default function ListingDetailPage() {
     enabled: Boolean(slug),
   });
   const liveReviews = useMemo(
-    () => reviewsQuery.data?.reviews.map(toListingReview) ?? [],
-    [reviewsQuery.data],
+    () =>
+      reviewsQuery.isRefetchError
+        ? []
+        : (reviewsQuery.data?.reviews.map(toListingReview) ?? []),
+    [reviewsQuery.data, reviewsQuery.isRefetchError],
   );
   const reviewsLoading =
     Boolean(slug) &&
