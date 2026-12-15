@@ -100,13 +100,21 @@ describe('Profile contact form', () => {
     expect(field(CONTACT).value).toBe('@late');
   });
 
-  it('takes new saved values even after the User has typed', async () => {
-    await render(profile());
+  it('keeps typed text when the saved values load late or change', async () => {
+    await render(profile({ name: '', contact: undefined }));
     await type(NAME, 'Typed');
     await type(CONTACT, 'Typed contact');
-    await render(profile({ name: 'Saved', contact: '0999' }));
-    expect(field(NAME).value).toBe('Saved');
-    expect(field(CONTACT).value).toBe('0999');
+    await render(profile({ id: 'u1', name: 'Late', contact: '@late' }));
+    await render(profile({ id: 'u1', name: 'Later', contact: '0999' }));
+    expect(field(NAME).value).toBe('Typed');
+    expect(field(CONTACT).value).toBe('Typed contact');
+  });
+
+  it('keeps a cleared field empty when the saved values change', async () => {
+    await render(profile());
+    await type(CONTACT, '');
+    await render(profile({ contact: '0999' }));
+    expect(field(CONTACT).value).toBe('');
   });
 
   it('keeps what the User typed while the saved values stay the same', async () => {
@@ -116,12 +124,50 @@ describe('Profile contact form', () => {
     expect(field(NAME).value).toBe('Typed');
   });
 
-  it('resets both fields when either saved value changes', async () => {
+  it('updates only the field that the User has not changed', async () => {
     await render(profile());
     await type(NAME, 'Typed');
     await render(profile({ contact: '0999' }));
+    await render(profile({ name: 'Saved', contact: '0888' }));
+    expect(field(NAME).value).toBe('Typed');
+    expect(field(CONTACT).value).toBe('0888');
+  });
+
+  it("shows another User's values and drops typed text", async () => {
+    await render(profile({ id: 'u1' }));
+    await type(NAME, 'Typed');
+    await type(CONTACT, 'Typed contact');
+    await render(profile({ id: 'u2', name: 'Bo', contact: '@bo' }));
+    expect(field(NAME).value).toBe('Bo');
+    expect(field(CONTACT).value).toBe('@bo');
+  });
+
+  it('drops typed text on sign-out, even when the saved values stay the same', async () => {
+    await render(profile({ id: 'u1' }));
+    await type(NAME, 'Typed');
+    await render(profile({ id: undefined }), true);
+    await render(profile({ id: 'u1' }));
     expect(field(NAME).value).toBe('Ann');
-    expect(field(CONTACT).value).toBe('0999');
+  });
+
+  it('follows the saved values again after a save', async () => {
+    await render(profile());
+    await type(NAME, '  Bea ');
+    await type(CONTACT, ' 0812345678 ');
+    await submit();
+    expect(field(NAME).value).toBe('Bea');
+    expect(field(CONTACT).value).toBe('0812345678');
+    await render(profile({ name: 'Bea', contact: '0812345678' }));
+    await render(profile({ name: 'Cleo', contact: '@cleo' }));
+    expect(field(NAME).value).toBe('Cleo');
+    expect(field(CONTACT).value).toBe('@cleo');
+  });
+
+  it('shows the kept name after a save with a blank name', async () => {
+    await render(profile());
+    await type(NAME, '   ');
+    await submit();
+    expect(field(NAME).value).toBe('Ann');
   });
 
   it('saves trimmed details, shows Saved, then goes back to the label', async () => {
