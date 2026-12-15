@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { Link } from 'react-router-dom';
 import {
@@ -12,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useAppStore } from '../store/appStore';
+import { queryKeys } from '../lib/queryKeys';
+import { unwrapService } from '../lib/queryResult';
 import type { StudioVerificationStatus } from '../lib/supabase';
 import {
   approveStudio,
@@ -35,10 +38,6 @@ export function AdminVerificationPage() {
   const isAdmin = Boolean(user && dbProfile?.is_admin);
 
   const [filter, setFilter] = useState<StudioVerificationStatus>('pending');
-  const [applications, setApplications] = useState<StudioApplication[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
   const [busyStudioId, setBusyStudioId] = useState<string | null>(null);
   const [rejectingStudioId, setRejectingStudioId] = useState<string | null>(
     null,
@@ -46,27 +45,37 @@ export function AdminVerificationPage() {
   const [rejectionDraft, setRejectionDraft] = useState('');
   const [rejectionError, setRejectionError] = useState<string | null>(null);
 
-  const loadApplications = useCallback(async () => {
-    if (!isAdmin) return;
-    setLoading(true);
-    setLoadError(null);
-    const { applications: rows, error } = await listStudioApplications();
-    setLoading(false);
-    if (error) {
-      setLoadError(error);
-      return;
-    }
-    setApplications(filterAdminQueueApplications(rows));
-  }, [isAdmin]);
+  const queryClient = useQueryClient();
+  const queueKey = queryKeys.adminStudioQueue(user?.id ?? '');
+  const queue = useQuery({
+    queryKey: queueKey,
+    queryFn: async () =>
+      filterAdminQueueApplications(
+        (await unwrapService(listStudioApplications())).applications,
+      ),
+    enabled: !authLoading && isAdmin,
+    staleTime: 0,
+  });
+  const applications = useMemo(() => queue.data ?? [], [queue.data]);
+  const loading = queue.isFetching;
+  const loadError = loading ? null : (queue.error?.message ?? null);
 
   useEffect(() => {
-    if (!authLoading && isAdmin) {
-      void loadApplications();
-    } else if (!isAdmin) {
-      setApplications([]);
-      setLoadError(null);
+    if (!authLoading && !isAdmin) {
+      queryClient.removeQueries({ queryKey: queueKey });
     }
-  }, [authLoading, isAdmin, loadApplications]);
+  }, [authLoading, isAdmin, queryClient, queueKey]);
+
+  const storeUpdatedStudio = async (updated: StudioApplication) => {
+    const readInFlight = queryClient.isFetching({ queryKey: queueKey }) > 0;
+    await queryClient.cancelQueries({ queryKey: queueKey });
+    queryClient.setQueryData<StudioApplication[]>(queueKey, (prev) =>
+      prev?.map((item) => (item.id === updated.id ? updated : item)),
+    );
+    // The cancelled read may hold a new Studio, so read again.
+    if (readInFlight)
+      void queryClient.invalidateQueries({ queryKey: queueKey });
+  };
 
   const counts = useMemo(
     () => countApplicationsByStatus(applications),
@@ -89,9 +98,7 @@ export function AdminVerificationPage() {
       return;
     }
 
-    setApplications((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item)),
-    );
+    await storeUpdatedStudio(updated);
     if (rejectingStudioId === studio.id) {
       setRejectingStudioId(null);
       setRejectionDraft('');
@@ -132,9 +139,7 @@ export function AdminVerificationPage() {
       return;
     }
 
-    setApplications((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item)),
-    );
+    await storeUpdatedStudio(updated);
     setRejectingStudioId(null);
     setRejectionDraft('');
     setRejectionError(null);
@@ -170,7 +175,7 @@ export function AdminVerificationPage() {
           <button
             type="button"
             onClick={() => {
-              void loadApplications();
+              void queue.refetch();
             }}
             disabled={loading}
             aria-label="Refresh applications"
