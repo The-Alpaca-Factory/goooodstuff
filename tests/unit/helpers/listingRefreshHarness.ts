@@ -10,7 +10,9 @@ import {
   useNavigate,
   type NavigateFunction,
 } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
+import { createQueryClient } from '../../../src/lib/queryClient';
 import { clearListingCacheForTests } from '../../../src/services/listingPrefetch';
 import { AppStoreProvider } from '../../../src/store/AppStoreContext';
 import { ToastProvider } from '../../../src/store/ToastContext';
@@ -39,6 +41,7 @@ const auth = {
 } as unknown as AuthFakeValue;
 
 let navigate: NavigateFunction;
+let queryClient = createQueryClient();
 
 function NavCapture() {
   navigate = useNavigate();
@@ -47,55 +50,66 @@ function NavCapture() {
 
 function Shell({ path, children }: { path: string; children?: ReactNode }) {
   return createElement(
-    AuthFake,
-    { value: auth },
+    QueryClientProvider,
+    { client: queryClient },
     createElement(
-      ToastProvider,
-      null,
+      AuthFake,
+      { value: auth },
       createElement(
-        AppStoreProvider,
+        ToastProvider,
         null,
         createElement(
-          MemoryRouter,
-          { initialEntries: [path] },
-          createElement(NavCapture),
+          AppStoreProvider,
+          null,
           createElement(
-            Routes,
-            null,
-            createElement(Route, {
-              path: '/discover',
-              element: createElement(DiscoverPage),
-            }),
-            createElement(Route, {
-              path: '/listings/:slug',
-              element: createElement(ListingDetailPage),
-            }),
-            createElement(Route, {
-              path: '/bookings',
-              element: createElement(BookingsPage),
-            }),
-            createElement(Route, {
-              path: '/booking/:id/ticket',
-              element: createElement(TicketConfirmationPage),
-            }),
-            createElement(Route, {
-              path: '/host',
-              element: createElement(HostDashboardPage),
-            }),
-            createElement(Route, {
-              path: '/host/:slug/edit',
-              element: createElement(HostListingFormPage),
-            }),
-            createElement(Route, {
-              path: '/host/:slug/guests',
-              element: createElement(HostGuestsPage),
-            }),
+            MemoryRouter,
+            { initialEntries: [path] },
+            createElement(NavCapture),
+            createElement(
+              Routes,
+              null,
+              createElement(Route, {
+                path: '/discover',
+                element: createElement(DiscoverPage),
+              }),
+              createElement(Route, {
+                path: '/listings/:slug',
+                element: createElement(ListingDetailPage),
+              }),
+              createElement(Route, {
+                path: '/bookings',
+                element: createElement(BookingsPage),
+              }),
+              createElement(Route, {
+                path: '/booking/:id/ticket',
+                element: createElement(TicketConfirmationPage),
+              }),
+              createElement(Route, {
+                path: '/host',
+                element: createElement(HostDashboardPage),
+              }),
+              createElement(Route, {
+                path: '/host/:slug/edit',
+                element: createElement(HostListingFormPage),
+              }),
+              createElement(Route, {
+                path: '/host/:slug/guests',
+                element: createElement(HostGuestsPage),
+              }),
+            ),
+            children,
           ),
-          children,
         ),
       ),
     ),
   );
+}
+
+// Query hands results to React through zero-delay timers
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+  });
 }
 
 export interface App {
@@ -111,6 +125,7 @@ let mounted: { root: Root; container: HTMLDivElement } | null = null;
 
 export async function startApp(path: string): Promise<App> {
   resetBackend();
+  queryClient = createQueryClient();
   clearListingCacheForTests();
   window.localStorage.clear();
   const container = document.createElement('div');
@@ -125,7 +140,10 @@ export async function startApp(path: string): Promise<App> {
   return {
     container,
     text: () => container.textContent ?? '',
-    go: (to) => act(async () => void navigate(to)),
+    go: async (to) => {
+      await act(async () => void navigate(to));
+      await settle();
+    },
     clickElement,
     click: async (label) => {
       const found = Array.from(container.querySelectorAll('button')).find((b) =>

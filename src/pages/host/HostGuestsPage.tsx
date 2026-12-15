@@ -136,11 +136,11 @@ export default function HostGuestsPage() {
       booking.id,
       () => approveHostBooking(booking.id),
       'Could not approve booking',
-      (updated) => {
+      async (updated) => {
         closeSlipFor(booking.id);
         showToast(`Approved ${guestDisplayName(booking)} · Ticket unlocked`);
         track('booking_confirmed');
-        applyBookingUpdate(updated);
+        await applyBookingUpdate(updated);
         void loadLiveGuestList({ silent: true });
       },
     );
@@ -151,10 +151,10 @@ export default function HostGuestsPage() {
       booking.id,
       () => rejectHostBooking(booking.id, reason),
       'Could not reject booking',
-      (updated) => {
+      async (updated) => {
         closeSlipFor(booking.id);
         showToast(`Rejected ${guestDisplayName(booking)} · Seats released`);
-        applyBookingUpdate(updated);
+        await applyBookingUpdate(updated);
         void loadLiveGuestList({ silent: true });
       },
     );
