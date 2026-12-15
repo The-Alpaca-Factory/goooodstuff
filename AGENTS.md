@@ -23,6 +23,7 @@ These rules protect the app and the deploy. Follow them on every change.
 | Shared UI | Reusable parts go in `src/components/`. `MobileShell` wraps every screen.                                                                                                                                                                                |
 | State     | App state lives in `AppStoreContext`, backed by Supabase. Pages do not call `localStorage` directly.                                                                                                                                                     |
 | Data      | Mock listings live in `src/data/listings.ts`. Shared types live in `src/types/index.ts`.                                                                                                                                                                 |
+| Forms     | TanStack Form for two or more fields or for field errors, else `useState`. See [Forms](#forms).                                                                                                                                                          |
 | Styling   | Tailwind CSS v4 with the design tokens in `src/index.css` (`--brand`, `--ink`, `--muted`, `--font-display`, `--font-sans`, `--font-logo`). Use tokens, not raw hex values.                                                                               |
 | Icons     | `lucide-react` only.                                                                                                                                                                                                                                     |
 | Comments  | No verbose comments. Write a comment only to explain why: a reason, constraint or workaround that the code cannot show. Keep it to one line. Do not write comments that repeat what the code does, commented-out code, or change history (git keeps it). |
@@ -32,6 +33,14 @@ These rules protect the app and the deploy. Follow them on every change.
 | Branches  | `<type>/<issue-number>-<kebab-case-description>`. Example: `feat/12-booking-time-slots`. Never commit on `main`.                                                                                                                                         |
 | Types     | `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `assets`. The same list applies to commits and branches.                                                                                                   |
 | Docs      | When you add or change a route, update the routes table in `README.md`.                                                                                                                                                                                  |
+
+### Forms
+
+Follow `HostStudioProfilePage` (`docs/adr/0013-tanstack-form-for-multi-field-forms.md`).
+
+- Keep validators as pure functions in `src/utils/`. Pass their result to the form's `validators.onSubmit` through `toFormErrors`.
+- Call `clearSubmitErrors(form)` before each `form.handleSubmit()`. An old error stays until that same field changes, and it blocks every submit.
+- Keep `defaultValues` stable. Load late data once with `form.reset(values, { keepDefaultValues: true })`. New `defaultValues` on a later render replace the values of an untouched form.
 
 ## Quality gate
 
