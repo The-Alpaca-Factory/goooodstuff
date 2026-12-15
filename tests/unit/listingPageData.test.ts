@@ -271,6 +271,8 @@ describe('Listing page: prefetch', () => {
     prefetchListing('pottery');
     prefetchListing('pottery');
     await flush();
+    expect(mocks.fetchListing).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchReviewsBySlug).toHaveBeenCalledTimes(1);
     await open('/listings/pottery');
     gate.resolve(found(pottery('Pottery Night', 3)));
     await flush();
