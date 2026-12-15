@@ -312,6 +312,24 @@ describe('Studio Profile form: errors', () => {
     expect(container.textContent).not.toContain(MAPS_ERROR);
   });
 
+  it('keeps a shown error while the Studio loads again', async () => {
+    await render();
+    await type(MAPS, 'http://bad');
+    await submit();
+    let finish!: (value: unknown) => void;
+    mocks.fetchMyStudio.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    setAuth();
+    await render();
+    expect(container.textContent).toContain('Loading your Host Studio...');
+    await act(async () => finish({ studio, error: null }));
+    expect(field(MAPS).value).toBe('http://bad');
+    expect(container.textContent).toContain(MAPS_ERROR);
+  });
+
   it('shows all errors at once and scrolls to the first', async () => {
     await render();
     await type(NAME, '');

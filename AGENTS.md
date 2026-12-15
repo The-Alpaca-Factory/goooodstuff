@@ -40,7 +40,8 @@ Follow `HostStudioProfilePage` (`docs/adr/0013-tanstack-form-for-multi-field-for
 
 - Keep validators as pure functions in `src/utils/`. Pass their result to the form's `validators.onSubmit` through `toFormErrors`.
 - Call `clearSubmitErrors(form)` before each `form.handleSubmit()`. An old error stays until that same field changes, and it blocks every submit.
-- Keep `defaultValues` stable. Load late data once with `form.reset(values, { keepDefaultValues: true })`. New `defaultValues` on a later render replace the values of an untouched form.
+- Keep `defaultValues` stable. Load late data once with `form.reset(values, { keepDefaultValues: true })`. New `defaultValues` on a later render replace the values of an untouched form. `form.reset()` with no values then goes back to the first defaults, not to the loaded data.
+- A `form.Field` drops its error when it unmounts. Hide a section that can show an error; do not unmount it.
 
 ## Quality gate
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useForm, useStore } from '@tanstack/react-form';
+import { useForm, useSelector } from '@tanstack/react-form';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -114,12 +114,12 @@ export default function HostStudioProfilePage() {
       );
     },
   });
-  const saving = useStore(form.store, (state) => state.isSubmitting);
-  const isOtherNeighborhood = useStore(
+  const saving = useSelector(form.store, (state) => state.isSubmitting);
+  const isOtherNeighborhood = useSelector(
     form.store,
     (state) => state.values.isOtherNeighborhood,
   );
-  const customNeighborhood = useStore(
+  const customNeighborhood = useSelector(
     form.store,
     (state) => state.values.customNeighborhood,
   );
@@ -231,8 +231,12 @@ export default function HostStudioProfilePage() {
         </div>
       ) : !hasStudio ? (
         <HostStudioOnboardingPrompt />
-      ) : (
+      ) : null}
+
+      {/* Hidden, not unmounted, during a reload: a form.Field drops its error when it unmounts */}
+      {hasStudio && !needsAuth && (
         <form
+          hidden={loading || authLoading}
           onSubmit={(e) => void handleSubmit(e)}
           noValidate
           className="flex min-h-0 flex-1 flex-col"
