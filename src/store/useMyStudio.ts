@@ -23,11 +23,14 @@ export function useMyStudio(): UseMyStudioResult {
   });
 
   const firstReadDone = query.isFetchedAfterMount;
+  // A read that runs without data (after a failed one) is loading, never "no Studio"
+  const readingWithoutData = query.isFetching && query.data === undefined;
   return {
     studio: query.data?.studio ?? dbStudio,
     freshStudio:
       firstReadDone && query.isSuccess ? query.data.studio : undefined,
-    loading: authLoading || (Boolean(user) && !firstReadDone),
+    loading:
+      authLoading || (Boolean(user) && (!firstReadDone || readingWithoutData)),
     error: query.error?.message ?? null,
   };
 }

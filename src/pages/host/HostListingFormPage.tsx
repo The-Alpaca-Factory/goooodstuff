@@ -74,7 +74,10 @@ export default function HostListingFormPage() {
 
   // A form fills only from a read made after it opened, never from the cache
   const firstReadDone = activeQuery.isFetchedAfterMount;
-  const loadingInitial = authLoading || (Boolean(user) && !firstReadDone);
+  // A read that runs without data (after a failed one) is loading, never "not found"
+  const readingWithoutData = activeQuery.isFetching && !activeQuery.data;
+  const loadingInitial =
+    authLoading || (Boolean(user) && (!firstReadDone || readingWithoutData));
 
   // Once filled, a failed refresh keeps the form; before that, a failed read means no Listing, as before
   const [filledSlug, setFilledSlug] = useState<string | null>(null);

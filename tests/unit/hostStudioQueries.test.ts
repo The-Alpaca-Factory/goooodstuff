@@ -465,3 +465,64 @@ describe('Host Studio: Dashboard on queries', () => {
     expect(mocks.fetchSummaries).not.toHaveBeenCalled();
   });
 });
+
+describe('Host Studio: a failed first read, then a new read', () => {
+  async function reopen(path: string) {
+    act(() => root.unmount());
+    root = createRoot(container);
+    await mount(path);
+  }
+
+  it('Listing form shows loading, not "not found", while the new read runs', async () => {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      studio,
+      listing: null,
+      error: 'boom',
+    });
+    await mount('/host/a/edit');
+    expect(text()).toContain('Workshop not found');
+    const read = deferred<unknown>();
+    mocks.fetchMyListingBySlug.mockReturnValue(read.promise);
+    await refresh();
+    expect(text()).toContain('Loading workshop...');
+    expect(text()).not.toContain('Workshop not found');
+    await act(async () =>
+      read.resolve({ studio, listing: { ...listingA }, error: null }),
+    );
+    await settle();
+    expect(value(TITLE)).toBe('Clay A');
+  });
+
+  it('every screen shows loading when reopened after a failed first read', async () => {
+    const failing = {
+      studio: null,
+      listings: [],
+      listing: null,
+      error: 'boom',
+    };
+    mocks.fetchMyStudioListings.mockResolvedValue(failing);
+    mocks.fetchMyStudio.mockResolvedValue(failing);
+    mocks.fetchMyListingBySlug.mockResolvedValue(failing);
+    const cases: Array<[string, string]> = [
+      ['/host', 'Loading your Host Studio...'],
+      ['/host/studio', 'Loading your Host Studio...'],
+      ['/host/a/edit', 'Loading workshop...'],
+    ];
+    for (const [path, loading] of cases) {
+      await mount(path);
+      const read = deferred<unknown>();
+      mocks.fetchMyStudioListings.mockReturnValue(read.promise);
+      mocks.fetchMyStudio.mockReturnValue(read.promise);
+      mocks.fetchMyListingBySlug.mockReturnValue(read.promise);
+      await reopen(path);
+      expect(text()).toContain(loading);
+      expect(text()).not.toContain('Workshop not found');
+      expect(text()).not.toContain('Set up your Studio');
+      await act(async () => read.resolve(failing));
+      await settle();
+      mocks.fetchMyStudioListings.mockResolvedValue(failing);
+      mocks.fetchMyStudio.mockResolvedValue(failing);
+      mocks.fetchMyListingBySlug.mockResolvedValue(failing);
+    }
+  });
+});
