@@ -649,6 +649,26 @@ describe('Host Studio: forms fill only from a real read', () => {
     expect(hostInputs()).not.toContain('https://old.example');
   });
 
+  it('Host Verification uses the auth provider Studio, not the cached one, when the read fails', async () => {
+    const rejected = (link: string) =>
+      ({
+        ...studio,
+        verification_status: 'rejected',
+        verification_link: link,
+      }) as unknown as StudioRow;
+    client.setQueryData(studioKey(), {
+      studio: rejected('https://old.example'),
+    });
+    auth = {
+      ...auth,
+      dbStudio: rejected('https://provider.example'),
+    } as AuthFakeValue;
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    await mount('/host/verify');
+    expect(hostInputs()).toContain('https://provider.example');
+    expect(hostInputs()).not.toContain('https://old.example');
+  });
+
   it('Studio Profile keeps what the Host typed after a failed first read and a later good read', async () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
     await mount('/host/studio');
