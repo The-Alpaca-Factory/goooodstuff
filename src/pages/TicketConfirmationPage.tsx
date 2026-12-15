@@ -81,13 +81,11 @@ export default function TicketConfirmationPage() {
       }),
   });
   const invalidateBookings = useInvalidateBookings();
-  const loadingLive = Boolean(user) && query.isPending;
   const fetchError = query.isError ? query.error.message : null;
-  // A cached Booking that no read has confirmed since mount must not hide a failed read
-  const unconfirmed =
-    query.isError &&
-    !query.isFetching &&
-    query.dataUpdatedAt < mountedAt.current;
+  // A cached Booking that no read has confirmed since mount must not hide a failed read; while a read runs, show loading
+  const unconfirmed = query.isError && query.dataUpdatedAt < mountedAt.current;
+  const loadingLive =
+    Boolean(user) && (query.isPending || (unconfirmed && query.isFetching));
   const liveBooking = unconfirmed ? null : (query.data ?? null);
 
   useEffect(() => {

@@ -56,6 +56,7 @@ vi.mock('../../src/utils/transferSlipImage', () => ({
   compressSlipImage: async () => ({ blob: new Blob(['x']), filename: 's.png' }),
 }));
 
+import { useUserQueryCleanup } from '../../src/store/useUserQueryCleanup';
 import BookingsPage from '../../src/pages/BookingsPage';
 import TicketConfirmationPage from '../../src/pages/TicketConfirmationPage';
 
@@ -110,6 +111,11 @@ async function settle() {
   for (let i = 0; i < 4; i++) await advance(0);
 }
 
+function CleanupProbe() {
+  useUserQueryCleanup(mocks.user as never);
+  return null;
+}
+
 async function mount(
   path: string,
   state?: unknown,
@@ -120,6 +126,7 @@ async function mount(
       createElement(
         QueryClientProvider,
         { client: withClient },
+        createElement(CleanupProbe),
         createElement(
           MemoryRouter,
           { initialEntries: [{ pathname: path, state }] },
@@ -727,5 +734,139 @@ describe('A list read that is no longer wanted', () => {
     await mount('/booking/b1/ticket');
     expect(text()).toContain("You're going!");
     expect(text()).not.toContain('Pending Host Verification');
+  });
+});
+
+describe('Tab return: a new User object with the same ID', () => {
+  const sameUserAgain = () => {
+    mocks.user = { id: 'u1' };
+  };
+
+  it('shows a changed Booking Status on My Bookings with no loading screen', async () => {
+    mocks.fetchMyBookings.mockResolvedValueOnce({
+      bookings: [live('confirmed')],
+      error: null,
+    });
+    await mount('/bookings');
+    expect(text()).toContain('Wheel Pottery');
+    mocks.fetchMyBookings.mockResolvedValue({
+      bookings: [live('cancelled')],
+      error: null,
+    });
+    sameUserAgain();
+    await mount('/bookings');
+    expect(text()).not.toContain('Loading your bookings');
+    expect(mocks.fetchMyBookings).toHaveBeenCalledTimes(2);
+    await click('Cancelled');
+    expect(text()).toContain('Wheel Pottery');
+  });
+
+  it('shows a changed Booking Status on the Ticket with no loading screen', async () => {
+    mocks.fetchBookingById.mockResolvedValueOnce(ok(live('confirmed')));
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain("You're going!");
+    mocks.fetchBookingById.mockResolvedValue(ok(live('cancelled')));
+    sameUserAgain();
+    await mount('/booking/b1/ticket');
+    expect(text()).not.toContain('Loading your Ticket');
+    expect(polls()).toBe(2);
+    expect(text()).toContain('Cancelled Ticket');
+  });
+});
+
+describe('A read that runs after a failed one shows loading', () => {
+  it('My Bookings: reopen, then tab return', async () => {
+    mocks.fetchMyBookings.mockResolvedValueOnce({
+      bookings: [],
+      error: 'offline',
+    });
+    await mount('/bookings');
+    expect(text()).toContain('offline');
+    await remount();
+    const answer = holdNext(mocks.fetchMyBookings);
+    await mount('/bookings');
+    expect(text()).toContain('Loading your bookings');
+    expect(text()).not.toContain('offline');
+    await answer({ bookings: [live('confirmed')], error: null });
+    await settle();
+    expect(text()).toContain('Wheel Pottery');
+  });
+
+  it('My Bookings: a tab return after a failed refresh', async () => {
+    mocks.fetchMyBookings.mockResolvedValueOnce({
+      bookings: [live('confirmed')],
+      error: null,
+    });
+    await mount('/bookings');
+    mocks.fetchMyBookings.mockResolvedValueOnce({
+      bookings: [],
+      error: 'offline',
+    });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['user', 'u1'] });
+    });
+    await settle();
+    expect(text()).toContain('offline');
+    const answer = holdNext(mocks.fetchMyBookings);
+    mocks.user = { id: 'u1' };
+    await mount('/bookings');
+    expect(text()).toContain('Loading your bookings');
+    await answer({ bookings: [live('confirmed')], error: null });
+    await settle();
+    expect(text()).toContain('Wheel Pottery');
+    expect(text()).not.toContain('offline');
+  });
+
+  it('Ticket: reopen after a failed first read', async () => {
+    mocks.fetchBookingById.mockResolvedValueOnce({
+      booking: null,
+      error: 'boom',
+    });
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain('Ticket not found');
+    await remount();
+    const answer = holdNext(mocks.fetchBookingById);
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain('Loading your Ticket');
+    expect(text()).not.toContain('Ticket not found');
+    await answer(ok(live('confirmed')));
+    await settle();
+    expect(text()).toContain("You're going!");
+  });
+
+  it('Ticket: reopen with a cached Booking and an old failure', async () => {
+    client.setQueryData(queryKeys.userBooking('u1', 'b1'), live('confirmed'));
+    await advance(1000);
+    mocks.fetchBookingById.mockResolvedValueOnce({
+      booking: null,
+      error: 'boom',
+    });
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain('Ticket not found');
+    await remount();
+    const answer = holdNext(mocks.fetchBookingById);
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain('Loading your Ticket');
+    expect(text()).not.toContain('Ticket not found');
+    expect(text()).not.toContain("You're going!");
+    await answer(ok(live('cancelled')));
+    await settle();
+    expect(text()).toContain('Cancelled Ticket');
+  });
+
+  it('Ticket: a tab return while the error screen shows', async () => {
+    mocks.fetchBookingById.mockResolvedValueOnce({
+      booking: null,
+      error: 'boom',
+    });
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain('Ticket not found');
+    const answer = holdNext(mocks.fetchBookingById);
+    mocks.user = { id: 'u1' };
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain('Loading your Ticket');
+    await answer(ok(live('confirmed')));
+    await settle();
+    expect(text()).toContain("You're going!");
   });
 });
