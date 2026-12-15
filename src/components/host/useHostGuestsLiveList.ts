@@ -1,7 +1,10 @@
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { User } from '@supabase/supabase-js';
-import { fetchMyListingBySlug } from '../../services/hostListingsService';
+import {
+  fetchMyListingBySlug,
+  type FetchMyListingResult,
+} from '../../services/hostListingsService';
 import {
   applyHostBookingUpdate,
   fetchListingBookingsForHost,
@@ -17,9 +20,7 @@ interface LiveListOptions {
   user: User | null;
 }
 
-interface ListingData {
-  listing: Awaited<ReturnType<typeof fetchMyListingBySlug>>['listing'];
-}
+type ListingData = Omit<FetchMyListingResult, 'error'>;
 
 interface BookingsData {
   bookings: HostGuestBooking[];
@@ -56,13 +57,17 @@ export function useHostGuestsLiveList({
   });
   const liveBookings = bookingsQuery.data?.bookings ?? [];
 
-  // Retry shows the loading screen; silent reloads do not.
-  const [retrying, setRetrying] = useState(false);
+  // Retry shows the loading screen; silent reloads do not. The slug keeps a hung Retry from holding another Listing.
+  const [retryingSlug, setRetryingSlug] = useState<string | null>(null);
+  // A failed first read is settled: a silent reload after it must not bring the loading screen back.
+  const listingLoading =
+    listingQuery.isPending && listingQuery.errorUpdateCount === 0;
+  const bookingsLoading =
+    bookingsQuery.isPending && bookingsQuery.errorUpdateCount === 0;
   const loadingLive =
-    retrying ||
+    (slug !== undefined && retryingSlug === slug) ||
     (listingEnabled &&
-      (listingQuery.isPending ||
-        (Boolean(listingId) && bookingsQuery.isPending)));
+      (listingLoading || (Boolean(listingId) && bookingsLoading)));
 
   const loadError =
     listingQuery.error?.message ?? bookingsQuery.error?.message ?? null;
@@ -70,7 +75,7 @@ export function useHostGuestsLiveList({
   const loadLiveGuestList = useCallback(
     async (opts?: { silent?: boolean }) => {
       if (!listingEnabled || !userId || !slug) return;
-      if (!opts?.silent) setRetrying(true);
+      if (!opts?.silent) setRetryingSlug(slug);
       try {
         await client.invalidateQueries({
           queryKey: queryKeys.hostListing(userId, slug),
@@ -86,7 +91,7 @@ export function useHostGuestsLiveList({
           });
         }
       } finally {
-        if (!opts?.silent) setRetrying(false);
+        if (!opts?.silent) setRetryingSlug((s) => (s === slug ? null : s));
       }
     },
     [client, listingEnabled, userId, slug],

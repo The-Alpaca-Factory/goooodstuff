@@ -47,6 +47,7 @@ vi.mock('../../src/services/bookingsService', async (orig) => ({
   }),
 }));
 
+import { useUserQueryCleanup } from '../../src/store/useUserQueryCleanup';
 import HostGuestsPage from '../../src/pages/host/HostGuestsPage';
 
 (
@@ -150,36 +151,57 @@ async function tick() {
   });
 }
 
-async function mount(path = '/host/pottery/guests') {
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
-  client = createQueryClient();
-  await act(async () =>
+function Tree({ value }: { value: AuthFakeValue }) {
+  useUserQueryCleanup(value.user);
+  return createElement(
+    MemoryRouter,
+    { initialEntries: [startPath] },
+    createElement(Nav),
+    createElement(
+      Routes,
+      null,
+      createElement(Route, {
+        path: '/host/:slug/guests',
+        element: createElement(HostGuestsPage),
+      }),
+      createElement(Route, {
+        path: '/host',
+        element: createElement('p', null, 'Host Studio'),
+      }),
+    ),
+  );
+}
+
+let startPath = '/host/pottery/guests';
+
+function render(value: AuthFakeValue) {
+  return act(async () =>
     root.render(
       createElement(
         QueryClientProvider,
         { client },
-        createElement(
-          AuthFake,
-          { value: auth },
-          createElement(
-            MemoryRouter,
-            { initialEntries: [path] },
-            createElement(Nav),
-            createElement(
-              Routes,
-              null,
-              createElement(Route, {
-                path: '/host/:slug/guests',
-                element: createElement(HostGuestsPage),
-              }),
-            ),
-          ),
-        ),
+        createElement(AuthFake, { value }, createElement(Tree, { value })),
       ),
     ),
   );
+}
+
+async function mount(path = '/host/pottery/guests') {
+  startPath = path;
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  client = createQueryClient();
+  await render(auth);
+  await tick();
+}
+
+// auth-js emits a new User object with the same ID when a hidden tab becomes visible
+async function tabReturn() {
+  await render({
+    ...auth,
+    user: { ...auth.user! },
+  } as unknown as AuthFakeValue);
   await tick();
 }
 
@@ -385,5 +407,120 @@ describe('Guest List on queries', () => {
     expect(text()).toContain('Weaving Night');
     expect(text()).toContain('Zed');
     expect(text()).not.toContain('Yok');
+  });
+
+  it('shows a new Booking after a tab return, with no loading screen', async () => {
+    fetchBookings.mockResolvedValueOnce(
+      ok([guest('x', 'Xavier', 'confirmed')]),
+    );
+    await mount();
+    expect(text()).not.toContain('Nok New');
+    fetchBookings.mockResolvedValueOnce(
+      ok([
+        guest('x', 'Xavier', 'confirmed'),
+        guest('n', 'Nok New', 'pending_verification'),
+      ]),
+    );
+    await tabReturn();
+    expect(text()).not.toContain('Loading Guest List');
+    expect(text()).toContain('Nok New');
+  });
+
+  it('keeps an approve when tab-return refreshes overlap it', async () => {
+    fetchBookings.mockResolvedValueOnce(
+      ok([guest('y', 'Yok', 'pending_verification')]),
+    );
+    await mount();
+    const stale = deferred<ReturnType<typeof ok>>();
+    fetchBookings.mockReturnValueOnce(stale.promise);
+    await tabReturn();
+    approve.mockResolvedValue({ booking: confirmedRow, error: null });
+    fetchBookings.mockResolvedValue(ok([guest('y', 'Yok', 'confirmed')]));
+    await click('Approve');
+    await tabReturn();
+    await act(async () =>
+      stale.resolve(ok([guest('y', 'Yok', 'pending_verification')])),
+    );
+    await tick();
+    expect(text()).not.toContain('Pending Slip');
+    expect(text()).toContain('Confirmed');
+  });
+
+  it('does not let a hung Retry on one Listing hold another Listing on the loading screen', async () => {
+    fetchBookings.mockResolvedValueOnce(ok([guest('y', 'Yok', 'confirmed')]));
+    await mount();
+    fetchBookings.mockResolvedValueOnce(failure('Network down'));
+    checkIn.mockResolvedValue({ booking: {}, error: null });
+    await click('Check In');
+    fetchListing.mockReturnValueOnce(new Promise(() => {}));
+    await click('Retry');
+    expect(text()).toContain('Loading Guest List');
+    fetchBookings.mockResolvedValueOnce(ok([guest('z', 'Zed', 'confirmed')]));
+    await act(async () => void navigate('/host/weaving/guests'));
+    await tick();
+    expect(text()).not.toContain('Loading Guest List');
+    expect(text()).toContain('Zed');
+  });
+
+  it('keeps the page up when a silent reload follows a failed first Bookings read', async () => {
+    fetchBookings.mockResolvedValueOnce(failure('Bookings broke'));
+    await mount();
+    expect(text()).toContain('Bookings broke');
+    const slow = deferred<ReturnType<typeof ok>>();
+    fetchBookings.mockReturnValueOnce(slow.promise);
+    await tabReturn();
+    expect(text()).not.toContain('Loading Guest List');
+    expect(text()).toContain('Pottery Night');
+    await act(async () => slow.resolve(ok([guest('y', 'Yok', 'confirmed')])));
+    await tick();
+    expect(text()).toContain('Yok');
+    expect(text()).not.toContain('Bookings broke');
+  });
+
+  it('shows the cached list at once on a revisit, then refreshes it', async () => {
+    fetchBookings.mockResolvedValueOnce(ok([guest('y', 'Yok', 'confirmed')]));
+    await mount();
+    await act(async () => void navigate('/host'));
+    await tick();
+    expect(text()).toContain('Host Studio');
+
+    const refresh = deferred<ReturnType<typeof ok>>();
+    fetchBookings.mockReturnValueOnce(refresh.promise);
+    await act(async () => void navigate('/host/pottery/guests'));
+    await tick();
+    expect(text()).not.toContain('Loading Guest List');
+    expect(text()).toContain('Yok');
+    expect(text()).not.toContain('Zed');
+    await act(async () =>
+      refresh.resolve(
+        ok([guest('y', 'Yok', 'confirmed'), guest('z', 'Zed', 'confirmed')]),
+      ),
+    );
+    await tick();
+    expect(text()).toContain('Zed');
+  });
+
+  it('keeps what the Host typed in the Walk-in Guest form when a tab return brings equal data', async () => {
+    fetchBookings.mockResolvedValue(ok([guest('x', 'Xavier', 'confirmed')]));
+    await mount();
+    await click('Add walk-in guest');
+    const nameInput = () =>
+      container.querySelector(
+        'input[placeholder="e.g. Somchai K."]',
+      ) as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!;
+    await act(async () => {
+      setter.call(nameInput(), 'Typed Name');
+      nameInput().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(nameInput().value).toBe('Typed Name');
+
+    const callsBefore = fetchListing.mock.calls.length;
+    await tabReturn();
+    expect(fetchListing.mock.calls.length).toBeGreaterThan(callsBefore);
+    expect(nameInput().value).toBe('Typed Name');
   });
 });

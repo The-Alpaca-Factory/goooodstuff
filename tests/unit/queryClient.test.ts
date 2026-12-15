@@ -132,6 +132,19 @@ describe('query client defaults', () => {
   });
 });
 
+async function mountAuthFor(client: ReturnType<typeof createQueryClient>) {
+  act(() =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(AuthProvider, null, createElement('div')),
+      ),
+    ),
+  );
+  await flush();
+}
+
 describe('User-scoped cleanup', () => {
   let session: ReturnType<typeof useAuthSession>;
 
@@ -231,5 +244,62 @@ describe('User-scoped cleanup', () => {
     );
     await flush();
     expect(client.getQueryData(queryKeys.userBookings('A'))).toBeDefined();
+  });
+});
+
+describe('same User, new User object', () => {
+  const sameUserAgain = (id: string) => sessionOf(id);
+
+  it('refetches an active User query, marks an inactive one stale and leaves public keys alone', async () => {
+    authState.session = sessionOf('A');
+    const client = createQueryClient();
+    await mountAuthFor(client);
+    let reads = 0;
+    const observer = new QueryObserver(client, {
+      queryKey: queryKeys.userBookings('A'),
+      queryFn: async () => ++reads,
+      staleTime: Infinity,
+    });
+    const stop = observer.subscribe(() => {});
+    await flush();
+    expect(reads).toBe(1);
+    client.setQueryData(queryKeys.userBooking('A', 'b2'), 'inactive');
+    client.setQueryData(queryKeys.discoverListings(), ['public']);
+
+    await act(async () =>
+      authState.listener?.('SIGNED_IN', sameUserAgain('A')),
+    );
+    await flush();
+    stop();
+    expect(reads).toBe(2);
+    expect(
+      client.getQueryState(queryKeys.userBooking('A', 'b2'))?.isInvalidated,
+    ).toBe(true);
+    expect(
+      client.getQueryState(queryKeys.discoverListings())?.isInvalidated,
+    ).toBe(false);
+  });
+
+  it('does nothing on the first sign-in, a sign-out or a User change', async () => {
+    const client = createQueryClient();
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    await mountAuthFor(client);
+    await act(async () => authState.listener?.('SIGNED_IN', sessionOf('A')));
+    await flush();
+    await act(async () => authState.listener?.('SIGNED_IN', sessionOf('B')));
+    await flush();
+    await act(async () => authState.listener?.('SIGNED_OUT', null));
+    await flush();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the same User object renders again', async () => {
+    authState.session = sessionOf('A');
+    const client = createQueryClient();
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    await mountAuthFor(client);
+    await mountAuthFor(client);
+    await flush();
+    expect(spy).not.toHaveBeenCalled();
   });
 });

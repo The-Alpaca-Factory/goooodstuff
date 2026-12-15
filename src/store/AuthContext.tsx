@@ -32,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [forcedSignOutCount, setForcedSignOutCount] = useState(0);
 
   const user = session?.user ?? null;
-  useUserQueryCleanup(user?.id ?? null);
+  useUserQueryCleanup(user);
   const authLoading =
     sessionLoading || Boolean(user && hydratedUserId !== user.id);
 
