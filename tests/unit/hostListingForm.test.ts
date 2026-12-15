@@ -616,6 +616,21 @@ describe('Listing form: a refetch during a save', () => {
   });
 });
 
+describe('Listing form: another Listing during a save', () => {
+  it('keeps the buttons disabled when the form is filled again during a save', async () => {
+    serveListings({
+      a: makeListing(),
+      b: makeListing({ id: 'l2', slug: 'b', title: 'Clay B' }),
+    });
+    mocks.updateListing.mockReturnValue(new Promise(() => {}));
+    await mount('/host/a/edit');
+    await press('SAVE CHANGES');
+    await go('/host/b/edit');
+    expect(field(TITLE).value).toBe('Clay B');
+    expect(button('SAVING...').disabled).toBe(true);
+  });
+});
+
 describe('Listing form: validation', () => {
   it('shows every error on a failed publish and counts them', async () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: approved, error: null });

@@ -421,7 +421,10 @@ describe('Host Studio: Dashboard on queries', () => {
       error: null,
     });
     await click('Pause Clay A');
-    expect(text()).toContain('Paused');
+    expect(
+      container.querySelector('[aria-label="Publish Clay A"]'),
+    ).not.toBeNull();
+    expect(container.querySelector('[aria-label="Pause Clay A"]')).toBeNull();
     expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
     expect(mocks.invalidateListingCache).toHaveBeenCalledWith('a');
     expect(mocks.showToast).not.toHaveBeenCalled();
