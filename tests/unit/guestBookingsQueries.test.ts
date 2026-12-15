@@ -870,3 +870,41 @@ describe('A read that runs after a failed one shows loading', () => {
     expect(text()).toContain("You're going!");
   });
 });
+
+describe('Back to a Ticket whose last poll failed', () => {
+  it('waits for this visit read, then keeps polling until Confirmed', async () => {
+    mocks.fetchBookingById.mockResolvedValue(ok(live('pending_verification')));
+    mocks.fetchBookingById.mockResolvedValueOnce(
+      ok(live('pending_verification')),
+    );
+    await mount('/booking/b1/ticket', { slipChecking: true });
+    mocks.fetchBookingById.mockResolvedValueOnce({
+      booking: null,
+      error: 'network down',
+    });
+    await advance(2500);
+    await remount();
+    await advance(1000);
+
+    const answer = holdNext(mocks.fetchBookingById);
+    await mount('/booking/b1/ticket', { slipChecking: true });
+    expect(text()).toContain('Loading your Ticket');
+    await answer(ok(live('pending_verification')));
+    await settle();
+    expect(text()).toContain('Wheel Pottery');
+    expect(checking()).toBe(true);
+
+    const before = polls();
+    await advance(2500);
+    expect(polls()).toBe(before + 1);
+    mocks.fetchBookingById.mockResolvedValue(
+      ok(live('confirmed', { slipCheck: passedCheck })),
+    );
+    await advance(5000);
+    await settle();
+    expect(text()).toContain("You're going!");
+    const after = polls();
+    await advance(10_000);
+    expect(polls()).toBe(after);
+  });
+});

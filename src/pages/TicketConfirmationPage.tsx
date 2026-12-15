@@ -99,8 +99,8 @@ export default function TicketConfirmationPage() {
   }, [checkingSlip, liveBooking, query.dataUpdatedAt]);
 
   useEffect(() => {
-    if (unconfirmed) setCheckingSlip(false);
-  }, [unconfirmed]);
+    if (unconfirmed && !query.isFetching) setCheckingSlip(false);
+  }, [unconfirmed, query.isFetching]);
 
   useEffect(() => {
     if (!checkingSlip) return;
