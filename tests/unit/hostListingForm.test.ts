@@ -457,6 +457,12 @@ describe('Listing form: loading an existing Listing', () => {
     expect(field(POINT).value).toBe('Gate B');
     expect(field(TAKE_HOME).value).toBe('BTH');
     expect(pressed('Craft')).toBe('true');
+    const inputs = [...container.querySelectorAll('input')].map((i) => i.value);
+    expect(inputs).toContain('B1');
+    expect(inputs).toContain('BI');
+    expect(inputs).toContain('BG');
+    expect(inputs).not.toContain('S1');
+    expect(inputs).not.toContain('I1');
   });
 
   it('clears errors and the save error when another Listing loads', async () => {

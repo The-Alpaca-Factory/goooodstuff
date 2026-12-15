@@ -1,24 +1,26 @@
 import type { RefObject } from 'react';
+import { useSelector } from '@tanstack/react-form';
 import { PromptPayQrUploader } from './PromptPayQrUploader';
 import { derivePriceInfo } from '../../utils/listingForm';
-import type { ListingFormState } from './useListingFormState';
-import type { FormErrors } from '../../utils/listingForm';
-type ClearError = (...keys: Array<keyof FormErrors>) => void;
+import {
+  clearListingErrors,
+  fieldError,
+  type ListingFormApi,
+} from './useListingForm';
 
 interface ListingPromptPaySectionProps {
   sectionRef: RefObject<HTMLElement | null>;
-  form: ListingFormState;
-  clearError: ClearError;
+  form: ListingFormApi;
   defaultStudioName: string;
 }
 
 export function ListingPromptPaySection({
   sectionRef,
   form,
-  clearError,
   defaultStudioName,
 }: ListingPromptPaySectionProps) {
-  const { promptPayQr, setPromptPayQr, hostName, priceStr, errors } = form;
+  const hostName = useSelector(form.store, (state) => state.values.hostName);
+  const priceStr = useSelector(form.store, (state) => state.values.priceStr);
   const { isFreeListing, isPaidListing } = derivePriceInfo(priceStr);
   return (
     <section
@@ -41,23 +43,25 @@ export function ListingPromptPaySection({
         </span>
       </div>
 
-      <PromptPayQrUploader
-        value={promptPayQr}
-        onChange={(next) => {
-          setPromptPayQr(next);
-          if (next?.qrImageUrl && errors.promptPayQr) {
-            clearError('promptPayQr');
-          }
-        }}
-        accountNamePlaceholder={hostName.trim() || defaultStudioName}
-        idPrefix="workshop-promptpay-qr"
-        error={errors.promptPayQr}
-        hintText={
-          isFreeListing
-            ? 'Not required for free (฿0) workshops — guests confirm immediately without a PromptPay transfer.'
-            : 'Shown as a Static PromptPay QR on checkout — guests scan and transfer directly to your account.'
-        }
-      />
+      <form.Field name="promptPayQr">
+        {(field) => (
+          <PromptPayQrUploader
+            value={field.state.value}
+            onChange={(next) => {
+              field.setValue(next, { dontValidate: true });
+              if (next?.qrImageUrl) clearListingErrors(form, 'promptPayQr');
+            }}
+            accountNamePlaceholder={hostName.trim() || defaultStudioName}
+            idPrefix="workshop-promptpay-qr"
+            error={fieldError(field.state.meta.errors)}
+            hintText={
+              isFreeListing
+                ? 'Not required for free (฿0) workshops — guests confirm immediately without a PromptPay transfer.'
+                : 'Shown as a Static PromptPay QR on checkout — guests scan and transfer directly to your account.'
+            }
+          />
+        )}
+      </form.Field>
     </section>
   );
 }

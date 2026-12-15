@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from '@tanstack/react-form';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { track } from '../../services/analytics';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -21,7 +22,7 @@ import { ListingPhotosSection } from '../../components/host/ListingPhotosSection
 import { ListingPricingSection } from '../../components/host/ListingPricingSection';
 import { ListingPromptPaySection } from '../../components/host/ListingPromptPaySection';
 import { ListingScheduleSection } from '../../components/host/ListingScheduleSection';
-import { useListingFormState } from '../../components/host/useListingFormState';
+import { useListingForm } from '../../components/host/useListingForm';
 import {
   buildListingSubmissionFields,
   canPublishListing,
@@ -33,6 +34,7 @@ import {
   resolveListingFormDefaults,
   validateListingForm,
   type FormErrors,
+  type ListingFormFields,
 } from '../../utils/listingForm';
 import type {
   Listing,
@@ -55,7 +57,7 @@ export default function HostListingFormPage() {
   const [dbListing, setDbListing] = useState<Listing | null>(null);
   const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
 
   useEffect(() => {
     if (authLoading) return;
@@ -98,41 +100,6 @@ export default function HostListingFormPage() {
   const defaults = resolveListingFormDefaults(profile, activeStudio);
   const { defaultStudioName } = defaults;
 
-  const form = useListingFormState({
-    existingListing,
-    isEditMode,
-    activeStudio,
-    defaults,
-    setSubmitError,
-  });
-  const {
-    images,
-    title,
-    category,
-    customCategoryLabel,
-    hostName,
-    tagline,
-    level,
-    neighborhood,
-    isOtherNeighborhood,
-    customNeighborhood,
-    meetingPoint,
-    meetingNote,
-    priceStr,
-    youthAllowed,
-    durationHours,
-    maxGroupSize,
-    cancellationPolicy,
-    sessionTimes,
-    promptPayQr,
-    steps,
-    included,
-    takeHome,
-    goodToKnow,
-    errors,
-    setErrors,
-  } = form;
-
   // Section refs for smooth scroll to first validation error
   const photosRef = useRef<HTMLElement>(null);
   const basicsRef = useRef<HTMLElement>(null);
@@ -142,6 +109,129 @@ export default function HostListingFormPage() {
   const promptPayRef = useRef<HTMLElement>(null);
   const customCategoryInputRef = useRef<HTMLInputElement>(null);
   const shouldFocusCustomCategoryRef = useRef(false);
+
+  const scrollToFirstError = (nextErrors: FormErrors) => {
+    const section = getFirstErrorSection(nextErrors);
+    const refs = {
+      photos: photosRef,
+      basics: basicsRef,
+      location: locationRef,
+      pricing: pricingRef,
+      schedule: scheduleRef,
+      promptPay: promptPayRef,
+    };
+    if (!section) return;
+    refs[section].current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+    if (
+      section === 'basics' &&
+      !nextErrors.title &&
+      nextErrors.customCategory
+    ) {
+      customCategoryInputRef.current?.focus();
+    }
+  };
+
+  const saveListing = async (
+    values: ListingFormFields,
+    targetStatus: ListingStatus,
+  ) => {
+    const { parsedPrice } = derivePriceInfo(values.priceStr);
+    const {
+      cleanNeighborhood,
+      cleanCustomCategoryLabel,
+      roundedPrice,
+      cleanAbout,
+      resolvedTagline,
+      resolvedYouthNote,
+    } = buildListingSubmissionFields({
+      neighborhoodText: values.isOtherNeighborhood
+        ? values.customNeighborhood
+        : values.neighborhood,
+      category: values.category,
+      customCategoryLabel: values.customCategoryLabel,
+      tagline: values.tagline,
+      hostName: values.hostName,
+      defaultStudioName,
+      title: values.title,
+      parsedPrice,
+      youthAllowed: values.youthAllowed,
+      steps: values.steps,
+      included: values.included,
+      takeHome: values.takeHome,
+      goodToKnow: values.goodToKnow,
+    });
+    const dbInput = {
+      title: values.title.trim(),
+      tagline: resolvedTagline,
+      category: values.category,
+      customCategoryLabel: cleanCustomCategoryLabel,
+      neighborhood: cleanNeighborhood,
+      meetingPoint: values.meetingPoint.trim(),
+      meetingNote: values.meetingNote.trim() || undefined,
+      level: values.level,
+      price: roundedPrice,
+      youthAllowed: values.youthAllowed,
+      youthPrice: values.youthAllowed
+        ? Math.round(roundedPrice / 2)
+        : roundedPrice,
+      youthNote: resolvedYouthNote,
+      durationHours: values.durationHours,
+      maxGroupSize: values.maxGroupSize,
+      cancellationPolicy: values.cancellationPolicy,
+      images: values.images,
+      about: cleanAbout,
+      promptPayQr: values.promptPayQr?.qrImageUrl ? values.promptPayQr : null,
+      status: targetStatus,
+      slots: values.sessionTimes,
+    };
+
+    const result =
+      isEditMode && existingListing?.id
+        ? await updateListingWithSessions(existingListing.id, dbInput)
+        : await createListingWithSessions(dbInput);
+
+    if (result.error || !result.listing) {
+      setSubmitError(
+        result.error || 'Unable to save workshop. Please try again.',
+      );
+      return;
+    }
+
+    if (!isEditMode) track('listing_created');
+    await refreshPublicListings();
+    showToast(
+      targetStatus === 'published'
+        ? isEditMode
+          ? 'Workshop changes published'
+          : 'Workshop published to Discover'
+        : 'Workshop saved as draft',
+    );
+    navigate('/host');
+  };
+
+  const { form, submitAs } = useListingForm({
+    existingListing,
+    isEditMode,
+    activeStudio,
+    defaults,
+    setSubmitError,
+    onSubmit: saveListing,
+    onSubmitInvalid: (values, targetStatus) =>
+      scrollToFirstError(validateListingForm(values, targetStatus)),
+  });
+  const priceStr = useSelector(form.store, (state) => state.values.priceStr);
+  const category = useSelector(form.store, (state) => state.values.category);
+  const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
+  const errorCount = useSelector(
+    form.store,
+    (state) =>
+      Object.values(state.fieldMeta).filter(
+        (meta) => (meta?.errors.length ?? 0) > 0,
+      ).length,
+  );
 
   const bookedCountsBySessionTime = useMemo(
     () => getBookedCountsBySessionTime(existingListing?.sessions),
@@ -160,11 +250,11 @@ export default function HostListingFormPage() {
     }
   }, [category]);
 
-  if (loadingInitial) {
-    return <LoadingScreen message="Loading workshop..." />;
-  }
-
-  if (isEditMode && (!existingListing || !existingListing.isHostCreated)) {
+  if (
+    !loadingInitial &&
+    isEditMode &&
+    (!existingListing || !existingListing.isHostCreated)
+  ) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-secondary text-foreground">
@@ -193,38 +283,6 @@ export default function HostListingFormPage() {
     studioVerificationStatus,
   );
 
-  const clearError = (...keys: Array<keyof FormErrors>) => {
-    setErrors((prev) => {
-      const copy = { ...prev };
-      for (const key of keys) delete copy[key];
-      return copy;
-    });
-  };
-
-  const scrollToFirstError = (nextErrors: FormErrors) => {
-    const section = getFirstErrorSection(nextErrors);
-    const refs = {
-      photos: photosRef,
-      basics: basicsRef,
-      location: locationRef,
-      pricing: pricingRef,
-      schedule: scheduleRef,
-      promptPay: promptPayRef,
-    };
-    if (!section) return;
-    refs[section].current?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    });
-    if (
-      section === 'basics' &&
-      !nextErrors.title &&
-      nextErrors.customCategory
-    ) {
-      customCategoryInputRef.current?.focus();
-    }
-  };
-
   const handleSubmit = async (targetStatus: ListingStatus) => {
     setSubmitError(null);
 
@@ -239,165 +297,85 @@ export default function HostListingFormPage() {
       return;
     }
 
-    const nextErrors = validateListingForm(form, targetStatus);
-    setErrors(nextErrors);
-
-    if (Object.keys(nextErrors).length > 0) {
-      scrollToFirstError(nextErrors);
-      return;
-    }
-
-    const {
-      cleanNeighborhood,
-      cleanCustomCategoryLabel,
-      roundedPrice,
-      cleanAbout,
-      resolvedTagline,
-      resolvedYouthNote,
-    } = buildListingSubmissionFields({
-      neighborhoodText: isOtherNeighborhood ? customNeighborhood : neighborhood,
-      category,
-      customCategoryLabel,
-      tagline,
-      hostName,
-      defaultStudioName,
-      title,
-      parsedPrice,
-      youthAllowed,
-      steps,
-      included,
-      takeHome,
-      goodToKnow,
-    });
-    setIsSubmitting(true);
-    try {
-      const dbInput = {
-        title: title.trim(),
-        tagline: resolvedTagline,
-        category,
-        customCategoryLabel: cleanCustomCategoryLabel,
-        neighborhood: cleanNeighborhood,
-        meetingPoint: meetingPoint.trim(),
-        meetingNote: meetingNote.trim() || undefined,
-        level,
-        price: roundedPrice,
-        youthAllowed,
-        youthPrice: youthAllowed ? Math.round(roundedPrice / 2) : roundedPrice,
-        youthNote: resolvedYouthNote,
-        durationHours,
-        maxGroupSize,
-        cancellationPolicy,
-        images,
-        about: cleanAbout,
-        promptPayQr: promptPayQr?.qrImageUrl ? promptPayQr : null,
-        status: targetStatus,
-        slots: sessionTimes,
-      };
-
-      const result =
-        isEditMode && existingListing?.id
-          ? await updateListingWithSessions(existingListing.id, dbInput)
-          : await createListingWithSessions(dbInput);
-
-      if (result.error || !result.listing) {
-        setSubmitError(
-          result.error || 'Unable to save workshop. Please try again.',
-        );
-        return;
-      }
-
-      if (!isEditMode) track('listing_created');
-      await refreshPublicListings();
-      showToast(
-        targetStatus === 'published'
-          ? isEditMode
-            ? 'Workshop changes published'
-            : 'Workshop published to Discover'
-          : 'Workshop saved as draft',
-      );
-      navigate('/host');
-    } finally {
-      setIsSubmitting(false);
-    }
+    await submitAs(targetStatus);
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
-      <ListingFormHeader
-        isEditMode={isEditMode}
-        listingStatus={existingListing?.status}
-        onBack={() => navigate('/host')}
-      />
-
-      <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-5">
-        <ListingPhotosSection
-          sectionRef={photosRef}
-          form={form}
-          clearError={clearError}
+    <>
+      {loadingInitial && <LoadingScreen message="Loading workshop..." />}
+      {/* Hidden, not unmounted, while loading: a form.Field drops its error when it unmounts */}
+      <div
+        hidden={loadingInitial}
+        className="flex min-h-0 flex-1 flex-col bg-background"
+      >
+        <ListingFormHeader
+          isEditMode={isEditMode}
+          listingStatus={existingListing?.status}
+          onBack={() => navigate('/host')}
         />
 
-        <div className="h-px bg-border/70" />
+        <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-5">
+          <ListingPhotosSection sectionRef={photosRef} form={form} />
 
-        <ListingBasicsSection
-          sectionRef={basicsRef}
-          customCategoryInputRef={customCategoryInputRef}
-          shouldFocusCustomCategoryRef={shouldFocusCustomCategoryRef}
-          form={form}
-          clearError={clearError}
-        />
+          <div className="h-px bg-border/70" />
 
-        <div className="h-px bg-border/70" />
+          <ListingBasicsSection
+            sectionRef={basicsRef}
+            customCategoryInputRef={customCategoryInputRef}
+            shouldFocusCustomCategoryRef={shouldFocusCustomCategoryRef}
+            form={form}
+          />
 
-        <ListingLocationSection
-          sectionRef={locationRef}
-          form={form}
-          clearError={clearError}
-        />
+          <div className="h-px bg-border/70" />
 
-        <div className="h-px bg-border/70" />
+          <ListingLocationSection sectionRef={locationRef} form={form} />
 
-        <ListingPricingSection
-          sectionRef={pricingRef}
-          form={form}
-          clearError={clearError}
-          maxBookedSeats={maxBookedSeats}
+          <div className="h-px bg-border/70" />
+
+          <ListingPricingSection
+            sectionRef={pricingRef}
+            form={form}
+            maxBookedSeats={maxBookedSeats}
+            paidPublishBlocked={paidPublishBlocked}
+          />
+
+          <div className="h-px bg-border/70" />
+
+          <ListingScheduleSection
+            sectionRef={scheduleRef}
+            form={form}
+            bookedCountsBySessionTime={bookedCountsBySessionTime}
+          />
+
+          <div className="h-px bg-border/70" />
+
+          <ListingPromptPaySection
+            sectionRef={promptPayRef}
+            form={form}
+            defaultStudioName={defaultStudioName}
+          />
+
+          <div className="h-px bg-border/70" />
+
+          <ListingGuestInfoSection
+            form={form}
+            expanded={showKnowDetails}
+            onToggle={() => setShowKnowDetails((v) => !v)}
+          />
+        </div>
+
+        <ListingFormFooter
           paidPublishBlocked={paidPublishBlocked}
+          studioVerificationStatus={studioVerificationStatus}
+          submitError={submitError}
+          errorCount={errorCount}
+          isEditMode={isEditMode}
+          listingStatus={existingListing?.status}
+          isSubmitting={isSubmitting}
+          onCancel={() => navigate('/host')}
+          onSubmit={handleSubmit}
         />
-
-        <div className="h-px bg-border/70" />
-
-        <ListingScheduleSection
-          sectionRef={scheduleRef}
-          form={form}
-          clearError={clearError}
-          bookedCountsBySessionTime={bookedCountsBySessionTime}
-        />
-
-        <div className="h-px bg-border/70" />
-
-        <ListingPromptPaySection
-          sectionRef={promptPayRef}
-          form={form}
-          clearError={clearError}
-          defaultStudioName={defaultStudioName}
-        />
-
-        <div className="h-px bg-border/70" />
-
-        <ListingGuestInfoSection form={form} />
       </div>
-
-      <ListingFormFooter
-        paidPublishBlocked={paidPublishBlocked}
-        studioVerificationStatus={studioVerificationStatus}
-        submitError={submitError}
-        errorCount={Object.keys(errors).length}
-        isEditMode={isEditMode}
-        listingStatus={existingListing?.status}
-        isSubmitting={isSubmitting}
-        onCancel={() => navigate('/host')}
-        onSubmit={handleSubmit}
-      />
-    </div>
+    </>
   );
 }

@@ -10,6 +10,10 @@ import {
   getMaxBookedSeats,
   isPaidPublishBlocked,
   resolveInitialCancellationPolicy,
+  buildListingFormValuesFromListing,
+  buildNewListingFormValues,
+  resolveListingFormDefaults,
+  toListingFieldErrors,
   validateListingForm,
   type ListingFormValues,
 } from '../../src/utils/listingForm';
@@ -339,5 +343,89 @@ describe('publish gating helpers', () => {
     expect(canPublishListing(-10, 'approved')).toBe(false);
     expect(isPaidPublishBlocked(Number.NaN, 'unverified')).toBe(false);
     expect(isPaidPublishBlocked(-10, 'unverified')).toBe(false);
+  });
+});
+
+describe('toListingFieldErrors', () => {
+  it('maps each error key to its field name', () => {
+    expect(
+      toListingFieldErrors({
+        images: 'a',
+        title: 'b',
+        customCategory: 'c',
+        neighborhood: 'd',
+        meetingPoint: 'e',
+        price: 'f',
+        slots: 'g',
+        promptPayQr: 'h',
+      }),
+    ).toEqual({
+      images: 'a',
+      title: 'b',
+      customCategoryLabel: 'c',
+      neighborhood: 'd',
+      meetingPoint: 'e',
+      priceStr: 'f',
+      sessionTimes: 'g',
+      promptPayQr: 'h',
+    });
+  });
+
+  it('leaves out fields without an error', () => {
+    expect(toListingFieldErrors({ price: 'f' })).toEqual({ priceStr: 'f' });
+    expect(toListingFieldErrors({})).toEqual({});
+  });
+});
+
+describe('Listing form values', () => {
+  const defaults = resolveListingFormDefaults(
+    { name: 'Host' } as Parameters<typeof resolveListingFormDefaults>[0],
+    null,
+  );
+
+  it('builds the defaults of a new Listing', () => {
+    const values = buildNewListingFormValues(defaults);
+    expect(values).toMatchObject({
+      title: '',
+      category: 'Craft',
+      hostName: "Host's Studio",
+      level: 'Beginner friendly',
+      neighborhood: 'Ari',
+      isOtherNeighborhood: false,
+      customNeighborhood: '',
+      priceStr: '850',
+      youthAllowed: true,
+      durationHours: 2,
+      maxGroupSize: 8,
+      cancellationPolicy: 'free_24h',
+      promptPayQr: null,
+      takeHome: 'Your finished piece & printed studio guide',
+    });
+    expect(values.images).toHaveLength(1);
+    expect(values.steps).toHaveLength(3);
+  });
+
+  it('opens Other for a neighborhood that is not a preset', () => {
+    const values = buildListingFormValuesFromListing(
+      listing({
+        neighborhood: 'Silom Soi 3',
+        images: [],
+        about: {},
+        category: 'Other',
+        customCategoryLabel: 'Perfume',
+        price: 0,
+        slots: {},
+      }),
+    );
+    expect(values).toMatchObject({
+      isOtherNeighborhood: true,
+      neighborhood: 'Silom Soi 3',
+      customNeighborhood: 'Silom Soi 3',
+      customCategoryLabel: 'Perfume',
+      priceStr: '0',
+      takeHome: '',
+      level: 'Beginner friendly',
+    });
+    expect(values.included).toHaveLength(3);
   });
 });
