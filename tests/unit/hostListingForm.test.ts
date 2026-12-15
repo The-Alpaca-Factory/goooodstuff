@@ -269,7 +269,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = function () {
     scrolledTo.push(this);
   };
-  mocks.profile = { name: 'Host' };
+  mocks.profile = { id: 'u1', name: 'Host' };
   mocks.fetchMyStudio
     .mockReset()
     .mockResolvedValue({ studio: unverified, error: null });
@@ -346,14 +346,14 @@ describe('Listing form: new Listing defaults', () => {
   });
 
   it('replaces the default Studio name and fills the bio only when they are empty', async () => {
-    mocks.profile = {};
+    mocks.profile = { id: 'u1' };
     await mount('/host/new');
     expect(field(HOST_NAME).value).toBe('Fetched Studio');
     expect(field(HOST_BIO).value).toBe('Fetched bio');
   });
 
   it('fills the name and bio from the Studio over the saved profile', async () => {
-    mocks.profile = { name: 'Host', hostBio: 'Own bio' };
+    mocks.profile = { id: 'u1', name: 'Host', hostBio: 'Own bio' };
     await mount('/host/new');
     expect(field(HOST_NAME).value).toBe('Fetched Studio');
     expect(field(HOST_BIO).value).toBe('Fetched bio');
@@ -400,7 +400,7 @@ describe('Listing form: new Listing defaults', () => {
   });
 
   it('prefills Other from the profile custom category', async () => {
-    mocks.profile = { name: 'Host', customCategories: ['Perfume'] };
+    mocks.profile = { id: 'u1', name: 'Host', customCategories: ['Perfume'] };
     await mount('/host/new');
     expect(pressed('Other')).toBe('true');
     expect(field(CUSTOM_CATEGORY).value).toBe('Perfume');
@@ -930,7 +930,11 @@ describe('Listing form: saving', () => {
   });
 
   it('publishes a new free Listing with cleaned custom values', async () => {
-    mocks.profile = { name: 'Host', customCategories: ['  Perfume '] };
+    mocks.profile = {
+      id: 'u1',
+      name: 'Host',
+      customCategories: ['  Perfume '],
+    };
     await mount('/host/new');
     await type(TITLE, 'Lab');
     await type(POINT, 'Door');

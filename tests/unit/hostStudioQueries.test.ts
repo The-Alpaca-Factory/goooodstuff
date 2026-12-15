@@ -207,7 +207,11 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   client = createQueryClient();
-  savedProfile.current = { name: 'Host', teachingCategories: [] };
+  savedProfile.current = {
+    id: 'u1',
+    name: 'Host',
+    teachingCategories: [],
+  };
   auth = { ...baseAuth, refreshProfileAndStudio: vi.fn() } as AuthFakeValue;
   Element.prototype.scrollIntoView = () => {};
   for (const m of Object.values(mocks)) m.mockReset();
@@ -896,9 +900,9 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     expect(value(NAME)).toBe('Typed name');
   });
 
-  it('shows nothing from the saved profile of another User when the read fails', async () => {
+  it('shows nothing of the saved profile of a signed-out User when the account of the next User load fails', async () => {
     savedProfile.current = {
-      id: 'u0',
+      id: undefined,
       name: 'Host A',
       studioName: 'A Studio',
       hostBio: 'A bio',

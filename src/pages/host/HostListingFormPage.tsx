@@ -121,7 +121,7 @@ function ListingFormScreen() {
 
   // The saved profile can still be the earlier User's until this User's account has loaded
   const ownProfile: UserProfile =
-    !profile.id || profile.id === user?.id
+    user && profile.id === user.id
       ? profile
       : {
           ...profile,
