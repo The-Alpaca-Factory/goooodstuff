@@ -399,6 +399,48 @@ describe.each([
   });
 });
 
+describe('Checkout: reads of the other screens', () => {
+  it('a step is not satisfied by the read of the step before it', async () => {
+    const first = deferred<ReturnType<typeof found>>();
+    const second = deferred<ReturnType<typeof found>>();
+    mocks.fetchListing
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    await open('/listings/pottery/book');
+    await go('/listings/pottery/review?sessionId=s1');
+    expect(text()).toContain('Loading booking details…');
+
+    first.resolve(found(pottery('Pottery First', 3)));
+    await flush();
+    expect(text()).toContain('Loading booking details…');
+
+    second.resolve(found(pottery('Pottery Second', 2)));
+    await flush();
+    expect(text()).toContain('Pottery Second');
+  });
+
+  it('shows a full Listing of the store at once and replaces it with the read', async () => {
+    const full = pottery('Pottery Stored', 3);
+    mocks.store.getListing = () => full;
+    const gate = deferred<ReturnType<typeof found>>();
+    mocks.fetchListing.mockReturnValueOnce(gate.promise);
+    await open('/listings/pottery/review?sessionId=s1');
+    expect(text()).toContain('Review Booking');
+    expect(text()).toContain('3 seats left');
+    gate.resolve(found(pottery('Pottery Read', 2)));
+    await flush();
+    expect(text()).toContain('2 seats left');
+  });
+
+  it('keeps showing a full Listing of the store when the read fails', async () => {
+    const full = pottery('Pottery Stored', 3);
+    mocks.store.getListing = () => full;
+    mocks.fetchListing.mockResolvedValue({ listing: null, error: 'boom' });
+    await open('/listings/pottery/review?sessionId=s1');
+    expect(text()).toContain('3 seats left');
+  });
+});
+
 describe('Checkout: failed Booking submit', () => {
   async function openAndConfirm(refresh: unknown) {
     mocks.createFree.mockResolvedValue({ booking: null, error: 'Sold out' });

@@ -11,7 +11,6 @@ import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useLiveListing } from '../components/booking/useLiveListing';
-import { fetchPublishedListingBySlug } from '../services/listingsService';
 import { invalidateListingCache } from '../services/listingPrefetch';
 import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
 import { ReviewFooter } from '../components/booking/ReviewFooter';
@@ -57,10 +56,7 @@ export default function BookingReviewPage() {
   const { dbProfile, refreshProfileAndStudio } = useAccount();
 
   const storeListing = getListing(slug);
-  const { liveListing, setLiveListing, fetchingListing } = useLiveListing(
-    slug,
-    storeListing,
-  );
+  const { liveListing, refreshListing, fetchingListing } = useLiveListing(slug);
 
   const listing =
     liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
@@ -261,11 +257,7 @@ export default function BookingReviewPage() {
         error ?? 'Unable to confirm your booking right now. Please try again.',
       );
       // Refresh listing so seat counts stay accurate if sold out concurrently
-      if (slug) {
-        const { listing: freshListing } =
-          await fetchPublishedListingBySlug(slug);
-        if (freshListing) setLiveListing(freshListing);
-      }
+      if (slug) await refreshListing();
       return;
     }
 
