@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useForm } from '@tanstack/react-form';
 import { Link } from 'react-router-dom';
 import { Check, LogIn, Phone } from 'lucide-react';
 import { buildContactUpdate } from '../../utils/profileDetails';
@@ -17,23 +18,39 @@ export function ContactDetailsSection({
   updateProfile,
   showToast,
 }: ContactDetailsSectionProps) {
-  const [displayNameDraft, setDisplayNameDraft] = useState(profile.name);
-  const [contactDraft, setContactDraft] = useState(profile.contact ?? '');
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
   const [contactSaved, setContactSaved] = useState(false);
 
+  // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
+  const [defaultValues] = useState(() => ({
+    name: profile.name,
+    contact: profile.contact ?? '',
+  }));
+  const form = useForm({
+    defaultValues,
+    onSubmit: ({ value }) => {
+      updateProfile(
+        buildContactUpdate(profileRef.current.name, value.name, value.contact),
+      );
+      setContactSaved(true);
+      window.setTimeout(() => setContactSaved(false), 1800);
+      showToast('Profile details saved');
+    },
+  });
+
+  // A touched form ignores new defaultValues, so follow the saved values on purpose
   useEffect(() => {
-    setDisplayNameDraft(profile.name);
-    setContactDraft(profile.contact ?? '');
-  }, [profile.name, profile.contact]);
+    form.reset(
+      { name: profile.name, contact: profile.contact ?? '' },
+      { keepDefaultValues: true },
+    );
+  }, [form, profile.name, profile.contact]);
 
   const handleSaveContactDetails = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    updateProfile(
-      buildContactUpdate(profile.name, displayNameDraft, contactDraft),
-    );
-    setContactSaved(true);
-    window.setTimeout(() => setContactSaved(false), 1800);
-    showToast('Profile details saved');
+    e.stopPropagation();
+    void form.handleSubmit();
   };
 
   return (
@@ -70,47 +87,55 @@ export function ContactDetailsSection({
           onSubmit={handleSaveContactDetails}
           className="mt-3 space-y-3 rounded-3xl border border-border bg-card p-4"
         >
-          <div>
-            <label
-              htmlFor="profile-display-name"
-              className="mb-1.5 block text-[12px] font-bold text-foreground"
-            >
-              Display name
-            </label>
-            <input
-              id="profile-display-name"
-              type="text"
-              value={displayNameDraft}
-              onChange={(e) => setDisplayNameDraft(e.target.value)}
-              placeholder="Your name"
-              className="h-11 w-full rounded-xl border border-border bg-white px-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
-            />
-          </div>
+          <form.Field name="name">
+            {(field) => (
+              <div>
+                <label
+                  htmlFor="profile-display-name"
+                  className="mb-1.5 block text-[12px] font-bold text-foreground"
+                >
+                  Display name
+                </label>
+                <input
+                  id="profile-display-name"
+                  type="text"
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  placeholder="Your name"
+                  className="h-11 w-full rounded-xl border border-border bg-white px-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
+                />
+              </div>
+            )}
+          </form.Field>
 
-          <div>
-            <label
-              htmlFor="profile-contact-phone-line"
-              className="mb-1.5 block text-[12px] font-bold text-foreground"
-            >
-              Thai phone number or LINE ID
-            </label>
-            <div className="relative">
-              <Phone
-                size={15}
-                strokeWidth={2}
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <input
-                id="profile-contact-phone-line"
-                type="text"
-                value={contactDraft}
-                onChange={(e) => setContactDraft(e.target.value)}
-                placeholder="081-234-5678 or @yourlineid"
-                className="h-11 w-full rounded-xl border border-border bg-white pl-10 pr-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
-              />
-            </div>
-          </div>
+          <form.Field name="contact">
+            {(field) => (
+              <div>
+                <label
+                  htmlFor="profile-contact-phone-line"
+                  className="mb-1.5 block text-[12px] font-bold text-foreground"
+                >
+                  Thai phone number or LINE ID
+                </label>
+                <div className="relative">
+                  <Phone
+                    size={15}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <input
+                    id="profile-contact-phone-line"
+                    type="text"
+                    value={field.state.value}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                    placeholder="081-234-5678 or @yourlineid"
+                    className="h-11 w-full rounded-xl border border-border bg-white pl-10 pr-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
+                  />
+                </div>
+              </div>
+            )}
+          </form.Field>
 
           <button
             type="submit"

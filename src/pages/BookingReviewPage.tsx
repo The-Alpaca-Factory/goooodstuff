@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from '@tanstack/react-form';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { track } from '../services/analytics';
 import {
@@ -16,6 +17,7 @@ import { invalidateListingCache } from '../services/listingPrefetch';
 import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
 import { ReviewFooter } from '../components/booking/ReviewFooter';
 import { ReviewGuestDetailsForm } from '../components/booking/ReviewGuestDetailsForm';
+import { useGuestDetailsForm } from '../components/booking/useGuestDetailsForm';
 import { ReviewGuestsSection } from '../components/booking/ReviewGuestsSection';
 import {
   ReviewCancellationNotice,
@@ -28,6 +30,8 @@ import { requiresUserSignIn } from '../utils/authStatus';
 import { beginSignIn, readCheckout } from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
+import type { GuestDetailsValues } from '../utils/guestDetails';
+import { clearSubmitErrors } from '../utils/tanstackForm';
 import {
   pickCheckoutDate,
   pickCheckoutSession,
@@ -101,35 +105,40 @@ export default function BookingReviewPage() {
     return Math.max(0, Math.min(max, parsed));
   });
 
-  const [guestName, setGuestName] = useState(() => {
-    return (
-      guestFromState.name ||
-      dbProfile?.display_name?.trim() ||
-      profile.name?.trim() ||
-      ''
-    );
-  });
-
-  const [guestContact, setGuestContact] = useState(() => {
-    return (
-      guestFromState.contact ||
-      resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact)
-    );
-  });
-
-  const [guestNote, setGuestNote] = useState(() => guestFromState.note ?? '');
-
-  const [contactError, setContactError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // The submit handler needs values that exist only after the early returns below
+  const submitRef = useRef<(values: GuestDetailsValues) => Promise<void>>(
+    async () => {},
+  );
+  // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
+  const [defaultValues] = useState<GuestDetailsValues>(() => ({
+    name:
+      guestFromState.name ||
+      dbProfile?.display_name?.trim() ||
+      profile.name?.trim() ||
+      '',
+    contact:
+      guestFromState.contact ||
+      resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact),
+    note: guestFromState.note ?? '',
+  }));
+  const form = useGuestDetailsForm({
+    defaultValues,
+    onSubmit: (values) => submitRef.current(values),
+  });
+  const guestName = useSelector(form.store, (state) => state.values.name);
+  const guestContact = useSelector(form.store, (state) => state.values.contact);
+
+  // dontValidate keeps a contact error that is on screen, as before
   useEffect(() => {
     const dbName =
       dbProfile?.display_name?.trim() || profile.name?.trim() || '';
     if (!guestName && dbName) {
-      setGuestName(dbName);
+      form.setFieldValue('name', dbName, { dontValidate: true });
     }
-  }, [dbProfile?.display_name, profile.name, guestName]);
+  }, [form, dbProfile?.display_name, profile.name, guestName]);
 
   useEffect(() => {
     const nextContact = resolveInitialContact(
@@ -137,9 +146,9 @@ export default function BookingReviewPage() {
       profile.contact,
     );
     if (!guestContact && nextContact) {
-      setGuestContact(nextContact);
+      form.setFieldValue('contact', nextContact, { dontValidate: true });
     }
-  }, [dbProfile?.contact_phone_or_line, profile.contact, guestContact]);
+  }, [form, dbProfile?.contact_phone_or_line, profile.contact, guestContact]);
 
   const reviewSlug = listing?.slug;
   useEffect(() => {
@@ -206,23 +215,20 @@ export default function BookingReviewPage() {
     editParams.set('sessionId', selectedSession.id);
   }
 
-  const handleConfirmFreeBooking = async () => {
-    const trimmedContact = guestContact.trim();
-    if (!trimmedContact) {
-      setContactError(
-        'Please enter your Thai phone number or LINE ID so the Host can reach you.',
-      );
-      return;
-    }
-    setContactError(null);
+  const handleConfirmFreeBooking = async ({
+    name,
+    contact,
+    note,
+  }: GuestDetailsValues) => {
+    const trimmedContact = contact.trim();
     setSubmitError(null);
 
     const resolvedName =
-      guestName.trim() ||
+      name.trim() ||
       dbProfile?.display_name?.trim() ||
       profile.name?.trim() ||
       'Guest';
-    const trimmedNote = guestNote.trim();
+    const trimmedNote = note.trim();
 
     if (!user) {
       navigate(signIn.to, { state: signIn.state });
@@ -268,15 +274,11 @@ export default function BookingReviewPage() {
     navigate(`/booking/${booking.id}/ticket`, { replace: true });
   };
 
-  const handleProceedToPayment = () => {
-    const trimmedContact = guestContact.trim();
-    if (!trimmedContact) {
-      setContactError(
-        'Please enter your Thai phone number or LINE ID so the Host can reach you.',
-      );
-      return;
-    }
-    setContactError(null);
+  const handleProceedToPayment = ({
+    name,
+    contact,
+    note,
+  }: GuestDetailsValues) => {
     setSubmitError(null);
 
     const payParams = new URLSearchParams({
@@ -291,11 +293,19 @@ export default function BookingReviewPage() {
 
     navigate(`/listings/${listing.slug}/pay?${payParams.toString()}`, {
       state: createListingNavState(origin, {
-        name: guestName.trim() || undefined,
-        contact: trimmedContact,
-        note: guestNote.trim() || undefined,
+        name: name.trim() || undefined,
+        contact: contact.trim(),
+        note: note.trim() || undefined,
       }),
     });
+  };
+
+  submitRef.current = async (values) => {
+    if (isFreeListing) {
+      await handleConfirmFreeBooking(values);
+      return;
+    }
+    handleProceedToPayment(values);
   };
 
   const handlePrimaryCta = () => {
@@ -303,11 +313,8 @@ export default function BookingReviewPage() {
       navigate(signIn.to, { state: signIn.state });
       return;
     }
-    if (isFreeListing) {
-      void handleConfirmFreeBooking();
-      return;
-    }
-    handleProceedToPayment();
+    clearSubmitErrors(form);
+    void form.handleSubmit();
   };
 
   return (
@@ -373,19 +380,7 @@ export default function BookingReviewPage() {
           }
         />
 
-        <ReviewGuestDetailsForm
-          hostName={listing.hostName}
-          guestName={guestName}
-          guestContact={guestContact}
-          guestNote={guestNote}
-          contactError={contactError}
-          onGuestNameChange={setGuestName}
-          onGuestContactChange={(value) => {
-            setGuestContact(value);
-            if (contactError) setContactError(null);
-          }}
-          onGuestNoteChange={setGuestNote}
-        />
+        <ReviewGuestDetailsForm hostName={listing.hostName} form={form} />
 
         <ReviewPriceSummary
           safeAdults={safeAdults}

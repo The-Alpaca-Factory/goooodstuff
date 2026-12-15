@@ -293,6 +293,15 @@ describe('Review Booking: contact check', () => {
     expect(contactError()).toBe(CONTACT_ERROR);
   });
 
+  it('keeps the error when the profile fills the contact late', async () => {
+    await render();
+    await clickCta();
+    setAccount({ contact_phone_or_line: '0822' });
+    await rerender();
+    expect(field(CONTACT).value).toBe('0822');
+    expect(contactError()).toBe(CONTACT_ERROR);
+  });
+
   it('keeps the error when only the name changes', async () => {
     await render();
     await clickCta();
