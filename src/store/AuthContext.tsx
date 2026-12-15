@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -35,10 +36,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [forcedSignOutCount, setForcedSignOutCount] = useState(0);
   const [profileOrder] = useState(() => createProfileReadOrder(setDbProfile));
 
-  // Before setSession, so a late result of the earlier User is ignored at once
+  const currentUserIdRef = useRef<string | null>(null);
+
+  // Before setSession, so a late result of the earlier User is ignored at once.
+  // A new User ID drops the old account in the same update, so no render pairs User B with the account of User A,
+  // even if loading the account of B fails. The same ID (tab return, token refresh) keeps it.
   const changeSession = useCallback(
     (next: Session | null) => {
-      profileOrder.setUser(next?.user.id ?? null);
+      const nextId = next?.user.id ?? null;
+      if (currentUserIdRef.current !== nextId) {
+        setDbProfile(null);
+        setDbStudio(null);
+      }
+      currentUserIdRef.current = nextId;
+      profileOrder.setUser(nextId);
       setSession(next);
     },
     [profileOrder],

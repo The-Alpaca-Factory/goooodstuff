@@ -7,7 +7,8 @@ import { track } from '../../services/analytics';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
-import { useAuthSession, useAccount } from '../../store/auth';
+import { useAuthSession } from '../../store/auth';
+import { useOwnDbStudio } from '../../store/useMyStudio';
 import {
   hostListingQuery,
   hostStudioQuery,
@@ -47,12 +48,18 @@ import {
 } from '../../utils/listingForm';
 import type { ListingStatus, StudioVerificationStatus } from '../../types';
 
+// One form per User: typed text, errors and the loaded Listing never carry over to the next User
 export default function HostListingFormPage() {
+  const { user } = useAuthSession();
+  return <ListingFormScreen key={user?.id ?? 'signed-out'} />;
+}
+
+function ListingFormScreen() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { profile, refreshPublicListings, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
-  const { dbStudio } = useAccount();
+  const dbStudio = useOwnDbStudio();
 
   const isEditMode = Boolean(slug);
 

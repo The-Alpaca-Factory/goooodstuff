@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
 import { invalidateListingCache } from '../../services/listingPrefetch';
 import { useAppStore } from '../../store/appStore';
-import { useAuthSession, useAccount } from '../../store/auth';
+import { useAuthSession } from '../../store/auth';
+import { useOwnDbStudio } from '../../store/useMyStudio';
 import {
   hostBookingSummariesQuery,
   hostListingsQuery,
@@ -40,7 +41,7 @@ import type { Listing } from '../../types';
 export default function HostDashboardPage() {
   const { refreshPublicListings, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
-  const { dbStudio } = useAccount();
+  const dbStudio = useOwnDbStudio();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filter, setFilter] = useState<HostStatusFilter>('all');

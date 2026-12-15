@@ -796,3 +796,56 @@ describe('Host Studio: failed booking summaries on a revisit', () => {
     expect(text()).not.toContain('7 guests booked');
   });
 });
+
+describe('Host Studio: one form per User', () => {
+  async function asUser(id: string | null) {
+    auth = {
+      ...auth,
+      user: id ? { id } : null,
+      dbStudio: id ? { ...studio, owner_id: id } : null,
+    } as unknown as AuthFakeValue;
+  }
+  async function remount(path: string) {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    // The same mounted tree with another auth value: render again without unmounting
+    void path;
+  }
+  void remount;
+
+  async function rerender(path: string) {
+    await mount(path);
+  }
+
+  const cases: Array<[string, string, string]> = [
+    ['Studio Profile', '/host/studio', '#studio-profile-name'],
+    ['Host Verification', '/host/verify', 'input[type=url]'],
+    ['new Listing form', '/host/new', '#host-workshop-title'],
+    ['edit Listing form', '/host/a/edit', '#host-workshop-title'],
+  ];
+  for (const [name, path, selector] of cases) {
+    it(`${name}: A types, signs out, B signs in on the mounted page, B sees nothing of A`, async () => {
+      const unverified = {
+        ...studio,
+        verification_status: 'unverified',
+        verification_link: null,
+      } as unknown as StudioRow;
+      mocks.fetchMyStudio.mockResolvedValue({
+        studio: unverified,
+        error: null,
+      });
+      await asUser('u1');
+      await mount(path);
+      await type(selector, 'TYPED BY A');
+      await asUser(null);
+      await rerender(path);
+      await asUser('u2');
+      mocks.fetchMyStudio.mockResolvedValue({
+        studio: { ...unverified, owner_id: 'u2', name: 'B Studio' },
+        error: null,
+      });
+      await rerender(path);
+      expect(hostInputs()).not.toContain('TYPED BY A');
+    });
+  }
+});

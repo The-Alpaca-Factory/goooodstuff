@@ -15,9 +15,16 @@ export interface UseMyStudioResult {
   error: string | null;
 }
 
+// The auth provider's Studio counts only for the User it belongs to.
+export function useOwnDbStudio(): StudioRow | null {
+  const { user } = useAuthSession();
+  const { dbStudio } = useAccount();
+  return user && dbStudio?.owner_id === user.id ? dbStudio : null;
+}
+
 export function useMyStudio(): UseMyStudioResult {
   const { user, authLoading } = useAuthSession();
-  const { dbStudio } = useAccount();
+  const dbStudio = useOwnDbStudio();
 
   const readEnabled = !authLoading && Boolean(user);
   const options = hostStudioQuery(user?.id ?? '');

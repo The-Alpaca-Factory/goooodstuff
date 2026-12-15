@@ -29,7 +29,13 @@ import {
 } from '../../components/host/verify/VerificationForm';
 import { VerifiedStatusCard } from '../../components/host/verify/VerifiedStatusCard';
 
+// One form per User: typed text, errors and the loaded Studio never carry over to the next User
 export function HostVerifyPage() {
+  const { user } = useAuthSession();
+  return <HostVerifyForm key={user?.id ?? 'signed-out'} />;
+}
+
+function HostVerifyForm() {
   const { showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
@@ -81,18 +87,6 @@ export function HostVerifyPage() {
   const submitting = useSelector(form.store, (state) => state.isSubmitting);
 
   const hydratedKeyRef = useRef<string | null>(null);
-  const lastUserIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (authLoading || !user) return;
-    // Another User must not see what the last one typed
-    if (lastUserIdRef.current && lastUserIdRef.current !== user.id) {
-      form.reset();
-      hydratedKeyRef.current = null;
-    }
-    lastUserIdRef.current = user.id;
-  }, [authLoading, user, form]);
-
   const needsAuth = requiresUserSignIn({
     authLoading,
     hasSupabaseUser: Boolean(user),

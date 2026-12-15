@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { storeSavedStudio } from '../../lib/hostQueries';
-import { useAuthSession, useAccount } from '../../store/auth';
-import { useMyStudio } from '../../store/useMyStudio';
+import { useAuthSession } from '../../store/auth';
+import { useMyStudio, useOwnDbStudio } from '../../store/useMyStudio';
 import {
   HostSignInPrompt,
   HostStudioLoading,
@@ -53,10 +53,16 @@ function buildPageValues(
   };
 }
 
+// One form per User: typed text, errors and the loaded Studio never carry over to the next User
 export default function HostStudioProfilePage() {
+  const { user } = useAuthSession();
+  return <StudioProfileForm key={user?.id ?? 'signed-out'} />;
+}
+
+function StudioProfileForm() {
   const { profile, updateStudioProfile } = useAppStore();
   const { user, authLoading } = useAuthSession();
-  const { dbStudio } = useAccount();
+  const dbStudio = useOwnDbStudio();
   const queryClient = useQueryClient();
 
   const profileRef = useRef(profile);
@@ -111,24 +117,10 @@ export default function HostStudioProfilePage() {
     (state) => state.values.customNeighborhood,
   );
 
-  const lastUserIdRef = useRef<string | null>(null);
   const customNeighborhoodInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const neighborhoodSectionRef = useRef<HTMLDivElement>(null);
   const googleMapsInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      lastUserIdRef.current = null;
-      return;
-    }
-    if (lastUserIdRef.current !== user.id) {
-      // Another User must not see what the last one typed
-      if (lastUserIdRef.current) form.reset();
-      lastUserIdRef.current = user.id;
-    }
-  }, [authLoading, user, form]);
 
   // Late data fills each field on its own and skips the ones the Host typed in
   useEffect(() => {

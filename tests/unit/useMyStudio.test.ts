@@ -20,7 +20,11 @@ import {
 } from '../../src/store/useMyStudio';
 
 const studio = { id: 's1', name: 'Fetched' } as unknown as StudioRow;
-const cached = { id: 's1', name: 'Cached' } as unknown as StudioRow;
+const cached = {
+  id: 's1',
+  owner_id: 'u1',
+  name: 'Cached',
+} as unknown as StudioRow;
 
 function makeAuth(patch: Partial<AuthFakeValue> = {}): AuthFakeValue {
   return {
@@ -185,5 +189,13 @@ describe('useMyStudio', () => {
     await act(async () => finish({ studio, error: null }));
     await settle();
     expect(result.formStudio).toEqual(studio);
+  });
+
+  it('never uses the Studio of another User from the auth provider', async () => {
+    service.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    const other = { ...cached, owner_id: 'u-other' } as StudioRow;
+    await mount(makeAuth({ dbStudio: other }));
+    expect(result.studio).toBeNull();
+    expect(result.formStudio).toBeNull();
   });
 });
