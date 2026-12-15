@@ -297,9 +297,9 @@ describe('Studio Profile form: errors', () => {
     await click('Other');
     expect(field(CUSTOM).value).toBe('Silom');
     await submit();
-    expect(
-      mocks.updateStudioProfile.mock.calls[0][0].primaryNeighborhood,
-    ).toBe('Silom');
+    expect(mocks.updateStudioProfile.mock.calls[0][0].primaryNeighborhood).toBe(
+      'Silom',
+    );
   });
 
   it('shows the Google Maps error and clears it on any change', async () => {
