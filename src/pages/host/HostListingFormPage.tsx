@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-form';
+import { useFreshRead } from '../../hooks/useFreshRead';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { track } from '../../services/analytics';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -14,6 +15,7 @@ import {
   type HostListingData,
   type HostStudioData,
 } from '../../lib/hostQueries';
+import { queryKeys } from '../../lib/queryKeys';
 import { partialOf } from '../../lib/queryResult';
 import { invalidateListingCache } from '../../services/listingPrefetch';
 import {
@@ -71,24 +73,25 @@ export default function HostListingFormPage() {
     enabled: readEnabled && !isEditMode,
   });
   const activeQuery = isEditMode ? listingQuery : studioQuery;
+  const activeKey = isEditMode
+    ? queryKeys.hostListing(userId, slug ?? '')
+    : queryKeys.hostStudio(userId);
 
-  // A form fills only from a read made after it opened, never from the cache
-  const firstReadDone = activeQuery.isFetchedAfterMount;
+  // A form fills only from a read that really ran after it opened, never from the cache
+  const read = useFreshRead(activeKey, readEnabled);
   // A read that runs without data (after a failed one) is loading, never "not found"
   const readingWithoutData = activeQuery.isFetching && !activeQuery.data;
   const loadingInitial =
-    authLoading || (Boolean(user) && (!firstReadDone || readingWithoutData));
+    authLoading || (Boolean(user) && (read === null || readingWithoutData));
 
   // Once filled, a failed refresh keeps the form; before that, a failed read means no Listing, as before
   const [filledSlug, setFilledSlug] = useState<string | null>(null);
   const filled = filledSlug === (slug ?? null);
-  if (isEditMode && listingQuery.isSuccess && firstReadDone && !filled) {
+  if (isEditMode && read === 'success' && !filled) {
     setFilledSlug(slug ?? null);
   }
   const listingData: HostListingData | undefined =
-    filled || (firstReadDone && listingQuery.isSuccess)
-      ? listingQuery.data
-      : undefined;
+    filled || read === 'success' ? listingQuery.data : undefined;
   const existingListing = isEditMode
     ? (listingData?.listing ?? undefined)
     : undefined;
@@ -99,7 +102,9 @@ export default function HostListingFormPage() {
     : isEditMode
       ? listingQuery.data?.studio
       : studioQuery.data?.studio;
-  const activeStudio = queriedStudio ?? dbStudio;
+  // Undefined until the first read has finished: the form fills its Studio fields only from that read
+  const formStudio = read === null ? undefined : (queriedStudio ?? dbStudio);
+  const activeStudio = formStudio ?? dbStudio;
   const studioVerificationStatus: StudioVerificationStatus =
     activeStudio?.verification_status ?? 'unverified';
 
@@ -244,7 +249,7 @@ export default function HostListingFormPage() {
   const { form, submitAs } = useListingForm({
     existingListing,
     isEditMode,
-    activeStudio,
+    activeStudio: formStudio,
     defaults,
     setSubmitError,
     onSubmit: saveListing,

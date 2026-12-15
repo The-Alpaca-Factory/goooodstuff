@@ -178,7 +178,8 @@ describe('Studio Profile form: loading', () => {
     await settle();
     expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(2);
     expect(field(NAME).value).toBe('Typed name');
-    expect(field('#studio-profile-bio').value).toBe('Clay for all');
+    // A field the Host did not touch may take the new value
+    expect(field('#studio-profile-bio').value).toBe('Reloaded bio');
   });
 
   it('fills the form again for another User', async () => {

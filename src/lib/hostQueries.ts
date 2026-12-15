@@ -93,19 +93,19 @@ export async function storeSavedStudio(
 ): Promise<void> {
   const readInFlight = isHostReadInFlight(client, userId);
   await cancelHostReads(client, userId);
-  // Updaters return undefined for a missing entry, so one removed by sign-out stays removed
-  client.setQueryData<HostStudioData>(
-    queryKeys.hostStudio(userId),
-    (prev) => prev && { ...prev, studio },
-  );
+  // An entry without data (a failed first read) still gets the Studio; a removed entry (sign-out) stays removed
+  const studioKey = queryKeys.hostStudio(userId);
+  if (client.getQueryCache().find({ queryKey: studioKey, exact: true })) {
+    client.setQueryData<HostStudioData>(studioKey, { studio });
+  }
   client.setQueryData<HostListingsData>(
     queryKeys.hostListings(userId),
     (prev) => prev && { ...prev, studio },
   );
-  client.setQueriesData<HostListingData>(
-    { queryKey: queryKeys.hostListingScope(userId) },
-    (prev) => prev && { ...prev, studio },
-  );
+  // A form fills only from a real read, so an opened Listing is read again instead of patched
+  void client.invalidateQueries({
+    queryKey: queryKeys.hostListingScope(userId),
+  });
   // The cancelled read may hold a newer Studio, so read again.
   if (readInFlight) refetchHostReads(client, userId);
 }

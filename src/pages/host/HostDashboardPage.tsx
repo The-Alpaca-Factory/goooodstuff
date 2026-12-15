@@ -70,7 +70,10 @@ export default function HostDashboardPage() {
     ...hostBookingSummariesQuery(userId, queriedStudioId),
     enabled: readEnabled && Boolean(queriedStudioId),
   });
-  const bookingSummaries = summariesQuery.data?.summariesByListingId;
+  // After a failed read the cards use the Listing's own numbers, as before; old counts would look current
+  const bookingSummaries = summariesQuery.isError
+    ? undefined
+    : summariesQuery.data?.summariesByListingId;
 
   const loading =
     readEnabled &&

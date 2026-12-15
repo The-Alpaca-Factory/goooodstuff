@@ -28,11 +28,13 @@ const mocks = vi.hoisted(() => ({
   refreshPublicListings: vi.fn(),
   invalidateListingCache: vi.fn(),
   showToast: vi.fn(),
+  submit: vi.fn(),
 }));
 
 vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../src/services/studioService', () => ({
   fetchMyStudio: mocks.fetchMyStudio,
+  submitStudioVerification: mocks.submit,
 }));
 vi.mock('../../src/services/hostListingsService', () => ({
   fetchMyListingBySlug: mocks.fetchMyListingBySlug,
@@ -62,6 +64,7 @@ vi.mock('../../src/components/NavDrawer', () => ({ NavDrawer: () => null }));
 import HostDashboardPage from '../../src/pages/host/HostDashboardPage';
 import HostListingFormPage from '../../src/pages/host/HostListingFormPage';
 import HostStudioProfilePage from '../../src/pages/host/HostStudioProfilePage';
+import HostVerifyPage from '../../src/pages/host/HostVerifyPage';
 
 const studio = {
   id: 's1',
@@ -88,7 +91,7 @@ const listingB = makeWorkshop({
   isHostCreated: true,
 });
 
-const auth = {
+const baseAuth = {
   authLoading: false,
   forcedSignOutCount: 0,
   session: null,
@@ -98,6 +101,7 @@ const auth = {
   refreshProfileAndStudio: vi.fn(),
 } as unknown as AuthFakeValue;
 
+let auth: AuthFakeValue;
 let container: HTMLDivElement;
 let root: Root;
 let client: QueryClient;
@@ -130,6 +134,14 @@ async function mount(path: string) {
               createElement(Route, {
                 path: '/host/:slug/edit',
                 element: createElement(HostListingFormPage),
+              }),
+              createElement(Route, {
+                path: '/host/new',
+                element: createElement(HostListingFormPage),
+              }),
+              createElement(Route, {
+                path: '/host/verify',
+                element: createElement(HostVerifyPage),
               }),
               createElement(Route, {
                 path: '/host/studio',
@@ -191,6 +203,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   client = createQueryClient();
+  auth = { ...baseAuth, refreshProfileAndStudio: vi.fn() } as AuthFakeValue;
   Element.prototype.scrollIntoView = () => {};
   for (const m of Object.values(mocks)) m.mockReset();
   mocks.fetchMyStudio.mockResolvedValue({ studio, error: null });
@@ -205,6 +218,7 @@ beforeEach(() => {
     error: null,
   }));
   mocks.refreshPublicListings.mockResolvedValue(undefined);
+  mocks.submit.mockResolvedValue({ studio: null, error: 'unused' });
 });
 
 afterEach(() => {
@@ -524,5 +538,241 @@ describe('Host Studio: a failed first read, then a new read', () => {
       mocks.fetchMyStudio.mockResolvedValue(failing);
       mocks.fetchMyListingBySlug.mockResolvedValue(failing);
     }
+  });
+});
+
+const hostInputs = () =>
+  [...container.querySelectorAll('input')].map((i) => i.value);
+const studioKey = () => queryKeys.hostStudio('u1');
+
+describe('Host Studio: forms fill only from a real read', () => {
+  it('a Studio save during the first read of an opened Listing does not fill the form from the old Listing', async () => {
+    client.setQueryData(queryKeys.hostListing('u1', 'a'), {
+      studio,
+      listing: { ...listingA, title: 'OLD cached title' },
+    });
+    mocks.fetchMyListingBySlug.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+      return {
+        studio,
+        listing: { ...listingA, title: 'FRESH title' },
+        error: null,
+      };
+    });
+    await mount('/host/a/edit');
+    expect(text()).toContain('Loading workshop...');
+    await act(async () => {
+      await storeSavedStudio(client, 'u1', { ...studio, name: 'Renamed' });
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 80));
+    });
+    await settle();
+    expect(value(TITLE)).toBe('FRESH title');
+  });
+
+  it('saving another Listing during the first read does not open the gate either', async () => {
+    client.setQueryData(queryKeys.hostListing('u1', 'a'), {
+      studio,
+      listing: { ...listingA, title: 'OLD cached title' },
+    });
+    mocks.fetchMyListingBySlug.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+      return {
+        studio,
+        listing: { ...listingA, title: 'FRESH title' },
+        error: null,
+      };
+    });
+    await mount('/host/a/edit');
+    const { storeSavedListing } = await import('../../src/lib/hostQueries');
+    await act(async () => {
+      await storeSavedListing(client, 'u1', {
+        ...listingA,
+        title: 'Saved elsewhere',
+      });
+    });
+    expect(text()).toContain('Loading workshop...');
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 80));
+    });
+    await settle();
+    expect(value(TITLE)).toBe('FRESH title');
+  });
+
+  it('the new Listing form uses the Studio of the first read, not the cached one', async () => {
+    client.setQueryData(studioKey(), {
+      studio: { ...studio, name: 'OLD cached' },
+    });
+    const fresh = { ...studio, name: 'NEW name' };
+    auth = { ...auth, dbStudio: fresh } as AuthFakeValue;
+    mocks.fetchMyStudio.mockResolvedValue({ studio: fresh, error: null });
+    await mount('/host/new');
+    expect(hostInputs()).not.toContain('OLD cached');
+    expect(hostInputs()).toContain('NEW name');
+  });
+
+  it('the new Listing form uses the auth provider Studio when the read fails', async () => {
+    client.setQueryData(studioKey(), {
+      studio: { ...studio, name: 'OLD cached' },
+    });
+    auth = {
+      ...auth,
+      dbStudio: { ...studio, name: 'Provider name' },
+    } as AuthFakeValue;
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    await mount('/host/new');
+    expect(hostInputs()).toContain('Provider name');
+    expect(hostInputs()).not.toContain('OLD cached');
+  });
+
+  it('Host Verification fills the link from the first read, not the cached one', async () => {
+    const rejected = (link: string) =>
+      ({
+        ...studio,
+        verification_status: 'rejected',
+        verification_link: link,
+      }) as unknown as StudioRow;
+    client.setQueryData(studioKey(), {
+      studio: rejected('https://old.example'),
+    });
+    auth = {
+      ...auth,
+      dbStudio: rejected('https://provider.example'),
+    } as AuthFakeValue;
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: rejected('https://new.example'),
+      error: null,
+    });
+    await mount('/host/verify');
+    expect(hostInputs()).toContain('https://new.example');
+    expect(hostInputs()).not.toContain('https://old.example');
+  });
+
+  it('Studio Profile keeps what the Host typed after a failed first read and a later good read', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    await mount('/host/studio');
+    await type(NAME, 'Typed');
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: { ...studio, name: 'Server', bio: 'Server bio' },
+      error: null,
+    });
+    await refresh();
+    expect(value(NAME)).toBe('Typed');
+    expect(value('#studio-profile-bio')).toBe('Server bio');
+  });
+
+  it('Host Verification keeps what the Host typed after a failed first read and a later good read', async () => {
+    const unverified = {
+      ...studio,
+      verification_status: 'unverified',
+      verification_link: null,
+    } as unknown as StudioRow;
+    auth = { ...auth, dbStudio: unverified } as AuthFakeValue;
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    await mount('/host/verify');
+    await type('input[type=url]', 'https://typed.example');
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: { ...unverified, verification_note: 'Server note' },
+      error: null,
+    });
+    await refresh();
+    expect(value('input[type=url]')).toBe('https://typed.example');
+  });
+
+  it('the new Listing form keeps what the Host typed after a failed first read and a later good read', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    auth = { ...auth, dbStudio: null } as AuthFakeValue;
+    await mount('/host/new');
+    await type('#host-studio-name', 'Typed studio');
+    mocks.fetchMyStudio.mockResolvedValue({ studio, error: null });
+    await refresh();
+    expect(value('#host-studio-name')).toBe('Typed studio');
+  });
+
+  it('a Studio saved on Host Verification after a failed first read closes the form', async () => {
+    const unverified = {
+      ...studio,
+      verification_status: 'unverified',
+    } as unknown as StudioRow;
+    auth = { ...auth, dbStudio: unverified } as AuthFakeValue;
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    await mount('/host/verify');
+    await type('input[type=url]', 'https://instagram.com/ari');
+    mocks.submit.mockResolvedValue({
+      studio: {
+        ...unverified,
+        verification_status: 'pending',
+        verification_link: 'https://instagram.com/ari',
+      },
+      error: null,
+    });
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    await act(async () =>
+      container
+        .querySelector('form')!
+        .dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        ),
+    );
+    await settle();
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('form')).toBeNull();
+  });
+});
+
+describe('Host Studio: reads cancelled by a save run again', () => {
+  const inFlight = () => {
+    const first = deferred<unknown>();
+    mocks.fetchMyStudio.mockReturnValueOnce(first.promise);
+    return first;
+  };
+
+  it('a Studio read cancelled by a save is read again', async () => {
+    inFlight();
+    const read = client.prefetchQuery({
+      queryKey: studioKey(),
+      queryFn: () => mocks.fetchMyStudio(),
+    });
+    // An observer keeps the query active, so it can be read again
+    const { QueryObserver } = await import('@tanstack/react-query');
+    const stop = new QueryObserver(client, {
+      queryKey: studioKey(),
+      queryFn: () => mocks.fetchMyStudio(),
+    }).subscribe(() => {});
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: { ...studio, name: 'Newest' },
+      error: null,
+    });
+    await storeSavedStudio(client, 'u1', { ...studio, name: 'Saved' });
+    await settle();
+    stop();
+    void read;
+    expect(mocks.fetchMyStudio.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('Host Studio: failed booking summaries on a revisit', () => {
+  it('fall back to the Listing numbers, not the old counts', async () => {
+    mocks.fetchSummaries.mockResolvedValue({
+      summariesByListingId: {
+        l1: {
+          listingId: 'l1',
+          bookedSeats: 7,
+          checkedInSeats: 0,
+          pendingSlipsCount: 0,
+          overdueSlipsCount: 0,
+        },
+      },
+      error: null,
+    });
+    await mount('/host');
+    expect(text()).toContain('7 guests booked');
+    mocks.fetchSummaries.mockResolvedValue({
+      summariesByListingId: {},
+      error: 'down',
+    });
+    await refresh();
+    expect(text()).not.toContain('7 guests booked');
   });
 });

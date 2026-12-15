@@ -59,11 +59,10 @@ export default function HostStudioProfilePage() {
   const { dbStudio } = useAccount();
   const queryClient = useQueryClient();
 
-  const hydratedRef = useRef(false);
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
-  const { studio, freshStudio, loading, error: loadError } = useMyStudio();
+  const { studio, formStudio, loading, error: loadError } = useMyStudio();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
@@ -122,26 +121,29 @@ export default function HostStudioProfilePage() {
     if (authLoading) return;
     if (!user) {
       lastUserIdRef.current = null;
-      hydratedRef.current = false;
       return;
     }
     if (lastUserIdRef.current !== user.id) {
+      // Another User must not see what the last one typed
+      if (lastUserIdRef.current) form.reset();
       lastUserIdRef.current = user.id;
-      hydratedRef.current = false;
     }
-  }, [authLoading, user]);
+  }, [authLoading, user, form]);
 
-  // The form fills once, from the first read after it opened; a later read never touches it
+  // Late data fills each field on its own and skips the ones the Host typed in
   useEffect(() => {
-    if (!freshStudio || hydratedRef.current) return;
-    hydratedRef.current = true;
-    form.reset(
-      buildPageValues(
-        buildInitialStudioProfileForm(profileRef.current, freshStudio),
-      ),
-      { keepDefaultValues: true },
+    if (!formStudio) return;
+    const values = buildPageValues(
+      buildInitialStudioProfileForm(profileRef.current, formStudio),
     );
-  }, [freshStudio, form]);
+    for (const name of Object.keys(values) as Array<keyof typeof values>) {
+      if (form.getFieldMeta(name)?.isDirty) continue;
+      form.setFieldValue(name, values[name] as never, {
+        dontUpdateMeta: true,
+        dontValidate: true,
+      });
+    }
+  }, [formStudio, form]);
 
   const needsAuth = !authLoading && !user;
   const activeStudio = studio;

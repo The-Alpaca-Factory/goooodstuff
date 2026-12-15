@@ -66,12 +66,15 @@ export function useListingForm({
   useEffect(() => {
     if (isEditMode || !activeStudio) return;
     const hostName = form.getFieldValue('hostName');
-    if (hostName === 'Panisara Studio' || !hostName.trim()) {
+    // A field the Host typed in is never replaced
+    const nameDirty = form.getFieldMeta('hostName')?.isDirty;
+    const bioDirty = form.getFieldMeta('hostBio')?.isDirty;
+    if (!nameDirty && (hostName === 'Panisara Studio' || !hostName.trim())) {
       form.setFieldValue('hostName', activeStudio.name, {
         dontUpdateMeta: true,
       });
     }
-    if (!form.getFieldValue('hostBio')) {
+    if (!bioDirty && !form.getFieldValue('hostBio')) {
       form.setFieldValue('hostBio', activeStudio.bio || '', {
         dontUpdateMeta: true,
       });

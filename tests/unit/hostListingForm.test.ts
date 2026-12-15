@@ -359,19 +359,31 @@ describe('Listing form: new Listing defaults', () => {
     expect(field(HOST_BIO).value).toBe('Own bio');
   });
 
-  it('fills an emptied Studio name again when the Studio loads again', async () => {
+  it('does not fill a Studio name or bio the Host emptied when the Studio loads again', async () => {
     await mount('/host/new');
     await type(HOST_NAME, '');
     await type(HOST_BIO, '');
-    setAuth({
-      dbStudio: { ...unverified, name: 'Newer Studio', bio: 'Newer' },
-    });
     mocks.fetchMyStudio.mockResolvedValue({
       studio: { ...unverified, name: 'Newer Studio', bio: 'Newer' },
       error: null,
     });
     await refreshReads();
-    expect(field(HOST_NAME).value).toBe('Newer Studio');
+    expect(field(HOST_NAME).value).toBe('');
+    expect(field(HOST_BIO).value).toBe('');
+  });
+
+  it('fills a Studio bio the Host did not touch when the Studio loads again', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: { ...unverified, bio: '' },
+      error: null,
+    });
+    await mount('/host/new');
+    expect(field(HOST_BIO).value).toBe('');
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: { ...unverified, bio: 'Newer' },
+      error: null,
+    });
+    await refreshReads();
     expect(field(HOST_BIO).value).toBe('Newer');
   });
 
