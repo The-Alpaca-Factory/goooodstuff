@@ -113,6 +113,14 @@ afterEach(() => {
 const saved: SaveResult = { profile: row('New'), error: null };
 const failed: SaveResult = { profile: null, error: 'offline' };
 
+async function signIn(userId: string) {
+  const handlers = mocks.handlers as AuthSessionHandlers;
+  await act(async () => {
+    handlers.setSession({ user: { id: userId } } as never);
+    void handlers.hydrate(userId);
+  });
+}
+
 describe('profile reads and saves', () => {
   it('keeps the saved profile when an older read ends after the save', async () => {
     await startSave();
@@ -178,5 +186,51 @@ describe('profile reads and saves', () => {
     await act(async () => signOut());
     await saves[0](failed);
     expect(shownName()).toBeNull();
+  });
+
+  it.each([
+    ['after sign-out', async () => act(async () => signOut())],
+    ['after a direct switch', async () => {}],
+  ])(
+    "ignores the earlier User's save and read when another User signs in %s",
+    async (_label, leave) => {
+      await startRead();
+      await startSave();
+      await leave();
+      await signIn('u2');
+      await saves[0](saved);
+      expect(shownName()).toBeNull();
+      await reads[2]('Second User');
+      await reads[1]('Old');
+      await reads[0]('Old');
+      expect(shownName()).toBe('Second User');
+    },
+  );
+
+  it("ignores the earlier User's save that ends after sign-out", async () => {
+    await reads[0]('First');
+    await startSave();
+    await act(async () => signOut());
+    await saves[0](saved);
+    expect(shownName()).toBeNull();
+  });
+
+  it("does not hold the next User's read for the earlier User's save", async () => {
+    await startSave();
+    await act(async () => signOut());
+    await signIn('u2');
+    await reads[1]('Second User');
+    expect(shownName()).toBe('Second User');
+  });
+
+  it("does not hold a read for a save that an earlier User's screen starts late", async () => {
+    const staleSave = account.saveProfileToDb;
+    await act(async () => signOut());
+    await signIn('u2');
+    await act(async () => void staleSave({ display_name: 'New' }));
+    await reads[1]('Second User');
+    expect(shownName()).toBe('Second User');
+    await saves[0](saved);
+    expect(shownName()).toBe('Second User');
   });
 });

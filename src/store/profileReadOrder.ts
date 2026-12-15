@@ -2,46 +2,63 @@ import type { ProfileRow } from '../lib/supabase';
 
 type Profile = ProfileRow | null;
 
+interface UserReads {
+  userId: string | null;
+  savedCount: number;
+  savesRunning: number;
+  held: { profile: Profile } | null;
+}
+
+function startUser(userId: string | null): UserReads {
+  return { userId, savedCount: 0, savesRunning: 0, held: null };
+}
+
 // Keeps a slow profile read from replacing a profile that was saved after the read started.
 export function createProfileReadOrder(apply: (profile: Profile) => void) {
-  let savedCount = 0;
-  let savesRunning = 0;
-  let held: { profile: Profile } | null = null;
+  // A new object for each User, so late results of an earlier User change nothing
+  let current = startUser(null);
 
   return {
-    startRead() {
-      const startedAt = savedCount;
+    setUser(userId: string | null) {
+      if (userId !== current.userId) current = startUser(userId);
+    },
+    startRead(userId: string) {
+      const mine = current;
+      const startedAt = mine.savedCount;
       return (profile: Profile) => {
-        if (startedAt !== savedCount) return;
+        if (mine !== current || mine.userId !== userId) return;
+        if (startedAt !== mine.savedCount) return;
         // The running save decides: its own row wins, or this read is used when it fails
-        if (savesRunning > 0) held = { profile };
+        if (mine.savesRunning > 0) mine.held = { profile };
         else apply(profile);
       };
     },
     async save<T extends { profile: Profile }>(
+      userId: string,
       run: () => Promise<T>,
     ): Promise<T> {
-      savesRunning += 1;
+      if (userId !== current.userId) return run();
+      const mine = current;
       let saved: Profile = null;
+      mine.savesRunning += 1;
       try {
         const result = await run();
         saved = result.profile;
         return result;
       } finally {
-        savesRunning -= 1;
-        if (saved) {
-          savedCount += 1;
-          held = null;
-          apply(saved);
-        } else if (held && savesRunning === 0) {
-          const { profile } = held;
-          held = null;
-          apply(profile);
+        mine.savesRunning -= 1;
+        if (mine === current) {
+          if (saved) {
+            mine.savedCount += 1;
+            mine.held = null;
+            apply(saved);
+          } else if (mine.held && mine.savesRunning === 0) {
+            const { profile } = mine.held;
+            mine.held = null;
+            apply(profile);
+          }
         }
       }
-    },
-    forgetHeld() {
-      held = null;
     },
   };
 }

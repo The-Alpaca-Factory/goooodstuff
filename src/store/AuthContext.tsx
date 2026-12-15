@@ -33,6 +33,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [forcedSignOutCount, setForcedSignOutCount] = useState(0);
   const [profileOrder] = useState(() => createProfileReadOrder(setDbProfile));
 
+  // Before setSession, so a late result of the earlier User is ignored at once
+  const changeSession = useCallback(
+    (next: Session | null) => {
+      profileOrder.setUser(next?.user.id ?? null);
+      setSession(next);
+    },
+    [profileOrder],
+  );
+
   const user = session?.user ?? null;
   useUserQueryCleanup(user);
   const authLoading =
@@ -44,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const snapshot = await fetchAccount(
           supabase,
           userId,
-          profileOrder.startRead(),
+          profileOrder.startRead(userId),
         );
         if ('studio' in snapshot) setDbStudio(snapshot.studio ?? null);
       } finally {
@@ -56,10 +65,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     return startAuthSession({
-      setSession,
+      setSession: changeSession,
       hydrate: hydrateForUser,
       clearAccount: () => {
-        profileOrder.forgetHeld();
         setDbProfile(null);
         setDbStudio(null);
         setHydratedUserId(null);
@@ -67,26 +75,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onForcedSignOut: () => setForcedSignOutCount((n) => n + 1),
       onSettled: () => setSessionLoading(false),
     });
-  }, [hydrateForUser, profileOrder]);
+  }, [hydrateForUser, changeSession]);
 
   const applySignedInSession = useCallback(
     async (nextSession: Session) => {
-      setSession(nextSession);
+      changeSession(nextSession);
       await hydrateForUser(nextSession.user.id);
     },
-    [hydrateForUser],
+    [hydrateForUser, changeSession],
   );
 
   const signOutAuth = useCallback(async () => {
     // The next person on this tab must not see this Guest's booking details
     clearCheckoutSignIn();
     await supabase.auth.signOut();
-    profileOrder.forgetHeld();
-    setSession(null);
+    changeSession(null);
     setDbProfile(null);
     setDbStudio(null);
     setHydratedUserId(null);
-  }, [profileOrder]);
+  }, [changeSession]);
 
   const refreshProfileAndStudio = useCallback(async () => {
     if (!user) return;
@@ -98,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!user) {
         return { error: null };
       }
-      const { error } = await profileOrder.save(() =>
+      const { error } = await profileOrder.save(user.id, () =>
         updateProfile(supabase, user.id, patch),
       );
       return { error };
