@@ -212,11 +212,12 @@ describe('Host Verification queue', () => {
     expect(text()).toContain('Lotus a');
   });
 
-  it('keeps an approval when a read that started earlier answers later', async () => {
+  it('keeps an approval and shows a new Studio from a read cancelled by it', async () => {
     const first = deferred<ReturnType<typeof ok>>();
     mocks.listStudioApplications
       .mockResolvedValueOnce(ok([app('a', 'pending')]))
-      .mockReturnValueOnce(first.promise);
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(ok([app('a', 'approved'), app('c', 'pending')]));
     mocks.approveStudio.mockResolvedValue({
       studio: app('a', 'approved'),
       error: null,
@@ -226,8 +227,40 @@ describe('Host Verification queue', () => {
     await click(button('Approve'));
     first.resolve(ok([app('a', 'pending')]));
     await flush();
-    expect(text()).toContain('No pending studios');
+    expect(mocks.listStudioApplications).toHaveBeenCalledTimes(3);
+    expect(text()).toContain('Lotus c');
     await click(tab('Approved'));
+    expect(text()).toContain('Lotus a');
+  });
+
+  it('keeps a rejection and shows a new Studio from a read cancelled by it', async () => {
+    const first = deferred<ReturnType<typeof ok>>();
+    mocks.listStudioApplications
+      .mockResolvedValueOnce(ok([app('a', 'pending')]))
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(ok([app('a', 'rejected'), app('c', 'pending')]));
+    mocks.rejectStudio.mockResolvedValue({
+      studio: app('a', 'rejected'),
+      error: null,
+    });
+    await mount();
+    await click(refreshButton());
+    await click(button('Reject'));
+    const note = container.querySelector('textarea')!;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(
+        Object.getPrototypeOf(note),
+        'value',
+      )!.set!;
+      set.call(note, 'Fix the bio');
+      note.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(button('Confirm Reject'));
+    first.resolve(ok([app('a', 'pending')]));
+    await flush();
+    expect(mocks.listStudioApplications).toHaveBeenCalledTimes(3);
+    expect(text()).toContain('Lotus c');
+    await click(tab('Rejected'));
     expect(text()).toContain('Lotus a');
   });
 

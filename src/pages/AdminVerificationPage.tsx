@@ -67,14 +67,14 @@ export function AdminVerificationPage() {
   }, [authLoading, isAdmin, queryClient, queueKey]);
 
   const storeUpdatedStudio = async (updated: StudioApplication) => {
+    const readInFlight = queryClient.isFetching({ queryKey: queueKey }) > 0;
     await queryClient.cancelQueries({ queryKey: queueKey });
-    if (queryClient.getQueryData(queueKey)) {
-      queryClient.setQueryData<StudioApplication[]>(queueKey, (prev) =>
-        prev?.map((item) => (item.id === updated.id ? updated : item)),
-      );
-    } else {
+    queryClient.setQueryData<StudioApplication[]>(queueKey, (prev) =>
+      prev?.map((item) => (item.id === updated.id ? updated : item)),
+    );
+    // The cancelled read may hold a new Studio, so read again.
+    if (readInFlight)
       void queryClient.invalidateQueries({ queryKey: queueKey });
-    }
   };
 
   const counts = useMemo(
