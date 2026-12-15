@@ -21,6 +21,7 @@ import {
 import { SignInSessionProvider } from './useAuthActions';
 import { startAuthSession } from './authSession';
 import { clearCheckoutSignIn } from '../checkout/checkout';
+import { useUserQueryCleanup } from './useUserQueryCleanup';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionLoading, setSessionLoading] = useState<boolean>(true);
@@ -31,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [forcedSignOutCount, setForcedSignOutCount] = useState(0);
 
   const user = session?.user ?? null;
+  useUserQueryCleanup(user?.id ?? null);
   const authLoading =
     sessionLoading || Boolean(user && hydratedUserId !== user.id);
 
