@@ -234,7 +234,7 @@ function serveListings(
   studio: StudioRow | null = approved,
 ) {
   mocks.fetchMyListingBySlug.mockImplementation(async (slug: string) => ({
-    listing: listings[slug] ?? null,
+    listing: listings[slug] ? { ...listings[slug] } : null,
     studio,
     error: null,
   }));
@@ -483,6 +483,116 @@ describe('Listing form: loading an existing Listing', () => {
     serveListings({ a: makeListing({ isHostCreated: false }) });
     await mount('/host/a/edit');
     expect(text()).toContain('Workshop not found');
+  });
+});
+
+describe('Listing form: lists in the edit form', () => {
+  const sameAsDefaults = {
+    category: 'Craft',
+    price: 850,
+    about: {
+      intro: '',
+      steps: [
+        { title: 'Own step 1', description: 'Own desc 1' },
+        { title: 'Own step 2', description: 'Own desc 2' },
+      ],
+      included: ['Own included 1', 'Own included 2'],
+      takeHome: 'TH',
+      goodToKnow: ['Own tip 1'],
+    },
+  };
+
+  function inputValues() {
+    return [...container.querySelectorAll('input')].map((i) => i.value);
+  }
+
+  it('shows and saves the own lists of a Listing that has the new-form category and price', async () => {
+    serveListings({ a: makeListing(sameAsDefaults) });
+    await mount('/host/a/edit');
+    const values = inputValues();
+    for (const v of [
+      'Own step 1',
+      'Own desc 2',
+      'Own included 2',
+      'Own tip 1',
+    ]) {
+      expect(values).toContain(v);
+    }
+    expect(values).not.toContain(DEFAULT_STEPS[0]!.title);
+    await type(`input[value="Own step 1"]`, 'Edited step');
+    await press('SAVE CHANGES');
+    const about = mocks.updateListing.mock.calls[0]![1].about;
+    expect(about.steps).toEqual([
+      { title: 'Edited step', description: 'Own desc 1' },
+      { title: 'Own step 2', description: 'Own desc 2' },
+    ]);
+    expect(about.included).toEqual(['Own included 1', 'Own included 2']);
+    expect(about.goodToKnow).toEqual(['Own tip 1']);
+  });
+
+  it('shows the lists of the second Listing when both have the same price and category', async () => {
+    serveListings({
+      a: makeListing(sameAsDefaults),
+      b: makeListing({
+        ...sameAsDefaults,
+        id: 'l2',
+        slug: 'b',
+        about: {
+          intro: '',
+          steps: [{ title: 'B step', description: 'B desc' }],
+          included: ['B included'],
+          takeHome: 'TH',
+          goodToKnow: ['B tip 1', 'B tip 2'],
+        },
+      }),
+    });
+    await mount('/host/a/edit');
+    await go('/host/b/edit');
+    const values = inputValues();
+    expect(values).toContain('B step');
+    expect(values).toContain('B included');
+    expect(values).toContain('B tip 2');
+    expect(values).not.toContain('Own step 1');
+    expect(values).not.toContain('Own included 1');
+  });
+
+  it('keeps focus while typing in a row and adds and removes rows', async () => {
+    serveListings({ a: makeListing(sameAsDefaults) });
+    await mount('/host/a/edit');
+    const input = field(`input[value="Own included 1"]`);
+    input.focus();
+    await type(`input[value="Own included 1"]`, 'Own included 1!');
+    expect(document.activeElement).toBe(
+      field(`input[value="Own included 1!"]`),
+    );
+    await press('Add tip');
+    expect(labelled('Remove note 2')).not.toBeNull();
+    await click(labelled('Remove note 2'));
+    expect(labelled('Remove note 2')).toBeNull();
+    await click(labelled('Remove step 1'));
+    expect(inputValues()).not.toContain('Own step 1');
+  });
+});
+
+describe('Listing form: a refetch during a save', () => {
+  it('keeps the buttons disabled and sends one update', async () => {
+    serveListings({ a: makeListing() });
+    let finish!: (value: unknown) => void;
+    mocks.updateListing.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await mount('/host/a/edit');
+    await press('SAVE CHANGES');
+    expect(button('SAVING...').disabled).toBe(true);
+    setAuth();
+    await mount('/host/a/edit');
+    expect(mocks.fetchMyListingBySlug).toHaveBeenCalledTimes(2);
+    expect(button('SAVING...').disabled).toBe(true);
+    await act(async () => finish({ listing: { slug: 'a' }, error: null }));
+    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('HOST HOME');
   });
 });
 

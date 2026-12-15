@@ -58,6 +58,7 @@ export default function HostListingFormPage() {
   const [dbListing, setDbListing] = useState<Listing | null>(null);
   const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
 
   useEffect(() => {
@@ -135,7 +136,7 @@ export default function HostListingFormPage() {
     }
   };
 
-  const saveListing = async (
+  const persistListing = async (
     values: ListingFormFields,
     targetStatus: ListingStatus,
   ) => {
@@ -215,6 +216,19 @@ export default function HostListingFormPage() {
     navigate('/host');
   };
 
+  // Kept here, not read from the form: form.reset sets isSubmitting to false while a save is still running
+  const saveListing = async (
+    values: ListingFormFields,
+    targetStatus: ListingStatus,
+  ) => {
+    setIsSubmitting(true);
+    try {
+      await persistListing(values, targetStatus);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const { form, submitAs } = useListingForm({
     existingListing,
     isEditMode,
@@ -227,7 +241,6 @@ export default function HostListingFormPage() {
   });
   const priceStr = useSelector(form.store, (state) => state.values.priceStr);
   const category = useSelector(form.store, (state) => state.values.category);
-  const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
   const errorCount = useSelector(
     form.store,
     (state) =>

@@ -35,7 +35,7 @@ export function ListingGuestInfoSection({
 
       {expanded && (
         <div className="mt-4 space-y-5 border-t border-border/70 pt-4">
-          <form.Field name="steps" mode="array">
+          <form.Field name="steps">
             {(field) => (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
@@ -111,7 +111,7 @@ export function ListingGuestInfoSection({
             )}
           </form.Field>
 
-          <form.Field name="included" mode="array">
+          <form.Field name="included">
             {(field) => (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -183,7 +183,7 @@ export function ListingGuestInfoSection({
             )}
           </form.Field>
 
-          <form.Field name="goodToKnow" mode="array">
+          <form.Field name="goodToKnow">
             {(field) => (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">

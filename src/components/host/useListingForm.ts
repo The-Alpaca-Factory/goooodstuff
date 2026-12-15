@@ -39,11 +39,7 @@ export function useListingForm({
   // The validator gets no submit meta, so it reads the target status from here
   const targetStatusRef = useRef<ListingStatus>('paused');
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
-  const [defaultValues] = useState(() =>
-    existingListing
-      ? buildListingFormValuesFromListing(existingListing)
-      : buildNewListingFormValues(defaults),
-  );
+  const [defaultValues] = useState(() => buildNewListingFormValues(defaults));
 
   const form = useForm({
     defaultValues,
