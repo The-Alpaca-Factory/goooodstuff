@@ -710,4 +710,22 @@ describe('A list read that is no longer wanted', () => {
     expect(text()).toContain('Wheel Pottery');
     expect(text()).not.toContain('Loading your Ticket');
   });
+
+  it('keeps the Ticket read of this visit when an older list read answers after it', async () => {
+    const answerList = holdNext(mocks.fetchMyBookings);
+    await mount('/bookings');
+    await remount();
+    mocks.fetchBookingById.mockResolvedValue(ok(live('confirmed')));
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain("You're going!");
+    await advance(1000);
+    await answerList({
+      bookings: [live('pending_verification')],
+      error: null,
+    });
+    await settle();
+    await mount('/booking/b1/ticket');
+    expect(text()).toContain("You're going!");
+    expect(text()).not.toContain('Pending Host Verification');
+  });
 });

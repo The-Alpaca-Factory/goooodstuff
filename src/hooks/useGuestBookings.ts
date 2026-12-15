@@ -50,13 +50,18 @@ export function useBookingQuery(
       : false,
   });
 
-  // The list holds the same columns and mapping as a single Booking. Whichever was read later stands in, so an older single entry
-  // never beats a newer list. Nothing is written to the cache: a read that was cancelled or whose User left cannot leave a trace.
+  // The list holds the same columns and mapping as a single Booking. Whichever was read later stands in before this visit's first read, so an older
+  // single entry never beats a newer list; after it, the single read wins (a list that answers late may be older). Nothing is written to the cache: a read that was cancelled or whose User left cannot leave a trace.
   const list = queryClient.getQueryState<LiveBooking[]>(
     queryKeys.userBookings(userId ?? ''),
   );
   const row = list?.data?.find((b) => b.id === bookingId);
-  if (row && list && list.dataUpdatedAt > query.dataUpdatedAt) {
+  if (
+    row &&
+    list &&
+    !query.isFetchedAfterMount &&
+    list.dataUpdatedAt > query.dataUpdatedAt
+  ) {
     return {
       ...query,
       data: row,
