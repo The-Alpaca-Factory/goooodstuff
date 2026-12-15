@@ -139,7 +139,13 @@ export function createListingCaches(
         return (await startListing()) ? reviewsEarly : null;
       });
     },
-    invalidate(slug: string) {
+    // Without a slug, drops every entry: the cache holds at most one TTL of data
+    invalidate(slug?: string) {
+      if (!slug?.trim()) {
+        listings.clear();
+        reviews.clear();
+        return;
+      }
       listings.delete(slug);
       reviews.delete(slug);
     },

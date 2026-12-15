@@ -24,7 +24,7 @@ import { usePublicListings } from '../../src/store/usePublicListings';
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const a = makeWorkshop({ slug: 'a' });
+const a = makeWorkshop({ slug: 'a', remainingSeats: 5 });
 const c = makeWorkshop({ slug: 'c' });
 
 let root: Root;
@@ -113,7 +113,7 @@ describe('usePublicListings', () => {
   });
 
   describe('refreshLoadedListings', () => {
-    const fewer = makeWorkshop({ slug: 'a', spotsLeft: 1 });
+    const fewer = makeWorkshop({ slug: 'a', remainingSeats: 1 });
 
     it('does nothing until the list was requested', async () => {
       mount();

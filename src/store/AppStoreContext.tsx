@@ -174,6 +174,7 @@ export function AppStoreProvider({
 
   const {
     refreshPublicListings,
+    refreshLoadedListings,
     ensurePublicListings,
     ensureSavedListings,
     allListings,
@@ -195,6 +196,7 @@ export function AppStoreProvider({
   const actions = useMemo<AppActions>(
     () => ({
       refreshPublicListings,
+      refreshLoadedListings,
       ensurePublicListings,
       ensureSavedListings,
       toggleSave,
@@ -209,6 +211,7 @@ export function AppStoreProvider({
     }),
     [
       refreshPublicListings,
+      refreshLoadedListings,
       ensurePublicListings,
       ensureSavedListings,
       toggleSave,

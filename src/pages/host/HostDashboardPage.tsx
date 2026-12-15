@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
+import { invalidateListingCache } from '../../services/listingPrefetch';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
 import type { StudioRow } from '../../lib/supabase';
@@ -132,6 +133,7 @@ export default function HostDashboardPage() {
     setDbListings((prev) =>
       prev.map((item) => (item.id === updated.id ? updated : item)),
     );
+    invalidateListingCache(listing.slug);
     await refreshPublicListings();
     showToast(
       nextStatus === 'published'
@@ -157,6 +159,7 @@ export default function HostDashboardPage() {
     }
 
     setDbListings((prev) => prev.filter((item) => item.id !== target.id));
+    invalidateListingCache(slug);
     await refreshPublicListings();
     showToast('Workshop deleted');
   };

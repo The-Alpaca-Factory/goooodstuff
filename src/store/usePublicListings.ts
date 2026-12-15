@@ -45,6 +45,17 @@ export function usePublicListings(savedSlugs: string[]) {
     setListingsLoaded(true);
   }, []);
 
+  // Background reload after a Seat change; skipped when Discover never loaded the list (#263)
+  const refreshLoadedListings = useCallback(async () => {
+    if (!listingsRequestedRef.current) return;
+    try {
+      const { listings, error } = await fetchPublishedListings();
+      if (!error) setPublicListings(listings);
+    } catch {
+      // The action already succeeded; the next Discover load fixes the list
+    }
+  }, []);
+
   // Only Discover needs the card list; other routes skip the request (#263)
   const ensurePublicListings = useCallback(() => {
     if (listingsRequestedRef.current) return;
@@ -94,6 +105,7 @@ export function usePublicListings(savedSlugs: string[]) {
 
   return {
     refreshPublicListings,
+    refreshLoadedListings,
     ensurePublicListings,
     ensureSavedListings,
     allListings: publicListings,
