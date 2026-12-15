@@ -111,4 +111,38 @@ describe('usePublicListings', () => {
     await act(async () => hook.refreshPublicListings());
     expect(fetchBySlugs).not.toHaveBeenCalled();
   });
+
+  describe('refreshLoadedListings', () => {
+    const fewer = makeWorkshop({ slug: 'a', spotsLeft: 1 });
+
+    it('does nothing until the list was requested', async () => {
+      mount();
+      await act(async () => hook.refreshLoadedListings());
+      expect(fetchPublished).not.toHaveBeenCalled();
+      expect(hook.listingsLoaded).toBe(false);
+    });
+
+    it('swaps in new data without a loading state', async () => {
+      mount();
+      await act(async () => hook.ensurePublicListings());
+      fetchPublished.mockResolvedValue({ listings: [fewer], error: null });
+      await act(async () => hook.refreshLoadedListings());
+      expect(fetchPublished).toHaveBeenCalledTimes(2);
+      expect(hook.allListings).toEqual([fewer]);
+      expect(hook.listingsLoading).toBe(false);
+    });
+
+    it('stays silent and keeps the old list when the request fails', async () => {
+      mount();
+      await act(async () => hook.ensurePublicListings());
+      fetchPublished.mockResolvedValue({ listings: [], error: 'boom' });
+      await act(async () => hook.refreshLoadedListings());
+      expect(hook.allListings).toEqual([a]);
+      expect(hook.listingsError).toBeNull();
+      fetchPublished.mockRejectedValue(new Error('offline'));
+      await act(async () => hook.refreshLoadedListings());
+      expect(hook.allListings).toEqual([a]);
+      expect(hook.listingsError).toBeNull();
+    });
+  });
 });
