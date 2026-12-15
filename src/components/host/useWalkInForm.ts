@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useForm, useSelector } from '@tanstack/react-form';
 import { track } from '../../services/analytics';
@@ -65,6 +65,8 @@ export function useWalkInForm({
   );
 
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const openedRef = useRef(false);
+  const hadSessionsRef = useRef(false);
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
   const [defaultValues] = useState<WalkInFormValues>(() =>
     buildWalkInValues(liveSessions, initialDate),
@@ -137,11 +139,33 @@ export function useWalkInForm({
   const youth = useSelector(form.store, (state) => state.values.youth);
 
   useEffect(() => {
-    if (!open) return;
-    form.reset(buildWalkInValues(liveSessions, initialDate), {
-      keepDefaultValues: true,
-    });
-    setSubmitError(null);
+    if (!open) {
+      openedRef.current = false;
+      return;
+    }
+    const start = buildWalkInValues(liveSessions, initialDate);
+    if (!openedRef.current) {
+      openedRef.current = true;
+      hadSessionsRef.current = liveSessions.length > 0;
+      form.reset(start, { keepDefaultValues: true });
+      setSubmitError(null);
+      return;
+    }
+    // Opened before the Sessions loaded: choose the default one now, but keep the typed text
+    if (!hadSessionsRef.current) {
+      hadSessionsRef.current = liveSessions.length > 0;
+      form.setFieldValue('selectedDate', start.selectedDate);
+      form.setFieldValue('selectedSessionId', start.selectedSessionId);
+      setSubmitError(null);
+      return;
+    }
+    const { selectedDate: date, selectedSessionId: id } = form.state.values;
+    if (resolveSelectedSession(liveSessions, date, id)) {
+      setSubmitError(null);
+      return;
+    }
+    form.setFieldValue('selectedSessionId', '');
+    setSubmitError(WALK_IN_NO_SESSION_ERROR);
   }, [open, initialDate, liveSessions, form]);
 
   useEffect(() => {

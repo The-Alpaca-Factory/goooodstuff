@@ -77,6 +77,7 @@ const NAME = '#walkin-guest-name';
 const CONTACT = '#walkin-guest-contact';
 const NOTE = '#walkin-guest-note';
 const NAME_ERROR = 'Please enter the guest’s name';
+const NO_SESSION = 'Please select a session for this walk-in guest.';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -403,29 +404,130 @@ describe('Walk-in Guest form: resetting', () => {
     expect(alertText()).toBeNull();
   });
 
-  it('resets every value, typed ones too, when its Sessions change while open', async () => {
+  function sessionsWith(
+    change: (sessions: Session[]) => Session[],
+  ): Partial<Parameters<typeof render>[0]> {
+    return { listing: makeListing({ sessions: change(makeSessions()) }) };
+  }
+
+  it('keeps every typed and chosen value when its Sessions change while open', async () => {
     await render();
     await typeEverything();
-    await render({
-      listing: makeListing({
-        sessions: [...makeSessions(), session('z', D1, '17:00', 4)],
-      }),
-    });
-    expect(field(NAME).value).toBe('');
-    expect(field(NOTE).value).toBe('');
-    expect(counts()).toEqual([1, 0]);
-    expect(dateButtons()[0].getAttribute('aria-pressed')).toBe('true');
+    await pickSession('14:00');
+    await render(
+      sessionsWith((all) => [
+        ...all.filter((s) => s.id !== 'd'),
+        session('d', D2, '14:00', 4),
+        session('z', D2, '17:00', 4),
+      ]),
+    );
+    expect(field(NAME).value).toBe('Somchai');
+    expect(field(CONTACT).value).toBe('081');
+    expect(field(NOTE).value).toBe('vegetarian');
+    expect(button('Check in immediately').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(counts()).toEqual([2, 0]);
+    expect(dateButtons()[1].getAttribute('aria-pressed')).toBe('true');
+    expect(selectedTime()).toBe('14:00');
+    expect(summary()).toBe('2 / 4 left');
     expect(sessionButtons()).toHaveLength(3);
+    expect(alertText()).toBeNull();
   });
 
-  it('resets when it gets a new Sessions array with the same content', async () => {
-    const listing = makeListing();
-    await render({ listing });
+  it.each([
+    ['removed', (all: Session[]) => all.filter((s) => s.id !== 'b')],
+    [
+      'cancelled',
+      (all: Session[]) =>
+        all.map((s) =>
+          s.id === 'b' ? { ...s, status: 'cancelled' as const } : s,
+        ),
+    ],
+  ])(
+    'keeps the text and asks for a Session when the chosen one is %s',
+    async (_label, change) => {
+      await render();
+      await type(NAME, 'Somchai');
+      expect(selectedTime()).toBe('13:00');
+      await render(sessionsWith(change));
+      expect(field(NAME).value).toBe('Somchai');
+      expect(selectedTime()).toBeUndefined();
+      expect(alertText()).toBe(NO_SESSION);
+      expect(button('SELECT A SESSION').hasAttribute('disabled')).toBe(true);
+      expect(container.textContent).not.toContain('Session is full');
+      await submit();
+      expect(mocks.addWalkIn).not.toHaveBeenCalled();
+      expect(alertText()).toBe(NO_SESSION);
+
+      await render(
+        sessionsWith((all) => [...change(all), session('z', D1, '17:00', 4)]),
+      );
+      expect(selectedTime()).toBeUndefined();
+      expect(alertText()).toBe(NO_SESSION);
+
+      await pickSession('17:00');
+      expect(alertText()).toBeNull();
+      await submit();
+      expect(mocks.addWalkIn).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ sessionId: 'z', guestName: 'Somchai' }),
+      );
+    },
+  );
+
+  it('asks for a Session when the whole chosen date is gone', async () => {
+    await render();
     await type(NAME, 'Somchai');
-    await render({ listing });
+    await render(sessionsWith((all) => all.filter((s) => s.dateIso !== D1)));
     expect(field(NAME).value).toBe('Somchai');
-    await render({ listing: makeListing() });
-    expect(field(NAME).value).toBe('');
+    expect(alertText()).toBe(NO_SESSION);
+    expect(sessionButtons()).toHaveLength(0);
+    await pickDate(0);
+    expect(alertText()).toBeNull();
+    expect(selectedTime()).toBe('10:00');
+  });
+
+  it('keeps the guest count when fewer Seats are left, then refuses at submit', async () => {
+    await render();
+    await type(NAME, 'Somchai');
+    await click('Increase adults');
+    await click('Increase adults');
+    await render(
+      sessionsWith((all) =>
+        all.map((s) => (s.id === 'b' ? session('b', D1, '13:00', 2) : s)),
+      ),
+    );
+    expect(counts()).toEqual([3, 0]);
+    expect(summary()).toBe('3 / 2 left');
+    await submit();
+    expect(alertText()).toBe('Only 2 seats remaining for this session.');
+    expect(mocks.addWalkIn).not.toHaveBeenCalled();
+  });
+
+  it('picks the default Session and keeps the text when the Sessions load late', async () => {
+    await render({ listing: makeListing({ sessions: [] }) });
+    await type(NAME, 'Somchai');
+    await render();
+    expect(field(NAME).value).toBe('Somchai');
+    expect(dateButtons()[0].getAttribute('aria-pressed')).toBe('true');
+    expect(selectedTime()).toBe('13:00');
+    expect(alertText()).toBeNull();
+  });
+
+  it('stays busy when its Sessions change during a save', async () => {
+    let finish!: (value: unknown) => void;
+    mocks.addWalkIn.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await render();
+    await type(NAME, 'Somchai');
+    await submit();
+    await render(sessionsWith((all) => [...all, session('z', D1, '17:00', 4)]));
+    expect(button(/ADDING WALK-IN GUEST/).hasAttribute('disabled')).toBe(true);
+    await act(async () => finish({ booking: { id: 'bk1' } }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('does not reset when only its callbacks or default date input stay the same', async () => {
@@ -436,12 +538,20 @@ describe('Walk-in Guest form: resetting', () => {
     expect(field(NAME).value).toBe('Somchai');
   });
 
-  it('clears the errors when its Sessions change', async () => {
+  it('keeps the name error and clears the Seat error when its Sessions change', async () => {
     await render();
     await submit();
     expect(nameError()).toBe(NAME_ERROR);
     await render({ listing: makeListing() });
-    expect(nameError()).toBeNull();
+    expect(nameError()).toBe(NAME_ERROR);
+
+    await type(NAME, 'Somchai');
+    await pickSession('09:00');
+    await submit();
+    expect(alertText()).toBe('Only 0 seats remaining for this session.');
+    await render({ listing: makeListing() });
+    expect(alertText()).toBeNull();
+    expect(selectedTime()).toBe('09:00');
   });
 });
 

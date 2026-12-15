@@ -43,7 +43,8 @@ export function AddWalkInModal({
 
   if (!open) return null;
 
-  const sessionHasNoCapacity = maxGuests === 0;
+  const needsSession = !selectedLiveSession && availableDates.length > 0;
+  const sessionHasNoCapacity = maxGuests === 0 && !needsSession;
 
   return (
     <div
@@ -189,6 +190,7 @@ export function AddWalkInModal({
                 liveTotal={liveTotal}
                 submitting={submitting}
                 sessionHasNoCapacity={sessionHasNoCapacity}
+                needsSession={needsSession}
               />
 
               <div>
@@ -277,6 +279,8 @@ export function AddWalkInModal({
                     <Loader2 size={16} className="animate-spin" />
                     ADDING WALK-IN GUEST…
                   </span>
+                ) : needsSession ? (
+                  'SELECT A SESSION'
                 ) : sessionHasNoCapacity ? (
                   'SESSION FULL'
                 ) : (
