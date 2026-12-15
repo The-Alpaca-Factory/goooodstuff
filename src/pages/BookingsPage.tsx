@@ -75,7 +75,7 @@ export default function BookingsPage() {
       setBookingToCancel(null);
       setActiveTab('cancelled');
       await loadBookings();
-    });
+    }, bookingToCancel?.activitySlug);
 
   const requiresSignIn = requiresUserSignIn({
     authLoading,

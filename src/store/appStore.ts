@@ -13,6 +13,7 @@ import type {
 // Actions keep a stable identity so action-only consumers skip state changes
 export interface AppActions {
   refreshPublicListings: () => Promise<void>;
+  refreshLoadedListings: () => Promise<void>;
   ensurePublicListings: () => void;
   ensureSavedListings: () => void;
   toggleSave: (slug: string) => void;

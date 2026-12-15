@@ -6,6 +6,7 @@ import { Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
 import type { StudioRow } from '../../lib/supabase';
+import { invalidateListingCache } from '../../services/listingPrefetch';
 import { fetchMyStudio } from '../../services/studioService';
 import {
   createListingWithSessions,
@@ -307,6 +308,8 @@ export default function HostListingFormPage() {
       }
 
       if (!isEditMode) track('listing_created');
+      if (existingListing?.slug) invalidateListingCache(existingListing.slug);
+      if (result.listing.slug) invalidateListingCache(result.listing.slug);
       await refreshPublicListings();
       showToast(
         targetStatus === 'published'

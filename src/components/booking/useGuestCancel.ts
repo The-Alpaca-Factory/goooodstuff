@@ -1,10 +1,14 @@
 import { useState } from 'react';
+import { invalidateListingCache } from '../../services/listingPrefetch';
 import { track } from '../../services/analytics';
 import { useAppStore } from '../../store/appStore';
 
 // One Guest cancel flow for My Bookings and the Ticket page; onCancelled runs after the toast
-export function useGuestCancel(onCancelled: () => void | Promise<void>) {
-  const { bookingActions, showToast } = useAppStore();
+export function useGuestCancel(
+  onCancelled: () => void | Promise<void>,
+  listingSlug?: string,
+) {
+  const { bookingActions, showToast, refreshLoadedListings } = useAppStore();
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
@@ -20,6 +24,8 @@ export function useGuestCancel(onCancelled: () => void | Promise<void>) {
     }
 
     track('booking_cancelled', { cancelled_by: 'guest' });
+    invalidateListingCache(listingSlug);
+    void refreshLoadedListings();
     setCancelError(null);
     showToast(
       res.booking.status === 'cancelled_refund_pending'
