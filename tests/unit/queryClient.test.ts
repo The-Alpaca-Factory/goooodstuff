@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@supabase/supabase-js';
 import { createQueryClient } from '../../src/lib/queryClient';
-import { queryKeys } from '../../src/lib/queryKeys';
+import { isUserScopedKey, queryKeys } from '../../src/lib/queryKeys';
 import { unwrapService } from '../../src/lib/queryResult';
 
 (
@@ -290,7 +290,12 @@ describe('same User, new User object', () => {
     await flush();
     await act(async () => authState.listener?.('SIGNED_OUT', null));
     await flush();
-    expect(spy).not.toHaveBeenCalled();
+    // Public Listing data is refreshed on a change of User (#466); no User-scoped key may be
+    const userScoped = spy.mock.calls.filter(([filters]) => {
+      const key = filters?.queryKey;
+      return !key || isUserScopedKey(key);
+    });
+    expect(userScoped).toHaveLength(0);
   });
 
   it('does nothing when the same User object renders again', async () => {

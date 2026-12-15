@@ -27,9 +27,10 @@ export function useUserQueryCleanup(
   const client = useQueryClient();
   const userId = user?.id ?? null;
   const previous = useRef<User | null>(null);
-  const previousId = useRef<{ userId: string | null; restored: boolean } | null>(
-    null,
-  );
+  const previousId = useRef<{
+    userId: string | null;
+    restored: boolean;
+  } | null>(null);
 
   useEffect(() => {
     removeUserQueriesExcept(client, userId);
