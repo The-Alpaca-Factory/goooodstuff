@@ -52,7 +52,7 @@ const { useAuthSession } = await import('../../src/store/auth');
 
 const sessionOf = (id: string) => ({ user: { id } }) as unknown as Session;
 const flush = () =>
-  act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+  act(async () => void (await new Promise((r) => setTimeout(r, 5))));
 
 let root: Root;
 let container: HTMLDivElement;
@@ -102,13 +102,10 @@ describe('query client defaults', () => {
   }
 
   function mountProbe() {
+    const client = createQueryClient();
     act(() =>
       root.render(
-        createElement(
-          QueryClientProvider,
-          { client: createQueryClient() },
-          createElement(Probe),
-        ),
+        createElement(QueryClientProvider, { client }, createElement(Probe)),
       ),
     );
   }
@@ -198,11 +195,11 @@ describe('User-scoped cleanup', () => {
     const client = createQueryClient();
     authState.onGetUser = async () => {
       // Let the signed-in render commit, as a real network check would
-      await new Promise((r) => setTimeout(r, 10));
+      await new Promise((r) => setTimeout(r, 30));
       seed(client, 'A');
     };
     await mountAuth(client);
-    await act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+    for (let i = 0; i < 15; i++) await flush();
     expect(client.getQueryData(queryKeys.userBookings('A'))).toBeUndefined();
   });
 
