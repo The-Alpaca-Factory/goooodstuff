@@ -405,6 +405,43 @@ describe('Listing page: a Review submit', () => {
     expect(text()).toContain('New Reviewer');
   });
 
+  const listingRead = (price: number) => ({
+    listing: makeWorkshop({ id: 'l1', slug: 'pottery', price }),
+    error: null,
+  });
+
+  it('is not overwritten by an older Listing read that is still running', async () => {
+    await open('/listings/pottery?tab=review');
+    const older = deferred();
+    m.fetchListing.mockReturnValueOnce(older.promise);
+    await act(async () =>
+      invalidateListingData(queryClient, { refetchActive: true }),
+    );
+    await flush();
+    m.fetchListing.mockResolvedValueOnce(listingRead(1111));
+    await submit();
+    expect(text()).toContain('1,111');
+    older.resolve(listingRead(2222));
+    await flush();
+    expect(text()).toContain('1,111');
+    expect(text()).not.toContain('2,222');
+  });
+
+  it('leaves a running Listing read alone when the reload finds no Listing', async () => {
+    await open('/listings/pottery?tab=review');
+    const running = deferred();
+    m.fetchListing.mockReturnValueOnce(running.promise);
+    await act(async () =>
+      invalidateListingData(queryClient, { refetchActive: true }),
+    );
+    await flush();
+    m.fetchListing.mockResolvedValueOnce({ listing: null, error: 'boom' });
+    await submit();
+    running.resolve(listingRead(3333));
+    await flush();
+    expect(text()).toContain('3,333');
+  });
+
   it('marks the Listing and Reviews stale, so the next visit reads again', async () => {
     await open('/listings/pottery?tab=review');
     await submit();

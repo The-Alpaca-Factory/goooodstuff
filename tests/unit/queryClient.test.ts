@@ -55,6 +55,10 @@ const sessionOf = (id: string) => ({ user: { id } }) as unknown as Session;
 const flush = () =>
   act(async () => void (await new Promise((r) => setTimeout(r, 5))));
 
+async function flushUntil(done: () => boolean) {
+  for (let i = 0; i < 400 && !done(); i++) await flush();
+}
+
 let root: Root;
 let container: HTMLDivElement;
 
@@ -120,14 +124,14 @@ describe('query client defaults', () => {
 
   it('puts a service error in the error state with the same message', async () => {
     mountProbe();
-    await flush();
+    await flushUntil(() => seen?.status === 'error');
     expect(seen).toEqual({ status: 'error', message: 'nope' });
   });
 
   it('still runs and fails when the online manager reports offline', async () => {
     onlineManager.setOnline(false);
     mountProbe();
-    await flush();
+    await flushUntil(() => seen?.status === 'error');
     expect(seen.status).toBe('error');
   });
 });

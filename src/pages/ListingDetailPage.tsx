@@ -177,12 +177,7 @@ export default function ListingDetailPage() {
 
       // A read that started before the submit must not overwrite the new data and then count as fresh
       const reviewsKey = queryKeys.listingReviews(listingSlug);
-      await Promise.all([
-        queryClient.cancelQueries({ queryKey: reviewsKey }),
-        queryClient.cancelQueries({
-          queryKey: queryKeys.listing(listingSlug),
-        }),
-      ]);
+      await queryClient.cancelQueries({ queryKey: reviewsKey });
       if (!reviewsRes.error) {
         queryClient.setQueryData(reviewsKey, { reviews: reviewsRes.reviews });
       } else {
@@ -201,6 +196,9 @@ export default function ListingDetailPage() {
           reviewCount: listingRes.listing.reviewCount,
         });
         if (!hasFullCache) {
+          await queryClient.cancelQueries({
+            queryKey: queryKeys.listing(listingSlug),
+          });
           queryClient.setQueryData(queryKeys.listing(listingSlug), {
             listing: listingRes.listing,
           });
