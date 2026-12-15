@@ -34,8 +34,10 @@ export function useGuestCancel(
         ? 'Booking cancelled · Host notified to transfer your PromptPay refund'
         : 'Booking cancelled · Seats released',
     );
-    await invalidateBookings();
+    // Starts the cancel of old reads now; the modal must not wait for the refresh
+    const refreshed = invalidateBookings();
     await onCancelled();
+    await refreshed;
   };
 
   return { cancelling, cancelError, setCancelError, confirmCancel };

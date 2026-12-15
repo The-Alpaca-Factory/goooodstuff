@@ -74,13 +74,21 @@ export default function TicketConfirmationPage() {
   const mountedAt = useRef(Date.now());
 
   const query = useBookingQuery(id, {
-    refetchInterval: ({ booking }) =>
-      slipPollDelay({ checking: checkingSlip, booking }),
+    refetchInterval: ({ booking, failed, dataUpdatedAt }) =>
+      slipPollDelay({
+        checking: checkingSlip,
+        booking: failed && dataUpdatedAt < mountedAt.current ? null : booking,
+      }),
   });
   const invalidateBookings = useInvalidateBookings();
-  const liveBooking = query.data ?? null;
   const loadingLive = Boolean(user) && query.isPending;
   const fetchError = query.isError ? query.error.message : null;
+  // A cached Booking that no read has confirmed since mount must not hide a failed read
+  const unconfirmed =
+    query.isError &&
+    !query.isFetching &&
+    query.dataUpdatedAt < mountedAt.current;
+  const liveBooking = unconfirmed ? null : (query.data ?? null);
 
   useEffect(() => {
     if (!checkingSlip || !liveBooking) return;
@@ -91,6 +99,10 @@ export default function TicketConfirmationPage() {
       setCheckingSlip(false);
     }
   }, [checkingSlip, liveBooking, query.dataUpdatedAt]);
+
+  useEffect(() => {
+    if (unconfirmed) setCheckingSlip(false);
+  }, [unconfirmed]);
 
   useEffect(() => {
     if (!checkingSlip) return;
