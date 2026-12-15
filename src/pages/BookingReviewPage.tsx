@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSelector } from '@tanstack/react-form';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { track } from '../services/analytics';
 import {
@@ -128,27 +127,33 @@ export default function BookingReviewPage() {
     defaultValues,
     onSubmit: (values) => submitRef.current(values),
   });
-  const guestName = useSelector(form.store, (state) => state.values.name);
-  const guestContact = useSelector(form.store, (state) => state.values.contact);
 
-  // dontValidate keeps a contact error that is on screen, as before
+  // Not isTouched: a submit marks every field as touched
   useEffect(() => {
     const dbName =
       dbProfile?.display_name?.trim() || profile.name?.trim() || '';
-    if (!guestName && dbName) {
-      form.setFieldValue('name', dbName, { dontValidate: true });
+    if (
+      dbName &&
+      !form.getFieldValue('name') &&
+      !form.getFieldMeta('name')?.isDirty
+    ) {
+      form.setFieldValue('name', dbName, { dontUpdateMeta: true });
     }
-  }, [form, dbProfile?.display_name, profile.name, guestName]);
+  }, [form, dbProfile?.display_name, profile.name]);
 
   useEffect(() => {
     const nextContact = resolveInitialContact(
       dbProfile?.contact_phone_or_line,
       profile.contact,
     );
-    if (!guestContact && nextContact) {
-      form.setFieldValue('contact', nextContact, { dontValidate: true });
+    if (
+      nextContact &&
+      !form.getFieldValue('contact') &&
+      !form.getFieldMeta('contact')?.isDirty
+    ) {
+      form.setFieldValue('contact', nextContact, { dontUpdateMeta: true });
     }
-  }, [form, dbProfile?.contact_phone_or_line, profile.contact, guestContact]);
+  }, [form, dbProfile?.contact_phone_or_line, profile.contact]);
 
   const reviewSlug = listing?.slug;
   useEffect(() => {
