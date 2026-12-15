@@ -239,13 +239,27 @@ describe('Review Booking: prefill', () => {
     expect(field(CONTACT).value).toBe('0900');
   });
 
-  it('refills an emptied name or contact while the profile has a value', async () => {
+  it('keeps a cleared name and contact empty while the profile has a value', async () => {
     setAccount({ display_name: 'Db Name', contact_phone_or_line: '0899' });
     await render();
     await type(NAME, '');
     await type(CONTACT, '');
-    expect(field(NAME).value).toBe('Db Name');
-    expect(field(CONTACT).value).toBe('0899');
+    expect(field(NAME).value).toBe('');
+    expect(field(CONTACT).value).toBe('');
+    setAccount({ display_name: 'New Name', contact_phone_or_line: '0822' });
+    await rerender();
+    expect(field(NAME).value).toBe('');
+    expect(field(CONTACT).value).toBe('');
+  });
+
+  it('keeps a field empty that the Guest typed in and cleared before the profile loads', async () => {
+    await render();
+    await type(NAME, 'A');
+    await type(NAME, '');
+    setAccount({ display_name: 'Late Name', contact_phone_or_line: '0822' });
+    await rerender();
+    expect(field(NAME).value).toBe('');
+    expect(field(CONTACT).value).toBe('0822');
   });
 
   it('leaves an emptied field empty when the profile has no value', async () => {
@@ -293,13 +307,25 @@ describe('Review Booking: contact check', () => {
     expect(contactError()).toBe(CONTACT_ERROR);
   });
 
-  it('keeps the error when the profile fills the contact late', async () => {
+  it('clears the error when the profile fills the contact late', async () => {
     await render();
     await clickCta();
+    expect(contactError()).toBe(CONTACT_ERROR);
     setAccount({ contact_phone_or_line: '0822' });
     await rerender();
     expect(field(CONTACT).value).toBe('0822');
+    expect(contactError()).toBeNull();
+  });
+
+  it('shows the error and creates nothing when the Guest cleared a saved contact', async () => {
+    setListing({ price: 0, youthPrice: 0 });
+    setAccount({ display_name: 'Db Name', contact_phone_or_line: '0899' });
+    await render();
+    await type(CONTACT, '');
+    await clickCta();
     expect(contactError()).toBe(CONTACT_ERROR);
+    expect(field(CONTACT).value).toBe('');
+    expect(mocks.createFree).not.toHaveBeenCalled();
   });
 
   it('keeps the error when only the name changes', async () => {
