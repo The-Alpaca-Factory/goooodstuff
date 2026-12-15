@@ -2,9 +2,11 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, type ProfileRow, type StudioRow } from '../lib/supabase';
 import {
@@ -21,6 +23,7 @@ import {
 import { SignInSessionProvider } from './useAuthActions';
 import { startAuthSession } from './authSession';
 import { clearCheckoutSignIn } from '../checkout/checkout';
+import { invalidateHostStudioReads } from '../lib/hostQueries';
 import { useUserQueryCleanup } from './useUserQueryCleanup';
 import { createProfileReadOrder } from './profileReadOrder';
 
@@ -33,10 +36,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [forcedSignOutCount, setForcedSignOutCount] = useState(0);
   const [profileOrder] = useState(() => createProfileReadOrder(setDbProfile));
 
-  // Before setSession, so a late result of the earlier User is ignored at once
+  const currentUserIdRef = useRef<string | null>(null);
+
+  // Before setSession, so a late result of the earlier User is ignored at once.
+  // A new User ID drops the old account in the same update, so no render pairs User B with the account of User A,
+  // even if loading the account of B fails. The same ID (tab return, token refresh) keeps it.
   const changeSession = useCallback(
     (next: Session | null) => {
-      profileOrder.setUser(next?.user.id ?? null);
+      const nextId = next?.user.id ?? null;
+      if (currentUserIdRef.current !== nextId) {
+        setDbProfile(null);
+        setDbStudio(null);
+      }
+      currentUserIdRef.current = nextId;
+      profileOrder.setUser(nextId);
       setSession(next);
     },
     [profileOrder],
@@ -44,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const user = session?.user ?? null;
   useUserQueryCleanup(user, !sessionLoading);
+  const queryClient = useQueryClient();
   const authLoading =
     sessionLoading || Boolean(user && hydratedUserId !== user.id);
 
@@ -98,7 +112,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshProfileAndStudio = useCallback(async () => {
     if (!user) return;
     await hydrateForUser(user.id);
-  }, [user, hydrateForUser]);
+    // The Studio may have changed on a screen that does not own the Host queries, such as Host onboarding
+    await invalidateHostStudioReads(queryClient, user.id);
+  }, [user, hydrateForUser, queryClient]);
 
   const saveProfileToDb = useCallback(
     async (patch: ProfileDbPatch): Promise<{ error: string | null }> => {

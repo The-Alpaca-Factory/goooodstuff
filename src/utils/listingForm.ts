@@ -434,7 +434,7 @@ export function resolveListingFormDefaults(
   };
 }
 
-function resolveNeighborhoodFields(neighborhood: string) {
+export function resolveNeighborhoodFields(neighborhood: string) {
   const preset = findPresetNeighborhood(neighborhood);
   return {
     neighborhood: preset ? preset.name : neighborhood,

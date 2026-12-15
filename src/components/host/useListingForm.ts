@@ -5,6 +5,7 @@ import type { StudioRow } from '../../lib/supabase';
 import {
   buildListingFormValuesFromListing,
   buildNewListingFormValues,
+  resolveNeighborhoodFields,
   toListingFieldErrors,
   validateListingForm,
   type ListingErrorField,
@@ -65,27 +66,63 @@ export function useListingForm({
 
   useEffect(() => {
     if (isEditMode || !activeStudio) return;
-    const hostName = form.getFieldValue('hostName');
-    if (hostName === 'Panisara Studio' || !hostName.trim()) {
-      form.setFieldValue('hostName', activeStudio.name, {
-        dontUpdateMeta: true,
-      });
-    }
-    if (!form.getFieldValue('hostBio')) {
-      form.setFieldValue('hostBio', activeStudio.bio || '', {
-        dontUpdateMeta: true,
-      });
+    // A field the Host typed in is never replaced; every other one follows the Studio
+    const options = { dontUpdateMeta: true, dontValidate: true };
+    const dirty = (
+      name:
+        | 'hostName'
+        | 'hostBio'
+        | 'neighborhood'
+        | 'isOtherNeighborhood'
+        | 'customNeighborhood',
+    ) => form.getFieldMeta(name)?.isDirty;
+    if (!dirty('hostName'))
+      form.setFieldValue('hostName', activeStudio.name, options);
+    if (!dirty('hostBio'))
+      form.setFieldValue('hostBio', activeStudio.bio || '', options);
+    const area = activeStudio.primary_neighborhood?.trim();
+    if (
+      area &&
+      !dirty('neighborhood') &&
+      !dirty('isOtherNeighborhood') &&
+      !dirty('customNeighborhood')
+    ) {
+      const fields = resolveNeighborhoodFields(area);
+      form.setFieldValue('neighborhood', fields.neighborhood, options);
+      form.setFieldValue(
+        'isOtherNeighborhood',
+        fields.isOtherNeighborhood,
+        options,
+      );
+      form.setFieldValue(
+        'customNeighborhood',
+        fields.customNeighborhood,
+        options,
+      );
     }
   }, [form, isEditMode, activeStudio]);
 
+  // Fills once per opened Listing: a later read has a new object but must not replace what the Host typed
+  const filledListingId = useRef<string | null>(null);
+  const existingListingRef = useRef(existingListing);
+  existingListingRef.current = existingListing;
+  const existingKey = existingListing
+    ? (existingListing.id ?? existingListing.slug)
+    : null;
   useEffect(() => {
-    if (isEditMode && existingListing) {
-      form.reset(buildListingFormValuesFromListing(existingListing), {
-        keepDefaultValues: true,
-      });
-      setSubmitError(null);
+    const listing = existingListingRef.current;
+    if (!isEditMode || !listing) {
+      filledListingId.current = null;
+      return;
     }
-  }, [form, isEditMode, existingListing, setSubmitError]);
+    const key = listing.id ?? listing.slug;
+    if (filledListingId.current === key) return;
+    filledListingId.current = key;
+    form.reset(buildListingFormValuesFromListing(listing), {
+      keepDefaultValues: true,
+    });
+    setSubmitError(null);
+  }, [form, isEditMode, existingKey, setSubmitError]);
 
   return { form, submitAs };
 }

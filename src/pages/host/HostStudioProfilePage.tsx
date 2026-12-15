@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useForm, useSelector } from '@tanstack/react-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -10,8 +11,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
-import { useAuthSession, useAccount } from '../../store/auth';
-import { useMyStudio } from '../../store/useMyStudio';
+import { storeSavedStudio } from '../../lib/hostQueries';
+import { useAuthSession } from '../../store/auth';
+import { useMyStudio, useOwnDbStudio } from '../../store/useMyStudio';
 import {
   HostSignInPrompt,
   HostStudioLoading,
@@ -51,33 +53,22 @@ function buildPageValues(
   };
 }
 
+// One form per User: typed text, errors and the loaded Studio never carry over to the next User
 export default function HostStudioProfilePage() {
+  const { user } = useAuthSession();
+  return <StudioProfileForm key={user?.id ?? 'signed-out'} />;
+}
+
+function StudioProfileForm() {
   const { profile, updateStudioProfile } = useAppStore();
   const { user, authLoading } = useAuthSession();
-  const { dbStudio } = useAccount();
+  const dbStudio = useOwnDbStudio();
+  const queryClient = useQueryClient();
 
-  const hydratedRef = useRef(false);
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
-  const {
-    studio,
-    setStudio,
-    loading,
-    error: loadError,
-  } = useMyStudio({
-    onLoaded: (loaded) => {
-      if (loaded && !hydratedRef.current) {
-        hydratedRef.current = true;
-        form.reset(
-          buildPageValues(
-            buildInitialStudioProfileForm(profileRef.current, loaded),
-          ),
-          { keepDefaultValues: true },
-        );
-      }
-    },
-  });
+  const { studio, formStudio, loading, error: loadError } = useMyStudio();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
@@ -99,7 +90,9 @@ export default function HostStudioProfilePage() {
         return;
       }
 
-      if (res.studio) setStudio(res.studio);
+      if (res.studio && user) {
+        await storeSavedStudio(queryClient, user.id, res.studio);
+      }
       const savedProfile = res.studio
         ? profileRef.current
         : applyStudioProfileUpdateToUserProfile(profileRef.current, normalized);
@@ -124,27 +117,28 @@ export default function HostStudioProfilePage() {
     (state) => state.values.customNeighborhood,
   );
 
-  const lastUserIdRef = useRef<string | null>(null);
   const customNeighborhoodInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const neighborhoodSectionRef = useRef<HTMLDivElement>(null);
   const googleMapsInputRef = useRef<HTMLInputElement>(null);
 
+  // Late data fills each field on its own and skips the ones the Host typed in
   useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      lastUserIdRef.current = null;
-      hydratedRef.current = false;
-      return;
+    if (!formStudio) return;
+    const values = buildPageValues(
+      buildInitialStudioProfileForm(profileRef.current, formStudio),
+    );
+    for (const name of Object.keys(values) as Array<keyof typeof values>) {
+      if (form.getFieldMeta(name)?.isDirty) continue;
+      form.setFieldValue(name, values[name] as never, {
+        dontUpdateMeta: true,
+        dontValidate: true,
+      });
     }
-    if (lastUserIdRef.current !== user.id) {
-      lastUserIdRef.current = user.id;
-      hydratedRef.current = false;
-    }
-  }, [authLoading, user]);
+  }, [formStudio, form]);
 
   const needsAuth = !authLoading && !user;
-  const activeStudio = studio ?? dbStudio;
+  const activeStudio = studio;
   const hasStudio = Boolean(activeStudio);
 
   const verificationStatus: StudioVerificationStatus =

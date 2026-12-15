@@ -2,6 +2,8 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { createQueryClient } from '../../src/lib/queryClient';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioRow } from '../../src/lib/supabase';
 import type { Listing } from '../../src/types';
@@ -90,6 +92,7 @@ const E = {
 
 let container: HTMLDivElement;
 let root: Root;
+let client: QueryClient;
 let scrolledTo: Element[];
 let navigateTo: (path: string) => void;
 
@@ -122,12 +125,29 @@ function tree(path: string) {
   );
 }
 
+// Query hands results to React through zero-delay timers
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
 async function mount(path: string) {
-  await act(async () => root.render(tree(path)));
+  await act(async () =>
+    root.render(createElement(QueryClientProvider, { client }, tree(path))),
+  );
+  await settle();
 }
 
 async function go(path: string) {
   await act(async () => navigateTo(path));
+  await settle();
+}
+
+// What a tab return does once the Studio and Listing reads refresh: a new read of everything
+async function refreshReads() {
+  await act(async () => void client.invalidateQueries());
+  await settle();
 }
 
 function setAuth(patch: Record<string, unknown> = {}) {
@@ -244,11 +264,12 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
+  client = createQueryClient();
   scrolledTo = [];
   Element.prototype.scrollIntoView = function () {
     scrolledTo.push(this);
   };
-  mocks.profile = { name: 'Host' };
+  mocks.profile = { id: 'u1', name: 'Host' };
   mocks.fetchMyStudio
     .mockReset()
     .mockResolvedValue({ studio: unverified, error: null });
@@ -281,7 +302,7 @@ describe('Listing form: new Listing defaults', () => {
   it('starts with the defaults and the Studio name and bio', async () => {
     await mount('/host/new');
     expect(field(TITLE).value).toBe('');
-    expect(field(HOST_NAME).value).toBe("Host's Studio");
+    expect(field(HOST_NAME).value).toBe('Fetched Studio');
     expect(field(HOST_BIO).value).toBe('Fetched bio');
     expect(field(TAGLINE).value).toBe('');
     expect(field(POINT).value).toBe('');
@@ -325,32 +346,44 @@ describe('Listing form: new Listing defaults', () => {
   });
 
   it('replaces the default Studio name and fills the bio only when they are empty', async () => {
-    mocks.profile = {};
+    mocks.profile = { id: 'u1' };
     await mount('/host/new');
     expect(field(HOST_NAME).value).toBe('Fetched Studio');
     expect(field(HOST_BIO).value).toBe('Fetched bio');
   });
 
-  it('keeps a Studio name and bio the Host already has', async () => {
-    mocks.profile = { name: 'Host', hostBio: 'Own bio' };
+  it('fills the name and bio from the Studio over the saved profile', async () => {
+    mocks.profile = { id: 'u1', name: 'Host', hostBio: 'Own bio' };
     await mount('/host/new');
-    expect(field(HOST_NAME).value).toBe("Host's Studio");
-    expect(field(HOST_BIO).value).toBe('Own bio');
+    expect(field(HOST_NAME).value).toBe('Fetched Studio');
+    expect(field(HOST_BIO).value).toBe('Fetched bio');
   });
 
-  it('fills an emptied Studio name again when the Studio loads again', async () => {
+  it('does not fill a Studio name or bio the Host emptied when the Studio loads again', async () => {
     await mount('/host/new');
     await type(HOST_NAME, '');
     await type(HOST_BIO, '');
-    setAuth({
-      dbStudio: { ...unverified, name: 'Newer Studio', bio: 'Newer' },
-    });
     mocks.fetchMyStudio.mockResolvedValue({
       studio: { ...unverified, name: 'Newer Studio', bio: 'Newer' },
       error: null,
     });
+    await refreshReads();
+    expect(field(HOST_NAME).value).toBe('');
+    expect(field(HOST_BIO).value).toBe('');
+  });
+
+  it('fills a Studio bio the Host did not touch when the Studio loads again', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: { ...unverified, bio: '' },
+      error: null,
+    });
     await mount('/host/new');
-    expect(field(HOST_NAME).value).toBe('Newer Studio');
+    expect(field(HOST_BIO).value).toBe('');
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: { ...unverified, bio: 'Newer' },
+      error: null,
+    });
+    await refreshReads();
     expect(field(HOST_BIO).value).toBe('Newer');
   });
 
@@ -367,7 +400,7 @@ describe('Listing form: new Listing defaults', () => {
   });
 
   it('prefills Other from the profile custom category', async () => {
-    mocks.profile = { name: 'Host', customCategories: ['Perfume'] };
+    mocks.profile = { id: 'u1', name: 'Host', customCategories: ['Perfume'] };
     await mount('/host/new');
     expect(pressed('Other')).toBe('true');
     expect(field(CUSTOM_CATEGORY).value).toBe('Perfume');
@@ -586,13 +619,27 @@ describe('Listing form: a refetch during a save', () => {
     await mount('/host/a/edit');
     await press('SAVE CHANGES');
     expect(button('SAVING...').disabled).toBe(true);
-    setAuth();
-    await mount('/host/a/edit');
+    await refreshReads();
     expect(mocks.fetchMyListingBySlug).toHaveBeenCalledTimes(2);
     expect(button('SAVING...').disabled).toBe(true);
-    await act(async () => finish({ listing: { slug: 'a' }, error: null }));
+    await act(async () => finish({ listing: makeListing(), error: null }));
     expect(mocks.updateListing).toHaveBeenCalledTimes(1);
     expect(text()).toContain('HOST HOME');
+  });
+});
+
+describe('Listing form: another Listing during a save', () => {
+  it('keeps the buttons disabled when the form is filled again during a save', async () => {
+    serveListings({
+      a: makeListing(),
+      b: makeListing({ id: 'l2', slug: 'b', title: 'Clay B' }),
+    });
+    mocks.updateListing.mockReturnValue(new Promise(() => {}));
+    await mount('/host/a/edit');
+    await press('SAVE CHANGES');
+    await go('/host/b/edit');
+    expect(field(TITLE).value).toBe('Clay B');
+    expect(button('SAVING...').disabled).toBe(true);
   });
 });
 
@@ -809,8 +856,7 @@ describe('Listing form: clearing errors', () => {
     await type(TITLE, '');
     await press('SAVE');
     expect(text()).toContain(E.title);
-    setAuth({ dbStudio: { ...unverified, name: 'Newer' } });
-    await mount('/host/new');
+    await refreshReads();
     expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(2);
     expect(text()).toContain(E.title);
     await type(TITLE, 'Lab');
@@ -870,7 +916,7 @@ describe('Listing form: saving', () => {
       images: [defaultCover],
       about: {
         intro:
-          "Join Host's Studio for a small-group Matcha Lab experience in Ari.",
+          'Join Fetched Studio for a small-group Matcha Lab experience in Ari.',
         ...baseAbout,
       },
       promptPayQr: null,
@@ -884,7 +930,11 @@ describe('Listing form: saving', () => {
   });
 
   it('publishes a new free Listing with cleaned custom values', async () => {
-    mocks.profile = { name: 'Host', customCategories: ['  Perfume '] };
+    mocks.profile = {
+      id: 'u1',
+      name: 'Host',
+      customCategories: ['  Perfume '],
+    };
     await mount('/host/new');
     await type(TITLE, 'Lab');
     await type(POINT, 'Door');

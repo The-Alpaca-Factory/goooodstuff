@@ -2,6 +2,8 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { createQueryClient } from '../../src/lib/queryClient';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioRow } from '../../src/lib/supabase';
 
@@ -52,6 +54,7 @@ const LINK_INVALID =
 
 let container: HTMLDivElement;
 let root: Root;
+let client: QueryClient;
 
 function setAuth(patch: Record<string, unknown> = {}) {
   mocks.auth = {
@@ -64,12 +67,24 @@ function setAuth(patch: Record<string, unknown> = {}) {
   };
 }
 
+// Query hands results to React through zero-delay timers
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
 async function render() {
   await act(async () => {
     root.render(
-      createElement(MemoryRouter, null, createElement(HostVerifyPage)),
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(MemoryRouter, null, createElement(HostVerifyPage)),
+      ),
     );
   });
+  await settle();
 }
 
 function field(selector: string) {
@@ -106,6 +121,7 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
+  client = createQueryClient();
   mocks.fetchMyStudio.mockReset().mockResolvedValue({ studio, error: null });
   mocks.submitStudioVerification.mockReset();
   mocks.showToast.mockReset();
@@ -141,12 +157,12 @@ describe('Host Verification form: filling', () => {
   it('keeps typed values when the same Studio and status load again', async () => {
     await render();
     await type(LINK, 'https://typed.example.com');
-    setAuth();
     mocks.fetchMyStudio.mockResolvedValue({
       studio: { ...studio, verification_link: 'https://reloaded.example.com' },
       error: null,
     });
-    await render();
+    await act(async () => void client.invalidateQueries());
+    await settle();
     expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(2);
     expect(field(LINK).value).toBe('https://typed.example.com');
   });

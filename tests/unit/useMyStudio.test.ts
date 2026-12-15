@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioRow } from '../../src/lib/supabase';
+import { createQueryClient } from '../../src/lib/queryClient';
 import { AuthFake, type AuthFakeValue } from './fakes/authFake';
 
 (
@@ -14,12 +16,15 @@ vi.mock('../../src/services/studioService', () => service);
 
 import {
   useMyStudio,
-  type UseMyStudioOptions,
   type UseMyStudioResult,
 } from '../../src/store/useMyStudio';
 
 const studio = { id: 's1', name: 'Fetched' } as unknown as StudioRow;
-const cached = { id: 's1', name: 'Cached' } as unknown as StudioRow;
+const cached = {
+  id: 's1',
+  owner_id: 'u1',
+  name: 'Cached',
+} as unknown as StudioRow;
 
 function makeAuth(patch: Partial<AuthFakeValue> = {}): AuthFakeValue {
   return {
@@ -32,28 +37,37 @@ function makeAuth(patch: Partial<AuthFakeValue> = {}): AuthFakeValue {
 
 let root: Root;
 let container: HTMLDivElement;
+let client: QueryClient;
 let result: UseMyStudioResult;
 
-function Probe({ options }: { options?: UseMyStudioOptions }) {
-  result = useMyStudio(options);
+function Probe() {
+  result = useMyStudio();
   return null;
 }
 
-async function mount(auth: AuthFakeValue, options?: UseMyStudioOptions) {
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+async function mount(auth: AuthFakeValue) {
   await act(async () => {
     root.render(
       createElement(
-        AuthFake,
-        { value: auth },
-        createElement(Probe, { options }),
+        QueryClientProvider,
+        { client },
+        createElement(AuthFake, { value: auth }, createElement(Probe)),
       ),
     );
   });
+  await settle();
 }
 
 beforeEach(() => {
   container = document.createElement('div');
   root = createRoot(container);
+  client = createQueryClient();
   service.fetchMyStudio.mockReset();
 });
 
@@ -72,14 +86,15 @@ describe('useMyStudio', () => {
     service.fetchMyStudio.mockResolvedValue({ studio, error: null });
     await mount(makeAuth({ dbStudio: cached }));
     expect(result.studio).toBe(studio);
+    expect(result.formStudio).toBe(studio);
     expect(result.loading).toBe(false);
     expect(result.error).toBeNull();
   });
 
-  it('clears the Studio without fetching when signed out', async () => {
+  it('does not fetch when signed out, even with a Studio of the auth provider', async () => {
     await mount(makeAuth({ user: null, dbStudio: cached }));
     expect(service.fetchMyStudio).not.toHaveBeenCalled();
-    expect(result.studio).toBeNull();
+    expect(result.formStudio).toBeUndefined();
     expect(result.loading).toBe(false);
   });
 
@@ -87,51 +102,100 @@ describe('useMyStudio', () => {
     service.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
     await mount(makeAuth({ dbStudio: cached }));
     expect(result.studio).toBe(cached);
+    expect(result.formStudio).toBe(cached);
     expect(result.error).toBe('boom');
     expect(result.loading).toBe(false);
+  });
+
+  it('ignores a Studio that comes back together with an error', async () => {
+    service.fetchMyStudio.mockResolvedValue({ studio, error: 'boom' });
+    await mount(makeAuth({ dbStudio: cached }));
+    expect(result.studio).toBe(cached);
+    expect(result.error).toBe('boom');
   });
 
   it('reports a missing Studio as null with no error', async () => {
     service.fetchMyStudio.mockResolvedValue({ studio: null, error: null });
     await mount(makeAuth());
     expect(result.studio).toBeNull();
+    expect(result.formStudio).toBeNull();
     expect(result.error).toBeNull();
   });
 
-  it('fetches again on reload and clears the previous error', async () => {
-    service.fetchMyStudio.mockResolvedValueOnce({
-      studio: null,
-      error: 'boom',
-    });
-    const auth = makeAuth();
-    await mount(auth);
-    service.fetchMyStudio.mockResolvedValueOnce({ studio, error: null });
-    await act(async () => result.reload());
-    expect(service.fetchMyStudio).toHaveBeenCalledTimes(2);
-    expect(result.error).toBeNull();
+  it('shows the cached read at once but is fresh only after a new read', async () => {
+    service.fetchMyStudio.mockResolvedValue({ studio, error: null });
+    await mount(makeAuth());
+    act(() => root.unmount());
+    root = createRoot(container);
+    let finish!: (v: unknown) => void;
+    service.fetchMyStudio.mockReturnValue(new Promise((r) => (finish = r)));
+    await mount(makeAuth());
     expect(result.studio).toBe(studio);
+    expect(result.loading).toBe(true);
+    expect(result.formStudio).toBeUndefined();
+    await act(async () => finish({ studio: cached, error: null }));
+    await settle();
+    expect(result.loading).toBe(false);
+    expect(result.formStudio).toEqual(cached);
   });
 
-  it('calls onLoaded only for a successful fetch', async () => {
-    const onLoaded = vi.fn();
-    service.fetchMyStudio.mockResolvedValueOnce({
-      studio: null,
-      error: 'boom',
-    });
-    await mount(makeAuth(), { onLoaded });
-    expect(onLoaded).not.toHaveBeenCalled();
-    service.fetchMyStudio.mockResolvedValueOnce({ studio, error: null });
-    await act(async () => result.reload());
-    expect(onLoaded).toHaveBeenCalledWith(studio);
-  });
-
-  it('ignores a fetch that resolves after unmount-triggered cancel', async () => {
-    let resolve!: (v: unknown) => void;
-    service.fetchMyStudio.mockReturnValue(new Promise((r) => (resolve = r)));
-    const auth = makeAuth();
-    await mount(auth);
+  it('ignores a read that resolves after the User signed out', async () => {
+    let finish!: (v: unknown) => void;
+    service.fetchMyStudio.mockReturnValue(new Promise((r) => (finish = r)));
+    await mount(makeAuth());
     await mount(makeAuth({ user: null }));
-    await act(async () => resolve({ studio, error: null }));
+    await act(async () => finish({ studio, error: null }));
+    await settle();
     expect(result.studio).toBeNull();
+  });
+
+  it('shows loading, not "no Studio", while a read runs after a failed first read', async () => {
+    service.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    await mount(makeAuth());
+    expect(result.loading).toBe(false);
+    expect(result.error).toBe('boom');
+    let finish!: (v: unknown) => void;
+    service.fetchMyStudio.mockReturnValue(new Promise((r) => (finish = r)));
+    await act(async () => void client.invalidateQueries());
+    await settle();
+    expect(result.loading).toBe(true);
+    await act(async () => finish({ studio, error: null }));
+    await settle();
+    expect(result.loading).toBe(false);
+    expect(result.formStudio).toEqual(studio);
+  });
+
+  it('clears an old error when a new read succeeds', async () => {
+    service.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    await mount(makeAuth());
+    expect(result.error).toBe('boom');
+    service.fetchMyStudio.mockResolvedValue({ studio, error: null });
+    await act(async () => void client.invalidateQueries());
+    await settle();
+    expect(result.error).toBeNull();
+    expect(result.formStudio).toEqual(studio);
+  });
+
+  it('does not count a cache write as the first read', async () => {
+    let finish!: (v: unknown) => void;
+    service.fetchMyStudio.mockReturnValue(new Promise((r) => (finish = r)));
+    await mount(makeAuth({ dbStudio: cached }));
+    await act(async () => {
+      client.setQueryData(['user', 'u1', 'host', 'studio'], { studio: cached });
+    });
+    await settle();
+    expect(result.loading).toBe(true);
+    expect(result.formStudio).toBeUndefined();
+    await act(async () => finish({ studio, error: null }));
+    await settle();
+    expect(result.formStudio).toEqual(studio);
+  });
+
+  it('never uses the Studio of another User from the auth provider', async () => {
+    service.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    const other = { ...cached, owner_id: 'u-other' } as StudioRow;
+    await mount(makeAuth({ dbStudio: other }));
+    expect(result.studio).toBeNull();
+    expect(result.formStudio).toBeNull();
   });
 });

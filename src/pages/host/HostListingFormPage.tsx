@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-form';
+import { useFreshRead } from '../../hooks/useFreshRead';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { track } from '../../services/analytics';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
-import { useAuthSession, useAccount } from '../../store/auth';
-import type { StudioRow } from '../../lib/supabase';
+import { useAuthSession } from '../../store/auth';
+import { useOwnDbStudio } from '../../store/useMyStudio';
+import {
+  hostListingQuery,
+  hostStudioQuery,
+  storeSavedListing,
+  type HostListingData,
+  type HostStudioData,
+} from '../../lib/hostQueries';
+import { queryKeys } from '../../lib/queryKeys';
+import { partialOf } from '../../lib/queryResult';
 import { invalidateListingCache } from '../../services/listingPrefetch';
-import { fetchMyStudio } from '../../services/studioService';
 import {
   createListingWithSessions,
-  fetchMyListingBySlug,
   updateListingWithSessions,
 } from '../../services/hostListingsService';
 import { ListingBasicsSection } from '../../components/host/ListingBasicsSection';
@@ -38,68 +47,92 @@ import {
   type ListingFormFields,
 } from '../../utils/listingForm';
 import type {
-  Listing,
   ListingStatus,
   StudioVerificationStatus,
+  UserProfile,
 } from '../../types';
 
+// One form per User: typed text, errors and the loaded Listing never carry over to the next User
 export default function HostListingFormPage() {
+  const { user } = useAuthSession();
+  return <ListingFormScreen key={user?.id ?? 'signed-out'} />;
+}
+
+function ListingFormScreen() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { profile, refreshPublicListings, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
-  const { dbStudio } = useAccount();
+  const dbStudio = useOwnDbStudio();
 
   const isEditMode = Boolean(slug);
 
-  const [dbStudioState, setDbStudioState] = useState<StudioRow | null>(
-    dbStudio,
-  );
-  const [dbListing, setDbListing] = useState<Listing | null>(null);
-  const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      setLoadingInitial(false);
-      return;
-    }
+  const queryClient = useQueryClient();
+  const userId = user?.id ?? '';
+  const readEnabled = !authLoading && Boolean(user);
 
-    let cancelled = false;
-    setLoadingInitial(true);
+  const listingQuery = useQuery({
+    ...hostListingQuery(userId, slug ?? ''),
+    enabled: readEnabled && isEditMode,
+  });
+  const studioQuery = useQuery({
+    ...hostStudioQuery(userId),
+    enabled: readEnabled && !isEditMode,
+  });
+  const activeQuery = isEditMode ? listingQuery : studioQuery;
+  const activeKey = isEditMode
+    ? queryKeys.hostListing(userId, slug ?? '')
+    : queryKeys.hostStudio(userId);
 
-    const run = async () => {
-      if (isEditMode && slug) {
-        const res = await fetchMyListingBySlug(slug);
-        if (cancelled) return;
-        setDbStudioState(res.studio ?? dbStudio);
-        setDbListing(res.listing);
-      } else {
-        const res = await fetchMyStudio();
-        if (cancelled) return;
-        setDbStudioState(res.studio ?? dbStudio);
-      }
-      if (!cancelled) {
-        setLoadingInitial(false);
-      }
-    };
+  // A form fills only from a read that really ran after it opened, never from the cache
+  const read = useFreshRead(activeKey, readEnabled);
+  // A read that runs without data (after a failed one) is loading, never "not found"
+  const readingWithoutData = activeQuery.isFetching && !activeQuery.data;
+  const loadingInitial =
+    authLoading || (Boolean(user) && (read === null || readingWithoutData));
 
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [isEditMode, slug, user, authLoading, dbStudio]);
+  // Once filled, a failed refresh keeps the form; before that, a failed read means no Listing, as before
+  const [filledSlug, setFilledSlug] = useState<string | null>(null);
+  const filled = filledSlug === (slug ?? null);
+  if (isEditMode && read === 'success' && !filled) {
+    setFilledSlug(slug ?? null);
+  }
+  const listingData: HostListingData | undefined =
+    filled || read === 'success' ? listingQuery.data : undefined;
+  const existingListing = isEditMode
+    ? (listingData?.listing ?? undefined)
+    : undefined;
 
-  const existingListing = dbListing ?? undefined;
-
-  const activeStudio = dbStudioState ?? dbStudio;
+  // The latest read decides, as before: a Studio that came back with an error still counts, and a failed read falls back to the auth provider's copy
+  const queriedStudio = activeQuery.isError
+    ? partialOf<HostListingData | HostStudioData>(activeQuery.error)?.studio
+    : isEditMode
+      ? listingQuery.data?.studio
+      : studioQuery.data?.studio;
+  // Undefined until the first read has finished: the form fills its Studio fields only from that read
+  const formStudio = read === null ? undefined : (queriedStudio ?? dbStudio);
+  const activeStudio = formStudio ?? dbStudio;
   const studioVerificationStatus: StudioVerificationStatus =
     activeStudio?.verification_status ?? 'unverified';
 
-  const defaults = resolveListingFormDefaults(profile, activeStudio);
+  // The saved profile can still be the earlier User's until this User's account has loaded
+  const ownProfile: UserProfile =
+    user && profile.id === user.id
+      ? profile
+      : {
+          ...profile,
+          name: '',
+          studioName: undefined,
+          hostBio: undefined,
+          savedAreas: [],
+          interests: [],
+          customCategories: [],
+        };
+  const defaults = resolveListingFormDefaults(ownProfile, activeStudio);
   const { defaultStudioName } = defaults;
 
   // Section refs for smooth scroll to first validation error
@@ -203,6 +236,14 @@ export default function HostListingFormPage() {
     }
 
     if (!isEditMode) track('listing_created');
+    if (user) {
+      await storeSavedListing(
+        queryClient,
+        user.id,
+        result.listing,
+        existingListing?.slug,
+      );
+    }
     if (existingListing?.slug) invalidateListingCache(existingListing.slug);
     if (result.listing.slug) invalidateListingCache(result.listing.slug);
     await refreshPublicListings();
@@ -232,7 +273,7 @@ export default function HostListingFormPage() {
   const { form, submitAs } = useListingForm({
     existingListing,
     isEditMode,
-    activeStudio,
+    activeStudio: formStudio,
     defaults,
     setSubmitError,
     onSubmit: saveListing,

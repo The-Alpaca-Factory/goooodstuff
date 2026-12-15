@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useForm, useSelector } from '@tanstack/react-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Sparkles } from 'lucide-react';
 import { submitStudioVerification } from '../../services/studioService';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession, useAccount } from '../../store/auth';
+import { storeSavedStudio } from '../../lib/hostQueries';
 import { useMyStudio } from '../../store/useMyStudio';
 import {
   buildLoginRedirectUrl,
@@ -27,14 +29,21 @@ import {
 } from '../../components/host/verify/VerificationForm';
 import { VerifiedStatusCard } from '../../components/host/verify/VerifiedStatusCard';
 
+// One form per User: typed text, errors and the loaded Studio never carry over to the next User
 export function HostVerifyPage() {
+  const { user } = useAuthSession();
+  return <HostVerifyForm key={user?.id ?? 'signed-out'} />;
+}
+
+function HostVerifyForm() {
   const { showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
-  const { dbProfile, dbStudio, refreshProfileAndStudio } = useAccount();
+  const { dbProfile, refreshProfileAndStudio } = useAccount();
+  const queryClient = useQueryClient();
 
   const {
-    studio: studioState,
-    setStudio: setStudioState,
+    studio: activeStudio,
+    formStudio,
     loading: studioLoading,
     error: loadError,
   } = useMyStudio();
@@ -70,7 +79,7 @@ export function HostVerifyPage() {
         return;
       }
 
-      setStudioState(res.studio);
+      if (user) await storeSavedStudio(queryClient, user.id, res.studio);
       await refreshProfileAndStudio();
       showToast('Studio submitted for Host Verification');
     },
@@ -78,15 +87,6 @@ export function HostVerifyPage() {
   const submitting = useSelector(form.store, (state) => state.isSubmitting);
 
   const hydratedKeyRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (dbStudio && !studioState) {
-      setStudioState(dbStudio);
-    }
-  }, [dbStudio, studioState, setStudioState]);
-
-  const activeStudio = studioState ?? dbStudio;
-
   const needsAuth = requiresUserSignIn({
     authLoading,
     hasSupabaseUser: Boolean(user),
@@ -100,21 +100,33 @@ export function HostVerifyPage() {
     [activeStudio, dbProfile],
   );
 
+  // The form fills from the first read after it opened, never from the cache
+  const formSummary = useMemo(
+    () => buildStudioSummary({ activeStudio: formStudio ?? null, dbProfile }),
+    [formStudio, dbProfile],
+  );
+
+  // Late data fills each field on its own and skips the ones the Host typed in
   useEffect(() => {
-    if (!summary) return;
-    const key = `${activeStudio?.id ?? 'local'}:${summary.status}`;
-    if (hydratedKeyRef.current === key) return;
-    hydratedKeyRef.current = key;
-    form.reset(
-      {
-        contact: summary.contact,
-        verificationLink: summary.verificationLink ?? '',
-        verificationNote: summary.verificationNote ?? '',
-      },
-      { keepDefaultValues: true },
-    );
-    setSubmitError(null);
-  }, [activeStudio?.id, summary, form]);
+    if (!formSummary) return;
+    const values: VerificationFormValues = {
+      contact: formSummary.contact,
+      verificationLink: formSummary.verificationLink ?? '',
+      verificationNote: formSummary.verificationNote ?? '',
+    };
+    for (const name of Object.keys(values) as Array<keyof typeof values>) {
+      if (form.getFieldMeta(name)?.isDirty) continue;
+      form.setFieldValue(name, values[name], {
+        dontUpdateMeta: true,
+        dontValidate: true,
+      });
+    }
+    const key = `${formStudio?.id ?? 'local'}:${formSummary.status}`;
+    if (hydratedKeyRef.current !== key) {
+      hydratedKeyRef.current = key;
+      setSubmitError(null);
+    }
+  }, [formStudio?.id, formSummary, form]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

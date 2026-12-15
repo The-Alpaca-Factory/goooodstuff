@@ -2,6 +2,8 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { createQueryClient } from '../../src/lib/queryClient';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioRow } from '../../src/lib/supabase';
 
@@ -60,11 +62,26 @@ const cachedStudio = { ...studio, name: 'Cached Studio' } as StudioRow;
 
 let container: HTMLDivElement;
 let root: Root;
+let client: QueryClient;
+
+// Query hands results to React through zero-delay timers
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+  });
+}
 
 async function mount(page: () => ReturnType<typeof createElement>) {
   await act(async () => {
-    root.render(createElement(MemoryRouter, null, page()));
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(MemoryRouter, null, page()),
+      ),
+    );
   });
+  await settle();
 }
 
 function setAuth(patch: Record<string, unknown>) {
@@ -88,6 +105,7 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
+  client = createQueryClient();
   mocks.fetchMyStudio.mockReset();
   mocks.fetchMyListingBySlug.mockReset();
   setAuth({});
@@ -117,7 +135,8 @@ describe('Host pages load the Studio the same way', () => {
     expect(container.textContent).toContain('Loading your Host Studio...');
     await mount(pages.listingForm);
     expect(container.textContent).toContain('Loading workshop...');
-    expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(3);
+    // The three screens share one read of the Studio
+    expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(1);
   });
 
   it('shows the sign-in prompt and does not fetch without a user', async () => {
@@ -222,16 +241,17 @@ describe('the new listing form keeps the fetched Studio the same way', () => {
 
     setAuth({ dbStudio: { ...studio } });
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
-    await mount(pages.listingForm);
+    await act(async () => void client.invalidateQueries());
+    await settle();
     expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(2);
     expect(container.textContent).toContain(blocked);
   });
 
-  it('keeps the fetched Studio after sign-out', async () => {
+  it('drops the fetched Studio of the signed-out User', async () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: approved, error: null });
     await mount(pages.listingForm);
     setAuth({ user: null });
     await mount(pages.listingForm);
-    expect(container.textContent).not.toContain(blocked);
+    expect(container.textContent).toContain(blocked);
   });
 });

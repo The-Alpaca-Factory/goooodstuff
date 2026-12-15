@@ -1,65 +1,49 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useFreshRead } from '../hooks/useFreshRead';
+import { hostStudioQuery } from '../lib/hostQueries';
 import type { StudioRow } from '../lib/supabase';
-import { fetchMyStudio } from '../services/studioService';
 import { useAccount, useAuthSession } from './auth';
 
-export interface UseMyStudioOptions {
-  onLoaded?: (studio: StudioRow | null) => void;
-}
-
 export interface UseMyStudioResult {
+  // The queried Studio, or the auth provider's copy until a read has finished. For display only.
   studio: StudioRow | null;
-  setStudio: (studio: StudioRow | null) => void;
+  // What a form fills from: nothing until the first read after the screen opened has finished,
+  // then that read's Studio, or the auth provider's copy when the read failed.
+  formStudio: StudioRow | null | undefined;
+  // True until the first read after this screen opened has finished.
   loading: boolean;
   error: string | null;
-  reload: () => void;
 }
 
-export function useMyStudio(
-  options: UseMyStudioOptions = {},
-): UseMyStudioResult {
-  const { onLoaded } = options;
-  const { user, authLoading } = useAuthSession();
+// The auth provider's Studio counts only for the User it belongs to.
+export function useOwnDbStudio(): StudioRow | null {
+  const { user } = useAuthSession();
   const { dbStudio } = useAccount();
+  return user && dbStudio?.owner_id === user.id ? dbStudio : null;
+}
 
-  const [studio, setStudio] = useState<StudioRow | null>(dbStudio);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadCount, setReloadCount] = useState(0);
+export function useMyStudio(): UseMyStudioResult {
+  const { user, authLoading } = useAuthSession();
+  const dbStudio = useOwnDbStudio();
 
-  const onLoadedRef = useRef(onLoaded);
-  onLoadedRef.current = onLoaded;
+  const readEnabled = !authLoading && Boolean(user);
+  const options = hostStudioQuery(user?.id ?? '');
+  const query = useQuery({ ...options, enabled: readEnabled });
+  const read = useFreshRead(options.queryKey, readEnabled);
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      setStudio(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-
-    void fetchMyStudio().then((res) => {
-      if (cancelled) return;
-      if (res.error) {
-        setError(res.error);
-      } else {
-        setStudio(res.studio);
-        onLoadedRef.current?.(res.studio);
-      }
-      setLoading(false);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, user, reloadCount]);
-
-  const reload = useCallback(() => setReloadCount((n) => n + 1), []);
-
-  return { studio, setStudio, loading, error, reload };
+  // A read that runs without data (after a failed one) is loading, never "no Studio"
+  const readingWithoutData = query.isFetching && query.data === undefined;
+  const formStudio =
+    read === 'success'
+      ? (query.data?.studio ?? null)
+      : read === 'error'
+        ? dbStudio
+        : undefined;
+  return {
+    studio: query.data?.studio ?? dbStudio,
+    formStudio,
+    loading:
+      authLoading || (Boolean(user) && (read === null || readingWithoutData)),
+    error: query.error?.message ?? null,
+  };
 }
