@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useForm, useSelector } from '@tanstack/react-form';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Sparkles } from 'lucide-react';
@@ -20,7 +21,10 @@ import {
 } from '../../utils/studioVerification';
 import { PendingStatusCard } from '../../components/host/verify/PendingStatusCard';
 import { StudioSummaryCard } from '../../components/host/verify/StudioSummaryCard';
-import { VerificationForm } from '../../components/host/verify/VerificationForm';
+import {
+  VerificationForm,
+  type VerificationFormValues,
+} from '../../components/host/verify/VerificationForm';
 import { VerifiedStatusCard } from '../../components/host/verify/VerifiedStatusCard';
 
 export function HostVerifyPage() {
@@ -35,11 +39,43 @@ export function HostVerifyPage() {
     error: loadError,
   } = useMyStudio();
 
-  const [contact, setContact] = useState('');
-  const [verificationLink, setVerificationLink] = useState('');
-  const [verificationNote, setVerificationNote] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
+  const [defaultValues] = useState<VerificationFormValues>({
+    contact: '',
+    verificationLink: '',
+    verificationNote: '',
+  });
+
+  const form = useForm({
+    defaultValues,
+    onSubmit: async ({ value }) => {
+      const validated = validateStudioVerificationInput(value);
+      if (!validated.valid) {
+        setSubmitError(validated.error);
+        return;
+      }
+
+      const res = await submitStudioVerification({
+        verificationLink: validated.verificationLink,
+        verificationNote: validated.verificationNote,
+        contact: validated.contact,
+      });
+
+      if (res.error || !res.studio) {
+        setSubmitError(
+          res.error ??
+            'Could not submit verification request. Please try again.',
+        );
+        return;
+      }
+
+      setStudioState(res.studio);
+      await refreshProfileAndStudio();
+      showToast('Studio submitted for Host Verification');
+    },
+  });
+  const submitting = useSelector(form.store, (state) => state.isSubmitting);
 
   const hydratedKeyRef = useRef<string | null>(null);
 
@@ -69,46 +105,22 @@ export function HostVerifyPage() {
     const key = `${activeStudio?.id ?? 'local'}:${summary.status}`;
     if (hydratedKeyRef.current === key) return;
     hydratedKeyRef.current = key;
-    setContact(summary.contact);
-    setVerificationLink(summary.verificationLink ?? '');
-    setVerificationNote(summary.verificationNote ?? '');
+    form.reset(
+      {
+        contact: summary.contact,
+        verificationLink: summary.verificationLink ?? '',
+        verificationNote: summary.verificationNote ?? '',
+      },
+      { keepDefaultValues: true },
+    );
     setSubmitError(null);
-  }, [activeStudio?.id, summary]);
+  }, [activeStudio?.id, summary, form]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (submitting || !summary) return;
-
-    const validated = validateStudioVerificationInput({
-      verificationLink,
-      verificationNote,
-      contact,
-    });
-    if (!validated.valid) {
-      setSubmitError(validated.error);
-      return;
-    }
-
+    if (form.state.isSubmitting || !summary) return;
     setSubmitError(null);
-
-    setSubmitting(true);
-    const res = await submitStudioVerification({
-      verificationLink: validated.verificationLink,
-      verificationNote: validated.verificationNote,
-      contact: validated.contact,
-    });
-    setSubmitting(false);
-
-    if (res.error || !res.studio) {
-      setSubmitError(
-        res.error ?? 'Could not submit verification request. Please try again.',
-      );
-      return;
-    }
-
-    setStudioState(res.studio);
-    await refreshProfileAndStudio();
-    showToast('Studio submitted for Host Verification');
+    await form.handleSubmit();
   };
 
   const statusBadge = summary ? getStatusBadgeConfig(summary.status) : null;
@@ -242,17 +254,10 @@ export function HostVerifyPage() {
             <VerificationForm
               isResubmission={isResubmission}
               rejectionNote={summary.rejectionNote}
-              contact={contact}
-              verificationLink={verificationLink}
-              verificationNote={verificationNote}
+              form={form}
               submitError={submitError}
               submitting={submitting}
-              onContactChange={setContact}
-              onLinkChange={(value) => {
-                setVerificationLink(value);
-                if (submitError) setSubmitError(null);
-              }}
-              onNoteChange={setVerificationNote}
+              onLinkChange={() => setSubmitError(null)}
               onSubmit={(e) => {
                 void handleSubmit(e);
               }}

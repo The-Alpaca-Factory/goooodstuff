@@ -151,11 +151,6 @@ function sessionButtons() {
   ) as HTMLButtonElement[];
 }
 
-function selectedDateLabel() {
-  return dateButtons().find((b) => b.getAttribute('aria-pressed') === 'true')
-    ?.textContent;
-}
-
 function selectedTime() {
   const b = sessionButtons().find(
     (x) => x.getAttribute('aria-pressed') === 'true',

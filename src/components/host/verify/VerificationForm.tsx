@@ -1,29 +1,49 @@
 import type { FormEvent } from 'react';
+import type {
+  FormAsyncValidateOrFn,
+  FormValidateOrFn,
+  ReactFormExtendedApi,
+} from '@tanstack/react-form';
 import { AlertCircle, Loader2, ShieldAlert } from 'lucide-react';
+
+export interface VerificationFormValues {
+  contact: string;
+  verificationLink: string;
+  verificationNote: string;
+}
+
+type Sync = FormValidateOrFn<VerificationFormValues> | undefined;
+type Async = FormAsyncValidateOrFn<VerificationFormValues> | undefined;
+type VerificationFormApi = ReactFormExtendedApi<
+  VerificationFormValues,
+  Sync,
+  Sync,
+  Async,
+  Sync,
+  Async,
+  Sync,
+  Async,
+  Sync,
+  Async,
+  Async,
+  unknown
+>;
 
 export function VerificationForm({
   isResubmission,
   rejectionNote,
-  contact,
-  verificationLink,
-  verificationNote,
+  form,
   submitError,
   submitting,
-  onContactChange,
   onLinkChange,
-  onNoteChange,
   onSubmit,
 }: {
   isResubmission: boolean;
   rejectionNote: string | null;
-  contact: string;
-  verificationLink: string;
-  verificationNote: string;
+  form: VerificationFormApi;
   submitError: string | null;
   submitting: boolean;
-  onContactChange: (value: string) => void;
-  onLinkChange: (value: string) => void;
-  onNoteChange: (value: string) => void;
+  onLinkChange: () => void;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
@@ -72,15 +92,19 @@ export function VerificationForm({
             >
               Phone number or LINE ID
             </label>
-            <input
-              id="verify-contact"
-              type="text"
-              value={contact}
-              onChange={(e) => onContactChange(e.target.value)}
-              placeholder="e.g. 081-234-5678 or @yourstudio"
-              autoComplete="tel"
-              className="mt-1.5 h-12 w-full rounded-2xl border border-border bg-white px-4 text-[14px] text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
-            />
+            <form.Field name="contact">
+              {(field) => (
+                <input
+                  id="verify-contact"
+                  type="text"
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  placeholder="e.g. 081-234-5678 or @yourstudio"
+                  autoComplete="tel"
+                  className="mt-1.5 h-12 w-full rounded-2xl border border-border bg-white px-4 text-[14px] text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
+                />
+              )}
+            </form.Field>
             <p className="mt-1 text-[11.5px] text-muted-foreground">
               Optional if already on your profile. Used only if our team needs
               to confirm Studio details.
@@ -94,16 +118,23 @@ export function VerificationForm({
             >
               Studio link <span className="text-destructive">*</span>
             </label>
-            <input
-              id="verify-link"
-              type="url"
-              inputMode="url"
-              required
-              value={verificationLink}
-              onChange={(e) => onLinkChange(e.target.value)}
-              placeholder="https://instagram.com/yourstudio"
-              className="mt-1.5 h-12 w-full rounded-2xl border border-border bg-white px-4 text-[14px] text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
-            />
+            <form.Field name="verificationLink">
+              {(field) => (
+                <input
+                  id="verify-link"
+                  type="url"
+                  inputMode="url"
+                  required
+                  value={field.state.value}
+                  onChange={(e) => {
+                    field.handleChange(e.target.value);
+                    onLinkChange();
+                  }}
+                  placeholder="https://instagram.com/yourstudio"
+                  className="mt-1.5 h-12 w-full rounded-2xl border border-border bg-white px-4 text-[14px] text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
+                />
+              )}
+            </form.Field>
             <p className="mt-1 text-[11.5px] text-muted-foreground">
               Instagram, Facebook, website, or Google Maps URL starting with
               http:// or https://
@@ -117,14 +148,18 @@ export function VerificationForm({
             >
               Note for reviewers (optional)
             </label>
-            <textarea
-              id="verify-note"
-              rows={3}
-              value={verificationNote}
-              onChange={(e) => onNoteChange(e.target.value)}
-              placeholder="Share anything helpful, such as your teaching background, studio landmark, or website details..."
-              className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
-            />
+            <form.Field name="verificationNote">
+              {(field) => (
+                <textarea
+                  id="verify-note"
+                  rows={3}
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  placeholder="Share anything helpful, such as your teaching background, studio landmark, or website details..."
+                  className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
+                />
+              )}
+            </form.Field>
           </div>
 
           {submitError && (

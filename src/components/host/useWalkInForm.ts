@@ -1,7 +1,24 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
+import { useForm, useSelector } from '@tanstack/react-form';
 import { track } from '../../services/analytics';
 import { useAppStore } from '../../store/appStore';
 import type { Booking, Listing, Session } from '../../types';
+import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
+import {
+  WALK_IN_NAME_ERROR,
+  WALK_IN_NO_SESSION_ERROR,
+  buildWalkInValues,
+  getAvailableDates,
+  getInitialDate,
+  getLiveSessions,
+  getWalkInSeatError,
+  guestsAfterDateChange,
+  guestsAfterSessionChange,
+  pickSessionOnDate,
+  resolveSelectedSession,
+  type WalkInFormValues,
+} from '../../utils/walkIn';
 
 export interface UseWalkInFormOptions {
   open: boolean;
@@ -15,6 +32,8 @@ export interface UseWalkInFormOptions {
   }) => void;
 }
 
+export type WalkInFormApi = ReturnType<typeof useWalkInForm>['form'];
+
 export function useWalkInForm({
   open,
   listing,
@@ -24,57 +43,106 @@ export function useWalkInForm({
 }: UseWalkInFormOptions) {
   const { bookingActions, showToast } = useAppStore();
 
-  const liveSessions = useMemo<Session[]>(() => {
-    return (listing.sessions ?? [])
-      .filter((s) => s.status !== 'cancelled')
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  }, [listing.sessions]);
+  const liveSessions = useMemo<Session[]>(
+    () => getLiveSessions(listing.sessions),
+    [listing.sessions],
+  );
 
-  const availableDates = useMemo(() => {
-    const dateSet = new Set<string>(liveSessions.map((s) => s.dateIso));
-    return Array.from(dateSet).sort();
-  }, [liveSessions]);
+  const availableDates = useMemo(
+    () => getAvailableDates(liveSessions),
+    [liveSessions],
+  );
 
-  const initialDate = useMemo(() => {
-    if (defaultDate && availableDates.includes(defaultDate)) {
-      return defaultDate;
-    }
-    const firstOpen = liveSessions.find((s) => s.remainingSeats > 0);
-    if (firstOpen) return firstOpen.dateIso;
-    return availableDates[0] ?? listing.defaultDate;
-  }, [defaultDate, availableDates, liveSessions, listing.defaultDate]);
+  const initialDate = useMemo(
+    () =>
+      getInitialDate({
+        defaultDate,
+        availableDates,
+        liveSessions,
+        listingDefaultDate: listing.defaultDate,
+      }),
+    [defaultDate, availableDates, liveSessions, listing.defaultDate],
+  );
 
-  const [guestName, setGuestName] = useState('');
-  const [guestContact, setGuestContact] = useState('');
-  const [selectedDate, setSelectedDate] = useState(initialDate);
-  const [selectedSessionId, setSelectedSessionId] = useState<string>('');
-  const [adults, setAdults] = useState(1);
-  const [youth, setYouth] = useState(0);
-  const [guestNote, setGuestNote] = useState('');
-  const [checkInNow, setCheckInNow] = useState(false);
-  const [nameError, setNameError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
+  const [defaultValues] = useState<WalkInFormValues>(() =>
+    buildWalkInValues(liveSessions, initialDate),
+  );
+
+  const form = useForm({
+    defaultValues,
+    validators: {
+      onSubmit: ({ value }) =>
+        toFormErrors({
+          guestName: value.guestName.trim() ? undefined : WALK_IN_NAME_ERROR,
+        }),
+    },
+    onSubmit: async ({ value }) => {
+      const session = resolveSelectedSession(
+        liveSessions,
+        value.selectedDate,
+        value.selectedSessionId,
+      );
+      if (!session) {
+        setSubmitError(WALK_IN_NO_SESSION_ERROR);
+        return;
+      }
+      const totalGuests = value.adults + value.youth;
+      const seatError = getWalkInSeatError(session, totalGuests);
+      if (seatError) {
+        setSubmitError(seatError);
+        return;
+      }
+
+      const guestName = value.guestName.trim();
+      const { booking, error } = await bookingActions.addWalkIn({
+        sessionId: session.id,
+        guestName,
+        guestContact: value.guestContact.trim(),
+        adults: value.adults,
+        youths: listing.youthAllowed ? value.youth : 0,
+        guestNote: value.guestNote.trim() || null,
+        checkInNow: value.checkInNow,
+      });
+
+      if (error || !booking) {
+        setSubmitError(
+          error || 'Unable to add walk-in guest. Please try again.',
+        );
+        return;
+      }
+
+      if (value.checkInNow) track('guest_checked_in');
+      showToast(
+        value.checkInNow
+          ? `Added & checked in ${guestName}`
+          : `Added Walk-in Guest ${guestName}`,
+      );
+      onAdded?.({ date: session.dateIso, checkedIn: value.checkInNow });
+      onClose();
+    },
+  });
+
+  const submitting = useSelector(form.store, (state) => state.isSubmitting);
+  const selectedDate = useSelector(
+    form.store,
+    (state) => state.values.selectedDate,
+  );
+  const selectedSessionId = useSelector(
+    form.store,
+    (state) => state.values.selectedSessionId,
+  );
+  const adults = useSelector(form.store, (state) => state.values.adults);
+  const youth = useSelector(form.store, (state) => state.values.youth);
 
   useEffect(() => {
     if (!open) return;
-    const nextDate = initialDate;
-    setGuestName('');
-    setGuestContact('');
-    setSelectedDate(nextDate);
-    setAdults(1);
-    setYouth(0);
-    setGuestNote('');
-    setCheckInNow(false);
-    setNameError(null);
+    form.reset(buildWalkInValues(liveSessions, initialDate), {
+      keepDefaultValues: true,
+    });
     setSubmitError(null);
-    setSubmitting(false);
-
-    const sessionsOnDate = liveSessions.filter((s) => s.dateIso === nextDate);
-    const preferred =
-      sessionsOnDate.find((s) => s.remainingSeats > 0) ?? sessionsOnDate[0];
-    setSelectedSessionId(preferred?.id ?? '');
-  }, [open, initialDate, liveSessions]);
+  }, [open, initialDate, liveSessions, form]);
 
   useEffect(() => {
     if (!open) return;
@@ -89,10 +157,11 @@ export function useWalkInForm({
     (s) => s.dateIso === selectedDate,
   );
 
-  const selectedLiveSession =
-    sessionsForSelectedDate.find((s) => s.id === selectedSessionId) ??
-    sessionsForSelectedDate[0] ??
-    null;
+  const selectedLiveSession = resolveSelectedSession(
+    liveSessions,
+    selectedDate,
+    selectedSessionId,
+  );
 
   const maxGuests = Math.max(0, selectedLiveSession?.remainingSeats ?? 0);
 
@@ -102,97 +171,38 @@ export function useWalkInForm({
     (listing.youthAllowed ? youth * listing.youthPrice : 0);
 
   const handleSelectDate = (dateIso: string) => {
-    setSelectedDate(dateIso);
     setSubmitError(null);
-
-    const matching = liveSessions.filter((s) => s.dateIso === dateIso);
-    const preferred = matching.find((s) => s.remainingSeats > 0) ?? matching[0];
-    setSelectedSessionId(preferred?.id ?? '');
-    if (preferred && adults + youth > preferred.remainingSeats) {
-      const cap = Math.max(1, preferred.remainingSeats);
-      setAdults(Math.min(adults, cap));
-      setYouth(0);
-    }
+    const preferred = pickSessionOnDate(liveSessions, dateIso);
+    const next = guestsAfterDateChange({ adults, youth }, preferred);
+    form.setFieldValue('selectedDate', dateIso);
+    form.setFieldValue('selectedSessionId', preferred?.id ?? '');
+    form.setFieldValue('adults', next.adults);
+    form.setFieldValue('youth', next.youth);
   };
 
   const handleSelectLiveSession = (session: Session) => {
-    setSelectedSessionId(session.id);
     setSubmitError(null);
-    if (session.remainingSeats > 0 && adults + youth > session.remainingSeats) {
-      setAdults(Math.min(adults, session.remainingSeats));
-      setYouth(0);
-    }
+    const next = guestsAfterSessionChange({ adults, youth }, session);
+    form.setFieldValue('selectedSessionId', session.id);
+    form.setFieldValue('adults', next.adults);
+    form.setFieldValue('youth', next.youth);
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-
-    const trimmedName = guestName.trim();
-    if (!trimmedName) {
-      setNameError('Please enter the guest’s name');
-      return;
-    }
-
-    if (!selectedLiveSession) {
-      setSubmitError('Please select a session for this walk-in guest.');
-      return;
-    }
-    if (selectedLiveSession.remainingSeats < totalGuests) {
-      setSubmitError(
-        `Only ${selectedLiveSession.remainingSeats} seat${
-          selectedLiveSession.remainingSeats === 1 ? '' : 's'
-        } remaining for this session.`,
-      );
-      return;
-    }
-
-    setSubmitting(true);
-    const { booking, error } = await bookingActions.addWalkIn({
-      sessionId: selectedLiveSession.id,
-      guestName: trimmedName,
-      guestContact: guestContact.trim(),
-      adults,
-      youths: listing.youthAllowed ? youth : 0,
-      guestNote: guestNote.trim() || null,
-      checkInNow,
-    });
-    setSubmitting(false);
-
-    if (error || !booking) {
-      setSubmitError(error || 'Unable to add walk-in guest. Please try again.');
-      return;
-    }
-
-    if (checkInNow) track('guest_checked_in');
-    showToast(
-      checkInNow
-        ? `Added & checked in ${trimmedName}`
-        : `Added Walk-in Guest ${trimmedName}`,
-    );
-    onAdded?.({ date: selectedLiveSession.dateIso, checkedIn: checkInNow });
-    onClose();
+    clearSubmitErrors(form);
+    await form.handleSubmit();
   };
 
   return {
+    form,
     availableDates,
     selectedDate,
     selectedLiveSession,
     sessionsForSelectedDate,
-    guestName,
-    setGuestName,
-    guestContact,
-    setGuestContact,
     adults,
-    setAdults,
     youth,
-    setYouth,
-    guestNote,
-    setGuestNote,
-    checkInNow,
-    setCheckInNow,
-    nameError,
-    setNameError,
     submitError,
     submitting,
     maxGuests,

@@ -23,26 +23,14 @@ export function AddWalkInModal({
   onClose,
   onAdded,
 }: AddWalkInModalProps) {
-  const form = useWalkInForm({ open, listing, defaultDate, onClose, onAdded });
   const {
+    form,
     availableDates,
     selectedDate,
     selectedLiveSession,
     sessionsForSelectedDate,
-    guestName,
-    setGuestName,
-    guestContact,
-    setGuestContact,
     adults,
-    setAdults,
     youth,
-    setYouth,
-    guestNote,
-    setGuestNote,
-    checkInNow,
-    setCheckInNow,
-    nameError,
-    setNameError,
     submitError,
     submitting,
     maxGuests,
@@ -51,7 +39,7 @@ export function AddWalkInModal({
     handleSelectDate,
     handleSelectLiveSession,
     handleSubmit,
-  } = form;
+  } = useWalkInForm({ open, listing, defaultDate, onClose, onAdded });
 
   if (!open) return null;
 
@@ -124,28 +112,36 @@ export function AddWalkInModal({
                 >
                   Guest Name <span className="text-destructive">*</span>
                 </label>
-                <input
-                  id="walkin-guest-name"
-                  type="text"
-                  autoFocus
-                  disabled={submitting}
-                  value={guestName}
-                  onChange={(e) => {
-                    setGuestName(e.target.value);
-                    if (nameError) setNameError(null);
+                <form.Field name="guestName">
+                  {(field) => {
+                    const nameError = field.state.meta.errors[0] as
+                      | string
+                      | undefined;
+                    return (
+                      <>
+                        <input
+                          id="walkin-guest-name"
+                          type="text"
+                          autoFocus
+                          disabled={submitting}
+                          value={field.state.value}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                          placeholder="e.g. Somchai K."
+                          className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
+                            nameError
+                              ? 'border-destructive focus:ring-destructive/20'
+                              : 'border-border focus:border-ink focus:ring-ink/10'
+                          }`}
+                        />
+                        {nameError && (
+                          <p className="mt-1 text-[12px] font-medium text-destructive">
+                            {nameError}
+                          </p>
+                        )}
+                      </>
+                    );
                   }}
-                  placeholder="e.g. Somchai K."
-                  className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
-                    nameError
-                      ? 'border-destructive focus:ring-destructive/20'
-                      : 'border-border focus:border-ink focus:ring-ink/10'
-                  }`}
-                />
-                {nameError && (
-                  <p className="mt-1 text-[12px] font-medium text-destructive">
-                    {nameError}
-                  </p>
-                )}
+                </form.Field>
               </div>
 
               <div>
@@ -158,15 +154,19 @@ export function AddWalkInModal({
                     (optional)
                   </span>
                 </label>
-                <input
-                  id="walkin-guest-contact"
-                  type="text"
-                  disabled={submitting}
-                  value={guestContact}
-                  onChange={(e) => setGuestContact(e.target.value)}
-                  placeholder="081-234-5678 or @somchai"
-                  className="mt-1.5 w-full rounded-2xl border border-border bg-white px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-                />
+                <form.Field name="guestContact">
+                  {(field) => (
+                    <input
+                      id="walkin-guest-contact"
+                      type="text"
+                      disabled={submitting}
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      placeholder="081-234-5678 or @somchai"
+                      className="mt-1.5 w-full rounded-2xl border border-border bg-white px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
+                    />
+                  )}
+                </form.Field>
               </div>
 
               <WalkInSessionPicker
@@ -181,6 +181,7 @@ export function AddWalkInModal({
 
               <WalkInParticipants
                 listing={listing}
+                form={form}
                 adults={adults}
                 youth={youth}
                 totalGuests={totalGuests}
@@ -188,8 +189,6 @@ export function AddWalkInModal({
                 liveTotal={liveTotal}
                 submitting={submitting}
                 sessionHasNoCapacity={sessionHasNoCapacity}
-                setAdults={setAdults}
-                setYouth={setYouth}
               />
 
               <div>
@@ -202,56 +201,67 @@ export function AddWalkInModal({
                     (optional)
                   </span>
                 </label>
-                <textarea
-                  id="walkin-guest-note"
-                  rows={2}
-                  disabled={submitting}
-                  value={guestNote}
-                  onChange={(e) => setGuestNote(e.target.value)}
-                  placeholder="Paid cash at door · vegetarian"
-                  className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-2.5 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-                />
+                <form.Field name="guestNote">
+                  {(field) => (
+                    <textarea
+                      id="walkin-guest-note"
+                      rows={2}
+                      disabled={submitting}
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      placeholder="Paid cash at door · vegetarian"
+                      className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-2.5 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
+                    />
+                  )}
+                </form.Field>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2
-                    size={18}
-                    className={
-                      checkInNow
-                        ? 'text-brand-foreground'
-                        : 'text-muted-foreground'
-                    }
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="text-[14px] font-bold text-foreground">
-                      Check in immediately
-                    </p>
-                    <p className="text-[12px] text-muted-foreground">
-                      Mark guest as Checked In upon adding
-                    </p>
-                  </div>
-                </div>
+              <form.Field name="checkInNow">
+                {(field) => {
+                  const checkInNow = field.state.value;
+                  return (
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <CheckCircle2
+                          size={18}
+                          className={
+                            checkInNow
+                              ? 'text-brand-foreground'
+                              : 'text-muted-foreground'
+                          }
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <p className="text-[14px] font-bold text-foreground">
+                            Check in immediately
+                          </p>
+                          <p className="text-[12px] text-muted-foreground">
+                            Mark guest as Checked In upon adding
+                          </p>
+                        </div>
+                      </div>
 
-                <button
-                  type="button"
-                  role="switch"
-                  disabled={submitting}
-                  aria-checked={checkInNow}
-                  aria-label="Check in immediately"
-                  onClick={() => setCheckInNow((v) => !v)}
-                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                    checkInNow ? 'bg-brand' : 'bg-border'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform ${
-                      checkInNow ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        disabled={submitting}
+                        aria-checked={checkInNow}
+                        aria-label="Check in immediately"
+                        onClick={() => field.setValue((v) => !v)}
+                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                          checkInNow ? 'bg-brand' : 'bg-border'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform ${
+                            checkInNow ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  );
+                }}
+              </form.Field>
             </div>
 
             <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
