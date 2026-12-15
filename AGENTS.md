@@ -43,7 +43,7 @@ Follow `HostStudioProfilePage` (`docs/adr/0013-tanstack-form-for-multi-field-for
 - Keep `defaultValues` stable. Load late data once with `form.reset(values, { keepDefaultValues: true })`. New `defaultValues` on a later render replace the values of an untouched form. `form.reset()` with no values then goes back to the first defaults, not to the loaded data.
 - A `form.Field` drops its error when it unmounts. Hide a section that can show an error; do not unmount it.
 - A `mode="array"` field does not re-render after `form.reset(values)`, so its rows can stay stale. Use a plain field for a `string[]` or object list.
-- `form.reset` sets `isSubmitting` to false. A form that can reset during a save keeps its own in-flight flag in state.
+- `form.reset` sets `isSubmitting` to false. A form that can reset during a save also keeps its own in-flight flag in state. Disable the buttons on either flag: the form's flag covers a double click, and your own flag covers the reset.
 
 ## Quality gate
 

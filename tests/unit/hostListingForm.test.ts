@@ -1036,6 +1036,29 @@ describe('Listing form: saving', () => {
     await act(async () => finish({ listing: { slug: 'x' }, error: null }));
     expect(text()).toContain('HOST HOME');
   });
+
+  it.each(['SAVE', 'PUBLISH WORKSHOP'])(
+    'creates one Listing when a second click follows SAVE at once: %s',
+    async (second) => {
+      mocks.fetchMyStudio.mockResolvedValue({ studio: approved, error: null });
+      mocks.createListing.mockReturnValue(new Promise(() => {}));
+      await mount('/host/new');
+      await type(TITLE, 'Lab');
+      await type(POINT, 'Door');
+      await press('Set Free (฿0)');
+      const first = button('SAVE');
+      const next = button(second);
+      // act() would hold back the render that disables the buttons
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+      first.click();
+      for (let i = 0; i < 50; i++) await Promise.resolve();
+      next.click();
+      for (let i = 0; i < 50; i++) await Promise.resolve();
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+      await act(async () => {});
+      expect(mocks.createListing).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 describe('Listing form: draft after a failed publish', () => {

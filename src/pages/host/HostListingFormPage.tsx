@@ -216,7 +216,7 @@ export default function HostListingFormPage() {
     navigate('/host');
   };
 
-  // Kept here, not read from the form: form.reset sets isSubmitting to false while a save is still running
+  // The form's own flag is not enough: form.reset sets it to false while a save is still running
   const saveListing = async (
     values: ListingFormFields,
     targetStatus: ListingStatus,
@@ -239,6 +239,8 @@ export default function HostListingFormPage() {
     onSubmitInvalid: (values, targetStatus) =>
       scrollToFirstError(validateListingForm(values, targetStatus)),
   });
+  // Covers the click itself: the page flag is set only after the async validation
+  const formSubmitting = useSelector(form.store, (state) => state.isSubmitting);
   const priceStr = useSelector(form.store, (state) => state.values.priceStr);
   const category = useSelector(form.store, (state) => state.values.category);
   const errorCount = useSelector(
@@ -387,7 +389,7 @@ export default function HostListingFormPage() {
           errorCount={errorCount}
           isEditMode={isEditMode}
           listingStatus={existingListing?.status}
-          isSubmitting={isSubmitting}
+          isSubmitting={isSubmitting || formSubmitting}
           onCancel={() => navigate('/host')}
           onSubmit={handleSubmit}
         />
