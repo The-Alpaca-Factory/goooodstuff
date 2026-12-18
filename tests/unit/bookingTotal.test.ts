@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { PricingOption, Session } from '../../src/types';
 import {
   computeBookingTotal,
+  maxSeats,
+  SEATS_WITHOUT_SESSION,
   type BookingTotalInput,
 } from '../../src/utils/bookingTotal';
 
@@ -125,5 +127,21 @@ describe('computeBookingTotal', () => {
       run({ session: session({ remainingSeats: 2 }), adults: 2 }),
     ).toMatchObject({ seatsFit: true });
     expect(run({ session: null }).seatsFit).toBe(true);
+  });
+});
+
+describe('maxSeats', () => {
+  it('is the Seats left, however large the Session Capacity is against the Listing max group size', () => {
+    expect(maxSeats(session({ remainingSeats: 6 }))).toBe(6);
+    expect(maxSeats(session({ remainingSeats: 20 }))).toBe(20);
+  });
+
+  it('is 0 when no Seats are left', () => {
+    expect(maxSeats(session({ remainingSeats: 0 }))).toBe(0);
+  });
+
+  it('is 8 when no Session is selected', () => {
+    expect(maxSeats(null)).toBe(SEATS_WITHOUT_SESSION);
+    expect(SEATS_WITHOUT_SESSION).toBe(8);
   });
 });

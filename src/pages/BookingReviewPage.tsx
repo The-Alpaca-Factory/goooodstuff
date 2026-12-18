@@ -29,7 +29,7 @@ import { beginSignIn, readCheckout } from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
 import type { GuestDetailsValues } from '../utils/guestDetails';
-import { computeBookingTotal } from '../utils/bookingTotal';
+import { computeBookingTotal, maxSeats } from '../utils/bookingTotal';
 import { clearSubmitErrors } from '../utils/tanstackForm';
 import {
   pickCheckoutDate,
@@ -88,8 +88,7 @@ export default function BookingReviewPage() {
   const [adults, setAdults] = useState(() => {
     const parsed = Number.parseInt(searchParams.get('adults') ?? '1', 10);
     if (Number.isNaN(parsed)) return 1;
-    const max = listing?.maxGroupSize ?? 8;
-    return Math.max(0, Math.min(max, parsed));
+    return Math.max(0, Math.min(maxSeats(selectedSession), parsed));
   });
 
   const [youths, setYouths] = useState(() => {
@@ -97,8 +96,7 @@ export default function BookingReviewPage() {
     const raw = searchParams.get('youth') ?? searchParams.get('youths') ?? '0';
     const parsed = Number.parseInt(raw, 10);
     if (Number.isNaN(parsed)) return 0;
-    const max = listing?.maxGroupSize ?? 8;
-    return Math.max(0, Math.min(max, parsed));
+    return Math.max(0, Math.min(maxSeats(selectedSession), parsed));
   });
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -158,14 +156,8 @@ export default function BookingReviewPage() {
   }, [reviewSlug]);
 
   const maxGuests = useMemo(() => {
-    if (!listing) return 8;
-    if (selectedSession) {
-      return Math.max(
-        0,
-        Math.min(listing.maxGroupSize, selectedSession.remainingSeats),
-      );
-    }
-    return Math.max(1, listing.maxGroupSize);
+    if (!listing) return maxSeats(null);
+    return maxSeats(selectedSession);
   }, [listing, selectedSession]);
 
   useEffect(() => {

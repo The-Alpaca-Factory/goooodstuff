@@ -28,6 +28,16 @@ export interface BookingTotal {
   seatsFit: boolean;
 }
 
+/** Seat limit when no Session is selected; the Listing's maxGroupSize never limits a Booking */
+export const SEATS_WITHOUT_SESSION = 8;
+
+/** The most Seats one Booking can take: the Seats left in its Session */
+export function maxSeats(
+  session: Pick<Session, 'remainingSeats'> | null,
+): number {
+  return session ? Math.max(0, session.remainingSeats) : SEATS_WITHOUT_SESSION;
+}
+
 export function isFreeListing(
   listing: Pick<Listing, 'price' | 'pricingOptions'>,
 ): boolean {
