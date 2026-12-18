@@ -2,7 +2,6 @@ import {
   AlertCircle,
   ArrowRight,
   Clock,
-  Loader2,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -129,17 +128,6 @@ export function ActionErrorNotice({
           <X size={14} />
         </button>
       </div>
-    </div>
-  );
-}
-
-export function HostStudioLoading() {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center px-5 pb-10 text-center">
-      <Loader2 size={28} className="animate-spin text-muted-foreground" />
-      <p className="mt-3 text-[13px] font-semibold text-muted-foreground">
-        Loading your Host Studio...
-      </p>
     </div>
   );
 }

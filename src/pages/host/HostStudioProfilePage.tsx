@@ -16,9 +16,9 @@ import { useAuthSession } from '../../store/auth';
 import { useMyStudio, useOwnDbStudio } from '../../store/useMyStudio';
 import {
   HostSignInPrompt,
-  HostStudioLoading,
   HostStudioOnboardingPrompt,
 } from '../../components/host/HostDashboardNotices';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { BookedGuestContactSection } from '../../components/host/studioProfile/BookedGuestContactSection';
 import { NeighborhoodPicker } from '../../components/host/studioProfile/NeighborhoodPicker';
 import { TeachingCategoriesField } from '../../components/host/studioProfile/TeachingCategoriesField';
@@ -197,7 +197,7 @@ function StudioProfileForm() {
       </header>
 
       {loading || authLoading ? (
-        <HostStudioLoading />
+        <LoadingScreen message="Loading your Host Studio..." />
       ) : needsAuth ? (
         <HostSignInPrompt />
       ) : loadError && !hasStudio ? (
