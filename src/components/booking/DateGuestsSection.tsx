@@ -30,7 +30,7 @@ export function DateGuestsSection({
               ? isSessionOpen(selectedSession)
                 ? `${selectedSession.remainingSeats} ${
                     selectedSession.remainingSeats === 1 ? 'seat' : 'seats'
-                  } left · ${listing.groupSizeLabel.toLowerCase()}`
+                  } left`
                 : 'This session is sold out'
               : `Small group · ${listing.groupSizeLabel.toLowerCase()}`}
           </p>

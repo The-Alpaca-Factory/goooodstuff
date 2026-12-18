@@ -28,6 +28,34 @@ export interface BookingTotal {
   seatsFit: boolean;
 }
 
+/** Seat limit with no Session and no Listing max group size */
+export const SEATS_WITHOUT_SESSION = 8;
+
+/**
+ * The most Seats one Booking can take: the Seats left in its Session.
+ * With no Session, the Listing's max group size is the best estimate (default Capacity).
+ */
+export function maxSeats(
+  session: Pick<Session, 'remainingSeats'> | null,
+  listing?: Pick<Listing, 'maxGroupSize'> | null,
+): number {
+  if (session) return Math.max(0, session.remainingSeats);
+  return listing?.maxGroupSize ?? SEATS_WITHOUT_SESSION;
+}
+
+/** Fits Adult and Youth Seats into the limit; null limit (Listing not loaded yet) or no change returns null */
+export function clampGuestsToSeats(
+  adults: number,
+  youths: number,
+  maxGuests: number | null,
+): { adults: number; youths: number } | null {
+  if (maxGuests === null || maxGuests < 1 || adults + youths <= maxGuests) {
+    return null;
+  }
+  const nextYouths = Math.min(youths, Math.max(0, maxGuests - 1));
+  return { adults: Math.max(1, maxGuests - nextYouths), youths: nextYouths };
+}
+
 export function isFreeListing(
   listing: Pick<Listing, 'price' | 'pricingOptions'>,
 ): boolean {

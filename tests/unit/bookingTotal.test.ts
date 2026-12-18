@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { PricingOption, Session } from '../../src/types';
 import {
+  clampGuestsToSeats,
   computeBookingTotal,
+  maxSeats,
+  SEATS_WITHOUT_SESSION,
   type BookingTotalInput,
 } from '../../src/utils/bookingTotal';
 
@@ -125,5 +128,47 @@ describe('computeBookingTotal', () => {
       run({ session: session({ remainingSeats: 2 }), adults: 2 }),
     ).toMatchObject({ seatsFit: true });
     expect(run({ session: null }).seatsFit).toBe(true);
+  });
+});
+
+describe('maxSeats', () => {
+  it('is the Seats left, however large the Session Capacity is against the Listing max group size', () => {
+    expect(maxSeats(session({ remainingSeats: 6 }))).toBe(6);
+    expect(maxSeats(session({ remainingSeats: 20 }))).toBe(20);
+  });
+
+  it('is 0 when no Seats are left', () => {
+    expect(maxSeats(session({ remainingSeats: 0 }))).toBe(0);
+  });
+
+  it('is the Listing max group size when no Session is selected', () => {
+    expect(maxSeats(null, { maxGroupSize: 12 })).toBe(12);
+    expect(maxSeats(session({ remainingSeats: 3 }), { maxGroupSize: 12 })).toBe(
+      3,
+    );
+  });
+
+  it('is 8 with no Session and no max group size', () => {
+    expect(maxSeats(null)).toBe(SEATS_WITHOUT_SESSION);
+    expect(maxSeats(null, null)).toBe(8);
+  });
+});
+
+describe('clampGuestsToSeats', () => {
+  it('keeps URL adults=10 while the Listing is not loaded, and after a Session with 12 Seats left arrives', () => {
+    expect(clampGuestsToSeats(10, 0, null)).toBeNull();
+    expect(
+      clampGuestsToSeats(10, 0, maxSeats(session({ remainingSeats: 12 }))),
+    ).toBeNull();
+  });
+
+  it('cuts Youth first and keeps at least one Adult when over the limit', () => {
+    expect(clampGuestsToSeats(10, 0, 6)).toEqual({ adults: 6, youths: 0 });
+    expect(clampGuestsToSeats(4, 4, 6)).toEqual({ adults: 2, youths: 4 });
+    expect(clampGuestsToSeats(2, 3, 1)).toEqual({ adults: 1, youths: 0 });
+  });
+
+  it('does nothing when no Seats are left', () => {
+    expect(clampGuestsToSeats(2, 0, 0)).toBeNull();
   });
 });

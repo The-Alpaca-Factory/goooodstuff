@@ -1,4 +1,4 @@
-import { computeBookingTotal } from '../utils/bookingTotal';
+import { computeBookingTotal, maxSeats } from '../utils/bookingTotal';
 import { splitPeople } from '../utils/partySplit';
 import { useEffect, useMemo, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
@@ -102,8 +102,8 @@ export default function BookingDatePage() {
       10,
     );
     if (Number.isNaN(raw)) return 0;
-    return Math.max(0, Math.min(listing.maxGroupSize, raw));
-  }, [listing, searchParams]);
+    return Math.max(0, Math.min(maxSeats(initialSession, listing), raw));
+  }, [listing, searchParams, initialSession]);
 
   const initialAdults = useMemo(() => {
     if (!listing) return 1;
@@ -111,16 +111,16 @@ export default function BookingDatePage() {
     if (rawParam === null) return 1;
     const raw = Number.parseInt(rawParam, 10);
     if (Number.isNaN(raw)) return 1;
-    return Math.max(0, Math.min(listing.maxGroupSize, raw));
-  }, [listing, searchParams]);
+    return Math.max(0, Math.min(maxSeats(initialSession, listing), raw));
+  }, [listing, searchParams, initialSession]);
 
   const initialPeople = useMemo(() => {
     if (!listing) return 1;
     const combined = initialAdults + initialYouth;
     const maxCap =
       initialSession && isSessionOpen(initialSession)
-        ? Math.min(listing.maxGroupSize, initialSession.remainingSeats)
-        : listing.maxGroupSize;
+        ? maxSeats(initialSession, listing)
+        : maxSeats(null, listing);
     if (combined <= 0) return 1;
     return Math.max(1, Math.min(Math.max(1, maxCap), combined));
   }, [listing, initialAdults, initialYouth, initialSession]);
@@ -171,12 +171,9 @@ export default function BookingDatePage() {
     if (!listing) return 1;
     if (selectedSession) {
       if (!isSessionOpen(selectedSession)) return 0;
-      return Math.max(
-        1,
-        Math.min(listing.maxGroupSize, selectedSession.remainingSeats),
-      );
+      return Math.max(1, maxSeats(selectedSession));
     }
-    return Math.max(1, listing.maxGroupSize);
+    return maxSeats(null, listing);
   }, [listing, selectedSession]);
 
   useEffect(() => {

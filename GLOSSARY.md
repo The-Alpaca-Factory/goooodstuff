@@ -108,7 +108,7 @@ A specific scheduled occurrence (date, start time, duration, and **Capacity**) o
 _Avoid_: Slot, Time slot, Instance
 
 **Capacity**:
-The most **Seats** a **Session** can hold.
+The most **Seats** a **Session** can hold. A **Booking** can take up to the **Seats** left in its **Session**; the **Listing**'s max group size does not limit a **Booking**.
 _Avoid_: Max group size (that is the **Listing** default), Spots
 
 **Seat**:
