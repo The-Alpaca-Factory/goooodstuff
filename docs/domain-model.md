@@ -153,7 +153,7 @@ The **Session** owns the seat count, so every **Booking** command that takes or 
 ### Booking
 
 - **Root:** Booking (table `bookings`). Points to one **Session** and one **Guest** (or a **Walk-in Guest**).
-- **Holds:** **Adult Seats** and **Youth Seats** (or selected **Package Options**), contact, **Payment Method**, **Transfer Slip** (plus **Slip Check** records in `payment_verifications`), **Booking Status**, **Ticket** code, and **snapshots** of the price, **Booking Total**, selected **Package Options**, and **Cancellation Policy** at booking time.
+- **Holds:** **Adult Seats** and **Youth Seats** (or selected **Package Options**), contact, **Payment Method**, **Transfer Slip** (plus **Slip Check** records in `payment_verifications`), **Booking Status**, **Ticket** code, and **snapshots** of the price, **Booking Total**, selected **Package Options**, and **Cancellation Policy** at booking time. A paid **Booking** also keeps a copy of its **PromptPay Target** in `booking_promptpay_targets`, which only the Worker reads (for **Slip Check**) and no one can change.
 - **Rules:**
   - At least one **Seat**, and non-empty Guest contact info (phone number or LINE ID).
   - Only a **Published** **Listing** with an **Open** **Session** that has not started can be booked.

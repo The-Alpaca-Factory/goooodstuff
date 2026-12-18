@@ -95,17 +95,15 @@ export interface SlipCheckDeps {
   fetchImpl?: typeof fetch;
 }
 
-interface ListingTargetRow {
-  payment_destination: {
-    target_type: string | null;
-    target: string | null;
-  } | null;
+interface BookingTargetRow {
+  target_type: string;
+  target: string;
 }
 
-function promptpayTargetOf(listing: ListingTargetRow | null | undefined) {
+function promptpayTargetOf(copy: BookingTargetRow | null) {
   return {
-    promptpayTargetType: listing?.payment_destination?.target_type ?? null,
-    promptpayTarget: listing?.payment_destination?.target ?? null,
+    promptpayTargetType: copy?.target_type ?? null,
+    promptpayTarget: copy?.target ?? null,
   };
 }
 
@@ -426,24 +424,25 @@ async function replayRecordedResult(
   return false;
 }
 
-async function loadListingTarget(
+// The Target copied when the Booking was made: a later QR swap must not fail a correct slip
+async function loadBookingTarget(
   deps: SlipCheckDeps,
-  booking: BookingRecord,
-): Promise<ListingTargetRow | null | undefined> {
-  const bookingId = booking.id;
-  const { data: listing, error: listingError } = await deps.admin
-    .from('listings')
-    .select('payment_destination:listing_payment_destination')
-    .eq('id', booking.listing_id)
-    .maybeSingle<ListingTargetRow>();
-  if (listingError) {
+  bookingId: string,
+): Promise<BookingTargetRow | null> {
+  const { data, error } = await deps.admin
+    .from('booking_promptpay_targets')
+    .select('target_type, target')
+    .eq('booking_id', bookingId)
+    .maybeSingle<BookingTargetRow>();
+  if (error) {
     // The check goes on without a receiver and the Host reviews the slip
     log('warn', 'slip check could not read the PromptPay target', {
       bookingId,
-      message: listingError.message,
+      message: error.message,
     });
+    return null;
   }
-  return listing;
+  return data;
 }
 
 async function applyOutcome(
@@ -547,7 +546,7 @@ export async function processSlipCheck(
     return;
   }
 
-  const listing = await loadListingTarget(deps, booking);
+  const target = await loadBookingTarget(deps, bookingId);
 
   // Only the job that claimed the slip may call the provider (it charges per call)
   const { data: owns, error: startError } = await admin.rpc(
@@ -568,7 +567,7 @@ export async function processSlipCheck(
       id: booking.id,
       total: booking.total,
       createdAt: booking.created_at,
-      ...promptpayTargetOf(listing),
+      ...promptpayTargetOf(target),
     },
     { path, load: () => loadSlip(admin, path, booking.guest_user_id) },
   );

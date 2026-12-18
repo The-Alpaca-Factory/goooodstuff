@@ -5,7 +5,27 @@ export type Database = {
   
   "public": {
           Tables: {
-            "bookings": {
+            "booking_promptpay_targets": {
+                  Row: {
+                    "booking_id": string,"created_at": string,"target": string,"target_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id": string,"created_at"?: string,"target": string,"target_type": string
+                  }
+                  Update: {
+                    "booking_id"?: string,"created_at"?: string,"target"?: string,"target_type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_promptpay_targets_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: true
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bookings": {
                   Row: {
                     "adults": number,"cancellation_policy_snapshot": string,"cancelled_at": string | null,"checked_in_at": string | null,"created_at": string,"guest_contact": string,"guest_name": string,"guest_note": string | null,"guest_user_id": string | null,"id": string,"is_walk_in": boolean,"listing_id": string,"overdue_reminder_sent_at": string | null,"payment_method": string,"refunded_at": string | null,"rejection_reason": string | null,"seat_count": number | null,"selected_options": NonNullable<Json>,"session_id": string,"slip_check_job_id": string | null,"slip_check_requested_at": string | null,"slip_replaced_at": string | null,"status": string,"studio_id": string,"subtotal": number,"ticket_code": string,"total": number,"transfer_slip_path": string | null,"transfer_slip_ref_hint": string | null,"unit_price_snapshot": number,"updated_at": string,"youth_price_snapshot": number,"youths": number
                   }
@@ -215,6 +235,9 @@ isOneToOne: false
           Functions: {
             "assert_booking_rate_limit":
 { Args: { "p_user_id": string }; Returns: undefined
+                           },
+"backfill_booking_promptpay_targets":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "claim_slip_check":
 { Args: { "p_booking_id": string }; Returns: string
