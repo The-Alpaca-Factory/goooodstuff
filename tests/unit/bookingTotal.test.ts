@@ -42,6 +42,15 @@ describe('computeBookingTotal', () => {
     expect(result.seatsFit).toBe(true);
   });
 
+  it('is 0 but not free for 0 adults and 1 youth when the youth price is 0', () => {
+    const result = run({
+      listing: { price: 500, youthPrice: 0, youthAllowed: true },
+      adults: 0,
+      youths: 1,
+    });
+    expect(result).toMatchObject({ total: 0, isFreeListing: false });
+  });
+
   it('prices Youth Seats at 0 and flags them when youth is not allowed', () => {
     const result = run({
       listing: { price: 500, youthPrice: 300, youthAllowed: false },

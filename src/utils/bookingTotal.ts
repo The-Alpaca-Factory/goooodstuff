@@ -56,7 +56,7 @@ export function computeBookingTotal(input: BookingTotalInput): BookingTotal {
         (candidate) => candidate.id === item.id,
       );
       if (!option) continue;
-      total += option.price * item.quantity;
+      total += Math.round(option.price) * item.quantity;
       seats += option.seatsPerUnit * item.quantity;
     }
   } else {

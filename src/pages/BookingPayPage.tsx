@@ -242,7 +242,6 @@ export default function BookingPayPage() {
     !isSubmitting &&
     !processingSlip &&
     !isFreeListing &&
-    totalPrice > 0 &&
     !isSessionSoldOut &&
     hasStaticPromptPay &&
     Boolean(preparedSlip) &&
@@ -512,7 +511,7 @@ export default function BookingPayPage() {
 
         {isSessionSoldOut && (
           <PayAlert>
-            This session doesn&apos;t have enough seats left for{' '}
+            This session is no longer available for{' '}
             {formatPartySummary({ adults: safeAdults, youths })}. Go back to
             choose another session.
           </PayAlert>
