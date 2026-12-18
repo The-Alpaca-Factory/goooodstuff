@@ -12,8 +12,11 @@ describe('isPrefillableContact', () => {
     '+66 81 234 5678',
     '+66812345678',
     '021234567',
+    '+66 081-234-5678',
     'mylineid',
     'mint.line_99',
+    '@lineid',
+    '@shopname',
   ])('keeps %s', (value) => {
     expect(isPrefillableContact(value)).toBe(true);
   });
@@ -21,7 +24,7 @@ describe('isPrefillableContact', () => {
   it.each([
     'a@b.co',
     'mint@example.com',
-    '@lineid',
+    '@a@b.co',
     'x@y',
     '',
     '   ',
