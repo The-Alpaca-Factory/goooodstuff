@@ -10,6 +10,7 @@ import {
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
+import { ownProfileName } from '../utils/ownProfileName';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { invalidateListingCache } from '../services/listingPrefetch';
 import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
@@ -113,7 +114,7 @@ export default function BookingReviewPage() {
     name:
       guestFromState.name ||
       dbProfile?.display_name?.trim() ||
-      profile.name?.trim() ||
+      ownProfileName(profile, user?.id) ||
       '',
     contact:
       guestFromState.contact ||
@@ -128,7 +129,9 @@ export default function BookingReviewPage() {
   // Not isTouched: a submit marks every field as touched
   useEffect(() => {
     const dbName =
-      dbProfile?.display_name?.trim() || profile.name?.trim() || '';
+      dbProfile?.display_name?.trim() ||
+      ownProfileName(profile, user?.id) ||
+      '';
     if (
       dbName &&
       !form.getFieldValue('name') &&
@@ -136,7 +139,7 @@ export default function BookingReviewPage() {
     ) {
       form.setFieldValue('name', dbName, { dontUpdateMeta: true });
     }
-  }, [form, dbProfile?.display_name, profile.name]);
+  }, [form, dbProfile?.display_name, profile, user?.id]);
 
   useEffect(() => {
     const nextContact = resolveInitialContact(
@@ -230,7 +233,7 @@ export default function BookingReviewPage() {
     const resolvedName =
       name.trim() ||
       dbProfile?.display_name?.trim() ||
-      profile.name?.trim() ||
+      ownProfileName(profile, user?.id) ||
       'Guest';
     const trimmedNote = note.trim();
 

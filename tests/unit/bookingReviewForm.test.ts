@@ -196,7 +196,7 @@ describe('Review Booking: prefill', () => {
 
   it('falls back to the account profile, then the saved profile', async () => {
     setAccount({ display_name: ' Db Name ', contact_phone_or_line: ' 0899 ' });
-    setStore({ name: 'Local', contact: '0811' });
+    setStore({ id: 'u1', name: 'Local', contact: '0811' });
     await render();
     expect(field(NAME).value).toBe('Db Name');
     expect(field(CONTACT).value).toBe('0899');
@@ -204,10 +204,22 @@ describe('Review Booking: prefill', () => {
     act(() => root.unmount());
     root = createRoot(container);
     setAccount(null);
-    setStore({ name: ' Local ', contact: '0811' });
+    setStore({ id: 'u1', name: ' Local ', contact: '0811' });
     await render();
     expect(field(NAME).value).toBe('Local');
     expect(field(CONTACT).value).toBe('0811');
+  });
+
+  it('does not seed the name from the placeholder profile of another or no User', async () => {
+    setAccount(null);
+    setStore({ name: 'Panisara' });
+    await render();
+    expect(field(NAME).value).toBe('');
+    act(() => root.unmount());
+    root = createRoot(container);
+    setStore({ id: 'u2', name: 'Other' });
+    await render();
+    expect(field(NAME).value).toBe('');
   });
 
   it('ignores an email in the saved profile contact', async () => {
