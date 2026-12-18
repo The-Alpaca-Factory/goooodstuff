@@ -45,6 +45,11 @@ export default function ProfilePage() {
   const { profileStatus, retryProfile } = useAccount();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  // The store keeps the placeholder profile until its hydration effect has run for this User
+  const showLoading =
+    profileStatus === 'loading' ||
+    (profileStatus === 'ready' && Boolean(user) && profile.id !== user?.id);
+
   const requiresSignIn = requiresUserSignIn({
     authLoading,
     hasSupabaseUser: Boolean(user),
@@ -121,7 +126,7 @@ export default function ProfilePage() {
         <h1 className="gs-title text-[26px] text-foreground">My Profile</h1>
       </header>
 
-      {profileStatus === 'loading' ? (
+      {showLoading ? (
         <LoadingScreen message="Loading your profile…" />
       ) : profileStatus === 'failed' ? (
         <ProfileLoadError onRetry={retryProfile} />

@@ -165,9 +165,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   let profileStatus: ProfileStatus = 'ready';
-  if (user && !dbProfile) {
-    profileStatus =
-      retrying || hydratedUserId !== user.id ? 'loading' : 'failed';
+  if (user) {
+    if (authLoading || retrying || hydratedUserId !== user.id) {
+      profileStatus = 'loading';
+    } else if (!dbProfile) {
+      profileStatus = 'failed';
+    }
   }
 
   const accountValue = useMemo<AccountValue>(

@@ -11,6 +11,8 @@ export function ProfileLoadError({
     setRetrying(true);
     try {
       await onRetry();
+    } catch {
+      // The status already shows the failure
     } finally {
       setRetrying(false);
     }

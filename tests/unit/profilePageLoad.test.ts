@@ -36,9 +36,10 @@ const REAL_PROFILE = {
 function makeAuth(
   status: ProfileStatus,
   dbProfile: ProfileRow | null,
+  authLoading = false,
 ): AuthFakeValue {
   return {
-    authLoading: false,
+    authLoading,
     forcedSignOutCount: 0,
     session: null,
     user: { id: 'u1', email: 'real@example.com' },
@@ -108,6 +109,18 @@ describe('Profile page before the profile has loaded', () => {
     expect(retry).toBeDefined();
     await act(async () => retry!.click());
     expect(retryProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no form while the store still holds the placeholder profile (account loading)', () => {
+    mount(makeAuth('loading', REAL_PROFILE, true));
+    expect(container.querySelector('form')).toBeNull();
+    expect(container.textContent).not.toContain('Panisara');
+  });
+
+  it('shows no form when the store profile is not the signed-in User', () => {
+    mount(makeAuth('ready', REAL_PROFILE, true));
+    expect(container.querySelector('form')).toBeNull();
+    expect(container.textContent).not.toContain('Panisara');
   });
 
   it('keeps the saved name and lists on a contact-only save after loading', async () => {

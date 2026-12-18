@@ -17,6 +17,7 @@ import {
 import { ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
+import { ownProfileName } from '../utils/ownProfileName';
 import { invalidateListingCache } from '../services/listingPrefetch';
 import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
 import { FreeListingNotice } from '../components/booking/FreeListingNotice';
@@ -222,7 +223,7 @@ export default function BookingPayPage() {
   const guestName =
     guestFromState.name ||
     dbProfile?.display_name?.trim() ||
-    profile.name?.trim() ||
+    ownProfileName(profile, user?.id) ||
     'Guest';
   const guestNote = guestFromState.note ?? '';
   const startSignIn = () => {

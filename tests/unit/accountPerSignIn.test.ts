@@ -209,4 +209,17 @@ describe('profile status for the signed-in User', () => {
     await reads[reads.length - 1].finish(null);
     expect(account.profileStatus).toBe('ready');
   });
+
+  it('is loading while the account still loads even though the profile arrived', async () => {
+    await act(async () => handlers().onSettled());
+    await act(async () => {
+      handlers().setSession({ user: { id: 'A' } } as never);
+      void handlers().hydrate('A');
+    });
+    await act(async () => {
+      mocks.fetchAccount.mock.calls[0][2]({ id: 'A' } as ProfileRow);
+    });
+    expect(auth.authLoading).toBe(true);
+    expect(account.profileStatus).toBe('loading');
+  });
 });
