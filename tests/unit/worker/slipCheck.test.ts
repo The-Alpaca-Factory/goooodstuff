@@ -97,11 +97,13 @@ function setup(options: {
   slipReplacedAt?: string | null;
   conflict?: 'active' | 'other' | 'hint' | 'none';
   target?: { type: string; target: string } | null;
-  ownQr?: boolean;
-  studioTarget?: { type: string; target: string } | null;
+  liveListingTarget?: { type: string; target: string };
   insertError?: Db['insertError'];
 }) {
-  const own = options.ownQr !== false;
+  const copy =
+    'target' in options
+      ? options.target
+      : { type: 'phone', target: '0812345678' };
   const db: Db = {
     tables: {
       bookings: [
@@ -118,20 +120,15 @@ function setup(options: {
           session_id: 'ss1',
         },
       ],
+      booking_promptpay_targets: copy
+        ? [{ booking_id: 'b1', target_type: copy.type, target: copy.target }]
+        : [],
       listings: [
         {
           id: 'l1',
           payment_destination: {
-            target_type: own
-              ? 'target' in options
-                ? (options.target?.type ?? null)
-                : 'phone'
-              : (options.studioTarget?.type ?? null),
-            target: own
-              ? 'target' in options
-                ? (options.target?.target ?? null)
-                : '0812345678'
-              : (options.studioTarget?.target ?? null),
+            target_type: options.liveListingTarget?.type ?? null,
+            target: options.liveListingTarget?.target ?? null,
           },
         },
       ],
@@ -432,11 +429,10 @@ describe('processSlipCheck', () => {
     expect(db.inserted[0]).toMatchObject({ status: 'needs_host_review' });
   });
 
-  it('uses the Studio default target when the Listing has no QR of its own', async () => {
+  it('uses the Target copied onto the Booking, not the QR the Listing has now', async () => {
     const db = setup({
-      ownQr: false,
-      target: null,
-      studioTarget: { type: 'national_id', target: '1234567890123' },
+      target: { type: 'national_id', target: '1234567890123' },
+      liveListingTarget: { type: 'phone', target: '0899999999' },
     });
     const { verifier, done } = run(db, passed);
     await done;
