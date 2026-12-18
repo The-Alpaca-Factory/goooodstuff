@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { LogIn, LogOut, Menu } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
-import { useAuthSession } from '../store/auth';
+import { useAccount, useAuthSession } from '../store/auth';
+import { LoadingScreen } from '../components/LoadingScreen';
+import { ProfileLoadError } from '../components/profile/ProfileLoadError';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { NavDrawer } from '../components/NavDrawer';
 import { AnalyticsSection } from '../components/profile/AnalyticsSection';
@@ -40,6 +42,7 @@ export default function ProfilePage() {
   }, [ensureSavedListings]);
 
   const { authLoading, user } = useAuthSession();
+  const { profileStatus, retryProfile } = useAccount();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const requiresSignIn = requiresUserSignIn({
@@ -118,69 +121,75 @@ export default function ProfilePage() {
         <h1 className="gs-title text-[26px] text-foreground">My Profile</h1>
       </header>
 
-      <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-10 pt-3">
-        <ProfileHero
-          profile={profile}
-          isGuest={requiresSignIn}
-          upcomingCount={requiresSignIn ? 0 : upcomingCount}
-          savedCount={savedListings.length}
-          completedCount={requiresSignIn ? 0 : completedCount}
-        />
+      {profileStatus === 'loading' ? (
+        <LoadingScreen message="Loading your profile…" />
+      ) : profileStatus === 'failed' ? (
+        <ProfileLoadError onRetry={retryProfile} />
+      ) : (
+        <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-10 pt-3">
+          <ProfileHero
+            profile={profile}
+            isGuest={requiresSignIn}
+            upcomingCount={requiresSignIn ? 0 : upcomingCount}
+            savedCount={savedListings.length}
+            completedCount={requiresSignIn ? 0 : completedCount}
+          />
 
-        <ContactDetailsSection
-          profile={profile}
-          requiresSignIn={requiresSignIn}
-          updateProfile={updateProfile}
-          showToast={showToast}
-        />
+          <ContactDetailsSection
+            profile={profile}
+            requiresSignIn={requiresSignIn}
+            updateProfile={updateProfile}
+            showToast={showToast}
+          />
 
-        <InterestsSection
-          profile={profile}
-          onToggleInterest={handleToggleInterest}
-          onRemoveCustomCategory={handleRemoveCustomCategory}
-        />
+          <InterestsSection
+            profile={profile}
+            onToggleInterest={handleToggleInterest}
+            onRemoveCustomCategory={handleRemoveCustomCategory}
+          />
 
-        <NeighborhoodsSection
-          profile={profile}
-          customSavedAreas={customSavedAreas}
-          onToggleArea={handleToggleArea}
-        />
+          <NeighborhoodsSection
+            profile={profile}
+            customSavedAreas={customSavedAreas}
+            onToggleArea={handleToggleArea}
+          />
 
-        <SavedListingsSection
-          savedListings={savedListings}
-          onRemove={(slug) => {
-            toggleSave(slug);
-            showToast('Removed from saved');
-          }}
-        />
+          <SavedListingsSection
+            savedListings={savedListings}
+            onRemove={(slug) => {
+              toggleSave(slug);
+              showToast('Removed from saved');
+            }}
+          />
 
-        <AnalyticsSection
-          consent={analyticsConsent}
-          onChange={setAnalyticsChoice}
-        />
+          <AnalyticsSection
+            consent={analyticsConsent}
+            onChange={setAnalyticsChoice}
+          />
 
-        <section className="border-t border-border pt-5">
-          {requiresSignIn ? (
-            <Link
-              to="/login?redirect=%2Fprofile"
-              state={{ from: '/profile' }}
-              className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-sm hover:opacity-95"
-            >
-              <LogIn size={15} strokeWidth={2.2} aria-hidden="true" />
-              <span>Sign In / Create Account</span>
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99]"
-            >
-              <LogOut size={15} strokeWidth={2.1} aria-hidden="true" />
-              <span>Sign out · Try Sign Up / Log In</span>
-            </button>
-          )}
-        </section>
-      </div>
+          <section className="border-t border-border pt-5">
+            {requiresSignIn ? (
+              <Link
+                to="/login?redirect=%2Fprofile"
+                state={{ from: '/profile' }}
+                className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-sm hover:opacity-95"
+              >
+                <LogIn size={15} strokeWidth={2.2} aria-hidden="true" />
+                <span>Sign In / Create Account</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99]"
+              >
+                <LogOut size={15} strokeWidth={2.1} aria-hidden="true" />
+                <span>Sign out · Try Sign Up / Log In</span>
+              </button>
+            )}
+          </section>
+        </div>
+      )}
 
       <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>

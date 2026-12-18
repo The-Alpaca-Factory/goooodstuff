@@ -11,8 +11,13 @@ export interface AuthSessionValue {
   signOutAuth: () => Promise<void>;
 }
 
+export type ProfileStatus = 'loading' | 'ready' | 'failed';
+
 export interface AccountValue {
   dbProfile: ProfileRow | null;
+  // Signed-in User only: a signed-out visitor is always 'ready'
+  profileStatus: ProfileStatus;
+  retryProfile: () => Promise<void>;
   dbStudio: StudioRow | null;
   refreshProfileAndStudio: () => Promise<void>;
   saveProfileToDb: (patch: ProfileDbPatch) => Promise<{ error: string | null }>;
