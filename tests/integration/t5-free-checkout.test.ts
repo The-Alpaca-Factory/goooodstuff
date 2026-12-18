@@ -597,6 +597,28 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
       expect(session?.booked_seats).toBe(1);
     });
 
+    it('returns the Checked In Booking for a repeat request', async () => {
+      const { sessionId } = await setup({ capacity: 4 });
+      const guestA = await newGuest('a');
+
+      const first = await bookFree(guestA, sessionId, 2);
+      const { error: updErr } = await adminClient
+        .from('bookings')
+        .update({ status: 'checked_in' })
+        .eq('id', first.id);
+      expect(updErr).toBeNull();
+
+      const again = await bookFree(guestA, sessionId, 1);
+      expect(again.id).toBe(first.id);
+
+      const { data: session } = await adminClient
+        .from('sessions')
+        .select('booked_seats')
+        .eq('id', sessionId)
+        .single();
+      expect(session?.booked_seats).toBe(2);
+    });
+
     it('still lets another User book the same Session', async () => {
       const { sessionId } = await setup({ capacity: 4 });
       const guestA = await newGuest('a');

@@ -93,13 +93,13 @@ begin
       using errcode = 'P0002';
   end if;
 
-  -- One live free Booking per Guest per Session: a repeat request returns it and takes no Seats.
+  -- One live (confirmed or checked in) free Booking per Guest per Session: a repeat request returns it and takes no Seats.
   select b.*
     into v_booking
     from public.bookings b
    where b.session_id = p_session_id
      and b.guest_user_id = v_user_id
-     and b.status = 'confirmed'
+     and b.status in ('confirmed', 'checked_in')
    order by b.created_at
    limit 1;
 
