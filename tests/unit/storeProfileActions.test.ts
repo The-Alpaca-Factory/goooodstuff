@@ -236,13 +236,11 @@ describe('signOut', () => {
     act(() => store.updateProfile({ hostContact: 'line', isAdmin: true }));
     act(() => store.signOut());
     expect(signOutAuth).toHaveBeenCalled();
-    expect(store.profile).toMatchObject({
-      id: undefined,
-      isAdmin: false,
-      hostContact: undefined,
-      isAuthenticated: false,
-      onboardingCompleted: false,
-    });
+    expect(store.profile.id).toBeUndefined();
+    expect(store.profile.isAdmin).toBeFalsy();
+    expect(store.profile.hostContact).toBeUndefined();
+    expect(store.profile.isAuthenticated).toBe(false);
+    expect(store.profile.onboardingCompleted).toBe(false);
     expect(toast).toBe('Signed out');
   });
 

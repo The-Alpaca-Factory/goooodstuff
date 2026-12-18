@@ -194,22 +194,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
     if (user) {
       void signOutAuth();
     }
-    setState((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        id: undefined,
-        isAdmin: false,
-        studioId: undefined,
-        studioVerificationStatus: undefined,
-        studioVerificationLink: undefined,
-        studioVerificationNote: undefined,
-        studioRejectionNote: undefined,
-        hostContact: undefined,
-        isAuthenticated: false,
-        onboardingCompleted: false,
-      },
-    }));
+    setState((prev) => ({ ...prev, profile: DEFAULT_PROFILE }));
     showToast('Signed out');
   }, [user, signOutAuth, showToast, setState]);
 
