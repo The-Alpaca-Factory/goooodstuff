@@ -64,7 +64,8 @@ export function useWalkInForm({
     [defaultDate, availableDates, liveSessions, listing.defaultDate],
   );
 
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
   const openedRef = useRef(false);
   const hadSessionsRef = useRef(false);
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
@@ -74,6 +75,9 @@ export function useWalkInForm({
 
   const form = useForm({
     defaultValues,
+    listeners: {
+      onChange: () => setServerError(null),
+    },
     validators: {
       onSubmit: ({ value }) =>
         toFormErrors({
@@ -87,13 +91,13 @@ export function useWalkInForm({
         value.selectedSessionId,
       );
       if (!session) {
-        setSubmitError(WALK_IN_NO_SESSION_ERROR);
+        setSessionError(WALK_IN_NO_SESSION_ERROR);
         return;
       }
       const totalGuests = value.adults + value.youth;
       const seatError = getWalkInSeatError(session, totalGuests);
       if (seatError) {
-        setSubmitError(seatError);
+        setSessionError(seatError);
         return;
       }
 
@@ -109,7 +113,7 @@ export function useWalkInForm({
       });
 
       if (error || !booking) {
-        setSubmitError(
+        setServerError(
           error || 'Unable to add walk-in guest. Please try again.',
         );
         return;
@@ -148,7 +152,8 @@ export function useWalkInForm({
       openedRef.current = true;
       hadSessionsRef.current = liveSessions.length > 0;
       form.reset(start, { keepDefaultValues: true });
-      setSubmitError(null);
+      setSessionError(null);
+      setServerError(null);
       return;
     }
     // Opened before the Sessions loaded: choose the default one now, but keep the typed text
@@ -156,16 +161,18 @@ export function useWalkInForm({
       hadSessionsRef.current = liveSessions.length > 0;
       form.setFieldValue('selectedDate', start.selectedDate);
       form.setFieldValue('selectedSessionId', start.selectedSessionId);
-      setSubmitError(null);
+      setSessionError(null);
       return;
     }
+    hadSessionsRef.current = liveSessions.length > 0;
     const { selectedDate: date, selectedSessionId: id } = form.state.values;
     if (resolveSelectedSession(liveSessions, date, id)) {
-      setSubmitError(null);
+      setSessionError(null);
       return;
     }
     form.setFieldValue('selectedSessionId', '');
-    setSubmitError(WALK_IN_NO_SESSION_ERROR);
+    // With no Session left, the picker's empty message is enough
+    setSessionError(liveSessions.length > 0 ? WALK_IN_NO_SESSION_ERROR : null);
   }, [open, initialDate, liveSessions, form]);
 
   useEffect(() => {
@@ -194,8 +201,11 @@ export function useWalkInForm({
     adults * listing.price +
     (listing.youthAllowed ? youth * listing.youthPrice : 0);
 
+  const clearServerError = () => setServerError(null);
+
   const handleSelectDate = (dateIso: string) => {
-    setSubmitError(null);
+    setSessionError(null);
+    setServerError(null);
     const preferred = pickSessionOnDate(liveSessions, dateIso);
     const next = guestsAfterDateChange({ adults, youth }, preferred);
     form.setFieldValue('selectedDate', dateIso);
@@ -205,7 +215,8 @@ export function useWalkInForm({
   };
 
   const handleSelectLiveSession = (session: Session) => {
-    setSubmitError(null);
+    setSessionError(null);
+    setServerError(null);
     const next = guestsAfterSessionChange({ adults, youth }, session);
     form.setFieldValue('selectedSessionId', session.id);
     form.setFieldValue('adults', next.adults);
@@ -214,7 +225,8 @@ export function useWalkInForm({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setSubmitError(null);
+    setSessionError(null);
+    setServerError(null);
     clearSubmitErrors(form);
     await form.handleSubmit();
   };
@@ -227,11 +239,13 @@ export function useWalkInForm({
     sessionsForSelectedDate,
     adults,
     youth,
-    submitError,
+    sessionError,
+    serverError,
     submitting,
     maxGuests,
     totalGuests,
     liveTotal,
+    clearServerError,
     handleSelectDate,
     handleSelectLiveSession,
     handleSubmit,
