@@ -17,6 +17,7 @@ import {
   fetchBookingById,
   fetchMyBookings,
 } from '../../src/services/bookingsService';
+import { guestCancelBooking } from '../../src/services/cancellationService';
 
 describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RLS', () => {
   const adminClient = createAdminClient();
@@ -393,7 +394,11 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
 
   it('blocks further bookings on a session that is already full', async () => {
     const { sessionId } = await setup({ capacity: 2 });
-    const [guestA, guestB] = await Promise.all([newGuest('a'), newGuest('b')]);
+    const [guestA, guestB, guestC] = await Promise.all([
+      newGuest('a'),
+      newGuest('b'),
+      newGuest('c'),
+    ]);
     await bookFree(guestA, sessionId, 1);
     await bookFree(guestB, sessionId, 1);
 
@@ -405,7 +410,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         guestName: 'Late Guest',
         guestContact: '084-555-0499',
       },
-      guestA.client,
+      guestC.client,
     );
     expect(afterFull.booking).toBeNull();
     expect(afterFull.error).toMatch(/sold out|no longer open/i);
@@ -527,6 +532,86 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         .eq('id', guestABookingId)
         .single();
       expect(verifiedRow?.status).toBe('confirmed');
+    });
+  });
+
+  describe('one live free Booking per Guest per Session (#480)', () => {
+    it('returns the existing Booking for concurrent requests and takes Seats once', async () => {
+      const { sessionId } = await setup({ capacity: 4 });
+      const guestA = await newGuest('a');
+
+      const results = await Promise.all(
+        [1, 2, 3].map(() =>
+          createFreeBooking(
+            {
+              sessionId,
+              adults: 2,
+              youths: 0,
+              guestName: 'Nok Guest A',
+              guestContact: '081-555-0199',
+            },
+            guestA.client,
+          ),
+        ),
+      );
+
+      for (const r of results) expect(r.error).toBeNull();
+      const ids = new Set(results.map((r) => r.booking!.id));
+      expect(ids.size).toBe(1);
+
+      const { data: rows } = await adminClient
+        .from('bookings')
+        .select('id')
+        .eq('session_id', sessionId)
+        .eq('guest_user_id', guestA.id);
+      expect(rows).toHaveLength(1);
+
+      const { data: session } = await adminClient
+        .from('sessions')
+        .select('booked_seats')
+        .eq('id', sessionId)
+        .single();
+      expect(session?.booked_seats).toBe(2);
+    });
+
+    it('makes a new Booking after the Guest cancels', async () => {
+      const { sessionId } = await setup({ capacity: 4 });
+      const guestA = await newGuest('a');
+
+      const first = await bookFree(guestA, sessionId, 2);
+      const cancelRes = await guestCancelBooking(first.id, {
+        client: guestA.client,
+        notifier: null,
+      });
+      expect(cancelRes.error).toBeNull();
+
+      const second = await bookFree(guestA, sessionId, 1);
+      expect(second.id).not.toBe(first.id);
+      expect(second.status).toBe('confirmed');
+
+      const { data: session } = await adminClient
+        .from('sessions')
+        .select('booked_seats')
+        .eq('id', sessionId)
+        .single();
+      expect(session?.booked_seats).toBe(1);
+    });
+
+    it('still lets another User book the same Session', async () => {
+      const { sessionId } = await setup({ capacity: 4 });
+      const guestA = await newGuest('a');
+      const guestB = await newGuest('b');
+
+      const a = await bookFree(guestA, sessionId, 1);
+      const b = await bookFree(guestB, sessionId, 1);
+      expect(b.id).not.toBe(a.id);
+
+      const { data: session } = await adminClient
+        .from('sessions')
+        .select('booked_seats')
+        .eq('id', sessionId)
+        .single();
+      expect(session?.booked_seats).toBe(2);
     });
   });
 });
