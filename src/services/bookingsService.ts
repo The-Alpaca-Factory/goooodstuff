@@ -687,6 +687,7 @@ export async function createPaidBooking(
 
   if (notifier) {
     try {
+      // The Guest cannot act on a failed Host email; the Booking is saved and the Host sees it in the Guest List
       await notifier('slip_uploaded', {
         id: booking.id,
         ticket_code: booking.ticket_code,

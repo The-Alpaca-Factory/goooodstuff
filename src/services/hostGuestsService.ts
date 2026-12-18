@@ -378,7 +378,6 @@ function dispatchNotification(
       (): HostNotificationOutcome => ({ dispatched: true, error: null }),
       (err: unknown): HostNotificationOutcome => {
         const message = err instanceof Error ? err.message : fallbackMessage;
-        console.error(message, err);
         return { dispatched: false, error: message };
       },
     );

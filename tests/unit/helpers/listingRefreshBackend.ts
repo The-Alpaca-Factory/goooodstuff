@@ -148,7 +148,12 @@ export const fakeCancellationService = {
     if (error) return { bookings: [], error };
     backend.sessionCancelled = true;
     backend.seats = CAPACITY;
-    return { bookings: [], error: null };
+    return {
+      bookings: [],
+      error: null,
+      notificationsDispatched: 0,
+      notificationErrors: [],
+    };
   },
 };
 

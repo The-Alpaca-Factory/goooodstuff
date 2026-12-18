@@ -70,11 +70,10 @@ describe('host approve and reject do not wait for the notifier', () => {
     });
   });
 
-  it('logs a failed notification without rejecting', async () => {
+  it('reports a failed notification without rejecting', async () => {
     const { client } = makeClient(
       makeRow({ status: 'rejected', rejection_reason: 'blurry' }),
     );
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const notifier = vi.fn().mockRejectedValue(new Error('smtp down'));
 
     const res = await rejectHostBooking('b1', 'blurry', { client, notifier });
@@ -84,8 +83,6 @@ describe('host approve and reject do not wait for the notifier', () => {
       dispatched: false,
       error: 'smtp down',
     });
-    expect(spy).toHaveBeenCalled();
-    spy.mockRestore();
   });
 });
 
