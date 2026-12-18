@@ -88,7 +88,7 @@ export default function BookingReviewPage() {
   const [adults, setAdults] = useState(() => {
     const parsed = Number.parseInt(searchParams.get('adults') ?? '1', 10);
     if (Number.isNaN(parsed)) return 1;
-    return Math.max(0, Math.min(maxSeats(selectedSession), parsed));
+    return Math.max(0, parsed);
   });
 
   const [youths, setYouths] = useState(() => {
@@ -96,7 +96,7 @@ export default function BookingReviewPage() {
     const raw = searchParams.get('youth') ?? searchParams.get('youths') ?? '0';
     const parsed = Number.parseInt(raw, 10);
     if (Number.isNaN(parsed)) return 0;
-    return Math.max(0, Math.min(maxSeats(selectedSession), parsed));
+    return Math.max(0, parsed);
   });
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -157,7 +157,7 @@ export default function BookingReviewPage() {
 
   const maxGuests = useMemo(() => {
     if (!listing) return maxSeats(null);
-    return maxSeats(selectedSession);
+    return maxSeats(selectedSession, listing);
   }, [listing, selectedSession]);
 
   useEffect(() => {

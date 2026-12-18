@@ -102,7 +102,7 @@ export default function BookingDatePage() {
       10,
     );
     if (Number.isNaN(raw)) return 0;
-    return Math.max(0, Math.min(maxSeats(initialSession), raw));
+    return Math.max(0, Math.min(maxSeats(initialSession, listing), raw));
   }, [listing, searchParams, initialSession]);
 
   const initialAdults = useMemo(() => {
@@ -111,7 +111,7 @@ export default function BookingDatePage() {
     if (rawParam === null) return 1;
     const raw = Number.parseInt(rawParam, 10);
     if (Number.isNaN(raw)) return 1;
-    return Math.max(0, Math.min(maxSeats(initialSession), raw));
+    return Math.max(0, Math.min(maxSeats(initialSession, listing), raw));
   }, [listing, searchParams, initialSession]);
 
   const initialPeople = useMemo(() => {
@@ -119,8 +119,8 @@ export default function BookingDatePage() {
     const combined = initialAdults + initialYouth;
     const maxCap =
       initialSession && isSessionOpen(initialSession)
-        ? maxSeats(initialSession)
-        : maxSeats(null);
+        ? maxSeats(initialSession, listing)
+        : maxSeats(null, listing);
     if (combined <= 0) return 1;
     return Math.max(1, Math.min(Math.max(1, maxCap), combined));
   }, [listing, initialAdults, initialYouth, initialSession]);
@@ -173,7 +173,7 @@ export default function BookingDatePage() {
       if (!isSessionOpen(selectedSession)) return 0;
       return Math.max(1, maxSeats(selectedSession));
     }
-    return maxSeats(null);
+    return maxSeats(null, listing);
   }, [listing, selectedSession]);
 
   useEffect(() => {

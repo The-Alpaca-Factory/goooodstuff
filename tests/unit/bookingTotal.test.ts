@@ -140,8 +140,15 @@ describe('maxSeats', () => {
     expect(maxSeats(session({ remainingSeats: 0 }))).toBe(0);
   });
 
-  it('is 8 when no Session is selected', () => {
+  it('is the Listing max group size when no Session is selected', () => {
+    expect(maxSeats(null, { maxGroupSize: 12 })).toBe(12);
+    expect(maxSeats(session({ remainingSeats: 3 }), { maxGroupSize: 12 })).toBe(
+      3,
+    );
+  });
+
+  it('is 8 with no Session and no max group size', () => {
     expect(maxSeats(null)).toBe(SEATS_WITHOUT_SESSION);
-    expect(SEATS_WITHOUT_SESSION).toBe(8);
+    expect(maxSeats(null, null)).toBe(8);
   });
 });
