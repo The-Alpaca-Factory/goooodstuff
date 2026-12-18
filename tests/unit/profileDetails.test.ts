@@ -26,7 +26,11 @@ describe('buildContactUpdate', () => {
   });
 
   it('clears the contact when empty', () => {
-    expect(buildContactUpdate('Nok', 'Nok', '  ').contact).toBeUndefined();
+    const update = buildContactUpdate('Nok', 'Nok', '  ');
+    expect(update.contact).toBeUndefined();
+    expect('contact' in update).toBe(true);
+    expect(update.phone).toBeUndefined();
+    expect('phone' in update).toBe(true);
   });
 });
 

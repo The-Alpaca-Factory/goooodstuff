@@ -89,6 +89,8 @@ export type FetchMyListingResult = Result<{
 
 export type HostListingMutationResult = Result<{
   listing: Listing | null;
+  // An edit saves the Listing before its Sessions, so a Session error can follow a Listing that changed
+  listingSaved?: boolean;
 }>;
 
 export type UpdateSessionCapacityResult = Result<{
@@ -1030,7 +1032,7 @@ export async function updateListingWithSessions(
 
   const sessionsError = await applySessionPlan(client, listingId, planned.plan);
   if (sessionsError !== null) {
-    return { listing: null, error: sessionsError };
+    return { listing: null, error: sessionsError, listingSaved: true };
   }
 
   return fetchListingById(client, listingId);

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useForm, useSelector } from '@tanstack/react-form';
 import { track } from '../../services/analytics';
+import { useRefreshSeats } from './useRefreshSeats';
 import { useAppStore } from '../../store/appStore';
 import type { Booking, Listing, Session } from '../../types';
 import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
@@ -42,6 +43,7 @@ export function useWalkInForm({
   onAdded,
 }: UseWalkInFormOptions) {
   const { bookingActions, showToast } = useAppStore();
+  const refreshSeats = useRefreshSeats(listing.slug);
 
   const liveSessions = useMemo<Session[]>(
     () => getLiveSessions(listing.sessions),
@@ -120,6 +122,7 @@ export function useWalkInForm({
       }
 
       if (value.checkInNow) track('guest_checked_in');
+      refreshSeats();
       showToast(
         value.checkInNow
           ? `Added & checked in ${guestName}`

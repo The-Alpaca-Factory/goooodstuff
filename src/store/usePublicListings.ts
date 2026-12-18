@@ -17,6 +17,8 @@ export function usePublicListings(savedSlugs: string[]) {
   );
   const [savedExtraListings, setSavedExtraListings] = useState<Listing[]>([]);
   const savedFetchAttemptedRef = useRef(new Set<string>());
+  const savedExtraRef = useRef<Listing[]>([]);
+  savedExtraRef.current = savedExtraListings;
   const [listingsLoading, setListingsLoading] = useState<boolean>(false);
   const [listingsLoaded, setListingsLoaded] = useState<boolean>(
     injectedListings !== null,
@@ -56,6 +58,18 @@ export function usePublicListings(savedSlugs: string[]) {
 
   // Background reload after a Seat change; skipped when Discover never loaded the list (#263)
   const refreshLoadedListings = useCallback(async () => {
+    // A Saved Listing outside the first page is read by slug, so it needs its own read
+    const savedSlugsLoaded = savedExtraRef.current.map((l) => l.slug);
+    if (savedSlugsLoaded.length > 0) {
+      void fetchListingsBySlugs(savedSlugsLoaded)
+        .then(({ listings, error }) => {
+          if (error || listings.length === 0) return;
+          setSavedExtraListings((prev) =>
+            prev.map((p) => listings.find((l) => l.slug === p.slug) ?? p),
+          );
+        })
+        .catch(() => {});
+    }
     if (!listingsRequestedRef.current) return;
     const seq = ++requestSeqRef.current;
     try {

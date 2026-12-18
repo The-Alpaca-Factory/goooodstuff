@@ -110,12 +110,10 @@ export function AppStoreProvider({
         ...prev.profile,
         id: user.id,
         name: displayName,
-        email: dbEmail || prev.profile.email,
-        phone:
-          dbContact && /^[+\d]/.test(dbContact)
-            ? dbContact
-            : prev.profile.phone,
-        contact: dbContact ?? (dbEmail || undefined),
+        email: dbEmail,
+        // Never the placeholder phone of DEFAULT_PROFILE as this User's data
+        phone: dbContact && /^[+\d]/.test(dbContact) ? dbContact : '',
+        contact: dbContact,
         isAdmin: Boolean(dbProfile.is_admin),
         role: dbStudio ? 'host' : 'guest',
         studioId: dbStudio?.id,

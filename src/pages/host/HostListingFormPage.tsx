@@ -229,6 +229,10 @@ function ListingFormScreen() {
         : await createListingWithSessions(dbInput);
 
     if (result.error || !result.listing) {
+      if (result.listingSaved && existingListing?.slug) {
+        invalidateListingCache(existingListing.slug);
+        void refreshPublicListings();
+      }
       setSubmitError(
         result.error || 'Unable to save workshop. Please try again.',
       );

@@ -82,6 +82,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
         activate(loaded);
       })
       .catch(() => {
+        // Analytics must never affect the app; events stay dropped when the SDK fails to load
         if (current !== generation) return;
         loading = false;
         queue = [];

@@ -25,13 +25,16 @@ const saveProfileToDb = vi.fn();
 const signOutAuth = vi.fn();
 const refreshProfileAndStudio = vi.fn();
 
-function makeAuth(user: { id: string } | null): AuthFakeValue {
+function makeAuth(
+  user: { id: string } | null,
+  dbProfile: unknown = null,
+): AuthFakeValue {
   return {
     authLoading: false,
     forcedSignOutCount: 0,
     session: null,
     user,
-    dbProfile: null,
+    dbProfile,
     dbStudio: null,
     saveProfileToDb,
     signOutAuth,
@@ -49,13 +52,13 @@ function Reader() {
   return null;
 }
 
-function mount(user: { id: string } | null) {
+function mount(user: { id: string } | null, dbProfile: unknown = null) {
   root = createRoot(document.createElement('div'));
   act(() => {
     root.render(
       createElement(
         AuthFake,
-        { value: makeAuth(user) },
+        { value: makeAuth(user, dbProfile) },
         createElement(
           ToastProvider,
           null,
@@ -106,6 +109,36 @@ describe('updateProfile', () => {
       contact_phone_or_line: '081-234-5678',
       favorite_neighborhoods: ['Ari'],
     });
+  });
+
+  it('sends null for an empty contact and clears it locally', () => {
+    mount({ id: 'u1' });
+    act(() => store.updateProfile({ contact: '   ' }));
+    expect(saveProfileToDb).toHaveBeenCalledWith({
+      contact_phone_or_line: null,
+    });
+    act(() => store.updateProfile({ contact: undefined, phone: undefined }));
+    expect(saveProfileToDb).toHaveBeenLastCalledWith({
+      contact_phone_or_line: null,
+    });
+    expect(store.profile.contact).toBeUndefined();
+    expect(store.profile.phone).toBeUndefined();
+  });
+
+  it('leaves the contact empty after a load when none is saved', () => {
+    mount(
+      { id: 'u1' },
+      {
+        id: 'u1',
+        display_name: 'Nok',
+        email: 'nok@example.com',
+        contact_phone_or_line: null,
+        interests: [],
+        custom_categories: [],
+        favorite_neighborhoods: [],
+      },
+    );
+    expect(store.profile.contact).toBeUndefined();
   });
 
   it('shows a toast when the sync fails', async () => {

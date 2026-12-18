@@ -20,6 +20,7 @@ export function readInjectedListingHero(
     if (hero.slug !== slug || typeof hero.url !== 'string') return null;
     return { url: hero.url, alt: typeof hero.alt === 'string' ? hero.alt : '' };
   } catch {
+    // Bad injected JSON: the hero loads with the Listing instead
     return null;
   }
 }
