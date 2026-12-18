@@ -60,10 +60,10 @@ export default function BookingReviewPage() {
   const { authLoading, user } = useAuthSession();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
 
-  const handoffHandled = useRef(false);
   useEffect(() => {
     // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
-    if (authLoading || handoffHandled.current) return;
+    if (authLoading) return;
+    // No once-guard: Login can navigate here a second time and bring the handoff code back
     const resume = resumeCheckout(
       {
         pathname: location.pathname,
@@ -73,7 +73,6 @@ export default function BookingReviewPage() {
       guestFromState,
     );
     if (!resume) return;
-    handoffHandled.current = true;
     navigate(resume.to, { replace: true, state: resume.state });
   }, [
     authLoading,

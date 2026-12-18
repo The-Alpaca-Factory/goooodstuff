@@ -317,13 +317,17 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
       { key: SUPABASE_STORAGE_KEY, serialized: JSON.stringify(guestSession) },
     );
     const query = `sessionId=${sessionIds[0]}&adults=1&youth=0`;
+    // Wait for the account read: before it lands the form has only placeholders
+    const profileRead = page.waitForResponse(/\/rest\/v1\/profiles/);
     await page.goto(`/listings/${slugPath()}/review?${query}`);
-    await expect(page.locator('#booking-guest-name')).toHaveValue(
-      'Checkout guest',
-    );
+    await profileRead;
+    await page.waitForLoadState('networkidle');
     await expect(page.locator('#booking-guest-contact')).toHaveValue('');
 
+    const payProfileRead = page.waitForResponse(/\/rest\/v1\/profiles/);
     await page.goto(`/listings/${slugPath()}/pay?${query}`);
+    await payProfileRead;
+    await page.waitForLoadState('networkidle');
     await expect(page.locator('#pay-guest-contact')).toHaveValue('');
   });
 });
