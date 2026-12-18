@@ -91,7 +91,7 @@ export function beginSignIn(returnUrl: string): SignInStart {
 }
 
 // The Pay step also saves a handoff copy, because the email link opens a new tab
-export function beginSignInFromPay(
+export function beginSignInWithHandoff(
   location: { pathname: string; search: string },
   guest: GuestDetails,
   ports: CheckoutPorts = {},

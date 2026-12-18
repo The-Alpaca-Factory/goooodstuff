@@ -25,7 +25,11 @@ import { ReviewSummaryCard } from '../components/booking/ReviewSummaryCard';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
 import { requiresUserSignIn } from '../utils/authStatus';
-import { beginSignIn, readCheckout } from '../checkout/checkout';
+import {
+  beginSignInWithHandoff,
+  readCheckout,
+  resumeCheckout,
+} from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
 import type { GuestDetailsValues } from '../utils/guestDetails';
@@ -43,7 +47,7 @@ export default function BookingReviewPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
-  const guestFromState = readCheckout({ state: location.state });
+  const [guestFromState] = useState(() => readCheckout(location));
   const {
     getListing,
     listingsLoading,
@@ -55,6 +59,30 @@ export default function BookingReviewPage() {
   } = useAppStore();
   const { authLoading, user } = useAuthSession();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
+
+  const handoffHandled = useRef(false);
+  useEffect(() => {
+    // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
+    if (authLoading || handoffHandled.current) return;
+    const resume = resumeCheckout(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        state: location.state,
+      },
+      guestFromState,
+    );
+    if (!resume) return;
+    handoffHandled.current = true;
+    navigate(resume.to, { replace: true, state: resume.state });
+  }, [
+    authLoading,
+    guestFromState,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+  ]);
 
   const storeListing = getListing(slug);
   const { liveListing, refreshListing, fetchingListing } = useLiveListing(slug);
@@ -204,9 +232,6 @@ export default function BookingReviewPage() {
     authLoading,
     hasSupabaseUser: Boolean(user),
   });
-  const currentUrl = `${location.pathname}${location.search}`;
-  const signIn = beginSignIn(currentUrl);
-
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
 
   const editParams = new URLSearchParams({
@@ -218,6 +243,28 @@ export default function BookingReviewPage() {
   if (selectedSession) {
     editParams.set('sessionId', selectedSession.id);
   }
+
+  // Saves the Checkout, as Pay does; the email link opens a new tab that continues from the saved copy
+  const startSignIn = () => {
+    const values = form.state.values;
+    const signIn = beginSignInWithHandoff(
+      {
+        pathname: location.pathname,
+        search: `?${new URLSearchParams({
+          ...Object.fromEntries(searchParams),
+          adults: String(safeAdults),
+          youth: String(youths),
+          ...(selectedSession ? { sessionId: selectedSession.id } : {}),
+        }).toString()}`,
+      },
+      {
+        name: values.name.trim() || undefined,
+        contact: values.contact.trim() || undefined,
+        note: values.note.trim() || undefined,
+      },
+    );
+    navigate(signIn.to, { state: signIn.state });
+  };
 
   const handleConfirmFreeBooking = async ({
     name,
@@ -235,7 +282,7 @@ export default function BookingReviewPage() {
     const trimmedNote = note.trim();
 
     if (!user) {
-      navigate(signIn.to, { state: signIn.state });
+      startSignIn();
       return;
     }
     if (!selectedSession) {
@@ -310,7 +357,7 @@ export default function BookingReviewPage() {
 
   const handlePrimaryCta = () => {
     if (requiresSignIn) {
-      navigate(signIn.to, { state: signIn.state });
+      startSignIn();
       return;
     }
     clearSubmitErrors(form);
