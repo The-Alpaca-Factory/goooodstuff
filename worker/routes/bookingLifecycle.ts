@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Env, RouteContext } from '../types';
-import { escapeHtml, jsonResponse } from '../http';
-import { sendEmail } from '../email';
+import { apiError, escapeHtml, forbidden, jsonResponse } from '../http';
+import { senderFrom, sendEmail } from '../email';
 import { errorFields, log } from '../log';
 import { canTrigger, loadCallerIsAdmin } from '../triggerAuth';
 
@@ -218,7 +218,7 @@ async function sendViaResend(
 ): Promise<{ provider: 'resend' | 'dry-run'; id: string }> {
   const result = await sendEmail({
     apiKey: env.RESEND_API_KEY,
-    from: env.EMAIL_FROM ?? 'Goooodstuff <hello@goooodstuff.th>',
+    from: senderFrom(env),
     email,
     tags: [{ name: 'event', value: event }],
     route: 'booking-lifecycle',
@@ -260,10 +260,7 @@ export async function handleBookingLifecycle(
 ) {
   // slip_overdue is a scheduled system job, never a user request
   if (payload.event === 'slip_overdue') {
-    return jsonResponse(
-      { error: 'Not allowed to send this notification' },
-      403,
-    );
+    return forbidden();
   }
 
   const db = ctx.userClient;
@@ -284,13 +281,10 @@ export async function handleBookingLifecycle(
       code: bookingError.code,
       error: bookingError.message,
     });
-    return jsonResponse({ error: 'Could not read the booking' }, 500);
+    return apiError('Could not read the booking', 500);
   }
   if (!booking) {
-    return jsonResponse(
-      { error: 'Not allowed to send this notification' },
-      403,
-    );
+    return forbidden();
   }
 
   const [
@@ -318,7 +312,7 @@ export async function handleBookingLifecycle(
   ]);
 
   if (!studio) {
-    return jsonResponse({ error: 'Studio not found' }, 404);
+    return apiError('Studio not found', 404);
   }
 
   const allowed = canTrigger(payload.event, {
@@ -327,21 +321,15 @@ export async function handleBookingLifecycle(
     isAdmin: callerIsAdmin,
   });
   if (!allowed) {
-    return jsonResponse(
-      { error: 'Not allowed to send this notification' },
-      403,
-    );
+    return forbidden();
   }
 
   if (!REQUIRED_STATUS[payload.event].includes(booking.status)) {
-    return jsonResponse(
-      { ok: false, error: 'Booking status does not match this event' },
-      409,
-    );
+    return apiError('Booking status does not match this event', 409);
   }
 
   if (!ctx.createServiceClient) {
-    return jsonResponse({ error: 'Function is not configured' }, 500);
+    return apiError('Function is not configured', 500);
   }
   // Guests cannot read the Host's profile under RLS, so recipient emails need the service role
   const result = await sendLifecycleEmail(
@@ -358,7 +346,7 @@ export async function handleBookingLifecycle(
   );
 
   if (!result.ok) {
-    return jsonResponse({ ok: false, error: result.error }, result.status);
+    return apiError(result.error, result.status);
   }
   return jsonResponse({
     ok: true,

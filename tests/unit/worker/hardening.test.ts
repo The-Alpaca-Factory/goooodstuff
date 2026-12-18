@@ -87,7 +87,10 @@ describe('API hardening', () => {
   it('returns 400 with the route message for malformed JSON', async () => {
     const res = await handleApiRequest(post('{nope'), envWith(true).env);
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'Invalid JSON request body' });
+    expect(await res.json()).toEqual({
+      ok: false,
+      error: 'Invalid JSON request body',
+    });
     expect(handleHostVerification).not.toHaveBeenCalled();
   });
 
@@ -97,7 +100,10 @@ describe('API hardening', () => {
       envWith(true).env,
     );
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'studioId is required.' });
+    expect(await res.json()).toEqual({
+      ok: false,
+      error: 'studioId is required.',
+    });
     expect(handleHostVerification).not.toHaveBeenCalled();
   });
 
@@ -129,7 +135,7 @@ describe('API hardening', () => {
       envWith(true).env,
     );
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: 'Internal error' });
+    expect(await res.json()).toEqual({ ok: false, error: 'Internal error' });
     const line = JSON.parse(String(errorLog.mock.calls[0][0]));
     expect(line).toMatchObject({
       message: 'unhandled api error',

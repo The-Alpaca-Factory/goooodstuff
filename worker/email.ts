@@ -63,3 +63,8 @@ export async function sendEmail(
     readBody: () => response.json() as Promise<{ id?: string }>,
   };
 }
+
+// EMAIL_FROM is the only sender setting
+export function senderFrom(env: { EMAIL_FROM?: string }): string {
+  return env.EMAIL_FROM?.trim() || 'Goooodstuff <hello@goooodstuff.th>';
+}

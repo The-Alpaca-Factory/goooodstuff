@@ -238,13 +238,13 @@ describe('Resend delivery (characterization)', () => {
     );
   });
 
-  it('reads the sender from RESEND_FROM_EMAIL, not EMAIL_FROM, and trims it', async () => {
+  it('reads the sender from EMAIL_FROM only, and trims it', async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({})));
     await send(
       {
         RESEND_API_KEY: 're_x',
-        RESEND_FROM_EMAIL: '  B <b@x.com> ',
-        EMAIL_FROM: 'A <a@x.com>',
+        RESEND_FROM_EMAIL: 'B <b@x.com>',
+        EMAIL_FROM: '  A <a@x.com> ',
       },
       fetchImpl as unknown as typeof fetch,
     );
@@ -252,7 +252,7 @@ describe('Resend delivery (characterization)', () => {
       (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1]
         .body as string,
     );
-    expect(body.from).toBe('B <b@x.com>');
+    expect(body.from).toBe('A <a@x.com>');
   });
 
   it('trims the API key and treats a blank key as dry-run', async () => {
@@ -300,8 +300,7 @@ describe('Resend delivery (characterization)', () => {
     );
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({
-      sent: false,
-      mode: 'resend',
+      ok: false,
       error: 'Resend API error (422)',
     });
     expect(JSON.parse(error.mock.calls[0][0] as string)).toMatchObject({

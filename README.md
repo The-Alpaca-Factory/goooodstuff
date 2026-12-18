@@ -97,16 +97,15 @@ Every route needs `Authorization: Bearer <Supabase access token>`. The Worker ch
 
 Set these as Worker secrets, one set per Worker. Use the dev project's values for `goooodstuff-dev` and production values for `goooodstuff`. Never put a production value on `goooodstuff-dev`.
 
-| Name                        | Needed | Value                                                                             |
-| --------------------------- | ------ | --------------------------------------------------------------------------------- |
-| `SUPABASE_URL`              | Yes    | `https://<ref>.supabase.co` of that environment's project                         |
-| `SUPABASE_ANON_KEY`         | Yes    | That project's public anon key                                                    |
-| `SUPABASE_SERVICE_ROLE_KEY` | Yes    | That project's service role key (reads recipient emails only)                     |
-| `RESEND_API_KEY`            | No     | Resend API key. Leave it unset for dry-run logging                                |
-| `RESEND_FROM_EMAIL`         | No     | Sender for Host Verification emails. Default `Goooodstuff <hello@goooodstuff.th>` |
-| `EMAIL_FROM`                | No     | Sender for booking emails. Default `Goooodstuff <hello@goooodstuff.th>`           |
-| `ADMIN_NOTIFICATION_EMAIL`  | No     | Where `host_applied` emails go. Default `admin@goooodstuff.th`                    |
-| `SLIP2GO_SECRET_KEY`        | Yes    | That environment's own Slip2Go secret key (a separate account per environment)    |
+| Name                        | Needed | Value                                                                                         |
+| --------------------------- | ------ | --------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`              | Yes    | `https://<ref>.supabase.co` of that environment's project                                     |
+| `SUPABASE_ANON_KEY`         | Yes    | That project's public anon key                                                                |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes    | That project's service role key (reads recipient emails only)                                 |
+| `RESEND_API_KEY`            | No     | Resend API key. Leave it unset for dry-run logging                                            |
+| `EMAIL_FROM`                | No     | Sender for booking and Host Verification emails. Default `Goooodstuff <hello@goooodstuff.th>` |
+| `ADMIN_NOTIFICATION_EMAIL`  | No     | Where `host_applied` emails go. Default `admin@goooodstuff.th`                                |
+| `SLIP2GO_SECRET_KEY`        | Yes    | That environment's own Slip2Go secret key (a separate account per environment)                |
 
 ```bash
 bunx wrangler secret put SUPABASE_URL --env dev            # repeat for each name
