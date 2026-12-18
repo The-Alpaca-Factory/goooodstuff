@@ -113,7 +113,7 @@ export function AppStoreProvider({
         email: dbEmail,
         // Never the placeholder phone of DEFAULT_PROFILE as this User's data
         phone: dbContact && /^[+\d]/.test(dbContact) ? dbContact : '',
-        contact: dbContact ?? (dbEmail || undefined),
+        contact: dbContact,
         isAdmin: Boolean(dbProfile.is_admin),
         role: dbStudio ? 'host' : 'guest',
         studioId: dbStudio?.id,
