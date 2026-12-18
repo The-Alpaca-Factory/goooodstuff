@@ -212,6 +212,7 @@ async function fetchDraftListingCounts(
       .in('studio_id', studioIds)
       .eq('status', 'paused');
 
+    // The count is a hint on the Admin card; a failed read shows 0 instead of blocking the queue
     if (error || !Array.isArray(data)) {
       return counts;
     }

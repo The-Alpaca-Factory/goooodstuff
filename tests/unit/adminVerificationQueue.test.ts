@@ -179,6 +179,7 @@ describe('Host Verification queue', () => {
     mocks.approveStudio.mockResolvedValue({
       studio: app('a', 'approved'),
       error: null,
+      notification: { sent: true, mode: 'worker' },
     });
     await mount();
     await click(button('Approve'));
@@ -188,11 +189,26 @@ describe('Host Verification queue', () => {
     expect(text()).toContain('Lotus a');
   });
 
+  it('warns the Admin when the Host email fails after an approval', async () => {
+    mocks.listStudioApplications.mockResolvedValue(ok([app('a', 'pending')]));
+    mocks.approveStudio.mockResolvedValue({
+      studio: app('a', 'approved'),
+      error: null,
+      notification: { sent: false, mode: 'dry-run', error: '502' },
+    });
+    await mount();
+    await click(button('Approve'));
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      'Saved, but the email to the Host was not sent.',
+    );
+  });
+
   it('moves a rejected Studio to the Rejected tab without a reload', async () => {
     mocks.listStudioApplications.mockResolvedValue(ok([app('a', 'pending')]));
     mocks.rejectStudio.mockResolvedValue({
       studio: app('a', 'rejected'),
       error: null,
+      notification: { sent: true, mode: 'worker' },
     });
     await mount();
     await click(button('Reject'));
@@ -221,6 +237,7 @@ describe('Host Verification queue', () => {
     mocks.approveStudio.mockResolvedValue({
       studio: app('a', 'approved'),
       error: null,
+      notification: { sent: true, mode: 'worker' },
     });
     await mount();
     await click(refreshButton());
@@ -242,6 +259,7 @@ describe('Host Verification queue', () => {
     mocks.rejectStudio.mockResolvedValue({
       studio: app('a', 'rejected'),
       error: null,
+      notification: { sent: true, mode: 'worker' },
     });
     await mount();
     await click(refreshButton());

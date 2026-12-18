@@ -26,6 +26,7 @@ export function isSlipCheckEnabled(): Promise<boolean> {
     .api['slip-check'].status.$get()
     .then((res) => (res.ok ? res.json() : { enabled: false }))
     .then((body) => body.enabled === true)
+    // Off is the safe default: checkout works as before and the Host reviews the slip
     .catch(() => false);
   return statusPromise;
 }
@@ -40,7 +41,7 @@ export async function runSlipGate(
   const { data, error } = await client.rpc('slip_ref_in_use', {
     p_trans_ref: transRef,
   });
-  // The gate must not block a payment that already happened
+  // A failed duplicate check lets the Booking go ahead: the Worker's Slip Check rejects a reused slip later (error tracking: #290)
   if (error) return { ok: true, transRef };
   return data === true
     ? { ok: false, reason: 'in_use', transRef }
@@ -66,6 +67,7 @@ export async function requestSlipCheck(
     );
     return 'queued' in body && body.queued === true;
   } catch {
+    // The Booking is already saved and the Host still reviews the slip
     return false;
   }
 }

@@ -73,6 +73,7 @@ export function createSupabaseBookingActions(): BookingActions {
     },
 
     async cancel(bookingId) {
+      // The Guest cannot act on a failed Host email, so notificationError is not shown
       const { booking, error } = await guestCancelBooking(bookingId);
       return { booking, error };
     },

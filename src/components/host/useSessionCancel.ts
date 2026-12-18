@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { track } from '../../services/analytics';
 import { invalidateListingCache } from '../../services/listingPrefetch';
 import { hostCancelSession } from '../../services/cancellationService';
+import { GUEST_EMAIL_FAILED_MESSAGE } from './useHostAction';
 import { useAppStore } from '../../store/appStore';
 import type { Session } from '../../types';
 
@@ -66,9 +67,11 @@ export function useSessionCancel(
     void refreshLoadedListings();
     reset();
     showToast(
-      affected > 0
-        ? `Session cancelled · ${affected} ${affected === 1 ? 'guest' : 'guests'} notified`
-        : 'Session cancelled',
+      res.notificationErrors.length > 0
+        ? GUEST_EMAIL_FAILED_MESSAGE
+        : affected > 0
+          ? `Session cancelled · ${affected} ${affected === 1 ? 'guest' : 'guests'} notified`
+          : 'Session cancelled',
     );
     await onCancelled();
   };

@@ -99,7 +99,12 @@ beforeEach(() => {
     booking: { status: 'cancelled' },
     error: null,
   });
-  mocks.hostCancelSession.mockResolvedValue({ bookings: [], error: null });
+  mocks.hostCancelSession.mockResolvedValue({
+    bookings: [],
+    error: null,
+    notificationsDispatched: 0,
+    notificationErrors: [],
+  });
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);

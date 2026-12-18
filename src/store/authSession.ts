@@ -45,6 +45,7 @@ export function startAuthSession(
       if (initialSession?.user) {
         const [, userCheck] = await Promise.all([
           handlers.hydrate(initialSession.user.id),
+          // A failed check (offline) keeps the session; only an invalid-session error signs out
           client.auth.getUser().catch(() => null),
         ]);
         if (!active) return;
