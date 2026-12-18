@@ -1,0 +1,80 @@
+import type { Listing, Session } from '../types';
+
+export interface SelectedPackageOption {
+  id: string;
+  quantity: number;
+}
+
+export interface BookingTotalInput {
+  listing: Pick<
+    Listing,
+    'price' | 'youthPrice' | 'youthAllowed' | 'pricingOptions'
+  >;
+  session: Pick<Session, 'status' | 'startsAt' | 'remainingSeats'> | null;
+  adults: number;
+  youths: number;
+  /** When set and not empty, the Package Options replace the Adult and Youth Seats */
+  selectedOptions?: SelectedPackageOption[];
+  now?: Date;
+}
+
+export interface BookingTotal {
+  total: number;
+  seats: number;
+  isFreeListing: boolean;
+  /** Seats the paid booking RPC would refuse: Youth Seats on a Listing that does not allow youth */
+  youthNotAllowed: boolean;
+  /** Session is Open, has not started and has enough Seats left */
+  seatsFit: boolean;
+}
+
+export function isFreeListing(
+  listing: Pick<Listing, 'price' | 'pricingOptions'>,
+): boolean {
+  return (
+    listing.price <= 0 &&
+    !(listing.pricingOptions ?? []).some((option) => option.price > 0)
+  );
+}
+
+/** Mirrors create_paid_booking: the server is the source of truth for what a Guest pays */
+export function computeBookingTotal(input: BookingTotalInput): BookingTotal {
+  const { listing, session, now = new Date() } = input;
+  const free = isFreeListing(listing);
+  const selected = (input.selectedOptions ?? []).filter(
+    (item) => item.quantity > 0,
+  );
+
+  let total = 0;
+  let seats: number;
+  let youthNotAllowed = false;
+
+  if (selected.length > 0) {
+    seats = 0;
+    for (const item of selected) {
+      const option = (listing.pricingOptions ?? []).find(
+        (candidate) => candidate.id === item.id,
+      );
+      if (!option) continue;
+      total += Math.round(option.price) * item.quantity;
+      seats += option.seatsPerUnit * item.quantity;
+    }
+  } else {
+    const adults = Math.max(0, input.adults);
+    const youths = Math.max(0, input.youths);
+    seats = adults + youths;
+    youthNotAllowed = youths > 0 && !listing.youthAllowed;
+    if (!free) {
+      const youthPrice = listing.youthAllowed ? listing.youthPrice : 0;
+      total = adults * listing.price + youths * youthPrice;
+    }
+  }
+
+  const seatsFit =
+    session === null ||
+    (session.status === 'open' &&
+      new Date(session.startsAt).getTime() > now.getTime() &&
+      session.remainingSeats >= seats);
+
+  return { total, seats, isFreeListing: free, youthNotAllowed, seatsFit };
+}

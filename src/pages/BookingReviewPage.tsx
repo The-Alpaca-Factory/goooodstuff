@@ -29,6 +29,7 @@ import { beginSignIn, readCheckout } from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
 import type { GuestDetailsValues } from '../utils/guestDetails';
+import { computeBookingTotal } from '../utils/bookingTotal';
 import { clearSubmitErrors } from '../utils/tanstackForm';
 import {
   pickCheckoutDate,
@@ -188,15 +189,17 @@ export default function BookingReviewPage() {
 
   const safeAdults = adults + youths === 0 ? 1 : adults;
   const totalGuests = safeAdults + youths;
-  const isFreeListing = listing.price === 0;
-  const adultTotal = safeAdults * listing.price;
-  const youthTotal = youths * (isFreeListing ? 0 : listing.youthPrice);
-  const total = adultTotal + youthTotal;
+  const bookingTotal = computeBookingTotal({
+    listing,
+    session: selectedSession,
+    adults: safeAdults,
+    youths,
+  });
+  const { isFreeListing, total } = bookingTotal;
+  const adultTotal = isFreeListing ? 0 : safeAdults * listing.price;
+  const youthTotal = total - adultTotal;
 
-  const isSessionSoldOut = Boolean(
-    selectedSession &&
-    (selectedSession.status !== 'open' || selectedSession.remainingSeats <= 0),
-  );
+  const isSessionSoldOut = Boolean(selectedSession && !bookingTotal.seatsFit);
   const requiresSignIn = requiresUserSignIn({
     authLoading,
     hasSupabaseUser: Boolean(user),

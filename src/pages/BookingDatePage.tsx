@@ -1,3 +1,4 @@
+import { computeBookingTotal } from '../utils/bookingTotal';
 import { splitPeople } from '../utils/partySplit';
 import { useEffect, useMemo, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
@@ -230,11 +231,16 @@ export default function BookingDatePage() {
     setSelectedTime(session.startTime);
   };
 
-  const total = listing.price * people;
   const hasBookableSelection = hasLiveSessions
     ? Boolean(selectedSession && isSessionOpen(selectedSession))
     : Boolean(selectedDate && selectedTime);
   const party = splitPeople(people, initialAdults, initialYouth);
+  const { total } = computeBookingTotal({
+    listing,
+    session: selectedSession,
+    adults: party.adults,
+    youths: party.youths,
+  });
   const canContinue =
     hasBookableSelection && people >= 1 && people <= maxSelectableSeats;
 
