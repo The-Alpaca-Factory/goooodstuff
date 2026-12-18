@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { StudioRow } from '../lib/supabase';
 import { updateStudioProfile as updateStudioProfileService } from '../services/studioService';
 import type { SignUpOnboardingInput, UserProfile, UserRole } from '../types';
@@ -22,9 +22,13 @@ export function useProfileActions({ setState, stateRef }: Params) {
   const { user, signOutAuth } = useAuthSession();
   const { saveProfileToDb, refreshProfileAndStudio } = useAccount();
   const { showToast } = useToastActions();
+  // Callbacks held across an await still see who is signed in now
+  const userIdRef = useRef<string | null>(null);
+  userIdRef.current = user?.id ?? null;
 
   const updateProfile = useCallback(
     (patch: Partial<UserProfile>) => {
+      if (user && userIdRef.current !== user.id) return;
       setState((prev) => ({
         ...prev,
         profile: {
@@ -177,6 +181,8 @@ export function useProfileActions({ setState, stateRef }: Params) {
       }
 
       await refreshProfileAndStudio();
+      if (userIdRef.current !== user.id)
+        return { studio: res.studio, error: null };
       setState((prev) => ({
         ...prev,
         profile: applyStudioProfileUpdateToUserProfile(
