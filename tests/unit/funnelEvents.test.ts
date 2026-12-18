@@ -66,12 +66,27 @@ describe('booking_confirmed from a Free Booking', () => {
   });
 
   it('is not sent again when a repeat request returns the same Booking', async () => {
-    const { actions, events, log, analytics } = setup();
+    const { fake, events, log, analytics } = setup();
     analytics.identify('guest-1');
-    const first = await actions.createFree(params);
+    // Like the real RPC (#480), a repeat request returns the existing Booking
+    let existing: Awaited<ReturnType<typeof fake.createFree>> | null = null;
+    const repeating = withFunnelEvents(
+      {
+        createFree: async (p) => (existing ??= await fake.createFree(p)),
+        createPaid: (i) => fake.createPaid(i),
+        cancel: (id) => fake.cancel(id),
+        checkIn: (id) => fake.checkIn(id),
+        addWalkIn: (p) => fake.addWalkIn(p),
+      },
+      events,
+    );
+    const first = await repeating.createFree(params);
+    const second = await repeating.createFree(params);
     await flush();
-    events.bookingMade({ id: first.booking!.id, status: 'confirmed' });
-    expect(log.filter((l) => l.includes('booking_confirmed'))).toHaveLength(1);
+    expect(second.booking?.id).toBe(first.booking?.id);
+    expect(log.filter((l) => l === 'capture:booking_confirmed')).toHaveLength(
+      1,
+    );
   });
 
   it('is not sent when the Booking failed', async () => {
@@ -111,6 +126,17 @@ describe('booking_confirmed after a Slip Check pass', () => {
     events.bookingSeen({ id: 'b', status: 'pending_verification' });
     expect(storage.getItem('goooodstuff_funnel_v1')).toContain('"b"');
     expect(storage.getItem('goooodstuff_poc_v1')).toBeNull();
+  });
+});
+
+describe('funnel memory', () => {
+  it('falls back to empty when the stored value is corrupt', async () => {
+    storage.setItem('goooodstuff_funnel_v1', '{not json');
+    const { events, log } = setup();
+    events.bookingSeen({ id: 'b', status: 'pending_verification' });
+    events.bookingSeen({ id: 'b', status: 'confirmed' });
+    await flush();
+    expect(log).toEqual(['capture:booking_confirmed']);
   });
 });
 

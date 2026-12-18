@@ -55,7 +55,8 @@ describe('login_completed from an email link', () => {
 
   it('tells an email link from a Google return', () => {
     expect(isEmailLinkSignIn('#access_token=a&type=magiclink')).toBe(true);
-    expect(isEmailLinkSignIn('#access_token=a&type=signup')).toBe(true);
+    expect(isEmailLinkSignIn('#access_token=a&type=signup')).toBe(false);
+    expect(isEmailLinkSignIn('#access_token=a&type=email')).toBe(false);
     expect(isEmailLinkSignIn('#access_token=a&token_type=bearer')).toBe(false);
     expect(isEmailLinkSignIn('#type=magiclink')).toBe(false);
     expect(isEmailLinkSignIn('')).toBe(false);

@@ -2,6 +2,6 @@
 export function isEmailLinkSignIn(hash: string): boolean {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   if (!params.get('access_token')) return false;
-  const type = params.get('type');
-  return type === 'magiclink' || type === 'signup' || type === 'email';
+  // A new User's link has type=signup; onboarding already sends signup_completed for it
+  return params.get('type') === 'magiclink';
 }

@@ -5,6 +5,7 @@ import type { FunnelEvents } from './funnelEvents';
 interface SeenBooking {
   id: string;
   dbStatus: string;
+  guestUserId?: string | null;
 }
 
 function isSeenBooking(value: unknown): value is SeenBooking {
@@ -33,7 +34,8 @@ export function watchBookingStatuses(
     }
     const rows = Array.isArray(state.data) ? state.data : [state.data];
     for (const row of rows) {
-      if (isSeenBooking(row)) {
+      // A Host or admin can read a Guest's Booking by id; only the Guest's own browser reports it
+      if (isSeenBooking(row) && row.guestUserId === userId) {
         events.bookingSeen({ id: row.id, status: row.dbStatus });
       }
     }

@@ -128,6 +128,7 @@ export interface LiveBooking extends Booking {
   startsAt: string;
   endsAt: string;
   dbStatus: DbBookingStatus;
+  guestUserId?: string | null;
   dbPaymentMethod: DbBookingPaymentMethod;
   cancellationPolicySnapshot: CancellationPolicy;
   transferSlipPath?: string | null;
@@ -329,6 +330,7 @@ type BookingLifecycleFields = Pick<
   | 'checkedIn'
   | 'checkedInAt'
   | 'dbStatus'
+  | 'guestUserId'
   | 'transferSlipPath'
   | 'slipCheck'
   | 'slipReplaced'
@@ -344,6 +346,7 @@ function mapBookingLifecycleFields(row: DbBookingRow): BookingLifecycleFields {
     checkedIn: row.status === 'checked_in' || Boolean(row.checked_in_at),
     checkedInAt: row.checked_in_at ?? undefined,
     dbStatus: row.status,
+    guestUserId: row.guest_user_id,
     transferSlipPath: row.transfer_slip_path,
     slipCheck: latestSlipCheck(row.payment_verifications),
     slipReplaced: Boolean(row.slip_replaced_at),
