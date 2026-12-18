@@ -23,12 +23,12 @@ import {
   ActionErrorNotice,
   HostFirstListingPrompt,
   HostSignInPrompt,
-  HostStudioLoading,
   HostStudioOnboardingPrompt,
   VerificationOptionalNotice,
   VerificationPendingNotice,
   VerificationRejectedNotice,
 } from '../../components/host/HostDashboardNotices';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import {
   countListingsByStatus,
   filterListingsByStatus,
@@ -261,7 +261,7 @@ export default function HostDashboardPage() {
       )}
 
       {loading || authLoading ? (
-        <HostStudioLoading />
+        <LoadingScreen message="Loading your Host Studio..." />
       ) : needsAuth ? (
         <HostSignInPrompt />
       ) : needsStudioOnboarding ? (

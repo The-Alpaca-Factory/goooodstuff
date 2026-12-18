@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Loader2, Lock, Users } from 'lucide-react';
+import { Lock, Users } from 'lucide-react';
 
 export function GuestsSignInRequired() {
   return (
@@ -20,17 +20,6 @@ export function GuestsSignInRequired() {
       >
         SIGN IN
       </Link>
-    </div>
-  );
-}
-
-export function GuestsLoading() {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-background px-8 text-center">
-      <Loader2 size={26} className="animate-spin text-muted-foreground" />
-      <p className="text-[13px] font-semibold text-muted-foreground">
-        Loading Guest List…
-      </p>
     </div>
   );
 }

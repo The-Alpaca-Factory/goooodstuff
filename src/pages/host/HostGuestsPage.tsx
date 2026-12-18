@@ -20,9 +20,9 @@ import { GuestSummaryPanel } from '../../components/host/GuestSummaryPanel';
 import { HostCancelSessionModal } from '../../components/host/HostCancelSessionModal';
 import {
   GuestsListingNotFound,
-  GuestsLoading,
   GuestsSignInRequired,
 } from '../../components/host/HostGuestsStateScreens';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { HostTransferSlipModal } from '../../components/host/HostTransferSlipModal';
 import { useHostGuestsLiveList } from '../../components/host/useHostGuestsLiveList';
 import { useHostAction } from '../../components/host/useHostAction';
@@ -191,7 +191,7 @@ export default function HostGuestsPage() {
     return <GuestsSignInRequired />;
   }
   if (authLoading || loadingLive) {
-    return <GuestsLoading />;
+    return <LoadingScreen message="Loading Guest List…" />;
   }
   if (!listing) return <GuestsListingNotFound loadError={loadError} />;
 
