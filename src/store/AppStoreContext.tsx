@@ -115,7 +115,7 @@ export function AppStoreProvider({
           dbContact && /^[+\d]/.test(dbContact)
             ? dbContact
             : prev.profile.phone,
-        contact: dbContact ?? (dbEmail || undefined),
+        contact: dbContact,
         isAdmin: Boolean(dbProfile.is_admin),
         role: dbStudio ? 'host' : 'guest',
         studioId: dbStudio?.id,

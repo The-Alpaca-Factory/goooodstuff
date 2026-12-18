@@ -42,8 +42,8 @@ export function useProfileActions({ setState, stateRef }: Params) {
         if (patch.name !== undefined) {
           dbPatch.display_name = patch.name.trim();
         }
-        if (patch.contact !== undefined) {
-          dbPatch.contact_phone_or_line = patch.contact.trim() || null;
+        if ('contact' in patch) {
+          dbPatch.contact_phone_or_line = patch.contact?.trim() || null;
         }
         if (patch.interests !== undefined) {
           dbPatch.interests = patch.interests;

@@ -10,9 +10,11 @@ export function buildContactUpdate(
   return {
     name: cleanName,
     contact: cleanContact || undefined,
-    ...(cleanContact && /^[+\d]/.test(cleanContact)
-      ? { phone: cleanContact }
-      : {}),
+    ...(!cleanContact
+      ? { phone: undefined }
+      : /^[+\d]/.test(cleanContact)
+        ? { phone: cleanContact }
+        : {}),
   };
 }
 
