@@ -40,10 +40,11 @@ import {
   pickCheckoutSession,
   pickCheckoutTime,
 } from '../utils/bookingSessionSelection';
+import { resolveInitialContact } from '../utils/bookingContact';
 import { copyTextToClipboard } from '../utils/browserActions';
 import {
   beginSignIn,
-  beginSignInFromPay,
+  beginSignInWithHandoff,
   readCheckout,
   resumeCheckout,
   updateCheckout,
@@ -75,10 +76,10 @@ export default function BookingPayPage() {
   } = useAppStore();
   const { authLoading, user } = useAuthSession();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
-  const handoffHandled = useRef(false);
   useEffect(() => {
     // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
-    if (authLoading || handoffHandled.current) return;
+    if (authLoading) return;
+    // No once-guard: Login can navigate here a second time and bring the handoff code back
     const resume = resumeCheckout(
       {
         pathname: location.pathname,
@@ -88,7 +89,6 @@ export default function BookingPayPage() {
       guestFromState,
     );
     if (!resume) return;
-    handoffHandled.current = true;
     navigate(resume.to, { replace: true, state: resume.state });
   }, [
     authLoading,
@@ -152,9 +152,7 @@ export default function BookingPayPage() {
   const [guestContact, setGuestContact] = useState(
     () =>
       guestFromState.contact ||
-      dbProfile?.contact_phone_or_line?.trim() ||
-      profile.contact?.trim() ||
-      '',
+      resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact),
   );
   const [copiedId, setCopiedId] = useState(false);
   const [preparedSlip, setPreparedSlip] = useState<PreparedSlip | null>(null);
@@ -171,11 +169,12 @@ export default function BookingPayPage() {
 
   useEffect(() => {
     if (guestContact.trim()) return;
-    const dbContact = dbProfile?.contact_phone_or_line?.trim();
-    if (dbContact) {
-      setGuestContact(dbContact);
-    }
-  }, [dbProfile?.contact_phone_or_line, guestContact]);
+    const nextContact = resolveInitialContact(
+      dbProfile?.contact_phone_or_line,
+      profile.contact,
+    );
+    if (nextContact) setGuestContact(nextContact);
+  }, [dbProfile?.contact_phone_or_line, profile.contact, guestContact]);
 
   useEffect(() => {
     return () => {
@@ -227,7 +226,7 @@ export default function BookingPayPage() {
     'Guest';
   const guestNote = guestFromState.note ?? '';
   const startSignIn = () => {
-    const signIn = beginSignInFromPay(
+    const signIn = beginSignInWithHandoff(
       location,
       updateCheckout(guestFromState, guestContact),
     );

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   beginGoogleSignIn,
   beginSignIn,
-  beginSignInFromPay,
+  beginSignInWithHandoff,
   clearCheckoutSignIn,
   pruneExpiredCheckout,
   readCheckout,
@@ -66,7 +66,7 @@ describe('sign-in from Pay', () => {
   const location = { pathname: PAY, search: `?${PAY_QUERY}` };
 
   it('saves a handoff and returns to Pay with its one-time code', () => {
-    const start = beginSignInFromPay(location, GUEST, ports);
+    const start = beginSignInWithHandoff(location, GUEST, ports);
     const returnUrl = `${PAY}?${PAY_QUERY}&handoff=${NONCE}`;
     expect(start).toEqual({
       to: `/login?redirect=${encodeURIComponent(returnUrl)}`,
@@ -76,18 +76,22 @@ describe('sign-in from Pay', () => {
   });
 
   it('adds no code and saves nothing when there are no details', () => {
-    const start = beginSignInFromPay(location, {}, ports);
+    const start = beginSignInWithHandoff(location, {}, ports);
     expect(start.state.from).toBe(`${PAY}?${PAY_QUERY}`);
     expect(local.length).toBe(0);
   });
 
   it('keeps the sign-in return URL when there is no query at all', () => {
-    const start = beginSignInFromPay({ pathname: PAY, search: '' }, {}, ports);
+    const start = beginSignInWithHandoff(
+      { pathname: PAY, search: '' },
+      {},
+      ports,
+    );
     expect(start.state.from).toBe(`${PAY}?`);
   });
 
   it('password in the same tab: reads the handoff, then resume drops the code and clears it', () => {
-    beginSignInFromPay(location, GUEST, ports);
+    beginSignInWithHandoff(location, GUEST, ports);
     const back = { pathname: PAY, search: `?${PAY_QUERY}&handoff=${NONCE}` };
     const guest = readCheckout(back, ports);
     expect(guest).toEqual(GUEST);
@@ -101,7 +105,7 @@ describe('sign-in from Pay', () => {
   });
 
   it('email link in a new tab: no history state, the handoff in localStorage is used', () => {
-    beginSignInFromPay(location, GUEST, ports);
+    beginSignInWithHandoff(location, GUEST, ports);
     const newTab = {
       pathname: PAY,
       search: `?${PAY_QUERY}&handoff=${NONCE}`,
@@ -113,7 +117,7 @@ describe('sign-in from Pay', () => {
   });
 
   it('history state wins over the handoff, and resume keeps the origin', () => {
-    beginSignInFromPay(location, GUEST, ports);
+    beginSignInWithHandoff(location, GUEST, ports);
     const state = createListingNavState('/bookings', { name: 'Mint' });
     const search = `?${PAY_QUERY}&handoff=${NONCE}`;
     expect(readCheckout({ pathname: PAY, search, state }, ports)).toEqual({
@@ -148,7 +152,7 @@ describe('sign-in from Pay', () => {
   });
 
   it('ignores the handoff for a wrong code, a wrong path and an expired copy', () => {
-    beginSignInFromPay(location, GUEST, ports);
+    beginSignInWithHandoff(location, GUEST, ports);
     const search = `?${PAY_QUERY}&handoff=${NONCE}`;
     expect(
       readCheckout(
@@ -300,7 +304,7 @@ describe('arriving at login while signed in', () => {
 
 describe('clearing', () => {
   it('sign-out clears the handoff and the sign-in return but not the Google marker', () => {
-    beginSignInFromPay({ pathname: PAY, search: '' }, GUEST, ports);
+    beginSignInWithHandoff({ pathname: PAY, search: '' }, GUEST, ports);
     resumeAfterSignIn(
       { redirectPath: PAY, sessionKey: 's1', earlierReturn: null },
       ports,
@@ -313,7 +317,7 @@ describe('clearing', () => {
   });
 
   it('prune drops an expired handoff and keeps a fresh one', () => {
-    beginSignInFromPay({ pathname: PAY, search: '' }, GUEST, ports);
+    beginSignInWithHandoff({ pathname: PAY, search: '' }, GUEST, ports);
     pruneExpiredCheckout({ ...ports, now: T0 + 30 * MIN });
     expect(local.length).toBe(1);
     pruneExpiredCheckout({ ...ports, now: T0 + 61 * MIN });
@@ -323,7 +327,8 @@ describe('clearing', () => {
   it('works with blocked storage', () => {
     const none: CheckoutPorts = { local: null, session: null, now: T0 };
     expect(
-      beginSignInFromPay({ pathname: PAY, search: '' }, GUEST, none).state.from,
+      beginSignInWithHandoff({ pathname: PAY, search: '' }, GUEST, none).state
+        .from,
     ).toBe(`${PAY}?`);
     expect(readCheckout({ pathname: PAY, search: '?handoff=x' }, none)).toEqual(
       {},

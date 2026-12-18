@@ -364,9 +364,12 @@ describe('Review Booking: order of checks', () => {
     await clickCta();
     expect(contactError()).toBeNull();
     expect(lastPath?.pathname).toBe('/login');
-    expect(lastPath?.search).toBe(
-      `?redirect=${encodeURIComponent('/listings/clay-ari/review?sessionId=s1&adults=2&youth=1')}`,
-    );
+    const redirect = new URLSearchParams(lastPath?.search).get('redirect');
+    const target = new URL(redirect ?? '', 'http://localhost');
+    expect(target.pathname).toBe('/listings/clay-ari/review');
+    expect(target.searchParams.get('sessionId')).toBe('s1');
+    expect(target.searchParams.get('adults')).toBe('2');
+    expect(target.searchParams.get('youth')).toBe('1');
   });
 
   it('checks the contact before the Session on a free Booking', async () => {

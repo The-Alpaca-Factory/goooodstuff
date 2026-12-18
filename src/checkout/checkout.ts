@@ -57,7 +57,7 @@ export type SignInArrival =
   | { kind: 'back'; to: string }
   | { kind: 'forward'; fromGoogle: boolean };
 
-// History state first; on the Pay path a handoff code in the URL is the fallback
+// History state first; a handoff code in the URL is the fallback
 export function readCheckout(
   location: CheckoutLocation,
   ports: CheckoutPorts = {},
@@ -90,8 +90,8 @@ export function beginSignIn(returnUrl: string): SignInStart {
   };
 }
 
-// The Pay step also saves a handoff copy, because the email link opens a new tab
-export function beginSignInFromPay(
+// The Review and Pay steps also save a handoff copy, because the email link opens a new tab
+export function beginSignInWithHandoff(
   location: { pathname: string; search: string },
   guest: GuestDetails,
   ports: CheckoutPorts = {},
@@ -108,7 +108,7 @@ export function beginSignInFromPay(
   return beginSignIn(`${location.pathname}?${params.toString()}`);
 }
 
-// After sign-in the Pay URL may carry a handoff code: drop it, clear the copy, keep the details in history state
+// After sign-in the Review or Pay URL may carry a handoff code: drop it, clear the copy, keep the details in history state
 export function resumeCheckout(
   location: Required<CheckoutLocation>,
   guest: GuestDetails,
