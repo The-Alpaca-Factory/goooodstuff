@@ -28,6 +28,7 @@ interface Db {
     { data?: unknown; error?: { code: string; message: string } }
   >;
   insertError: { code: string; message: string } | null;
+  readErrors?: Record<string, { code: string; message: string }>;
 }
 
 function fakeAdmin(db: Db): SupabaseClient {
@@ -51,6 +52,8 @@ function fakeAdmin(db: Db): SupabaseClient {
         },
         limit: () => builder,
         maybeSingle: async () => {
+          const readError = db.readErrors?.[table];
+          if (readError) return { data: null, error: readError };
           const found = rows();
           const sorted = order
             ? [...found].sort((a, b) =>
@@ -420,6 +423,20 @@ describe('processSlipCheck', () => {
 
   it('passes no target to the verifier when the QR was unreadable', async () => {
     const db = setup({ target: null });
+    const { verifier, done } = run(db, review);
+    await done;
+    expect(vi.mocked(verifier.verify).mock.calls[0][0]).toMatchObject({
+      promptpayTargetType: null,
+      promptpayTarget: null,
+    });
+    expect(db.inserted[0]).toMatchObject({ status: 'needs_host_review' });
+  });
+
+  it('passes no target when the copy cannot be read, so the Host reviews the slip', async () => {
+    const db = setup({});
+    db.readErrors = {
+      booking_promptpay_targets: { code: '500', message: 'read failed' },
+    };
     const { verifier, done } = run(db, review);
     await done;
     expect(vi.mocked(verifier.verify).mock.calls[0][0]).toMatchObject({
