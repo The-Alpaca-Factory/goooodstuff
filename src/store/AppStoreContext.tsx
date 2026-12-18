@@ -33,8 +33,12 @@ import {
   createSupabaseBookingActions,
   type BookingActions,
 } from '../services/bookingActions';
+import { createFunnelEvents, withFunnelEvents } from '../services/funnelEvents';
 
-const supabaseBookingActions = createSupabaseBookingActions();
+const supabaseBookingActions = withFunnelEvents(
+  createSupabaseBookingActions(),
+  createFunnelEvents(),
+);
 
 export function AppStoreProvider({
   children,

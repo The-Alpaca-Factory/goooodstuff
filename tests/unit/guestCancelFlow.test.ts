@@ -163,7 +163,7 @@ describe.each([
     await click(button('YES, CANCEL'));
   }
 
-  it('tracks, closes the modal and toasts a released-seats message', async () => {
+  it('closes the modal and toasts a released-seats message', async () => {
     mocks.guestCancelBooking.mockResolvedValue({
       booking: { status: 'cancelled' },
       error: null,
@@ -171,9 +171,7 @@ describe.each([
     await openAndConfirm();
 
     expect(mocks.guestCancelBooking).toHaveBeenCalledWith('b1');
-    expect(mocks.track).toHaveBeenCalledWith('booking_cancelled', {
-      cancelled_by: 'guest',
-    });
+    expect(mocks.track).not.toHaveBeenCalled();
     expect(mocks.showToast).toHaveBeenCalledWith(
       'Booking cancelled · Seats released',
     );

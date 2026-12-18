@@ -4,7 +4,6 @@ import {
   identify,
   reset as resetAnalytics,
   setAnalyticsConsent,
-  track,
   trackPageview,
 } from '../services/analytics';
 import {
@@ -45,7 +44,6 @@ export function useAnalyticsConsent({
           ? `/${pathname.slice(base.length)}`
           : pathname;
         trackPageview(path);
-        if (path === '/discover') track('discover_viewed');
       }
       setState((prev) => ({
         ...prev,

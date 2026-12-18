@@ -2,6 +2,12 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '../lib/supabase';
 import { isInvalidAuthSessionError } from '../utils/authSessionError';
 import { clearCheckoutSignIn } from '../checkout/checkout';
+import { track } from '../services/analytics';
+import { isEmailLinkSignIn } from '../utils/emailLinkSignIn';
+
+// Read when the module loads, before supabase-js clears the tokens from the URL
+const OPENED_FROM_EMAIL_LINK =
+  typeof window !== 'undefined' && isEmailLinkSignIn(window.location.hash);
 
 export interface AuthSessionHandlers {
   setSession: (session: Session | null) => void;
@@ -15,6 +21,7 @@ export interface AuthSessionHandlers {
 export function startAuthSession(
   handlers: AuthSessionHandlers,
   loadClient: () => Promise<SupabaseClient> = getSupabase,
+  openedFromEmailLink: boolean = OPENED_FROM_EMAIL_LINK,
 ): () => void {
   let active = true;
   let startupDone = false;
@@ -43,6 +50,8 @@ export function startAuthSession(
       const initialSession = data.session ?? null;
       handlers.setSession(initialSession);
       if (initialSession?.user) {
+        if (openedFromEmailLink)
+          track('login_completed', { method: 'email_link' });
         const [, userCheck] = await Promise.all([
           handlers.hydrate(initialSession.user.id),
           // A failed check (offline) keeps the session; only an invalid-session error signs out

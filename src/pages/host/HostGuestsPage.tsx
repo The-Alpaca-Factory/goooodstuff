@@ -141,7 +141,7 @@ export default function HostGuestsPage() {
       async (updated) => {
         closeSlipFor(booking.id);
         showToast(`Approved ${guestDisplayName(booking)} · Ticket unlocked`);
-        track('booking_confirmed');
+        track('slip_approved');
         await applyBookingUpdate(updated);
         void loadLiveGuestList({ silent: true });
       },

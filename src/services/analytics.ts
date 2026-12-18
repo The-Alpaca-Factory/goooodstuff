@@ -8,6 +8,7 @@ export type AnalyticsEvent =
   | 'review_opened'
   | 'slip_uploaded'
   | 'booking_confirmed'
+  | 'slip_approved'
   | 'listing_created'
   | 'guest_checked_in'
   | 'signup_completed'
@@ -18,7 +19,7 @@ export type AnalyticsEvent =
 export type AnalyticsProps = {
   listing_slug?: string;
   role?: 'guest' | 'host';
-  method?: 'password' | 'google';
+  method?: 'password' | 'google' | 'email_link';
   cancelled_by?: 'guest';
   guests_affected?: number;
 };

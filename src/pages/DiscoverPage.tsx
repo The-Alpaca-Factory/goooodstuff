@@ -6,7 +6,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { track } from '../services/analytics';
+import { useDiscoverViewed } from '../hooks/useDiscoverViewed';
 import { ALL_CATEGORIES } from '../data/listings';
 import { formatDateShort } from '../utils/format';
 import {
@@ -51,9 +51,7 @@ export function DiscoverPage() {
     ensurePublicListings();
   }, [ensurePublicListings]);
 
-  useEffect(() => {
-    track('discover_viewed');
-  }, []);
+  useDiscoverViewed();
   const { profile } = useProfileSlice();
 
   const { user } = useAuthSession();
