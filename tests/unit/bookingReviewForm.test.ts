@@ -45,7 +45,7 @@ import BookingReviewPage from '../../src/pages/BookingReviewPage';
 const session: Session = {
   id: 's1',
   listingId: 'l1',
-  startsAt: '2026-08-20T11:00:00.000Z',
+  startsAt: '2099-08-20T11:00:00.000Z',
   endsAt: '2026-08-20T13:00:00.000Z',
   dateIso: '2026-08-20',
   startTime: '18:00',

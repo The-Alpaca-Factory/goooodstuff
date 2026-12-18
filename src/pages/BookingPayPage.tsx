@@ -30,6 +30,7 @@ import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
 import type { Session } from '../types';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { requiresUserSignIn } from '../utils/authStatus';
+import { computeBookingTotal } from '../utils/bookingTotal';
 import { formatPartySummary } from '../utils/format';
 import { isSafeQrImageUrl } from '../utils/url';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
@@ -191,14 +192,14 @@ export default function BookingPayPage() {
     return <CheckoutListingNotFound />;
   }
 
-  const totalGuests = safeAdults + youths;
-  const totalPrice = safeAdults * listing.price + youths * listing.youthPrice;
-  const isFreeListing = listing.price === 0 && totalPrice === 0;
-  const isSessionSoldOut = Boolean(
-    selectedSession &&
-    (selectedSession.status !== 'open' ||
-      selectedSession.remainingSeats < totalGuests),
-  );
+  const bookingTotal = computeBookingTotal({
+    listing,
+    session: selectedSession,
+    adults: safeAdults,
+    youths,
+  });
+  const { isFreeListing, total: totalPrice } = bookingTotal;
+  const isSessionSoldOut = Boolean(selectedSession && !bookingTotal.seatsFit);
   const requiresSignIn = requiresUserSignIn({
     authLoading,
     hasSupabaseUser: Boolean(user),
@@ -241,6 +242,7 @@ export default function BookingPayPage() {
     !isSubmitting &&
     !processingSlip &&
     !isFreeListing &&
+    totalPrice > 0 &&
     !isSessionSoldOut &&
     hasStaticPromptPay &&
     Boolean(preparedSlip) &&
