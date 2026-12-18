@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => ({
   addWalkIn: vi.fn(),
   showToast: vi.fn(),
   track: vi.fn(),
+  refreshLoaded: vi.fn(),
+  invalidateListing: vi.fn(),
+}));
+vi.mock('../../src/services/listingPrefetch', () => ({
+  invalidateListingCache: mocks.invalidateListing,
 }));
 
 vi.mock('../../src/services/analytics', () => ({ track: mocks.track }));
@@ -19,6 +24,7 @@ vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     bookingActions: { addWalkIn: mocks.addWalkIn },
     showToast: mocks.showToast,
+    refreshLoadedListings: mocks.refreshLoaded,
   }),
 }));
 
@@ -64,6 +70,7 @@ function makeSessions(): Session[] {
 function makeListing(patch: Partial<Listing> = {}): Listing {
   return {
     title: 'Clay Workshop',
+    slug: 'clay',
     price: 500,
     youthAllowed: true,
     youthPrice: 300,
@@ -203,6 +210,8 @@ beforeEach(() => {
   mocks.addWalkIn.mockReset().mockResolvedValue({ booking: { id: 'bk1' } });
   mocks.showToast.mockReset();
   mocks.track.mockReset();
+  mocks.refreshLoaded.mockReset();
+  mocks.invalidateListing.mockReset();
 });
 
 afterEach(() => {
@@ -557,6 +566,8 @@ describe('Walk-in Guest form: resetting', () => {
     await type(NAME, 'Somchai');
     await submit();
     expect(alertText()).toBe('Network down');
+    expect(mocks.invalidateListing).not.toHaveBeenCalled();
+    expect(mocks.refreshLoaded).not.toHaveBeenCalled();
     await render({ listing: makeListing() });
     expect(alertText()).toBe('Network down');
     await render({ listing: makeListing({ sessions: [] }) });
@@ -738,6 +749,8 @@ describe('Walk-in Guest form: adding', () => {
       checkInNow: false,
     });
     expect(mocks.track).not.toHaveBeenCalled();
+    expect(mocks.invalidateListing).toHaveBeenCalledExactlyOnceWith('clay');
+    expect(mocks.refreshLoaded).toHaveBeenCalledTimes(1);
     expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(
       'Added Walk-in Guest Somchai K.',
     );

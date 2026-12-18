@@ -28,11 +28,16 @@ const mocks = vi.hoisted(() => ({
   showToast: vi.fn(),
   refreshPublicListings: vi.fn(),
   track: vi.fn(),
+  invalidateListing: vi.fn(),
   profile: {} as Record<string, unknown>,
   auth: {} as Record<string, unknown>,
 }));
 
 vi.mock('../../src/services/analytics', () => ({ track: mocks.track }));
+vi.mock('../../src/services/listingPrefetch', async (orig) => ({
+  ...(await orig<typeof import('../../src/services/listingPrefetch')>()),
+  invalidateListingCache: mocks.invalidateListing,
+}));
 vi.mock('../../src/services/studioService', () => ({
   fetchMyStudio: mocks.fetchMyStudio,
 }));
@@ -283,6 +288,7 @@ beforeEach(() => {
   mocks.showToast.mockReset();
   mocks.refreshPublicListings.mockReset().mockResolvedValue(undefined);
   mocks.track.mockReset();
+  mocks.invalidateListing.mockReset();
   setAuth();
 });
 
@@ -1059,6 +1065,34 @@ describe('Listing form: saving', () => {
     await press('SAVE');
     expect(text()).not.toContain('Server said no');
     expect(mocks.createListing).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes the Listing and keeps the Session error when only the Session step failed', async () => {
+    serveListings({ a: makeListing() });
+    mocks.updateListing.mockResolvedValueOnce({
+      listing: null,
+      error: 'Session step failed',
+      listingSaved: true,
+    });
+    await mount('/host/a/edit');
+    await press('SAVE CHANGES');
+    expect(mocks.invalidateListing).toHaveBeenCalledExactlyOnceWith('a');
+    expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Session step failed');
+    expect(text()).not.toContain('HOST HOME');
+  });
+
+  it('does not refresh when nothing was saved', async () => {
+    serveListings({ a: makeListing() });
+    mocks.updateListing.mockResolvedValueOnce({
+      listing: null,
+      error: 'Not saved',
+    });
+    await mount('/host/a/edit');
+    await press('SAVE CHANGES');
+    expect(mocks.invalidateListing).not.toHaveBeenCalled();
+    expect(mocks.refreshPublicListings).not.toHaveBeenCalled();
+    expect(text()).toContain('Not saved');
   });
 
   it('uses a generic message when the save returns nothing', async () => {

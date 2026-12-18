@@ -132,6 +132,29 @@ describe('usePublicListings', () => {
       expect(hook.listingsLoading).toBe(false);
     });
 
+    it('reads a Saved Listing outside the first page again, even before Discover loaded', async () => {
+      mount(['c']);
+      await act(async () => hook.ensureSavedListings());
+      expect(fetchBySlugs).toHaveBeenCalledTimes(1);
+      expect(hook.getListing('c')).toEqual(c);
+      const fewerC = makeWorkshop({ slug: 'c', remainingSeats: 1 });
+      fetchBySlugs.mockResolvedValue({ listings: [fewerC], error: null });
+      await act(async () => hook.refreshLoadedListings());
+      expect(fetchBySlugs).toHaveBeenLastCalledWith(['c']);
+      expect(hook.getListing('c')).toEqual(fewerC);
+    });
+
+    it('keeps a Saved Listing when its read fails', async () => {
+      mount(['c']);
+      await act(async () => hook.ensureSavedListings());
+      fetchBySlugs.mockResolvedValue({ listings: [], error: 'boom' });
+      await act(async () => hook.refreshLoadedListings());
+      expect(hook.getListing('c')).toEqual(c);
+      fetchBySlugs.mockRejectedValue(new Error('offline'));
+      await act(async () => hook.refreshLoadedListings());
+      expect(hook.getListing('c')).toEqual(c);
+    });
+
     it('stays silent and keeps the old list when the request fails', async () => {
       mount();
       await act(async () => hook.ensurePublicListings());

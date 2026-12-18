@@ -19,11 +19,17 @@ import type { DbBookingRow } from '../../src/services/bookingsService';
 const checkIn = vi.fn();
 const addWalkIn = vi.fn();
 const showToast = vi.fn();
+const refreshLoaded = vi.fn();
+const invalidateListing = vi.fn();
+vi.mock('../../src/services/listingPrefetch', async (orig) => ({
+  ...(await orig<typeof import('../../src/services/listingPrefetch')>()),
+  invalidateListingCache: (...a: unknown[]) => invalidateListing(...a),
+}));
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     bookingActions: { checkIn, addWalkIn },
     showToast,
-    refreshLoadedListings: vi.fn(),
+    refreshLoadedListings: refreshLoaded,
   }),
 }));
 vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
@@ -31,6 +37,7 @@ vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
 const fetchListing = vi.fn();
 const fetchBookings = vi.fn();
 const approve = vi.fn();
+const reject = vi.fn();
 vi.mock('../../src/services/hostListingsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/hostListingsService')>()),
   fetchMyListingBySlug: (...a: unknown[]) => fetchListing(...a),
@@ -39,6 +46,7 @@ vi.mock('../../src/services/hostGuestsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/hostGuestsService')>()),
   fetchListingBookingsForHost: (...a: unknown[]) => fetchBookings(...a),
   approveHostBooking: (...a: unknown[]) => approve(...a),
+  rejectHostBooking: (...a: unknown[]) => reject(...a),
 }));
 vi.mock('../../src/services/bookingsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/bookingsService')>()),
@@ -215,6 +223,12 @@ async function click(label: string) {
   await act(async () => el.click());
   await tick();
 }
+async function openRejectForm() {
+  const el = Array.from(container.querySelectorAll('button')).find(
+    (b) => b.textContent?.trim() === 'Reject',
+  )!;
+  await act(async () => el.click());
+}
 async function typeSearch(value: string) {
   const input = container.querySelector('input') as HTMLInputElement;
   const setter = Object.getOwnPropertyDescriptor(
@@ -237,6 +251,9 @@ beforeEach(() => {
     fetchListing,
     fetchBookings,
     approve,
+    reject,
+    refreshLoaded,
+    invalidateListing,
   ])
     m.mockReset();
   fetchListing.mockImplementation(async (slug: string) =>
@@ -313,6 +330,54 @@ describe('Guest List on queries', () => {
     await click('Approve');
     expect(fetchListing).toHaveBeenCalledTimes(2);
     expect(fetchBookings).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes Discover and drops the cached Listing after a Host rejects a Booking', async () => {
+    fetchBookings.mockResolvedValue(
+      ok([guest('y', 'Yok', 'pending_verification')]),
+    );
+    await mount();
+    reject.mockResolvedValue({
+      booking: { id: 'y', status: 'rejected' },
+      error: null,
+    });
+    await openRejectForm();
+    const reason = container.querySelector(
+      '#reject-reason-y',
+    ) as HTMLTextAreaElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+      )!.set!.call(reason, 'Wrong amount');
+      reason.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click('Confirm Reject');
+    expect(reject).toHaveBeenCalledWith('y', 'Wrong amount');
+    expect(invalidateListing).toHaveBeenCalledWith('pottery');
+    expect(refreshLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refresh Discover when a reject fails', async () => {
+    fetchBookings.mockResolvedValue(
+      ok([guest('y', 'Yok', 'pending_verification')]),
+    );
+    await mount();
+    reject.mockResolvedValue({ booking: null, error: 'Nope' });
+    await openRejectForm();
+    const reason = container.querySelector(
+      '#reject-reason-y',
+    ) as HTMLTextAreaElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+      )!.set!.call(reason, 'Wrong amount');
+      reason.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click('Confirm Reject');
+    expect(invalidateListing).not.toHaveBeenCalled();
+    expect(refreshLoaded).not.toHaveBeenCalled();
   });
 
   it('keeps the screen, filters, search and open Transfer Slip during a background refresh', async () => {
@@ -562,6 +627,8 @@ describe('Guest List on queries', () => {
     await act(async () => older.resolve(ok([])));
     await tick();
     expect(text()).toContain('Walker Guest');
+    expect(invalidateListing).toHaveBeenCalledWith('pottery');
+    expect(refreshLoaded).toHaveBeenCalledTimes(1);
   });
 
   it('shows the cached list at once on a revisit, then refreshes it', async () => {
