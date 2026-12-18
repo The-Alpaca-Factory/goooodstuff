@@ -91,16 +91,13 @@ describe('analytics consent in AppStoreProvider', () => {
     expect(calls[0]).toBe('consent:false');
   });
 
-  it('sends the pageview and discover_viewed right after Accept on Discover', () => {
+  it('sends the pageview, and no discover_viewed from the store, right after Accept on Discover', () => {
     window.history.pushState({}, '', '/discover?q=x');
     mount();
     calls.length = 0;
     act(() => choose(true));
-    expect(calls.slice(0, 3)).toEqual([
-      'consent:true',
-      'pageview:/discover',
-      'track:discover_viewed',
-    ]);
+    expect(calls.slice(0, 2)).toEqual(['consent:true', 'pageview:/discover']);
+    expect(calls).not.toContain('track:discover_viewed');
   });
 
   it('sends nothing on Decline', () => {

@@ -32,7 +32,10 @@ vi.mock('../../src/store/appStore', () => ({
     refreshLoadedListings: refreshLoaded,
   }),
 }));
-vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
+const track = vi.fn();
+vi.mock('../../src/services/analytics', () => ({
+  track: (...a: unknown[]) => track(...a),
+}));
 
 const fetchListing = vi.fn();
 const fetchBookings = vi.fn();
@@ -254,6 +257,7 @@ beforeEach(() => {
     reject,
     refreshLoaded,
     invalidateListing,
+    track,
   ])
     m.mockReset();
   fetchListing.mockImplementation(async (slug: string) =>
@@ -317,6 +321,16 @@ describe('Guest List on queries', () => {
     await tick();
     expect(text()).not.toContain('Pending Slip');
     expect(text()).toContain('Yok');
+  });
+
+  it('sends slip_approved, not booking_confirmed, when the Host approves a Slip', async () => {
+    fetchBookings.mockResolvedValue(
+      ok([guest('y', 'Yok', 'pending_verification')]),
+    );
+    await mount();
+    approve.mockResolvedValue({ booking: confirmedRow, error: null });
+    await click('Approve');
+    expect(track).toHaveBeenCalledExactlyOnceWith('slip_approved');
   });
 
   it('refreshes the Listing and the Bookings after an action', async () => {

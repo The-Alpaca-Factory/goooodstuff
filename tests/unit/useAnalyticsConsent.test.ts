@@ -80,16 +80,12 @@ describe('useAnalyticsConsent', () => {
     expect(calls).not.toContain('reset');
   });
 
-  it('Accept on Discover sends the pageview and discover_viewed, then stores the choice', () => {
+  it('Accept on Discover sends the pageview only, then stores the choice', () => {
     window.history.pushState({}, '', '/discover');
     mount({ consent: null, authLoading: false });
     calls.length = 0;
     act(() => choose(true));
-    expect(calls).toEqual([
-      'consent:true',
-      'pageview:/discover',
-      'track:discover_viewed',
-    ]);
+    expect(calls).toEqual(['consent:true', 'pageview:/discover']);
     const update = setState.mock.calls[0][0] as (s: StoreState) => StoreState;
     const next = update({ analyticsConsent: null } as StoreState);
     expect(next.analyticsConsent?.choice).toBe('accepted');

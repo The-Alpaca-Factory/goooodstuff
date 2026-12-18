@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { invalidateListingCache } from '../../services/listingPrefetch';
-import { track } from '../../services/analytics';
 import { useAppStore } from '../../store/appStore';
 import { useInvalidateBookings } from '../../hooks/useGuestBookings';
 
@@ -25,7 +24,6 @@ export function useGuestCancel(
       return;
     }
 
-    track('booking_cancelled', { cancelled_by: 'guest' });
     invalidateListingCache(listingSlug);
     void refreshLoadedListings();
     setCancelError(null);
