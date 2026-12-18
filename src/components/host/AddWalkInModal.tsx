@@ -31,7 +31,8 @@ export function AddWalkInModal({
     sessionsForSelectedDate,
     adults,
     youth,
-    submitError,
+    sessionError,
+    serverError,
     submitting,
     maxGuests,
     totalGuests,
@@ -43,8 +44,9 @@ export function AddWalkInModal({
 
   if (!open) return null;
 
-  const needsSession = !selectedLiveSession && availableDates.length > 0;
-  const sessionHasNoCapacity = maxGuests === 0 && !needsSession;
+  const noSession = !selectedLiveSession;
+  const needsSession = noSession && availableDates.length > 0;
+  const sessionHasNoCapacity = !noSession && maxGuests === 0;
 
   return (
     <div
@@ -96,14 +98,18 @@ export function AddWalkInModal({
             className="flex min-h-0 flex-1 flex-col"
           >
             <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-1">
-              {submitError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/6 px-3.5 py-2.5 text-[12px] font-semibold text-destructive"
-                >
-                  <AlertCircle size={15} className="mt-0.5 shrink-0" />
-                  <span>{submitError}</span>
-                </div>
+              {[sessionError, serverError].map(
+                (message) =>
+                  message && (
+                    <div
+                      key={message}
+                      role="alert"
+                      className="flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/6 px-3.5 py-2.5 text-[12px] font-semibold text-destructive"
+                    >
+                      <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                      <span>{message}</span>
+                    </div>
+                  ),
               )}
 
               <div>
@@ -190,7 +196,7 @@ export function AddWalkInModal({
                 liveTotal={liveTotal}
                 submitting={submitting}
                 sessionHasNoCapacity={sessionHasNoCapacity}
-                needsSession={needsSession}
+                needsSession={noSession}
               />
 
               <div>
