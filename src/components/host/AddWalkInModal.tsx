@@ -37,6 +37,7 @@ export function AddWalkInModal({
     maxGuests,
     totalGuests,
     liveTotal,
+    clearServerError,
     handleSelectDate,
     handleSelectLiveSession,
     handleSubmit,
@@ -98,11 +99,16 @@ export function AddWalkInModal({
             className="flex min-h-0 flex-1 flex-col"
           >
             <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-1">
-              {[sessionError, serverError].map(
-                (message) =>
+              {(
+                [
+                  ['session', sessionError],
+                  ['server', serverError],
+                ] as const
+              ).map(
+                ([key, message]) =>
                   message && (
                     <div
-                      key={message}
+                      key={key}
                       role="alert"
                       className="flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/6 px-3.5 py-2.5 text-[12px] font-semibold text-destructive"
                     >
@@ -197,6 +203,7 @@ export function AddWalkInModal({
                 submitting={submitting}
                 sessionHasNoCapacity={sessionHasNoCapacity}
                 needsSession={noSession}
+                onEdit={clearServerError}
               />
 
               <div>

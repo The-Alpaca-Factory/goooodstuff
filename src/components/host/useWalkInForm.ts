@@ -66,7 +66,6 @@ export function useWalkInForm({
 
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
-  const syncingRef = useRef(false);
   const openedRef = useRef(false);
   const hadSessionsRef = useRef(false);
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
@@ -77,9 +76,7 @@ export function useWalkInForm({
   const form = useForm({
     defaultValues,
     listeners: {
-      onChange: () => {
-        if (!syncingRef.current) setServerError(null);
-      },
+      onChange: () => setServerError(null),
     },
     validators: {
       onSubmit: ({ value }) =>
@@ -162,10 +159,8 @@ export function useWalkInForm({
     // Opened before the Sessions loaded: choose the default one now, but keep the typed text
     if (!hadSessionsRef.current) {
       hadSessionsRef.current = liveSessions.length > 0;
-      syncingRef.current = true;
       form.setFieldValue('selectedDate', start.selectedDate);
       form.setFieldValue('selectedSessionId', start.selectedSessionId);
-      syncingRef.current = false;
       setSessionError(null);
       return;
     }
@@ -175,9 +170,7 @@ export function useWalkInForm({
       setSessionError(null);
       return;
     }
-    syncingRef.current = true;
     form.setFieldValue('selectedSessionId', '');
-    syncingRef.current = false;
     // With no Session left, the picker's empty message is enough
     setSessionError(liveSessions.length > 0 ? WALK_IN_NO_SESSION_ERROR : null);
   }, [open, initialDate, liveSessions, form]);
@@ -208,8 +201,11 @@ export function useWalkInForm({
     adults * listing.price +
     (listing.youthAllowed ? youth * listing.youthPrice : 0);
 
+  const clearServerError = () => setServerError(null);
+
   const handleSelectDate = (dateIso: string) => {
     setSessionError(null);
+    setServerError(null);
     const preferred = pickSessionOnDate(liveSessions, dateIso);
     const next = guestsAfterDateChange({ adults, youth }, preferred);
     form.setFieldValue('selectedDate', dateIso);
@@ -220,6 +216,7 @@ export function useWalkInForm({
 
   const handleSelectLiveSession = (session: Session) => {
     setSessionError(null);
+    setServerError(null);
     const next = guestsAfterSessionChange({ adults, youth }, session);
     form.setFieldValue('selectedSessionId', session.id);
     form.setFieldValue('adults', next.adults);
@@ -248,6 +245,7 @@ export function useWalkInForm({
     maxGuests,
     totalGuests,
     liveTotal,
+    clearServerError,
     handleSelectDate,
     handleSelectLiveSession,
     handleSubmit,

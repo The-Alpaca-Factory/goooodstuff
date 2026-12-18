@@ -14,6 +14,7 @@ export function WalkInParticipants({
   submitting,
   sessionHasNoCapacity,
   needsSession,
+  onEdit,
 }: {
   form: WalkInFormApi;
   listing: Listing;
@@ -25,6 +26,7 @@ export function WalkInParticipants({
   submitting: boolean;
   sessionHasNoCapacity: boolean;
   needsSession: boolean;
+  onEdit: () => void;
 }) {
   return (
     <div>
@@ -50,11 +52,12 @@ export function WalkInParticipants({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                onEdit();
                 form.setFieldValue('adults', (a) =>
                   a > 0 && a + youth > 1 ? a - 1 : a,
-                )
-              }
+                );
+              }}
               disabled={submitting || adults <= 0 || totalGuests <= 1}
               aria-label="Decrease adults"
               className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
@@ -69,11 +72,12 @@ export function WalkInParticipants({
             </span>
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                onEdit();
                 form.setFieldValue('adults', (a) =>
                   totalGuests < maxGuests ? a + 1 : a,
-                )
-              }
+                );
+              }}
               disabled={submitting || totalGuests >= maxGuests}
               aria-label="Increase adults"
               className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
@@ -96,11 +100,12 @@ export function WalkInParticipants({
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  onEdit();
                   form.setFieldValue('youth', (y) =>
                     y > 0 && adults + y > 1 ? y - 1 : y,
-                  )
-                }
+                  );
+                }}
                 disabled={submitting || youth <= 0 || totalGuests <= 1}
                 aria-label="Decrease youth"
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
@@ -115,11 +120,12 @@ export function WalkInParticipants({
               </span>
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  onEdit();
                   form.setFieldValue('youth', (y) =>
                     totalGuests < maxGuests ? y + 1 : y,
-                  )
-                }
+                  );
+                }}
                 disabled={submitting || totalGuests >= maxGuests}
                 aria-label="Increase youth"
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"

@@ -579,6 +579,25 @@ describe('Walk-in Guest form: resetting', () => {
     expect(alerts).toEqual([NO_SESSION, 'Network down']);
   });
 
+  it('clears a server error when a Session is picked or a stepper is used', async () => {
+    mocks.addWalkIn.mockResolvedValue({ error: 'Network down' });
+    await render();
+    await type(NAME, 'Somchai');
+    await submit();
+    expect(alertText()).toBe('Network down');
+    await click('Increase adults');
+    expect(alertText()).toBeNull();
+    await submit();
+    expect(alertText()).toBe('Network down');
+    await pickSession('09:00');
+    expect(alertText()).toBeNull();
+    await pickSession('13:00');
+    await submit();
+    expect(alertText()).toBe('Network down');
+    await click('Increase youth');
+    expect(alertText()).toBeNull();
+  });
+
   it('clears a server error on the next submit', async () => {
     mocks.addWalkIn
       .mockResolvedValueOnce({ error: 'Network down' })
