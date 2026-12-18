@@ -29,7 +29,11 @@ import { beginSignIn, readCheckout } from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
 import type { GuestDetailsValues } from '../utils/guestDetails';
-import { computeBookingTotal, maxSeats } from '../utils/bookingTotal';
+import {
+  clampGuestsToSeats,
+  computeBookingTotal,
+  maxSeats,
+} from '../utils/bookingTotal';
 import { clearSubmitErrors } from '../utils/tanstackForm';
 import {
   pickCheckoutDate,
@@ -160,16 +164,17 @@ export default function BookingReviewPage() {
     return maxSeats(selectedSession, listing);
   }, [listing, selectedSession]);
 
+  const listingLoaded = Boolean(listing);
   useEffect(() => {
-    if (maxGuests < 1) return;
-    const total = adults + youths;
-    if (total > maxGuests) {
-      const nextYouth = Math.min(youths, Math.max(0, maxGuests - 1));
-      const nextAdults = Math.max(1, maxGuests - nextYouth);
-      setYouths(nextYouth);
-      setAdults(nextAdults);
-    }
-  }, [maxGuests, adults, youths]);
+    const next = clampGuestsToSeats(
+      adults,
+      youths,
+      listingLoaded ? maxGuests : null,
+    );
+    if (!next) return;
+    setYouths(next.youths);
+    setAdults(next.adults);
+  }, [listingLoaded, maxGuests, adults, youths]);
 
   if ((fetchingListing || listingsLoading) && !listing) {
     return <LoadingScreen message="Loading booking details…" />;

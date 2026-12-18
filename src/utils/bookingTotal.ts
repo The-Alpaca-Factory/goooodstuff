@@ -43,6 +43,19 @@ export function maxSeats(
   return listing?.maxGroupSize ?? SEATS_WITHOUT_SESSION;
 }
 
+/** Fits Adult and Youth Seats into the limit; null limit (Listing not loaded yet) or no change returns null */
+export function clampGuestsToSeats(
+  adults: number,
+  youths: number,
+  maxGuests: number | null,
+): { adults: number; youths: number } | null {
+  if (maxGuests === null || maxGuests < 1 || adults + youths <= maxGuests) {
+    return null;
+  }
+  const nextYouths = Math.min(youths, Math.max(0, maxGuests - 1));
+  return { adults: Math.max(1, maxGuests - nextYouths), youths: nextYouths };
+}
+
 export function isFreeListing(
   listing: Pick<Listing, 'price' | 'pricingOptions'>,
 ): boolean {

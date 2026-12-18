@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PricingOption, Session } from '../../src/types';
 import {
+  clampGuestsToSeats,
   computeBookingTotal,
   maxSeats,
   SEATS_WITHOUT_SESSION,
@@ -150,5 +151,24 @@ describe('maxSeats', () => {
   it('is 8 with no Session and no max group size', () => {
     expect(maxSeats(null)).toBe(SEATS_WITHOUT_SESSION);
     expect(maxSeats(null, null)).toBe(8);
+  });
+});
+
+describe('clampGuestsToSeats', () => {
+  it('keeps URL adults=10 while the Listing is not loaded, and after a Session with 12 Seats left arrives', () => {
+    expect(clampGuestsToSeats(10, 0, null)).toBeNull();
+    expect(
+      clampGuestsToSeats(10, 0, maxSeats(session({ remainingSeats: 12 }))),
+    ).toBeNull();
+  });
+
+  it('cuts Youth first and keeps at least one Adult when over the limit', () => {
+    expect(clampGuestsToSeats(10, 0, 6)).toEqual({ adults: 6, youths: 0 });
+    expect(clampGuestsToSeats(4, 4, 6)).toEqual({ adults: 2, youths: 4 });
+    expect(clampGuestsToSeats(2, 3, 1)).toEqual({ adults: 1, youths: 0 });
+  });
+
+  it('does nothing when no Seats are left', () => {
+    expect(clampGuestsToSeats(2, 0, 0)).toBeNull();
   });
 });
