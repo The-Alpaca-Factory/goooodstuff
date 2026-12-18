@@ -51,6 +51,7 @@ export function startAuthSession(
         if (!active) return;
         if (userCheck && isInvalidAuthSessionError(userCheck.error)) {
           clearCheckoutSignIn();
+          // Local sign-out only clears storage; app state is reset right below either way
           await client.auth.signOut({ scope: 'local' }).catch(() => null);
           if (!active) return;
           handlers.setSession(null);
@@ -66,6 +67,7 @@ export function startAuthSession(
       }
     })
     .catch(() => {
+      // A failed startup settles signed out so the app never hangs on the loader
       if (active) {
         startupDone = true;
         handlers.onSettled();

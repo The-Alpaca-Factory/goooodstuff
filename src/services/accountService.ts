@@ -41,6 +41,7 @@ export async function fetchAccount(
       .maybeSingle<StudioPublicRow>(),
   ]);
 
+  // A failed read leaves that part out of the snapshot; the Profile page shows a load error with Retry (#488)
   const snapshot: AccountSnapshot = {};
   if (!profileRes.error) {
     snapshot.profile = profileRes.data ?? null;

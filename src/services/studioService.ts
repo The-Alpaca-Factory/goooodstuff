@@ -767,6 +767,7 @@ export async function approveStudio(
     fetchDraftListingCounts(client, [data.id]),
     attachStudioPrivateFieldsToOne(client, data),
   ]);
+  // A failed private-fields read still returns the saved Studio, shown without them
   const { owner: rawOwner, ...studioFields } = withPrivate.row;
   const owner = normalizeOwner(rawOwner, data.owner_id);
 
@@ -854,6 +855,7 @@ export async function rejectStudio(
     fetchDraftListingCounts(client, [data.id]),
     attachStudioPrivateFieldsToOne(client, data),
   ]);
+  // A failed private-fields read still returns the saved Studio, shown without them
   const { owner: rawOwner, ...studioFields } = withPrivate.row;
   const owner = normalizeOwner(rawOwner, data.owner_id);
 
