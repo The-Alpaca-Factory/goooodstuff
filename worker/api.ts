@@ -3,7 +3,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import { validator } from 'hono/validator';
 import { readBearerToken, verifyAccessToken } from './auth';
-import { jsonResponse, MAX_BODY_BYTES } from './http';
+import { apiError, jsonResponse, MAX_BODY_BYTES } from './http';
 import { reportError } from './errorTracking';
 import { handleHealthRequest } from './health';
 import { errorFields, log } from './log';
@@ -55,7 +55,7 @@ async function readBodyWithLimit(
 }
 
 const methodNotAllowed = () =>
-  jsonResponse({ error: 'Method not allowed' }, 405, { Allow: 'POST' });
+  apiError('Method not allowed', 405, { Allow: 'POST' });
 
 // Hono's json validator only parses application/json, so anything else stops here with 415
 const jsonBodyWithinLimit: MiddlewareHandler<ApiEnv> = async (c, next) => {
@@ -64,14 +64,11 @@ const jsonBodyWithinLimit: MiddlewareHandler<ApiEnv> = async (c, next) => {
     .trim()
     .toLowerCase();
   if (mediaType !== 'application/json') {
-    return jsonResponse(
-      { error: 'Content-Type must be application/json' },
-      415,
-    );
+    return apiError('Content-Type must be application/json', 415);
   }
   const body = await readBodyWithLimit(c.req.raw, MAX_BODY_BYTES);
   if (body === null) {
-    return jsonResponse({ error: 'Request body is too large' }, 413);
+    return apiError('Request body is too large', 413);
   }
   c.req.raw = new Request(c.req.raw, { method: 'POST', body });
   await next();
@@ -80,7 +77,7 @@ const jsonBodyWithinLimit: MiddlewareHandler<ApiEnv> = async (c, next) => {
 const requireConfig: MiddlewareHandler<ApiEnv> = async (c, next) => {
   if (!c.env.SUPABASE_URL || !c.env.SUPABASE_ANON_KEY) {
     log('error', 'api not configured', { path: c.req.path });
-    return jsonResponse({ error: 'Function is not configured' }, 500);
+    return apiError('Function is not configured', 500);
   }
   await next();
 };
@@ -91,7 +88,7 @@ const requireUser: MiddlewareHandler<ApiEnv> = async (c, next) => {
     ? await verifyAccessToken(token, c.env.SUPABASE_URL)
     : null;
   if (!token || !userId) {
-    return jsonResponse({ error: 'Authentication required' }, 401);
+    return apiError('Authentication required', 401);
   }
   c.set('token', token);
   c.set('userId', userId);
@@ -105,7 +102,7 @@ const rateLimitPerUser: MiddlewareHandler<ApiEnv> = async (c, next) => {
     const { success } = await limiter.limit({ key: userId });
     if (!success) {
       log('warn', 'rate limited', { path: c.req.path, userId });
-      return jsonResponse({ error: 'Too many requests' }, 429, {
+      return apiError('Too many requests', 429, {
         'Retry-After': '60',
       });
     }
@@ -126,7 +123,7 @@ function requireParsableJson(message: string): MiddlewareHandler<ApiEnv> {
     try {
       await c.req.json();
     } catch {
-      return jsonResponse({ error: message }, 400);
+      return apiError(message, 400);
     }
     await next();
   };
@@ -135,9 +132,7 @@ function requireParsableJson(message: string): MiddlewareHandler<ApiEnv> {
 function jsonPayload<T extends object>(parse: (value: unknown) => T | string) {
   return validator('json', (value) => {
     const parsed = parse(value);
-    return typeof parsed === 'string'
-      ? jsonResponse({ error: parsed }, 400)
-      : parsed;
+    return typeof parsed === 'string' ? apiError(parsed, 400) : parsed;
   });
 }
 
@@ -201,7 +196,7 @@ app.all('/api/notify/host-verification', methodNotAllowed);
 app.all('/api/notify/booking-lifecycle', methodNotAllowed);
 app.all('/api/bookings/:id/verify-slip', methodNotAllowed);
 
-app.notFound(() => jsonResponse({ error: 'Not found' }, 404));
+app.notFound(() => apiError('Not found', 404));
 
 app.onError((err, c) => {
   log('error', 'unhandled api error', {
@@ -215,7 +210,7 @@ app.onError((err, c) => {
     // No execution context outside the Workers runtime
   }
   reportError(c.env, ctx, err);
-  return jsonResponse({ error: 'Internal error' }, 500);
+  return apiError('Internal error', 500);
 });
 
 export function handleApiRequest(req: Request, env: Env): Promise<Response> {

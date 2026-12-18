@@ -36,3 +36,15 @@ export function escapeHtml(value: string): string {
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 }
+
+// The one error body for every Worker API route
+export function apiError<S extends ContentfulStatusCode>(
+  error: string,
+  status: S,
+  extraHeaders: Record<string, string> = {},
+): JsonResponse<{ ok: false; error: string }, S> {
+  return jsonResponse({ ok: false as const, error }, status, extraHeaders);
+}
+
+export const forbidden = () =>
+  apiError('Not allowed to send this notification', 403);

@@ -1,6 +1,6 @@
 import type { Env, RouteContext } from '../types';
-import { escapeHtml, jsonResponse } from '../http';
-import { sendEmail } from '../email';
+import { apiError, escapeHtml, forbidden, jsonResponse } from '../http';
+import { senderFrom, sendEmail } from '../email';
 import { canTrigger, loadCallerIsAdmin } from '../triggerAuth';
 
 export const HOST_VERIFICATION_EVENTS = [
@@ -178,8 +178,6 @@ export async function handleHostVerification(
   ctx: RouteContext,
 ) {
   const db = ctx.userClient;
-  const forbidden = () =>
-    jsonResponse({ error: 'Not allowed to send this notification' }, 403);
   let input: EmailInput;
 
   if (payload.event === 'host_applied') {
@@ -227,13 +225,13 @@ export async function handleHostVerification(
       .eq('id', payload.studioId)
       .maybeSingle<StudioRecord>();
     if (!studio) {
-      return jsonResponse({ error: 'Studio not found' }, 404);
+      return apiError('Studio not found', 404);
     }
 
     const expectedStatus =
       payload.event === 'host_approved' ? 'approved' : 'rejected';
     if (studio.verification_status !== expectedStatus) {
-      return jsonResponse({ error: `Studio is not ${expectedStatus}` }, 409);
+      return apiError(`Studio is not ${expectedStatus}`, 409);
     }
 
     // Admins can read every profile under RLS, so no service role is needed here
@@ -259,13 +257,12 @@ export async function handleHostVerification(
 
   const email = buildEmail(input, ctx.env);
   if ('error' in email) {
-    return jsonResponse({ error: email.error }, 400);
+    return apiError(email.error, 400);
   }
 
   const result = await sendEmail({
     apiKey: ctx.env.RESEND_API_KEY?.trim(),
-    from:
-      ctx.env.RESEND_FROM_EMAIL?.trim() || 'Goooodstuff <hello@goooodstuff.th>',
+    from: senderFrom(ctx.env),
     email,
     tags: [
       { name: 'flow', value: 'host-verification' },
@@ -284,14 +281,7 @@ export async function handleHostVerification(
     });
   }
   if (result.kind === 'error') {
-    return jsonResponse(
-      {
-        sent: false,
-        mode: 'resend',
-        error: `Resend API error (${result.status})`,
-      },
-      502,
-    );
+    return apiError(`Resend API error (${result.status})`, 502);
   }
 
   const resendData = await result

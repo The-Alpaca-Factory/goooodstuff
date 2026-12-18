@@ -1,4 +1,4 @@
-import { jsonResponse } from '../http';
+import { apiError, jsonResponse } from '../http';
 import { reportError } from '../errorTracking';
 import { errorFields, log } from '../log';
 import { isSlipCheckEnabled, type SlipCheckMessage } from '../slipCheck';
@@ -32,15 +32,15 @@ export async function handleVerifySlip(
     .maybeSingle<BookingForCheck>();
   if (error) {
     log('error', 'verify slip booking read failed', { code: error.code });
-    return jsonResponse({ error: 'Could not read the booking' }, 500);
+    return apiError('Could not read the booking', 500);
   }
-  if (!booking) return jsonResponse({ error: 'Booking not found' }, 404);
+  if (!booking) return apiError('Booking not found', 404);
   if (
     booking.status !== 'pending_verification' ||
     booking.payment_method !== 'promptpay' ||
     !booking.transfer_slip_path
   ) {
-    return jsonResponse({ error: 'This booking has no slip to check' }, 409);
+    return apiError('This booking has no slip to check', 409);
   }
 
   // One claim per slip: Slip2Go charges per check, and two requests must not queue two jobs
@@ -50,7 +50,7 @@ export async function handleVerifySlip(
   );
   if (claimError) {
     log('error', 'verify slip claim failed', { code: claimError.code });
-    return jsonResponse({ error: 'Could not request the check' }, 500);
+    return apiError('Could not request the check', 500);
   }
   if (typeof jobId !== 'string' || !jobId) {
     return jsonResponse({ queued: false as const }, 202);
@@ -67,7 +67,7 @@ export async function handleVerifySlip(
     // The claim stays: a guest-callable release would let a fake slip loop paid Slip2Go calls. A retry claims again after 30 minutes.
     reportError(ctx.env, undefined, error);
     log('error', 'verify slip enqueue failed', errorFields(error));
-    return jsonResponse({ error: 'Could not queue the check' }, 503);
+    return apiError('Could not queue the check', 503);
   }
   return jsonResponse({ queued: true as const }, 202);
 }
