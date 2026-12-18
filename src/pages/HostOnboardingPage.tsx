@@ -187,6 +187,7 @@ export function HostOnboardingPage() {
       return;
     }
 
+    // The Host cannot act on a failed Admin email; the Studio still appears in the Admin queue
     const studioRes = await submitHostApplication({
       name: cleanStudioName,
       primaryNeighborhood: primaryArea,

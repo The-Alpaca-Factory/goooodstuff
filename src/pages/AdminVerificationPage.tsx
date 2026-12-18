@@ -30,6 +30,9 @@ import {
   filterAdminQueueApplications,
 } from '../utils/studioApplicationDisplay';
 
+const HOST_EMAIL_FAILED_MESSAGE =
+  'Saved, but the email to the Host was not sent.';
+
 export function AdminVerificationPage() {
   const { authLoading, user } = useAuthSession();
   const { dbProfile } = useAccount();
@@ -90,7 +93,11 @@ export function AdminVerificationPage() {
   const handleApprove = async (studio: StudioApplication) => {
     if (busyStudioId) return;
     setBusyStudioId(studio.id);
-    const { studio: updated, error } = await approveStudio(studio.id);
+    const {
+      studio: updated,
+      error,
+      notification,
+    } = await approveStudio(studio.id);
     setBusyStudioId(null);
 
     if (error || !updated) {
@@ -104,7 +111,11 @@ export function AdminVerificationPage() {
       setRejectionDraft('');
       setRejectionError(null);
     }
-    showToast(`Approved "${updated.name}"`);
+    showToast(
+      notification.error
+        ? HOST_EMAIL_FAILED_MESSAGE
+        : `Approved "${updated.name}"`,
+    );
   };
 
   const handleStartReject = (studioId: string) => {
@@ -131,7 +142,11 @@ export function AdminVerificationPage() {
 
     setRejectionError(null);
     setBusyStudioId(studio.id);
-    const { studio: updated, error } = await rejectStudio(studio.id, cleanNote);
+    const {
+      studio: updated,
+      error,
+      notification,
+    } = await rejectStudio(studio.id, cleanNote);
     setBusyStudioId(null);
 
     if (error || !updated) {
@@ -143,7 +158,11 @@ export function AdminVerificationPage() {
     setRejectingStudioId(null);
     setRejectionDraft('');
     setRejectionError(null);
-    showToast(`Rejected "${updated.name}" with note`);
+    showToast(
+      notification.error
+        ? HOST_EMAIL_FAILED_MESSAGE
+        : `Rejected "${updated.name}" with note`,
+    );
   };
 
   const filterTabs: Array<{

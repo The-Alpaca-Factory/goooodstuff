@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { useAppStore } from '../../store/appStore';
 
+export const GUEST_EMAIL_FAILED_MESSAGE =
+  'Saved, but the email to the Guest was not sent.';
+
 interface HostActionResult<B> {
   booking?: B | null;
   error?: string | null;
+  notification?: Promise<{ dispatched: boolean }> | null;
+  notificationError?: string | null;
 }
 
 export function useHostAction() {
@@ -25,6 +30,11 @@ export function useHostAction() {
       return false;
     }
     await onSuccess(res.booking);
+    if (res.notificationError) showToast(GUEST_EMAIL_FAILED_MESSAGE);
+    // Approve and reject send the email in the background, so the action is already saved when it fails
+    void res.notification?.then((outcome) => {
+      if (!outcome.dispatched) showToast(GUEST_EMAIL_FAILED_MESSAGE);
+    });
     return true;
   };
 

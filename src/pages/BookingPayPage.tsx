@@ -17,6 +17,7 @@ import {
 import { ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
+import { ownProfileName } from '../utils/ownProfileName';
 import { invalidateListingCache } from '../services/listingPrefetch';
 import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
 import { FreeListingNotice } from '../components/booking/FreeListingNotice';
@@ -30,6 +31,7 @@ import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
 import type { Session } from '../types';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { requiresUserSignIn } from '../utils/authStatus';
+import { computeBookingTotal } from '../utils/bookingTotal';
 import { formatPartySummary } from '../utils/format';
 import { isSafeQrImageUrl } from '../utils/url';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
@@ -191,14 +193,14 @@ export default function BookingPayPage() {
     return <CheckoutListingNotFound />;
   }
 
-  const totalGuests = safeAdults + youths;
-  const totalPrice = safeAdults * listing.price + youths * listing.youthPrice;
-  const isFreeListing = listing.price === 0 && totalPrice === 0;
-  const isSessionSoldOut = Boolean(
-    selectedSession &&
-    (selectedSession.status !== 'open' ||
-      selectedSession.remainingSeats < totalGuests),
-  );
+  const bookingTotal = computeBookingTotal({
+    listing,
+    session: selectedSession,
+    adults: safeAdults,
+    youths,
+  });
+  const { isFreeListing, total: totalPrice } = bookingTotal;
+  const isSessionSoldOut = Boolean(selectedSession && !bookingTotal.seatsFit);
   const requiresSignIn = requiresUserSignIn({
     authLoading,
     hasSupabaseUser: Boolean(user),
@@ -221,7 +223,7 @@ export default function BookingPayPage() {
   const guestName =
     guestFromState.name ||
     dbProfile?.display_name?.trim() ||
-    profile.name?.trim() ||
+    ownProfileName(profile, user?.id) ||
     'Guest';
   const guestNote = guestFromState.note ?? '';
   const startSignIn = () => {
@@ -510,7 +512,7 @@ export default function BookingPayPage() {
 
         {isSessionSoldOut && (
           <PayAlert>
-            This session doesn&apos;t have enough seats left for{' '}
+            This session is no longer available for{' '}
             {formatPartySummary({ adults: safeAdults, youths })}. Go back to
             choose another session.
           </PayAlert>

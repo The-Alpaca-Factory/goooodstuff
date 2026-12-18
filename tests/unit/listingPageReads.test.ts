@@ -726,7 +726,7 @@ describe('Pay step: a failed Transfer Slip submit', () => {
     await submit();
     expect(m.createPaid).toHaveBeenCalledTimes(1);
     expect(m.fetchListing).toHaveBeenCalledTimes(3);
-    expect(text()).toMatch(/enough seats left/);
+    expect(text()).toMatch(/no longer available/);
     expect(text()).toContain('slip-466.jpg');
     expect(
       (container.querySelector('#pay-guest-contact') as HTMLInputElement).value,

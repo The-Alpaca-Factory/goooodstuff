@@ -28,7 +28,9 @@ describe('T13 (#26): booking creation rate limit', () => {
   let guestA: TestUserContext;
   let guestB: TestUserContext;
   let guestC: TestUserContext;
+  let freeListingId = '';
   let freeSessionId = '';
+  let freeSessionIds: string[] = [];
   let paidSessionId = '';
 
   async function seatsBooked(sessionId: string) {
@@ -38,6 +40,12 @@ describe('T13 (#26): booking creation rate limit', () => {
       .eq('id', sessionId)
       .single();
     return data?.booked_seats;
+  }
+
+  async function freeSeatsBooked() {
+    let total = 0;
+    for (const id of freeSessionIds) total += (await seatsBooked(id)) ?? 0;
+    return total;
   }
 
   async function bookingCount(userId: string) {
@@ -56,8 +64,14 @@ describe('T13 (#26): booking creation rate limit', () => {
     guestContact: '081-555-0100',
   });
 
+  // A Guest has one live free Booking per Session, so each Booking needs its own Session.
   async function bookFree(guest: TestUserContext, times: number) {
     for (let i = 0; i < times; i += 1) {
+      freeSessionId = await createSession(hostUser.client, freeListingId, {
+        ...futureIsoRange(3),
+        capacity: 100,
+      });
+      freeSessionIds.push(freeSessionId);
       const { booking, error } = await createFreeBooking(
         freeParams(),
         guest.client,
@@ -90,10 +104,13 @@ describe('T13 (#26): booking creation rate limit', () => {
     const paidListing = await createListing(hostUser.client, studioId, {
       price: 500,
     });
+    freeListingId = freeListing.id;
+    freeSessionIds = [];
     freeSessionId = await createSession(hostUser.client, freeListing.id, {
       ...futureIsoRange(3),
       capacity: 100,
     });
+    freeSessionIds.push(freeSessionId);
     paidSessionId = await createSession(hostUser.client, paidListing.id, {
       ...futureIsoRange(4),
       capacity: 100,
@@ -110,13 +127,13 @@ describe('T13 (#26): booking creation rate limit', () => {
   it('rejects the 11th booking in 10 minutes and creates nothing', async () => {
     await bookFree(guestA, LIMIT);
     expect(await bookingCount(guestA.id)).toBe(LIMIT);
-    expect(await seatsBooked(freeSessionId)).toBe(LIMIT);
+    expect(await freeSeatsBooked()).toBe(LIMIT);
 
     const blocked = await createFreeBooking(freeParams(), guestA.client);
     expect(blocked.booking).toBeNull();
     expect(blocked.error).toBe(BOOKING_RATE_LIMIT_MESSAGE);
     expect(await bookingCount(guestA.id)).toBe(LIMIT);
-    expect(await seatsBooked(freeSessionId)).toBe(LIMIT);
+    expect(await freeSeatsBooked()).toBe(LIMIT);
   });
 
   it('answers the 11th raw create_free_booking call with PT429 rate_limited', async () => {

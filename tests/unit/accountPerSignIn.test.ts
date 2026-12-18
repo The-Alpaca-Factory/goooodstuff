@@ -41,6 +41,7 @@ import {
 interface Read {
   userId: string;
   finish: (studioName: string | null) => Promise<void>;
+  fail: () => Promise<void>;
 }
 
 let root: Root;
@@ -75,19 +76,25 @@ async function signOutLocally() {
 beforeEach(async () => {
   reads = [];
   mocks.fetchAccount.mockReset().mockImplementation(
-    (_client, userId: string) =>
+    (
+      _client,
+      userId: string,
+      onProfile: (profile: ProfileRow | null) => void,
+    ) =>
       new Promise((resolve) => {
         reads.push({
           userId,
+          fail: () => act(async () => resolve({})),
           finish: (studioName) =>
-            act(async () =>
+            act(async () => {
+              onProfile({ id: userId } as ProfileRow);
               resolve({
                 studio: studioName
                   ? ({ id: `s-${userId}`, name: studioName } as StudioRow)
                   : null,
                 profile: { id: userId } as ProfileRow,
-              }),
-            ),
+              });
+            }),
         });
       }),
   );
@@ -178,5 +185,41 @@ describe('account reads that belong to an earlier sign-in', () => {
     });
     expect(account.dbStudio?.name).toBe('Studio A');
     expect(auth.authLoading).toBe(false);
+  });
+});
+
+describe('profile status for the signed-in User', () => {
+  it('is loading, then ready when the profile arrives', async () => {
+    const a = await signIn('A');
+    expect(account.profileStatus).toBe('loading');
+    await a.finish(null);
+    expect(account.profileStatus).toBe('ready');
+  });
+
+  it('is ready for a signed-out visitor', () => {
+    expect(account.profileStatus).toBe('ready');
+  });
+
+  it('is failed when the read gives no profile, and Retry loads it again', async () => {
+    const a = await signIn('A');
+    await a.fail();
+    expect(account.profileStatus).toBe('failed');
+    await act(async () => void account.retryProfile());
+    expect(account.profileStatus).toBe('loading');
+    await reads[reads.length - 1].finish(null);
+    expect(account.profileStatus).toBe('ready');
+  });
+
+  it('is loading while the account still loads even though the profile arrived', async () => {
+    await act(async () => handlers().onSettled());
+    await act(async () => {
+      handlers().setSession({ user: { id: 'A' } } as never);
+      void handlers().hydrate('A');
+    });
+    await act(async () => {
+      mocks.fetchAccount.mock.calls[0][2]({ id: 'A' } as ProfileRow);
+    });
+    expect(auth.authLoading).toBe(true);
+    expect(account.profileStatus).toBe('loading');
   });
 });

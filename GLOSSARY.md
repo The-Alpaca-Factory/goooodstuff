@@ -154,6 +154,7 @@ _Avoid_: Order state, Upcoming/Completed as status names
 
 **Seat Hold**:
 A reservation of **Seats** in a **Session** placed immediately when a **Guest** uploads a **Transfer Slip**, preventing overbooking while the **Booking** is **Pending Verification**. It never expires on a timer.
+A **Guest** has at most one **Pending Verification** **Booking** per **Session** (ADR 0003). A **Free Listing** works the same way: a **Guest** has at most one live (**Confirmed** or **Checked In**) free **Booking** per **Session**, and a repeat request returns that **Booking** and takes no **Seats**. A cancelled **Booking** does not count.
 
 **Overdue Slip**:
 A **Transfer Slip** that has remained **Pending Verification** for 12 hours without **Host** review.

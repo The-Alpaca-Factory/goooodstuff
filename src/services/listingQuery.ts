@@ -102,6 +102,7 @@ export async function fetchPlainRows(
     const rows: unknown = await response.json();
     return Array.isArray(rows) ? rows : null;
   } catch {
+    // The early read is an optimisation; the normal query runs and reports its own error
     return null;
   }
 }

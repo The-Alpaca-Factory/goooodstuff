@@ -91,6 +91,7 @@ function claimEarlyRead(
   let read = earlyReads.get(slug);
   if (!read) {
     if (!hasBootListing(slug)) return null;
+    // A failed early read falls back to the normal query, which shows its own error
     read = {
       listing: plainLoaders.earlyListing(slug).catch(() => null),
       reviews: plainLoaders.earlyReviews(slug).catch(() => null),

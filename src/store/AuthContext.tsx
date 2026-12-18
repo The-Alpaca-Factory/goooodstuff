@@ -18,6 +18,7 @@ import {
   AccountContext,
   AuthSessionContext,
   type AccountValue,
+  type ProfileStatus,
   type AuthSessionValue,
 } from './auth';
 import { SignInSessionProvider } from './useAuthActions';
@@ -33,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [dbProfile, setDbProfile] = useState<ProfileRow | null>(null);
   const [dbStudio, setDbStudio] = useState<StudioRow | null>(null);
   const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [forcedSignOutCount, setForcedSignOutCount] = useState(0);
   const [profileOrder] = useState(() => createProfileReadOrder(setDbProfile));
 
@@ -50,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setDbProfile(null);
         setDbStudio(null);
         setHydratedUserId(null);
+        setRetrying(false);
         signInRef.current = {};
       }
       currentUserIdRef.current = nextId;
@@ -126,6 +129,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await invalidateHostStudioReads(queryClient, user.id);
   }, [user, hydrateForUser, queryClient]);
 
+  const retryProfile = useCallback(async () => {
+    if (!user) return;
+    const signIn = signInRef.current;
+    setRetrying(true);
+    try {
+      await hydrateForUser(user.id);
+    } finally {
+      if (signIn === signInRef.current) setRetrying(false);
+    }
+  }, [user, hydrateForUser]);
+
   const saveProfileToDb = useCallback(
     async (patch: ProfileDbPatch): Promise<{ error: string | null }> => {
       if (!user) {
@@ -150,14 +164,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [authLoading, forcedSignOutCount, session, user, signOutAuth],
   );
 
+  let profileStatus: ProfileStatus = 'ready';
+  if (user) {
+    if (authLoading || retrying || hydratedUserId !== user.id) {
+      profileStatus = 'loading';
+    } else if (!dbProfile) {
+      profileStatus = 'failed';
+    }
+  }
+
   const accountValue = useMemo<AccountValue>(
     () => ({
       dbProfile,
+      profileStatus,
+      retryProfile,
       dbStudio,
       refreshProfileAndStudio,
       saveProfileToDb,
     }),
-    [dbProfile, dbStudio, refreshProfileAndStudio, saveProfileToDb],
+    [
+      dbProfile,
+      profileStatus,
+      retryProfile,
+      dbStudio,
+      refreshProfileAndStudio,
+      saveProfileToDb,
+    ],
   );
 
   return (

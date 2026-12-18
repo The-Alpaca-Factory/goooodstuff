@@ -23,6 +23,7 @@ export function readInjectedListings(): Listing[] | null {
     const listings = mapPublishedListingRows(JSON.parse(text), new Date());
     injected = listings.length > 0 ? listings : null;
   } catch {
+    // Bad injected JSON: the page fetches the list itself
     injected = null;
   }
   return injected;

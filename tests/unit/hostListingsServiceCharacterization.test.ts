@@ -550,11 +550,13 @@ describe('updateListingWithSessions', () => {
     expect((await run({ update: fail('row-level security') })).res.error).toBe(
       'Permission denied. Make sure you are signed in as the Studio owner.',
     );
+    expect((await run({ update: ok(null) })).res.listingSaved).toBeUndefined();
     expect((await run({ update: ok(null) })).res).toEqual({
       listing: null,
       error: 'Listing not found or you do not have permission to edit it.',
     });
     const rpc = await run({ rpc: fail('reduce session capacity') });
+    expect(rpc.res.listingSaved).toBe(true);
     expect(rpc.res.error).toBe(
       'Cannot lower session capacity below already-booked seats.',
     );

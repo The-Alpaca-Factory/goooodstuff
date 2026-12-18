@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => ({
   addWalkIn: vi.fn(),
   showToast: vi.fn(),
   track: vi.fn(),
+  refreshLoaded: vi.fn(),
+  invalidateListing: vi.fn(),
+}));
+vi.mock('../../src/services/listingPrefetch', () => ({
+  invalidateListingCache: mocks.invalidateListing,
 }));
 
 vi.mock('../../src/services/analytics', () => ({ track: mocks.track }));
@@ -19,6 +24,7 @@ vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     bookingActions: { addWalkIn: mocks.addWalkIn },
     showToast: mocks.showToast,
+    refreshLoadedListings: mocks.refreshLoaded,
   }),
 }));
 
@@ -64,6 +70,7 @@ function makeSessions(): Session[] {
 function makeListing(patch: Partial<Listing> = {}): Listing {
   return {
     title: 'Clay Workshop',
+    slug: 'clay',
     price: 500,
     youthAllowed: true,
     youthPrice: 300,
@@ -203,6 +210,8 @@ beforeEach(() => {
   mocks.addWalkIn.mockReset().mockResolvedValue({ booking: { id: 'bk1' } });
   mocks.showToast.mockReset();
   mocks.track.mockReset();
+  mocks.refreshLoaded.mockReset();
+  mocks.invalidateListing.mockReset();
 });
 
 afterEach(() => {
@@ -245,7 +254,8 @@ describe('Walk-in Guest form: defaults', () => {
   it('shows no dates and a disabled submit when there are no Sessions', async () => {
     await render({ listing: makeListing({ sessions: [] }) });
     expect(container.textContent).toContain('No active sessions scheduled yet');
-    expect(button('SESSION FULL').hasAttribute('disabled')).toBe(true);
+    expect(button('ADD WALK-IN GUEST').hasAttribute('disabled')).toBe(true);
+    expect(container.textContent).not.toContain('SESSION FULL');
   });
 
   it('prices the estimated total from adults and youth', async () => {
@@ -538,6 +548,79 @@ describe('Walk-in Guest form: resetting', () => {
     expect(field(NAME).value).toBe('Somchai');
   });
 
+  it('shows only the empty message when every Session goes away', async () => {
+    await render();
+    await type(NAME, 'Somchai');
+    await render({ listing: makeListing({ sessions: [] }) });
+    expect(field(NAME).value).toBe('Somchai');
+    expect(alertText()).toBeNull();
+    expect(container.textContent).toContain('No active sessions scheduled yet');
+    expect(container.textContent).not.toContain('SESSION FULL');
+    expect(container.textContent).not.toContain('Session is full');
+    expect(button('ADD WALK-IN GUEST').hasAttribute('disabled')).toBe(true);
+  });
+
+  it('keeps a server error when its Sessions change, until a field changes', async () => {
+    mocks.addWalkIn.mockResolvedValue({ error: 'Network down' });
+    await render();
+    await type(NAME, 'Somchai');
+    await submit();
+    expect(alertText()).toBe('Network down');
+    expect(mocks.invalidateListing).not.toHaveBeenCalled();
+    expect(mocks.refreshLoaded).not.toHaveBeenCalled();
+    await render({ listing: makeListing() });
+    expect(alertText()).toBe('Network down');
+    await render({ listing: makeListing({ sessions: [] }) });
+    expect(alertText()).toBe('Network down');
+    await render();
+    expect(alertText()).toBe('Network down');
+    await type(NOTE, 'x');
+    expect(alertText()).toBeNull();
+  });
+
+  it('keeps a server error when a chosen Session goes away, next to the Session message', async () => {
+    mocks.addWalkIn.mockResolvedValue({ error: 'Network down' });
+    await render();
+    await type(NAME, 'Somchai');
+    await submit();
+    await render(sessionsWith((all) => all.filter((s) => s.id !== 'b')));
+    const alerts = [...container.querySelectorAll('[role="alert"]')].map((a) =>
+      a.textContent?.trim(),
+    );
+    expect(alerts).toEqual([NO_SESSION, 'Network down']);
+  });
+
+  it('clears a server error when a Session is picked or a stepper is used', async () => {
+    mocks.addWalkIn.mockResolvedValue({ error: 'Network down' });
+    await render();
+    await type(NAME, 'Somchai');
+    await submit();
+    expect(alertText()).toBe('Network down');
+    await click('Increase adults');
+    expect(alertText()).toBeNull();
+    await submit();
+    expect(alertText()).toBe('Network down');
+    await pickSession('09:00');
+    expect(alertText()).toBeNull();
+    await pickSession('13:00');
+    await submit();
+    expect(alertText()).toBe('Network down');
+    await click('Increase youth');
+    expect(alertText()).toBeNull();
+  });
+
+  it('clears a server error on the next submit', async () => {
+    mocks.addWalkIn
+      .mockResolvedValueOnce({ error: 'Network down' })
+      .mockResolvedValueOnce({ error: 'Still down' });
+    await render();
+    await type(NAME, 'Somchai');
+    await submit();
+    expect(alertText()).toBe('Network down');
+    await submit();
+    expect(alertText()).toBe('Still down');
+  });
+
   it('keeps the name error and clears the Seat error when its Sessions change', async () => {
     await render();
     await submit();
@@ -666,6 +749,8 @@ describe('Walk-in Guest form: adding', () => {
       checkInNow: false,
     });
     expect(mocks.track).not.toHaveBeenCalled();
+    expect(mocks.invalidateListing).toHaveBeenCalledExactlyOnceWith('clay');
+    expect(mocks.refreshLoaded).toHaveBeenCalledTimes(1);
     expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(
       'Added Walk-in Guest Somchai K.',
     );
@@ -720,11 +805,11 @@ describe('Walk-in Guest form: adding', () => {
     await type(NAME, 'Somchai');
     await submit();
     expect(alertText()).toBe('Server says no');
-    await type(NAME, 'Somchai K');
-    expect(alertText()).toBe('Server says no');
-    expect(field(NAME).value).toBe('Somchai K');
     expect(onClose).not.toHaveBeenCalled();
     expect(mocks.showToast).not.toHaveBeenCalled();
+    await type(NAME, 'Somchai K');
+    expect(alertText()).toBeNull();
+    expect(field(NAME).value).toBe('Somchai K');
     await submit();
     expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     await submit();

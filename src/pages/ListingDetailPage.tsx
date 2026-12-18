@@ -38,6 +38,7 @@ import {
 } from '../utils/listingRating';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { getListingOrigin, getListingPath } from '../utils/navigation';
+import { copyShareLink, shareLinkMessage } from '../utils/shareLink';
 
 type DetailTab = 'detail' | 'review';
 
@@ -249,15 +250,11 @@ export default function ListingDetailPage() {
   };
 
   const handleShare = async () => {
-    const shareUrl = window.location.href;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-      }
-      showToast('Link copied to clipboard');
-    } catch {
-      showToast('Link copied to clipboard');
-    }
+    showToast(
+      shareLinkMessage(
+        await copyShareLink(window.location.href, navigator.clipboard),
+      ),
+    );
   };
 
   return (
