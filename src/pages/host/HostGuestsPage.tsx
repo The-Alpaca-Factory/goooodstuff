@@ -25,6 +25,7 @@ import {
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { HostTransferSlipModal } from '../../components/host/HostTransferSlipModal';
 import { useHostGuestsLiveList } from '../../components/host/useHostGuestsLiveList';
+import { useRefreshSeats } from '../../components/host/useRefreshSeats';
 import { useHostAction } from '../../components/host/useHostAction';
 import { useHostGuestsView } from '../../components/host/useHostGuestsView';
 import { useSessionCancel } from '../../components/host/useSessionCancel';
@@ -45,6 +46,7 @@ export default function HostGuestsPage() {
   const { user, authLoading } = useAuthSession();
 
   const { busyBookingId, runHostAction } = useHostAction();
+  const refreshSeats = useRefreshSeats(slug);
 
   const [selectedDate, setSelectedDate] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<HostStatusFilter>('all');
@@ -154,6 +156,7 @@ export default function HostGuestsPage() {
       async (updated) => {
         closeSlipFor(booking.id);
         showToast(`Rejected ${guestDisplayName(booking)} · Seats released`);
+        refreshSeats();
         await applyBookingUpdate(updated);
         void loadLiveGuestList({ silent: true });
       },
