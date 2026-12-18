@@ -37,6 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileOrder] = useState(() => createProfileReadOrder(setDbProfile));
 
   const currentUserIdRef = useRef<string | null>(null);
+  // One object per sign-in: A to B to A repeats a User ID, so the ID alone cannot tell a late result from a current one
+  const signInRef = useRef<object>({});
 
   // Before setSession, so a late result of the earlier User is ignored at once.
   // A new User ID drops the old account in the same update, so no render pairs User B with the account of User A,
@@ -47,6 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (currentUserIdRef.current !== nextId) {
         setDbProfile(null);
         setDbStudio(null);
+        setHydratedUserId(null);
+        signInRef.current = {};
       }
       currentUserIdRef.current = nextId;
       profileOrder.setUser(nextId);
@@ -63,15 +67,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const hydrateForUser = useCallback(
     async (userId: string) => {
+      if (currentUserIdRef.current !== userId) return;
+      const signIn = signInRef.current;
       try {
         const snapshot = await fetchAccount(
           supabase,
           userId,
           profileOrder.startRead(userId),
         );
-        if ('studio' in snapshot) setDbStudio(snapshot.studio ?? null);
+        if (signIn === signInRef.current && 'studio' in snapshot) {
+          setDbStudio(snapshot.studio ?? null);
+        }
       } finally {
-        setHydratedUserId(userId);
+        if (signIn === signInRef.current) setHydratedUserId(userId);
       }
     },
     [profileOrder],
@@ -111,7 +119,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfileAndStudio = useCallback(async () => {
     if (!user) return;
+    const signIn = signInRef.current;
     await hydrateForUser(user.id);
+    if (signIn !== signInRef.current) return;
     // The Studio may have changed on a screen that does not own the Host queries, such as Host onboarding
     await invalidateHostStudioReads(queryClient, user.id);
   }, [user, hydrateForUser, queryClient]);

@@ -230,19 +230,70 @@ describe('updateStudioProfile', () => {
   });
 });
 
+function rerender(user: { id: string } | null) {
+  act(() => {
+    root.render(
+      createElement(
+        AuthFake,
+        { value: makeAuth(user) },
+        createElement(
+          ToastProvider,
+          null,
+          createElement(AppStoreProvider, null, createElement(Reader)),
+        ),
+      ),
+    );
+  });
+}
+
+describe('a save that ends after sign-out', () => {
+  it('does not write the Studio fields into the signed-out profile', async () => {
+    mount({ id: 'u1' });
+    let finishRefresh = () => {};
+    updateStudioProfileService.mockResolvedValue({
+      studio: { id: 's1' },
+      error: null,
+    });
+    refreshProfileAndStudio.mockReturnValue(
+      new Promise<void>((resolve) => (finishRefresh = resolve)),
+    );
+    let pending: Promise<unknown> = Promise.resolve();
+    act(() => {
+      pending = store.updateStudioProfile(STUDIO_INPUT);
+    });
+    await act(async () => void (await Promise.resolve()));
+    rerender(null);
+    await act(async () => {
+      finishRefresh();
+      await pending;
+    });
+    expect(store.profile.studioName).toBeUndefined();
+    expect(window.localStorage.getItem('goooodstuff_poc_v1')).not.toMatch(
+      /Ari Clay/,
+    );
+  });
+
+  it('ignores updateProfile from a screen that User A opened', () => {
+    mount({ id: 'u1' });
+    const stale = store.updateProfile;
+    rerender(null);
+    act(() => stale({ name: 'Nok', contact: '0812345678' }));
+    expect(store.profile.name).not.toBe('Nok');
+    expect(saveProfileToDb).not.toHaveBeenCalled();
+  });
+});
+
 describe('signOut', () => {
   it('signs out of Supabase and clears the signed-in profile fields', () => {
     mount({ id: 'u1' });
     act(() => store.updateProfile({ hostContact: 'line', isAdmin: true }));
     act(() => store.signOut());
     expect(signOutAuth).toHaveBeenCalled();
-    expect(store.profile).toMatchObject({
-      id: undefined,
-      isAdmin: false,
-      hostContact: undefined,
-      isAuthenticated: false,
-      onboardingCompleted: false,
-    });
+    expect(store.profile.id).toBeUndefined();
+    expect(store.profile.isAdmin).toBeFalsy();
+    expect(store.profile.hostContact).toBeUndefined();
+    expect(store.profile.isAuthenticated).toBe(false);
+    expect(store.profile.onboardingCompleted).toBe(false);
     expect(toast).toBe('Signed out');
   });
 

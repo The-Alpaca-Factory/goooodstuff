@@ -66,27 +66,22 @@ export function AppStoreProvider({
   }, [forcedSignOutCount, showToast]);
 
   useEffect(() => {
+    // Another User signed in: drop the earlier User's account fields even while the new account loads
+    if (user) {
+      setState((prev) =>
+        prev.profile.id && prev.profile.id !== user.id
+          ? { ...prev, profile: DEFAULT_PROFILE }
+          : prev,
+      );
+    }
     if (authLoading) return;
 
     if (!user) {
-      setState((prev) => {
-        if (!prev.profile.id) return prev;
-        return {
-          ...prev,
-          profile: {
-            ...prev.profile,
-            id: undefined,
-            isAdmin: false,
-            studioId: undefined,
-            studioVerificationStatus: undefined,
-            studioVerificationLink: undefined,
-            studioVerificationNote: undefined,
-            studioRejectionNote: undefined,
-            hostContact: undefined,
-            isAuthenticated: false,
-          },
-        };
-      });
+      setState((prev) =>
+        prev.profile === DEFAULT_PROFILE
+          ? prev
+          : { ...prev, profile: DEFAULT_PROFILE },
+      );
       return;
     }
 
