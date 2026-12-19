@@ -688,7 +688,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       .locator('#host-arrival-directions')
       .fill('Soi Ari 4, 2 min from BTS Ari');
 
-    await hostPage.getByRole('button', { name: 'NEXT' }).click();
+    await hostPage.getByRole('button', { name: 'NEXT', exact: true }).click();
 
     // Step 2: Schedule & Price (/host/new starts at 0 sessions & ฿0; pick a date >48h out in Fixed Dates)
     await expect(hostPage.locator('#host-price')).toBeEnabled();
@@ -705,7 +705,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       .click();
     await hostPage.locator('#host-price').fill('950');
 
-    await hostPage.getByRole('button', { name: 'NEXT' }).click();
+    await hostPage.getByRole('button', { name: 'NEXT', exact: true }).click();
 
     // Step 3: Policy & Payment
     await expect(
