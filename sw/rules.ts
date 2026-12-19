@@ -5,7 +5,7 @@ export const LISTING_PHOTO_MAX_ENTRIES = 60;
 export const LISTING_PHOTO_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 export const NAVIGATION_TIMEOUT_MS = 4000;
 
-// Public Storage objects and the bundled preset photos only. Signed URLs (/object/sign/), REST and Auth never match.
+// Public Storage objects (listing photos and public PromptPay QRs: public data at unique paths) and the bundled preset photos only. Signed URLs (/object/sign/), REST and Auth never match.
 export function isListingPhoto(url: URL, selfOrigin: string): boolean {
   if (url.pathname.startsWith('/storage/v1/object/public/')) return true;
   return (

@@ -123,6 +123,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth": string,"created_at": string,"device_label": string | null,"endpoint": string,"id": string,"last_used_at": string | null,"p256dh": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"created_at"?: string,"device_label"?: string | null,"endpoint": string,"id"?: string,"last_used_at"?: string | null,"p256dh": string,"user_id": string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"device_label"?: string | null,"endpoint"?: string,"id"?: string,"last_used_at"?: string | null,"p256dh"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"reviews": {
                   Row: {
                     "booking_id": string,"comment": string,"created_at": string,"id": string,"listing_id": string,"rating": number,"reviewer_name": string,"user_id": string
@@ -714,6 +728,9 @@ isOneToOne: false
 { Args: { "p_listing_pricing_options": Json,"p_selected_options": Json }; Returns: {
               "selected_options": Json,"subtotal": number,"total_seats": number
             }[]
+                           },
+"save_push_subscription":
+{ Args: { "p_auth": string,"p_device_label"?: string,"p_endpoint": string,"p_p256dh": string }; Returns: undefined
                            },
 "slip_ref_active_elsewhere":
 { Args: { "p_except_booking_id"?: string,"p_provider_ref": string }; Returns: boolean

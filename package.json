@@ -14,6 +14,7 @@
     "gen:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts",
     "seed:dev": "node scripts/seed-dev.ts",
     "check:secrets": "node scripts/check-secrets.ts",
+    "vapid:generate": "bun scripts/generate-vapid-keys.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.ts",
@@ -21,6 +22,7 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
+    "@block65/webcrypto-web-push": "^2.0.0",
     "@supabase/supabase-js": "^2.120.0",
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "^5.108.7",

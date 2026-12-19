@@ -9,7 +9,7 @@ import {
   type PrecacheEntry,
 } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
-import { CacheFirst } from 'workbox-strategies';
+import { StaleWhileRevalidate } from 'workbox-strategies';
 import {
   isListingPhoto,
   isNavigationExcluded,
@@ -35,6 +35,7 @@ cleanupOutdatedCaches();
 
 // Drop any cache this worker does not own, such as the photo cache of an older version.
 self.addEventListener('activate', (event) => {
+  // #447 must add its own cache name here, or this handler deletes it.
   const keep = new Set<string>([cacheNames.precache, LISTING_PHOTO_CACHE]);
   event.waitUntil(
     caches
@@ -72,11 +73,13 @@ registerRoute(
   ({ url, request }) =>
     request.destination === 'image' &&
     isListingPhoto(url, self.location.origin),
-  new CacheFirst({
+  new StaleWhileRevalidate({
     cacheName: LISTING_PHOTO_CACHE,
     plugins: [
       new CacheableResponsePlugin({ statuses: [0, 200] }),
       new ExpirationPlugin({
+        // Opaque cross-origin entries count as about 7 MB of quota each, so drop them when the quota runs out.
+        purgeOnQuotaError: true,
         maxEntries: LISTING_PHOTO_MAX_ENTRIES,
         maxAgeSeconds: LISTING_PHOTO_MAX_AGE_SECONDS,
       }),

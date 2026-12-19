@@ -6,6 +6,7 @@ import { supabasePreconnect } from './vite-plugins/supabasePreconnect';
 import { earlyListingsFetch } from './vite-plugins/earlyListingsFetch';
 import { VitePWA } from 'vite-plugin-pwa';
 import { inlineCss } from './vite-plugins/inlineCss';
+import { webManifest } from './vite-plugins/webManifest';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
@@ -42,10 +43,11 @@ export default defineConfig(({ mode }) => {
         injectManifest: {
           rollupFormat: 'iife',
           globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico}'],
-          // Preset photos are 3 MB, so they use the runtime cache instead.
-          globIgnores: ['images/**', 'sw.js'],
+          // Preset photos are 3 MB (runtime cache instead); PostHog loads only after consent, so it is useless offline.
+          globIgnores: ['images/**', 'sw.js', 'assets/posthog-*.js'],
         },
       }),
+      webManifest(env.VITE_POSTHOG_ENV),
     ],
     resolve: {
       alias: {

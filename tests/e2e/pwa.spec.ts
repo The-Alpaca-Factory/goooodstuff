@@ -266,7 +266,7 @@ test.describe('Service worker (#444)', () => {
     // Pages are never stored, only the precached shell file.
     expect(
       entries.filter(
-        (e) => !/\/(assets\/|fonts\/|index\.html|images\/)/.test(e),
+        (e) => !/\/(assets\/|fonts\/|icons\/|index\.html|images\/)/.test(e),
       ),
     ).toEqual([]);
     await context.close();
