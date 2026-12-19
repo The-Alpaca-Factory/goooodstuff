@@ -51,20 +51,20 @@ Run this list on a real phone before a release that changes the service worker, 
 
 ## 6. Offline Ticket
 
-| #   | Step                                                                                                | Expected result                                                                              |
-| --- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 6.1 | Online, sign in and open the Ticket of a confirmed Booking once. Wait for it to load fully.         | The Ticket shows the code and the QR.                                                        |
-| 6.2 | Turn on airplane mode. Close the app from the app switcher and open it again. Open the same Ticket. | The Ticket opens with the code and the QR. A short note says it is a saved copy.             |
-| 6.3 | Offline, open a Ticket that you did not open before.                                                | The app says it needs a connection. It shows no blank screen and no browser error.           |
-| 6.4 | Offline, open `/discover` and `/bookings`.                                                          | The app opens and shows an offline state. It does not show the browser's "no internet" page. |
-| 6.5 | Turn airplane mode off.                                                                             | The app recovers without a manual reload. Fresh data loads.                                  |
+| #   | Step                                                                                                | Expected result                                                                                                                                                                                                          |
+| --- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 6.1 | Online, sign in and open the Ticket of a confirmed Booking once. Wait for it to load fully.         | The Ticket shows the code and the QR.                                                                                                                                                                                    |
+| 6.2 | Turn on airplane mode. Close the app from the app switcher and open it again. Open the same Ticket. | The Ticket opens with the code and the QR. A short note says it is a saved copy.                                                                                                                                         |
+| 6.3 | Offline, open a Ticket that you did not open before.                                                | The screen says "You're offline" and "Connect to the internet to load" the page, with a Try again button. It shows no blank screen and no browser error.                                                                 |
+| 6.4 | Offline, open `/discover` and `/bookings`.                                                          | A banner says "You're offline. Actions that need the internet are paused." The pages open. A page that has no saved data shows the "You're offline" screen with Try again. The browser's "no internet" page never shows. |
+| 6.5 | Tap Try again while still offline, then turn airplane mode off.                                     | While offline, Try again keeps the offline screen. After reconnect the banner goes away within a few seconds and fresh data loads without a manual reload.                                                               |
 
 ## 7. Offline messages
 
-| #   | Step                                                        | Expected result                                                                          |
-| --- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 7.1 | Offline, try to send a Booking, a sign in or a Slip upload. | The app says there is no connection and keeps what you typed. It does not lose the form. |
-| 7.2 | Go back online and send again.                              | The action works once. There is no double Booking.                                       |
+| #   | Step                                                                                         | Expected result                                                                                                                                                                                  |
+| --- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 7.1 | Offline, open the payment step and the Slip upload, and open the cancel dialog of a Booking. | The pay button, the Slip check button and the cancel button are disabled. Anything you typed or chose stays. If the connection drops during a Slip upload, the Slip stays and the submit pauses. |
+| 7.2 | Go back online and send again.                                                               | The action works once. A lost answer to the create-Booking call never makes a second Booking.                                                                                                    |
 
 ## 8. Update
 
