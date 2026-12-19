@@ -3,13 +3,17 @@ import { detectInstallPlatform, type InstallPlatform } from './installPlatform';
 export const INSTALL_CLOSED_KEY = 'goooodstuff_install_closed_until_v1';
 export const INSTALL_CLOSED_MS = 30 * 24 * 60 * 60 * 1000;
 
-// #454 subscribes to these to count installs
+// src/services/pwaEvents.ts turns these into analytics events
 export type InstallEvent =
   | { type: 'prompt_captured' }
   | { type: 'invite_shown'; offer: InstallOffer; surface: string }
   | { type: 'invite_closed'; surface: string }
   | { type: 'guide_opened'; offer: InstallOffer }
-  | { type: 'prompt_result'; outcome: 'accepted' | 'dismissed' }
+  | {
+      type: 'prompt_result';
+      surface: string;
+      outcome: 'accepted' | 'dismissed';
+    }
   | { type: 'installed' };
 
 export type InstallOffer = 'native' | 'ios' | 'in-app';
@@ -143,9 +147,9 @@ export function startInstallCapture(): void {
 }
 
 // Needs a tap: the browser accepts the saved event once, from a user gesture
-export async function promptInstall(): Promise<
-  'accepted' | 'dismissed' | null
-> {
+export async function promptInstall(
+  surface: string,
+): Promise<'accepted' | 'dismissed' | null> {
   const event = promptEvent;
   if (!event) return null;
   promptEvent = null;
@@ -153,7 +157,7 @@ export async function promptInstall(): Promise<
   try {
     await event.prompt();
     const { outcome } = await event.userChoice;
-    emitInstallEvent({ type: 'prompt_result', outcome });
+    emitInstallEvent({ type: 'prompt_result', surface, outcome });
     return outcome;
   } catch {
     return null;

@@ -11,6 +11,12 @@ export interface ServiceWorkerHooks {
 }
 
 let workbox: Workbox | undefined;
+const updateAppliedListeners = new Set<() => void>();
+
+export function subscribeUpdateApplied(listener: () => void): () => void {
+  updateAppliedListeners.add(listener);
+  return () => updateAppliedListeners.delete(listener);
+}
 let applying = false;
 
 // The only place that registers the worker. Scope and URL follow the base path.
@@ -55,5 +61,6 @@ export function applyServiceWorkerUpdate(): void {
   const wb = workbox;
   if (!wb) return;
   applying = true;
+  updateAppliedListeners.forEach((listener) => listener());
   wb.messageSkipWaiting();
 }

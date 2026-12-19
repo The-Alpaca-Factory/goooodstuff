@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { readNotificationOpen } from '../../src/pwa/notificationOpen';
+import {
+  NOTIFICATION_KIND_PARAM,
+  NOTIFICATION_PARAM,
+  parsePushKind,
+  withNotificationMarker,
+} from '../../sw/push';
+
+const ORIGIN = 'https://app.example';
+
+describe('notification marker', () => {
+  it('goes from the worker to the page and leaves the rest of the address', () => {
+    const url = withNotificationMarker(
+      `${ORIGIN}/bookings/abc?tab=1#top`,
+      'booking_confirmed',
+    );
+    expect(readNotificationOpen(url)).toEqual({
+      kind: 'booking_confirmed',
+      cleanUrl: '/bookings/abc?tab=1#top',
+    });
+  });
+
+  it('counts a tap without a kind as unknown', () => {
+    const url = withNotificationMarker(`${ORIGIN}/`, null);
+    expect(readNotificationOpen(url)).toEqual({
+      kind: 'unknown',
+      cleanUrl: '/',
+    });
+  });
+
+  it('never passes a kind that could hold an ID or text', () => {
+    for (const kind of ['booking-123', 'Hello there', 'a@b.com', '1abc', '']) {
+      const url = withNotificationMarker(`${ORIGIN}/`, kind);
+      expect(new URL(url).searchParams.has(NOTIFICATION_KIND_PARAM)).toBe(
+        false,
+      );
+      expect(
+        readNotificationOpen(
+          `${ORIGIN}/?${NOTIFICATION_PARAM}=notification&${NOTIFICATION_KIND_PARAM}=${encodeURIComponent(kind)}`,
+        )?.kind,
+      ).toBe('unknown');
+    }
+  });
+
+  it('ignores an address without the marker', () => {
+    expect(readNotificationOpen(`${ORIGIN}/?from=email`)).toBeNull();
+    expect(readNotificationOpen('not a url')).toBeNull();
+  });
+
+  it('reads the kind from the push content only when it is a plain name', () => {
+    expect(parsePushKind('{"kind":"booking_confirmed"}')).toBe(
+      'booking_confirmed',
+    );
+    expect(parsePushKind('{"kind":"booking-1"}')).toBeNull();
+    expect(parsePushKind('{"kind":5}')).toBeNull();
+    expect(parsePushKind('nope')).toBeNull();
+    expect(parsePushKind(null)).toBeNull();
+  });
+});

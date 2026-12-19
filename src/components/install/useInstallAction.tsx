@@ -7,13 +7,13 @@ import {
 import { InstallSheet } from './InstallSheet';
 
 // Starts the install for the offer: the system dialog, or a guide sheet the caller renders
-export function useInstallAction(offer: InstallOffer | null) {
+export function useInstallAction(offer: InstallOffer | null, surface: string) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
   const start = () => {
     if (offer === 'native') {
-      void promptInstall();
+      void promptInstall(surface);
     } else if (offer) {
       emitInstallEvent({ type: 'guide_opened', offer });
       setSheetOpen(true);

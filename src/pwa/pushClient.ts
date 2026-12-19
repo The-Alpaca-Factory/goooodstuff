@@ -16,7 +16,7 @@ export const PUSH_SYNCED_KEY = 'goooodstuff_push_synced_v1';
 export const SIGN_OUT_CLEANUP_MS = 2000;
 const READY_TIMEOUT_MS = 10_000;
 
-// #454 subscribes to these to count push opt-in
+// src/services/pwaEvents.ts turns these into analytics events
 export type PushEvent =
   | { type: 'card_shown'; surface: string }
   | { type: 'card_closed'; surface: string }
