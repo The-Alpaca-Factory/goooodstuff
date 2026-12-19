@@ -84,7 +84,7 @@ export function FiltersSheet({
           className="absolute inset-0 bg-ink/45 backdrop-blur-[1.5px] transition-opacity"
         />
 
-        <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl">
+        <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl">
           <div className="flex items-center justify-between px-5 pb-3 pt-5">
             <h2 className="gs-title text-[26px] text-foreground">Filters</h2>
             <button

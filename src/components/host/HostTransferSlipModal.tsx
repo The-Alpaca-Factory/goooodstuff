@@ -52,7 +52,7 @@ export function HostTransferSlipModal({
       aria-modal="true"
       aria-label="Inspect Transfer Slip"
     >
-      <div className="relative flex h-full w-full max-w-md items-end justify-center p-3 sm:items-center">
+      <div className="relative flex h-full w-full max-w-md items-end justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center">
         <button
           type="button"
           aria-label="Close Transfer Slip viewer"

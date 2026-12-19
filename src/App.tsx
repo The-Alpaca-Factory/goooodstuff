@@ -16,6 +16,7 @@ import { PageErrorBoundary } from './components/PageErrorBoundary';
 import { AnalyticsConsentPrompt } from './components/AnalyticsConsentPrompt';
 import { AnalyticsRouteTracker } from './components/AnalyticsRouteTracker';
 import { BookingFunnelTracker } from './components/BookingFunnelTracker';
+import { ForegroundRefresh } from './components/ForegroundRefresh';
 import { ToastHost } from './components/ToastHost';
 import { ListingHeroPlaceholder } from './components/listing/ListingHeroImage';
 import { readInjectedListingHero } from './services/listingHero';
@@ -94,6 +95,7 @@ export default function App() {
           <BrowserRouter basename={import.meta.env.BASE_URL}>
             <AnalyticsRouteTracker />
             <BookingFunnelTracker />
+            <ForegroundRefresh />
             <MobileShell>
               <PageErrorBoundary>
                 <Suspense fallback={<PageFallback />}>

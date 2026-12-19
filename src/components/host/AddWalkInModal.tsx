@@ -65,7 +65,7 @@ export function AddWalkInModal({
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         />
 
-        <div className="relative z-10 flex max-h-[92vh] w-full flex-col rounded-t-[28px] bg-background shadow-2xl">
+        <div className="relative z-10 flex max-h-[92vh] w-full flex-col rounded-t-[28px] bg-background pb-[env(safe-area-inset-bottom)] shadow-2xl">
           <div className="shrink-0 px-5 pb-3 pt-3">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
             <div className="flex items-start justify-between gap-3">

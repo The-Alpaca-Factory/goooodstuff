@@ -38,7 +38,7 @@ export function HostCancelSessionModal({
       aria-modal="true"
       aria-label="Cancel session confirmation"
     >
-      <div className="relative flex h-full w-full max-w-md items-end justify-center p-4 sm:items-center">
+      <div className="relative flex h-full w-full max-w-md items-end justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center">
         <button
           type="button"
           aria-label="Close modal"
