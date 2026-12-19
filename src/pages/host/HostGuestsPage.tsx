@@ -1,6 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { track } from '../../services/analytics';
-import { useNavigate, useParams } from 'react-router-dom';
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
+import { getNotificationsReturn } from '../../utils/navigation';
+import { resolveSessionDate } from '../../utils/notificationTarget';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';
 import { isLiveBooking } from '../../services/bookingDisplay';
@@ -42,6 +49,11 @@ import type {
 export default function HostGuestsPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const sessionParam = searchParams.get('session');
+  const notificationsReturn = getNotificationsReturn(location.state);
+  const preselectedFor = useRef<string | null>(null);
   const { bookingActions, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
 
@@ -132,6 +144,20 @@ export default function HostGuestsPage() {
     statusFilter,
     sessionToCancel,
   });
+
+  useEffect(() => {
+    if (!sessionParam || loadingLive || !listing) return;
+    const key = `${slug}:${sessionParam}`;
+    if (preselectedFor.current === key) return;
+    preselectedFor.current = key;
+    // An unknown or foreign id resolves to no date and leaves the page as it was
+    const date = resolveSessionDate(
+      sessionParam,
+      listing.sessions ?? [],
+      allBookings,
+    );
+    if (date && sessionDates.includes(date)) setSelectedDate(date);
+  }, [sessionParam, slug, loadingLive, listing, allBookings, sessionDates]);
 
   const handleApproveBooking = async (booking: HostGuestBooking) => {
     await runHostAction(
@@ -259,7 +285,15 @@ export default function HostGuestsPage() {
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <GuestsPageHeader
         title={listing.title}
-        onBack={() => navigate('/host')}
+        backLabel={notificationsReturn ? 'Back to Notifications' : undefined}
+        onBack={() =>
+          notificationsReturn
+            ? navigate('/notifications', {
+                replace: true,
+                state: notificationsReturn,
+              })
+            : navigate('/host')
+        }
         onAddWalkIn={() => setWalkInOpen(true)}
       />
 

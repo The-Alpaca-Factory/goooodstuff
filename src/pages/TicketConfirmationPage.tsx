@@ -29,7 +29,10 @@ import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { InstallCard } from '../components/install/InstallCard';
 import { SlipCheckPanel } from '../components/booking/SlipCheckPanel';
-import { createListingNavState } from '../utils/navigation';
+import {
+  createListingNavState,
+  getNotificationsReturn,
+} from '../utils/navigation';
 import type { Booking } from '../types';
 
 function resolveHeaderTitle(booking: Booking | LiveBooking): string {
@@ -60,6 +63,7 @@ export default function TicketConfirmationPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
+  const notificationsReturn = getNotificationsReturn(location.state);
   const { authLoading, user } = useAuthSession();
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
@@ -202,8 +206,17 @@ export default function TicketConfirmationPage() {
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-3 pt-5">
         <button
           type="button"
-          onClick={() => navigate('/bookings', { replace: true })}
-          aria-label="Go to My Bookings"
+          onClick={() =>
+            notificationsReturn
+              ? navigate('/notifications', {
+                  replace: true,
+                  state: notificationsReturn,
+                })
+              : navigate('/bookings', { replace: true })
+          }
+          aria-label={
+            notificationsReturn ? 'Back to Notifications' : 'Go to My Bookings'
+          }
           className="absolute left-5 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={18} />

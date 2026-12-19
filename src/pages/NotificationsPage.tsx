@@ -1,18 +1,30 @@
 import { ArrowLeft, Bell } from 'lucide-react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthSession } from '../store/auth';
-import { useNotificationsQuery } from '../hooks/useNotifications';
+import { useAppStore } from '../store/appStore';
+import {
+  useMarkNotificationsRead,
+  useNotificationsQuery,
+} from '../hooks/useNotifications';
 import { requiresUserSignIn, buildLoginRedirectUrl } from '../utils/authStatus';
-import { getNotificationsOrigin } from '../utils/navigation';
+import {
+  createNotificationTapState,
+  getNotificationsOrigin,
+} from '../utils/navigation';
+import { getNotificationPath } from '../utils/notificationTarget';
 import {
   buildNotificationText,
   formatRelativeTime,
+  type NotificationItem,
 } from '../utils/notificationText';
 
 export default function NotificationsPage() {
   const location = useLocation();
   const { authLoading, user } = useAuthSession();
+  const navigate = useNavigate();
+  const { showToast } = useAppStore();
   const query = useNotificationsQuery();
+  const { markOne, markAll } = useMarkNotificationsRead(showToast);
   const origin = getNotificationsOrigin(location.state);
 
   if (requiresUserSignIn({ authLoading, hasSupabaseUser: Boolean(user) })) {
@@ -20,6 +32,17 @@ export default function NotificationsPage() {
   }
 
   const items = query.data ?? [];
+  const hasUnread = items.some((item) => item.readAt === null);
+
+  const handleTap = (item: NotificationItem) => {
+    if (item.readAt === null) markOne.mutate(item.id);
+    const path = getNotificationPath(item);
+    if (!path) {
+      showToast('This item is no longer available.');
+      return;
+    }
+    navigate(path, { state: createNotificationTapState(origin) });
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
@@ -35,6 +58,19 @@ export default function NotificationsPage() {
         <h1 className="gs-title text-[26px] text-foreground">Notifications</h1>
         <span className="h-10 w-10" aria-hidden="true" />
       </header>
+
+      {hasUnread && (
+        <div className="flex shrink-0 justify-end px-5 pb-1">
+          <button
+            type="button"
+            onClick={() => markAll.mutate()}
+            disabled={markAll.isPending}
+            className="rounded-full px-3 py-1.5 text-[13px] font-bold text-foreground underline underline-offset-2 active:scale-95 disabled:opacity-50"
+          >
+            Mark all as read
+          </button>
+        </div>
+      )}
 
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         {query.isPending && (
@@ -86,23 +122,29 @@ export default function NotificationsPage() {
                 <li
                   key={item.id}
                   data-unread={unread}
-                  className="rounded-2xl border border-border bg-card px-4 py-3"
+                  className="rounded-2xl border border-border bg-card"
                 >
-                  <p
-                    className={`text-[14px] text-foreground ${unread ? 'font-extrabold' : 'font-medium'}`}
+                  <button
+                    type="button"
+                    onClick={() => handleTap(item)}
+                    className="block w-full rounded-2xl px-4 py-3 text-left transition hover:bg-secondary active:scale-[0.99]"
                   >
-                    {text.title}
-                  </p>
-                  {text.detail && (
                     <p
-                      className={`mt-0.5 break-words text-[13px] ${unread ? 'font-bold text-foreground' : 'text-muted-foreground'}`}
+                      className={`text-[14px] text-foreground ${unread ? 'font-extrabold' : 'font-medium'}`}
                     >
-                      {text.detail}
+                      {text.title}
                     </p>
-                  )}
-                  <p className="mt-1 text-[12px] text-muted-foreground">
-                    {formatRelativeTime(item.createdAt)}
-                  </p>
+                    {text.detail && (
+                      <p
+                        className={`mt-0.5 break-words text-[13px] ${unread ? 'font-bold text-foreground' : 'text-muted-foreground'}`}
+                      >
+                        {text.detail}
+                      </p>
+                    )}
+                    <p className="mt-1 text-[12px] text-muted-foreground">
+                      {formatRelativeTime(item.createdAt)}
+                    </p>
+                  </button>
                 </li>
               );
             })}

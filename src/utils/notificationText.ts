@@ -10,6 +10,10 @@ export interface NotificationItem {
   studioName: string | null;
   hasBookingLink: boolean;
   hasStudioLink: boolean;
+  bookingId: string | null;
+  studioId: string | null;
+  listingSlug: string | null;
+  sessionId: string | null;
 }
 
 export interface NotificationText {
