@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProfileRow } from '../../src/lib/supabase';
@@ -62,19 +61,15 @@ function mount(auth: AuthFakeValue) {
   act(() => {
     root.render(
       createElement(
-        QueryClientProvider,
-        { client: new QueryClient() },
+        MemoryRouter,
+        null,
         createElement(
-          MemoryRouter,
-          null,
+          AuthFake,
+          { value: auth },
           createElement(
-            AuthFake,
-            { value: auth },
-            createElement(
-              ToastProvider,
-              null,
-              createElement(AppStoreProvider, null, createElement(ProfilePage)),
-            ),
+            ToastProvider,
+            null,
+            createElement(AppStoreProvider, null, createElement(ProfilePage)),
           ),
         ),
       ),
