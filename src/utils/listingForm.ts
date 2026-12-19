@@ -18,6 +18,7 @@ import type {
   ListingScheduleConfig,
   ListingStatus,
   ListingVideo,
+  PricingOption,
   PromptPayQrConfig,
   StudioVerificationStatus,
   UserProfile,
@@ -53,22 +54,50 @@ export function isValidDurationHours(hours: number): boolean {
   );
 }
 
+export type PricingMode = 'single' | 'packages';
+export const MIN_PRICING_OPTIONS = 1;
+export const MAX_PRICING_OPTIONS = 6;
+export const MIN_OPTION_SEATS = 1;
+export const MAX_OPTION_SEATS = 10;
+
+export interface PricingOptionDraft {
+  id: string;
+  name: string;
+  priceStr: string;
+  seatsPerUnit: number;
+  description: string;
+}
+
 export const CANCELLATION_OPTIONS: Array<{
   value: CancellationPolicy;
   label: string;
   helper: string;
 }> = [
   {
+    value: 'non_refundable',
+    label: 'Non-refundable',
+    helper:
+      'Bookings are non-refundable once confirmed. Any cancellation or reschedule is arranged directly between Host and Guest via social media or Host Contact.',
+  },
+  {
+    value: 'reschedule_48h',
+    label: 'No refund · Reschedule ≥48h',
+    helper:
+      'Non-refundable. Guests can contact you at least 48 hours before session start to arrange a reschedule.',
+  },
+  {
     value: 'free_24h',
     label: '24h Free Cancellation',
     helper: 'Guests can self-cancel up to 24 hours before session start.',
   },
-  {
-    value: 'non_refundable',
-    label: 'Non-refundable',
-    helper: 'Bookings are final once confirmed — no self-cancellation refunds.',
-  },
 ];
+
+export function getCancellationPolicyMeta(policy: CancellationPolicy) {
+  return (
+    CANCELLATION_OPTIONS.find((opt) => opt.value === policy) ??
+    CANCELLATION_OPTIONS[0]
+  );
+}
 
 export const DEFAULT_STEPS: ListingAboutStep[] = [
   {
@@ -759,6 +788,196 @@ export function hasUpcomingSessionTime(
   return false;
 }
 
+export function createPricingOptionId(): string {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
+    return `pkg-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `pkg-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function createEmptyPricingOptionDraft(
+  overrides: Partial<PricingOptionDraft> = {},
+): PricingOptionDraft {
+  return {
+    id: overrides.id?.trim() || createPricingOptionId(),
+    name: overrides.name ?? '',
+    priceStr: overrides.priceStr ?? '0',
+    seatsPerUnit: overrides.seatsPerUnit ?? 1,
+    description: overrides.description ?? '',
+  };
+}
+
+export interface ParsedPricingOptionsResult {
+  validOptions: PricingOption[];
+  minPrice: number;
+  maxPrice: number;
+  hasPaidOption: boolean;
+  error: string | undefined;
+}
+
+export function parsePricingOptionsDraft(
+  options: readonly PricingOptionDraft[],
+  studioVerificationStatus?: StudioVerificationStatus,
+): ParsedPricingOptionsResult {
+  if (options.length < MIN_PRICING_OPTIONS) {
+    return {
+      validOptions: [],
+      minPrice: 0,
+      maxPrice: 0,
+      hasPaidOption: false,
+      error: 'Add at least 1 package option or switch to Single price.',
+    };
+  }
+  if (options.length > MAX_PRICING_OPTIONS) {
+    return {
+      validOptions: [],
+      minPrice: 0,
+      maxPrice: 0,
+      hasPaidOption: false,
+      error: `You can add up to ${MAX_PRICING_OPTIONS} package options.`,
+    };
+  }
+
+  const validOptions: PricingOption[] = [];
+  const seenIds = new Set<string>();
+  let firstError: string | undefined;
+  let hasPaidOption = false;
+
+  for (let i = 0; i < options.length; i++) {
+    const row = options[i];
+    const cleanName = row.name.trim();
+    if (!cleanName && !firstError) {
+      firstError = 'Enter a name for each package option.';
+    }
+
+    const { parsedPrice, isPriceValid } = derivePriceInfo(row.priceStr);
+    const roundedPrice = isPriceValid ? Math.round(parsedPrice) : 0;
+    if (!isPriceValid && !firstError) {
+      firstError = 'Enter ฿0 or a valid THB price for each package option.';
+    }
+    if (isPriceValid && roundedPrice > 0) {
+      hasPaidOption = true;
+    }
+
+    const seats = Number(row.seatsPerUnit);
+    const seatsValid =
+      Number.isFinite(seats) &&
+      Number.isInteger(seats) &&
+      seats >= MIN_OPTION_SEATS &&
+      seats <= MAX_OPTION_SEATS;
+    if (!seatsValid && !firstError) {
+      firstError = `Seats per unit must be from ${MIN_OPTION_SEATS} to ${MAX_OPTION_SEATS}.`;
+    }
+
+    let id = row.id.trim() || `pkg-${i + 1}`;
+    while (seenIds.has(id)) {
+      id = `${id}-${i + 1}`;
+    }
+    seenIds.add(id);
+
+    const cleanDesc = row.description.trim();
+    if (cleanName && isPriceValid && seatsValid) {
+      validOptions.push({
+        id,
+        name: cleanName,
+        price: roundedPrice,
+        seatsPerUnit: seats,
+        ...(cleanDesc ? { description: cleanDesc } : {}),
+      });
+    }
+  }
+
+  if (
+    !firstError &&
+    hasPaidOption &&
+    studioVerificationStatus !== undefined &&
+    studioVerificationStatus !== 'approved'
+  ) {
+    firstError =
+      'Your Studio must be verified before publishing paid package options. Set all prices to ฿0 or save as a draft.';
+  }
+
+  const prices = validOptions.map((o) => o.price);
+  const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
+  const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
+
+  return {
+    validOptions,
+    minPrice,
+    maxPrice,
+    hasPaidOption,
+    error: firstError,
+  };
+}
+
+export function deriveWizardPricingSummary(
+  values: Pick<
+    ListingWizardValues,
+    'pricingMode' | 'priceStr' | 'pricingOptions'
+  >,
+) {
+  if (values.pricingMode === 'packages') {
+    const parsed = parsePricingOptionsDraft(values.pricingOptions);
+    const allPrices = values.pricingOptions
+      .map((opt) => derivePriceInfo(opt.priceStr))
+      .filter((info) => info.isPriceValid)
+      .map((info) => Math.round(info.parsedPrice));
+    const basePrice = allPrices.length > 0 ? Math.min(...allPrices) : 0;
+    const maxPrice = allPrices.length > 0 ? Math.max(...allPrices) : 0;
+    const hasPaidPricing = allPrices.some((p) => p > 0);
+    return {
+      pricingMode: 'packages' as const,
+      basePrice,
+      minPrice: basePrice,
+      maxPrice,
+      isPaidListing: hasPaidPricing,
+      isFreeListing: allPrices.length > 0 && !hasPaidPricing,
+      validOptions: parsed.validOptions,
+      optionCount: values.pricingOptions.length,
+    };
+  }
+
+  const { parsedPrice, isPriceValid, isFreeListing, isPaidListing } =
+    derivePriceInfo(values.priceStr);
+  const basePrice = isPriceValid ? Math.max(0, Math.round(parsedPrice)) : 0;
+  return {
+    pricingMode: 'single' as const,
+    basePrice,
+    minPrice: basePrice,
+    maxPrice: basePrice,
+    isPaidListing,
+    isFreeListing,
+    validOptions: [] as PricingOption[],
+    optionCount: 0,
+  };
+}
+
+export function isWizardPaidPublishBlocked(
+  values: Pick<
+    ListingWizardValues,
+    'pricingMode' | 'priceStr' | 'pricingOptions'
+  >,
+  studioVerificationStatus?: StudioVerificationStatus,
+): boolean {
+  const summary = deriveWizardPricingSummary(values);
+  return summary.isPaidListing && studioVerificationStatus !== 'approved';
+}
+
+export function canPublishWizardListing(
+  values: Pick<
+    ListingWizardValues,
+    'pricingMode' | 'priceStr' | 'pricingOptions'
+  >,
+  studioVerificationStatus?: StudioVerificationStatus,
+): boolean {
+  const summary = deriveWizardPricingSummary(values);
+  if (!summary.isPaidListing) return true;
+  return studioVerificationStatus === 'approved';
+}
+
 export interface ListingWizardValues {
   images: ListingImage[];
   title: string;
@@ -783,7 +1002,9 @@ export interface ListingWizardValues {
   maxGroupSize: number;
   sessionTimes: Record<string, string[]>;
   scheduleConfig: ListingScheduleConfig;
+  pricingMode: PricingMode;
   priceStr: string;
+  pricingOptions: PricingOptionDraft[];
   cancellationPolicy: CancellationPolicy;
   promptPayQr: PromptPayQrConfig | null;
   videoUrl: string;
@@ -803,6 +1024,7 @@ export type ListingWizardErrorField =
   | 'maxGroupSize'
   | 'sessionTimes'
   | 'priceStr'
+  | 'pricingOptions'
   | 'promptPayQr';
 
 export type ListingWizardErrors = Partial<
@@ -871,7 +1093,12 @@ export function validateDraftListing(
     }
   }
 
-  if (values.priceStr.trim() !== '') {
+  if (values.pricingMode === 'packages') {
+    const pkgResult = parsePricingOptionsDraft(values.pricingOptions);
+    if (pkgResult.error) {
+      errors.pricingOptions = pkgResult.error;
+    }
+  } else if (values.priceStr.trim() !== '') {
     const { isPriceValid } = derivePriceInfo(values.priceStr);
     if (!isPriceValid) {
       errors.priceStr = 'Enter ฿0 for a free workshop or a valid THB price.';
@@ -957,17 +1184,31 @@ export function validatePublishListing(
     errors.sessionTimes = 'Add at least 1 upcoming session date and time.';
   }
 
-  const { isPriceValid, isPaidListing } = derivePriceInfo(values.priceStr);
-  if (!isPriceValid) {
-    errors.priceStr = 'Enter ฿0 for a free workshop or a valid THB price.';
-  } else if (isPaidListing) {
-    if (context?.studioVerificationStatus !== 'approved') {
-      errors.priceStr =
-        'Your Studio must be verified before publishing a paid workshop. Set price to ฿0 or save as a draft.';
+  if (values.pricingMode === 'packages') {
+    const pkgResult = parsePricingOptionsDraft(
+      values.pricingOptions,
+      context?.studioVerificationStatus ?? 'unverified',
+    );
+    if (pkgResult.error) {
+      errors.pricingOptions = pkgResult.error;
     }
-    if (!values.promptPayQr?.qrImageUrl?.trim()) {
+    if (pkgResult.hasPaidOption && !values.promptPayQr?.qrImageUrl?.trim()) {
       errors.promptPayQr =
         'Upload a Static PromptPay QR for this paid workshop before publishing (or save as a draft).';
+    }
+  } else {
+    const { isPriceValid, isPaidListing } = derivePriceInfo(values.priceStr);
+    if (!isPriceValid) {
+      errors.priceStr = 'Enter ฿0 for a free workshop or a valid THB price.';
+    } else if (isPaidListing) {
+      if (context?.studioVerificationStatus !== 'approved') {
+        errors.priceStr =
+          'Your Studio must be verified before publishing a paid workshop. Set price to ฿0 or save as a draft.';
+      }
+      if (!values.promptPayQr?.qrImageUrl?.trim()) {
+        errors.promptPayQr =
+          'Upload a Static PromptPay QR for this paid workshop before publishing (or save as a draft).';
+      }
     }
   }
 
@@ -997,7 +1238,8 @@ export function getFirstWizardErrorStep(
     errors.durationHours ||
     errors.maxGroupSize ||
     errors.sessionTimes ||
-    errors.priceStr
+    errors.priceStr ||
+    errors.pricingOptions
   ) {
     return 2;
   }
@@ -1038,8 +1280,10 @@ export function buildNewWizardFormValues(
     maxGroupSize: 8,
     sessionTimes: {},
     scheduleConfig: { mode: 'fixed' },
+    pricingMode: 'single',
     priceStr: '0',
-    cancellationPolicy: 'free_24h',
+    pricingOptions: [],
+    cancellationPolicy: 'non_refundable',
     promptPayQr: null,
     videoUrl: '',
     video: null,
@@ -1065,6 +1309,10 @@ export function buildWizardFormValuesFromListing(
         : [];
   const useStudioLocation = isListingUsingStudioLocation(listing, studio);
   const parsedAges = parseYouthAgeRange(listing.youthNote);
+  const existingOptions = Array.isArray(listing.pricingOptions)
+    ? listing.pricingOptions.slice(0, MAX_PRICING_OPTIONS)
+    : [];
+  const hasPackages = existingOptions.length > 0;
 
   return {
     images: listing.images.slice(0, 8),
@@ -1090,7 +1338,19 @@ export function buildWizardFormValuesFromListing(
     maxGroupSize: listing.maxGroupSize,
     sessionTimes: extractEditableSessionTimes(listing),
     scheduleConfig: normalizeScheduleConfigForEditor(listing.scheduleConfig),
+    pricingMode: hasPackages ? 'packages' : 'single',
     priceStr: String(listing.price),
+    pricingOptions: hasPackages
+      ? existingOptions.map((opt) =>
+          createEmptyPricingOptionDraft({
+            id: opt.id,
+            name: opt.name,
+            priceStr: String(opt.price),
+            seatsPerUnit: opt.seatsPerUnit,
+            description: opt.description ?? '',
+          }),
+        )
+      : [],
     cancellationPolicy: resolveInitialCancellationPolicy(listing),
     promptPayQr: listing.promptPayQr ? { ...listing.promptPayQr } : null,
     videoUrl: listing.video ? listingVideoPageUrl(listing.video) : '',
@@ -1111,8 +1371,8 @@ export function buildWizardSubmissionInput(
   );
   const description = values.description.trim();
   const tagline = deriveTaglineFromDescription(description);
-  const { parsedPrice, isPriceValid } = derivePriceInfo(values.priceStr);
-  const roundedPrice = isPriceValid ? Math.max(0, Math.round(parsedPrice)) : 0;
+  const pricingSummary = deriveWizardPricingSummary(values);
+  const roundedPrice = pricingSummary.basePrice;
   const location = resolveEffectiveListingLocation(
     {
       useStudioLocation: values.useStudioLocation,
@@ -1142,6 +1402,8 @@ export function buildWizardSubmissionInput(
     highlights: values.highlights.map((h) => h.trim()).filter(Boolean),
     level: values.level.trim() || 'All levels',
     price: roundedPrice,
+    pricingOptions:
+      values.pricingMode === 'packages' ? pricingSummary.validOptions : [],
     youthAllowed: values.youthAllowed,
     youthPrice: roundedPrice,
     youthNote,
@@ -1160,7 +1422,7 @@ export function buildWizardSubmissionInput(
       goodToKnow: values.goodToKnow.map((g) => g.trim()).filter(Boolean),
     },
     promptPayQr:
-      roundedPrice > 0 && values.promptPayQr?.qrImageUrl?.trim()
+      pricingSummary.isPaidListing && values.promptPayQr?.qrImageUrl?.trim()
         ? values.promptPayQr
         : null,
     status: targetStatus,

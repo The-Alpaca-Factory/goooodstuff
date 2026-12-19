@@ -37,13 +37,12 @@ import { ListingScheduleSection } from '../../components/host/ListingScheduleSec
 import { useListingForm } from '../../components/host/useListingForm';
 import {
   buildWizardSubmissionInput,
-  canPublishListing,
-  derivePriceInfo,
+  canPublishWizardListing,
   getBookedCountsBySessionTime,
   getFirstWizardErrorStep,
   getMaxBookedSeats,
   hasStudioDefaultLocation,
-  isPaidPublishBlocked,
+  isWizardPaidPublishBlocked,
   normalizeListingCategories,
   validateDraftListing,
   validatePublishListing,
@@ -229,6 +228,11 @@ function ListingFormScreen() {
           block: 'center',
         });
         priceInputRef.current?.focus();
+      } else if (errors.pricingOptions) {
+        pricingRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'start',
+        });
       } else if (errors.promptPayQr) {
         promptPayRef.current?.scrollIntoView?.({
           behavior: 'smooth',
@@ -365,7 +369,15 @@ function ListingFormScreen() {
 
   // Covers the click itself: the page flag is set only after the async validation
   const formSubmitting = useSelector(form.store, (state) => state.isSubmitting);
+  const pricingMode = useSelector(
+    form.store,
+    (state) => state.values.pricingMode,
+  );
   const priceStr = useSelector(form.store, (state) => state.values.priceStr);
+  const pricingOptions = useSelector(
+    form.store,
+    (state) => state.values.pricingOptions,
+  );
   const fieldMeta = useSelector(form.store, (state) => state.fieldMeta);
 
   const errorCount = Object.values(fieldMeta).filter(
@@ -388,7 +400,8 @@ function ListingFormScreen() {
       hasFieldError('durationHours') ||
       hasFieldError('maxGroupSize') ||
       hasFieldError('sessionTimes') ||
-      hasFieldError('priceStr'),
+      hasFieldError('priceStr') ||
+      hasFieldError('pricingOptions'),
     3: hasFieldError('promptPayQr'),
   };
 
@@ -429,9 +442,9 @@ function ListingFormScreen() {
     );
   }
 
-  const { parsedPrice } = derivePriceInfo(priceStr);
-  const paidPublishBlocked = isPaidPublishBlocked(
-    parsedPrice,
+  const pricingValues = { pricingMode, priceStr, pricingOptions };
+  const paidPublishBlocked = isWizardPaidPublishBlocked(
+    pricingValues,
     studioVerificationStatus,
   );
 
@@ -440,7 +453,7 @@ function ListingFormScreen() {
 
     if (
       targetStatus === 'published' &&
-      !canPublishListing(parsedPrice, studioVerificationStatus) &&
+      !canPublishWizardListing(pricingValues, studioVerificationStatus) &&
       paidPublishBlocked
     ) {
       setSubmitError(
@@ -461,6 +474,14 @@ function ListingFormScreen() {
     }
     if (studioVerificationStatus !== 'approved') {
       form.setFieldValue('priceStr', '0', { dontValidate: true });
+      form.setFieldValue(
+        'pricingOptions',
+        form.state.values.pricingOptions.map((opt) => ({
+          ...opt,
+          priceStr: '0',
+        })),
+        { dontValidate: true },
+      );
     }
     afterSaveRedirectRef.current = '/host/verify';
     await submitAs(

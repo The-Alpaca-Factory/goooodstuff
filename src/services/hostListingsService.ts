@@ -31,6 +31,7 @@ import type {
   HostSessionInput,
   Listing,
   ListingStatus,
+  PricingOption,
   PromptPayQrConfig,
   SessionStatus,
 } from '../types';
@@ -66,6 +67,7 @@ export interface HostListingInput {
   highlights?: string[];
   level?: string;
   price: number;
+  pricingOptions?: PricingOption[];
   youthAllowed?: boolean;
   youthPrice?: number;
   youthNote?: string;
@@ -515,13 +517,54 @@ function syncCategoriesForDb(input: HostListingInput): {
   };
 }
 
+function sanitizePricingOptions(
+  options: readonly PricingOption[],
+): PricingOption[] {
+  const seenIds = new Set<string>();
+  const sanitized: PricingOption[] = [];
+  for (let i = 0; i < options.length && sanitized.length < 6; i++) {
+    const opt = options[i];
+    const cleanName = typeof opt.name === 'string' ? opt.name.trim() : '';
+    if (!cleanName) continue;
+    let id = typeof opt.id === 'string' ? opt.id.trim() : '';
+    if (!id) id = `pkg-${i + 1}`;
+    while (seenIds.has(id)) {
+      id = `${id}-${i + 1}`;
+    }
+    seenIds.add(id);
+
+    const price = Math.max(0, Math.round(Number(opt.price) || 0));
+    const seatsPerUnit = Math.min(
+      10,
+      Math.max(1, Math.round(Number(opt.seatsPerUnit) || 1)),
+    );
+    const description =
+      typeof opt.description === 'string' ? opt.description.trim() : '';
+    sanitized.push({
+      id,
+      name: cleanName,
+      price,
+      seatsPerUnit,
+      ...(description ? { description } : {}),
+    });
+  }
+  return sanitized;
+}
+
 function buildListingDbPayload(
   input: HostListingInput,
   images: ListingImage[],
   promptPayQr: PromptPayQrConfig | null,
 ) {
   const cleanTitle = input.title.trim();
-  const cleanPrice = Math.max(0, Math.round(Number(input.price) || 0));
+  const sanitizedPricingOptions =
+    input.pricingOptions !== undefined
+      ? sanitizePricingOptions(input.pricingOptions)
+      : undefined;
+  const cleanPrice =
+    sanitizedPricingOptions && sanitizedPricingOptions.length > 0
+      ? Math.min(...sanitizedPricingOptions.map((opt) => opt.price))
+      : Math.max(0, Math.round(Number(input.price) || 0));
   const youthAllowed = Boolean(input.youthAllowed);
   const youthPrice = youthAllowed
     ? Math.max(
@@ -556,6 +599,9 @@ function buildListingDbPayload(
       : {}),
     ...(input.highlights !== undefined
       ? { highlights: normalizeStringList(input.highlights) }
+      : {}),
+    ...(sanitizedPricingOptions !== undefined
+      ? { pricing_options: asJson(sanitizedPricingOptions) }
       : {}),
     ...(input.scheduleConfig !== undefined
       ? {

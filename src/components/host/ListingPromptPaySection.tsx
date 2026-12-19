@@ -5,14 +5,16 @@ import {
   Clock,
   Image as ImageIcon,
   MapPin,
+  MessageCircle,
   ShieldCheck,
+  Tag,
   Users,
 } from 'lucide-react';
 import type { StudioRow } from '../../lib/supabase';
 import { formatPrice } from '../../utils/format';
 import {
-  CANCELLATION_OPTIONS,
-  derivePriceInfo,
+  deriveWizardPricingSummary,
+  getCancellationPolicyMeta,
   hasStudioDefaultLocation,
   normalizeListingCategories,
 } from '../../utils/listingForm';
@@ -38,10 +40,9 @@ export function ListingPromptPaySection({
   activeStudio,
 }: ListingPromptPaySectionProps) {
   const values = useSelector(form.store, (state) => state.values);
-  const { parsedPrice, isFreeListing, isPaidListing } = derivePriceInfo(
-    values.priceStr,
-  );
-  const roundedPrice = isPaidListing ? Math.round(parsedPrice) : 0;
+  const pricingSummary = deriveWizardPricingSummary(values);
+  const { isPaidListing, basePrice, minPrice, maxPrice, optionCount } =
+    pricingSummary;
 
   const studioName = activeStudio?.name?.trim() || 'Your Studio';
   const studioHasDefault = hasStudioDefaultLocation(activeStudio);
@@ -60,11 +61,16 @@ export function ListingPromptPaySection({
   const selectedCategories = normalizeListingCategories(values.categories);
   const customCategories = parseCustomCategories(values.customCategoriesText);
   const allCategoryLabels = [...selectedCategories, ...customCategories];
-  const policyMeta =
-    CANCELLATION_OPTIONS.find(
-      (opt) => opt.value === values.cancellationPolicy,
-    ) ?? CANCELLATION_OPTIONS[0];
+  const policyMeta = getCancellationPolicyMeta(values.cancellationPolicy);
   const coverPhoto = values.images[0];
+
+  const summaryPriceLabel = !isPaidListing
+    ? 'Free (฿0)'
+    : values.pricingMode === 'packages' && minPrice !== maxPrice
+      ? minPrice === 0
+        ? 'From Free (฿0)'
+        : `From ${formatPrice(minPrice)}`
+      : formatPrice(basePrice);
 
   return (
     <section
@@ -79,45 +85,59 @@ export function ListingPromptPaySection({
 
         <form.Field name="cancellationPolicy">
           {(field) => {
-            const activePolicyMeta =
-              CANCELLATION_OPTIONS.find(
-                (opt) => opt.value === field.state.value,
-              ) ?? CANCELLATION_OPTIONS[0];
+            const activePolicy = field.state.value;
+            const activePolicyMeta = getCancellationPolicyMeta(activePolicy);
+            const isLegacyPolicy = activePolicy !== 'non_refundable';
+
             return (
               <div>
                 <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
                   Cancellation Policy
                 </span>
-                <div
-                  className="mt-2 grid grid-cols-2 gap-2"
-                  role="radiogroup"
-                  aria-label="Cancellation Policy"
-                >
-                  {CANCELLATION_OPTIONS.map((opt) => {
-                    const active = field.state.value === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() =>
-                          field.setValue(opt.value, { dontValidate: true })
-                        }
-                        className={`rounded-2xl border px-3 py-2.5 text-center text-[12px] font-bold transition active:scale-95 ${
-                          active
-                            ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                            : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="mt-1.5 text-[12px] text-muted-foreground">
-                  {activePolicyMeta.helper}
-                </p>
+
+                {isLegacyPolicy ? (
+                  <div className="mt-2 space-y-2.5 rounded-3xl border border-border bg-card p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-[14px] font-bold text-foreground">
+                          {activePolicyMeta.label}
+                        </p>
+                        <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                          {activePolicyMeta.helper}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 text-[10.5px] font-bold text-muted-foreground">
+                        Legacy
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        field.setValue('non_refundable', { dontValidate: true })
+                      }
+                      className="rounded-full border border-border bg-secondary px-3 py-1.5 text-[11.5px] font-bold text-foreground transition hover:bg-border/70 active:scale-95"
+                    >
+                      Switch to Non-refundable
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-2 flex items-start gap-3 rounded-3xl border border-border bg-card p-4">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground">
+                      <MessageCircle size={18} aria-hidden="true" />
+                    </div>
+                    <div>
+                      <p className="text-[14px] font-bold text-foreground">
+                        Non-refundable
+                      </p>
+                      <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                        Bookings are non-refundable once confirmed. Any
+                        cancellation or reschedule must be arranged directly
+                        between you and your guest via social media or your Host
+                        Contact.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           }}
@@ -179,7 +199,7 @@ export function ListingPromptPaySection({
             Summary
           </span>
           <span className="text-[13px] font-extrabold text-foreground">
-            {isFreeListing ? 'Free (฿0)' : formatPrice(roundedPrice)}
+            {summaryPriceLabel}
           </span>
         </div>
 
@@ -225,6 +245,13 @@ export function ListingPromptPaySection({
                   ? 'No sessions yet'
                   : `${totalSessions} ${totalSessions === 1 ? 'session' : 'sessions'}`}
               </span>
+              {values.pricingMode === 'packages' && optionCount > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <Tag size={12} aria-hidden="true" />
+                  {optionCount}{' '}
+                  {optionCount === 1 ? 'package option' : 'package options'}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1 text-[12px] text-muted-foreground">

@@ -6,13 +6,18 @@ import {
   buildNewWizardFormValues,
   buildWizardFormValuesFromListing,
   buildWizardSubmissionInput,
+  canPublishWizardListing,
+  createEmptyPricingOptionDraft,
   deriveTaglineFromDescription,
+  deriveWizardPricingSummary,
   formatYouthNote,
   getFirstWizardErrorStep,
   hasStudioDefaultLocation,
   hasUpcomingSessionTime,
   isListingUsingStudioLocation,
+  isWizardPaidPublishBlocked,
   normalizeListingCategories,
+  parsePricingOptionsDraft,
   parseYouthAgeRange,
   resolveEffectiveListingLocation,
   syncPrimaryCategory,
@@ -62,8 +67,10 @@ const VALID_WIZARD_VALUES: ListingWizardValues = {
   maxGroupSize: 8,
   sessionTimes: { '2026-12-20': ['10:00'] },
   scheduleConfig: { mode: 'fixed' },
+  pricingMode: 'single',
   priceStr: '950',
-  cancellationPolicy: 'free_24h',
+  pricingOptions: [],
+  cancellationPolicy: 'non_refundable',
   promptPayQr: { qrImageUrl: 'https://img.test/qr.png' },
   videoUrl: '',
   video: null,
@@ -335,6 +342,9 @@ describe('Wizard form builders and submission payload', () => {
     expect(singleCat.sessionTimes).toEqual({});
     expect(singleCat.scheduleConfig).toEqual({ mode: 'fixed' });
     expect(singleCat.priceStr).toBe('0');
+    expect(singleCat.pricingMode).toBe('single');
+    expect(singleCat.pricingOptions).toEqual([]);
+    expect(singleCat.cancellationPolicy).toBe('non_refundable');
     expect(singleCat.youthAllowed).toBe(false);
     expect(singleCat.useStudioLocation).toBe(true);
     expect(singleCat.steps).toEqual([]);
@@ -531,5 +541,202 @@ describe('duration, capacity, and scheduleConfig wizard validation & mapping', (
       windowPreset: '4w',
       capacity: 6,
     });
+  });
+});
+
+describe('package pricing options, paid gate, and non-refundable policy', () => {
+  it('validates 1–6 package options, required names, non-negative prices, and 1–10 seats per unit', () => {
+    expect(parsePricingOptionsDraft([]).error).toMatch(/at least 1/i);
+    expect(
+      parsePricingOptionsDraft(
+        Array.from({ length: 7 }, (_, i) =>
+          createEmptyPricingOptionDraft({
+            id: `p-${i}`,
+            name: `Tier ${i + 1}`,
+            priceStr: '500',
+          }),
+        ),
+      ).error,
+    ).toMatch(/up to 6/i);
+    expect(
+      parsePricingOptionsDraft([
+        createEmptyPricingOptionDraft({ name: '  ', priceStr: '500' }),
+      ]).error,
+    ).toMatch(/name/i);
+    expect(
+      parsePricingOptionsDraft([
+        createEmptyPricingOptionDraft({ name: 'Solo', priceStr: '-10' }),
+      ]).error,
+    ).toMatch(/price/i);
+    expect(
+      parsePricingOptionsDraft([
+        createEmptyPricingOptionDraft({
+          name: 'Group',
+          priceStr: '1000',
+          seatsPerUnit: 11,
+        }),
+      ]).error,
+    ).toMatch(/1 to 10/i);
+  });
+
+  it('derives min(option.price) and treats mixed free + paid tiers as paid for publish gating', () => {
+    const mixedValues: ListingWizardValues = {
+      ...VALID_WIZARD_VALUES,
+      pricingMode: 'packages',
+      priceStr: '0',
+      pricingOptions: [
+        createEmptyPricingOptionDraft({
+          id: 'trial',
+          name: 'Free Trial Seat',
+          priceStr: '0',
+          seatsPerUnit: 1,
+        }),
+        createEmptyPricingOptionDraft({
+          id: 'buddy',
+          name: 'Buddy Pack (2 people)',
+          priceStr: '2400',
+          seatsPerUnit: 2,
+          description: 'Includes 2 frames',
+        }),
+      ],
+      promptPayQr: null,
+    };
+
+    const summary = deriveWizardPricingSummary(mixedValues);
+    expect(summary.basePrice).toBe(0);
+    expect(summary.maxPrice).toBe(2400);
+    expect(summary.isPaidListing).toBe(true);
+    expect(summary.isFreeListing).toBe(false);
+
+    expect(isWizardPaidPublishBlocked(mixedValues, 'unverified')).toBe(true);
+    expect(canPublishWizardListing(mixedValues, 'unverified')).toBe(false);
+    expect(canPublishWizardListing(mixedValues, 'approved')).toBe(true);
+
+    const unverifiedErrors = validatePublishListing(mixedValues, {
+      studioVerificationStatus: 'unverified',
+      studioDefaultGoogleMapsUrl: STUDIO_WITH_LOCATION.default_google_maps_url,
+      now: NOW,
+    });
+    expect(unverifiedErrors.pricingOptions).toMatch(/verified/i);
+    expect(unverifiedErrors.promptPayQr).toBeDefined();
+    expect(getFirstWizardErrorStep(unverifiedErrors)).toBe(2);
+
+    const approvedWithQrErrors = validatePublishListing(
+      {
+        ...mixedValues,
+        promptPayQr: { qrImageUrl: 'https://img.test/qr.png' },
+      },
+      {
+        studioVerificationStatus: 'approved',
+        studioDefaultGoogleMapsUrl:
+          STUDIO_WITH_LOCATION.default_google_maps_url,
+        now: NOW,
+      },
+    );
+    expect(approvedWithQrErrors).toEqual({});
+
+    const submission = buildWizardSubmissionInput(
+      {
+        ...mixedValues,
+        promptPayQr: { qrImageUrl: 'https://img.test/qr.png' },
+      },
+      'published',
+      STUDIO_WITH_LOCATION,
+    );
+    expect(submission.price).toBe(0);
+    expect(submission.pricingOptions).toEqual([
+      { id: 'trial', name: 'Free Trial Seat', price: 0, seatsPerUnit: 1 },
+      {
+        id: 'buddy',
+        name: 'Buddy Pack (2 people)',
+        price: 2400,
+        seatsPerUnit: 2,
+        description: 'Includes 2 frames',
+      },
+    ]);
+    expect(submission.promptPayQr).toEqual({
+      qrImageUrl: 'https://img.test/qr.png',
+    });
+  });
+
+  it('allows free package options for unverified studios and clears options when switching back to single price', () => {
+    const freePkgValues: ListingWizardValues = {
+      ...VALID_WIZARD_VALUES,
+      pricingMode: 'packages',
+      pricingOptions: [
+        createEmptyPricingOptionDraft({
+          id: 'solo',
+          name: 'Solo Free Spot',
+          priceStr: '0',
+          seatsPerUnit: 1,
+        }),
+        createEmptyPricingOptionDraft({
+          id: 'pair',
+          name: 'Pair Free Spot',
+          priceStr: '0',
+          seatsPerUnit: 2,
+        }),
+      ],
+      promptPayQr: null,
+    };
+
+    expect(isWizardPaidPublishBlocked(freePkgValues, 'unverified')).toBe(false);
+    expect(
+      validatePublishListing(freePkgValues, {
+        studioVerificationStatus: 'unverified',
+        studioDefaultGoogleMapsUrl:
+          STUDIO_WITH_LOCATION.default_google_maps_url,
+        now: NOW,
+      }),
+    ).toEqual({});
+
+    const listingWithPackages = {
+      id: 'l-pkg',
+      slug: 'perfume-lab',
+      title: 'Perfume Lab',
+      tagline: '',
+      category: 'Craft',
+      categories: ['Craft'],
+      neighborhood: 'Ari',
+      meetingPoint: 'Ari',
+      price: 1290,
+      youthPrice: 1290,
+      youthAllowed: false,
+      durationHours: 2,
+      maxGroupSize: 8,
+      slots: { '2026-12-20': ['10:00'] },
+      pricingOptions: [
+        { id: '30ml', name: '30 ml Perfume', price: 1290, seatsPerUnit: 1 },
+        {
+          id: 'buddy',
+          name: 'Buddy Pack',
+          price: 2400,
+          seatsPerUnit: 2,
+          description: 'For 2 people',
+        },
+      ],
+      images: [{ url: 'https://img.test/a.jpg', alt: 'A' }],
+      about: { intro: 'Hi', steps: [], included: [], goodToKnow: [] },
+      reviews: [],
+      cancellationPolicy: 'Non-refundable. Reschedule...',
+      cancellationPolicyCode: 'reschedule_48h',
+      status: 'published',
+    } as unknown as Listing;
+
+    const restored = buildWizardFormValuesFromListing(
+      listingWithPackages,
+      STUDIO_WITH_LOCATION,
+    );
+    expect(restored.pricingMode).toBe('packages');
+    expect(restored.pricingOptions).toHaveLength(2);
+    expect(restored.cancellationPolicy).toBe('reschedule_48h');
+
+    const switchedToSingle = buildWizardSubmissionInput(
+      { ...restored, pricingMode: 'single', priceStr: '1500' },
+      'published',
+      STUDIO_WITH_LOCATION,
+    );
+    expect(switchedToSingle.price).toBe(1500);
+    expect(switchedToSingle.pricingOptions).toEqual([]);
   });
 });
