@@ -116,7 +116,7 @@ export function InstallSheet({
         />
         <div
           ref={panelRef}
-          className="relative z-10 max-h-[90dvh] w-full overflow-y-auto rounded-t-[28px] bg-background p-6 shadow-2xl"
+          className="relative z-10 max-h-[90dvh] w-full overflow-y-auto rounded-t-[28px] bg-background px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl"
         >
           <button
             type="button"
