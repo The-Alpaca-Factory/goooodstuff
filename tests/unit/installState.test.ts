@@ -125,13 +125,13 @@ describe('capturing the install event', () => {
 
     expect(preventDefault).toHaveBeenCalled();
     expect(getInstallSnapshot().hasPrompt).toBe(true);
-    expect(await promptInstall()).toBe('accepted');
+    expect(await promptInstall('menu')).toBe('accepted');
     expect(prompt).toHaveBeenCalledOnce();
     expect(getInstallSnapshot().hasPrompt).toBe(false);
-    expect(await promptInstall()).toBeNull();
+    expect(await promptInstall('menu')).toBeNull();
     expect(events).toEqual([
       { type: 'prompt_captured' },
-      { type: 'prompt_result', outcome: 'accepted' },
+      { type: 'prompt_result', surface: 'menu', outcome: 'accepted' },
     ]);
   });
 

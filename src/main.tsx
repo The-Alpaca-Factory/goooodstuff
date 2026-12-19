@@ -8,6 +8,7 @@ import { captureException, startErrorTracking } from './services/analytics';
 import { startBootListingFetch } from './services/listingQuery';
 import { pruneExpiredCheckout } from './checkout/checkout';
 import { startInstallCapture } from './pwa/installState';
+import { captureNotificationOpen } from './pwa/notificationOpen';
 import { reloadOnce } from './pwa/reload';
 import { connectivity } from './lib/connectivity';
 
@@ -30,6 +31,7 @@ if (
   void import('./pages/ListingDetailPage');
 }
 
+captureNotificationOpen();
 pruneExpiredCheckout();
 startInstallCapture();
 

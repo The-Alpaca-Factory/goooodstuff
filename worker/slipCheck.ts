@@ -15,6 +15,8 @@ import {
   type VerifyOutcome,
 } from './payments/verifier';
 import { sendLifecycleEmail, type BookingRow } from './routes/bookingLifecycle';
+import { isSlipCheckEnabled } from './slipCheckFlag';
+import { sendBookingPushes } from './bookingPush';
 import type { Env } from './types';
 
 export const SLIP_CHECK_MAX_ATTEMPTS = 5;
@@ -35,12 +37,7 @@ export interface SlipCheckMessage {
   notFoundRetried?: boolean;
 }
 
-export function isSlipCheckEnabled(env: Env): boolean {
-  return (
-    (env.SLIP_CHECK_ENABLED as string) === 'true' &&
-    Boolean(env.SLIP_CHECK_QUEUE)
-  );
-}
+export { isSlipCheckEnabled };
 
 // The stub never runs in production, even if a stray var asks for it
 export function useStubVerifier(env: Env): boolean {
@@ -148,44 +145,67 @@ export async function loadSlip(
   };
 }
 
+type NotifyRows = Parameters<typeof sendLifecycleEmail>[1];
+
+async function loadNotifyRows(
+  admin: SupabaseClient,
+  bookingId: string,
+): Promise<NotifyRows | null> {
+  const { data: booking } = await admin
+    .from('bookings')
+    .select(
+      'id, ticket_code, guest_user_id, guest_name, adults, youths, total, studio_id, listing_id, session_id, status, rejection_reason, overdue_reminder_sent_at',
+    )
+    .eq('id', bookingId)
+    .maybeSingle<BookingRow>();
+  if (!booking) return null;
+  const [{ data: studio }, { data: listing }, { data: session }] =
+    await Promise.all([
+      admin
+        .from('studios')
+        .select('name, owner_id')
+        .eq('id', booking.studio_id)
+        .maybeSingle<{ name: string; owner_id: string }>(),
+      admin
+        .from('listings')
+        .select('title, slug')
+        .eq('id', booking.listing_id)
+        .maybeSingle<{ title: string; slug: string }>(),
+      admin
+        .from('sessions')
+        .select('starts_at, cancel_reason')
+        .eq('id', booking.session_id)
+        .maybeSingle<{ starts_at: string; cancel_reason: string | null }>(),
+    ]);
+  return studio ? { booking, studio, listing, session } : null;
+}
+
+function pushContext(deps: SlipCheckDeps) {
+  return {
+    env: deps.env,
+    fetch: deps.fetchImpl ?? fetch,
+    createServiceClient: () => deps.admin,
+    waitUntil: (promise: Promise<unknown>) => {
+      if (deps.ctx) deps.ctx.waitUntil(promise);
+      else void promise;
+    },
+  };
+}
+
+// The email and the push are independent: a failure of one never stops the other
 async function notify(
   deps: SlipCheckDeps,
   event: 'booking_approved' | 'booking_rejected',
   bookingId: string,
 ) {
   try {
-    const { admin } = deps;
-    const { data: booking } = await admin
-      .from('bookings')
-      .select(
-        'id, ticket_code, guest_user_id, guest_name, adults, youths, total, studio_id, listing_id, session_id, status, rejection_reason, overdue_reminder_sent_at',
-      )
-      .eq('id', bookingId)
-      .maybeSingle<BookingRow>();
-    if (!booking) return;
-    const [{ data: studio }, { data: listing }, { data: session }] =
-      await Promise.all([
-        admin
-          .from('studios')
-          .select('name, owner_id')
-          .eq('id', booking.studio_id)
-          .maybeSingle<{ name: string; owner_id: string }>(),
-        admin
-          .from('listings')
-          .select('title, slug')
-          .eq('id', booking.listing_id)
-          .maybeSingle<{ title: string; slug: string }>(),
-        admin
-          .from('sessions')
-          .select('starts_at, cancel_reason')
-          .eq('id', booking.session_id)
-          .maybeSingle<{ starts_at: string; cancel_reason: string | null }>(),
-      ]);
-    if (!studio) return;
+    const rows = await loadNotifyRows(deps.admin, bookingId);
+    if (!rows) return;
+    sendBookingPushes(pushContext(deps), event, rows, 'slip_check');
     const result = await sendLifecycleEmail(
       event,
-      { booking, studio, listing, session },
-      admin,
+      rows,
+      deps.admin,
       deps.env,
       deps.fetchImpl ?? fetch,
     );
@@ -200,6 +220,17 @@ async function notify(
       event,
       ...errorFields(error),
     });
+  }
+}
+
+// The check left the Booking pending, so the Host has a slip to review (the upload email already went out)
+async function notifyHostToReview(deps: SlipCheckDeps, bookingId: string) {
+  try {
+    const rows = await loadNotifyRows(deps.admin, bookingId);
+    if (!rows) return;
+    sendBookingPushes(pushContext(deps), 'slip_uploaded', rows, 'slip_check');
+  } catch (error) {
+    log('warn', 'slip check push failed', errorFields(error));
   }
 }
 
@@ -267,6 +298,7 @@ async function confirm(
           amount: null,
           rawCode: 'conflict',
         });
+        await notifyHostToReview(deps, bookingId);
       }
       return;
     }
@@ -381,6 +413,7 @@ async function applyResult(
     throw new Error(`payment_verifications insert failed: ${error?.message}`);
   }
   if (result.status === 'passed') await confirm(deps, bookingId, id);
+  else await notifyHostToReview(deps, bookingId);
 }
 
 function unchecked(rawCode: string | null): VerificationResult {

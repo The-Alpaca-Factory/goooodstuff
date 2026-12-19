@@ -122,7 +122,18 @@ export interface App {
 
 let mounted: { root: Root; container: HTMLDivElement } | null = null;
 
+// An unfaked network call fails in jsdom and would turn the connectivity store offline, which disables Host buttons
+const realFetch = globalThis.fetch;
+function keepOnline() {
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes('/api/health')
+      ? Promise.resolve(new Response('{}'))
+      : realFetch(input, init),
+  );
+}
+
 export async function startApp(path: string): Promise<App> {
+  keepOnline();
   resetBackend();
   queryClient.clear();
   window.localStorage.clear();

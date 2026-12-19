@@ -308,9 +308,11 @@ test.describe('Offline detection and states (#446)', () => {
     const sendAnyway = page.getByRole('button', {
       name: 'Send to host anyway',
     });
-    await expect(submit.or(sendAnyway)).toBeVisible();
-    if (await sendAnyway.isVisible()) await sendAnyway.click();
-    await expect(submit).toBeEnabled();
+    // The gate runs after the slip is read, so the notice may appear late
+    await expect(async () => {
+      if (await sendAnyway.isVisible()) await sendAnyway.click();
+      await expect(submit).toBeEnabled({ timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
 
     await context.setOffline(true);
     await expect(submit).toBeDisabled();

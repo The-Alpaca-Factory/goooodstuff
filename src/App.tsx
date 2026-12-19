@@ -19,6 +19,8 @@ import { BookingFunnelTracker } from './components/BookingFunnelTracker';
 import { ForegroundRefresh } from './components/ForegroundRefresh';
 import { ConnectivityEffects } from './components/ConnectivityEffects';
 import { OfflineBanner } from './components/OfflineBanner';
+import { PushSync } from './components/PushSync';
+import { PwaAnalyticsTracker } from './components/PwaAnalyticsTracker';
 import { UpdateBanner } from './components/UpdateBanner';
 import { ToastHost } from './components/ToastHost';
 import { ListingHeroPlaceholder } from './components/listing/ListingHeroImage';
@@ -38,6 +40,7 @@ const TicketConfirmationPage = lazy(
   () => import('./pages/TicketConfirmationPage'),
 );
 const BookingsPage = lazy(() => import('./pages/BookingsPage'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const AdminVerificationPage = lazy(
   () => import('./pages/AdminVerificationPage'),
@@ -100,6 +103,8 @@ export default function App() {
             <BookingFunnelTracker />
             <ForegroundRefresh />
             <ConnectivityEffects />
+            <PushSync />
+            <PwaAnalyticsTracker />
             <MobileShell>
               <OfflineBanner />
               <UpdateBanner />
@@ -147,6 +152,10 @@ export default function App() {
                       element={<TicketConfirmationPage />}
                     />
                     <Route path="/bookings" element={<BookingsPage />} />
+                    <Route
+                      path="/notifications"
+                      element={<NotificationsPage />}
+                    />
                     <Route path="/profile" element={<ProfilePage />} />
                     <Route path="/host" element={<HostDashboardPage />} />
                     <Route

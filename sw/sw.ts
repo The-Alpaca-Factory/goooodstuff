@@ -18,6 +18,12 @@ import {
   LISTING_PHOTO_MAX_ENTRIES,
   NAVIGATION_TIMEOUT_MS,
 } from './rules';
+import {
+  parsePushKind,
+  parsePushText,
+  resolveTapUrl,
+  withNotificationMarker,
+} from './push';
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<PrecacheEntry | string>;
@@ -86,3 +92,74 @@ registerRoute(
     ],
   }),
 );
+
+// A push must always show a notification, also when its content is unreadable.
+self.addEventListener('push', (event) => {
+  const raw = event.data?.text();
+  const display = parsePushText(raw);
+  const kind = parsePushKind(raw);
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(display.title, {
+        body: display.body,
+        tag: display.tag,
+        icon: `${BASE}icons/icon-192.png`,
+        data: { path: display.path, kind },
+      }),
+      // Where supported, the app icon gets a badge until the app opens (src/pwa/pushClient.ts clears it)
+      (
+        self.navigator as WorkerNavigator & {
+          setAppBadge?: () => Promise<void>;
+        }
+      )
+        .setAppBadge?.()
+        .catch(() => undefined),
+    ]),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = event.notification.data as {
+    path?: unknown;
+    kind?: unknown;
+  } | null;
+  const target = withNotificationMarker(
+    resolveTapUrl(data?.path, self.location.origin, BASE),
+    data?.kind,
+  );
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
+      const open = windows.find((w) => w.url.startsWith(self.location.origin));
+      if (open) {
+        // navigate() can fail for a window this worker does not control; open a new one then
+        const moved = await open.navigate(target).catch(() => null);
+        if (moved) return void (await moved.focus());
+      }
+      await self.clients.openWindow(target);
+    })(),
+  );
+});
+
+// The push service replaced the subscription. Subscribe again; the app saves it on its next start (src/pwa/pushClient.ts).
+// With no old subscription there are no options to copy, so nothing is done: the User turns push on again from the Profile.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const change = event as Event & {
+    oldSubscription?: PushSubscription | null;
+  };
+  const options = change.oldSubscription?.options;
+  if (!options) return;
+  (event as ExtendableEvent).waitUntil(
+    self.registration.pushManager
+      .subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: options.applicationServerKey,
+      })
+      .then(() => undefined)
+      .catch(() => undefined),
+  );
+});
