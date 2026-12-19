@@ -28,6 +28,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../src/components/NavDrawer', () => ({ NavDrawer: () => null }));
+// The bell's unread count would hit the network, and a failed fetch marks the app offline
+vi.mock('../../src/components/notifications/NotificationBell', () => ({
+  NotificationBell: () => null,
+}));
 vi.mock('../../src/store/appStore', () => {
   const value = {
     showToast: vi.fn(),
