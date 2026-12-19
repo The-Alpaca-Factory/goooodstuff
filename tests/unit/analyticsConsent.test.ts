@@ -82,3 +82,18 @@ describe('loadInitialState analytics consent', () => {
     expect(loadInitialState().analyticsConsent).toEqual(consent);
   });
 });
+
+import { isConsentPromptOpen } from '../../src/utils/analyticsConsent';
+
+describe('isConsentPromptOpen', () => {
+  const saved = {
+    choice: 'declined',
+    at: new Date().toISOString(),
+    version: 1,
+  } as const;
+  it('is open only where analytics run and no choice is saved', () => {
+    expect(isConsentPromptOpen(true, null)).toBe(true);
+    expect(isConsentPromptOpen(true, saved)).toBe(false);
+    expect(isConsentPromptOpen(false, null)).toBe(false);
+  });
+});

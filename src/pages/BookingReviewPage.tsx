@@ -317,7 +317,10 @@ export default function BookingReviewPage() {
     void refreshProfileAndStudio();
     void refreshPublicListings();
     showToast('Booking confirmed! Your Ticket is ready.');
-    navigate(`/booking/${booking.id}/ticket`, { replace: true });
+    navigate(`/booking/${booking.id}/ticket`, {
+      replace: true,
+      state: { justBooked: true },
+    });
   };
 
   const handleProceedToPayment = ({

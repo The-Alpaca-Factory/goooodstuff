@@ -4,7 +4,7 @@ import { useSelector } from '@tanstack/react-form';
 import { useFreshRead } from '../../hooks/useFreshRead';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { track } from '../../services/analytics';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';
@@ -61,6 +61,11 @@ export default function HostListingFormPage() {
 function ListingFormScreen() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const justOnboarded = Boolean(
+    (useLocation().state as { justOnboarded?: boolean } | null)?.justOnboarded,
+  );
+  const goToStudio = () =>
+    navigate('/host', justOnboarded ? { state: { justOnboarded: true } } : {});
   const { profile, refreshPublicListings, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
@@ -258,7 +263,7 @@ function ListingFormScreen() {
           : 'Workshop published to Discover'
         : 'Workshop saved as draft',
     );
-    navigate('/host');
+    goToStudio();
   };
 
   // The form's own flag is not enough: form.reset sets it to false while a save is still running
@@ -374,7 +379,7 @@ function ListingFormScreen() {
         <ListingFormHeader
           isEditMode={isEditMode}
           listingStatus={existingListing?.status}
-          onBack={() => navigate('/host')}
+          onBack={goToStudio}
         />
 
         <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-5">
@@ -435,7 +440,7 @@ function ListingFormScreen() {
           isEditMode={isEditMode}
           listingStatus={existingListing?.status}
           isSubmitting={isSubmitting || formSubmitting}
-          onCancel={() => navigate('/host')}
+          onCancel={goToStudio}
           onSubmit={handleSubmit}
         />
       </div>

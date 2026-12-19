@@ -27,6 +27,7 @@ import { getGuestCancellationEligibility } from '../services/cancellationService
 import { TicketCard } from '../components/booking/TicketCard';
 import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
+import { InstallCard } from '../components/install/InstallCard';
 import { SlipCheckPanel } from '../components/booking/SlipCheckPanel';
 import { createListingNavState } from '../utils/navigation';
 import type { Booking } from '../types';
@@ -62,6 +63,9 @@ export default function TicketConfirmationPage() {
   const { authLoading, user } = useAuthSession();
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [justBooked] = useState(() =>
+    Boolean((location.state as { justBooked?: boolean } | null)?.justBooked),
+  );
 
   // Set by checkout (or a replacement) when the Worker queued a Slip Check; polling ends at the result or after a timeout
   const [checkingSlip, setCheckingSlip] = useState<boolean>(
@@ -265,6 +269,8 @@ export default function TicketConfirmationPage() {
             </div>
           </div>
         )}
+
+        {justBooked && <InstallCard surface="ticket" flag="justBooked" />}
 
         <div className="mt-6 space-y-2.5">
           {isSupabaseBooking &&
