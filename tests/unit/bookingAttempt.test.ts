@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  recoverPaidBooking,
   runBookingAttempt,
   type AttemptState,
 } from '../../src/utils/bookingAttempt';
 import type { DbBookingRow } from '../../src/services/bookingsService';
 
-const key = { sessionId: 's1', adults: 2, youths: 0, total: 0 };
+const key = { sessionId: 's1', adults: 2, youths: 0 };
 const row = { id: 'b1' } as DbBookingRow;
 
 function deps(found: DbBookingRow | null = null, failures = { n: 0 }) {
@@ -77,7 +78,7 @@ describe('runBookingAttempt', () => {
     expect(state.current).toBeNull();
   });
 
-  it('ignores an old attempt when the Seats or total changed', async () => {
+  it('ignores an old attempt when the Seats changed', async () => {
     const state: AttemptState = { current: null };
     const d = deps(row);
     d.failures.n = 0;
@@ -87,7 +88,7 @@ describe('runBookingAttempt', () => {
       'u1',
       async () => {
         d.failures.n += 1;
-        return { booking: null, error: 'x' };
+        return { booking: null, error: 'Failed to fetch' };
       },
       d,
     );
@@ -108,5 +109,41 @@ describe('runBookingAttempt', () => {
     });
     expect(out).toEqual({ kind: 'check_failed', error: 'offline' });
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('does not call an error lost connection when only another request failed', async () => {
+    const state: AttemptState = { current: null };
+    const d = deps();
+    const out = await runBookingAttempt(
+      state,
+      key,
+      'u1',
+      async () => {
+        d.failures.n += 1; // an unrelated request failed meanwhile
+        return { booking: null, error: 'Session is full' };
+      },
+      d,
+    );
+    expect(out).toMatchObject({ kind: 'created', lostConnection: false });
+    expect(state.current).toBeNull();
+  });
+});
+
+describe('recoverPaidBooking', () => {
+  it('asks for the Slip Check of a recovered Booking and reports the result', async () => {
+    const ask = vi.fn(async () => true);
+    const out = await recoverPaidBooking(row, ask);
+    expect(ask).toHaveBeenCalledWith('b1');
+    expect(out).toEqual({
+      booking: row,
+      error: null,
+      failedAt: null,
+      slipCheckQueued: true,
+    });
+  });
+
+  it('reports no check when none could be queued', async () => {
+    const out = await recoverPaidBooking(row, async () => false);
+    expect(out.slipCheckQueued).toBe(false);
   });
 });

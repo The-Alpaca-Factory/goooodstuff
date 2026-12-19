@@ -129,7 +129,8 @@ export function createConnectivity(deps: ConnectivityDeps) {
 
 export type Connectivity = ReturnType<typeof createConnectivity>;
 
-const HEALTH_TIMEOUT_MS = 5000;
+// Longer than the Worker's own 5 s Supabase timeout, so a hung Supabase answers 503 (online) and not a timeout
+const HEALTH_TIMEOUT_MS = 8000;
 
 async function probeHealth(): Promise<boolean> {
   try {
@@ -170,3 +171,12 @@ export function withConnectivityReport(
 export const reportingFetch: typeof fetch = withConnectivityReport(
   (input, init) => fetch(input, init),
 );
+
+// The message a failed fetch leaves in a service error: Chrome, Safari and Firefox word it differently.
+export function isNetworkErrorMessage(
+  message: string | null | undefined,
+): boolean {
+  return /failed to fetch|load failed|networkerror|network error|network request failed/i.test(
+    message ?? '',
+  );
+}

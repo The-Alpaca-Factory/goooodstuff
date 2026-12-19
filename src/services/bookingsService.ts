@@ -764,12 +764,11 @@ export interface BookingAttempt {
   sessionId: string;
   adults: number;
   youths: number;
-  total: number;
   startedAt: string;
 }
 
-// Allows for a phone clock a little behind the server's
-const ATTEMPT_CLOCK_SKEW_MS = 5000;
+// A phone clock ahead of the server's would put startedAt after the Booking's created_at, so look back this far
+const ATTEMPT_CLOCK_SKEW_MS = 2 * 60 * 1000;
 
 // After a lost answer: did the server make this Guest's Booking anyway?
 export async function findBookingForAttempt(
@@ -787,7 +786,6 @@ export async function findBookingForAttempt(
     .eq('session_id', attempt.sessionId)
     .eq('adults', attempt.adults)
     .eq('youths', attempt.youths)
-    .eq('total', attempt.total)
     .gte('created_at', since)
     .order('created_at', { ascending: false })
     .limit(1);
