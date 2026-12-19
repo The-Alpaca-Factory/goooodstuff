@@ -665,7 +665,9 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
         buffer: coverPhotoBuffer,
       });
     await expect(
-      hostPage.locator('img[src*="/storage/v1/object/public/listing-covers/"]'),
+      hostPage
+        .locator('img[src*="/storage/v1/object/public/listing-covers/"]')
+        .first(),
     ).toBeVisible();
 
     await hostPage.locator('#host-workshop-title').fill(listingTitle);
