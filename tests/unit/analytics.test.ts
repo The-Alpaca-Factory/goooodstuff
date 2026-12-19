@@ -293,6 +293,23 @@ describe('prepareOutgoingEvent', () => {
     }
   });
 
+  it('adds the display mode next to the environment', () => {
+    const tags = { environment: 'dev', display_mode: 'standalone' as const };
+    const out = prepareOutgoingEvent(
+      { event: 'app_installed', properties: {} },
+      true,
+      tags,
+    );
+    expect(out?.properties).toMatchObject(tags);
+    expect(
+      prepareOutgoingEvent(
+        { event: 'app_installed', properties: {} },
+        false,
+        tags,
+      ),
+    ).toBeNull();
+  });
+
   it('scrubs and sanitizes an $exception without consent', () => {
     const out = prepareOutgoingEvent(
       {

@@ -397,3 +397,25 @@ describe('sendPush', () => {
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
 });
+
+describe('payloadFor kind', () => {
+  const message = { title: 't', body: 'b', path: '/', tag: 'booking-abc' };
+
+  it('carries a plain kind name', async () => {
+    const { payloadFor } = await import('../../../worker/push');
+    expect(payloadFor({ ...message, kind: 'booking_confirmed' })).toMatchObject(
+      { kind: 'booking_confirmed' },
+    );
+  });
+
+  it('drops a kind that could hold an ID or text', async () => {
+    const { payloadFor } = await import('../../../worker/push');
+    expect(payloadFor({ ...message, kind: 'booking-123' })).not.toHaveProperty(
+      'kind',
+    );
+    expect(
+      payloadFor({ ...message, kind: 'made_up' as never }),
+    ).not.toHaveProperty('kind');
+    expect(payloadFor(message)).not.toHaveProperty('kind');
+  });
+});
