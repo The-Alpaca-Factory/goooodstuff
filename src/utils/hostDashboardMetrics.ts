@@ -1,6 +1,54 @@
+import type { StudioRow } from '../lib/supabase';
 import type { Listing } from '../types';
+import {
+  buildWizardFormValuesFromListing,
+  getFirstWizardErrorStep,
+  validatePublishListing,
+  type ListingWizardErrorField,
+  type WizardStep,
+} from './listingForm';
 
-export type HostStatusFilter = 'all' | 'published' | 'paused';
+export type HostStatusFilter = 'all' | 'published' | 'drafts' | 'paused';
+
+const WIZARD_ERROR_ORDER: ListingWizardErrorField[] = [
+  'images',
+  'title',
+  'categories',
+  'description',
+  'youthMinAgeStr',
+  'youthMaxAgeStr',
+  'googleMapsUrl',
+  'durationHours',
+  'maxGroupSize',
+  'sessionTimes',
+  'priceStr',
+  'promptPayQr',
+];
+
+export interface DraftPublishValidationIssue {
+  step: WizardStep;
+  message: string;
+}
+
+export function getDraftPublishValidation(
+  listing: Listing,
+  studio?: StudioRow | null,
+  now?: Date,
+): DraftPublishValidationIssue | null {
+  const values = buildWizardFormValuesFromListing(listing, studio);
+  const errors = validatePublishListing(values, {
+    studioVerificationStatus: studio?.verification_status,
+    studioDefaultGoogleMapsUrl: studio?.default_google_maps_url,
+    now,
+  });
+  const step = getFirstWizardErrorStep(errors);
+  if (step === null) return null;
+  const firstField = WIZARD_ERROR_ORDER.find((field) => Boolean(errors[field]));
+  const message =
+    (firstField ? errors[firstField] : undefined) ??
+    'Complete the required workshop details before publishing.';
+  return { step, message };
+}
 
 export interface HostGuestMetrics {
   bookedGuests: number;

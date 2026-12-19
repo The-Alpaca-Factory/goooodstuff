@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   fetchMyStudioListings: vi.fn(),
   fetchSummaries: vi.fn(),
   toggle: vi.fn(),
+  duplicate: vi.fn(),
   remove: vi.fn(),
   updateListing: vi.fn(),
   updateStudioProfile: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock('../../src/services/hostListingsService', () => ({
   fetchMyListingBySlug: mocks.fetchMyListingBySlug,
   fetchMyStudioListings: mocks.fetchMyStudioListings,
   toggleListingStatus: mocks.toggle,
+  duplicateListing: mocks.duplicate,
   deleteListing: mocks.remove,
   createListingWithSessions: vi.fn(),
   updateListingWithSessions: mocks.updateListing,
@@ -435,24 +437,50 @@ describe('Host Studio: Dashboard on queries', () => {
     expect(text()).toContain('Newer A');
   });
 
-  it('shows Paused at once and still refreshes Discover', async () => {
+  it('publishes a valid Draft at once and still refreshes Discover', async () => {
+    const draftClay = makeWorkshop({
+      id: 'l-draft',
+      slug: 'draft-clay',
+      title: 'Draft Clay',
+      status: 'paused',
+      price: 0,
+      youthAllowed: false,
+      categories: ['Craft'],
+      about: {
+        intro: 'Hands-on clay',
+        steps: [],
+        included: [],
+        goodToKnow: [],
+      },
+      googleMapsUrl: 'https://maps.app.goo.gl/ari',
+      slots: { '2099-01-01': ['10:00'] },
+      isHostCreated: true,
+    });
+    mocks.fetchMyStudioListings.mockResolvedValue(
+      listingsOk([draftClay, listingB]),
+    );
     await mount('/host');
+    expect(container.querySelector('[aria-label="Pause Clay B"]')).toBeNull();
     const discover = deferred<void>();
     mocks.refreshPublicListings.mockReturnValue(discover.promise);
     mocks.toggle.mockResolvedValue({
-      listing: { ...listingA, status: 'paused' },
+      listing: { ...draftClay, status: 'published' },
       error: null,
     });
-    await click('Pause Clay A');
+    await click('Publish Draft Clay');
     expect(
-      container.querySelector('[aria-label="Publish Clay A"]'),
-    ).not.toBeNull();
-    expect(container.querySelector('[aria-label="Pause Clay A"]')).toBeNull();
+      container.querySelector('[aria-label="Publish Draft Clay"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[aria-label="Pause Draft Clay"]'),
+    ).toBeNull();
     expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
-    expect(mocks.invalidateListingCache).toHaveBeenCalledWith('a');
+    expect(mocks.invalidateListingCache).toHaveBeenCalledWith('draft-clay');
     expect(mocks.showToast).not.toHaveBeenCalled();
     await act(async () => discover.resolve());
-    expect(mocks.showToast).toHaveBeenCalledWith('Workshop paused');
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      'Workshop published to Discover',
+    );
   });
 
   it('removes a deleted Listing and refreshes Discover', async () => {

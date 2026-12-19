@@ -135,7 +135,16 @@ describe('Host actions drop the cached Listing page copy', () => {
   }
 
   const actions: Array<[string, string, (app: App) => Promise<void>]> = [
-    ['pausing', '/host', async (app) => app.click('Pause Pottery Night')],
+    [
+      'publishing a draft',
+      '/host',
+      async (app) => {
+        backend.status = 'paused';
+        await app.go('/discover');
+        await app.go('/host');
+        await app.click('Publish Pottery Night');
+      },
+    ],
     [
       'deleting',
       '/host',
