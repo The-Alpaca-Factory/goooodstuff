@@ -65,6 +65,8 @@ export interface DbListingRow {
   tagline: string;
   category: string;
   custom_category_label: string | null;
+  categories?: string[] | null;
+  custom_categories?: string[] | null;
   neighborhood: string;
   meeting_point: string;
   meeting_note: string;
@@ -110,6 +112,8 @@ export type DbListingCardRow = Pick<
   | 'tagline'
   | 'category'
   | 'custom_category_label'
+  | 'categories'
+  | 'custom_categories'
   | 'neighborhood'
   | 'meeting_point'
   | 'price'
@@ -128,6 +132,39 @@ export type DbListingCardRow = Pick<
 };
 
 const VALID_CATEGORIES = new Set<string>([...ALL_CATEGORIES, 'Other']);
+const PRESET_CATEGORIES = new Set<string>(ALL_CATEGORIES);
+
+function normalizePresetCategories(raw: unknown): ListingCategory[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<ListingCategory>();
+  const result: ListingCategory[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!PRESET_CATEGORIES.has(trimmed)) continue;
+    const cat = trimmed as ListingCategory;
+    if (seen.has(cat)) continue;
+    seen.add(cat);
+    result.push(cat);
+  }
+  return result;
+}
+
+function normalizeCustomCategoryList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
 
 const NEIGHBORHOOD_META: Record<
   string,
@@ -227,6 +264,7 @@ function parseImages(
   raw: unknown,
   category: ListingCategory,
   title: string,
+  preserveEmptyImages = false,
 ): ListingImage[] {
   if (Array.isArray(raw)) {
     const parsed: ListingImage[] = [];
@@ -248,17 +286,20 @@ function parseImages(
     }
     if (parsed.length > 0) return parsed;
   }
+  if (preserveEmptyImages) return [];
   return [getPresetPhotoForCategory(category, title)];
 }
 
-function parseAbout(raw: unknown, fallbackIntro: string): ListingAbout {
+function parseAbout(
+  raw: unknown,
+  fallbackIntro: string,
+  preserveEmptyIntro = false,
+): ListingAbout {
   const obj =
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 
-  const intro =
-    typeof obj.intro === 'string' && obj.intro.trim()
-      ? obj.intro.trim()
-      : fallbackIntro;
+  const rawIntro = typeof obj.intro === 'string' ? obj.intro.trim() : '';
+  const intro = rawIntro ? rawIntro : preserveEmptyIntro ? '' : fallbackIntro;
 
   const steps: ListingAboutStep[] = Array.isArray(obj.steps)
     ? obj.steps
@@ -330,18 +371,43 @@ function mapDbSession(row: DbSessionRow | DbSessionCardRow): Session {
   };
 }
 
+export interface MapDbListingOptions {
+  preserveEmptyImages?: boolean;
+}
+
 export function mapDbListingToListing(
   row: DbListingRow,
   now: Date = new Date(),
+  options?: MapDbListingOptions,
 ): Listing {
   const studio: DbStudioSummary | null = Array.isArray(row.studio)
     ? (row.studio[0] ?? null)
     : (row.studio ?? null);
 
-  const category = resolveCategory(row.category);
+  const parsedCategories = normalizePresetCategories(row.categories);
+  const rawCategory = resolveCategory(row.category);
+  const category: ListingCategory =
+    rawCategory !== 'Other' ? rawCategory : (parsedCategories[0] ?? 'Other');
+  const categories: ListingCategory[] =
+    parsedCategories.length > 0
+      ? parsedCategories
+      : (!Array.isArray(row.categories) || row.status === 'published') &&
+          category !== 'Other'
+        ? [category]
+        : [];
+  const parsedCustomCategories = normalizeCustomCategoryList(
+    row.custom_categories,
+  );
+  const fallbackCustomLabel = row.custom_category_label?.trim() || '';
+  const customCategories =
+    parsedCustomCategories.length > 0
+      ? parsedCustomCategories
+      : !Array.isArray(row.custom_categories) && fallbackCustomLabel
+        ? [fallbackCustomLabel]
+        : [];
   const customCategoryLabel =
     category === 'Other'
-      ? row.custom_category_label?.trim() || undefined
+      ? customCategories[0] || fallbackCustomLabel || undefined
       : undefined;
 
   const durationHours = Math.max(0.5, Number(row.duration_hours) || 2);
@@ -442,6 +508,14 @@ export function mapDbListingToListing(
       )
     : [];
 
+  const hasExplicitYouthPrice =
+    row.youth_price !== null &&
+    row.youth_price !== undefined &&
+    !Number.isNaN(Number(row.youth_price));
+  const preserveEmptyImages = Boolean(
+    options?.preserveEmptyImages || row.status === 'paused',
+  );
+
   return {
     id: row.id,
     studioId: row.studio_id,
@@ -449,7 +523,9 @@ export function mapDbListingToListing(
     title: row.title,
     tagline: row.tagline,
     category,
+    ...(categories.length > 0 ? { categories } : {}),
     customCategoryLabel,
+    ...(customCategories.length > 0 ? { customCategories } : {}),
     neighborhood: row.neighborhood,
     meetingPoint: row.meeting_point || row.neighborhood,
     meetingNote: row.meeting_note?.trim() || undefined,
@@ -463,10 +539,9 @@ export function mapDbListingToListing(
     hostBio,
     price,
     youthPrice: row.youth_allowed
-      ? Math.max(
-          0,
-          Math.round(Number(row.youth_price) || Math.round(price / 2)),
-        )
+      ? hasExplicitYouthPrice
+        ? Math.max(0, Math.round(Number(row.youth_price)))
+        : price
       : price,
     youthAllowed: Boolean(row.youth_allowed),
     youthNote: row.youth_note?.trim() || undefined,
@@ -488,11 +563,12 @@ export function mapDbListingToListing(
     nextSession,
     remainingSeats,
     mapPos,
-    images: parseImages(row.images, category, row.title),
+    images: parseImages(row.images, category, row.title, preserveEmptyImages),
     ...(video ? { video } : {}),
     about: parseAbout(
       row.about,
       row.tagline || `Join ${hostName} in ${row.neighborhood}, Bangkok.`,
+      preserveEmptyImages,
     ),
     reviews: [],
     cancellationPolicy: formatCancellationPolicyLabel(cancellationPolicyCode),

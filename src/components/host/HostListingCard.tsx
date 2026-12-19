@@ -1,10 +1,10 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Hourglass,
   Loader2,
-  Pause,
   Pencil,
   Play,
   QrCode,
@@ -26,7 +26,10 @@ interface HostListingCardProps {
   listing: Listing;
   metrics: HostGuestMetrics;
   isBusy: boolean;
-  onToggleStatus: (listing: Listing) => void;
+  isPublishing?: boolean;
+  isDuplicating?: boolean;
+  onPublish: (listing: Listing) => void;
+  onDuplicate: (listing: Listing) => void;
   onDelete: (listing: Listing) => void;
 }
 
@@ -34,10 +37,13 @@ export function HostListingCard({
   listing,
   metrics,
   isBusy,
-  onToggleStatus,
+  isPublishing = false,
+  isDuplicating = false,
+  onPublish,
+  onDuplicate,
   onDelete,
 }: HostListingCardProps) {
-  const isPaused = listing.status === 'paused';
+  const isDraft = listing.status === 'paused';
   const isFree = listing.price === 0;
   const {
     bookedGuests,
@@ -61,7 +67,7 @@ export function HostListingCard({
               width={78}
               height={78}
               className={`h-full w-full object-cover ${
-                isPaused ? 'opacity-70 grayscale-[25%]' : ''
+                isDraft ? 'opacity-70 grayscale-[25%]' : ''
               }`}
             />
           ) : (
@@ -78,10 +84,10 @@ export function HostListingCard({
               {getListingCategoryLabel(listing)}
             </span>
 
-            {isPaused ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                Paused
+            {isDraft ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
+                Draft
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] font-bold text-brand-foreground">
@@ -181,31 +187,25 @@ export function HostListingCard({
           <span>Edit</span>
         </Link>
 
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => onToggleStatus(listing)}
-          aria-label={
-            isPaused ? `Publish ${listing.title}` : `Pause ${listing.title}`
-          }
-          className={`inline-flex h-10 items-center justify-center gap-1 rounded-full border px-3 text-[12px] font-bold transition active:scale-95 disabled:opacity-50 ${
-            isPaused
-              ? 'border-brand/60 bg-brand/20 text-brand-foreground hover:bg-brand/30'
-              : 'border-border bg-card text-foreground hover:bg-secondary'
-          }`}
-        >
-          {isBusy ? (
-            <Loader2 size={12} className="animate-spin" />
-          ) : isPaused ? (
-            <Play size={12} />
-          ) : (
-            <Pause size={12} />
-          )}
-          <span>{isPaused ? 'Publish' : 'Pause'}</span>
-        </button>
+        {isDraft && (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => onPublish(listing)}
+            aria-label={`Publish ${listing.title}`}
+            className="inline-flex h-10 items-center justify-center gap-1 rounded-full border border-brand/60 bg-brand/20 px-3 text-[12px] font-bold text-brand-foreground transition hover:bg-brand/30 active:scale-95 disabled:opacity-50"
+          >
+            {isPublishing ? (
+              <Loader2 size={12} className="animate-spin" />
+            ) : (
+              <Play size={12} />
+            )}
+            <span>Publish</span>
+          </button>
+        )}
       </div>
 
-      <div className="mt-2 flex items-center justify-between border-t border-border/70 pt-2">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-border/70 pt-2">
         <Link
           to={`/listings/${listing.slug}`}
           state={createListingNavState('/host')}
@@ -215,16 +215,33 @@ export function HostListingCard({
           <span>View listing</span>
         </Link>
 
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => onDelete(listing)}
-          aria-label={`Delete ${listing.title}`}
-          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-        >
-          <Trash2 size={13} />
-          <span>Delete</span>
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => onDuplicate(listing)}
+            aria-label={`Duplicate ${listing.title}`}
+            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-50"
+          >
+            {isDuplicating ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Copy size={13} />
+            )}
+            <span>{isDuplicating ? 'Duplicating…' : 'Duplicate'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => onDelete(listing)}
+            aria-label={`Delete ${listing.title}`}
+            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+          >
+            <Trash2 size={13} />
+            <span>Delete</span>
+          </button>
+        </div>
       </div>
     </article>
   );

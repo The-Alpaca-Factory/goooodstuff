@@ -93,6 +93,29 @@ describe('filterDiscoverListings', () => {
     });
     expect(res.map((l) => l.slug)).toEqual(['walk']);
   });
+
+  it('matches any selected category in multi-select categories and searches customCategories', () => {
+    const multi = makeWorkshop({
+      slug: 'multi',
+      title: 'Matcha & Clay',
+      category: 'Craft',
+      categories: ['Craft', 'Food', 'Social'],
+      customCategories: ['Matcha Whisking', 'Stoneware'],
+    });
+    const foodOnly = filterDiscoverListings([clay, multi], '', null, {
+      ...EMPTY_SHEET_FILTERS,
+      categories: ['Food'],
+    });
+    expect(foodOnly.map((l) => l.slug)).toEqual(['multi']);
+
+    const byCustomSearch = filterDiscoverListings(
+      [clay, multi],
+      'whisking',
+      null,
+      EMPTY_SHEET_FILTERS,
+    );
+    expect(byCustomSearch.map((l) => l.slug)).toEqual(['multi']);
+  });
 });
 
 describe('sortDiscoverListings', () => {

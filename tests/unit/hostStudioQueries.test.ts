@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   fetchMyStudioListings: vi.fn(),
   fetchSummaries: vi.fn(),
   toggle: vi.fn(),
+  duplicate: vi.fn(),
   remove: vi.fn(),
   updateListing: vi.fn(),
   updateStudioProfile: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock('../../src/services/hostListingsService', () => ({
   fetchMyListingBySlug: mocks.fetchMyListingBySlug,
   fetchMyStudioListings: mocks.fetchMyStudioListings,
   toggleListingStatus: mocks.toggle,
+  duplicateListing: mocks.duplicate,
   deleteListing: mocks.remove,
   createListingWithSessions: vi.fn(),
   updateListingWithSessions: mocks.updateListing,
@@ -435,24 +437,50 @@ describe('Host Studio: Dashboard on queries', () => {
     expect(text()).toContain('Newer A');
   });
 
-  it('shows Paused at once and still refreshes Discover', async () => {
+  it('publishes a valid Draft at once and still refreshes Discover', async () => {
+    const draftClay = makeWorkshop({
+      id: 'l-draft',
+      slug: 'draft-clay',
+      title: 'Draft Clay',
+      status: 'paused',
+      price: 0,
+      youthAllowed: false,
+      categories: ['Craft'],
+      about: {
+        intro: 'Hands-on clay',
+        steps: [],
+        included: [],
+        goodToKnow: [],
+      },
+      googleMapsUrl: 'https://maps.app.goo.gl/ari',
+      slots: { '2099-01-01': ['10:00'] },
+      isHostCreated: true,
+    });
+    mocks.fetchMyStudioListings.mockResolvedValue(
+      listingsOk([draftClay, listingB]),
+    );
     await mount('/host');
+    expect(container.querySelector('[aria-label="Pause Clay B"]')).toBeNull();
     const discover = deferred<void>();
     mocks.refreshPublicListings.mockReturnValue(discover.promise);
     mocks.toggle.mockResolvedValue({
-      listing: { ...listingA, status: 'paused' },
+      listing: { ...draftClay, status: 'published' },
       error: null,
     });
-    await click('Pause Clay A');
+    await click('Publish Draft Clay');
     expect(
-      container.querySelector('[aria-label="Publish Clay A"]'),
-    ).not.toBeNull();
-    expect(container.querySelector('[aria-label="Pause Clay A"]')).toBeNull();
+      container.querySelector('[aria-label="Publish Draft Clay"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[aria-label="Pause Draft Clay"]'),
+    ).toBeNull();
     expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
-    expect(mocks.invalidateListingCache).toHaveBeenCalledWith('a');
+    expect(mocks.invalidateListingCache).toHaveBeenCalledWith('draft-clay');
     expect(mocks.showToast).not.toHaveBeenCalled();
     await act(async () => discover.resolve());
-    expect(mocks.showToast).toHaveBeenCalledWith('Workshop paused');
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      'Workshop published to Discover',
+    );
   });
 
   it('removes a deleted Listing and refreshes Discover', async () => {
@@ -607,28 +635,48 @@ describe('Host Studio: forms fill only from a real read', () => {
 
   it('the new Listing form uses the Studio of the first read, not the cached one', async () => {
     client.setQueryData(studioKey(), {
-      studio: { ...studio, name: 'OLD cached' },
+      studio: {
+        ...studio,
+        name: 'OLD cached',
+        default_google_maps_url: 'https://maps.app.goo.gl/old',
+      },
     });
-    const fresh = { ...studio, name: 'NEW name' };
+    const fresh = {
+      ...studio,
+      name: 'NEW name',
+      default_google_maps_url: 'https://maps.app.goo.gl/new',
+    };
     auth = { ...auth, dbStudio: fresh } as AuthFakeValue;
     mocks.fetchMyStudio.mockResolvedValue({ studio: fresh, error: null });
     await mount('/host/new');
-    expect(hostInputs()).not.toContain('OLD cached');
-    expect(hostInputs()).toContain('NEW name');
+    expect(text()).not.toContain('OLD cached');
+    expect(text()).not.toContain('https://maps.app.goo.gl/old');
+    expect(text()).toContain('NEW name');
+    expect(text()).toContain('https://maps.app.goo.gl/new');
   });
 
   it('the new Listing form uses the auth provider Studio when the read fails', async () => {
     client.setQueryData(studioKey(), {
-      studio: { ...studio, name: 'OLD cached' },
+      studio: {
+        ...studio,
+        name: 'OLD cached',
+        default_google_maps_url: 'https://maps.app.goo.gl/old',
+      },
     });
     auth = {
       ...auth,
-      dbStudio: { ...studio, name: 'Provider name' },
+      dbStudio: {
+        ...studio,
+        name: 'Provider name',
+        default_google_maps_url: 'https://maps.app.goo.gl/provider',
+      },
     } as AuthFakeValue;
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
     await mount('/host/new');
-    expect(hostInputs()).toContain('Provider name');
-    expect(hostInputs()).not.toContain('OLD cached');
+    expect(text()).toContain('Provider name');
+    expect(text()).toContain('https://maps.app.goo.gl/provider');
+    expect(text()).not.toContain('OLD cached');
+    expect(text()).not.toContain('https://maps.app.goo.gl/old');
   });
 
   it('Host Verification fills the link from the first read, not the cached one', async () => {
@@ -709,10 +757,20 @@ describe('Host Studio: forms fill only from a real read', () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
     auth = { ...auth, dbStudio: null } as AuthFakeValue;
     await mount('/host/new');
-    await type('#host-studio-name', 'Typed studio');
-    mocks.fetchMyStudio.mockResolvedValue({ studio, error: null });
+    await type('#host-workshop-title', 'Typed workshop');
+    await type('#host-google-maps-url', 'https://maps.app.goo.gl/typed');
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: {
+        ...studio,
+        default_google_maps_url: 'https://maps.app.goo.gl/studio',
+      },
+      error: null,
+    });
     await refresh();
-    expect(value('#host-studio-name')).toBe('Typed studio');
+    expect(value('#host-workshop-title')).toBe('Typed workshop');
+    expect(value('#host-google-maps-url')).toBe(
+      'https://maps.app.goo.gl/typed',
+    );
   });
 
   it('a Studio saved on Host Verification after a failed first read closes the form', async () => {
@@ -856,16 +914,24 @@ describe('Host Studio: one form per User', () => {
 });
 
 describe('Host Studio: new Listing form follows the Studio that was read', () => {
-  const NAME = '#host-studio-name';
-  const BIO = '#host-studio-bio';
+  const TITLE_INPUT = '#host-workshop-title';
+  const MAPS_INPUT = '#host-google-maps-url';
 
-  it('replaces an old Studio name, bio and area after a rename on another device', async () => {
+  const categoryButton = (name: string) =>
+    [...container.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === name,
+    );
+
+  it('replaces an old Studio name, location and specialties after a rename on another device', async () => {
     savedProfile.current = {
       id: 'u1',
       name: 'Host',
       studioName: 'Ari Clay',
       hostBio: 'Clay',
       savedAreas: ['Ari'],
+      defaultGoogleMapsUrl: 'https://maps.app.goo.gl/old',
+      teachingCategories: ['Craft'],
+      customCategoriesText: 'Old Specialty',
     };
     mocks.fetchMyStudio.mockResolvedValue({
       studio: {
@@ -873,31 +939,49 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
         name: 'Renamed Studio',
         bio: 'New bio',
         primary_neighborhood: 'Thonglor',
+        default_meeting_point: 'Soi Thonglor 9',
+        default_google_maps_url: 'https://maps.app.goo.gl/thonglor',
+        teaching_categories: ['Food'],
+        custom_categories: ['Matcha'],
       },
       error: null,
     });
     await mount('/host/new');
-    expect(value(NAME)).toBe('Renamed Studio');
-    expect(value(BIO)).toBe('New bio');
-    expect(container.textContent).toContain('Thonglor');
+    expect(text()).toContain('Renamed Studio');
+    expect(text()).toContain('Thonglor');
+    expect(text()).toContain('Soi Thonglor 9');
+    expect(text()).toContain('https://maps.app.goo.gl/thonglor');
+    expect(text()).toContain('Matcha');
+    expect(text()).not.toContain('Ari Clay');
+    expect(text()).not.toContain('https://maps.app.goo.gl/old');
+    expect(text()).not.toContain('Old Specialty');
+    expect(categoryButton('Food')?.getAttribute('aria-pressed')).toBe('true');
+    expect(categoryButton('Craft')?.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('keeps a name the Host typed before the read finished', async () => {
+  it('keeps what the Host typed before the read finished', async () => {
     const read = deferred<unknown>();
     mocks.fetchMyStudio.mockReturnValue(read.promise);
+    auth = { ...auth, dbStudio: null } as unknown as AuthFakeValue;
     await mount('/host/new');
+    await type(TITLE_INPUT, 'Typed workshop');
+    await type(MAPS_INPUT, 'https://maps.app.goo.gl/typed');
     await act(async () => {
       read.resolve({
-        studio: { ...studio, name: 'Renamed Studio' },
+        studio: {
+          ...studio,
+          name: 'Renamed Studio',
+          default_google_maps_url: 'https://maps.app.goo.gl/studio',
+        },
         error: null,
       });
     });
-    await type(NAME, 'Typed name');
     await act(async () => {
       await client.invalidateQueries();
     });
     await settle();
-    expect(value(NAME)).toBe('Typed name');
+    expect(value(TITLE_INPUT)).toBe('Typed workshop');
+    expect(value(MAPS_INPUT)).toBe('https://maps.app.goo.gl/typed');
   });
 
   it('shows nothing of the saved profile of a signed-out User when the account of the next User load fails', async () => {
@@ -907,11 +991,18 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
       studioName: 'A Studio',
       hostBio: 'A bio',
       savedAreas: ['Thonglor'],
+      defaultGoogleMapsUrl: 'https://maps.app.goo.gl/a-studio',
+      teachingCategories: ['Craft'],
+      customCategoriesText: 'A Specialty',
     };
     auth = { ...auth, dbStudio: null } as unknown as AuthFakeValue;
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'down' });
     await mount('/host/new');
-    expect(value(NAME)).not.toContain('A Studio');
-    expect(value(BIO)).not.toContain('A bio');
+    expect(text()).not.toContain('A Studio');
+    expect(text()).not.toContain('A bio');
+    expect(text()).not.toContain('Thonglor');
+    expect(text()).not.toContain('A Specialty');
+    expect(value(MAPS_INPUT)).toBe('');
+    expect(categoryButton('Craft')?.getAttribute('aria-pressed')).toBe('false');
   });
 });

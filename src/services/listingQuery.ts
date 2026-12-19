@@ -7,6 +7,8 @@ export const LISTING_PUBLIC_SELECT = `
   tagline,
   category,
   custom_category_label,
+  categories,
+  custom_categories,
   neighborhood,
   meeting_point,
   meeting_note,

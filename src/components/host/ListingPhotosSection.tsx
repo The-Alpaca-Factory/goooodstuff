@@ -1,4 +1,6 @@
 import type { RefObject } from 'react';
+import { useSelector } from '@tanstack/react-form';
+import { MAX_LISTING_PHOTOS } from '../../utils/imageResize';
 import { CoverPhotoPicker } from './CoverPhotoPicker';
 import {
   clearListingErrors,
@@ -15,12 +17,13 @@ export function ListingPhotosSection({
   sectionRef,
   form,
 }: ListingPhotosSectionProps) {
+  const count = useSelector(form.store, (state) => state.values.images.length);
   return (
     <section ref={sectionRef} className="space-y-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="gs-title text-[24px] text-foreground">Cover photos</h2>
+        <h2 className="gs-title text-[24px] text-foreground">Photos</h2>
         <span className="text-[11px] font-semibold text-muted-foreground">
-          1–3 photos
+          {count}/{MAX_LISTING_PHOTOS} · Required to publish
         </span>
       </div>
       <form.Field name="images">
