@@ -17,6 +17,7 @@ import {
   normalizeListingCategories,
 } from '../../utils/listingForm';
 import { parseCustomCategories } from '../../utils/personalization';
+import { formatDurationHoursLabel } from '../../utils/scheduleGenerator';
 import { getSafeGoogleMapsUrl } from '../../utils/studioProfile';
 import { PromptPayQrUploader } from './PromptPayQrUploader';
 import {
@@ -212,8 +213,7 @@ export function ListingPromptPaySection({
             <div className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-[12px] text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <Clock size={12} aria-hidden="true" />
-                {values.durationHours}{' '}
-                {values.durationHours === 1 ? 'hr' : 'hrs'}
+                {formatDurationHoursLabel(values.durationHours)}
               </span>
               <span className="inline-flex items-center gap-1">
                 <Users size={12} aria-hidden="true" />

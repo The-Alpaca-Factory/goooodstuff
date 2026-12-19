@@ -43,17 +43,37 @@ export interface SelectedBookingOptionInput {
   quantity: number;
 }
 
+export type ScheduleMode = 'fixed' | 'weekly' | 'monthly';
+export type WeeklyWindowPreset = '2w' | '4w' | '8w' | 'custom';
+export type MonthlyKind = 'day_of_month' | 'nth_weekday';
+export type MonthlyMonthsAhead = 2 | 3 | 6;
+export type NthWeekdayOrdinal = 1 | 2 | 3 | 4 | -1;
+
 export interface ListingScheduleConfig {
-  mode?: 'fixed' | 'recurring';
+  mode?: ScheduleMode | 'recurring';
   daysOfWeek?: number[];
   times?: string[];
+  windowPreset?: WeeklyWindowPreset;
   startDate?: string;
   endDate?: string;
   excludedDates?: string[];
+  monthlyKind?: MonthlyKind;
+  dayOfMonth?: number;
+  nthWeek?: NthWeekdayOrdinal;
+  weekday?: number;
+  monthsAhead?: MonthlyMonthsAhead;
   capacity?: number;
 }
 
 export type SessionStatus = 'open' | 'full' | 'cancelled';
+
+export interface HostSessionInput {
+  id?: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  status?: SessionStatus;
+}
 
 export interface Session {
   id: string;

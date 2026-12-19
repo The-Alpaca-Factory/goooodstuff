@@ -179,6 +179,13 @@ describe('0-photo Draft mapping & multi-category write payload', () => {
       youthNote: 'Ages 8+',
       durationHours: 2,
       maxGroupSize: 6,
+      scheduleConfig: {
+        mode: 'weekly',
+        daysOfWeek: [6, 0],
+        times: ['10:00', '14:00'],
+        windowPreset: '4w',
+        capacity: 6,
+      },
       cancellationPolicy: 'free_24h',
       images: [],
       about: {
@@ -203,6 +210,13 @@ describe('0-photo Draft mapping & multi-category write payload', () => {
       images: [],
       youth_price: 850,
       youth_note: 'Ages 8+',
+      schedule_config: {
+        mode: 'weekly',
+        daysOfWeek: [6, 0],
+        times: ['10:00', '14:00'],
+        windowPreset: '4w',
+        capacity: 6,
+      },
       status: 'paused',
     });
     expect((insertedRow.about as { intro: string }).intro).toBe(

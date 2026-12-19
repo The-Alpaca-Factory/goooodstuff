@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildDefaultSessionTimes,
   buildListingSubmissionFields,
   canPublishListing,
   derivePriceInfo,
@@ -186,11 +185,6 @@ describe('getFirstErrorSection', () => {
 });
 
 describe('session time helpers', () => {
-  it('builds default session times on at least one date', () => {
-    const times = buildDefaultSessionTimes();
-    expect(Object.keys(times).length).toBeGreaterThan(0);
-  });
-
   it('derives editable times from sessions and skips cancelled ones', () => {
     const result = extractEditableSessionTimes(
       listing({
@@ -460,6 +454,7 @@ describe('Listing form values', () => {
       durationHours: 2,
       maxGroupSize: 8,
       cancellationPolicy: 'free_24h',
+      sessionTimes: {},
       promptPayQr: null,
       takeHome: 'Your finished piece & printed studio guide',
     });

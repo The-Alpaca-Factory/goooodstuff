@@ -1,13 +1,13 @@
-import {
-  ALL_CATEGORIES,
-  DISCOVER_DATES,
-  PRESET_COVER_PHOTOS,
-} from '../data/listings';
+import { ALL_CATEGORIES, PRESET_COVER_PHOTOS } from '../data/listings';
 import type { StudioRow } from '../lib/supabase';
 import type { HostListingInput } from '../services/hostListingsService';
 import { LISTING_VIDEO_ERROR, listingVideoPageUrl } from './listingVideo';
 import { findPresetNeighborhood } from './neighborhoods';
 import { parseCustomCategories } from './personalization';
+import {
+  normalizeScheduleConfigForEditor,
+  sanitizeScheduleConfigForSave,
+} from './scheduleGenerator';
 import { getSafeGoogleMapsUrl } from './studioProfile';
 import type {
   CancellationPolicy,
@@ -15,6 +15,7 @@ import type {
   ListingAboutStep,
   ListingCategory,
   ListingImage,
+  ListingScheduleConfig,
   ListingStatus,
   ListingVideo,
   PromptPayQrConfig,
@@ -28,13 +29,29 @@ export const SKILL_LEVELS = [
   'Intermediate',
 ] as const;
 
+export const MIN_DURATION_HOURS = 0.5;
+export const MAX_DURATION_HOURS = 8;
+export const DURATION_STEP_HOURS = 0.5;
+export const MIN_CAPACITY = 1;
+export const MAX_CAPACITY = 30;
+
 export const DURATION_OPTIONS = [
   { hours: 1, label: '1 hr' },
   { hours: 1.5, label: '1.5 hrs' },
   { hours: 2, label: '2 hrs' },
+  { hours: 2.5, label: '2.5 hrs' },
   { hours: 3, label: '3 hrs' },
   { hours: 4, label: '4 hrs' },
 ];
+
+export function isValidDurationHours(hours: number): boolean {
+  return (
+    Number.isFinite(hours) &&
+    hours >= MIN_DURATION_HOURS &&
+    hours <= MAX_DURATION_HOURS &&
+    Math.round(hours * 2) === hours * 2
+  );
+}
 
 export const CANCELLATION_OPTIONS: Array<{
   value: CancellationPolicy;
@@ -92,20 +109,6 @@ export interface FormErrors {
   slots?: string;
   promptPayQr?: string;
   video?: string;
-}
-
-export function buildDefaultSessionTimes(): Record<string, string[]> {
-  const firstDate =
-    DISCOVER_DATES[1]?.iso ?? DISCOVER_DATES[0]?.iso ?? '2026-12-07';
-  const secondDate =
-    DISCOVER_DATES[3]?.iso ?? DISCOVER_DATES[2]?.iso ?? firstDate;
-  if (secondDate === firstDate) {
-    return { [firstDate]: ['10:00', '14:00'] };
-  }
-  return {
-    [firstDate]: ['14:00'],
-    [secondDate]: ['10:00'],
-  };
 }
 
 export function extractEditableSessionTimes(
@@ -485,7 +488,7 @@ export function buildNewListingFormValues(
     durationHours: 2,
     maxGroupSize: 8,
     cancellationPolicy: resolveInitialCancellationPolicy(),
-    sessionTimes: buildDefaultSessionTimes(),
+    sessionTimes: {},
     promptPayQr: null,
     videoUrl: '',
     video: null,
@@ -779,6 +782,7 @@ export interface ListingWizardValues {
   durationHours: number;
   maxGroupSize: number;
   sessionTimes: Record<string, string[]>;
+  scheduleConfig: ListingScheduleConfig;
   priceStr: string;
   cancellationPolicy: CancellationPolicy;
   promptPayQr: PromptPayQrConfig | null;
@@ -874,16 +878,18 @@ export function validateDraftListing(
     }
   }
 
-  if (!Number.isFinite(values.durationHours) || values.durationHours <= 0) {
-    errors.durationHours = 'Enter a valid duration.';
+  if (!isValidDurationHours(values.durationHours)) {
+    errors.durationHours =
+      'Choose a duration from 30 mins to 8 hrs (in 30-min steps).';
   }
 
   if (
     !Number.isFinite(values.maxGroupSize) ||
     !Number.isInteger(values.maxGroupSize) ||
-    values.maxGroupSize < 1
+    values.maxGroupSize < MIN_CAPACITY ||
+    values.maxGroupSize > MAX_CAPACITY
   ) {
-    errors.maxGroupSize = 'Enter a capacity of at least 1 seat.';
+    errors.maxGroupSize = 'Enter a capacity from 1 to 30 seats.';
   }
 
   Object.assign(errors, validateYouthAgeFields(values, false));
@@ -933,16 +939,18 @@ export function validatePublishListing(
       'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
   }
 
-  if (!Number.isFinite(values.durationHours) || values.durationHours <= 0) {
-    errors.durationHours = 'Enter a valid duration.';
+  if (!isValidDurationHours(values.durationHours)) {
+    errors.durationHours =
+      'Choose a duration from 30 mins to 8 hrs (in 30-min steps).';
   }
 
   if (
     !Number.isFinite(values.maxGroupSize) ||
     !Number.isInteger(values.maxGroupSize) ||
-    values.maxGroupSize < 1
+    values.maxGroupSize < MIN_CAPACITY ||
+    values.maxGroupSize > MAX_CAPACITY
   ) {
-    errors.maxGroupSize = 'Enter a capacity of at least 1 seat.';
+    errors.maxGroupSize = 'Enter a capacity from 1 to 30 seats.';
   }
 
   if (!hasUpcomingSessionTime(values.sessionTimes, context?.now)) {
@@ -1029,6 +1037,7 @@ export function buildNewWizardFormValues(
     durationHours: 2,
     maxGroupSize: 8,
     sessionTimes: {},
+    scheduleConfig: { mode: 'fixed' },
     priceStr: '0',
     cancellationPolicy: 'free_24h',
     promptPayQr: null,
@@ -1080,6 +1089,7 @@ export function buildWizardFormValuesFromListing(
     durationHours: listing.durationHours,
     maxGroupSize: listing.maxGroupSize,
     sessionTimes: extractEditableSessionTimes(listing),
+    scheduleConfig: normalizeScheduleConfigForEditor(listing.scheduleConfig),
     priceStr: String(listing.price),
     cancellationPolicy: resolveInitialCancellationPolicy(listing),
     promptPayQr: listing.promptPayQr ? { ...listing.promptPayQr } : null,
@@ -1155,5 +1165,9 @@ export function buildWizardSubmissionInput(
         : null,
     status: targetStatus,
     slots: values.sessionTimes,
+    scheduleConfig: sanitizeScheduleConfigForSave(
+      values.scheduleConfig,
+      values.maxGroupSize,
+    ),
   };
 }
