@@ -9,7 +9,8 @@ export type BookingLifecycleEvent =
   | 'guest_cancelled'
   | 'session_cancelled'
   | 'booking_refunded'
-  | 'slip_overdue';
+  | 'slip_overdue'
+  | 'free_booking_confirmed';
 
 export interface NotifiableBooking {
   id: string;
