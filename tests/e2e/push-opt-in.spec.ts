@@ -197,7 +197,10 @@ test.describe('Push opt-in (#451)', () => {
     await installFakePushService(page);
     await page.context().addInitScript(
       ({ key, serialized }) => {
-        if (!window.localStorage.getItem(key)) {
+        if (
+          !window.localStorage.getItem(key) &&
+          !window.localStorage.getItem('e2e_signed_out')
+        ) {
           window.localStorage.setItem(key, serialized);
         }
       },
@@ -358,7 +361,10 @@ test.describe('Push opt-in (#451)', () => {
     await profileSwitch(page).click();
     await expect.poll(async () => (await savedRows()).length).toBe(1);
 
-    await page.evaluate((k) => localStorage.removeItem(k), STORAGE_KEY);
+    await page.evaluate((k) => {
+      localStorage.removeItem(k);
+      localStorage.setItem('e2e_signed_out', '1');
+    }, STORAGE_KEY);
     await page.reload();
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem('e2e_fake_push')))
