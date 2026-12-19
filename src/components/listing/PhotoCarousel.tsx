@@ -84,7 +84,7 @@ export function PhotoCarousel({
           type="button"
           onClick={onBack}
           aria-label="Go back"
-          className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
+          className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
         >
           <ArrowLeft size={19} />
         </button>
@@ -101,7 +101,7 @@ export function PhotoCarousel({
             onClick={onToggleSave}
             aria-label={isSaved ? 'Remove from saved' : 'Save activity'}
             aria-pressed={isSaved}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
           >
             <Heart
               size={18}
@@ -116,7 +116,7 @@ export function PhotoCarousel({
             type="button"
             onClick={onShare}
             aria-label="Share activity"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
           >
             <Share2 size={18} />
           </button>

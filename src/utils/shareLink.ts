@@ -1,20 +1,39 @@
-type ClipboardLike = { writeText?: (text: string) => Promise<void> };
+export type ShareResult = 'shared' | 'copied' | 'closed' | 'failed';
 
-export async function copyShareLink(
-  url: string,
-  clipboard: ClipboardLike | undefined,
-): Promise<boolean> {
-  if (!clipboard?.writeText) return false;
-  try {
-    await clipboard.writeText(url);
-    return true;
-  } catch {
-    return false;
-  }
+type ShareEnv = {
+  share?: (data: { title: string; url: string }) => Promise<void>;
+  clipboard?: { writeText?: (text: string) => Promise<void> };
+};
+
+export function buildShareUrl(
+  appPath: string,
+  origin: string,
+  basePath: string,
+): string {
+  const base = basePath.replace(/\/+$/, '');
+  return `${origin}${base}${appPath.startsWith('/') ? appPath : `/${appPath}`}`;
 }
 
-export function shareLinkMessage(copied: boolean): string {
-  return copied
-    ? 'Link copied to clipboard'
-    : "Couldn't copy the link. Copy it from the address bar.";
+export async function shareLink(
+  title: string,
+  url: string,
+  env: ShareEnv,
+): Promise<ShareResult> {
+  if (env.share) {
+    try {
+      await env.share({ title, url });
+      return 'shared';
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return 'closed';
+      }
+    }
+  }
+  if (!env.clipboard?.writeText) return 'failed';
+  try {
+    await env.clipboard.writeText(url);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
 }
