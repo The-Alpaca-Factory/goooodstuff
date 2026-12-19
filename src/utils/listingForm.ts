@@ -4,6 +4,7 @@ import {
   PRESET_COVER_PHOTOS,
 } from '../data/listings';
 import type { StudioRow } from '../lib/supabase';
+import { LISTING_VIDEO_ERROR, listingVideoPageUrl } from './listingVideo';
 import { findPresetNeighborhood } from './neighborhoods';
 import type {
   CancellationPolicy,
@@ -12,6 +13,7 @@ import type {
   ListingCategory,
   ListingImage,
   ListingStatus,
+  ListingVideo,
   PromptPayQrConfig,
   StudioVerificationStatus,
   UserProfile,
@@ -86,6 +88,7 @@ export interface FormErrors {
   price?: string;
   slots?: string;
   promptPayQr?: string;
+  video?: string;
 }
 
 export function buildDefaultSessionTimes(): Record<string, string[]> {
@@ -222,6 +225,9 @@ export interface ListingFormValues {
   priceStr: string;
   sessionTimes: Record<string, string[]>;
   promptPayQr: PromptPayQrConfig | null;
+  // The pasted link, and the Listing Video it resolved to; a link that did not resolve blocks the save
+  videoUrl?: string;
+  video?: ListingVideo | null;
 }
 
 export function validateListingForm(
@@ -262,10 +268,15 @@ export function validateListingForm(
     next.promptPayQr =
       'Upload your Static PromptPay QR before publishing a paid workshop (or click SAVE to keep as a draft).';
   }
+  if (values.videoUrl?.trim() && !values.video) {
+    next.video = LISTING_VIDEO_ERROR;
+  }
   return next;
 }
 
 export interface ListingFormFields extends ListingFormValues {
+  videoUrl: string;
+  video: ListingVideo | null;
   hostName: string;
   hostBio: string;
   tagline: string;
@@ -289,7 +300,8 @@ export type ListingErrorField =
   | 'meetingPoint'
   | 'priceStr'
   | 'sessionTimes'
-  | 'promptPayQr';
+  | 'promptPayQr'
+  | 'videoUrl';
 
 export type ListingFieldErrors = Partial<Record<ListingErrorField, string>>;
 
@@ -302,6 +314,7 @@ const ERROR_FIELD_BY_KEY = {
   price: 'priceStr',
   slots: 'sessionTimes',
   promptPayQr: 'promptPayQr',
+  video: 'videoUrl',
 } as const satisfies Record<keyof FormErrors, ListingErrorField>;
 
 export function toListingFieldErrors(errors: FormErrors): ListingFieldErrors {
@@ -317,6 +330,7 @@ export function toListingFieldErrors(errors: FormErrors): ListingFieldErrors {
 
 export type ErrorSection =
   | 'photos'
+  | 'video'
   | 'basics'
   | 'location'
   | 'pricing'
@@ -325,6 +339,7 @@ export type ErrorSection =
 
 export function getFirstErrorSection(errors: FormErrors): ErrorSection | null {
   if (errors.images) return 'photos';
+  if (errors.video) return 'video';
   if (errors.title || errors.customCategory) return 'basics';
   if (errors.neighborhood || errors.meetingPoint) return 'location';
   if (errors.price) return 'pricing';
@@ -469,6 +484,8 @@ export function buildNewListingFormValues(
     cancellationPolicy: resolveInitialCancellationPolicy(),
     sessionTimes: buildDefaultSessionTimes(),
     promptPayQr: null,
+    videoUrl: '',
+    video: null,
     steps: DEFAULT_STEPS.map((s) => ({ ...s })),
     included: [...DEFAULT_INCLUDED],
     takeHome: 'Your finished piece & printed studio guide',
@@ -499,6 +516,8 @@ export function buildListingFormValuesFromListing(
     cancellationPolicy: resolveInitialCancellationPolicy(listing),
     sessionTimes: extractEditableSessionTimes(listing),
     promptPayQr: listing.promptPayQr ? { ...listing.promptPayQr } : null,
+    videoUrl: listing.video ? listingVideoPageUrl(listing.video) : '',
+    video: listing.video ? { ...listing.video } : null,
     steps: listing.about.steps?.length
       ? listing.about.steps.map((s) => ({ ...s }))
       : DEFAULT_STEPS.map((s) => ({ ...s })),

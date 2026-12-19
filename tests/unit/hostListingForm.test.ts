@@ -920,6 +920,7 @@ describe('Listing form: saving', () => {
       maxGroupSize: 8,
       cancellationPolicy: 'free_24h',
       images: [defaultCover],
+      video: null,
       about: {
         intro:
           'Join Fetched Studio for a small-group Matcha Lab experience in Ari.',
@@ -1026,6 +1027,7 @@ describe('Listing form: saving', () => {
       maxGroupSize: 5,
       cancellationPolicy: 'non_refundable',
       images: [{ url: 'a.jpg', alt: 'A' }],
+      video: null,
       about: {
         intro: 'Tag A',
         steps: [{ title: 'S1', description: 'D1' }],

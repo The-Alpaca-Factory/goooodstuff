@@ -29,6 +29,7 @@ import { ListingFormHeader } from '../../components/host/ListingFormHeader';
 import { ListingGuestInfoSection } from '../../components/host/ListingGuestInfoSection';
 import { ListingLocationSection } from '../../components/host/ListingLocationSection';
 import { ListingPhotosSection } from '../../components/host/ListingPhotosSection';
+import { ListingVideoSection } from '../../components/host/ListingVideoSection';
 import { ListingPricingSection } from '../../components/host/ListingPricingSection';
 import { ListingPromptPaySection } from '../../components/host/ListingPromptPaySection';
 import { ListingScheduleSection } from '../../components/host/ListingScheduleSection';
@@ -142,6 +143,7 @@ function ListingFormScreen() {
 
   // Section refs for smooth scroll to first validation error
   const photosRef = useRef<HTMLElement>(null);
+  const videoRef = useRef<HTMLElement>(null);
   const basicsRef = useRef<HTMLElement>(null);
   const locationRef = useRef<HTMLElement>(null);
   const pricingRef = useRef<HTMLElement>(null);
@@ -154,6 +156,7 @@ function ListingFormScreen() {
     const section = getFirstErrorSection(nextErrors);
     const refs = {
       photos: photosRef,
+      video: videoRef,
       basics: basicsRef,
       location: locationRef,
       pricing: pricingRef,
@@ -222,6 +225,7 @@ function ListingFormScreen() {
       maxGroupSize: values.maxGroupSize,
       cancellationPolicy: values.cancellationPolicy,
       images: values.images,
+      video: values.videoUrl.trim() ? values.video : null,
       about: cleanAbout,
       promptPayQr: values.promptPayQr?.qrImageUrl ? values.promptPayQr : null,
       status: targetStatus,
@@ -384,6 +388,10 @@ function ListingFormScreen() {
 
         <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-5">
           <ListingPhotosSection sectionRef={photosRef} form={form} />
+
+          <div className="h-px bg-border/70" />
+
+          <ListingVideoSection sectionRef={videoRef} form={form} />
 
           <div className="h-px bg-border/70" />
 
