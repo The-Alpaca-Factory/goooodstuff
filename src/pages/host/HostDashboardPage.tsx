@@ -30,6 +30,7 @@ import {
   VerificationPendingNotice,
   VerificationRejectedNotice,
 } from '../../components/host/HostDashboardNotices';
+import { NotificationBell } from '../../components/notifications/NotificationBell';
 import { InstallCard } from '../../components/install/InstallCard';
 import { PushCard } from '../../components/push/PushCard';
 import { LoadingScreen } from '../../components/LoadingScreen';
@@ -280,13 +281,16 @@ export default function HostDashboardPage() {
 
         <h1 className="gs-title text-[26px] text-foreground">Host Studio</h1>
 
-        <Link
-          to={needsStudioOnboarding ? '/onboarding/host' : '/host/new'}
-          className="inline-flex h-10 items-center gap-1 rounded-full bg-brand px-3.5 text-[12px] font-extrabold uppercase tracking-wider text-brand-foreground shadow-xs transition hover:brightness-95 active:scale-95"
-        >
-          <Plus size={15} strokeWidth={2.75} />
-          <span>New</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <NotificationBell from="/host" />
+          <Link
+            to={needsStudioOnboarding ? '/onboarding/host' : '/host/new'}
+            className="inline-flex h-10 items-center gap-1 rounded-full bg-brand px-3.5 text-[12px] font-extrabold uppercase tracking-wider text-brand-foreground shadow-xs transition hover:brightness-95 active:scale-95"
+          >
+            <Plus size={15} strokeWidth={2.75} />
+            <span>New</span>
+          </Link>
+        </div>
       </header>
 
       {isDashboardReady && (

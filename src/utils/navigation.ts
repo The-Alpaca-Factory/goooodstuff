@@ -103,3 +103,27 @@ export function appendRedirectQuery(
   const separator = basePath.includes('?') ? '&' : '?';
   return `${basePath}${separator}redirect=${encodeURIComponent(redirectPath)}`;
 }
+
+export type NotificationsOrigin =
+  | '/host'
+  | '/discover'
+  | '/bookings'
+  | '/profile';
+
+const NOTIFICATIONS_ORIGINS: ReadonlySet<string> = new Set<NotificationsOrigin>(
+  ['/host', '/discover', '/bookings', '/profile'],
+);
+
+export function createNotificationsNavState(from: NotificationsOrigin) {
+  return { from };
+}
+
+export function getNotificationsOrigin(state: unknown): NotificationsOrigin {
+  if (state && typeof state === 'object' && 'from' in state) {
+    const candidate = (state as { from?: unknown }).from;
+    if (typeof candidate === 'string' && NOTIFICATIONS_ORIGINS.has(candidate)) {
+      return candidate as NotificationsOrigin;
+    }
+  }
+  return '/discover';
+}
