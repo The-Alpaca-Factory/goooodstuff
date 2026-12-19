@@ -7,6 +7,8 @@ import {
 import { RELOAD_COOLDOWN_MS, reloadOnce } from '../../src/pwa/reload';
 import {
   UPDATE_DISMISS_MS,
+  UPDATE_DISMISSED_KEY,
+  setUpdateUploading,
   dismissUpdate,
   getUpdateNotice,
   getUpdateState,
@@ -21,18 +23,19 @@ describe('update checker', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('checks at start-up and then every hour', () => {
+  it('does not repeat the start-up check, then checks every hour', () => {
     const check = vi.fn();
     const checker = createUpdateChecker({ check });
     checker.start();
+    expect(check).not.toHaveBeenCalled();
+    expect(checker.request()).toBe(false);
+    vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS);
     expect(check).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS);
     expect(check).toHaveBeenCalledTimes(2);
-    vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS);
-    expect(check).toHaveBeenCalledTimes(3);
     checker.stop();
     vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS);
-    expect(check).toHaveBeenCalledTimes(3);
+    expect(check).toHaveBeenCalledTimes(2);
   });
 
   it('skips a check that comes less than 5 minutes after the last one', () => {
@@ -48,7 +51,19 @@ describe('update checker', () => {
 });
 
 describe('update notice', () => {
-  beforeEach(() => resetUpdateState());
+  const data = new Map<string, string>();
+  beforeEach(() => {
+    data.clear();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (k: string) => data.get(k) ?? null,
+        setItem: (k: string, v: string) => void data.set(k, v),
+        removeItem: (k: string) => void data.delete(k),
+      },
+    });
+    resetUpdateState();
+  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('shows when a worker waits, and hides while busy', () => {
     markUpdateWaiting();
@@ -64,6 +79,27 @@ describe('update notice', () => {
     expect(getUpdateNotice(getUpdateState(), false)).toBeNull();
     noteForeground(1_000 + UPDATE_DISMISS_MS);
     expect(getUpdateNotice(getUpdateState(), false)).toBe('update');
+  });
+
+  it('keeps the dismissal after a reload and clears it after 24 hours', () => {
+    markUpdateWaiting();
+    dismissUpdate(5_000);
+    expect(data.get(UPDATE_DISMISSED_KEY)).toBe('5000');
+    resetUpdateState();
+    markUpdateWaiting();
+    expect(getUpdateNotice(getUpdateState(), false)).toBeNull();
+    noteForeground(5_000 + UPDATE_DISMISS_MS);
+    expect(data.get(UPDATE_DISMISSED_KEY)).toBeUndefined();
+    expect(getUpdateNotice(getUpdateState(), false)).toBe('update');
+  });
+
+  it('hides both messages while a Transfer Slip uploads', () => {
+    markUpdateWaiting();
+    markReloadSuggested();
+    setUpdateUploading(true);
+    expect(getUpdateNotice(getUpdateState(), false)).toBeNull();
+    setUpdateUploading(false);
+    expect(getUpdateNotice(getUpdateState(), false)).toBe('reload');
   });
 
   it('asks another tab to reload after an update', () => {

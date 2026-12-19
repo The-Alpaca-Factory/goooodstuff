@@ -28,9 +28,9 @@ export function createUpdateChecker(deps: UpdateCheckerDeps) {
 
   return {
     request,
-    // Start-up check, then every hour while the app stays open
+    // register() already checks at start-up, so this only counts that check and starts the hourly one
     start() {
-      request();
+      last = now();
       timer ??= setTimer(request, UPDATE_CHECK_INTERVAL_MS);
     },
     stop() {

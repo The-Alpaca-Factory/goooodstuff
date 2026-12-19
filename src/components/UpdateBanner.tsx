@@ -41,7 +41,7 @@ export function UpdateBanner() {
               type="button"
               onClick={() => dismissUpdate()}
               aria-label="Close"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full active:scale-95"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:scale-95"
             >
               <X size={16} aria-hidden="true" />
             </button>

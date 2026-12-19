@@ -26,15 +26,20 @@ export async function registerServiceWorker(
   wb.addEventListener('installed', (event) => {
     if (!event.isUpdate) hooks.onOfflineReady?.();
   });
-  // The first worker also takes control (clientsClaim); only a swap from an older worker counts
+  // The first worker also takes control (clientsClaim); only a swap from an older worker counts.
+  // A waiting worker that takes control without our Update means another tab applied it.
   let hadController = navigator.serviceWorker.controller !== null;
+  let sawWaiting = false;
+  wb.addEventListener('waiting', () => {
+    sawWaiting = true;
+  });
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController) {
-      hadController = true;
-      return;
+    if (applying) {
+      reloadOnce({ userInitiated: true });
+    } else if (hadController || sawWaiting) {
+      hooks.onOtherTabUpdated?.();
     }
-    if (applying) reloadOnce({ userInitiated: true });
-    else hooks.onOtherTabUpdated?.();
+    hadController = true;
   });
   // A blocked or failed registration leaves the app working without the worker.
   await wb.register().catch(() => undefined);
