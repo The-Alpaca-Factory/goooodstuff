@@ -26,6 +26,8 @@ import {
 
 interface TicketCardProps {
   booking: Booking | LiveBooking;
+  // The offline copy holds no guest name and no price
+  offline?: boolean;
 }
 
 function buildQrMatrix(seedStr: string): boolean[][] {
@@ -97,7 +99,7 @@ function buildQrMatrix(seedStr: string): boolean[][] {
   return grid;
 }
 
-export function TicketCard({ booking }: TicketCardProps) {
+export function TicketCard({ booking, offline = false }: TicketCardProps) {
   const qrMatrix = useMemo(
     () => buildQrMatrix(`${booking.ticketCode}:${booking.id}`),
     [booking.ticketCode, booking.id],
@@ -224,7 +226,9 @@ export function TicketCard({ booking }: TicketCardProps) {
               </p>
             </div>
 
-            <div className="border-t border-ink/10 pt-2.5">
+            <div
+              className={`border-t border-ink/10 pt-2.5 ${offline ? 'col-span-2' : ''}`}
+            >
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink/55">
                 <Users size={11} aria-hidden="true" />
                 Guests
@@ -232,24 +236,26 @@ export function TicketCard({ booking }: TicketCardProps) {
               <p className="mt-1 text-[13px] font-bold text-ink">
                 {formatPartySummary(booking)}
               </p>
-              {booking.guestName && (
+              {!offline && booking.guestName && (
                 <p className="mt-0.5 truncate text-[11px] font-medium text-ink/65">
                   {booking.guestName}
                 </p>
               )}
             </div>
 
-            <div className="border-t border-ink/10 pt-2.5 text-right">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-ink/55">
-                {booking.totalPrice <= 0 ? 'Price' : 'Total paid'}
-              </p>
-              <p className="mt-1 text-[15px] font-bold text-ink">
-                {formatPrice(booking.totalPrice)}
-              </p>
-              <p className="mt-0.5 text-[11px] font-medium text-ink/65">
-                {paymentLabel}
-              </p>
-            </div>
+            {!offline && (
+              <div className="border-t border-ink/10 pt-2.5 text-right">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-ink/55">
+                  {booking.totalPrice <= 0 ? 'Price' : 'Total paid'}
+                </p>
+                <p className="mt-1 text-[15px] font-bold text-ink">
+                  {formatPrice(booking.totalPrice)}
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-ink/65">
+                  {paymentLabel}
+                </p>
+              </div>
+            )}
           </div>
 
           {live?.dbStatus === 'rejected' && live.rejectionReason && (

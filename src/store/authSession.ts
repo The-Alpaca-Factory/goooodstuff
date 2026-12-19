@@ -4,6 +4,8 @@ import { isInvalidAuthSessionError } from '../utils/authSessionError';
 import { clearCheckoutSignIn } from '../checkout/checkout';
 import { track } from '../services/analytics';
 import { isEmailLinkSignIn } from '../utils/emailLinkSignIn';
+import { connectivity } from '../lib/connectivity';
+import { readStoredAuthUserId } from '../lib/storedAuthUser';
 
 // Read when the module loads, before supabase-js clears the tokens from the URL
 const OPENED_FROM_EMAIL_LINK =
@@ -15,17 +17,44 @@ export interface AuthSessionHandlers {
   clearAccount: () => void;
   onForcedSignOut: () => void;
   onSettled: () => void;
+  // A saved session that cannot be refreshed with no connection: the User is not signed out, only without a fresh token
+  onOfflineSession?: (userId: string) => void;
 }
+
+export interface AuthSessionEnv {
+  storedUserId: () => string | null;
+  // Calls back once when a connection returns
+  onceOnline: (fn: () => void) => () => void;
+}
+
+// A refresh that cannot reach the server retries for about 30 seconds: the saved Tickets must not wait that long. A late answer still arrives as an auth event.
+const SESSION_WAIT_MS = 3000;
+
+const realEnv: AuthSessionEnv = {
+  storedUserId: () =>
+    readStoredAuthUserId(
+      (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '',
+    ),
+  onceOnline: (fn) => {
+    const off = connectivity.onReconnect(() => {
+      off();
+      fn();
+    });
+    return off;
+  },
+};
 
 // Restores the saved session, confirms it with the server and signs out locally when the server rejects it.
 export function startAuthSession(
   handlers: AuthSessionHandlers,
   loadClient: () => Promise<SupabaseClient> = getSupabase,
   openedFromEmailLink: boolean = OPENED_FROM_EMAIL_LINK,
+  env: AuthSessionEnv = realEnv,
 ): () => void {
   let active = true;
   let startupDone = false;
   let unsubscribe: (() => void) | null = null;
+  let stopWaiting: (() => void) | null = null;
 
   void loadClient()
     .then(async (client) => {
@@ -45,9 +74,38 @@ export function startAuthSession(
       });
       unsubscribe = () => subscription.unsubscribe();
 
-      const { data } = await client.auth.getSession();
+      const read = client.auth.getSession();
+      // Whatever navigator.onLine says: a weak signal or a captive portal also stalls the refresh
+      let waitTimer: ReturnType<typeof setTimeout> | undefined;
+      const result = await Promise.race([
+        read,
+        new Promise<null>((resolve) => {
+          waitTimer = setTimeout(() => resolve(null), SESSION_WAIT_MS);
+        }),
+      ]).finally(() => clearTimeout(waitTimer));
       if (!active) return;
-      const initialSession = data.session ?? null;
+      const initialSession = result?.data.session ?? null;
+      // No session and no verdict from the server: a saved session may wait for a connection
+      const noVerdict =
+        !initialSession &&
+        (result === null ||
+          (result.error != null && !isInvalidAuthSessionError(result.error)));
+      const storedUserId = noVerdict ? env.storedUserId() : null;
+      if (storedUserId) {
+        handlers.setSession(null);
+        handlers.onOfflineSession?.(storedUserId);
+        startupDone = true;
+        handlers.onSettled();
+        // auth-js refreshes by itself when the network returns and reports it as an auth event
+        stopWaiting = env.onceOnline(() => {
+          void client.auth.getSession().then(({ data: later }) => {
+            if (!active || !later.session) return;
+            handlers.setSession(later.session);
+            void handlers.hydrate(later.session.user.id);
+          });
+        });
+        return;
+      }
       handlers.setSession(initialSession);
       if (initialSession?.user) {
         if (openedFromEmailLink)
@@ -85,6 +143,7 @@ export function startAuthSession(
 
   return () => {
     active = false;
+    stopWaiting?.();
     unsubscribe?.();
   };
 }

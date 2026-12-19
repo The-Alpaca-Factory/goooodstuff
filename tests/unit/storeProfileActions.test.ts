@@ -32,6 +32,7 @@ function makeAuth(
   return {
     authLoading: false,
     forcedSignOutCount: 0,
+    offlineUserId: null,
     session: null,
     user,
     dbProfile,

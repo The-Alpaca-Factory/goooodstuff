@@ -68,6 +68,7 @@ export interface DbBookingListingSummary {
   meeting_point: string;
   duration_hours: number | string;
   images: unknown;
+  google_maps_url?: string | null;
 }
 
 export interface DbBookingStudioSummary {
@@ -128,6 +129,7 @@ export interface LiveBooking extends Booking {
   startsAt: string;
   endsAt: string;
   dbStatus: DbBookingStatus;
+  mapUrl?: string | null;
   guestUserId?: string | null;
   dbPaymentMethod: DbBookingPaymentMethod;
   cancellationPolicySnapshot: CancellationPolicy;
@@ -289,6 +291,7 @@ type BookingListingFields = Pick<
   | 'meetingPoint'
   | 'hostName'
   | 'durationLabel'
+  | 'mapUrl'
 >;
 
 function mapBookingListingFields(
@@ -315,6 +318,7 @@ function mapBookingListingFields(
         : undefined,
     neighborhood,
     meetingPoint,
+    mapUrl: listing?.google_maps_url?.trim() || null,
     hostName: studio?.name?.trim() || 'Local Studio',
     durationLabel: computeDurationLabel(
       listing?.duration_hours,
@@ -452,7 +456,8 @@ const BOOKING_DETAIL_SELECT = `
     neighborhood,
     meeting_point,
     duration_hours,
-    images
+    images,
+    google_maps_url
   ),
   studio:studios (
     id,
