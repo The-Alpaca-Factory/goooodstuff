@@ -351,33 +351,53 @@ describe('sign-out clean-up', () => {
 });
 
 describe('resync at start-up', () => {
-  it('saves a subscription that changed, once', async () => {
-    const { client, api } = setup({
+  it('saves a subscription that the push service replaced, once', async () => {
+    const { client, api, store } = setup({
       permission: 'granted',
       existing: fakeSub(),
     });
+    store.set(PUSH_SYNCED_KEY, 'u1|https://fcm.googleapis.com/wp/old|x');
     await client.resync('u1');
     await client.resync('u1');
     expect(api.subscribe).toHaveBeenCalledOnce();
   });
 
-  it('does nothing without permission or without a subscription', async () => {
+  it('does nothing without permission, without a subscription or without a marker', async () => {
     const a = setup({ permission: 'default', existing: fakeSub() });
+    a.store.set(PUSH_SYNCED_KEY, 'u1|old|x');
     await a.client.resync('u1');
     const b = setup({ permission: 'granted' });
+    b.store.set(PUSH_SYNCED_KEY, 'u1|old|x');
     await b.client.resync('u1');
-    expect(a.api.subscribe).not.toHaveBeenCalled();
-    expect(b.api.subscribe).not.toHaveBeenCalled();
+    const c = setup({ permission: 'granted', existing: fakeSub() });
+    await c.client.resync('u1');
+    for (const t of [a, b, c]) expect(t.api.subscribe).not.toHaveBeenCalled();
   });
 
-  it('saves again for another User on the same phone', async () => {
-    const { client, api } = setup({
+  it('cold start: drops the subscription and saves nothing when another User is signed in', async () => {
+    const sub = fakeSub();
+    const { client, api, store } = setup({
       permission: 'granted',
-      existing: fakeSub(),
+      existing: sub,
     });
-    await client.resync('u1');
+    store.set(PUSH_SYNCED_KEY, 'u1|x|y');
     await client.resync('u2');
-    expect(api.subscribe).toHaveBeenCalledTimes(2);
+    expect(sub.unsubscribe).toHaveBeenCalledOnce();
+    expect(api.subscribe).not.toHaveBeenCalled();
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
+  });
+
+  it('cold start: drops the subscription when nobody is signed in any more', async () => {
+    const sub = fakeSub();
+    const { client, api, store } = setup({
+      permission: 'granted',
+      existing: sub,
+    });
+    store.set(PUSH_SYNCED_KEY, 'u1|x|y');
+    await client.resync(null);
+    expect(sub.unsubscribe).toHaveBeenCalledOnce();
+    expect(api.subscribe).not.toHaveBeenCalled();
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
   });
 });
 
