@@ -28,6 +28,7 @@
     "src/utils/format.ts",
     "src/utils/listingCardLabels.ts",
     "src/utils/listingSort.ts",
+    "src/utils/listingVideo.ts",
     "src/utils/navigation.ts",
     "src/data/listings.ts",
     "src/utils/url.ts",

@@ -1,16 +1,11 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Check, ImagePlus, Images, Link2, Star, Upload, X } from 'lucide-react';
-import { PRESET_COVER_PHOTOS } from '../../data/listings';
+import { useRef, useState, type ChangeEvent } from 'react';
+import { AlertCircle, ImagePlus, Loader2, Star, Upload, X } from 'lucide-react';
 import { uploadListingAsset } from '../../services/hostListingsService';
 import type { ListingImage } from '../../types';
-import { JPEG_MIME, resizeImageToCanvas } from '../../utils/imageResize';
-import { isSafeListingImageUrl } from '../../utils/url';
-
-type PickerTab = 'preset' | 'url' | 'upload';
-
-const MAX_PHOTOS = 3;
-const MAX_UPLOAD_DIMENSION = 800;
-const UPLOAD_JPEG_QUALITY = 0.78;
+import {
+  compressListingPhotoToDataUrl,
+  MAX_LISTING_PHOTOS,
+} from '../../utils/imageResize';
 
 interface CoverPhotoPickerProps {
   images: ListingImage[];
@@ -18,70 +13,23 @@ interface CoverPhotoPickerProps {
   error?: string;
 }
 
-export async function compressImageToDataUrl(file: File): Promise<string> {
-  const canvas = await resizeImageToCanvas(file, {
-    maxDimension: MAX_UPLOAD_DIMENSION,
-    smoothOnDownscale: false,
-    errors: {
-      read: 'Could not read selected file.',
-      invalid: 'Invalid image data.',
-      decode: 'File is not a supported image.',
-      noContext: 'Canvas compression is unavailable.',
-    },
-  });
-  try {
-    return canvas.toDataURL(JPEG_MIME, UPLOAD_JPEG_QUALITY);
-  } catch {
-    throw new Error('Could not compress this image.');
-  }
-}
-
 export function CoverPhotoPicker({
   images,
   onChange,
   error,
 }: CoverPhotoPickerProps) {
-  const [activeTab, setActiveTab] = useState<PickerTab>('preset');
-  const [urlInput, setUrlInput] = useState('');
-  const [captionInput, setCaptionInput] = useState('');
-  const [urlStatus, setUrlStatus] = useState<
-    'idle' | 'loading' | 'valid' | 'error'
-  >('idle');
-  const [urlFeedback, setUrlFeedback] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
+  const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
+  const [uploadingCount, setUploadingCount] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const presetPhotos = useMemo(() => {
-    return PRESET_COVER_PHOTOS.map((img) => ({
-      ...img,
-      groupLabel: img.category,
-    }));
-  }, []);
-
-  const canAddMore = images.length < MAX_PHOTOS;
-  const trimmedUrl = urlInput.trim();
-  const isUrlSyntaxValid = isSafeListingImageUrl(trimmedUrl);
-
-  const handleTogglePreset = (photo: ListingImage) => {
-    const existingIndex = images.findIndex((img) => img.url === photo.url);
-    if (existingIndex >= 0) {
-      onChange(images.filter((_, i) => i !== existingIndex));
-      return;
-    }
-    if (!canAddMore) return;
-    onChange([
-      ...images,
-      {
-        url: photo.url,
-        alt: photo.alt,
-        caption: photo.caption,
-      },
-    ]);
-  };
+  const remainingSlots = Math.max(0, MAX_LISTING_PHOTOS - images.length);
+  const canAddMore = remainingSlots > 0;
+  const isUploading = uploadingCount > 0;
 
   const handleRemove = (index: number) => {
+    setSelectionNotice(null);
     onChange(images.filter((_, i) => i !== index));
   };
 
@@ -92,127 +40,110 @@ export function CoverPhotoPicker({
     onChange([chosen, ...rest]);
   };
 
-  const handleUrlChange = (value: string) => {
-    setUrlInput(value);
-    setUrlFeedback(null);
-    const clean = value.trim();
-    if (!clean) {
-      setUrlStatus('idle');
-      return;
-    }
-    if (isSafeListingImageUrl(clean)) {
-      setUrlStatus('loading');
-    } else {
-      setUrlStatus('error');
-    }
-  };
-
-  const handleAddUrlPhoto = () => {
-    if (!canAddMore) {
-      setUrlFeedback(`Maximum ${MAX_PHOTOS} photos reached. Remove one first.`);
-      return;
-    }
-    if (!isUrlSyntaxValid) {
-      setUrlFeedback('Please paste a valid https:// image URL.');
-      return;
-    }
-    if (urlStatus === 'error') {
-      setUrlFeedback(
-        'Image preview failed to load. Check the URL and try again.',
-      );
-      return;
-    }
-    if (images.some((img) => img.url === trimmedUrl)) {
-      setUrlFeedback('This photo is already added.');
-      return;
-    }
-
-    onChange([
-      ...images,
-      {
-        url: trimmedUrl,
-        alt: captionInput.trim() || 'Workshop cover photo',
-        caption: captionInput.trim() || undefined,
-      },
-    ]);
-    setUrlInput('');
-    setCaptionInput('');
-    setUrlStatus('idle');
-    setUrlFeedback(null);
-  };
-
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const selectedFiles = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (!file) return;
+    if (selectedFiles.length === 0) return;
 
     setUploadError(null);
-    if (!canAddMore) {
-      setUploadError(`Maximum ${MAX_PHOTOS} photos reached. Remove one first.`);
-      return;
-    }
-    if (!file.type.startsWith('image/')) {
-      setUploadError('Please choose an image file (JPG, PNG, or WebP).');
+    setSelectionNotice(null);
+
+    if (remainingSlots <= 0) {
+      setSelectionNotice(
+        `Maximum ${MAX_LISTING_PHOTOS} photos reached. Remove one to add another.`,
+      );
       return;
     }
 
-    setIsUploading(true);
+    let filesToProcess = selectedFiles;
+    if (selectedFiles.length > remainingSlots) {
+      setSelectionNotice(
+        images.length === 0
+          ? `You can upload up to ${MAX_LISTING_PHOTOS} photos. Added the first ${MAX_LISTING_PHOTOS}.`
+          : `You selected ${selectedFiles.length} photos, but only ${remainingSlots} more ${
+              remainingSlots === 1 ? 'slot is' : 'slots are'
+            } available (max ${MAX_LISTING_PHOTOS}). Added the first ${remainingSlots}.`,
+      );
+      filesToProcess = selectedFiles.slice(0, remainingSlots);
+    }
+
+    const imageFiles = filesToProcess.filter((file) =>
+      file.type.startsWith('image/'),
+    );
+    const skippedNonImages = filesToProcess.length - imageFiles.length;
+    if (imageFiles.length === 0) {
+      setUploadError('Please choose image files (JPG, PNG, or WebP).');
+      return;
+    }
+
+    setUploadingCount(imageFiles.length);
+    const uploadedImages: ListingImage[] = [];
+    let firstFailure: string | null = null;
+
     try {
-      const dataUrl = await compressImageToDataUrl(file);
-      const uploaded = await uploadListingAsset(
-        'listing-covers',
-        dataUrl,
-        file.name,
-      );
-      if (uploaded.error || !uploaded.url) {
-        setUploadError(
-          uploaded.error || 'Failed to upload cover photo to storage.',
-        );
-        return;
+      for (const file of imageFiles) {
+        try {
+          const dataUrl = await compressListingPhotoToDataUrl(file);
+          const uploaded = await uploadListingAsset(
+            'listing-covers',
+            dataUrl,
+            file.name,
+          );
+          if (uploaded.error || !uploaded.url) {
+            firstFailure ??=
+              uploaded.error || 'Failed to upload photo to storage.';
+            continue;
+          }
+          const cleanName = file.name
+            .replace(/\.[^.]+$/, '')
+            .replace(/[-_]+/g, ' ')
+            .trim();
+          uploadedImages.push({
+            url: uploaded.url,
+            alt: cleanName || 'Uploaded workshop photo',
+          });
+        } catch (err) {
+          firstFailure ??=
+            err instanceof Error ? err.message : 'Failed to process image.';
+        }
       }
-      const finalUrl = uploaded.url;
-      const cleanName = file.name
-        .replace(/\.[^.]+$/, '')
-        .replace(/[-_]+/g, ' ');
-      onChange([
-        ...images,
-        {
-          url: finalUrl,
-          alt: cleanName || 'Uploaded workshop photo',
-        },
-      ]);
-    } catch (err) {
-      setUploadError(
-        err instanceof Error ? err.message : 'Failed to process image.',
-      );
+
+      if (uploadedImages.length > 0) {
+        onChange([...images, ...uploadedImages].slice(0, MAX_LISTING_PHOTOS));
+      }
+
+      if (firstFailure) {
+        setUploadError(firstFailure);
+      } else if (skippedNonImages > 0) {
+        setUploadError(
+          `Skipped ${skippedNonImages} non-image ${
+            skippedNonImages === 1 ? 'file' : 'files'
+          }.`,
+        );
+      }
     } finally {
-      setIsUploading(false);
+      setUploadingCount(0);
     }
   };
 
   return (
-    <div className="space-y-3.5">
-      <div className="grid grid-cols-3 gap-2.5">
-        {Array.from({ length: MAX_PHOTOS }).map((_, idx) => {
-          const photo = images[idx];
-          if (!photo) {
-            return (
-              <div
-                key={`empty-slot-${idx}`}
-                className="flex aspect-square flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-secondary/50 px-2 text-center"
-              >
-                <ImagePlus size={18} className="text-muted-foreground/60" />
-                <span className="mt-1 text-[10px] font-semibold text-muted-foreground/75">
-                  {idx === 0 ? 'Cover *' : `Photo ${idx + 1}`}
-                </span>
-              </div>
-            );
-          }
+    <div className="space-y-3">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        aria-label="Upload workshop photos"
+        onChange={(e) => void handleFileChange(e)}
+        className="hidden"
+      />
 
-          return (
+      {images.length > 0 && (
+        <div className="grid grid-cols-3 gap-2.5">
+          {images.map((photo, idx) => (
             <div
               key={`${photo.url.slice(0, 48)}-${idx}`}
-              className="group relative aspect-square overflow-hidden rounded-2xl border border-border bg-secondary"
+              className="group relative aspect-[4/5] overflow-hidden rounded-2xl border border-border bg-secondary"
             >
               <img
                 src={photo.url}
@@ -244,199 +175,78 @@ export function CoverPhotoPicker({
                 </button>
               )}
             </div>
-          );
-        })}
-      </div>
+          ))}
 
-      {error && (
-        <p className="text-[12px] font-semibold text-destructive">{error}</p>
+          {canAddMore && (
+            <button
+              type="button"
+              disabled={isUploading}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Add more photos"
+              className="flex aspect-[4/5] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-border bg-secondary/40 px-2 text-center transition hover:border-ink/40 hover:bg-secondary/70 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isUploading ? (
+                <Loader2 size={20} className="animate-spin text-foreground" />
+              ) : (
+                <ImagePlus size={20} className="text-muted-foreground" />
+              )}
+              <span className="text-[11px] font-bold text-foreground">
+                {isUploading ? 'Uploading...' : 'Add more'}
+              </span>
+            </button>
+          )}
+        </div>
       )}
 
-      <div className="rounded-3xl border border-border bg-secondary/45 p-3">
-        <div
-          className="grid grid-cols-3 rounded-full border border-border bg-white p-1"
-          role="tablist"
-          aria-label="Cover photo source"
+      {images.length === 0 && (
+        <button
+          type="button"
+          disabled={isUploading}
+          onClick={() => fileInputRef.current?.click()}
+          className="flex w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed border-border bg-secondary/35 px-4 py-7 text-center transition hover:border-ink/40 hover:bg-secondary/55 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {(
-            [
-              { id: 'preset', label: 'Preset Gallery', icon: Images },
-              { id: 'url', label: 'Paste URL', icon: Link2 },
-              { id: 'upload', label: 'Upload File', icon: Upload },
-            ] as const
-          ).map(({ id, label, icon: Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(id)}
-                className={`flex items-center justify-center gap-1 rounded-full border px-2 py-2 text-[11px] font-bold transition ${
-                  active
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <Icon size={13} />
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/20 text-brand-foreground">
+            {isUploading ? (
+              <Loader2 size={22} className="animate-spin" />
+            ) : (
+              <Upload size={22} />
+            )}
+          </div>
+          <p className="mt-3 text-[14px] font-bold text-foreground">
+            {isUploading
+              ? `Uploading ${uploadingCount} ${
+                  uploadingCount === 1 ? 'photo' : 'photos'
+                }...`
+              : 'Add photos from camera roll'}
+          </p>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            1–{MAX_LISTING_PHOTOS} portrait (4:5) photos · First photo is your
+            Cover
+          </p>
+        </button>
+      )}
+
+      {selectionNotice && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-950"
+        >
+          <AlertCircle size={14} className="mt-0.5 shrink-0 text-amber-700" />
+          <span>{selectionNotice}</span>
         </div>
+      )}
 
-        {activeTab === 'preset' && (
-          <div className="mt-3">
-            <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-              <span>Tap to select up to {MAX_PHOTOS} Bangkok photos</span>
-              <span className="font-bold text-foreground">
-                {images.length}/{MAX_PHOTOS}
-              </span>
-            </div>
-            <div className="grid max-h-[216px] grid-cols-3 gap-2 overflow-y-auto pr-0.5">
-              {presetPhotos.map((photo) => {
-                const selectedIdx = images.findIndex(
-                  (i) => i.url === photo.url,
-                );
-                const isSelected = selectedIdx >= 0;
-                const disabled = !isSelected && !canAddMore;
+      {uploadError && (
+        <p role="alert" className="text-[12px] font-semibold text-destructive">
+          {uploadError}
+        </p>
+      )}
 
-                return (
-                  <button
-                    key={photo.key}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => handleTogglePreset(photo)}
-                    aria-pressed={isSelected}
-                    aria-label={`${isSelected ? 'Deselect' : 'Select'} ${photo.alt}`}
-                    className={`relative aspect-[4/3] overflow-hidden rounded-xl border transition active:scale-95 ${
-                      isSelected
-                        ? 'border-[var(--ink)] ring-2 ring-[var(--ink)]'
-                        : 'border-border bg-white hover:border-[var(--ink)]/40'
-                    } ${disabled ? 'cursor-not-allowed opacity-45' : ''}`}
-                  >
-                    <img
-                      src={photo.url}
-                      alt={photo.alt}
-                      loading="lazy"
-                      width={1200}
-                      height={900}
-                      className="h-full w-full object-cover"
-                    />
-                    {isSelected && (
-                      <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--ink)] text-[10px] font-extrabold text-[var(--brand)] shadow-sm">
-                        <Check size={12} strokeWidth={3} />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'url' && (
-          <div className="mt-3 space-y-2.5">
-            <input
-              type="url"
-              value={urlInput}
-              onChange={(e) => handleUrlChange(e.target.value)}
-              placeholder="https://images.unsplash.com/..."
-              aria-label="Image URL"
-              className="w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-            />
-            <input
-              type="text"
-              value={captionInput}
-              onChange={(e) => setCaptionInput(e.target.value)}
-              placeholder="Short caption (optional)"
-              aria-label="Photo caption"
-              className="w-full rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/65 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-            />
-
-            {trimmedUrl && isUrlSyntaxValid && (
-              <div className="overflow-hidden rounded-2xl border border-border bg-card">
-                <div className="relative h-28 w-full bg-secondary">
-                  <img
-                    src={trimmedUrl}
-                    alt="URL preview"
-                    onLoad={() => setUrlStatus('valid')}
-                    onError={() => setUrlStatus('error')}
-                    className={`h-full w-full object-cover transition-opacity ${
-                      urlStatus === 'valid' ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  />
-                  {urlStatus === 'loading' && (
-                    <div className="absolute inset-0 flex items-center justify-center text-[12px] font-medium text-muted-foreground">
-                      Loading preview...
-                    </div>
-                  )}
-                  {urlStatus === 'error' && (
-                    <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-[12px] font-semibold text-destructive">
-                      Could not load image from this URL
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {urlFeedback && (
-              <p className="text-[12px] font-semibold text-destructive">
-                {urlFeedback}
-              </p>
-            )}
-
-            <button
-              type="button"
-              disabled={!canAddMore || !trimmedUrl || urlStatus === 'error'}
-              onClick={handleAddUrlPhoto}
-              className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-ink py-2.5 text-[12px] font-bold uppercase tracking-wider text-ink-foreground transition hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
-            >
-              <ImagePlus size={14} />
-              <span>Add Photo</span>
-            </button>
-          </div>
-        )}
-
-        {activeTab === 'upload' && (
-          <div className="mt-3 space-y-2.5">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <button
-              type="button"
-              disabled={!canAddMore || isUploading}
-              onClick={() => fileInputRef.current?.click()}
-              className="flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-card px-4 py-6 text-center transition hover:border-ink/40 hover:bg-secondary/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand/20 text-brand-foreground">
-                <Upload size={20} />
-              </div>
-              <p className="mt-2.5 text-[13px] font-bold text-foreground">
-                {isUploading
-                  ? 'Uploading photo...'
-                  : canAddMore
-                    ? 'Tap to choose a photo from device'
-                    : `Maximum ${MAX_PHOTOS} photos added`}
-              </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Auto-resized to 800px JPEG for fast mobile loading
-              </p>
-            </button>
-
-            {uploadError && (
-              <p className="text-[12px] font-semibold text-destructive">
-                {uploadError}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+      {error && (
+        <p role="alert" className="text-[12px] font-semibold text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

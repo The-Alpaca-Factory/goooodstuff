@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
 import { invalidateListingCache } from '../../services/listingPrefetch';
 import { useAppStore } from '../../store/appStore';
@@ -10,10 +10,12 @@ import {
   hostBookingSummariesQuery,
   hostListingsQuery,
   storeDeletedListing,
+  storeDuplicatedListing,
   storeSavedListing,
 } from '../../lib/hostQueries';
 import {
   deleteListing,
+  duplicateListing,
   toggleListingStatus,
 } from '../../services/hostListingsService';
 import { NavDrawer } from '../../components/NavDrawer';
@@ -34,17 +36,29 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import {
   countListingsByStatus,
   filterListingsByStatus,
+  getDraftPublishValidation,
   getLiveGuestMetrics,
   type HostStatusFilter,
 } from '../../utils/hostDashboardMetrics';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
 import type { Listing } from '../../types';
 
+interface DashboardErrorState {
+  message: string;
+  action?: { label: string; to: string };
+}
+
+interface BusyListingAction {
+  id: string;
+  action: 'publish' | 'duplicate' | 'delete';
+}
+
 export default function HostDashboardPage() {
   const { refreshPublicListings, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
   const location = useLocation();
+  const navigate = useNavigate();
   const [justOnboarded] = useState(() =>
     Boolean(
       (location.state as { justOnboarded?: boolean } | null)?.justOnboarded,
@@ -55,9 +69,11 @@ export default function HostDashboardPage() {
   const [filter, setFilter] = useState<HostStatusFilter>('all');
   const [listingToDelete, setListingToDelete] = useState<Listing | null>(null);
 
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<DashboardErrorState | null>(
+    null,
+  );
   const [dismissedLoadErrorAt, setDismissedLoadErrorAt] = useState(0);
-  const [busyListingId, setBusyListingId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<BusyListingAction | null>(null);
 
   const queryClient = useQueryClient();
   const userId = user?.id ?? '';
@@ -94,7 +110,8 @@ export default function HostDashboardPage() {
     listingsQuery.errorUpdatedAt !== dismissedLoadErrorAt
       ? listingsQuery.error.message
       : null;
-  const shownError = actionError ?? loadError;
+  const shownError: DashboardErrorState | null =
+    actionError ?? (loadError ? { message: loadError } : null);
 
   const clearErrors = () => {
     setActionError(null);
@@ -118,33 +135,84 @@ export default function HostDashboardPage() {
     ? getGuestMetrics(listingToDelete).bookedGuests
     : 0;
 
-  const handleToggleStatus = async (listing: Listing) => {
+  const handlePublishDraft = async (listing: Listing) => {
     clearErrors();
-    if (!listing.id) return;
-    const nextStatus = listing.status === 'paused' ? 'published' : 'paused';
-    setBusyListingId(listing.id);
+    if (!listing.id || listing.status !== 'paused') return;
 
-    const { listing: updated, error } = await toggleListingStatus(
-      listing.id,
-      nextStatus,
-    );
-    setBusyListingId(null);
-
-    if (error || !updated) {
-      const msg = error || 'Unable to update listing status.';
-      setActionError(msg);
-      showToast(msg);
+    const issue = getDraftPublishValidation(listing, studio);
+    if (issue) {
+      setActionError({
+        message: issue.message,
+        action: {
+          label: `Complete Step ${issue.step}`,
+          to: `/host/${listing.slug}/edit?step=${issue.step}`,
+        },
+      });
+      showToast(issue.message);
       return;
     }
 
-    await storeSavedListing(queryClient, userId, updated, listing.slug);
-    invalidateListingCache(listing.slug);
-    await refreshPublicListings();
-    showToast(
-      nextStatus === 'published'
-        ? 'Workshop published to Discover'
-        : 'Workshop paused',
-    );
+    setBusyAction({ id: listing.id, action: 'publish' });
+    try {
+      const { listing: updated, error } = await toggleListingStatus(
+        listing.id,
+        'published',
+      );
+
+      if (error || !updated) {
+        const msg = error || 'Unable to publish workshop.';
+        setActionError({ message: msg });
+        showToast(msg);
+        return;
+      }
+
+      await storeSavedListing(queryClient, userId, updated, listing.slug);
+      invalidateListingCache(listing.slug);
+      await refreshPublicListings();
+      showToast('Workshop published to Discover');
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to publish workshop.';
+      setActionError({ message: msg });
+      showToast(msg);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDuplicate = async (listing: Listing) => {
+    clearErrors();
+    if (!listing.id) return;
+
+    setBusyAction({ id: listing.id, action: 'duplicate' });
+    try {
+      const { listing: duplicated, error } = await duplicateListing(
+        listing.id,
+        {
+          queryClient,
+          userId,
+        },
+      );
+
+      if (error || !duplicated) {
+        const msg = error || 'Unable to duplicate workshop.';
+        setActionError({ message: msg });
+        showToast(msg);
+        return;
+      }
+
+      if (userId) {
+        await storeDuplicatedListing(queryClient, userId, duplicated);
+      }
+      navigate(`/host/${duplicated.slug}/edit?step=2`);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to duplicate workshop.';
+      setActionError({ message: msg });
+      showToast(msg);
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const handleConfirmDelete = async (slug: string) => {
@@ -153,20 +221,28 @@ export default function HostDashboardPage() {
     setListingToDelete(null);
     if (!target?.id) return;
 
-    setBusyListingId(target.id);
-    const { error } = await deleteListing(target.id);
-    setBusyListingId(null);
+    setBusyAction({ id: target.id, action: 'delete' });
+    try {
+      const { error } = await deleteListing(target.id);
 
-    if (error) {
-      setActionError(error);
-      showToast(error);
-      return;
+      if (error) {
+        setActionError({ message: error });
+        showToast(error);
+        return;
+      }
+
+      await storeDeletedListing(queryClient, userId, target);
+      invalidateListingCache(slug);
+      await refreshPublicListings();
+      showToast('Workshop deleted');
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to delete workshop.';
+      setActionError({ message: msg });
+      showToast(msg);
+    } finally {
+      setBusyAction(null);
     }
-
-    await storeDeletedListing(queryClient, userId, target);
-    invalidateListingCache(slug);
-    await refreshPublicListings();
-    showToast('Workshop deleted');
   };
 
   const filterTabs: Array<{
@@ -176,7 +252,7 @@ export default function HostDashboardPage() {
   }> = [
     { id: 'all', label: 'All', count: counts.all },
     { id: 'published', label: 'Published', count: counts.published },
-    { id: 'paused', label: 'Paused', count: counts.paused },
+    { id: 'drafts', label: 'Drafts', count: counts.paused },
   ];
 
   const needsAuth = !authLoading && !user;
@@ -279,7 +355,11 @@ export default function HostDashboardPage() {
       )}
 
       {shownError && (
-        <ActionErrorNotice message={shownError} onDismiss={clearErrors} />
+        <ActionErrorNotice
+          message={shownError.message}
+          action={shownError.action}
+          onDismiss={clearErrors}
+        />
       )}
 
       {loading || authLoading ? (
@@ -333,12 +413,14 @@ export default function HostDashboardPage() {
             {filteredListings.length === 0 ? (
               <div className="mt-6 rounded-3xl border border-dashed border-border bg-secondary/40 px-6 py-10 text-center">
                 <p className="gs-title text-[24px] text-foreground">
-                  No {filter} workshops
+                  {filter === 'published'
+                    ? 'No published workshops'
+                    : 'No draft workshops'}
                 </p>
                 <p className="mt-1.5 text-[13px] text-muted-foreground">
-                  {filter === 'paused'
-                    ? 'All your workshops are currently live on Discover.'
-                    : 'Unpause a workshop or create a new one to go live.'}
+                  {filter === 'published'
+                    ? 'Publish a draft or create a new workshop to go live.'
+                    : 'All your workshops are currently published on Discover.'}
                 </p>
                 <button
                   type="button"
@@ -350,16 +432,26 @@ export default function HostDashboardPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                {filteredListings.map((listing) => (
-                  <HostListingCard
-                    key={listing.id ?? listing.slug}
-                    listing={listing}
-                    metrics={getGuestMetrics(listing)}
-                    isBusy={Boolean(listing.id && busyListingId === listing.id)}
-                    onToggleStatus={(l) => void handleToggleStatus(l)}
-                    onDelete={setListingToDelete}
-                  />
-                ))}
+                {filteredListings.map((listing) => {
+                  const isBusy = Boolean(
+                    listing.id && busyAction?.id === listing.id,
+                  );
+                  return (
+                    <HostListingCard
+                      key={listing.id ?? listing.slug}
+                      listing={listing}
+                      metrics={getGuestMetrics(listing)}
+                      isBusy={isBusy}
+                      isPublishing={isBusy && busyAction?.action === 'publish'}
+                      isDuplicating={
+                        isBusy && busyAction?.action === 'duplicate'
+                      }
+                      onPublish={(l) => void handlePublishDraft(l)}
+                      onDuplicate={(l) => void handleDuplicate(l)}
+                      onDelete={setListingToDelete}
+                    />
+                  );
+                })}
               </div>
             )}
           </div>

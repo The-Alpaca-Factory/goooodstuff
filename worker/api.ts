@@ -16,6 +16,10 @@ import {
   parseHostVerificationPayload,
 } from './routes/hostVerification';
 import {
+  handleResolveListingVideo,
+  parseResolveListingVideoPayload,
+} from './routes/listingVideo';
+import {
   handlePushStatus,
   handleSubscribePush,
   handleUnsubscribePush,
@@ -207,6 +211,13 @@ export const app = new Hono<ApiEnv>()
     (c) => handleBookingLifecycle(c.req.valid('json'), routeContext(c)),
   )
   .post(
+    '/api/listing-video/resolve',
+    guard,
+    requireParsableJson('Invalid JSON body'),
+    jsonPayload(parseResolveListingVideoPayload),
+    (c) => handleResolveListingVideo(c.req.valid('json'), routeContext(c)),
+  )
+  .post(
     '/api/bookings/:id/verify-slip',
     guard,
     requireParsableJson('Invalid JSON body'),
@@ -231,6 +242,7 @@ app.all('/api/push/unsubscribe', methodNotAllowed);
 app.all('/api/notify/host-verification', methodNotAllowed);
 app.all('/api/notify/booking-lifecycle', methodNotAllowed);
 app.all('/api/bookings/:id/verify-slip', methodNotAllowed);
+app.all('/api/listing-video/resolve', methodNotAllowed);
 
 app.notFound(() => apiError('Not found', 404));
 
