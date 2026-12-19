@@ -158,6 +158,8 @@ The app runs on Cloudflare Workers with static assets (`wrangler.jsonc`, `public
 
 The environments are isolated: separate Workers, Supabase projects, Cloudflare API tokens and GitHub environments. Never put a production value in `dev` or at repo level.
 
+**Service worker (#444, ADR 0015).** Production builds and PR previews register `sw.js` (source: `sw/sw.ts`, registration: `src/pwa/serviceWorker.ts`). It precaches the app shell and never caches pages, `/api/*`, Supabase calls or signed URLs. To remove it from every browser, deploy a build with `VITE_SW_KILL_SWITCH=true`: the new `sw.js` clears the caches and unregisters itself. Keep registration in place until the old workers are gone.
+
 Each GitHub environment needs:
 
 | Name                     | Kind     | Value                                                                                           |

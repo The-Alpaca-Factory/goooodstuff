@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { supabasePreconnect } from './vite-plugins/supabasePreconnect';
 import { earlyListingsFetch } from './vite-plugins/earlyListingsFetch';
+import { VitePWA } from 'vite-plugin-pwa';
 import { inlineCss } from './vite-plugins/inlineCss';
 import { webManifest } from './vite-plugins/webManifest';
 
@@ -30,6 +31,22 @@ export default defineConfig(({ mode }) => {
       supabasePreconnect(env.VITE_SUPABASE_URL),
       earlyListingsFetch(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY),
       inlineCss(),
+      VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'sw',
+        filename: 'sw.ts',
+        // #442 owns the manifest; src/pwa/serviceWorker.ts is the only registration.
+        manifest: false,
+        injectRegister: false,
+        // VITE_SW_KILL_SWITCH=true builds a worker that removes itself and its caches (ADR 0015).
+        selfDestroying: env.VITE_SW_KILL_SWITCH === 'true',
+        injectManifest: {
+          rollupFormat: 'iife',
+          globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico}'],
+          // Preset photos are 3 MB (runtime cache instead); PostHog loads only after consent, so it is useless offline.
+          globIgnores: ['images/**', 'sw.js', 'assets/posthog-*.js'],
+        },
+      }),
       webManifest(env.VITE_POSTHOG_ENV),
     ],
     resolve: {

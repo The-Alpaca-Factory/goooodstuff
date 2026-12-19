@@ -47,6 +47,21 @@ createRoot(document.getElementById('root')!).render(
 window.addEventListener('load', () => setTimeout(startErrorTracking, 0), {
   once: true,
 });
+// Production builds only (PR previews too); the dev server never registers one.
+// Late on purpose: the precache download must not compete with the first paint and the LCP photo.
+if (import.meta.env.PROD) {
+  window.addEventListener(
+    'load',
+    () => {
+      setTimeout(() => {
+        void import('./pwa/serviceWorker').then((m) =>
+          m.registerServiceWorker(),
+        );
+      }, 4000);
+    },
+    { once: true },
+  );
+}
 window.addEventListener('error', (e) => captureException(e.error ?? e.message));
 window.addEventListener('unhandledrejection', (e) =>
   captureException(e.reason),
