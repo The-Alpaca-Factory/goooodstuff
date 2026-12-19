@@ -91,26 +91,34 @@ Transactional emails run in the Worker (`worker/`), not in Supabase Edge Functio
 | `POST /api/notify/host-verification` | The owner of the Studio (`studioId`) for `host_applied`. Platform Admins only for `host_approved` and `host_rejected`. The Studio, recipient and rejection note come from the database, never from the request.                                                                                                                                                                 |
 | `POST /api/bookings/:id/verify-slip` | The Guest of the booking only (RLS on the caller's token). Queues a Slip Check for the stored Transfer Slip. Returns 202 and does nothing while `SLIP_CHECK_ENABLED` is not `true`. Never uses the service role key.                                                                                                                                                            |
 | `GET /api/slip-check/status`         | Anyone. Returns `{ "enabled": boolean }`, so the browser skips the Slip Check steps when the Worker has them off.                                                                                                                                                                                                                                                               |
+| `GET /api/push/status`               | Anyone. Returns `{ "enabled": boolean, "publicKey": string or null }`. `enabled` is `true` only when all three `VAPID_*` settings are set; `publicKey` is the key the browser passes to `pushManager.subscribe`.                                                                                                                                                                |
+| `POST /api/push/subscribe`           | A signed-in User. Body `{ endpoint, keys: { p256dh, auth }, deviceLabel? }`. The endpoint must be HTTPS on an Apple, Google, Mozilla or Microsoft push host. Saves the device through `save_push_subscription` under the caller's token; an endpoint saved by another User moves to the caller. Returns 503 while push is off.                                                  |
+| `POST /api/push/unsubscribe`         | A signed-in User. Body `{ endpoint }`. Deletes that device's row, only if it is the caller's (RLS).                                                                                                                                                                                                                                                                             |
 | `POST /api/notify/booking-lifecycle` | The booking Guest for `slip_uploaded` and `guest_cancelled`. The Studio owner or a Platform Admin for `booking_approved`, `booking_rejected`, `session_cancelled` and `booking_refunded`. Each event also needs the matching stored booking status, otherwise 409. Reasons come from the stored booking. `slip_overdue` is refused for users (it is for a future Cron Trigger). |
 
-Every route needs `Authorization: Bearer <Supabase access token>`. The Worker checks the token against the project JWKS (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`), then reads bookings with that token, so RLS decides what the caller can see. A missing or invalid token gets 401. A booking the caller cannot read, or an event the caller may not send, gets 403. The service role key is used only to read the Guest and Host emails after that check. Without `RESEND_API_KEY` both routes log a dry run and send nothing.
+Every route except the two `status` routes needs `Authorization: Bearer <Supabase access token>`. The Worker checks the token against the project JWKS (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`), then reads bookings with that token, so RLS decides what the caller can see. A missing or invalid token gets 401. A booking the caller cannot read, or an event the caller may not send, gets 403. The service role key is used only to read the Guest and Host emails after that check. Without `RESEND_API_KEY` both routes log a dry run and send nothing.
 
 Set these as Worker secrets, one set per Worker. Use the dev project's values for `goooodstuff-dev` and production values for `goooodstuff`. Never put a production value on `goooodstuff-dev`.
 
-| Name                        | Needed | Value                                                                                         |
-| --------------------------- | ------ | --------------------------------------------------------------------------------------------- |
-| `SUPABASE_URL`              | Yes    | `https://<ref>.supabase.co` of that environment's project                                     |
-| `SUPABASE_ANON_KEY`         | Yes    | That project's public anon key                                                                |
-| `SUPABASE_SERVICE_ROLE_KEY` | Yes    | That project's service role key (reads recipient emails only)                                 |
-| `RESEND_API_KEY`            | No     | Resend API key. Leave it unset for dry-run logging                                            |
-| `EMAIL_FROM`                | No     | Sender for booking and Host Verification emails. Default `Goooodstuff <hello@goooodstuff.th>` |
-| `ADMIN_NOTIFICATION_EMAIL`  | No     | Where `host_applied` emails go. Default `admin@goooodstuff.th`                                |
-| `SLIP2GO_SECRET_KEY`        | Yes    | That environment's own Slip2Go secret key (a separate account per environment)                |
+| Name                        | Needed | Value                                                                                                                  |
+| --------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`              | Yes    | `https://<ref>.supabase.co` of that environment's project                                                              |
+| `SUPABASE_ANON_KEY`         | Yes    | That project's public anon key                                                                                         |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes    | That project's service role key (reads recipient emails only)                                                          |
+| `RESEND_API_KEY`            | No     | Resend API key. Leave it unset for dry-run logging                                                                     |
+| `EMAIL_FROM`                | No     | Sender for booking and Host Verification emails. Default `Goooodstuff <hello@goooodstuff.th>`                          |
+| `ADMIN_NOTIFICATION_EMAIL`  | No     | Where `host_applied` emails go. Default `admin@goooodstuff.th`                                                         |
+| `VAPID_PUBLIC_KEY`          | No     | Web Push public key (base64url). The status route gives it to browsers. Push is off unless all three `VAPID_*` are set |
+| `VAPID_PRIVATE_KEY`         | No     | Web Push private key (raw base64url). A secret: never in a `VITE_*` value                                              |
+| `VAPID_SUBJECT`             | No     | Contact for the push services, `mailto:` or `https:`, for example `mailto:hello@goooodstuff.th`                        |
+| `SLIP2GO_SECRET_KEY`        | Yes    | That environment's own Slip2Go secret key (a separate account per environment)                                         |
 
 ```bash
 bunx wrangler secret put SUPABASE_URL --env dev            # repeat for each name
 bunx wrangler secret put SUPABASE_URL --env production
 ```
+
+**Web Push (#450, ADR 0016).** The Worker sends Web Push straight to the push services with VAPID, using `@block65/webcrypto-web-push` (`worker/push.ts`). Each environment needs its own key pair. Run `bun run vapid:generate`, then set the three values as Worker secrets (`bunx wrangler secret put VAPID_PUBLIC_KEY --env dev`, and the same for `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`). Without them, push is off: the status route says so, and `sendPush` does nothing and logs nothing. Other code sends a message with `sendPush(ctx, userId, { title, body, path, tag })`. It runs after the response through `waitUntil`, retries a temporary failure once, deletes a subscription on 404 or 410, and logs other failures without the endpoint, the keys or the text.
 
 The project must sign access tokens with its JWT signing keys (an asymmetric key in the JWKS). A project that still uses the legacy shared JWT secret has an empty JWKS and every request gets 401.
 

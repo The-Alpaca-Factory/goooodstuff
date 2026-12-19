@@ -160,6 +160,10 @@ A **Guest** has at most one **Pending Verification** **Booking** per **Session**
 A **Transfer Slip** that has remained **Pending Verification** for 12 hours without **Host** review.
 _Avoid_: Expired booking (a **Seat Hold** never expires)
 
+**Push Subscription**:
+One device of a **User** that has agreed to receive Web Push messages: the address of the push service for that device and the keys to encrypt for it. A **User** can have several. A device belongs to one **User** at a time: when another **User** signs in on the same phone and saves it, it moves to them.
+_Avoid_: Push token, Device token
+
 **Slip Check**:
 An automatic check of a **Transfer Slip** with a third-party verification provider (and a payment gateway in phase 2), run in the background right after a paid **Booking** is created. It checks the amount, receiver, date and duplicate bank references. A clean pass turns the **Booking** **Confirmed** with no **Host** action; a duplicate bank reference already used on another active **Booking** turns it **Rejected**; any other result leaves it **Pending Verification** for the **Host** with a reason badge, and allows one **Transfer Slip** replacement.
 _Avoid_: Auto-approval, OCR check

@@ -9,6 +9,10 @@ export interface Env extends Cloudflare.Env {
   POSTHOG_KEY?: string;
   ENVIRONMENT?: string;
   RELEASE?: string;
+  // Web Push is off unless all three are set. Public key: base64url, sent to browsers. Private key: the raw key, base64url. Subject: a mailto: or https: contact. Create the pair with `bun run vapid:generate`.
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 }
 
 export interface RouteContext {
@@ -19,4 +23,6 @@ export interface RouteContext {
   // Only for reading recipient emails after authorization; absent when the secret is unset
   createServiceClient: (() => SupabaseClient) | null;
   fetch: typeof fetch;
+  // Runs work after the response is sent, so a slow push never delays the caller
+  waitUntil: (promise: Promise<unknown>) => void;
 }
