@@ -4,7 +4,10 @@ import {
   PRESET_COVER_PHOTOS,
 } from '../data/listings';
 import type { StudioRow } from '../lib/supabase';
+import type { HostListingInput } from '../services/hostListingsService';
 import { findPresetNeighborhood } from './neighborhoods';
+import { parseCustomCategories } from './personalization';
+import { getSafeGoogleMapsUrl } from './studioProfile';
 import type {
   CancellationPolicy,
   Listing,
@@ -509,5 +512,612 @@ export function buildListingFormValuesFromListing(
     goodToKnow: listing.about.goodToKnow?.length
       ? [...listing.about.goodToKnow]
       : [...DEFAULT_GOOD_TO_KNOW],
+  };
+}
+
+export const TAGLINE_MAX_LENGTH = 140;
+
+export const HIGHLIGHT_PRESETS = [
+  'All materials included',
+  'Drinks & snacks',
+  'Thai & English',
+  'Private / 1-on-1',
+] as const;
+
+export type WizardStep = 1 | 2 | 3;
+
+const PRESET_CATEGORY_SET = new Set<string>(ALL_CATEGORIES);
+
+export function normalizeListingCategories(
+  raw: readonly string[] | undefined,
+): ListingCategory[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<ListingCategory>();
+  const result: ListingCategory[] = [];
+  for (const item of raw) {
+    const trimmed = typeof item === 'string' ? item.trim() : '';
+    if (!PRESET_CATEGORY_SET.has(trimmed)) continue;
+    const category = trimmed as ListingCategory;
+    if (seen.has(category)) continue;
+    seen.add(category);
+    result.push(category);
+  }
+  return result;
+}
+
+export function syncPrimaryCategory(
+  categories: readonly ListingCategory[],
+  customCategories: readonly string[],
+): { category: ListingCategory; customCategoryLabel?: string } {
+  const normalized = normalizeListingCategories(categories);
+  if (normalized.length > 0) {
+    return { category: normalized[0] };
+  }
+  const firstCustom = customCategories.map((c) => c.trim()).find(Boolean);
+  return {
+    category: 'Other',
+    ...(firstCustom ? { customCategoryLabel: firstCustom } : {}),
+  };
+}
+
+export function deriveTaglineFromDescription(
+  description: string,
+  maxLength = TAGLINE_MAX_LENGTH,
+): string {
+  const singleLine = description.replace(/\s+/g, ' ').trim();
+  if (!singleLine) return '';
+  if (singleLine.length <= maxLength) return singleLine;
+  const budget = Math.max(1, maxLength - 1);
+  const codePoints = Array.from(singleLine);
+  let sliced = codePoints.slice(0, budget).join('');
+  while (sliced.length > budget && sliced.length > 0) {
+    const chars = Array.from(sliced);
+    chars.pop();
+    sliced = chars.join('');
+  }
+  const lastSpace = sliced.lastIndexOf(' ');
+  if (lastSpace > Math.floor(sliced.length * 0.6)) {
+    sliced = sliced.slice(0, lastSpace);
+  }
+  return `${sliced.trimEnd()}…`;
+}
+
+function parseAgeInt(raw: number | string | null | undefined): number | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'number') {
+    return Number.isInteger(raw) && Number.isFinite(raw) ? raw : null;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isInteger(parsed) && Number.isFinite(parsed) ? parsed : null;
+}
+
+export function formatYouthNote(
+  youthAllowed: boolean,
+  minAge?: number | string | null,
+  maxAge?: number | string | null,
+): string {
+  if (!youthAllowed) return 'Adults only (18+)';
+  const min = parseAgeInt(minAge);
+  const max = parseAgeInt(maxAge);
+  if (min === null) return 'Kids welcome';
+  if (max !== null && max >= min) {
+    return `Ages ${min}–${max}`;
+  }
+  return `Ages ${min}+`;
+}
+
+export function parseYouthAgeRange(youthNote?: string | null): {
+  minAge: number | null;
+  maxAge: number | null;
+} {
+  const text = youthNote?.trim() ?? '';
+  if (!text) return { minAge: null, maxAge: null };
+  const rangeMatch = /ages?\s+(\d+)\s*[–-]\s*(\d+)/i.exec(text);
+  if (rangeMatch) {
+    return {
+      minAge: Number(rangeMatch[1]),
+      maxAge: Number(rangeMatch[2]),
+    };
+  }
+  const minOnlyMatch = /ages?\s+(\d+)\s*\+/i.exec(text);
+  if (minOnlyMatch) {
+    return {
+      minAge: Number(minOnlyMatch[1]),
+      maxAge: null,
+    };
+  }
+  return { minAge: null, maxAge: null };
+}
+
+export type StudioLocationSource = Pick<
+  StudioRow,
+  | 'primary_neighborhood'
+  | 'default_meeting_point'
+  | 'default_meeting_note'
+  | 'default_google_maps_url'
+>;
+
+export interface ListingLocationInput {
+  useStudioLocation: boolean;
+  googleMapsUrl: string;
+  meetingPoint?: string;
+  meetingNote: string;
+}
+
+export interface ResolvedListingLocation {
+  neighborhood: string;
+  meetingPoint: string;
+  meetingNote: string;
+  googleMapsUrl: string | null;
+}
+
+export function hasStudioDefaultLocation(
+  studio?: Pick<StudioRow, 'default_google_maps_url'> | null,
+): boolean {
+  return Boolean(getSafeGoogleMapsUrl(studio?.default_google_maps_url));
+}
+
+export function isListingUsingStudioLocation(
+  listing: Pick<Listing, 'googleMapsUrl' | 'meetingPoint'>,
+  studio?: Pick<
+    StudioRow,
+    'default_google_maps_url' | 'default_meeting_point'
+  > | null,
+): boolean {
+  if (!hasStudioDefaultLocation(studio)) return false;
+  const studioUrl = getSafeGoogleMapsUrl(studio?.default_google_maps_url);
+  const listingUrl = getSafeGoogleMapsUrl(listing.googleMapsUrl);
+  if (listingUrl) {
+    return listingUrl === studioUrl;
+  }
+  const listingPoint = listing.meetingPoint?.trim() ?? '';
+  const studioPoint = studio?.default_meeting_point?.trim() ?? '';
+  if (listingPoint && studioPoint && listingPoint !== studioPoint) {
+    return false;
+  }
+  return true;
+}
+
+export function resolveEffectiveListingLocation(
+  input: ListingLocationInput,
+  studio?: StudioLocationSource | null,
+): ResolvedListingLocation {
+  const neighborhood = studio?.primary_neighborhood?.trim() || 'Bangkok';
+  const studioHasDefault = hasStudioDefaultLocation(studio);
+
+  if (input.useStudioLocation && studioHasDefault) {
+    const googleMapsUrl = getSafeGoogleMapsUrl(studio?.default_google_maps_url);
+    const meetingNote =
+      input.meetingNote.trim() || studio?.default_meeting_note?.trim() || '';
+    const meetingPoint =
+      studio?.default_meeting_point?.trim() ||
+      input.meetingPoint?.trim() ||
+      meetingNote ||
+      neighborhood;
+    return {
+      neighborhood,
+      meetingPoint,
+      meetingNote,
+      googleMapsUrl,
+    };
+  }
+
+  const googleMapsUrl = getSafeGoogleMapsUrl(input.googleMapsUrl);
+  const meetingNote = input.meetingNote.trim();
+  const meetingPoint =
+    input.meetingPoint?.trim() || meetingNote || neighborhood;
+  return {
+    neighborhood,
+    meetingPoint,
+    meetingNote,
+    googleMapsUrl,
+  };
+}
+
+export function hasUpcomingSessionTime(
+  sessionTimes: Record<string, string[]>,
+  now: Date = new Date(),
+): boolean {
+  const nowMs = now.getTime();
+  for (const [dateIso, times] of Object.entries(sessionTimes)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso) || !Array.isArray(times)) {
+      continue;
+    }
+    for (const rawTime of times) {
+      const time = rawTime.trim();
+      if (!/^\d{2}:\d{2}$/.test(time)) continue;
+      const start = new Date(`${dateIso}T${time}:00+07:00`);
+      if (!Number.isNaN(start.getTime()) && start.getTime() >= nowMs) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export interface ListingWizardValues {
+  images: ListingImage[];
+  title: string;
+  categories: ListingCategory[];
+  customCategoriesText: string;
+  level: string;
+  description: string;
+  takeHome: string;
+  youthAllowed: boolean;
+  youthMinAgeStr: string;
+  youthMaxAgeStr: string;
+  highlights: string[];
+  useStudioLocation: boolean;
+  googleMapsUrl: string;
+  meetingPoint: string;
+  meetingNote: string;
+  saveLocationAsStudioDefault: boolean;
+  steps: ListingAboutStep[];
+  included: string[];
+  goodToKnow: string[];
+  durationHours: number;
+  maxGroupSize: number;
+  sessionTimes: Record<string, string[]>;
+  priceStr: string;
+  cancellationPolicy: CancellationPolicy;
+  promptPayQr: PromptPayQrConfig | null;
+}
+
+export type ListingWizardErrorField =
+  | 'images'
+  | 'title'
+  | 'categories'
+  | 'description'
+  | 'youthMinAgeStr'
+  | 'youthMaxAgeStr'
+  | 'googleMapsUrl'
+  | 'durationHours'
+  | 'maxGroupSize'
+  | 'sessionTimes'
+  | 'priceStr'
+  | 'promptPayQr';
+
+export type ListingWizardErrors = Partial<
+  Record<ListingWizardErrorField, string>
+>;
+
+export interface ListingValidationContext {
+  studioVerificationStatus?: StudioVerificationStatus;
+  studioDefaultGoogleMapsUrl?: string | null;
+  now?: Date;
+}
+
+function validateYouthAgeFields(
+  values: Pick<
+    ListingWizardValues,
+    'youthAllowed' | 'youthMinAgeStr' | 'youthMaxAgeStr'
+  >,
+  requireMinAge: boolean,
+): Pick<ListingWizardErrors, 'youthMinAgeStr' | 'youthMaxAgeStr'> {
+  if (!values.youthAllowed) return {};
+  const errors: Pick<ListingWizardErrors, 'youthMinAgeStr' | 'youthMaxAgeStr'> =
+    {};
+  const minTrimmed = values.youthMinAgeStr.trim();
+  const maxTrimmed = values.youthMaxAgeStr.trim();
+
+  const minAge = parseAgeInt(minTrimmed);
+  if (minTrimmed === '') {
+    if (requireMinAge) {
+      errors.youthMinAgeStr = 'Enter a minimum age from 0 to 17.';
+    }
+  } else if (minAge === null || minAge < 0 || minAge > 17) {
+    errors.youthMinAgeStr = 'Enter a minimum age from 0 to 17.';
+  }
+
+  const maxAge = parseAgeInt(maxTrimmed);
+  if (maxTrimmed !== '') {
+    if (maxAge === null || maxAge < 0 || maxAge > 17) {
+      errors.youthMaxAgeStr = 'Enter a maximum age from 0 to 17.';
+    } else if (
+      minAge !== null &&
+      minAge >= 0 &&
+      minAge <= 17 &&
+      maxAge < minAge
+    ) {
+      errors.youthMaxAgeStr = 'Maximum age must be at least the minimum age.';
+    }
+  }
+
+  return errors;
+}
+
+export function validateDraftListing(
+  values: ListingWizardValues,
+  _context?: ListingValidationContext,
+): ListingWizardErrors {
+  const errors: ListingWizardErrors = {};
+
+  if (!values.title.trim()) {
+    errors.title = 'Enter a workshop title.';
+  }
+
+  if (!values.useStudioLocation && values.googleMapsUrl.trim()) {
+    if (!getSafeGoogleMapsUrl(values.googleMapsUrl)) {
+      errors.googleMapsUrl =
+        'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
+    }
+  }
+
+  if (values.priceStr.trim() !== '') {
+    const { isPriceValid } = derivePriceInfo(values.priceStr);
+    if (!isPriceValid) {
+      errors.priceStr = 'Enter ฿0 for a free workshop or a valid THB price.';
+    }
+  }
+
+  if (!Number.isFinite(values.durationHours) || values.durationHours <= 0) {
+    errors.durationHours = 'Enter a valid duration.';
+  }
+
+  if (
+    !Number.isFinite(values.maxGroupSize) ||
+    !Number.isInteger(values.maxGroupSize) ||
+    values.maxGroupSize < 1
+  ) {
+    errors.maxGroupSize = 'Enter a capacity of at least 1 seat.';
+  }
+
+  Object.assign(errors, validateYouthAgeFields(values, false));
+
+  return errors;
+}
+
+export function validatePublishListing(
+  values: ListingWizardValues,
+  context?: ListingValidationContext,
+): ListingWizardErrors {
+  const errors: ListingWizardErrors = {};
+
+  if (values.images.length === 0) {
+    errors.images = 'Add at least 1 photo.';
+  }
+
+  if (!values.title.trim()) {
+    errors.title = 'Enter a workshop title.';
+  }
+
+  const presetCategories = normalizeListingCategories(values.categories);
+  const customCategories = parseCustomCategories(values.customCategoriesText);
+  if (presetCategories.length === 0 && customCategories.length === 0) {
+    errors.categories = 'Select at least 1 category or add a custom specialty.';
+  }
+
+  if (!values.description.trim()) {
+    errors.description = 'Add a description for guests.';
+  }
+
+  Object.assign(errors, validateYouthAgeFields(values, true));
+
+  const studioMapsUrl = getSafeGoogleMapsUrl(
+    context?.studioDefaultGoogleMapsUrl,
+  );
+  const effectiveMapsUrl =
+    values.useStudioLocation && studioMapsUrl
+      ? studioMapsUrl
+      : getSafeGoogleMapsUrl(values.googleMapsUrl);
+  if (!effectiveMapsUrl) {
+    errors.googleMapsUrl =
+      'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
+  }
+
+  if (!Number.isFinite(values.durationHours) || values.durationHours <= 0) {
+    errors.durationHours = 'Enter a valid duration.';
+  }
+
+  if (
+    !Number.isFinite(values.maxGroupSize) ||
+    !Number.isInteger(values.maxGroupSize) ||
+    values.maxGroupSize < 1
+  ) {
+    errors.maxGroupSize = 'Enter a capacity of at least 1 seat.';
+  }
+
+  if (!hasUpcomingSessionTime(values.sessionTimes, context?.now)) {
+    errors.sessionTimes = 'Add at least 1 upcoming session date and time.';
+  }
+
+  const { isPriceValid, isPaidListing } = derivePriceInfo(values.priceStr);
+  if (!isPriceValid) {
+    errors.priceStr = 'Enter ฿0 for a free workshop or a valid THB price.';
+  } else if (isPaidListing) {
+    if (context?.studioVerificationStatus !== 'approved') {
+      errors.priceStr =
+        'Your Studio must be verified before publishing a paid workshop. Set price to ฿0 or save as a draft.';
+    }
+    if (!values.promptPayQr?.qrImageUrl?.trim()) {
+      errors.promptPayQr =
+        'Upload a Static PromptPay QR for this paid workshop before publishing (or save as a draft).';
+    }
+  }
+
+  return errors;
+}
+
+export function getFirstWizardErrorStep(
+  errors: ListingWizardErrors,
+): WizardStep | null {
+  if (
+    errors.images ||
+    errors.title ||
+    errors.categories ||
+    errors.description ||
+    errors.youthMinAgeStr ||
+    errors.youthMaxAgeStr ||
+    errors.googleMapsUrl
+  ) {
+    return 1;
+  }
+  if (
+    errors.durationHours ||
+    errors.maxGroupSize ||
+    errors.sessionTimes ||
+    errors.priceStr
+  ) {
+    return 2;
+  }
+  if (errors.promptPayQr) {
+    return 3;
+  }
+  return null;
+}
+
+export function buildNewWizardFormValues(
+  studio?: StudioRow | null,
+): ListingWizardValues {
+  const studioCategories = normalizeListingCategories(
+    studio?.teaching_categories,
+  );
+  const studioHasLocation = hasStudioDefaultLocation(studio);
+  return {
+    images: [],
+    title: '',
+    categories: studioCategories.length === 1 ? [studioCategories[0]] : [],
+    customCategoriesText: '',
+    level: 'Beginner friendly',
+    description: '',
+    takeHome: '',
+    youthAllowed: false,
+    youthMinAgeStr: '',
+    youthMaxAgeStr: '',
+    highlights: [],
+    useStudioLocation: studioHasLocation,
+    googleMapsUrl: '',
+    meetingPoint: '',
+    meetingNote: '',
+    saveLocationAsStudioDefault: !studioHasLocation,
+    steps: [],
+    included: [],
+    goodToKnow: [],
+    durationHours: 2,
+    maxGroupSize: 8,
+    sessionTimes: {},
+    priceStr: '0',
+    cancellationPolicy: 'free_24h',
+    promptPayQr: null,
+  };
+}
+
+export function buildWizardFormValuesFromListing(
+  listing: Listing,
+  studio?: StudioRow | null,
+): ListingWizardValues {
+  const categories =
+    Array.isArray(listing.categories) && listing.categories.length > 0
+      ? normalizeListingCategories(listing.categories)
+      : listing.category !== 'Other'
+        ? normalizeListingCategories([listing.category])
+        : [];
+  const customCategories =
+    Array.isArray(listing.customCategories) &&
+    listing.customCategories.length > 0
+      ? listing.customCategories
+      : listing.category === 'Other' && listing.customCategoryLabel?.trim()
+        ? [listing.customCategoryLabel.trim()]
+        : [];
+  const useStudioLocation = isListingUsingStudioLocation(listing, studio);
+  const parsedAges = parseYouthAgeRange(listing.youthNote);
+
+  return {
+    images: listing.images.slice(0, 8),
+    title: listing.title,
+    categories,
+    customCategoriesText: customCategories.join(', '),
+    level: listing.level ?? 'All levels',
+    description: listing.about.intro ?? '',
+    takeHome: listing.about.takeHome ?? '',
+    youthAllowed: Boolean(listing.youthAllowed),
+    youthMinAgeStr: parsedAges.minAge !== null ? String(parsedAges.minAge) : '',
+    youthMaxAgeStr: parsedAges.maxAge !== null ? String(parsedAges.maxAge) : '',
+    highlights: [...(listing.highlights ?? [])],
+    useStudioLocation,
+    googleMapsUrl: useStudioLocation ? '' : (listing.googleMapsUrl ?? ''),
+    meetingPoint: listing.meetingPoint ?? '',
+    meetingNote: listing.meetingNote ?? '',
+    saveLocationAsStudioDefault: false,
+    steps: listing.about.steps.map((s) => ({ ...s })),
+    included: [...listing.about.included],
+    goodToKnow: [...listing.about.goodToKnow],
+    durationHours: listing.durationHours,
+    maxGroupSize: listing.maxGroupSize,
+    sessionTimes: extractEditableSessionTimes(listing),
+    priceStr: String(listing.price),
+    cancellationPolicy: resolveInitialCancellationPolicy(listing),
+    promptPayQr: listing.promptPayQr ? { ...listing.promptPayQr } : null,
+  };
+}
+
+export function buildWizardSubmissionInput(
+  values: ListingWizardValues,
+  targetStatus: ListingStatus,
+  studio?: StudioLocationSource | null,
+): HostListingInput {
+  const categories = normalizeListingCategories(values.categories);
+  const customCategories = parseCustomCategories(values.customCategoriesText);
+  const { category, customCategoryLabel } = syncPrimaryCategory(
+    categories,
+    customCategories,
+  );
+  const description = values.description.trim();
+  const tagline = deriveTaglineFromDescription(description);
+  const { parsedPrice, isPriceValid } = derivePriceInfo(values.priceStr);
+  const roundedPrice = isPriceValid ? Math.max(0, Math.round(parsedPrice)) : 0;
+  const location = resolveEffectiveListingLocation(
+    {
+      useStudioLocation: values.useStudioLocation,
+      googleMapsUrl: values.googleMapsUrl,
+      meetingPoint: values.meetingPoint,
+      meetingNote: values.meetingNote,
+    },
+    studio,
+  );
+  const youthNote = formatYouthNote(
+    values.youthAllowed,
+    values.youthMinAgeStr,
+    values.youthMaxAgeStr,
+  );
+
+  return {
+    title: values.title.trim(),
+    tagline,
+    category,
+    categories,
+    customCategoryLabel,
+    customCategories,
+    neighborhood: location.neighborhood,
+    meetingPoint: location.meetingPoint,
+    meetingNote: location.meetingNote || undefined,
+    googleMapsUrl: location.googleMapsUrl,
+    highlights: values.highlights.map((h) => h.trim()).filter(Boolean),
+    level: values.level.trim() || 'All levels',
+    price: roundedPrice,
+    youthAllowed: values.youthAllowed,
+    youthPrice: roundedPrice,
+    youthNote,
+    durationHours: values.durationHours,
+    maxGroupSize: values.maxGroupSize,
+    cancellationPolicy: values.cancellationPolicy,
+    images: values.images.slice(0, 8),
+    about: {
+      intro: description,
+      steps: values.steps.filter(
+        (s) => s.title.trim().length > 0 || s.description.trim().length > 0,
+      ),
+      included: values.included.map((i) => i.trim()).filter(Boolean),
+      ...(values.takeHome.trim() ? { takeHome: values.takeHome.trim() } : {}),
+      goodToKnow: values.goodToKnow.map((g) => g.trim()).filter(Boolean),
+    },
+    promptPayQr:
+      roundedPrice > 0 && values.promptPayQr?.qrImageUrl?.trim()
+        ? values.promptPayQr
+        : null,
+    status: targetStatus,
+    slots: values.sessionTimes,
   };
 }

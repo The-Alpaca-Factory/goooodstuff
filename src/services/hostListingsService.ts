@@ -1,6 +1,8 @@
 import { getSessionUser } from '../lib/sessionUser';
-import { extractBangkokDateAndTime } from '../data/listings';
+import { ALL_CATEGORIES, extractBangkokDateAndTime } from '../data/listings';
 import { formatDateShort } from '../utils/format';
+import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
+import { queryKeys } from '../lib/queryKeys';
 import {
   STUDIO_PUBLIC_COLUMNS,
   getSupabase,
@@ -30,6 +32,8 @@ import type {
   SessionStatus,
 } from '../types';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { QueryClient } from '@tanstack/react-query';
+import type { Database } from '../lib/database.types';
 import type { DbClient } from '../lib/supabase';
 import { asJson, rowFrom, rowsFrom, type Result } from './typedSupabase';
 
@@ -37,6 +41,8 @@ export type ListingAssetBucket = 'listing-covers' | 'promptpay-qrs';
 
 export interface HostListingServiceOptions {
   client?: SupabaseClient;
+  queryClient?: QueryClient;
+  userId?: string;
 }
 
 export interface HostSessionInput {
@@ -51,11 +57,15 @@ export interface HostListingInput {
   slug?: string;
   title: string;
   tagline?: string;
-  category: ListingCategory;
+  category?: ListingCategory;
+  categories?: ListingCategory[];
   customCategoryLabel?: string;
+  customCategories?: string[];
   neighborhood: string;
   meetingPoint: string;
   meetingNote?: string;
+  googleMapsUrl?: string | null;
+  highlights?: string[];
   level?: string;
   price: number;
   youthAllowed?: boolean;
@@ -105,6 +115,8 @@ const HOST_LISTING_SELECT = `
   tagline,
   category,
   custom_category_label,
+  categories,
+  custom_categories,
   neighborhood,
   meeting_point,
   meeting_note,
@@ -286,7 +298,9 @@ export async function uploadListingAsset(
 
 function mapHostDbListing(row: DbListingRow): Listing {
   // Pass epoch 0 so Host Studio retains visibility of all non-cancelled sessions during editing
-  const mapped = mapDbListingToListing(row, new Date(0));
+  const mapped = mapDbListingToListing(row, new Date(0), {
+    preserveEmptyImages: true,
+  });
   return {
     ...mapped,
     isHostCreated: true,
@@ -454,6 +468,85 @@ async function resolvePromptPayQrForStorage(
   };
 }
 
+const PRESET_CATEGORIES = new Set<string>(ALL_CATEGORIES);
+
+function normalizePresetCategories(
+  raw: readonly string[] | undefined,
+): ListingCategory[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<ListingCategory>();
+  const result: ListingCategory[] = [];
+  for (const item of raw) {
+    const trimmed = typeof item === 'string' ? item.trim() : '';
+    if (!PRESET_CATEGORIES.has(trimmed)) continue;
+    const cat = trimmed as ListingCategory;
+    if (seen.has(cat)) continue;
+    seen.add(cat);
+    result.push(cat);
+  }
+  return result;
+}
+
+function normalizeStringList(raw: readonly string[] | undefined): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    const trimmed = typeof item === 'string' ? item.trim() : '';
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+function syncCategoriesForDb(input: HostListingInput): {
+  category: ListingCategory;
+  customCategoryLabel: string | null;
+  categories: ListingCategory[];
+  customCategories: string[];
+} {
+  if (input.categories !== undefined || input.customCategories !== undefined) {
+    let categories = normalizePresetCategories(input.categories);
+    let customCategories = normalizeStringList(input.customCategories);
+    if (
+      categories.length === 0 &&
+      input.category &&
+      PRESET_CATEGORIES.has(input.category)
+    ) {
+      categories = [input.category];
+    }
+    if (customCategories.length === 0 && input.customCategoryLabel?.trim()) {
+      customCategories = [input.customCategoryLabel.trim()];
+    }
+    const category: ListingCategory = categories[0] ?? 'Other';
+    const customCategoryLabel =
+      category === 'Other' ? (customCategories[0] ?? null) : null;
+    return {
+      category,
+      customCategoryLabel,
+      categories,
+      customCategories,
+    };
+  }
+
+  const fallbackCategory: ListingCategory = input.category ?? 'Other';
+  const categories = PRESET_CATEGORIES.has(fallbackCategory)
+    ? [fallbackCategory]
+    : [];
+  const legacyCustom =
+    fallbackCategory === 'Other' ? input.customCategoryLabel?.trim() || '' : '';
+  const customCategories = legacyCustom ? [legacyCustom] : [];
+  return {
+    category: fallbackCategory,
+    customCategoryLabel: legacyCustom || null,
+    categories,
+    customCategories,
+  };
+}
+
 function buildListingDbPayload(
   input: HostListingInput,
   images: ListingImage[],
@@ -466,9 +559,7 @@ function buildListingDbPayload(
     ? Math.max(
         0,
         Math.round(
-          input.youthPrice !== undefined
-            ? input.youthPrice
-            : Math.round(cleanPrice / 2),
+          input.youthPrice !== undefined ? input.youthPrice : cleanPrice,
         ),
       )
     : cleanPrice;
@@ -480,30 +571,31 @@ function buildListingDbPayload(
       : input.cancellationPolicy === 'reschedule_48h'
         ? 'reschedule_48h'
         : 'free_24h';
-  const customCategoryLabel =
-    input.category === 'Other'
-      ? input.customCategoryLabel?.trim() || null
-      : null;
+  const syncedCategories = syncCategoriesForDb(input);
 
   return {
     title: cleanTitle,
     tagline: input.tagline?.trim() ?? '',
-    category: input.category,
-    custom_category_label: customCategoryLabel,
+    category: syncedCategories.category,
+    custom_category_label: syncedCategories.customCategoryLabel,
+    categories: syncedCategories.categories,
+    custom_categories: syncedCategories.customCategories,
     neighborhood: input.neighborhood.trim(),
     meeting_point: input.meetingPoint.trim(),
     meeting_note: input.meetingNote?.trim() ?? '',
+    ...(input.googleMapsUrl !== undefined
+      ? { google_maps_url: getSafeGoogleMapsUrl(input.googleMapsUrl) }
+      : {}),
+    ...(input.highlights !== undefined
+      ? { highlights: normalizeStringList(input.highlights) }
+      : {}),
     level: input.level?.trim() || 'All levels',
     price: cleanPrice,
     youth_allowed: youthAllowed,
     youth_price: youthPrice,
     youth_note:
       input.youthNote?.trim() ||
-      (youthAllowed
-        ? cleanPrice === 0
-          ? 'Free for ages 8–17'
-          : '50% off for ages 8–17'
-        : 'Adults only (18+)'),
+      (youthAllowed ? 'Kids welcome' : 'Adults only (18+)'),
     duration_hours: durationHours,
     max_group_size: maxGroupSize,
     cancellation_policy: cancellationPolicy,
@@ -668,8 +760,8 @@ export async function fetchMyListingBySlug(
 }
 
 type OwnedStudioResult =
-  | { studio: StudioPublicRow; error: null }
-  | { studio: null; error: string };
+  | { studio: StudioPublicRow; userId: string; error: null }
+  | { studio: null; userId: null; error: string };
 
 async function requireOwnedStudio(
   client: DbClient,
@@ -682,6 +774,7 @@ async function requireOwnedStudio(
   if (authError || !user) {
     return {
       studio: null,
+      userId: null,
       error: authError?.message || 'Please sign in to create a listing.',
     };
   }
@@ -693,16 +786,17 @@ async function requireOwnedStudio(
     .maybeSingle<StudioPublicRow>();
 
   if (studioError) {
-    return { studio: null, error: studioError.message };
+    return { studio: null, userId: null, error: studioError.message };
   }
   if (!studio) {
     return {
       studio: null,
+      userId: null,
       error:
         'Complete Host onboarding to create your Studio before adding listings.',
     };
   }
-  return { studio, error: null };
+  return { studio, userId: user.id, error: null };
 }
 
 type ListingPayload = ReturnType<typeof buildListingDbPayload>;
@@ -737,11 +831,16 @@ async function buildPayloadWithUploads(
   };
 }
 
+type ListingInsertPayload = Omit<
+  Database['public']['Tables']['listings']['Insert'],
+  'studio_id' | 'slug'
+>;
+
 async function insertListingWithUniqueSlug(
   client: DbClient,
   studioId: string,
   baseSlug: string,
-  payload: ListingPayload,
+  payload: ListingInsertPayload,
 ): Promise<{ id: string | null; error: string | null }> {
   let lastError: string | null = null;
 
@@ -999,6 +1098,27 @@ export async function updateListingWithSessions(
     return { listing: null, error: 'Listing ID is required.' };
   }
 
+  if (input.status === 'paused') {
+    const { data: current, error: currentError } = await client
+      .from('listings')
+      .select('id, status')
+      .eq('id', listingId)
+      .maybeSingle<{ id: string; status: ListingStatus }>();
+
+    if (currentError) {
+      return {
+        listing: null,
+        error: formatHostListingError(currentError.message),
+      };
+    }
+    if (current?.status === 'published') {
+      return {
+        listing: null,
+        error: 'Published workshops cannot be reverted to Draft.',
+      };
+    }
+  }
+
   // Load existing sessions first so we can enforce booked_seats safety before mutating
   const { data: existingSessionRows, error: fetchSessionsError } = await client
     .from('sessions')
@@ -1074,6 +1194,33 @@ export async function toggleListingStatus(
     return { listing: null, error: 'Listing ID is required.' };
   }
 
+  if (nextStatus === 'paused') {
+    const { data: current, error: currentError } = await client
+      .from('listings')
+      .select('id, status')
+      .eq('id', listingId)
+      .maybeSingle<{ id: string; status: ListingStatus }>();
+
+    if (currentError) {
+      return {
+        listing: null,
+        error: formatHostListingError(currentError.message),
+      };
+    }
+    if (!current) {
+      return {
+        listing: null,
+        error: 'Listing not found or you do not have permission to update it.',
+      };
+    }
+    if (current.status === 'published') {
+      return {
+        listing: null,
+        error: 'Published workshops cannot be reverted to Draft.',
+      };
+    }
+  }
+
   const { data, error } = await client
     .from('listings')
     .update({ status: nextStatus })
@@ -1096,6 +1243,181 @@ export async function toggleListingStatus(
   }
 
   return fetchListingById(client, listingId);
+}
+
+interface RawCloneSourceRow {
+  id: string;
+  studio_id: string;
+  title: string;
+  tagline: string;
+  category: string;
+  custom_category_label: string | null;
+  categories?: string[] | null;
+  custom_categories?: string[] | null;
+  neighborhood: string;
+  meeting_point: string;
+  meeting_note: string;
+  google_maps_url: string | null;
+  highlights: string[] | null;
+  pricing_options: unknown;
+  level: string;
+  price: number;
+  youth_allowed: boolean;
+  youth_price: number;
+  youth_note: string | null;
+  duration_hours: number | string;
+  max_group_size: number;
+  cancellation_policy: CancellationPolicy;
+  images: unknown;
+  about: unknown;
+  promptpay_qr_url: string | null;
+  promptpay_account_name: string | null;
+  promptpay_id: string | null;
+  promptpay_target_type: string | null;
+  promptpay_target: string | null;
+}
+
+const CLONE_SOURCE_SELECT = `
+  id,
+  studio_id,
+  title,
+  tagline,
+  category,
+  custom_category_label,
+  categories,
+  custom_categories,
+  neighborhood,
+  meeting_point,
+  meeting_note,
+  google_maps_url,
+  highlights,
+  pricing_options,
+  level,
+  price,
+  youth_allowed,
+  youth_price,
+  youth_note,
+  duration_hours,
+  max_group_size,
+  cancellation_policy,
+  images,
+  about,
+  promptpay_qr_url,
+  promptpay_account_name,
+  promptpay_id,
+  promptpay_target_type,
+  promptpay_target
+`;
+
+export async function duplicateListing(
+  sourceListingId: string,
+  options?: HostListingServiceOptions,
+): Promise<HostListingMutationResult> {
+  const client = resolveClient(options);
+
+  if (!sourceListingId.trim()) {
+    return { listing: null, error: 'Listing ID is required.' };
+  }
+
+  const owned = await requireOwnedStudio(client);
+  if (owned.error !== null) {
+    return { listing: null, error: owned.error };
+  }
+
+  const { data: rawSource, error: fetchError } = await client
+    .from('listings')
+    .select(CLONE_SOURCE_SELECT)
+    .eq('id', sourceListingId.trim())
+    .eq('studio_id', owned.studio.id)
+    .maybeSingle();
+
+  if (fetchError) {
+    return { listing: null, error: formatHostListingError(fetchError.message) };
+  }
+  if (!rawSource) {
+    return {
+      listing: null,
+      error: 'Listing not found or you do not have permission to duplicate it.',
+    };
+  }
+
+  const source = rowFrom<RawCloneSourceRow>(rawSource);
+  const baseTitle = (source.title ?? '').trim() || 'Workshop';
+  const copyTitle = `${baseTitle} (Copy)`;
+  const baseSlug = slugifyListingTitle(copyTitle);
+  const categories = Array.isArray(source.categories)
+    ? normalizePresetCategories(source.categories)
+    : PRESET_CATEGORIES.has(source.category)
+      ? [source.category as ListingCategory]
+      : [];
+  const customCategories = Array.isArray(source.custom_categories)
+    ? normalizeStringList(source.custom_categories)
+    : source.custom_category_label?.trim()
+      ? [source.custom_category_label.trim()]
+      : [];
+
+  const clonePayload: ListingInsertPayload = {
+    title: copyTitle,
+    tagline: source.tagline ?? '',
+    category: source.category,
+    custom_category_label: source.custom_category_label ?? null,
+    categories,
+    custom_categories: customCategories,
+    neighborhood: source.neighborhood,
+    meeting_point: source.meeting_point ?? '',
+    meeting_note: source.meeting_note ?? '',
+    google_maps_url: source.google_maps_url ?? null,
+    highlights: Array.isArray(source.highlights) ? source.highlights : [],
+    pricing_options: asJson(
+      Array.isArray(source.pricing_options) ? source.pricing_options : [],
+    ),
+    schedule_config: null,
+    level: source.level ?? 'All levels',
+    price: source.price,
+    youth_allowed: Boolean(source.youth_allowed),
+    youth_price: source.youth_price,
+    youth_note: source.youth_note ?? null,
+    duration_hours: Math.max(0.5, Number(source.duration_hours) || 2),
+    max_group_size: source.max_group_size,
+    cancellation_policy: source.cancellation_policy,
+    images: asJson(Array.isArray(source.images) ? source.images : []),
+    about: asJson(
+      source.about && typeof source.about === 'object' ? source.about : {},
+    ),
+    promptpay_qr_url: source.promptpay_qr_url ?? null,
+    promptpay_account_name: source.promptpay_account_name ?? null,
+    promptpay_id: source.promptpay_id ?? null,
+    promptpay_target_type: source.promptpay_target_type ?? null,
+    promptpay_target: source.promptpay_target ?? null,
+    status: 'paused' as const,
+  };
+
+  const inserted = await insertListingWithUniqueSlug(
+    client,
+    owned.studio.id,
+    baseSlug,
+    clonePayload,
+  );
+  if (!inserted.id) {
+    return {
+      listing: null,
+      error: inserted.error ?? 'Failed to duplicate listing.',
+    };
+  }
+
+  const fetched = await fetchListingById(client, inserted.id);
+  if (fetched.listing && options?.queryClient) {
+    const uid = options.userId ?? owned.userId;
+    await Promise.all([
+      options.queryClient.invalidateQueries({
+        queryKey: queryKeys.hostListings(uid),
+      }),
+      options.queryClient.invalidateQueries({
+        queryKey: queryKeys.hostListingScope(uid),
+      }),
+    ]);
+  }
+  return fetched;
 }
 
 export async function deleteListing(

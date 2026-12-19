@@ -259,4 +259,29 @@ describe('getPersonalizationScore', () => {
     );
     expect(result.score).toBe(0);
   });
+
+  it('matches any category in listing.categories and listing.customCategories', () => {
+    const multi = makeListing({
+      category: 'Craft',
+      categories: ['Craft', 'Social'],
+      customCategories: ['Tufting', 'Matcha'],
+    });
+    expect(
+      getPersonalizationScore(multi, makeProfile({ interests: ['Social'] })),
+    ).toEqual({
+      score: 2,
+      matchedInterest: true,
+      matchedArea: false,
+    });
+    expect(
+      getPersonalizationScore(
+        multi,
+        makeProfile({ customCategories: ['matcha'] }),
+      ),
+    ).toEqual({
+      score: 2,
+      matchedInterest: true,
+      matchedArea: false,
+    });
+  });
 });

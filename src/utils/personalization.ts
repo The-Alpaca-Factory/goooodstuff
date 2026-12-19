@@ -1,4 +1,5 @@
 import type { Listing, UserProfile } from '../types';
+import { getListingCategories } from './discoverFilters';
 
 export const FAVORITE_NEIGHBORHOODS: string[] = [
   'Ari',
@@ -32,12 +33,19 @@ export function getPersonalizationScore(
   listing: Listing,
   profile: UserProfile,
 ): PersonalizationScore {
+  const listingCategories = getListingCategories(listing);
   const matchedPresetInterest = Array.isArray(profile.interests)
-    ? profile.interests.includes(listing.category)
+    ? profile.interests.some((cat) => listingCategories.includes(cat))
     : false;
 
-  const customLabelNorm =
-    listing.customCategoryLabel?.trim().toLowerCase() ?? '';
+  const listingCustomLabels = [
+    ...(Array.isArray(listing.customCategories)
+      ? listing.customCategories
+      : []),
+    ...(listing.customCategoryLabel ? [listing.customCategoryLabel] : []),
+  ]
+    .map((label) => label.trim().toLowerCase())
+    .filter(Boolean);
   const titleNorm = listing.title.trim().toLowerCase();
   const taglineNorm = listing.tagline.trim().toLowerCase();
 
@@ -48,9 +56,9 @@ export function getPersonalizationScore(
       const customNorm = rawCustom.trim().toLowerCase();
       if (!customNorm) return false;
       if (
-        customLabelNorm &&
-        (customLabelNorm.includes(customNorm) ||
-          customNorm.includes(customLabelNorm))
+        listingCustomLabels.some(
+          (label) => label.includes(customNorm) || customNorm.includes(label),
+        )
       ) {
         return true;
       }

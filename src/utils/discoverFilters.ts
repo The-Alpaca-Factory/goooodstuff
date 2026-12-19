@@ -1,10 +1,39 @@
 import type {
+  Listing,
   ListingCategory,
   TimeOfDay,
   BudgetTier,
   DurationBucket,
   SortOption,
 } from '../types';
+
+export function getListingCategories(
+  listing: Pick<Listing, 'category' | 'categories'>,
+): ListingCategory[] {
+  const result: ListingCategory[] = [];
+  const seen = new Set<ListingCategory>();
+  if (Array.isArray(listing.categories)) {
+    for (const cat of listing.categories) {
+      if (!seen.has(cat)) {
+        seen.add(cat);
+        result.push(cat);
+      }
+    }
+  }
+  if (listing.category && !seen.has(listing.category)) {
+    result.push(listing.category);
+  }
+  return result;
+}
+
+export function listingMatchesCategories(
+  listing: Pick<Listing, 'category' | 'categories'>,
+  selected: readonly ListingCategory[],
+): boolean {
+  if (selected.length === 0) return true;
+  const listingCategories = getListingCategories(listing);
+  return selected.some((cat) => listingCategories.includes(cat));
+}
 
 export type WhereFilter = 'all' | 'near-me';
 export interface SheetFilters {

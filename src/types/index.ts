@@ -135,7 +135,9 @@ export interface Listing {
   title: string;
   tagline: string;
   category: ListingCategory;
+  categories?: ListingCategory[];
   customCategoryLabel?: string;
+  customCategories?: string[];
   neighborhood: string;
   meetingPoint: string;
   meetingNote?: string;
@@ -233,12 +235,16 @@ export interface Booking {
 export interface CreateHostListingInput {
   title: string;
   category: ListingCategory;
+  categories?: ListingCategory[];
   customCategoryLabel?: string;
+  customCategories?: string[];
   hostName: string;
   hostBio?: string;
   neighborhood: string;
   meetingPoint: string;
   meetingNote?: string;
+  googleMapsUrl?: string;
+  highlights?: string[];
   tagline: string;
   level?: string;
   price: number;

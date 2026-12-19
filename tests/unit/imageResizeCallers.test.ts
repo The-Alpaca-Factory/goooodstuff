@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compressImageToDataUrl } from '../../src/components/host/CoverPhotoPicker';
 import { optimizeQrImageToDataUrl } from '../../src/components/host/PromptPayQrUploader';
 import { compressSlipImage } from '../../src/utils/transferSlipImage';
+import { compressListingPhotoToDataUrl } from '../../src/utils/imageResize';
 import { installCanvasFakes, type CanvasEnv } from './canvasFakes';
 
 const file = (name = 'photo.png') => new File(['x'], name);
@@ -177,5 +178,27 @@ describe('Transfer Slip resize', () => {
     await expect(compressSlipImage(file())).rejects.toThrow(
       'Transfer Slip image must be 5 MB or smaller.',
     );
+  });
+});
+
+describe('multi-photo listing upload resize', () => {
+  it('downsizes to max 1440px with high smoothing as JPEG 0.82', async () => {
+    env.setImage({ w: 2880, h: 3600 });
+    const url = await compressListingPhotoToDataUrl(file('roll.jpg'));
+    const canvas = env.canvases[0];
+    expect([canvas.width, canvas.height]).toEqual([1152, 1440]);
+    expect(canvas.ctx?.imageSmoothingEnabled).toBe(true);
+    expect(canvas.ctx?.imageSmoothingQuality).toBe('high');
+    expect(canvas.encodes).toEqual([{ type: 'image/jpeg', quality: 0.82 }]);
+    expect(url.startsWith('data:image/jpeg')).toBe(true);
+  });
+
+  it('never upscales smaller camera-roll photos and skips smoothing', async () => {
+    env.setImage({ w: 900, h: 1125 });
+    await compressListingPhotoToDataUrl(file('small.jpg'));
+    const canvas = env.canvases[0];
+    expect([canvas.width, canvas.height]).toEqual([900, 1125]);
+    expect(canvas.ctx?.imageSmoothingEnabled).toBe(false);
+    expect(canvas.encodes).toEqual([{ type: 'image/jpeg', quality: 0.82 }]);
   });
 });
