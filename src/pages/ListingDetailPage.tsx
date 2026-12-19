@@ -38,7 +38,7 @@ import {
 } from '../utils/listingRating';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { getListingOrigin, getListingPath } from '../utils/navigation';
-import { copyShareLink, shareLinkMessage } from '../utils/shareLink';
+import { buildShareUrl, shareLink } from '../utils/shareLink';
 
 type DetailTab = 'detail' | 'review';
 
@@ -66,6 +66,7 @@ export default function ListingDetailPage() {
     return params.get('tab') === 'review' ? 'review' : 'detail';
   });
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [fallbackLink, setFallbackLink] = useState<string | null>(null);
   const [ratingOverride, setRatingOverride] = useState<RatingOverride | null>(
     null,
   );
@@ -250,11 +251,17 @@ export default function ListingDetailPage() {
   };
 
   const handleShare = async () => {
-    showToast(
-      shareLinkMessage(
-        await copyShareLink(window.location.href, navigator.clipboard),
-      ),
+    const url = buildShareUrl(
+      getListingPath(listing.slug),
+      window.location.origin,
+      import.meta.env.BASE_URL,
     );
+    const result = await shareLink(listing.title, url, {
+      share: navigator.share?.bind(navigator),
+      clipboard: navigator.clipboard,
+    });
+    if (result === 'copied') showToast('Link copied');
+    setFallbackLink(result === 'failed' ? url : null);
   };
 
   return (
@@ -270,6 +277,14 @@ export default function ListingDetailPage() {
         />
 
         <div className="relative z-10 -mt-5 rounded-t-[26px] bg-background px-5 pb-8 pt-5">
+          {fallbackLink && (
+            <div className="mb-4 rounded-2xl border border-border bg-background p-3 text-sm">
+              <p className="text-muted-foreground">Copy this link to share:</p>
+              <p className="mt-1 select-all break-all font-medium text-ink">
+                {fallbackLink}
+              </p>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-3">
             <div
               className="inline-flex items-center rounded-full border border-border bg-background p-1"
