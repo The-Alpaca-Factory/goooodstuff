@@ -22,6 +22,7 @@ const WIZARD_ERROR_ORDER: ListingWizardErrorField[] = [
   'maxGroupSize',
   'sessionTimes',
   'priceStr',
+  'pricingOptions',
   'promptPayQr',
 ];
 
@@ -65,6 +66,12 @@ export interface HostLiveSummary {
 }
 
 export function getCancellationChipLabel(listing: Listing): string {
+  if (
+    listing.cancellationPolicyCode === 'reschedule_48h' ||
+    /reschedule/i.test(listing.cancellationPolicy)
+  ) {
+    return 'Reschedule ≥48h';
+  }
   if (
     listing.cancellationPolicyCode === 'non_refundable' ||
     /non-refundable/i.test(listing.cancellationPolicy)

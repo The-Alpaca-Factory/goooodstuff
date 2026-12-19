@@ -19,6 +19,11 @@ describe('getCancellationChipLabel', () => {
         makeWorkshop({ cancellationPolicy: 'Non-Refundable booking' }),
       ),
     ).toBe('Non-refundable');
+    expect(
+      getCancellationChipLabel(
+        makeWorkshop({ cancellationPolicyCode: 'reschedule_48h' }),
+      ),
+    ).toBe('Reschedule ≥48h');
   });
 
   it('defaults to 24h free cancel', () => {

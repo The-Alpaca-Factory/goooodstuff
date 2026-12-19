@@ -312,6 +312,7 @@ describe('3-step wizard shell & navigation', () => {
     expect(text()).not.toContain('Preset Gallery');
     expect(text()).not.toContain('Paste URL');
     expect(text()).not.toContain('What guests should know');
+    expect(text()).not.toContain('Allow Youth (8–17)');
 
     // Empty photos & single Studio category pre-selected
     expect(text()).toContain('0/8');
@@ -608,5 +609,126 @@ describe('AboutListingSheet empty section guards', () => {
     expect(text()).not.toContain("What's included?");
     expect(text()).not.toContain('What will I take home?');
     expect(text()).not.toContain('Good to know');
+  });
+});
+
+describe('Package pricing options & Step 3 Non-refundable policy card', () => {
+  it('lets an approved Studio create 2+ package options including a 2-seat Buddy Pack and syncs listings.price to min(option.price)', async () => {
+    await mount('/host/new');
+    const file = new File(['x'], 'cover.jpg', { type: 'image/jpeg' });
+    await uploadFiles([file]);
+    await type('#host-workshop-title', 'Custom Perfume Lab');
+    await type('#host-description', 'Blend your signature scent.');
+
+    await press('2. Schedule & Price');
+    await press('10:00');
+    await press('Add');
+    await press('Package options');
+
+    await type('#host-package-name-0', '30 ml Perfume');
+    await type('#host-package-price-0', '1290');
+    await type('#host-package-description-0', 'Take home 1 bottle');
+
+    await press('Add package option');
+    await type('#host-package-name-1', 'Buddy Pack (2 people)');
+    await type('#host-package-price-1', '2400');
+    await click(
+      container.querySelector(
+        'button[aria-label="Increase seats for option 2"]',
+      ),
+    );
+    expect(text()).toContain('From ฿1,290');
+
+    await press('3. Policy & Payment');
+    expect(text()).toContain('Non-refundable');
+    expect(text()).toContain(
+      'Any cancellation or reschedule must be arranged directly',
+    );
+    expect(text()).not.toContain('24h Free Cancellation');
+    expect(text()).not.toContain('48-hour Reschedule');
+    expect(text()).toContain('2 package options');
+    expect(text()).toContain('From ฿1,290');
+
+    // Paid package options require a PromptPay QR on Publish
+    await press('PUBLISH WORKSHOP');
+    expect(text()).toContain('Upload a Static PromptPay QR');
+    expect(mocks.createListing).not.toHaveBeenCalled();
+
+    // Save draft succeeds with min(option.price) and pricingOptions
+    await press('SAVE DRAFT');
+    expect(mocks.createListing).toHaveBeenCalledTimes(1);
+    const payload = mocks.createListing.mock.calls[0]![0];
+    expect(payload.price).toBe(1290);
+    expect(payload.cancellationPolicy).toBe('non_refundable');
+    expect(payload.pricingOptions).toHaveLength(2);
+    expect(payload.pricingOptions[0]).toMatchObject({
+      name: '30 ml Perfume',
+      price: 1290,
+      seatsPerUnit: 1,
+      description: 'Take home 1 bottle',
+    });
+    expect(payload.pricingOptions[1]).toMatchObject({
+      name: 'Buddy Pack (2 people)',
+      price: 2400,
+      seatsPerUnit: 2,
+    });
+  });
+
+  it('locks package option prices at ฿0 for unverified Studios and resets paid package tiers on "Save draft & verify Studio"', async () => {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeListing({
+        status: 'paused',
+        price: 1290,
+        pricingOptions: [
+          { id: 'solo', name: '30 ml', price: 1290, seatsPerUnit: 1 },
+        ],
+        promptPayQr: undefined,
+      }),
+      studio: unverifiedStudio,
+      error: null,
+    });
+
+    await mount('/host/clay-a/edit?step=2');
+    expect(el('#host-package-price-0').disabled).toBe(true);
+    expect(el('#host-package-price-0').value).toBe('1290');
+    expect(text()).toContain('Set all Free (฿0)');
+
+    await press('Save draft & verify Studio');
+    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
+    expect(mocks.updateListing.mock.calls[0]![1]).toMatchObject({
+      price: 0,
+      status: 'paused',
+      pricingOptions: [
+        { id: 'solo', name: '30 ml', price: 0, seatsPerUnit: 1 },
+      ],
+    });
+    expect(text()).toContain('VERIFY STUDIO PAGE');
+  });
+
+  it('preserves legacy free_24h and reschedule_48h policies on edit and allows switching to Non-refundable', async () => {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeListing({
+        cancellationPolicy:
+          'Non-refundable. Reschedule by contacting the host at least 48 hours before session start.',
+        cancellationPolicyCode: 'reschedule_48h',
+      }),
+      studio: approvedStudio,
+      error: null,
+    });
+
+    await mount('/host/clay-a/edit?step=3');
+    expect(text()).toContain('No refund · Reschedule ≥48h');
+    expect(text()).toContain('Legacy');
+    expect(text()).toContain('Switch to Non-refundable');
+
+    await press('Switch to Non-refundable');
+    expect(text()).not.toContain('Legacy');
+    expect(text()).toContain('Policy: Non-refundable');
+
+    await press('SAVE CHANGES');
+    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
+    expect(mocks.updateListing.mock.calls[0]![1].cancellationPolicy).toBe(
+      'non_refundable',
+    );
   });
 });

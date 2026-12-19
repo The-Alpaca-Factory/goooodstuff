@@ -382,8 +382,9 @@ describe('Listing form: new Listing defaults', () => {
     );
     expect(text()).toContain('Intended for adults · 18+');
     expect(text()).toContain('8');
-    expect(button('24h Free Cancellation').getAttribute('aria-checked')).toBe(
-      'true',
+    expect(text()).toContain('Non-refundable');
+    expect(text()).toContain(
+      'Any cancellation or reschedule must be arranged directly',
     );
     expect(labelled('Remove photo 1')).toBeNull();
     expect(text()).toContain('0/8');
@@ -449,7 +450,7 @@ describe('Listing form: loading an existing Listing', () => {
       'false',
     );
     expect(pressed('3 hrs')).toBe('true');
-    expect(button('Non-refundable').getAttribute('aria-checked')).toBe('true');
+    expect(text()).toContain('Policy: Non-refundable');
     expect(text()).toContain('SAVE CHANGES');
     expect(text()).not.toContain('SAVE DRAFT');
   });
@@ -716,12 +717,13 @@ describe('Listing form: saving & double-click protection', () => {
       highlights: [],
       level: 'Beginner friendly',
       price: 0,
+      pricingOptions: [],
       youthAllowed: false,
       youthPrice: 0,
       youthNote: 'Adults only (18+)',
       durationHours: 2,
       maxGroupSize: 8,
-      cancellationPolicy: 'free_24h',
+      cancellationPolicy: 'non_refundable',
       images: [],
       video: null,
       about: {
@@ -756,7 +758,7 @@ describe('Listing form: saving & double-click protection', () => {
     await click(labelled('Increase capacity'));
     await scheduleFixedRound('10:00');
     await goToStep(3);
-    await press('Non-refundable');
+    expect(text()).toContain('Non-refundable');
     await press('PUBLISH WORKSHOP');
 
     expect(mocks.createListing).toHaveBeenCalledTimes(1);
@@ -802,6 +804,7 @@ describe('Listing form: saving & double-click protection', () => {
       highlights: ['All materials included'],
       level: 'All levels',
       price: 500,
+      pricingOptions: [],
       youthAllowed: false,
       youthPrice: 500,
       youthNote: 'Adults only (18+)',

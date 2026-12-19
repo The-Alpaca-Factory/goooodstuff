@@ -712,13 +712,14 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }),
     ).toBeEnabled();
 
-    // Explicitly select 24h Free Cancellation radio
-    await hostPage
-      .getByRole('radio', { name: '24h Free Cancellation' })
-      .click();
+    // New Listings default to Non-refundable and display the direct-contact policy card
+    await expect(
+      hostPage.getByText('Non-refundable', { exact: true }),
+    ).toBeVisible();
+    await expect(hostPage.getByText('Policy: Non-refundable')).toBeVisible();
     await expect(
       hostPage.getByRole('radio', { name: '24h Free Cancellation' }),
-    ).toHaveAttribute('aria-checked', 'true');
+    ).toHaveCount(0);
 
     // Upload real generated Static PromptPay QR PNG to Supabase Storage
     const qrPngBuffer = await generatePromptPayQrPng(hostPage);
@@ -764,13 +765,14 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     // Resolve the created Listing ID and slug directly from Postgres for deterministic checks & cleanup
     const { data: dbListing, error: dbListingError } = await adminClient
       .from('listings')
-      .select('id, slug')
+      .select('id, slug, cancellation_policy')
       .eq('studio_id', createdStudioId!)
       .eq('title', listingTitle)
       .single();
 
     expect(dbListingError).toBeNull();
     expect(dbListing).toBeTruthy();
+    expect(dbListing!.cancellation_policy).toBe('non_refundable');
     createdListingId = dbListing!.id as string;
     createdListingSlug = dbListing!.slug as string;
 
@@ -962,8 +964,15 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await saveScreenshotIfEnabled(guestPage, '04-verified-review.png');
 
     // -------------------------------------------------------------------------
-    // 7. Guest >24h Self-Cancel & Host Refund Tracking
+    // 7. Guest >24h Self-Cancel & Host Refund Tracking (legacy free_24h Listing)
     // -------------------------------------------------------------------------
+    // Switch the listing to legacy free_24h in Postgres so the 2nd booking tests self-cancellation & refund flow.
+    const { error: legacyPolicyError } = await adminClient
+      .from('listings')
+      .update({ cancellation_policy: 'free_24h' })
+      .eq('id', createdListingId!);
+    expect(legacyPolicyError).toBeNull();
+
     // Pick the furthest future Session (SessionBuilder creates DISCOVER_DATES[3], >48h out)
     const { data: futureSessions, error: sessionsError } = await adminClient
       .from('sessions')
