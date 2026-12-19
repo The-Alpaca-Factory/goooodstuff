@@ -30,6 +30,9 @@ export const queryKeys = {
     [...user(userId), 'host', 'bookingSummaries', studioId] as const,
   hostGuestBookings: (userId: string, listingId: string) =>
     [...user(userId), 'host', 'guests', 'bookings', listingId] as const,
+  // Prefix of every Guest List read of this Host.
+  hostGuestScope: (userId: string) =>
+    [...user(userId), 'host', 'guests'] as const,
   adminStudioQueue: (userId: string) =>
     [...user(userId), 'admin', 'studioQueue'] as const,
   reviewEligibility: (userId: string, listingId: string) =>
