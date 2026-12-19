@@ -37,6 +37,13 @@ export const queryKeys = {
     [...user(userId), 'admin', 'studioQueue'] as const,
   reviewEligibility: (userId: string, listingId: string) =>
     [...user(userId), 'reviewEligibility', listingId] as const,
+  // Prefix of the list and the unread count: #562 invalidates it after a read.
+  userNotificationsScope: (userId: string) =>
+    [...user(userId), 'notifications'] as const,
+  userNotifications: (userId: string) =>
+    [...user(userId), 'notifications', 'list'] as const,
+  userUnreadNotificationCount: (userId: string) =>
+    [...user(userId), 'notifications', 'unreadCount'] as const,
   discoverListings: () => ['listings', 'discover'] as const,
   savedListings: (slugs: readonly string[]) =>
     ['listings', 'saved', [...slugs].sort()] as const,
