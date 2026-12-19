@@ -55,6 +55,7 @@ bun run test:integration
 # Playwright browser E2E suite at 390 x 844 (lifecycle + back navigation).
 # Needs a local Supabase and .env.local (see AGENTS.md); CI runs it as the E2E workflow.
 bun run test:e2e
+# The PWA specs (pwa*.spec.ts and push*.spec.ts) run only with E2E_TARGET=worker, against the built app.
 ```
 
 ## Production MVP Setup & Deployment
@@ -158,7 +159,7 @@ The app runs on Cloudflare Workers with static assets (`wrangler.jsonc`, `public
 
 The environments are isolated: separate Workers, Supabase projects, Cloudflare API tokens and GitHub environments. Never put a production value in `dev` or at repo level.
 
-**Service worker (#444, ADR 0015).** Production builds and PR previews register `sw.js` (source: `sw/sw.ts`, registration: `src/pwa/serviceWorker.ts`). It precaches the app shell and never caches pages, `/api/*`, Supabase calls or signed URLs. To remove it from every browser, deploy a build with `VITE_SW_KILL_SWITCH=true`: the new `sw.js` clears the caches and unregisters itself. Keep registration in place until the old workers are gone.
+**Service worker (#444, ADR 0015).** Production builds and PR previews register `sw.js` (source: `sw/sw.ts`, registration: `src/pwa/serviceWorker.ts`). It precaches the app shell and never caches pages, `/api/*`, Supabase calls or signed URLs. To remove it from every browser, deploy a build with `VITE_SW_KILL_SWITCH=true`: the new `sw.js` clears the caches and unregisters itself. Keep registration in place until the old workers are gone. The steps are in [`docs/pwa-off-switch.md`](docs/pwa-off-switch.md), and the phone test list is in [`docs/pwa-device-checklist.md`](docs/pwa-device-checklist.md).
 
 Each GitHub environment needs:
 

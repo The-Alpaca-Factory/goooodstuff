@@ -18,13 +18,6 @@ const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL || 'http://x').hostname.split('.')[0]}-auth-token`;
 
-// The worker is registered only by a production build, and the Slip Check needs the Worker.
-test.skip(
-  process.env.E2E_TARGET !== 'worker',
-  'The service worker needs the built app (E2E_TARGET=worker)',
-);
-test.use({ serviceWorkers: 'allow' });
-
 const PLAIN_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
@@ -195,7 +188,7 @@ test.describe('Service worker (#444)', () => {
   }) => {
     await page.goto('/discover');
     await waitForControl(page);
-    // The first request can warm the Worker's row cache, so allow a few tries.
+    // The Worker keeps the list for 60 seconds (LISTINGS_TTL_MS), and an earlier spec may have left it empty, so allow for that.
     await expect
       .poll(
         async () => {
@@ -206,7 +199,7 @@ test.describe('Service worker (#444)', () => {
             cards: html.includes('id="gs-listings"'),
           };
         },
-        { timeout: 20_000 },
+        { timeout: 75_000 },
       )
       .toEqual({ viaWorker: true, cards: true });
     // A page load through the active worker shows the cards without a client fetch.

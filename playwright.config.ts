@@ -5,6 +5,9 @@ const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 // CI sets E2E_TARGET=worker to test the built app through the Worker; local runs use the Vite dev server.
 const USE_WORKER = process.env.E2E_TARGET === 'worker';
 
+// Specs that need the service worker: they run in the 'pwa' project.
+const PWA_SPECS = /(pwa|push)[^/]*\.spec\.ts$/;
+
 // wrangler.jsonc lists the secrets the Worker reads, and the VAPID keys are not in it (push is optional), so .dev.vars cannot turn push on. The push test passes a throwaway pair with --var instead.
 const { E2E_VAPID_PUBLIC_KEY, E2E_VAPID_PRIVATE_KEY } = process.env;
 const VAPID_VARS =
@@ -27,11 +30,23 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     viewport: { width: 390, height: 844 },
-    // The PWA tests opt in with test.use({ serviceWorkers: 'allow' }).
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  projects: [
+    { name: 'app', testIgnore: PWA_SPECS },
+    // Only this project runs with service workers on, and only against the built app (the Vite dev server registers none).
+    ...(USE_WORKER
+      ? [
+          {
+            name: 'pwa',
+            testMatch: PWA_SPECS,
+            use: { serviceWorkers: 'allow' as const },
+          },
+        ]
+      : []),
+  ],
   webServer: {
     command: USE_WORKER
       ? `npx wrangler dev --ip 127.0.0.1 --port ${E2E_PORT}${VAPID_VARS}`

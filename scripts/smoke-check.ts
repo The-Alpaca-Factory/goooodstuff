@@ -17,6 +17,31 @@ export function supabaseListingsUrl(supabaseUrl: string): string {
 
 type Fetch = typeof fetch;
 
+type ManifestIcon = { src?: unknown };
+
+// A missing file on the Worker falls back to the app HTML with status 200, so the status alone proves nothing.
+function looksLikeHtml(contentType: string | null, body: string): boolean {
+  return (
+    /text\/html/i.test(contentType ?? '') ||
+    /^\s*<(!doctype|html)\b/i.test(body)
+  );
+}
+
+export function iconUrls(manifest: unknown, base: string): string[] {
+  const icons = (manifest as { icons?: ManifestIcon[] } | null)?.icons;
+  if (!Array.isArray(icons)) return [];
+  return icons
+    .map((icon) => (typeof icon?.src === 'string' ? icon.src : ''))
+    .filter(Boolean)
+    .map((src) => new URL(src, `${base}/`).href);
+}
+
+// The worker must be revalidated on every visit, or a bad one cannot be replaced (ADR 0015).
+export function revalidatesEveryVisit(cacheControl: string | null): boolean {
+  const value = (cacheControl ?? '').toLowerCase();
+  return /\bno-cache\b|\bno-store\b|\bmax-age=0\b/.test(value);
+}
+
 // Errors never include the anon key: they end up in public CI logs.
 export async function smokeCheck(
   baseUrl: string,
@@ -54,6 +79,65 @@ export async function smokeCheck(
     const html = await deep.text();
     if (deep.status !== 200 || !isSpaShell(html)) {
       errors.push(`/discover did not return the app (status ${deep.status}).`);
+    }
+  }
+
+  const manifest = await get(`${base}/manifest.webmanifest`);
+  if (manifest) {
+    const body = await manifest.text();
+    const type = manifest.headers.get('content-type');
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      parsed = null;
+    }
+    if (manifest.status !== 200) {
+      errors.push(
+        `/manifest.webmanifest returned ${manifest.status}, expected 200.`,
+      );
+    } else if (looksLikeHtml(type, body) || parsed === null) {
+      errors.push('/manifest.webmanifest did not return a JSON manifest.');
+    } else if (!/json/i.test(type ?? '')) {
+      errors.push(
+        `/manifest.webmanifest has content type ${type ?? 'none'}, expected JSON.`,
+      );
+    } else {
+      const urls = iconUrls(parsed, base);
+      if (urls.length === 0) {
+        errors.push('/manifest.webmanifest lists no icons.');
+      }
+      for (const url of urls) {
+        const icon = await get(url);
+        if (!icon) continue;
+        const iconType = icon.headers.get('content-type') ?? '';
+        if (icon.status !== 200) {
+          errors.push(`Icon ${url} returned ${icon.status}, expected 200.`);
+        } else if (!/^image\//i.test(iconType)) {
+          errors.push(
+            `Icon ${url} has content type ${iconType || 'none'}, expected an image.`,
+          );
+        }
+      }
+    }
+  }
+
+  const worker = await get(`${base}/sw.js`);
+  if (worker) {
+    const body = await worker.text();
+    const type = worker.headers.get('content-type');
+    if (worker.status !== 200) {
+      errors.push(`/sw.js returned ${worker.status}, expected 200.`);
+    } else if (looksLikeHtml(type, body)) {
+      errors.push('/sw.js returned the app HTML, not the worker file.');
+    } else if (!/javascript/i.test(type ?? '')) {
+      errors.push(
+        `/sw.js has content type ${type ?? 'none'}, expected JavaScript.`,
+      );
+    } else if (!revalidatesEveryVisit(worker.headers.get('cache-control'))) {
+      errors.push(
+        `/sw.js has Cache-Control "${worker.headers.get('cache-control') ?? 'none'}", expected no-cache.`,
+      );
     }
   }
 
