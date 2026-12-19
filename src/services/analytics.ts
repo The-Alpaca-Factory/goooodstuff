@@ -1,5 +1,6 @@
 import { sanitizeCapture, sanitizeProps } from '../utils/analyticsSanitize';
 import { scrubDeep } from '../utils/scrubPii';
+import { detectStandalone } from '../pwa/installState';
 
 export type AnalyticsEvent =
   | 'discover_viewed'
@@ -15,7 +16,17 @@ export type AnalyticsEvent =
   | 'signup_completed'
   | 'login_completed'
   | 'booking_cancelled'
-  | 'session_cancelled';
+  | 'session_cancelled'
+  | 'install_prompt_shown'
+  | 'install_prompt_accepted'
+  | 'install_prompt_closed'
+  | 'app_installed'
+  | 'standalone_first_open'
+  | 'push_prompt_shown'
+  | 'push_prompt_allowed'
+  | 'push_prompt_blocked'
+  | 'notification_opened'
+  | 'app_update_applied';
 
 export type AnalyticsProps = {
   listing_slug?: string;
@@ -24,6 +35,11 @@ export type AnalyticsProps = {
   method?: 'password' | 'google' | 'email_link';
   cancelled_by?: 'guest';
   guests_affected?: number;
+  // Where a prompt was shown, such as a screen name
+  surface?: string;
+  offer?: 'native' | 'ios' | 'in-app';
+  // The kind of notification (a plain name); never an endpoint, ID or text
+  notification_kind?: string;
 };
 
 export interface AnalyticsClient {
@@ -190,7 +206,12 @@ const POSTHOG_ENV = (
   import.meta.env.VITE_POSTHOG_ENV as string | undefined
 )?.trim();
 
-export type EventTags = { environment: string; release?: string };
+export type DisplayMode = 'browser' | 'standalone';
+export type EventTags = {
+  environment: string;
+  release?: string;
+  display_mode?: DisplayMode;
+};
 
 // Without consent (dev) only errors go out; their payload is scrubbed of emails, phones and auth tokens.
 // The tags are set here, not with register(), because posthog-js reset() clears registered properties.
@@ -205,6 +226,11 @@ export function prepareOutgoingEvent<
       : sanitizeCapture(event);
   if (!tags) return cleaned;
   return { ...cleaned, properties: { ...cleaned.properties, ...tags } };
+}
+
+// Read at send time, so every event says how the app runs right now
+function getDisplayMode(): DisplayMode {
+  return detectStandalone() ? 'standalone' : 'browser';
 }
 
 const EVENT_TAGS: EventTags = {
@@ -241,7 +267,10 @@ function loadPostHog(): Promise<AnalyticsClient> {
       // Stays silent until the module opts in after consent
       opt_out_capturing_by_default: true,
       before_send: (event) =>
-        prepareOutgoingEvent(event, analytics.isConsented(), EVENT_TAGS),
+        prepareOutgoingEvent(event, analytics.isConsented(), {
+          ...EVENT_TAGS,
+          display_mode: getDisplayMode(),
+        }),
     });
     return ph;
   });

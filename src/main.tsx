@@ -8,6 +8,7 @@ import { captureException, startErrorTracking } from './services/analytics';
 import { startBootListingFetch } from './services/listingQuery';
 import { pruneExpiredCheckout } from './checkout/checkout';
 import { startInstallCapture } from './pwa/installState';
+import { captureNotificationOpen } from './pwa/notificationOpen';
 import { reloadOnce } from './pwa/reload';
 
 // A deploy removes old hashed chunks, so a stale tab fails to load a lazy page; reload once to get the new build
@@ -27,6 +28,7 @@ if (
   void import('./pages/ListingDetailPage');
 }
 
+captureNotificationOpen();
 pruneExpiredCheckout();
 startInstallCapture();
 
