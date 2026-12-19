@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { supabasePreconnect } from './vite-plugins/supabasePreconnect';
 import { earlyListingsFetch } from './vite-plugins/earlyListingsFetch';
 import { inlineCss } from './vite-plugins/inlineCss';
+import { webManifest } from './vite-plugins/webManifest';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
@@ -29,6 +30,7 @@ export default defineConfig(({ mode }) => {
       supabasePreconnect(env.VITE_SUPABASE_URL),
       earlyListingsFetch(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY),
       inlineCss(),
+      webManifest(env.VITE_POSTHOG_ENV),
     ],
     resolve: {
       alias: {

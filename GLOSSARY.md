@@ -27,6 +27,10 @@ _Avoid_: Explorer, Participant, Customer, Attendee
 **Walk-in Guest**:
 A **Guest** added directly to a **Session**'s **Guest List** by a **Host** outside the online checkout flow.
 
+**Installed App**:
+The app opened from a home screen icon on a phone, with no browser bar. It opens on **Discover**, and its name, icon and shortcuts come from the web app manifest. A build outside production is named "Goooodstuff Dev".
+_Avoid_: PWA (in UI copy), Native app
+
 **Host**:
 A **User** who has completed **Host Onboarding** to operate a **Studio** and publish **Listings**.
 _Avoid_: Organizer, Teacher, Vendor
