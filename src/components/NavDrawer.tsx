@@ -35,7 +35,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { user } = useAuthSession();
   const { dbProfile } = useAccount();
   const { offer } = useInstall();
-  const install = useInstallAction(offer);
+  const install = useInstallAction(offer, 'menu');
 
   const signedIn = isUserSignedIn({
     hasSupabaseUser: Boolean(user),

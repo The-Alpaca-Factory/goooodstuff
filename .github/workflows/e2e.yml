@@ -65,6 +65,10 @@ jobs:
             echo "SLIP_CHECK_ENABLED=true"
             echo "SLIP_VERIFIER=stub"
           } > .dev.vars
+          # A throwaway VAPID pair turns push on for the push opt-in test (#451). The config passes it to wrangler with --var.
+          keys="$(bun scripts/generate-vapid-keys.ts)"
+          echo "::add-mask::$(echo "$keys" | sed -n 's/^VAPID_PRIVATE_KEY=//p')"
+          echo "$keys" | sed -n -e 's/^VAPID_PUBLIC_KEY=/E2E_VAPID_PUBLIC_KEY=/p' -e 's/^VAPID_PRIVATE_KEY=/E2E_VAPID_PRIVATE_KEY=/p' >> "$GITHUB_ENV"
       - run: bun run build
       # The production CSP only allows https://*.supabase.co, so the browser could not reach the local Supabase.
       - name: Allow the local Supabase in the CSP of the test build

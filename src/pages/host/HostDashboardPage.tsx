@@ -32,6 +32,7 @@ import {
 } from '../../components/host/HostDashboardNotices';
 import { NotificationBell } from '../../components/notifications/NotificationBell';
 import { InstallCard } from '../../components/install/InstallCard';
+import { PushCard } from '../../components/push/PushCard';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import {
   countListingsByStatus,
@@ -334,6 +335,14 @@ export default function HostDashboardPage() {
       {isDashboardReady && hasStudio && justOnboarded && (
         <div className="shrink-0 px-5">
           <InstallCard surface="host_studio" flag="justOnboarded" />
+          <PushCard
+            surface="host_studio"
+            flag="justOnboarded"
+            copy={{
+              title: 'Know when a Guest books',
+              text: 'Get a message on this phone for new bookings. Turn it off any time in your Profile.',
+            }}
+          />
         </div>
       )}
 

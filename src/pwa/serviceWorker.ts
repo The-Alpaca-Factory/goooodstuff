@@ -1,5 +1,6 @@
 import type { Workbox } from 'workbox-window';
 import { reloadOnce } from './reload';
+import { markUpdateApplied } from './updateApplied';
 
 export interface ServiceWorkerHooks {
   // A new worker is installed and waiting. Ask the Guest, then call applyServiceWorkerUpdate().
@@ -55,5 +56,6 @@ export function applyServiceWorkerUpdate(): void {
   const wb = workbox;
   if (!wb) return;
   applying = true;
+  markUpdateApplied();
   wb.messageSkipWaiting();
 }

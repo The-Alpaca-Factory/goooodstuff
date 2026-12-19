@@ -30,6 +30,7 @@ import { TicketCard } from '../components/booking/TicketCard';
 import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { InstallCard } from '../components/install/InstallCard';
+import { PushCard } from '../components/push/PushCard';
 import { SlipCheckPanel } from '../components/booking/SlipCheckPanel';
 import { createListingNavState } from '../utils/navigation';
 import type { Booking } from '../types';
@@ -280,6 +281,16 @@ export default function TicketConfirmationPage() {
         )}
 
         {justBooked && <InstallCard surface="ticket" flag="justBooked" />}
+        {justBooked && (
+          <PushCard
+            surface="ticket"
+            flag="justBooked"
+            copy={{
+              title: 'Get a message when your booking changes',
+              text: 'We tell you when the Host confirms or changes your booking. Turn it off any time in your Profile.',
+            }}
+          />
+        )}
 
         <div className="mt-6 space-y-2.5">
           {isSupabaseBooking &&
