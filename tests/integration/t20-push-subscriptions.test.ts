@@ -168,6 +168,33 @@ describe('T20 (#450): Push Subscriptions', () => {
     ]);
   });
 
+  it('lets the owner save the same endpoint again with new keys', async () => {
+    const url = endpoint();
+    await save(alice, url, 'Phone');
+    const { error } = await alice.client.rpc('save_push_subscription', {
+      p_endpoint: url,
+      p_p256dh: 'new-p256dh',
+      p_auth: 'new-auth',
+      p_device_label: 'Phone 2',
+    });
+    expect(error).toBeNull();
+    const { data } = await rowsOf(alice, url);
+    expect(data).toHaveLength(1);
+    expect(data?.[0]).toMatchObject({
+      p256dh: 'new-p256dh',
+      auth: 'new-auth',
+      device_label: 'Phone 2',
+    });
+  });
+
+  it('handles two simultaneous first saves without an error', async () => {
+    const url = endpoint();
+    const results = await Promise.all([save(alice, url), save(alice, url)]);
+    expect(results.map((r) => r.error)).toEqual([null, null]);
+    const { data } = await rowsOf(alice, url);
+    expect(data).toHaveLength(1);
+  });
+
   it('refuses a signed-out caller and an endpoint that is not HTTPS', async () => {
     const anon = await createAnonClient().rpc('save_push_subscription', {
       p_endpoint: endpoint(),

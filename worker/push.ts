@@ -128,6 +128,8 @@ async function sendToDevice(
       );
       const response = await fetchImpl(device.endpoint, {
         ...request,
+        // A redirect would send the encrypted message to another host, so a 3xx is a failure
+        redirect: 'manual',
         signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       });
       status = response.status;

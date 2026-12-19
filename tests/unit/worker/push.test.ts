@@ -251,6 +251,26 @@ describe('deliverPush', () => {
     }
   });
 
+  it('does not follow a redirect and treats a 3xx as a failure', async () => {
+    const vapid = await makeVapid();
+    const { db, deleted, updated } = fakeDb([await device('redir')]);
+    const fetchImpl = respond(307);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await deliverPush(
+      { env: { ...vapid } as never, fetch: fetchImpl as never, db },
+      'user-1',
+      MESSAGE,
+      { retryDelayMs: 0 },
+    );
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl.mock.calls[0][1]).toMatchObject({ redirect: 'manual' });
+    expect(deleted).toEqual([]);
+    expect(updated).toEqual([]);
+    expect(errors.mock.calls.flat().join('\n')).not.toContain('secret-token');
+  });
+
   it('skips a stored endpoint that is not on the allowed list', async () => {
     const vapid = await makeVapid();
     const bad = { ...(await device('bad')), endpoint: 'https://evil.test/x' };

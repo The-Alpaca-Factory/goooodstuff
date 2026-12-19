@@ -50,6 +50,7 @@ set search_path = public
 as $$
 declare
   v_user_id uuid := auth.uid();
+  v_label text := nullif(trim(coalesce(p_device_label, '')), '');
   v_owner uuid;
   v_p256dh text;
   v_auth text;
@@ -59,31 +60,46 @@ begin
       using errcode = '42501';
   end if;
 
-  select user_id, p256dh, auth
-    into v_owner, v_p256dh, v_auth
-    from public.push_subscriptions
-   where endpoint = p_endpoint
-     for update;
+  -- Two attempts: a simultaneous first save of the same endpoint can win the insert, and the second pass then finds its row
+  for attempt in 1..2 loop
+    select user_id, p256dh, auth
+      into v_owner, v_p256dh, v_auth
+      from public.push_subscriptions
+     where endpoint = p_endpoint
+       for update;
 
-  if not found then
-    insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, device_label)
-    values (v_user_id, p_endpoint, p_p256dh, p_auth, nullif(trim(coalesce(p_device_label, '')), ''));
+    if not found then
+      begin
+        insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, device_label)
+        values (v_user_id, p_endpoint, p_p256dh, p_auth, v_label);
+        return;
+      exception when unique_violation then
+        continue;
+      end;
+    end if;
+
+    -- The owner may refresh their own keys. Only the browser that owns a subscription knows its keys, so a move
+    -- to another User needs the stored keys: a User who merely learns an endpoint cannot take it over.
+    if v_owner is distinct from v_user_id
+       and (v_p256dh is distinct from p_p256dh or v_auth is distinct from p_auth) then
+      raise exception 'push_endpoint_conflict'
+        using errcode = 'PT409',
+              hint = 'This endpoint is saved with different keys.';
+    end if;
+
+    update public.push_subscriptions
+       set user_id = v_user_id,
+           p256dh = p_p256dh,
+           auth = p_auth,
+           device_label = v_label,
+           created_at = case when v_owner = v_user_id then created_at else now() end,
+           last_used_at = null
+     where endpoint = p_endpoint;
     return;
-  end if;
+  end loop;
 
-  -- Only the browser that owns the subscription knows its keys, so a User who merely learns an endpoint cannot take it over
-  if v_p256dh is distinct from p_p256dh or v_auth is distinct from p_auth then
-    raise exception 'push_endpoint_conflict'
-      using errcode = 'PT409',
-            hint = 'This endpoint is saved with different keys.';
-  end if;
-
-  update public.push_subscriptions
-     set user_id = v_user_id,
-         device_label = nullif(trim(coalesce(p_device_label, '')), ''),
-         created_at = case when v_owner = v_user_id then created_at else now() end,
-         last_used_at = null
-   where endpoint = p_endpoint;
+  raise exception 'push_endpoint_conflict'
+    using errcode = 'PT409', hint = 'Try again.';
 end;
 $$;
 
