@@ -40,7 +40,7 @@ A Goooodstuff staff member who reviews **Host Verification** requests.
 _Avoid_: Moderator, Superuser
 
 **Studio**:
-The brand or collective identity under which a **Host** publishes **Listings**, keeps default venue settings, and receives payments. One **Host** owns exactly one **Studio**.
+The brand or collective identity under which a **Host** publishes **Listings** and keeps default venue settings (default meeting point, arrival directions, and Google Maps link). One **Host** owns exactly one **Studio**.
 
 **Host Studio**:
 The area of the app where a **Host** manages their **Studio**, **Listings**, **Sessions** and **Guest Lists**.
@@ -83,29 +83,29 @@ _Avoid_: Favorite, Wishlist
 ### Offerings & Scheduling
 
 **Listing**:
-A reusable catalog entry for any host-led local gathering (hands-on classes, socials, walks, wellness sessions, or outdoor outings), defining its content, location, pricing, **Package Options**, **Cancellation Policy**, and **Static PromptPay QR**. User-facing brand copy may still say "workshop" for marketing voice, while the domain model and code always use **Listing**.
+A reusable catalog entry for any host-led local gathering (hands-on classes, socials, walks, wellness sessions, or outdoor outings), defining its photos, **Categories**, free-text IG/FB caption (`about.intro`) with auto-derived `tagline` (≤ 140 chars), `highlights` chips, `takeHome`, kids age-range option (`youth_allowed`, `youth_note`), location (inheriting **Studio** default venue & Google Maps link with per-**Listing** override), pricing, **Package Options**, **Cancellation Policy**, and per-**Listing** **Static PromptPay QR**. User-facing brand copy may still say "workshop" for marketing voice, while the domain model and code always use **Listing**.
 _Avoid_: Activity, Experience, Workshop (in domain/code)
 
 **Category**:
-The kind of gathering a **Listing** is: Craft, Food, Culture, Wellness, Outdoor, Social or Other.
+The kind of gathering a **Listing** is: Craft, Food, Culture, Wellness, Outdoor, Social or Other. A **Listing** supports multi-select **Categories** (`categories`) and optional custom specialties (`custom_categories`), keeping the primary `category` and `custom_category_label` synced to the first selection.
 _Avoid_: Type, Tag
 
 **Free Listing**:
-A **Listing** priced at ฿0 with no paid **Package Options**. Any **Studio** can publish one, verified or not.
+A **Listing** priced at ฿0 with no paid **Package Options**. Any **Studio** can publish one, verified or not. New **Listings** default to ฿0, and unapproved **Studios** have the price locked at ฿0 in the UI (#195; DB trigger tracked in #327).
 
 **Paid Listing**:
-A **Listing** priced above ฿0 or offering any paid **Package Option**. Only an **Approved** **Studio** with a **Static PromptPay QR** can publish one.
+A **Listing** priced above ฿0 or offering any paid **Package Option**. Only an **Approved** **Studio** with a per-**Listing** **Static PromptPay QR** can publish one.
 
 **Package Option**:
 A named pricing option on a **Listing** with a fixed price and number of **Seats** per unit (such as a group pass or materials bundle).
 
 **Published**:
-A **Listing** visible on **Discover** and open for **Bookings**. The opposite is **Paused**.
+A **Listing** visible on **Discover** and open for **Bookings**. The lifecycle is one-way (**Draft** → **Published**): once **Published**, a **Listing** cannot revert to **Draft**.
 _Avoid_: Live, Active
 
-**Paused**:
-A **Listing** hidden from **Discover** and closed to new **Bookings**. New **Listings** start **Paused**.
-_Avoid_: Draft, Archived, Inactive
+**Draft**:
+An unpublished **Listing** hidden from **Discover** and closed to new **Bookings**. New **Listings** and **Listings** created via 1-tap Duplicate start as **Draft** (with 0 **Sessions**). For backward compatibility, the database retains `'paused'` as the stored status value.
+_Avoid_: Paused (in UI/domain terminology), Archived, Inactive
 
 **Session**:
 A specific scheduled occurrence (date, start time, duration, and **Capacity**) of a **Listing** that **Guests** book into. A **Session** is **Open**, **Full** or **Cancelled**.
@@ -123,7 +123,7 @@ _Avoid_: Spot, Ticket (a **Ticket** is the pass for a whole **Booking**)
 A standard **Seat** for one adult in a **Session**.
 
 **Youth Seat**:
-A **Seat** for a young person at the **Listing**'s youth price, offered only when the **Host** allows youth.
+A **Seat** for a young person within the **Listing**'s kids age range (`youth_allowed`, `youth_note`), offered only when the **Host** enables the kids option (flat-priced at `youth_price = price` in the creation wizard).
 _Avoid_: Child ticket, Kid seat
 
 **Session Cancellation**:
@@ -184,7 +184,7 @@ The check-in pass (with unique code and QR) issued to a **Guest** once a **Booki
 _Avoid_: Pass, Voucher, Receipt
 
 **Static PromptPay QR**:
-A **Host**-uploaded Thai PromptPay QR image that transfers funds directly into the **Host**'s bank account without an embedded transaction amount. Goooodstuff decodes it at upload into a **PromptPay Target**.
+A **Host**-uploaded Thai PromptPay QR image configured per **Listing** (no **Studio** default QR) that transfers funds directly into the **Host**'s bank account without an embedded transaction amount. Goooodstuff decodes it at upload into a **PromptPay Target**.
 _Avoid_: Dynamic QR, Platform QR
 
 **PromptPay Target**:
