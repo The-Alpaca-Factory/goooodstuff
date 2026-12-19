@@ -85,8 +85,9 @@ test.describe('Push opt-in (#451)', () => {
   let guestLogin = { email: '', password: '' };
   let hostLogin = { email: '', password: '' };
 
+  let userCount = 0;
   async function createUser(role: 'host' | 'guest') {
-    const email = `e2e-push-${role}-${token}@goooodstuff.test`;
+    const email = `e2e-push-${role}-${token}-${userCount++}@goooodstuff.test`;
     const password = `E2ePass!${crypto.randomBytes(10).toString('hex')}`;
     const { data, error } = await admin.auth.admin.createUser({
       email,
@@ -114,11 +115,8 @@ test.describe('Push opt-in (#451)', () => {
 
   test.beforeAll(async () => {
     const host = await createUser('host');
-    const guest = await createUser('guest');
     hostId = host.id;
-    guestId = guest.id;
     hostLogin = { email: host.email, password: host.password };
-    guestLogin = { email: guest.email, password: guest.password };
 
     const { data: studio } = await admin
       .from('studios')
@@ -164,8 +162,17 @@ test.describe('Push opt-in (#451)', () => {
     sessionId = session?.id as string;
   });
 
+  // The Worker allows 10 push calls per minute for one User, so each test gets its own Guest
+  test.beforeEach(async () => {
+    const guest = await createUser('guest');
+    guestId = guest.id;
+    guestLogin = { email: guest.email, password: guest.password };
+  });
+
   test.afterEach(async () => {
     await admin.from('push_subscriptions').delete().eq('user_id', guestId);
+    await admin.from('bookings').delete().eq('guest_user_id', guestId);
+    await admin.auth.admin.deleteUser(guestId);
   });
 
   test.afterAll(async () => {
@@ -175,9 +182,7 @@ test.describe('Push opt-in (#451)', () => {
       await admin.from('listings').delete().eq('id', listingId);
     }
     if (studioId) await admin.from('studios').delete().eq('id', studioId);
-    for (const id of [guestId, hostId]) {
-      if (id) await admin.auth.admin.deleteUser(id);
-    }
+    if (hostId) await admin.auth.admin.deleteUser(hostId);
   });
 
   // Sign-out revokes the whole Auth session, so each test signs in again
