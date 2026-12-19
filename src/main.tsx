@@ -9,9 +9,12 @@ import { startBootListingFetch } from './services/listingQuery';
 import { pruneExpiredCheckout } from './checkout/checkout';
 import { startInstallCapture } from './pwa/installState';
 import { reloadOnce } from './pwa/reload';
+import { connectivity } from './lib/connectivity';
 
 // A deploy removes old hashed chunks, so a stale tab fails to load a lazy page; reload once to get the new build
+// A chunk that fails offline is not a stale deploy; the offline screen reloads once the phone is back
 window.addEventListener('vite:preloadError', () => {
+  if (!navigator.onLine || !connectivity.getSnapshot().online) return;
   reloadOnce();
 });
 
