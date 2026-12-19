@@ -64,7 +64,10 @@ export function DeleteListingModal({
               {listing.title}
             </span>{' '}
             in {listing.neighborhood} ({formatPrice(listing.price)}) will be
-            permanently removed from Host Studio and Discover.
+            permanently removed{' '}
+            {listing.status === 'paused'
+              ? 'from Host Studio.'
+              : 'from Host Studio and Discover.'}
           </p>
 
           {activeGuestCount > 0 ? (
@@ -74,13 +77,14 @@ export function DeleteListingModal({
                 {activeGuestCount}{' '}
                 {activeGuestCount === 1 ? 'active guest' : 'active guests'}
               </span>{' '}
-              booked. Consider pausing it instead if you still want to manage
+              booked. Keep this workshop if you still need to manage guest
               check-ins.
             </div>
           ) : (
             <div className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-[13px] text-muted-foreground">
-              This action cannot be undone. You can always pause a workshop
-              instead to hide it temporarily.
+              {listing.status === 'paused'
+                ? 'This action cannot be undone. Your draft workshop and saved details will be permanently deleted.'
+                : 'This action cannot be undone. This published workshop and its sessions will be permanently removed.'}
             </div>
           )}
 

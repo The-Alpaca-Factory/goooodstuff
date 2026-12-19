@@ -106,9 +106,11 @@ export function VerificationRejectedNotice({
 
 export function ActionErrorNotice({
   message,
+  action,
   onDismiss,
 }: {
   message: string;
+  action?: { label: string; to: string };
   onDismiss: () => void;
 }) {
   return (
@@ -118,7 +120,18 @@ export function ActionErrorNotice({
         className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-[12px] font-semibold text-destructive"
       >
         <AlertCircle size={15} className="mt-0.5 shrink-0" />
-        <p className="flex-1">{message}</p>
+        <div className="min-w-0 flex-1">
+          <p>{message}</p>
+          {action && (
+            <Link
+              to={action.to}
+              className="mt-1 inline-flex items-center gap-1 font-bold text-ink underline underline-offset-2 hover:opacity-80"
+            >
+              <span>{action.label}</span>
+              <ArrowRight size={12} />
+            </Link>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => onDismiss()}

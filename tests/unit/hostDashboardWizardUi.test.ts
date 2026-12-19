@@ -1,0 +1,495 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { createQueryClient } from '../../src/lib/queryClient';
+import { queryKeys } from '../../src/lib/queryKeys';
+import type { StudioRow } from '../../src/lib/supabase';
+import type { Listing } from '../../src/types';
+import { AuthFake, type AuthFakeValue } from './fakes/authFake';
+import { makeWorkshop } from './fixtures';
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mocks = vi.hoisted(() => ({
+  fetchMyStudioListings: vi.fn(),
+  fetchSummaries: vi.fn(),
+  toggle: vi.fn(),
+  duplicate: vi.fn(),
+  remove: vi.fn(),
+  refreshPublicListings: vi.fn(),
+  invalidateListingCache: vi.fn(),
+  showToast: vi.fn(),
+}));
+
+vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
+vi.mock('../../src/services/hostListingsService', () => ({
+  fetchMyStudioListings: mocks.fetchMyStudioListings,
+  toggleListingStatus: mocks.toggle,
+  duplicateListing: mocks.duplicate,
+  deleteListing: mocks.remove,
+}));
+vi.mock('../../src/services/hostGuestsService', () => ({
+  fetchHostStudioBookingSummaries: mocks.fetchSummaries,
+}));
+vi.mock('../../src/services/listingPrefetch', () => ({
+  invalidateListingCache: mocks.invalidateListingCache,
+}));
+vi.mock('../../src/store/appStore', () => ({
+  useAppStore: () => ({
+    profile: { name: 'Host', teachingCategories: [] },
+    showToast: mocks.showToast,
+    refreshPublicListings: mocks.refreshPublicListings,
+  }),
+}));
+vi.mock('../../src/components/NavDrawer', () => ({ NavDrawer: () => null }));
+
+import HostDashboardPage from '../../src/pages/host/HostDashboardPage';
+
+const approvedStudio = {
+  id: 's1',
+  owner_id: 'u1',
+  name: 'Ari Clay Studio',
+  bio: 'Clay studio',
+  primary_neighborhood: 'Ari',
+  verification_status: 'approved',
+  default_google_maps_url: 'https://maps.app.goo.gl/studio-ari',
+  default_meeting_point: 'Soi Ari 4',
+  teaching_categories: ['Craft'],
+} as unknown as StudioRow;
+
+const unverifiedStudio = {
+  ...approvedStudio,
+  verification_status: 'unverified',
+} as unknown as StudioRow;
+
+const publishedWorkshop: Listing = makeWorkshop({
+  id: 'l-pub',
+  slug: 'wheel-throwing',
+  title: 'Wheel Throwing',
+  status: 'published',
+  categories: ['Craft'],
+  price: 0,
+  youthAllowed: false,
+  googleMapsUrl: 'https://maps.app.goo.gl/studio-ari',
+  slots: { '2099-03-10': ['14:00'] },
+});
+
+const readyDraftWorkshop: Listing = makeWorkshop({
+  id: 'l-ready',
+  slug: 'matcha-bowl-draft',
+  title: 'Matcha Bowl Draft',
+  status: 'paused',
+  categories: ['Craft'],
+  about: {
+    intro: 'Hand-build your own matcha bowl',
+    steps: [],
+    included: [],
+    goodToKnow: [],
+  },
+  price: 0,
+  youthAllowed: false,
+  googleMapsUrl: undefined,
+  meetingPoint: 'Soi Ari 4',
+  slots: { '2099-03-12': ['10:00'] },
+});
+
+const incompleteZeroSessionDraft: Listing = makeWorkshop({
+  id: 'l-inc-sessions',
+  slug: 'clay-copy',
+  title: 'Wheel Throwing (Copy)',
+  status: 'paused',
+  categories: ['Craft'],
+  about: {
+    intro: 'Copied workshop ready for dates',
+    steps: [],
+    included: [],
+    goodToKnow: [],
+  },
+  price: 0,
+  youthAllowed: false,
+  googleMapsUrl: 'https://maps.app.goo.gl/studio-ari',
+  slots: {},
+  sessions: [],
+});
+
+const incompleteZeroPhotoDraft: Listing = makeWorkshop({
+  id: 'l-inc-photos',
+  slug: 'blank-draft',
+  title: 'Blank Draft',
+  status: 'paused',
+  images: [],
+  categories: [],
+  about: { intro: '', steps: [], included: [], goodToKnow: [] },
+  price: 0,
+  youthAllowed: false,
+  googleMapsUrl: '',
+  slots: {},
+  sessions: [],
+});
+
+let container: HTMLDivElement;
+let root: Root;
+let client: QueryClient;
+let currentLocation = '';
+let auth: AuthFakeValue;
+
+function LocationProbe() {
+  const loc = useLocation();
+  currentLocation = `${loc.pathname}${loc.search}`;
+  return createElement(
+    'div',
+    { 'data-testid': 'route-target' },
+    currentLocation,
+  );
+}
+
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+async function mountDashboard() {
+  await act(async () =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(
+          AuthFake,
+          { value: auth },
+          createElement(
+            MemoryRouter,
+            { initialEntries: ['/host'] },
+            createElement(
+              Routes,
+              null,
+              createElement(Route, {
+                path: '/host',
+                element: createElement(HostDashboardPage),
+              }),
+              createElement(Route, {
+                path: '/host/:slug/edit',
+                element: createElement(LocationProbe),
+              }),
+              createElement(Route, {
+                path: '*',
+                element: createElement(LocationProbe),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await settle();
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+function findButton(label: string): HTMLButtonElement | undefined {
+  return [...container.querySelectorAll('button')].find((b) => {
+    const aria = b.getAttribute('aria-label') ?? '';
+    const txt = b.textContent ?? '';
+    return aria === label || txt.includes(label);
+  });
+}
+
+async function clickButton(label: string) {
+  const btn = findButton(label);
+  if (!btn) throw new Error(`Button not found: ${label}`);
+  await act(async () => btn.click());
+  await settle();
+}
+
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  client = createQueryClient();
+  currentLocation = '/host';
+  auth = {
+    authLoading: false,
+    forcedSignOutCount: 0,
+    session: null,
+    user: { id: 'u1' },
+    dbProfile: null,
+    dbStudio: approvedStudio,
+    refreshProfileAndStudio: vi.fn(),
+  } as unknown as AuthFakeValue;
+
+  for (const m of Object.values(mocks)) m.mockReset();
+  mocks.fetchSummaries.mockResolvedValue({
+    summariesByListingId: {},
+    error: null,
+  });
+  mocks.refreshPublicListings.mockResolvedValue(undefined);
+  mocks.fetchMyStudioListings.mockResolvedValue({
+    studio: approvedStudio,
+    listings: [publishedWorkshop, readyDraftWorkshop],
+    error: null,
+  });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe('HostDashboardPage: Draft/Published lifecycle (#195)', () => {
+  it('renders All | Published | Drafts tabs, Draft/Published badges, and removes Pause buttons', async () => {
+    await mountDashboard();
+
+    const tabs = [...container.querySelectorAll('[role="tab"]')].map(
+      (t) => t.textContent,
+    );
+    expect(tabs).toEqual(['All2', 'Published1', 'Drafts1']);
+
+    const body = container.textContent ?? '';
+    expect(body).toContain('Draft');
+    expect(body).toContain('Published');
+    expect(body).not.toContain('Paused');
+
+    expect(
+      container.querySelector('[aria-label="Pause Wheel Throwing"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[aria-label="Publish Wheel Throwing"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[aria-label="Publish Matcha Bowl Draft"]'),
+    ).not.toBeNull();
+
+    await clickButton('Drafts');
+    expect(container.textContent).toContain('Matcha Bowl Draft');
+    expect(container.textContent).not.toContain('Wheel Throwing');
+
+    await clickButton('Published');
+    expect(container.textContent).toContain('Wheel Throwing');
+    expect(container.textContent).not.toContain('Matcha Bowl Draft');
+  });
+
+  it('shows Draft-specific empty states when Drafts or Published tab has no listings', async () => {
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [publishedWorkshop],
+      error: null,
+    });
+    await mountDashboard();
+    await clickButton('Drafts');
+    expect(container.textContent).toContain('No draft workshops');
+    expect(container.textContent).not.toContain('paused');
+  });
+
+  it('shows Published-specific empty state when only Drafts exist', async () => {
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [readyDraftWorkshop],
+      error: null,
+    });
+    await mountDashboard();
+    await clickButton('Published');
+    expect(container.textContent).toContain('No published workshops');
+    expect(container.textContent).toContain(
+      'Publish a draft or create a new workshop to go live.',
+    );
+  });
+
+  it('blocks publishing an incomplete Draft (0 sessions) and links to the wizard step', async () => {
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [incompleteZeroSessionDraft],
+      error: null,
+    });
+    await mountDashboard();
+
+    await clickButton('Publish Wheel Throwing (Copy)');
+
+    expect(mocks.toggle).not.toHaveBeenCalled();
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain(
+      'Add at least 1 upcoming session date and time.',
+    );
+    const link = alert?.querySelector('a');
+    expect(link?.getAttribute('href')).toBe('/host/clay-copy/edit?step=2');
+  });
+
+  it('blocks publishing a 0-photo Draft and links to Step 1', async () => {
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [incompleteZeroPhotoDraft],
+      error: null,
+    });
+    await mountDashboard();
+
+    await clickButton('Publish Blank Draft');
+
+    expect(mocks.toggle).not.toHaveBeenCalled();
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('Add at least 1 photo.');
+    expect(alert?.querySelector('a')?.getAttribute('href')).toBe(
+      '/host/blank-draft/edit?step=1',
+    );
+  });
+
+  it('blocks publishing a paid Draft when the Studio is unverified', async () => {
+    const unverifiedPaidDraft = {
+      ...readyDraftWorkshop,
+      price: 900,
+      promptPayQr: { qrImageUrl: 'https://img.test/qr.png' },
+    };
+    auth = { ...auth, dbStudio: unverifiedStudio } as AuthFakeValue;
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: unverifiedStudio,
+      listings: [unverifiedPaidDraft],
+      error: null,
+    });
+    await mountDashboard();
+
+    await clickButton('Publish Matcha Bowl Draft');
+
+    expect(mocks.toggle).not.toHaveBeenCalled();
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('Studio must be verified');
+    expect(alert?.querySelector('a')?.getAttribute('href')).toBe(
+      '/host/matcha-bowl-draft/edit?step=2',
+    );
+  });
+
+  it('publishes a complete Draft using Studio default location and drops Publish button', async () => {
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [readyDraftWorkshop],
+      error: null,
+    });
+    mocks.toggle.mockResolvedValue({
+      listing: { ...readyDraftWorkshop, status: 'published' },
+      error: null,
+    });
+    await mountDashboard();
+
+    await clickButton('Publish Matcha Bowl Draft');
+
+    expect(mocks.toggle).toHaveBeenCalledWith('l-ready', 'published');
+    expect(
+      container.querySelector('[aria-label="Publish Matcha Bowl Draft"]'),
+    ).toBeNull();
+    expect(mocks.invalidateListingCache).toHaveBeenCalledWith(
+      'matcha-bowl-draft',
+    );
+    expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      'Workshop published to Discover',
+    );
+  });
+});
+
+describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => {
+  it('duplicates a listing, shows pending state, stores copy in cache, and navigates to ?step=2', async () => {
+    await mountDashboard();
+
+    const dupRequest = deferred<{
+      listing: Listing | null;
+      error: string | null;
+    }>();
+    mocks.duplicate.mockReturnValue(dupRequest.promise);
+
+    const dupBtn = container.querySelector(
+      '[aria-label="Duplicate Wheel Throwing"]',
+    ) as HTMLButtonElement;
+    expect(dupBtn).not.toBeNull();
+
+    await act(async () => dupBtn.click());
+
+    expect(dupBtn.disabled).toBe(true);
+    expect(dupBtn.textContent).toContain('Duplicating');
+    expect(
+      (
+        container.querySelector(
+          '[aria-label="Delete Wheel Throwing"]',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(mocks.duplicate).toHaveBeenCalledWith('l-pub', {
+      queryClient: client,
+      userId: 'u1',
+    });
+
+    const copied: Listing = {
+      ...publishedWorkshop,
+      id: 'l-copy',
+      slug: 'wheel-throwing-copy',
+      title: 'Wheel Throwing (Copy)',
+      status: 'paused',
+      slots: {},
+      sessions: [],
+    };
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [copied, publishedWorkshop, readyDraftWorkshop],
+      error: null,
+    });
+    await act(async () => {
+      dupRequest.resolve({ listing: copied, error: null });
+    });
+    await settle();
+
+    expect(currentLocation).toBe('/host/wheel-throwing-copy/edit?step=2');
+    const cached = client.getQueryData<{ listings: Listing[] }>(
+      queryKeys.hostListings('u1'),
+    );
+    expect(cached?.listings.some((l) => l.id === 'l-copy')).toBe(true);
+  });
+
+  it('shows an inline error notice and stays on /host if duplication fails', async () => {
+    await mountDashboard();
+    mocks.duplicate.mockResolvedValue({
+      listing: null,
+      error: 'Unable to clone workshop right now.',
+    });
+
+    await clickButton('Duplicate Wheel Throwing');
+
+    expect(currentLocation).toBe('/host');
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('Unable to clone workshop right now.');
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      'Unable to clone workshop right now.',
+    );
+    expect(
+      (
+        container.querySelector(
+          '[aria-label="Duplicate Wheel Throwing"]',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
+
+  it('updates DeleteListingModal copy to avoid suggesting pausing', async () => {
+    await mountDashboard();
+
+    await clickButton('Delete Matcha Bowl Draft');
+    const dialog = container.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('draft workshop');
+    expect(dialog?.textContent).not.toMatch(/pause/i);
+
+    await clickButton('KEEP WORKSHOP');
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+
+    await clickButton('Delete Wheel Throwing');
+    const publishedDialog = container.querySelector('[role="dialog"]');
+    expect(publishedDialog?.textContent).toContain('published workshop');
+    expect(publishedDialog?.textContent).not.toMatch(/pause/i);
+  });
+});

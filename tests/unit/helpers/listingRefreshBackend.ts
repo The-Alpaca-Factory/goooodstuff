@@ -45,8 +45,12 @@ function listing(overrides: Partial<Listing> = {}): Listing {
     id: 'l1',
     slug: SLUG,
     title: 'Pottery Night',
+    categories: ['Craft'],
+    googleMapsUrl: 'https://maps.app.goo.gl/pottery',
     price: 0,
+    youthAllowed: false,
     youthPrice: 0,
+    slots: { '2099-01-01': ['10:00'] },
     remainingSeats: backend.seats,
     status: backend.status,
     ...overrides,
@@ -173,6 +177,21 @@ export const fakeHostListingsService = {
     if (error) return { listing: null, error };
     backend.status = next;
     return { listing: listing(), error: null };
+  },
+  duplicateListing: async () => {
+    const error = takeFailure();
+    if (error) return { listing: null, error };
+    return {
+      listing: listing({
+        id: 'l2',
+        slug: `${SLUG}-copy`,
+        title: 'Pottery Night (Copy)',
+        status: 'paused',
+        slots: {},
+        sessions: [],
+      }),
+      error: null,
+    };
   },
   deleteListing: async () => {
     const error = takeFailure();
