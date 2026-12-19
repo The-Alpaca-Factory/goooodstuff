@@ -15,6 +15,32 @@ export interface ImageResizeOptions {
 export const JPEG_MIME = 'image/jpeg';
 export const PNG_MIME = 'image/png';
 
+export const LISTING_PHOTO_MAX_DIMENSION = 1440;
+export const LISTING_PHOTO_JPEG_QUALITY = 0.82;
+export const MAX_LISTING_PHOTOS = 8;
+
+export const LISTING_PHOTO_RESIZE_ERRORS: ImageResizeErrors = {
+  read: 'Could not read selected file.',
+  invalid: 'Invalid image data.',
+  decode: 'File is not a supported image.',
+  noContext: 'Canvas compression is unavailable.',
+};
+
+export async function compressListingPhotoToDataUrl(
+  file: File,
+): Promise<string> {
+  const canvas = await resizeImageToCanvas(file, {
+    maxDimension: LISTING_PHOTO_MAX_DIMENSION,
+    smoothOnDownscale: true,
+    errors: LISTING_PHOTO_RESIZE_ERRORS,
+  });
+  try {
+    return canvas.toDataURL(JPEG_MIME, LISTING_PHOTO_JPEG_QUALITY);
+  } catch {
+    throw new Error('Could not compress this image.');
+  }
+}
+
 export function resizeImageToCanvas(
   file: File,
   { maxDimension, smoothOnDownscale, errors }: ImageResizeOptions,

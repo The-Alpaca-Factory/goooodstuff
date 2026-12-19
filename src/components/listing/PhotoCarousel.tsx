@@ -4,9 +4,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Heart,
+  Play,
   Share2,
 } from 'lucide-react';
-import type { ListingImage } from '../../types/index';
+import type { ListingImage, ListingVideo } from '../../types/index';
+import { listingVideoPlatformName } from '../../utils/listingVideo';
 import { LISTING_HERO_BOX_CLASS, ListingHeroImage } from './ListingHeroImage';
 
 interface PhotoCarouselProps {
@@ -16,6 +18,8 @@ interface PhotoCarouselProps {
   onBack: () => void;
   onToggleSave: () => void;
   onShare: () => void;
+  video?: ListingVideo;
+  onPlayVideo?: () => void;
 }
 
 export function PhotoCarousel({
@@ -25,6 +29,8 @@ export function PhotoCarousel({
   onBack,
   onToggleSave,
   onShare,
+  video,
+  onPlayVideo,
 }: PhotoCarouselProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -122,6 +128,20 @@ export function PhotoCarousel({
           </button>
         </div>
       </div>
+
+      {video && onPlayVideo && (
+        // Outside the scroller, so it sits over every photo and a swipe beside it still moves the carousel
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <button
+            type="button"
+            onClick={onPlayVideo}
+            aria-label={`Watch on ${listingVideoPlatformName(video.platform)}`}
+            className="pointer-events-auto flex h-[72px] w-[72px] items-center justify-center rounded-full bg-ink/70 text-white backdrop-blur-md transition hover:bg-ink/85 active:scale-95"
+          >
+            <Play size={30} className="ml-1 fill-white" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {count > 1 && activeIndex > 0 && (
         <button

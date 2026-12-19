@@ -140,6 +140,17 @@ export async function storeSavedListing(
   if (readInFlight) refetchHostReads(client, userId);
 }
 
+export async function storeDuplicatedListing(
+  client: QueryClient,
+  userId: string,
+  duplicated: Listing,
+): Promise<void> {
+  await storeSavedListing(client, userId, duplicated);
+  void client.invalidateQueries({
+    queryKey: queryKeys.hostListings(userId),
+  });
+}
+
 export async function storeDeletedListing(
   client: QueryClient,
   userId: string,

@@ -216,7 +216,8 @@ describe('Host pages load the Studio the same way', () => {
 });
 
 describe('the new listing form keeps the fetched Studio the same way', () => {
-  const blocked = 'Paid workshops require Host Verification to publish.';
+  const blocked =
+    'Your Studio is not verified yet — ticket price is locked at Free (฿0). Verify once to charge for workshops.';
   const approved = {
     ...studio,
     verification_status: 'approved',
