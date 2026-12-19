@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BACK_ONLINE_MS,
   createConnectivity,
+  isNetworkErrorMessage,
   withConnectivityReport,
 } from '../../src/lib/connectivity';
 
@@ -162,5 +163,21 @@ describe('withConnectivityReport', () => {
     await wrapped('https://x.test');
     expect(probe).not.toHaveBeenCalled();
     expect(store.getSnapshot().online).toBe(true);
+  });
+});
+
+describe('isNetworkErrorMessage', () => {
+  it('recognises the fetch failure wording of each browser', () => {
+    for (const m of [
+      'TypeError: Failed to fetch',
+      'Load failed',
+      'NetworkError when attempting to fetch resource.',
+    ]) {
+      expect(isNetworkErrorMessage(m)).toBe(true);
+    }
+  });
+  it('ignores a server message', () => {
+    expect(isNetworkErrorMessage('Session is full')).toBe(false);
+    expect(isNetworkErrorMessage(null)).toBe(false);
   });
 });

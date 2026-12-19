@@ -303,7 +303,6 @@ export default function BookingReviewPage() {
         sessionId: selectedSession.id,
         adults: safeAdults,
         youths,
-        total,
       },
       user.id,
       () =>

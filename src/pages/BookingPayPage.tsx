@@ -7,8 +7,10 @@ import {
   type FormEvent,
 } from 'react';
 import { connectivity } from '../lib/connectivity';
+import { requestSlipCheck } from '../services/slipCheckService';
 import {
   LOST_CONNECTION_MESSAGE,
+  recoverPaidBooking,
   runBookingAttempt,
   type AttemptState,
 } from '../utils/bookingAttempt';
@@ -386,7 +388,6 @@ export default function BookingPayPage() {
             sessionId: selectedSession.id,
             adults: safeAdults,
             youths,
-            total: totalPrice,
           },
           user.id,
           () =>
@@ -419,12 +420,7 @@ export default function BookingPayPage() {
     }
     const result =
       outcome.kind === 'existing'
-        ? {
-            booking: outcome.booking,
-            error: null,
-            failedAt: null,
-            slipCheckQueued: false,
-          }
+        ? await recoverPaidBooking(outcome.booking, requestSlipCheck)
         : outcome.result;
 
     if (result.failedAt === 'upload') {
