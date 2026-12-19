@@ -18,7 +18,12 @@ import {
   LISTING_PHOTO_MAX_ENTRIES,
   NAVIGATION_TIMEOUT_MS,
 } from './rules';
-import { parsePushText, resolveTapUrl } from './push';
+import {
+  parsePushKind,
+  parsePushText,
+  resolveTapUrl,
+  withNotificationMarker,
+} from './push';
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<PrecacheEntry | string>;
@@ -90,14 +95,16 @@ registerRoute(
 
 // A push must always show a notification, also when its content is unreadable.
 self.addEventListener('push', (event) => {
-  const display = parsePushText(event.data?.text());
+  const raw = event.data?.text();
+  const display = parsePushText(raw);
+  const kind = parsePushKind(raw);
   event.waitUntil(
     Promise.all([
       self.registration.showNotification(display.title, {
         body: display.body,
         tag: display.tag,
         icon: `${BASE}icons/icon-192.png`,
-        data: { path: display.path },
+        data: { path: display.path, kind },
       }),
       // Where supported, the app icon gets a badge until the app opens (src/pwa/pushClient.ts clears it)
       (
@@ -113,10 +120,13 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = resolveTapUrl(
-    (event.notification.data as { path?: unknown } | null)?.path,
-    self.location.origin,
-    BASE,
+  const data = event.notification.data as {
+    path?: unknown;
+    kind?: unknown;
+  } | null;
+  const target = withNotificationMarker(
+    resolveTapUrl(data?.path, self.location.origin, BASE),
+    data?.kind,
   );
   event.waitUntil(
     (async () => {
