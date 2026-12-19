@@ -17,6 +17,10 @@ const base: NotificationItem = {
   studioName: 'Clay Studio',
   hasBookingLink: true,
   hasStudioLink: false,
+  bookingId: 'b1',
+  studioId: null,
+  listingSlug: 'pottery-basics',
+  sessionId: 's1',
 };
 
 describe('buildNotificationText', () => {
@@ -122,12 +126,22 @@ describe('mapNotificationRow', () => {
       studio_id: null,
       created_at: '2026-12-19T10:00:00Z',
       read_at: null,
-      bookings: { listings: [{ title: 'T' }], sessions: { starts_at: 'S' } },
+      bookings: {
+        session_id: 's',
+        listings: [{ slug: 'slug', title: 'T' }],
+        sessions: { starts_at: 'S' },
+      },
       studios: null,
     };
     const item = mapNotificationRow(row);
     expect(item.listingTitle).toBe('T');
     expect(item.sessionStartsAt).toBe('S');
+    expect(item).toMatchObject({
+      bookingId: 'b',
+      studioId: null,
+      listingSlug: 'slug',
+      sessionId: 's',
+    });
     expect(
       mapNotificationRow({ ...row, booking_id: null, bookings: null })
         .hasBookingLink,

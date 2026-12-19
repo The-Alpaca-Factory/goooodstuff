@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useForm, useSelector } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { getNotificationsReturn } from '../../utils/navigation';
 import {
   AlertCircle,
   ArrowLeft,
@@ -60,6 +61,7 @@ export default function HostStudioProfilePage() {
 }
 
 function StudioProfileForm() {
+  const notificationsReturn = getNotificationsReturn(useLocation().state);
   const { profile, updateStudioProfile } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
@@ -184,8 +186,14 @@ function StudioProfileForm() {
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <header className="flex shrink-0 items-center justify-between border-b border-border/70 bg-background px-5 pb-3 pt-5">
         <Link
-          to="/host"
-          aria-label="Back to Host Studio"
+          to={notificationsReturn ? '/notifications' : '/host'}
+          state={notificationsReturn ?? undefined}
+          replace={Boolean(notificationsReturn)}
+          aria-label={
+            notificationsReturn
+              ? 'Back to Notifications'
+              : 'Back to Host Studio'
+          }
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={18} />

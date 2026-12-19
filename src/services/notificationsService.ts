@@ -13,7 +13,7 @@ const NOTIFICATION_SELECT = `
   studio_id,
   created_at,
   read_at,
-  bookings ( listings ( title ), sessions ( starts_at ) ),
+  bookings ( session_id, listings ( slug, title ), sessions ( starts_at ) ),
   studios ( name )
 `;
 
@@ -25,7 +25,11 @@ interface DbNotificationRow {
   created_at: string;
   read_at: string | null;
   bookings?: {
-    listings?: { title: string } | { title: string }[] | null;
+    session_id: string | null;
+    listings?:
+      | { slug: string; title: string }
+      | { slug: string; title: string }[]
+      | null;
     sessions?: { starts_at: string } | { starts_at: string }[] | null;
   } | null;
   studios?: { name: string } | { name: string }[] | null;
@@ -43,6 +47,10 @@ export function mapNotificationRow(row: DbNotificationRow): NotificationItem {
     studioName: unwrapJoin(row.studios)?.name ?? null,
     hasBookingLink: row.booking_id !== null,
     hasStudioLink: row.studio_id !== null,
+    bookingId: row.booking_id,
+    studioId: row.studio_id,
+    listingSlug: unwrapJoin(booking?.listings)?.slug ?? null,
+    sessionId: booking?.session_id ?? null,
   };
 }
 
@@ -71,4 +79,19 @@ export async function fetchUnreadNotificationCount(
     .is('read_at', null);
   if (error) return { count: 0, error: error.message };
   return { count: count ?? 0, error: null };
+}
+
+export async function markNotificationRead(
+  id: string,
+  client: DbClient = supabase,
+): Promise<Result> {
+  const { error } = await client.rpc('mark_notification_read', { p_id: id });
+  return { error: error?.message ?? null };
+}
+
+export async function markAllNotificationsRead(
+  client: DbClient = supabase,
+): Promise<Result> {
+  const { error } = await client.rpc('mark_all_notifications_read');
+  return { error: error?.message ?? null };
 }

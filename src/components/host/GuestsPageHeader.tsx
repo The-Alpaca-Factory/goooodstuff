@@ -3,12 +3,14 @@ import { ArrowLeft, Plus } from 'lucide-react';
 interface GuestsPageHeaderProps {
   title: string;
   onBack: () => void;
+  backLabel?: string;
   onAddWalkIn: () => void;
 }
 
 export function GuestsPageHeader({
   title,
   onBack,
+  backLabel = 'Back to Host Studio',
   onAddWalkIn,
 }: GuestsPageHeaderProps) {
   return (
@@ -16,7 +18,7 @@ export function GuestsPageHeader({
       <button
         type="button"
         onClick={onBack}
-        aria-label="Back to Host Studio"
+        aria-label={backLabel}
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
       >
         <ArrowLeft size={18} />

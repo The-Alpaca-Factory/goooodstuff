@@ -128,6 +128,24 @@ export function getNotificationsOrigin(state: unknown): NotificationsOrigin {
   return '/discover';
 }
 
+// Set on the screen a Notification opens, so its back control returns to /notifications
+export function createNotificationTapState(from: NotificationsOrigin) {
+  return { fromNotifications: from };
+}
+
+export function getNotificationsReturn(
+  state: unknown,
+): ReturnType<typeof createNotificationsNavState> | null {
+  if (state && typeof state === 'object' && 'fromNotifications' in state) {
+    const candidate = (state as { fromNotifications?: unknown })
+      .fromNotifications;
+    if (typeof candidate === 'string' && NOTIFICATIONS_ORIGINS.has(candidate)) {
+      return createNotificationsNavState(candidate as NotificationsOrigin);
+    }
+  }
+  return null;
+}
+
 export function getNotificationsOriginForPath(
   pathname: string,
 ): NotificationsOrigin {
