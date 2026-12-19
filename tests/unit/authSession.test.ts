@@ -174,3 +174,87 @@ describe('startAuthSession auth events', () => {
     expect(t.auth.onAuthStateChange).not.toHaveBeenCalled();
   });
 });
+
+describe('startAuthSession with no connection', () => {
+  function offline(opts: {
+    error?: unknown;
+    stored?: string | null;
+    hang?: boolean;
+  }) {
+    const onOfflineSession = vi.fn();
+    let online: () => void = () => {};
+    const auth = {
+      onAuthStateChange: vi.fn(() => ({
+        data: { subscription: { unsubscribe: vi.fn() } },
+      })),
+      getSession: vi.fn(() =>
+        opts.hang
+          ? new Promise<never>(() => {})
+          : Promise.resolve({ data: { session: null }, error: opts.error }),
+      ),
+      getUser: vi.fn(),
+      signOut: vi.fn(async () => ({ error: null })),
+    };
+    const handlers = {
+      setSession: vi.fn(),
+      hydrate: vi.fn(async () => {}),
+      clearAccount: vi.fn(),
+      onForcedSignOut: vi.fn(),
+      onSettled: vi.fn(),
+      onOfflineSession,
+    };
+    startAuthSession(
+      handlers,
+      async () => ({ auth }) as never as SupabaseClient,
+      false,
+      {
+        storedUserId: () => (opts.stored === undefined ? 'u1' : opts.stored),
+        onceOnline: (fn) => {
+          online = fn;
+          return () => {};
+        },
+      },
+    );
+    return { handlers, onOfflineSession, auth, goOnline: () => online() };
+  }
+  const retryable = { name: 'AuthRetryableFetchError', status: 0 };
+
+  it('keeps the saved User when the token cannot be refreshed offline', async () => {
+    const t = offline({ error: retryable });
+    await flush();
+    expect(t.onOfflineSession).toHaveBeenCalledWith('u1');
+    expect(t.handlers.clearAccount).not.toHaveBeenCalled();
+    expect(t.handlers.onSettled).toHaveBeenCalled();
+  });
+
+  it('does not wait for a refresh that cannot finish', async () => {
+    vi.useFakeTimers();
+    const t = offline({ hang: true });
+    await vi.advanceTimersByTimeAsync(3100);
+    vi.useRealTimers();
+    expect(t.onOfflineSession).toHaveBeenCalledWith('u1');
+  });
+
+  it('clears when the server says the session is invalid', async () => {
+    const t = offline({ error: invalid });
+    await flush();
+    expect(t.onOfflineSession).not.toHaveBeenCalled();
+    expect(t.handlers.clearAccount).toHaveBeenCalled();
+  });
+
+  it('clears when nothing is saved', async () => {
+    const t = offline({ error: retryable, stored: null });
+    await flush();
+    expect(t.onOfflineSession).not.toHaveBeenCalled();
+    expect(t.handlers.clearAccount).toHaveBeenCalled();
+  });
+
+  it('restores the session when the connection returns', async () => {
+    const t = offline({ error: retryable });
+    await flush();
+    t.auth.getSession.mockResolvedValue({ data: { session } } as never);
+    t.goOnline();
+    await flush();
+    expect(t.handlers.setSession).toHaveBeenLastCalledWith(session);
+  });
+});

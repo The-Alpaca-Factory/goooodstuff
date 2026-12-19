@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 // A unit test that forgets to stub fetch must fail, not reach a real API such as Slip2Go and spend its tokens.
 globalThis.fetch = (async (input: RequestInfo | URL) => {
   const url = input instanceof Request ? input.url : String(input);
@@ -5,3 +7,12 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
     `Unit tests must not make network calls: stub fetch for ${url}`,
   );
 }) as typeof fetch;
+
+// Saving the offline copy reads the Host Contact over the network (#447); a page test must not reach it. Tests of the saver use vi.importActual.
+vi.mock('../../src/services/offlineBookingsSync', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../src/services/offlineBookingsSync')
+  >()),
+  saveBookingListOffline: vi.fn(async () => {}),
+  saveBookingOffline: vi.fn(async () => {}),
+}));

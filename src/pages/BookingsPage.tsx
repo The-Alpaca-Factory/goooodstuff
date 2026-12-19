@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
 import { useAuthSession } from '../store/auth';
@@ -13,6 +14,13 @@ import {
 } from '../components/booking/BookingsEmptyStates';
 import type { LiveBooking } from '../services/bookingsService';
 import { useMyBookingsQuery } from '../hooks/useGuestBookings';
+import { useOnline } from '../hooks/useConnectivity';
+import { useOfflineCopy } from '../hooks/useOfflineCopy';
+import { isNetworkFailureMessage } from '../utils/offlineCopy';
+import {
+  OfflineBookingCard,
+  OfflineCopyNotice,
+} from '../components/booking/OfflineBookings';
 import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { countBookingsByTab, filterBookingsByTab } from '../utils/bookingsList';
@@ -28,7 +36,7 @@ const EMPTY_BOOKINGS: LiveBooking[] = [];
 
 export default function BookingsPage() {
   const navigate = useNavigate();
-  const { authLoading, user } = useAuthSession();
+  const { authLoading, user, offlineUserId } = useAuthSession();
 
   const [activeTab, setActiveTab] = useState<BookingTab>('upcoming');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -43,6 +51,25 @@ export default function BookingsPage() {
     Boolean(user) && (query.isPending || (query.isError && query.isFetching));
   const loadError = query.isError ? query.error.message : null;
 
+  // With no connection and nothing in memory, the saved copy of upcoming Bookings stands in (#447)
+  const online = useOnline();
+  const copyOwnerId = user?.id ?? offlineUserId;
+  const wantCopy =
+    copyOwnerId !== null &&
+    query.data === undefined &&
+    (user
+      ? query.isError &&
+        (!online || isNetworkFailureMessage(query.error.message))
+      : true);
+  const offlineCopy = useOfflineCopy(copyOwnerId, wantCopy);
+  const showCopy = wantCopy && offlineCopy.copy !== null;
+  const copyBookings = [...(offlineCopy.copy?.bookings ?? [])].sort((a, b) =>
+    a.startsAt.localeCompare(b.startsAt),
+  );
+  const copySavedAt = copyBookings.length
+    ? Math.min(...copyBookings.map((b) => b.savedAt))
+    : (offlineCopy.copy?.savedAt ?? 0);
+
   const counts = useMemo(() => countBookingsByTab(bookings), [bookings]);
 
   const filteredBookings = useMemo(
@@ -56,10 +83,11 @@ export default function BookingsPage() {
       setActiveTab('cancelled');
     }, bookingToCancel?.activitySlug);
 
-  const requiresSignIn = requiresUserSignIn({
-    authLoading,
-    hasSupabaseUser: Boolean(user),
-  });
+  const requiresSignIn =
+    requiresUserSignIn({
+      authLoading,
+      hasSupabaseUser: Boolean(user),
+    }) && !offlineUserId;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
@@ -75,17 +103,20 @@ export default function BookingsPage() {
 
         <h1 className="gs-title text-[26px] text-foreground">My Bookings</h1>
 
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-label="Open menu"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
-        >
-          <Menu size={21} />
-        </button>
+        <div className="flex items-center gap-2">
+          <NotificationBell from="/bookings" />
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open menu"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
+          >
+            <Menu size={21} />
+          </button>
+        </div>
       </header>
 
-      {!requiresSignIn && (
+      {!requiresSignIn && !showCopy && (
         <div className="shrink-0 px-5 pb-3 pt-1">
           <div
             className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
@@ -130,8 +161,23 @@ export default function BookingsPage() {
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         {requiresSignIn ? (
           <BookingsSignInPrompt />
-        ) : authLoading || loadingLive ? (
+        ) : authLoading ||
+          (loadingLive && !showCopy) ||
+          (wantCopy && offlineCopy.loading) ? (
           <BookingsLoading />
+        ) : showCopy ? (
+          <div>
+            <OfflineCopyNotice savedAt={copySavedAt} />
+            {copyBookings.length === 0 ? (
+              <BookingsEmptyTab activeTab="upcoming" />
+            ) : (
+              <div className="space-y-4">
+                {copyBookings.map((booking) => (
+                  <OfflineBookingCard key={booking.id} booking={booking} />
+                ))}
+              </div>
+            )}
+          </div>
         ) : loadError ? (
           <BookingsLoadError
             message={loadError}

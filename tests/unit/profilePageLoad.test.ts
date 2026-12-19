@@ -41,6 +41,7 @@ function makeAuth(
   return {
     authLoading,
     forcedSignOutCount: 0,
+    offlineUserId: null,
     session: null,
     user: { id: 'u1', email: 'real@example.com' },
     dbProfile,
