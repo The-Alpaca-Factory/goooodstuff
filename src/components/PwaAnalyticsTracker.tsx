@@ -30,9 +30,16 @@ export function PwaAnalyticsTracker() {
 
   useEffect(() => {
     // The marker is removed at once, so a reload does not count the same tap again
-    const open = readNotificationOpen(window.location.href);
+    const open = readNotificationOpen(
+      window.location.href,
+      window.location.origin,
+    );
     if (!open) return;
-    window.history.replaceState(window.history.state, '', open.cleanUrl);
+    try {
+      window.history.replaceState(window.history.state, '', open.cleanUrl);
+    } catch {
+      // Analytics must never break the page
+    }
     events.notificationOpened(open.kind);
   }, []);
 

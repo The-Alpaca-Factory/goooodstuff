@@ -5,23 +5,28 @@ const KIND_PATTERN = /^[a-z][a-z_]{0,31}$/;
 
 export interface NotificationOpen {
   kind: string;
-  // The address without the marker, so a reload or a shared link does not count again
+  // The full address without the marker, so a reload does not count again; always on the same origin
   cleanUrl: string;
 }
 
-export function readNotificationOpen(href: string): NotificationOpen | null {
+export function readNotificationOpen(
+  href: string,
+  origin: string,
+): NotificationOpen | null {
   let url: URL;
   try {
     url = new URL(href);
   } catch {
     return null;
   }
+  // A path like //host would otherwise read as another site
+  if (url.origin !== origin) return null;
   if (url.searchParams.get(FROM_PARAM) !== 'notification') return null;
   const kind = url.searchParams.get(KIND_PARAM);
   url.searchParams.delete(FROM_PARAM);
   url.searchParams.delete(KIND_PARAM);
   return {
     kind: kind && KIND_PATTERN.test(kind) ? kind : 'unknown',
-    cleanUrl: `${url.pathname}${url.search}${url.hash}`,
+    cleanUrl: url.href,
   };
 }
