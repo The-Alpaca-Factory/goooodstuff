@@ -5,7 +5,7 @@ const ANALYTICS_URL = /\/ingest\/|posthog\.com/;
 // Product analytics must never fire from a test run, so every context blocks and records those requests.
 export const test = base.extend<{ analyticsGuard: string[] }>({
   analyticsGuard: [
-    async ({ browser }, use) => {
+    async ({ browser, serviceWorkers }, use) => {
       const requests: string[] = [];
       const guard = async (context: BrowserContext) => {
         await context.route(ANALYTICS_URL, (route) => {
@@ -16,7 +16,12 @@ export const test = base.extend<{ analyticsGuard: string[] }>({
 
       const originalNewContext = browser.newContext.bind(browser);
       browser.newContext = async (...args) => {
-        const context = await originalNewContext(...args);
+        // Contexts made by hand get the config's serviceWorkers option too: blocked, except in the PWA tests (test.use).
+        const [options, ...rest] = args;
+        const context = await originalNewContext(
+          { serviceWorkers, ...options },
+          ...rest,
+        );
         await guard(context);
         return context;
       };
