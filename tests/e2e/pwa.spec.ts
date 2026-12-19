@@ -18,13 +18,6 @@ const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL || 'http://x').hostname.split('.')[0]}-auth-token`;
 
-// The worker is registered only by a production build, and the Slip Check needs the Worker.
-test.skip(
-  process.env.E2E_TARGET !== 'worker',
-  'The service worker needs the built app (E2E_TARGET=worker)',
-);
-test.use({ serviceWorkers: 'allow' });
-
 const PLAIN_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',

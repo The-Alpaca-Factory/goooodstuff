@@ -20,12 +20,6 @@ const STORAGE_KEY = `sb-${new URL(SUPABASE_URL || 'http://x').hostname.split('.'
 const APP_KEY = 'goooodstuff_poc_v1';
 const RELEASE_B = 'bbbbbbb1234567';
 
-test.skip(
-  process.env.E2E_TARGET !== 'worker',
-  'The service worker needs the built app (E2E_TARGET=worker)',
-);
-test.use({ serviceWorkers: 'allow' });
-
 const CLIENT_OPTIONS = {
   auth: {
     persistSession: false,

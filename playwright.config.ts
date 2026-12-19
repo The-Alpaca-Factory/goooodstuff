@@ -5,6 +5,8 @@ const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 // CI sets E2E_TARGET=worker to test the built app through the Worker; local runs use the Vite dev server.
 const USE_WORKER = process.env.E2E_TARGET === 'worker';
 
+const PWA_SPECS = /pwa[^/]*\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 120_000,
@@ -20,11 +22,23 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     viewport: { width: 390, height: 844 },
-    // The PWA tests opt in with test.use({ serviceWorkers: 'allow' }).
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  projects: [
+    { name: 'app', testIgnore: PWA_SPECS },
+    // Only this project runs with service workers on, and only against the built app (the Vite dev server registers none).
+    ...(USE_WORKER
+      ? [
+          {
+            name: 'pwa',
+            testMatch: PWA_SPECS,
+            use: { serviceWorkers: 'allow' as const },
+          },
+        ]
+      : []),
+  ],
   webServer: {
     command: USE_WORKER
       ? `npx wrangler dev --ip 127.0.0.1 --port ${E2E_PORT}`
