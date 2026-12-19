@@ -86,5 +86,8 @@ export function makeContext(options: {
       ((() => {
         throw new Error('unexpected fetch');
       }) as typeof fetch),
+    waitUntil: (promise) => {
+      void promise;
+    },
   };
 }

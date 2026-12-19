@@ -1,0 +1,6 @@
+{
+  // A bare Worker for pushRuntime.test.ts: no assets, no bindings
+  "name": "push-runtime-test",
+  "main": "pushWorker.ts",
+  "compatibility_date": "2026-12-07",
+}

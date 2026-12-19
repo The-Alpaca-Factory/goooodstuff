@@ -94,7 +94,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           className="absolute inset-0 bg-ink/45 backdrop-blur-[2px] transition-opacity"
         />
 
-        <aside className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[310px] flex-col justify-between bg-background px-6 pb-8 pt-6 shadow-2xl">
+        <aside className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[310px] flex-col justify-between bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-2xl">
           <div>
             <div className="flex items-start justify-between">
               <Link
