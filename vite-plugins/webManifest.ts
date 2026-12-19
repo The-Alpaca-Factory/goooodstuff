@@ -14,6 +14,12 @@ function icon(base: string, file: string, size: number, purpose?: string) {
   };
 }
 
+export function shortName(environment: string | undefined) {
+  return environment?.trim() === 'production'
+    ? 'Goooodstuff'
+    : 'Goooodstuff Dev';
+}
+
 export function buildManifest({ base, environment }: ManifestOptions) {
   const isProduction = environment?.trim() === 'production';
   const shortcutIcons = [icon(base, 'icon-192.png', 192)];
@@ -25,7 +31,7 @@ export function buildManifest({ base, environment }: ManifestOptions) {
   return {
     id: base,
     name: isProduction ? 'Goooodstuff' : 'Goooodstuff Dev',
-    short_name: isProduction ? 'Goooodstuff' : 'Goooo Dev',
+    short_name: shortName(environment),
     description:
       'Find and book activities in Bangkok: classes, tours and experiences, with prices in THB.',
     lang: 'en',
@@ -47,16 +53,16 @@ export function buildManifest({ base, environment }: ManifestOptions) {
     ],
     screenshots: [
       {
-        src: `${base}screenshots/discover.png`,
+        src: `${base}screenshots/discover.webp`,
         sizes: '780x1688',
-        type: 'image/png',
+        type: 'image/webp',
         form_factor: 'narrow',
         label: 'Discover activities in Bangkok',
       },
       {
-        src: `${base}screenshots/listing.png`,
+        src: `${base}screenshots/listing.webp`,
         sizes: '780x1688',
-        type: 'image/png',
+        type: 'image/webp',
         form_factor: 'narrow',
         label: 'See an activity and book it',
       },

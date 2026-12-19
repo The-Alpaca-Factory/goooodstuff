@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildManifest } from '../../vite-plugins/webManifest';
+import { buildManifest, shortName } from '../../vite-plugins/webManifest';
 
 describe('buildManifest', () => {
   it('uses root URLs for the base path /', () => {
@@ -50,4 +50,13 @@ describe('buildManifest', () => {
       );
     },
   );
+
+  it('uses the same short name for the manifest and the iOS title', () => {
+    expect(shortName('production')).toBe('Goooodstuff');
+    expect(shortName('dev')).toBe('Goooodstuff Dev');
+    expect(shortName(undefined)).toBe('Goooodstuff Dev');
+    expect(buildManifest({ base: '/', environment: 'dev' }).short_name).toBe(
+      shortName('dev'),
+    );
+  });
 });
