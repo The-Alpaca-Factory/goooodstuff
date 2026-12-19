@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 import { AlertCircle, Clock } from 'lucide-react';
+import { useOnline } from '../../hooks/useConnectivity';
+import { OfflineReason } from '../OfflineReason';
 import type { ListingStatus, StudioVerificationStatus } from '../../types';
 
 interface ListingFormFooterProps {
@@ -25,6 +27,7 @@ export function ListingFormFooter({
   onCancel,
   onSubmit,
 }: ListingFormFooterProps) {
+  const offline = !useOnline();
   return (
     <footer className="shrink-0 border-t border-border bg-background/95 px-5 pb-5 pt-3 backdrop-blur-xs">
       {paidPublishBlocked && (
@@ -75,13 +78,15 @@ export function ListingFormFooter({
         </p>
       )}
 
+      {offline && <OfflineReason action="save or publish" className="mb-2.5" />}
+
       <div className="flex items-center gap-2.5">
         {isEditMode && listingStatus !== 'paused' ? (
           <>
             {paidPublishBlocked ? (
               <button
                 type="button"
-                disabled={isSubmitting}
+                disabled={isSubmitting || offline}
                 onClick={() => void onSubmit('paused')}
                 className="gs-btn flex-1 border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary disabled:opacity-50"
               >
@@ -99,7 +104,7 @@ export function ListingFormFooter({
             )}
             <button
               type="button"
-              disabled={isSubmitting || paidPublishBlocked}
+              disabled={isSubmitting || paidPublishBlocked || offline}
               title={
                 paidPublishBlocked
                   ? 'Host Verification approval is required before publishing paid workshops'
@@ -115,7 +120,7 @@ export function ListingFormFooter({
           <>
             <button
               type="button"
-              disabled={isSubmitting}
+              disabled={isSubmitting || offline}
               onClick={() => void onSubmit('paused')}
               className="gs-btn flex-[0.9] border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary disabled:opacity-50"
             >
@@ -123,7 +128,7 @@ export function ListingFormFooter({
             </button>
             <button
               type="button"
-              disabled={isSubmitting || paidPublishBlocked}
+              disabled={isSubmitting || paidPublishBlocked || offline}
               title={
                 paidPublishBlocked
                   ? 'Host Verification approval is required before publishing paid workshops'

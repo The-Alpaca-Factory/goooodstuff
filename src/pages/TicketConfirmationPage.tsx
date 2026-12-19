@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
+import { OfflineScreen } from '../components/OfflineScreen';
+import { useOnline } from '../hooks/useConnectivity';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -77,6 +79,7 @@ export default function TicketConfirmationPage() {
   // A Booking cached from before this visit must not end the check: only a read after mount can
   const mountedAt = useRef(Date.now());
 
+  const online = useOnline();
   const query = useBookingQuery(id, {
     refetchInterval: ({ booking, failed, dataUpdatedAt }) =>
       slipPollDelay({
@@ -156,6 +159,12 @@ export default function TicketConfirmationPage() {
           </Link>
         </div>
       </div>
+    );
+  }
+
+  if (!booking && !online && fetchError) {
+    return (
+      <OfflineScreen onRetry={() => void query.refetch()} what="your Ticket" />
     );
   }
 

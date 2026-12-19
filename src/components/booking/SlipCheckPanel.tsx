@@ -1,3 +1,5 @@
+import { useOnline } from '../../hooks/useConnectivity';
+import { OfflineReason } from '../OfflineReason';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { AlertCircle, Loader2, ScanSearch, UserCheck } from 'lucide-react';
 import {
@@ -24,6 +26,7 @@ export function SlipCheckPanel({
   queued,
   onReplaced,
 }: SlipCheckPanelProps) {
+  const offline = !useOnline();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -152,7 +155,7 @@ export function SlipCheckPanel({
           />
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || offline}
             onClick={() => fileInputRef.current?.click()}
             className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
           >
@@ -161,6 +164,7 @@ export function SlipCheckPanel({
             )}
             Upload a different slip
           </button>
+          {offline && <OfflineReason action="upload a slip" />}
         </>
       )}
       {error && (

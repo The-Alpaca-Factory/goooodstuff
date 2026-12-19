@@ -6,6 +6,12 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
+import { connectivity } from '../lib/connectivity';
+import {
+  LOST_CONNECTION_MESSAGE,
+  runBookingAttempt,
+  type AttemptState,
+} from '../utils/bookingAttempt';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { track } from '../services/analytics';
 import {
@@ -163,6 +169,7 @@ export default function BookingPayPage() {
   const [slipRefHint, setSlipRefHint] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const attemptRef = useRef<AttemptState>({ current: null });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const copyIdTimerRef = useRef<number | null>(null);
@@ -189,7 +196,7 @@ export default function BookingPayPage() {
   }
 
   if (!listing) {
-    return <CheckoutListingNotFound />;
+    return <CheckoutListingNotFound onRetry={() => void refreshListing()} />;
   }
 
   const bookingTotal = computeBookingTotal({
@@ -372,21 +379,60 @@ export default function BookingPayPage() {
       return;
     }
 
-    const result = await bookingActions.createPaid({
-      slip: { blob: preparedSlip.blob, filename: preparedSlip.filename },
-      sessionId: selectedSession.id,
-      adults: safeAdults,
-      youths,
-      guestName,
-      guestContact: trimmedContact,
-      transferSlipRefHint: slipRefHint,
-      guestNote: guestNote || null,
-    });
+    const outcome = user
+      ? await runBookingAttempt(
+          attemptRef.current,
+          {
+            sessionId: selectedSession.id,
+            adults: safeAdults,
+            youths,
+            total: totalPrice,
+          },
+          user.id,
+          () =>
+            bookingActions.createPaid({
+              slip: {
+                blob: preparedSlip.blob,
+                filename: preparedSlip.filename,
+              },
+              sessionId: selectedSession.id,
+              adults: safeAdults,
+              youths,
+              guestName,
+              guestContact: trimmedContact,
+              transferSlipRefHint: slipRefHint,
+              guestNote: guestNote || null,
+            }),
+          {
+            findExisting: (userId, attempt) =>
+              bookingActions.findExisting(userId, attempt),
+            networkFailureCount: connectivity.getFailureCount,
+          },
+        )
+      : null;
     setIsSubmitting(false);
+
+    if (!outcome) return;
+    if (outcome.kind === 'check_failed') {
+      setErrorMsg(outcome.error);
+      return;
+    }
+    const result =
+      outcome.kind === 'existing'
+        ? {
+            booking: outcome.booking,
+            error: null,
+            failedAt: null,
+            slipCheckQueued: false,
+          }
+        : outcome.result;
 
     if (result.failedAt === 'upload') {
       setErrorMsg(
-        result.error ?? 'Failed to upload Transfer Slip. Please try again.',
+        outcome.kind === 'created' && outcome.lostConnection
+          ? LOST_CONNECTION_MESSAGE
+          : (result.error ??
+              'Failed to upload Transfer Slip. Please try again.'),
       );
       return;
     }
@@ -395,8 +441,10 @@ export default function BookingPayPage() {
 
     if (result.error || !result.booking) {
       setErrorMsg(
-        result.error ??
-          'Unable to submit your Transfer Slip right now. Please try again.',
+        outcome.kind === 'created' && outcome.lostConnection
+          ? LOST_CONNECTION_MESSAGE
+          : (result.error ??
+              'Unable to submit your Transfer Slip right now. Please try again.'),
       );
       if (slug) await refreshListing();
       return;

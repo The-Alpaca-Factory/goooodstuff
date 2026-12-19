@@ -1,6 +1,8 @@
 import {
   createFreeBooking,
   createPaidBooking,
+  findBookingForAttempt,
+  type BookingAttempt,
   uploadTransferSlip,
   type CreateFreeBookingParams,
   type CreatePaidBookingParams,
@@ -34,6 +36,8 @@ export type CreatePaidBookingOutcome = BookingResult & {
 export interface BookingActions {
   createFree(params: CreateFreeBookingParams): Promise<BookingResult>;
   createPaid(input: CreatePaidBookingInput): Promise<CreatePaidBookingOutcome>;
+  // Looks for a Booking the server made although its answer was lost
+  findExisting(userId: string, attempt: BookingAttempt): Promise<BookingResult>;
   cancel(bookingId: string): Promise<BookingResult>;
   checkIn(bookingId: string): Promise<BookingResult>;
   addWalkIn(params: AddHostWalkInGuestParams): Promise<BookingResult>;
@@ -42,6 +46,8 @@ export interface BookingActions {
 export function createSupabaseBookingActions(): BookingActions {
   return {
     createFree: (params) => createFreeBooking(params),
+
+    findExisting: (userId, attempt) => findBookingForAttempt(userId, attempt),
 
     async createPaid({ slip, ...params }) {
       const upload = await uploadTransferSlip(slip.blob, slip.filename);

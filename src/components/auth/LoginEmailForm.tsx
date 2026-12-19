@@ -1,5 +1,7 @@
 import type { FormEvent } from 'react';
 import { ArrowRight, Loader2, Mail } from 'lucide-react';
+import { useOnline } from '../../hooks/useConnectivity';
+import { OfflineReason } from '../OfflineReason';
 
 interface LoginEmailFormProps {
   email: string;
@@ -16,6 +18,7 @@ export function LoginEmailForm({
   onEmailChange,
   onSubmit,
 }: LoginEmailFormProps) {
+  const offline = !useOnline();
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <div>
@@ -63,7 +66,7 @@ export function LoginEmailForm({
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || offline}
         className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_6px_20px_-6px_rgba(62,240,72,0.55)] hover:opacity-95 disabled:opacity-60"
       >
         {submitting ? (
@@ -78,6 +81,7 @@ export function LoginEmailForm({
           </>
         )}
       </button>
+      {offline && <OfflineReason action="sign in" className="mt-0" />}
     </form>
   );
 }

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useOnline } from '../../hooks/useConnectivity';
+import { OfflineReason } from '../OfflineReason';
 import {
   AlertTriangle,
   Calendar,
@@ -73,6 +75,7 @@ export function GuestRowCard({
   onMarkRefunded,
   onViewSlip,
 }: GuestRowCardProps) {
+  const offline = !useOnline();
   const [rejectFormOpen, setRejectFormOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectValidationError, setRejectValidationError] = useState<
@@ -366,6 +369,13 @@ export function GuestRowCard({
       )}
 
       <div className="mt-3.5">
+        {offline &&
+          (isPendingVerification || isConfirmed || isRefundPending) && (
+            <OfflineReason
+              action="check in, approve or reject"
+              className="mb-2"
+            />
+          )}
         {isPendingVerification && liveBooking && (
           <div className="space-y-2.5">
             {liveBooking.transferSlipPath && onViewSlip && (
@@ -383,7 +393,7 @@ export function GuestRowCard({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={isBusy}
+                disabled={isBusy || offline}
                 onClick={() => onApprove?.(liveBooking)}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-brand px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground shadow-2xs transition hover:brightness-[0.97] active:scale-[0.98] disabled:opacity-50"
               >
@@ -401,7 +411,7 @@ export function GuestRowCard({
 
               <button
                 type="button"
-                disabled={isBusy}
+                disabled={isBusy || offline}
                 onClick={() => {
                   setRejectFormOpen((prev) => !prev);
                   setRejectValidationError(null);
@@ -428,7 +438,7 @@ export function GuestRowCard({
                     <button
                       key={preset}
                       type="button"
-                      disabled={isBusy}
+                      disabled={isBusy || offline}
                       onClick={() => {
                         setRejectReason(preset);
                         setRejectValidationError(null);
@@ -444,7 +454,7 @@ export function GuestRowCard({
                   id={`reject-reason-${booking.id}`}
                   rows={2}
                   value={rejectReason}
-                  disabled={isBusy}
+                  disabled={isBusy || offline}
                   onChange={(e) => {
                     setRejectReason(e.target.value);
                     if (rejectValidationError) setRejectValidationError(null);
@@ -462,7 +472,7 @@ export function GuestRowCard({
                 <div className="mt-2.5 flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={isBusy}
+                    disabled={isBusy || offline}
                     onClick={() => void handleConfirmReject()}
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-destructive px-3.5 py-2 text-[12px] font-bold text-white transition hover:brightness-95 active:scale-[0.98] disabled:opacity-50"
                   >
@@ -477,7 +487,7 @@ export function GuestRowCard({
                   </button>
                   <button
                     type="button"
-                    disabled={isBusy}
+                    disabled={isBusy || offline}
                     onClick={() => {
                       setRejectFormOpen(false);
                       setRejectValidationError(null);
@@ -496,7 +506,7 @@ export function GuestRowCard({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={isBusy}
+              disabled={isBusy || offline}
               onClick={() => onCheckIn(booking)}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-brand px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground shadow-2xs transition hover:brightness-[0.97] active:scale-[0.98] disabled:opacity-50"
             >
@@ -538,7 +548,7 @@ export function GuestRowCard({
         {isRefundPending && liveBooking && (
           <button
             type="button"
-            disabled={isBusy}
+            disabled={isBusy || offline}
             onClick={() => onMarkRefunded?.(liveBooking)}
             className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-brand px-4 py-2.5 text-[13px] font-extrabold text-brand-foreground shadow-2xs transition hover:brightness-[0.97] active:scale-[0.98] disabled:opacity-50"
           >

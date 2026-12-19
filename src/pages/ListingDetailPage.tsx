@@ -231,7 +231,7 @@ export default function ListingDetailPage() {
   }
 
   if (!listing) {
-    return <ListingNotFound />;
+    return <ListingNotFound onRetry={() => void listingQuery.refetch()} />;
   }
 
   const saved = isSaved(listing.slug);
