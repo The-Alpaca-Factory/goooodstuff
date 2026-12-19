@@ -71,11 +71,13 @@ describe('T21 (#195): multi-categories, 0-photo drafts, one-way publish lifecycl
     expect(created.error).toBeNull();
     expect(created.listing?.status).toBe('paused');
     expect(created.listing?.images).toEqual([]);
+    expect(created.listing?.about.intro).toBe('');
     expect(created.listing?.sessions).toEqual([]);
 
     const fetched = await fetchMyListingBySlug(slug, { client: host.client });
     expect(fetched.error).toBeNull();
     expect(fetched.listing?.images).toEqual([]);
+    expect(fetched.listing?.about.intro).toBe('');
   });
 
   it('writes categories, custom_categories, google_maps_url, and highlights, exposes them via public_listings, blocks published -> paused, and duplicates into a 0-session Draft', async () => {

@@ -288,14 +288,16 @@ function parseImages(
   return [getPresetPhotoForCategory(category, title)];
 }
 
-function parseAbout(raw: unknown, fallbackIntro: string): ListingAbout {
+function parseAbout(
+  raw: unknown,
+  fallbackIntro: string,
+  preserveEmptyIntro = false,
+): ListingAbout {
   const obj =
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 
-  const intro =
-    typeof obj.intro === 'string' && obj.intro.trim()
-      ? obj.intro.trim()
-      : fallbackIntro;
+  const rawIntro = typeof obj.intro === 'string' ? obj.intro.trim() : '';
+  const intro = rawIntro ? rawIntro : preserveEmptyIntro ? '' : fallbackIntro;
 
   const steps: ListingAboutStep[] = Array.isArray(obj.steps)
     ? obj.steps
@@ -561,6 +563,7 @@ export function mapDbListingToListing(
     about: parseAbout(
       row.about,
       row.tagline || `Join ${hostName} in ${row.neighborhood}, Bangkok.`,
+      preserveEmptyImages,
     ),
     reviews: [],
     cancellationPolicy: formatCancellationPolicyLabel(cancellationPolicyCode),

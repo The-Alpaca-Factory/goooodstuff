@@ -87,7 +87,7 @@ export function ListingFormFooter({
             disabled={isSubmitting}
             onClick={() => onStepChange((activeStep - 1) as WizardStep)}
             aria-label="Previous step"
-            className="flex h-14 w-12 shrink-0 items-center justify-center rounded-3xl border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-45"
+            className="flex h-14 w-11 shrink-0 items-center justify-center rounded-3xl border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-45"
           >
             <ArrowLeft size={18} />
           </button>
@@ -104,7 +104,7 @@ export function ListingFormFooter({
                   : undefined
               }
               onClick={() => void onSubmit('published')}
-              className="gs-btn flex-1 bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+              className="gs-btn min-w-0 flex-1 whitespace-nowrap bg-brand px-3.5 text-[12.5px] tracking-[0.05em] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {isSubmitting ? 'SAVING...' : 'SAVE CHANGES'}
             </button>
@@ -114,7 +114,7 @@ export function ListingFormFooter({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => onStepChange((activeStep + 1) as WizardStep)}
-                className="gs-btn border border-border bg-card px-4 text-[13px] text-foreground hover:bg-secondary disabled:opacity-45"
+                className="gs-btn shrink-0 whitespace-nowrap border border-border bg-card px-3.5 text-[12.5px] tracking-[0.05em] text-foreground hover:bg-secondary disabled:opacity-45"
               >
                 <span>NEXT</span>
                 <ArrowRight size={15} aria-hidden="true" />
@@ -127,7 +127,7 @@ export function ListingFormFooter({
               type="button"
               disabled={isSubmitting}
               onClick={() => void onSubmit('paused')}
-              className="gs-btn flex-[0.9] border border-border bg-card px-3.5 text-[12px] text-foreground hover:bg-secondary disabled:opacity-50"
+              className="gs-btn shrink-0 whitespace-nowrap border border-border bg-card px-3.5 text-[11.5px] tracking-[0.05em] text-foreground hover:bg-secondary disabled:opacity-50"
             >
               {isSubmitting ? 'SAVING...' : 'SAVE DRAFT'}
             </button>
@@ -137,7 +137,7 @@ export function ListingFormFooter({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => onStepChange((activeStep + 1) as WizardStep)}
-                className="gs-btn flex-[1.2] bg-[var(--ink)] px-4 text-[13px] text-[var(--ink-foreground)] shadow-sm hover:opacity-95 disabled:opacity-45"
+                className="gs-btn min-w-0 flex-1 whitespace-nowrap bg-[var(--ink)] px-3.5 text-[12.5px] tracking-[0.05em] text-[var(--ink-foreground)] shadow-sm hover:opacity-95 disabled:opacity-45"
               >
                 <span>NEXT</span>
                 <ArrowRight size={15} aria-hidden="true" />
@@ -152,7 +152,7 @@ export function ListingFormFooter({
                     : undefined
                 }
                 onClick={() => void onSubmit('published')}
-                className="gs-btn flex-[1.3] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                className="gs-btn min-w-0 flex-1 whitespace-nowrap bg-brand px-3.5 text-[12px] tracking-[0.05em] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {isSubmitting ? 'PUBLISHING...' : 'PUBLISH WORKSHOP'}
               </button>

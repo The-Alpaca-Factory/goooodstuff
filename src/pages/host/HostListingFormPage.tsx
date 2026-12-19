@@ -456,7 +456,9 @@ function ListingFormScreen() {
       form.setFieldValue('priceStr', '0', { dontValidate: true });
     }
     afterSaveRedirectRef.current = '/host/verify';
-    await submitAs('paused');
+    await submitAs(
+      existingListing?.status === 'published' ? 'published' : 'paused',
+    );
   };
 
   return (
@@ -521,6 +523,9 @@ function ListingFormScreen() {
               priceInputRef={priceInputRef}
               form={form}
               studioVerificationStatus={studioVerificationStatus}
+              isPublished={
+                isEditMode && existingListing?.status === 'published'
+              }
               isSubmitting={isSubmitting || formSubmitting}
               onSaveDraftAndVerify={handleSaveDraftAndVerify}
             />

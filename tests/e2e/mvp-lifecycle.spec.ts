@@ -211,6 +211,32 @@ async function saveScreenshotIfEnabled(
   });
 }
 
+async function generateWorkshopPhotoPng(page: Page): Promise<Buffer> {
+  const dataUrl = await page.evaluate(() => {
+    const width = 400;
+    const height = 500;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('2D canvas unavailable');
+
+    ctx.fillStyle = '#f3eadf';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#3ef048';
+    ctx.fillRect(40, 40, width - 80, height - 80);
+    ctx.fillStyle = '#121318';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Ari Clay Lab', width / 2, height / 2);
+
+    return canvas.toDataURL('image/png');
+  });
+
+  return Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64');
+}
+
 async function generatePromptPayQrPng(page: Page): Promise<Buffer> {
   const dataUrl = await page.evaluate(() => {
     const size = 280;
@@ -479,6 +505,11 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       ).catch(() => {});
       await listAndRemoveUserStorage(
         adminClient,
+        'listing-covers',
+        hostUser.id,
+      ).catch(() => {});
+      await listAndRemoveUserStorage(
+        adminClient,
         'listing-assets',
         hostUser.id,
       ).catch(() => {});
@@ -590,9 +621,15 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     ).toBeVisible();
 
     await hostPage.goto('/host/new');
+    await hostPage.getByRole('button', { name: '2. Schedule & Price' }).click();
+    await expect(hostPage.locator('#host-price')).toBeDisabled();
+    await expect(hostPage.locator('#host-price')).toHaveValue('0');
     await expect(
-      hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }),
-    ).toBeDisabled();
+      hostPage.getByText(/Host Verification is pending review/i),
+    ).toBeVisible();
+    await expect(
+      hostPage.getByText('Pick a date above and tap at least one start time.'),
+    ).toBeVisible();
 
     await adminPage.goto('/admin');
     const pendingStudioCard = adminPage
@@ -613,23 +650,54 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
 
     // -------------------------------------------------------------------------
     // 3. Approved Host creates & publishes paid Listing (฿950, 24h Free Cancel)
-    //    with real Static PromptPay QR uploaded to Supabase Storage + Sessions
+    //    via the 3-step wizard with cover photo, Google Maps link, session & QR
     // -------------------------------------------------------------------------
     await hostPage.goto('/host/new');
+    await expect(hostPage.locator('#host-workshop-title')).toBeVisible();
+
+    // Step 1: Details
+    const coverPhotoBuffer = await generateWorkshopPhotoPng(hostPage);
+    await hostPage
+      .locator('input[aria-label="Upload workshop photos"]')
+      .setInputFiles({
+        name: `pottery-cover-${runToken}.png`,
+        mimeType: 'image/png',
+        buffer: coverPhotoBuffer,
+      });
     await expect(
-      hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }),
-    ).toBeEnabled();
+      hostPage.locator('img[src*="/storage/v1/object/public/listing-covers/"]'),
+    ).toBeVisible();
 
     await hostPage.locator('#host-workshop-title').fill(listingTitle);
     await hostPage
-      .locator('#host-tagline')
+      .getByRole('button', { name: /^Craft(\s+Studio)?$/i })
+      .click();
+    await hostPage
+      .locator('#host-description')
       .fill(
         'Small-group Bangkok pottery wheel workshop with chilled Thai herbal tea.',
       );
     await hostPage
-      .locator('#host-meeting-point')
+      .locator('#host-google-maps-url')
+      .fill('https://maps.app.goo.gl/AriClayLab');
+    await hostPage
+      .locator('#host-arrival-directions')
       .fill('Soi Ari 4, 2 min from BTS Ari');
+
+    await hostPage.getByRole('button', { name: 'NEXT' }).click();
+
+    // Step 2: Schedule & Price (/host/new starts at 0 sessions & ฿0; add DISCOVER_DATES[3] >48h out)
+    await expect(hostPage.locator('#host-price')).toBeEnabled();
+    await hostPage.locator('.no-scrollbar button[aria-pressed]').nth(3).click();
+    await hostPage.getByRole('button', { name: '14:00', exact: true }).click();
     await hostPage.locator('#host-price').fill('950');
+
+    await hostPage.getByRole('button', { name: 'NEXT' }).click();
+
+    // Step 3: Policy & Payment
+    await expect(
+      hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }),
+    ).toBeEnabled();
 
     // Explicitly select 24h Free Cancellation radio
     await hostPage

@@ -14,6 +14,7 @@ interface ListingPricingSectionProps {
   priceInputRef: RefObject<HTMLInputElement | null>;
   form: ListingFormApi;
   studioVerificationStatus: StudioVerificationStatus;
+  isPublished?: boolean;
   isSubmitting: boolean;
   onSaveDraftAndVerify: () => void | Promise<void>;
 }
@@ -33,6 +34,7 @@ export function ListingPricingSection({
   priceInputRef,
   form,
   studioVerificationStatus,
+  isPublished = false,
   isSubmitting,
   onSaveDraftAndVerify,
 }: ListingPricingSectionProps) {
@@ -152,7 +154,9 @@ export function ListingPricingSection({
                     onClick={() => void onSaveDraftAndVerify()}
                     className="inline-flex w-full items-center justify-center rounded-2xl border border-[var(--ink)] bg-[var(--ink)] px-4 py-2.5 text-[12px] font-bold text-[var(--ink-foreground)] transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
                   >
-                    Save draft &amp; verify Studio
+                    {isPublished
+                      ? 'Save & verify Studio'
+                      : 'Save draft & verify Studio'}
                   </button>
                 </div>
               )}

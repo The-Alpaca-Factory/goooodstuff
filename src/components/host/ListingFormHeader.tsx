@@ -56,7 +56,7 @@ export function ListingFormHeader({
 
       <nav
         aria-label="Workshop wizard steps"
-        className="mt-3 grid grid-cols-3 gap-1.5"
+        className="mt-3 flex items-center gap-1.5"
       >
         {WIZARD_STEPS.map(({ step, label }) => {
           const active = activeStep === step;
@@ -67,13 +67,13 @@ export function ListingFormHeader({
               type="button"
               onClick={() => onStepChange(step)}
               aria-current={active ? 'step' : undefined}
-              className={`relative flex items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-bold transition active:scale-[0.98] ${
+              className={`relative flex min-w-0 flex-auto items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-[10.5px] font-bold transition active:scale-[0.98] ${
                 active
                   ? 'bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
                   : 'bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground'
               }`}
             >
-              <span className="truncate">
+              <span>
                 {step}. {label}
               </span>
               {hasError && (

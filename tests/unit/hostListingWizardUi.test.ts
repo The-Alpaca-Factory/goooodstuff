@@ -508,6 +508,31 @@ describe('Step 2 & Step 3: Verification lock, free vs paid, one-way lifecycle, a
     expect(text()).toContain('VERIFY STUDIO PAGE');
   });
 
+  it('uses "Save & verify Studio" and preserves published status when editing a published Free workshop for an unapproved Studio', async () => {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeListing({
+        status: 'published',
+        price: 0,
+        promptPayQr: undefined,
+      }),
+      studio: { ...unverifiedStudio, verification_status: 'pending' },
+      error: null,
+    });
+
+    await mount('/host/clay-a/edit?step=2');
+    expect(el('#host-price').disabled).toBe(true);
+    expect(text()).toContain('Save & verify Studio');
+    expect(text()).not.toContain('Save draft & verify Studio');
+
+    await press('Save & verify Studio');
+    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
+    expect(mocks.updateListing.mock.calls[0]![1]).toMatchObject({
+      price: 0,
+      status: 'published',
+    });
+    expect(text()).toContain('VERIFY STUDIO PAGE');
+  });
+
   it('jumps to the first step with errors on Publish and preserves legacy about lists on edit', async () => {
     mocks.fetchMyListingBySlug.mockResolvedValue({
       listing: makeListing({

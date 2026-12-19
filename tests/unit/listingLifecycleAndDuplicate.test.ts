@@ -3,6 +3,7 @@ import { createQueryClient } from '../../src/lib/queryClient';
 import { queryKeys } from '../../src/lib/queryKeys';
 import { storeDuplicatedListing } from '../../src/lib/hostQueries';
 import { mapDbListingToListing } from '../../src/services/listingCardMapper';
+import { getDraftPublishValidation } from '../../src/utils/hostDashboardMetrics';
 import {
   createListingWithSessions,
   duplicateListing,
@@ -97,6 +98,63 @@ describe('0-photo Draft mapping & multi-category write payload', () => {
       'Thai & English',
     ]);
     expect(mapped.youthPrice).toBe(900);
+  });
+
+  it('preserves empty about.intro on bare Drafts instead of synthesizing fallback intro', () => {
+    const bareDraft = mapDbListingToListing(
+      {
+        ...FULL_DB_ROW,
+        tagline: '',
+        images: [{ url: 'https://img.test/a.jpg', alt: 'Clay' }],
+        google_maps_url: 'https://maps.app.goo.gl/ari',
+        about: {
+          intro: '',
+          steps: [],
+          included: [],
+          goodToKnow: [],
+        },
+        price: 0,
+        status: 'paused',
+        sessions: [
+          {
+            id: 'sess-1',
+            listing_id: 'l-new',
+            starts_at: '2026-12-15T07:00:00Z',
+            ends_at: '2026-12-15T09:00:00Z',
+            capacity: 8,
+            booked_seats: 0,
+            status: 'open',
+            cancel_reason: null,
+          },
+        ],
+      } as never,
+      new Date('2026-12-10T00:00:00Z'),
+      { preserveEmptyImages: true },
+    );
+    expect(bareDraft.about.intro).toBe('');
+    expect(
+      getDraftPublishValidation(
+        bareDraft,
+        undefined,
+        new Date('2026-12-10T00:00:00Z'),
+      ),
+    ).toEqual({
+      step: 1,
+      message: 'Add a description for guests.',
+    });
+
+    const publishedMissingIntro = mapDbListingToListing(
+      {
+        ...FULL_DB_ROW,
+        tagline: '',
+        about: { intro: '', steps: [], included: [], goodToKnow: [] },
+        status: 'published',
+      } as never,
+      new Date('2026-12-10T00:00:00Z'),
+    );
+    expect(publishedMissingIntro.about.intro).toBe(
+      'Join Ari Clay Studio in Ari, Bangkok.',
+    );
   });
 
   it('persists google_maps_url, highlights, categories, custom_categories, and synced primary category', async () => {
