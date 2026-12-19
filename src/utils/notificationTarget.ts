@@ -32,14 +32,12 @@ export function getNotificationPath(item: NotificationItem): string | null {
 export function resolveSessionDate(
   sessionId: string | null,
   sessions: readonly { id: string; dateIso: string }[],
-  bookings: readonly object[],
+  bookings: readonly { sessionId?: string; date: string }[],
 ): string | null {
   if (!sessionId) return null;
   const session = sessions.find((s) => s.id === sessionId);
   if (session?.dateIso) return session.dateIso;
-  for (const b of bookings) {
-    const { sessionId: id, date } = b as { sessionId?: string; date?: string };
-    if (id === sessionId && date) return date;
-  }
-  return null;
+  return (
+    bookings.find((b) => b.sessionId === sessionId && b.date)?.date ?? null
+  );
 }

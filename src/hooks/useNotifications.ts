@@ -55,6 +55,7 @@ export function useMarkNotificationsRead(onFailure: (message: string) => void) {
 
   const optimistic = async (
     apply: (list: NotificationItem[]) => NotificationItem[],
+    clearAll = false,
   ) => {
     await queryClient.cancelQueries({
       queryKey: queryKeys.userNotificationsScope(userId),
@@ -66,7 +67,10 @@ export function useMarkNotificationsRead(onFailure: (message: string) => void) {
     if (snapshot.list) {
       const next = apply(snapshot.list);
       queryClient.setQueryData(listKey, next);
-      if (snapshot.count !== undefined) {
+      if (clearAll) {
+        // The list holds at most 50 rows, so it cannot tell how many are unread
+        queryClient.setQueryData(countKey, 0);
+      } else if (snapshot.count !== undefined) {
         const cleared = unreadOf(snapshot.list) - unreadOf(next);
         queryClient.setQueryData(
           countKey,
@@ -109,8 +113,12 @@ export function useMarkNotificationsRead(onFailure: (message: string) => void) {
     mutationFn: async () => unwrapService(markAllNotificationsRead()),
     onMutate: () => {
       const readAt = new Date().toISOString();
-      return optimistic((list) =>
-        list.map((item) => (item.readAt === null ? { ...item, readAt } : item)),
+      return optimistic(
+        (list) =>
+          list.map((item) =>
+            item.readAt === null ? { ...item, readAt } : item,
+          ),
+        true,
       );
     },
     onError: (_error, _vars, snapshot) => {

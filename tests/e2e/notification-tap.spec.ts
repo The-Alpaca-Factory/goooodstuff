@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { test, expect } from './fixtures';
+import { formatDateShort } from '../../src/utils/format';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
@@ -39,6 +40,7 @@ test.describe('Tapping a Notification marks it read and opens its screen', () =>
   let listingId = '';
   let listingSlug = '';
   let sessionId = '';
+  let targetDate = '';
   let bookingId = '';
   let hostSession: unknown = null;
   let guestSession: unknown = null;
@@ -141,6 +143,10 @@ test.describe('Tapping a Notification marks it read and opens its screen', () =>
       .order('starts_at');
     if (sessionError || !sessions) throw new Error(sessionError?.message);
     sessionId = sessions[1].id as string;
+    targetDate = new Date(sessions[1].starts_at as string).toLocaleDateString(
+      'en-CA',
+      { timeZone: 'Asia/Bangkok' },
+    );
 
     const { data: booking, error: bookingError } = await admin
       .from('bookings')
@@ -228,7 +234,9 @@ test.describe('Tapping a Notification marks it read and opens its screen', () =>
       new RegExp(`/host/${listingSlug}/guests\\?session=${sessionId}$`),
     );
     await expect(
-      page.locator('button[aria-pressed="true"]').filter({ hasText: /\d{4}/ }),
+      page.locator('button[aria-pressed="true"]').filter({
+        hasText: formatDateShort(targetDate),
+      }),
     ).toHaveCount(1);
     await expect.poll(() => readAt(hostId)).not.toBeNull();
 

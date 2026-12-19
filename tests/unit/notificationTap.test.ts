@@ -196,4 +196,23 @@ describe('Notification tap', () => {
     );
     expect(unreadRows()).toHaveLength(2);
   });
+
+  it('sets the count to 0 at once, even when more than the listed rows are unread', async () => {
+    let resolve: (v: { error: null }) => void = () => {};
+    mocks.markAllNotificationsRead.mockReturnValue(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
+    await mount([item({}), item({ id: 'n2' })]);
+    client.setQueryData(queryKeys.userUnreadNotificationCount('u1'), 60);
+    const markAll = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Mark all as read'),
+    )!;
+    await click(markAll);
+    expect(
+      client.getQueryData(queryKeys.userUnreadNotificationCount('u1')),
+    ).toBe(0);
+    await act(async () => resolve({ error: null }));
+  });
 });
