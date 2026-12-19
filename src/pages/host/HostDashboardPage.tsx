@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
 import { invalidateListingCache } from '../../services/listingPrefetch';
 import { useAppStore } from '../../store/appStore';
@@ -28,6 +28,7 @@ import {
   VerificationPendingNotice,
   VerificationRejectedNotice,
 } from '../../components/host/HostDashboardNotices';
+import { InstallCard } from '../../components/install/InstallCard';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import {
   countListingsByStatus,
@@ -42,6 +43,12 @@ export default function HostDashboardPage() {
   const { refreshPublicListings, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
+  const location = useLocation();
+  const [justOnboarded] = useState(() =>
+    Boolean(
+      (location.state as { justOnboarded?: boolean } | null)?.justOnboarded,
+    ),
+  );
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filter, setFilter] = useState<HostStatusFilter>('all');
@@ -241,6 +248,12 @@ export default function HostDashboardPage() {
               />
             </div>
           </Link>
+        </div>
+      )}
+
+      {isDashboardReady && hasStudio && justOnboarded && (
+        <div className="shrink-0 px-5">
+          <InstallCard surface="host_studio" flag="justOnboarded" />
         </div>
       )}
 

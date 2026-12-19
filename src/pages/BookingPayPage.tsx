@@ -416,7 +416,10 @@ export default function BookingPayPage() {
     );
     navigate(`/booking/${result.booking.id}/ticket`, {
       replace: true,
-      ...(result.slipCheckQueued ? { state: { slipChecking: true } } : {}),
+      state: {
+        justBooked: true,
+        ...(result.slipCheckQueued ? { slipChecking: true } : {}),
+      },
     });
   };
 

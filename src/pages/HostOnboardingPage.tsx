@@ -230,11 +230,14 @@ export function HostOnboardingPage() {
         primaryActionLabel="CREATE MY WORKSHOP"
         onPrimaryAction={() => {
           showToast(readyMessage);
-          navigate('/host/new', { replace: true });
+          navigate('/host/new', {
+            replace: true,
+            state: { justOnboarded: true },
+          });
         }}
         onSecondaryAction={() => {
           showToast(readyMessage);
-          navigate('/host', { replace: true });
+          navigate('/host', { replace: true, state: { justOnboarded: true } });
         }}
       />
     );

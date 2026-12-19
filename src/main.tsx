@@ -7,6 +7,7 @@ import './index.css';
 import { captureException, startErrorTracking } from './services/analytics';
 import { startBootListingFetch } from './services/listingQuery';
 import { pruneExpiredCheckout } from './checkout/checkout';
+import { startInstallCapture } from './pwa/installState';
 
 const RELOAD_FLAG = 'goooodstuff_chunk_reload';
 const RELOAD_COOLDOWN_MS = 60_000;
@@ -32,6 +33,7 @@ if (
 }
 
 pruneExpiredCheckout();
+startInstallCapture();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
