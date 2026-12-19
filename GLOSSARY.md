@@ -86,6 +86,10 @@ _Avoid_: Favorite, Wishlist
 A reusable catalog entry for any host-led local gathering (hands-on classes, socials, walks, wellness sessions, or outdoor outings), defining its content, location, pricing, **Package Options**, **Cancellation Policy**, and **Static PromptPay QR**. User-facing brand copy may still say "workshop" for marketing voice, while the domain model and code always use **Listing**.
 _Avoid_: Activity, Experience, Workshop (in domain/code)
 
+**Listing Video**:
+An optional public TikTok video or Instagram Reel that a **Host** embeds on a **Listing**. It is stored as the platform and the video ID, never the link, and it loads only when a **Guest** taps play.
+_Avoid_: Reel (for both platforms), clip, promo video
+
 **Category**:
 The kind of gathering a **Listing** is: Craft, Food, Culture, Wellness, Outdoor, Social or Other.
 _Avoid_: Type, Tag
