@@ -61,55 +61,61 @@ export function AboutListingSheet({
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-6 pb-10">
-            <p className="text-[15px] leading-relaxed text-foreground">
-              {about.intro}
-            </p>
+          <div className="flex-1 overflow-y-auto px-6 pb-10 [&>*+*]:mt-6 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-6">
+            {about.intro.trim() && (
+              <p className="whitespace-pre-line text-[15px] leading-relaxed text-foreground">
+                {about.intro}
+              </p>
+            )}
 
-            <div className="mt-6 border-t border-border pt-6">
-              <h3 className="gs-title text-[22px] text-foreground">
-                What will I do?
-              </h3>
-              <ol className="mt-4 space-y-3.5">
-                {about.steps.map((step, idx) => (
-                  <li key={step.title} className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-foreground">
-                      {idx + 1}
-                    </span>
-                    <div>
-                      <p className="text-[14px] font-semibold text-foreground">
-                        {step.title}
-                      </p>
-                      <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
-                        {step.description}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            {about.steps.length > 0 && (
+              <div>
+                <h3 className="gs-title text-[22px] text-foreground">
+                  What will I do?
+                </h3>
+                <ol className="mt-4 space-y-3.5">
+                  {about.steps.map((step, idx) => (
+                    <li key={step.title} className="flex items-start gap-3">
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-foreground">
+                        {idx + 1}
+                      </span>
+                      <div>
+                        <p className="text-[14px] font-semibold text-foreground">
+                          {step.title}
+                        </p>
+                        <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+                          {step.description}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
 
-            <div className="mt-6 border-t border-border pt-6">
-              <h3 className="gs-title text-[22px] text-foreground">
-                What&apos;s included?
-              </h3>
-              <ul className="mt-3 space-y-2 text-[14px] text-muted-foreground">
-                {about.included.map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="font-bold text-foreground/60"
-                    >
-                      ·
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {about.included.length > 0 && (
+              <div>
+                <h3 className="gs-title text-[22px] text-foreground">
+                  What&apos;s included?
+                </h3>
+                <ul className="mt-3 space-y-2 text-[14px] text-muted-foreground">
+                  {about.included.map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="font-bold text-foreground/60"
+                      >
+                        ·
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
-            {about.takeHome && (
-              <div className="mt-6 border-t border-border pt-6">
+            {about.takeHome?.trim() && (
+              <div>
                 <h3 className="gs-title text-[22px] text-foreground">
                   What will I take home?
                 </h3>
@@ -119,24 +125,26 @@ export function AboutListingSheet({
               </div>
             )}
 
-            <div className="mt-6 border-t border-border pt-6">
-              <h3 className="gs-title text-[22px] text-foreground">
-                Good to know
-              </h3>
-              <ul className="mt-3 space-y-2 text-[14px] text-muted-foreground">
-                {about.goodToKnow.map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="font-bold text-foreground/60"
-                    >
-                      ·
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {about.goodToKnow.length > 0 && (
+              <div>
+                <h3 className="gs-title text-[22px] text-foreground">
+                  Good to know
+                </h3>
+                <ul className="mt-3 space-y-2 text-[14px] text-muted-foreground">
+                  {about.goodToKnow.map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="font-bold text-foreground/60"
+                      >
+                        ·
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       </div>

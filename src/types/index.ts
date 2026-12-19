@@ -99,6 +99,14 @@ export interface ListingImage {
   caption?: string;
 }
 
+export type ListingVideoPlatform = 'tiktok' | 'instagram';
+
+// A public TikTok video or Instagram Reel embedded on a Listing (GLOSSARY: Listing Video)
+export interface ListingVideo {
+  platform: ListingVideoPlatform;
+  id: string;
+}
+
 export interface PresetCoverPhoto extends ListingImage {
   key: string;
   category: ListingCategory;
@@ -135,7 +143,9 @@ export interface Listing {
   title: string;
   tagline: string;
   category: ListingCategory;
+  categories?: ListingCategory[];
   customCategoryLabel?: string;
+  customCategories?: string[];
   neighborhood: string;
   meetingPoint: string;
   meetingNote?: string;
@@ -174,6 +184,7 @@ export interface Listing {
   /** Relative map coordinates in percent (0–100) for Bangkok map view */
   mapPos: { x: number; y: number };
   images: ListingImage[];
+  video?: ListingVideo;
   about: ListingAbout;
   reviews: ListingReview[];
   cancellationPolicy: string;
@@ -233,12 +244,16 @@ export interface Booking {
 export interface CreateHostListingInput {
   title: string;
   category: ListingCategory;
+  categories?: ListingCategory[];
   customCategoryLabel?: string;
+  customCategories?: string[];
   hostName: string;
   hostBio?: string;
   neighborhood: string;
   meetingPoint: string;
   meetingNote?: string;
+  googleMapsUrl?: string;
+  highlights?: string[];
   tagline: string;
   level?: string;
   price: number;
