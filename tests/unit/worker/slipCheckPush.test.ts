@@ -244,6 +244,28 @@ describe('Slip Check pushes', () => {
     expect(pushed()).toEqual([HOST_REVIEW]);
   });
 
+  it('sends no second push when a job is redelivered', async () => {
+    const left = setup();
+    await processSlipCheck(message(), deps(left, result('mismatch', '200402')));
+    expect(pushed()).toEqual([HOST_REVIEW]);
+    sendPush.mockClear();
+    // Still pending, with its result already recorded
+    const again = message(2);
+    const d = deps(left, result('mismatch', '200402'));
+    await processSlipCheck(again, d);
+    expect(d.verifier.verify).not.toHaveBeenCalled();
+    expect(again.ack).toHaveBeenCalled();
+    expect(pushed()).toEqual([]);
+
+    // Already confirmed
+    const confirmed = setup();
+    confirmed.tables.bookings[0].status = 'confirmed';
+    const redo = message(2);
+    await processSlipCheck(redo, deps(confirmed, result('passed', '200000')));
+    expect(redo.ack).toHaveBeenCalled();
+    expect(pushed()).toEqual([]);
+  });
+
   it('sends nothing while the job will still retry', async () => {
     const db = setup();
     const d = deps(db, { kind: 'retry', rawCode: '200502', reason: 'down' });

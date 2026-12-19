@@ -27,6 +27,7 @@ const booking = {
   status: 'pending_verification',
   rejection_reason: 'Blurry hidden reason',
   overdue_reminder_sent_at: null,
+  created_at: new Date().toISOString(),
 };
 const shared = {
   studios: [{ id: 's1', name: 'Studio', owner_id: 'host' }],
@@ -50,6 +51,7 @@ function as(
     env?: Partial<Env>;
     fetchImpl?: typeof fetch;
     admin?: boolean;
+    createdAt?: string;
   } = {},
 ) {
   return makeContext({
@@ -57,7 +59,14 @@ function as(
     env: options.env,
     fetchImpl: options.fetchImpl,
     userTables: {
-      bookings: [{ ...booking, status, total: options.total ?? 1234 }],
+      bookings: [
+        {
+          ...booking,
+          status,
+          total: options.total ?? 1234,
+          ...(options.createdAt ? { created_at: options.createdAt } : {}),
+        },
+      ],
       profiles: options.admin ? [{ id: userId, is_admin: true }] : [],
       ...shared,
     },
@@ -293,6 +302,24 @@ describe('push from the lifecycle route', () => {
       );
       expect(res.status).toBe(409);
       expect(sendPush).not.toHaveBeenCalled();
+    });
+
+    it('refuses the free event after 10 minutes', async () => {
+      const ctx = as('guest', 'confirmed', {
+        total: 0,
+        createdAt: new Date(Date.now() - 11 * 60 * 1000).toISOString(),
+      });
+      expect((await call(ctx, 'free_booking_confirmed')).status).toBe(409);
+      expect(sendPush).not.toHaveBeenCalled();
+    });
+
+    it('accepts the free event just inside 10 minutes', async () => {
+      const ctx = as('guest', 'confirmed', {
+        total: 0,
+        createdAt: new Date(Date.now() - 9 * 60 * 1000).toISOString(),
+      });
+      expect((await call(ctx, 'free_booking_confirmed')).status).toBe(200);
+      expect(sendPush).toHaveBeenCalledTimes(1);
     });
 
     it('never lets a user send slip_overdue', async () => {

@@ -19,6 +19,8 @@ export const BOOKING_LIFECYCLE_EVENTS = [
   'free_booking_confirmed',
 ] as const;
 
+const FREE_CONFIRM_WINDOW_MS = 10 * 60 * 1000;
+
 export type BookingLifecycleEvent = (typeof BOOKING_LIFECYCLE_EVENTS)[number];
 
 export interface NotifyPayload {
@@ -322,8 +324,20 @@ export async function handleBookingLifecycle(
   if (!REQUIRED_STATUS[payload.event].includes(booking.status)) {
     return apiError('Booking status does not match this event', 409);
   }
-  if (payload.event === 'free_booking_confirmed' && booking.total !== 0) {
-    return apiError('Booking is not free', 409);
+  if (payload.event === 'free_booking_confirmed') {
+    if (booking.total !== 0) return apiError('Booking is not free', 409);
+    // Only just after the Booking is made, so a Guest cannot send the Host push again later
+    const { data: created } = await db
+      .from('bookings')
+      .select('created_at')
+      .eq('id', booking.id)
+      .maybeSingle<{ created_at: string }>();
+    const age = created
+      ? Date.now() - new Date(created.created_at).getTime()
+      : NaN;
+    if (!(age <= FREE_CONFIRM_WINDOW_MS)) {
+      return apiError('Booking is too old for this event', 409);
+    }
   }
 
   if (!ctx.createServiceClient) {
