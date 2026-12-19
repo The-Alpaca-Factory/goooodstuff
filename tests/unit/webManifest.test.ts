@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildManifest, shortName } from '../../vite-plugins/webManifest';
+import {
+  buildManifest,
+  shortName,
+  webManifest,
+} from '../../vite-plugins/webManifest';
 
 describe('buildManifest', () => {
   it('uses root URLs for the base path /', () => {
@@ -58,5 +62,20 @@ describe('buildManifest', () => {
     expect(buildManifest({ base: '/', environment: 'dev' }).short_name).toBe(
       shortName('dev'),
     );
+  });
+
+  it.each([
+    ['production', 'Goooodstuff'],
+    ['dev', 'Goooodstuff Dev'],
+  ])('injects the iOS title for a %s build', (environment, title) => {
+    const hook = webManifest(environment).transformIndexHtml as () => {
+      tag: string;
+      attrs: Record<string, string>;
+    }[];
+    const tags = hook.call({});
+    const meta = tags.find(
+      (t) => t.attrs.name === 'apple-mobile-web-app-title',
+    );
+    expect(meta?.attrs.content).toBe(title);
   });
 });

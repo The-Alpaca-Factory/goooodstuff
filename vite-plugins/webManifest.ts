@@ -91,6 +91,13 @@ export function webManifest(environment: string | undefined): Plugin {
     transformIndexHtml() {
       return [
         {
+          tag: 'meta',
+          attrs: {
+            name: 'apple-mobile-web-app-title',
+            content: shortName(environment),
+          },
+        },
+        {
           tag: 'link',
           attrs: { rel: 'manifest', href: `${base}${MANIFEST_FILE}` },
         },
