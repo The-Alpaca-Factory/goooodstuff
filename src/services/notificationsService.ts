@@ -53,6 +53,7 @@ export async function fetchMyNotifications(
     .from('notifications')
     .select(NOTIFICATION_SELECT)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(NOTIFICATION_LIST_LIMIT);
   if (error) return { notifications: [], error: error.message };
   return {

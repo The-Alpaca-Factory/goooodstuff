@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
+  Bell,
   Compass,
   Download,
   LogIn,
@@ -17,6 +18,8 @@ import {
   useProfileSlice,
 } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
+import { useUnreadNotificationCount } from '../hooks/useNotifications';
+import { formatUnreadBadge } from '../utils/notificationText';
 import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
 import { useInstall } from '../pwa/useInstall';
@@ -36,6 +39,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { dbProfile } = useAccount();
   const { offer } = useInstall();
   const install = useInstallAction(offer);
+  const unread = useUnreadNotificationCount();
 
   const signedIn = isUserSignedIn({
     hasSupabaseUser: Boolean(user),
@@ -63,7 +67,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
       to: '/discover',
       label: 'Discover',
       icon: Compass,
-      badge: null as number | null,
+      badge: null as string | number | null,
     },
     {
       to: '/bookings',
@@ -71,6 +75,16 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
       icon: Ticket,
       badge: upcomingCount > 0 ? upcomingCount : null,
     },
+    ...(signedIn
+      ? [
+          {
+            to: '/notifications',
+            label: 'Notifications',
+            icon: Bell,
+            badge: formatUnreadBadge(unread.data ?? 0),
+          },
+        ]
+      : []),
     {
       to: '/profile',
       label: 'My Profile',

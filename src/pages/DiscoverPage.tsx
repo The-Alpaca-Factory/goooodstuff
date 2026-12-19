@@ -6,6 +6,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useDiscoverViewed } from '../hooks/useDiscoverViewed';
 import { ALL_CATEGORIES } from '../data/listings';
 import { formatDateShort } from '../utils/format';
@@ -174,6 +175,7 @@ export function DiscoverPage() {
       matchedSlugs={showForYouContext ? matchedSlugs : undefined}
       hasActiveFilters={hasActiveFilters}
       onOpenMenu={() => setDrawerOpen(true)}
+      headerAction={<NotificationBell from="/discover" />}
       onOpenFilters={() => setFiltersOpen(true)}
       onSearchChange={setSearch}
       onToggleDate={() => setDateOpen((prev) => !prev)}

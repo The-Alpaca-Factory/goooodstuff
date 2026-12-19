@@ -171,7 +171,7 @@ export function renderDiscoverFirstScreen(allListings: Listing[]): string {
     `<header class="flex shrink-0 items-center justify-between px-4 pb-2.5 pt-3.5">` +
     `<button type="button" aria-label="Open menu" class="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95">${icon('Menu', 22, 2)}</button>` +
     `<h1 class="gs-title text-[27px] text-foreground">Discover</h1>` +
-    `<button type="button" aria-label="Open filters" class="relative flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 border-border bg-background text-foreground hover:bg-secondary">${icon('SlidersHorizontal', 17, 2)}</button>` +
+    `<div class="flex items-center gap-2"><button type="button" aria-label="Open filters" class="relative flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 border-border bg-background text-foreground hover:bg-secondary">${icon('SlidersHorizontal', 17, 2)}</button></div>` +
     `</header>` +
     `<div class="flex shrink-0 items-center gap-2.5 px-4 pb-3"><div class="relative flex-1">${icon('Search', 17, 2, 'pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground')}` +
     `<input type="text" id="discover-search" placeholder="Search workshops, studios, areas..." aria-label="Search workshops, studios, areas" class="h-11 w-full rounded-full border border-border bg-white pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/35 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground" name="search" value=""/></div>` +
