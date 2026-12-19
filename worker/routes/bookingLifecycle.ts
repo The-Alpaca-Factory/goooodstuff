@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Env, RouteContext } from '../types';
 import { apiError, escapeHtml, forbidden, jsonResponse } from '../http';
 import { senderFrom, sendEmail } from '../email';
+import { formatBangkok, sendBookingPushes } from '../bookingPush';
+import { isSlipCheckEnabled } from '../slipCheckFlag';
 import { errorFields, log } from '../log';
 import { canTrigger, loadCallerIsAdmin } from '../triggerAuth';
 
@@ -13,6 +15,8 @@ export const BOOKING_LIFECYCLE_EVENTS = [
   'session_cancelled',
   'booking_refunded',
   'slip_overdue',
+  // A confirmed Free Listing Booking: a push to the Host, no email
+  'free_booking_confirmed',
 ] as const;
 
 export type BookingLifecycleEvent = (typeof BOOKING_LIFECYCLE_EVENTS)[number];
@@ -32,22 +36,11 @@ const REQUIRED_STATUS: Record<BookingLifecycleEvent, string[]> = {
   guest_cancelled: ['cancelled_refund_pending', 'cancelled'],
   session_cancelled: ['cancelled_refund_pending', 'cancelled'],
   booking_refunded: ['refunded'],
+  free_booking_confirmed: ['confirmed'],
 };
 
 function formatThb(amount: number): string {
   return `฿${Number(amount).toLocaleString('en-US')}`;
-}
-
-function formatBangkok(iso: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Bangkok',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(iso));
 }
 
 export interface BookingRow {
@@ -118,8 +111,10 @@ function layout(
   return { html, text };
 }
 
+type EmailEvent = Exclude<BookingLifecycleEvent, 'free_booking_confirmed'>;
+
 function buildEmail(
-  event: BookingLifecycleEvent,
+  event: EmailEvent,
   ctx: BookingContext,
 ): BuiltEmail | { error: string } {
   const b = ctx.booking;
@@ -212,7 +207,7 @@ function buildEmail(
 
 async function sendViaResend(
   email: BuiltEmail,
-  event: BookingLifecycleEvent,
+  event: EmailEvent,
   env: Env,
   fetchImpl: typeof fetch,
 ): Promise<{ provider: 'resend' | 'dry-run'; id: string }> {
@@ -327,19 +322,43 @@ export async function handleBookingLifecycle(
   if (!REQUIRED_STATUS[payload.event].includes(booking.status)) {
     return apiError('Booking status does not match this event', 409);
   }
+  if (payload.event === 'free_booking_confirmed' && booking.total !== 0) {
+    return apiError('Booking is not free', 409);
+  }
 
   if (!ctx.createServiceClient) {
     return apiError('Function is not configured', 500);
   }
   // Guests cannot read the Host's profile under RLS, so recipient emails need the service role
+  const rows = { booking, studio, listing, session };
+
+  // The push goes out first and never waits, so an email failure cannot stop it
+  // With Slip Check on, the job tells the Host once the check leaves the Booking pending
+  if (payload.event !== 'slip_uploaded' || !isSlipCheckEnabled(ctx.env)) {
+    sendBookingPushes(
+      {
+        env: ctx.env,
+        fetch: ctx.fetch,
+        createServiceClient: ctx.createServiceClient,
+        waitUntil: ctx.waitUntil,
+      },
+      payload.event,
+      rows,
+    );
+  }
+
+  if (payload.event === 'free_booking_confirmed') {
+    return jsonResponse({
+      ok: true,
+      event: payload.event,
+      provider: 'none' as const,
+      id: null,
+    });
+  }
+
   const result = await sendLifecycleEmail(
     payload.event,
-    {
-      booking,
-      studio,
-      listing,
-      session,
-    },
+    rows,
     ctx.createServiceClient(),
     ctx.env,
     ctx.fetch,
@@ -362,7 +381,7 @@ export type LifecycleSendResult =
 
 // Shared with the Slip Check queue job, which sends the same emails without a user request
 export async function sendLifecycleEmail(
-  event: BookingLifecycleEvent,
+  event: EmailEvent,
   rows: {
     booking: BookingRow;
     studio: { name: string; owner_id: string };

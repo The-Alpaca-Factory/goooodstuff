@@ -463,6 +463,7 @@ const BOOKING_DETAIL_SELECT = `
 export async function createFreeBooking(
   params: CreateFreeBookingParams,
   client: DbClient = supabase,
+  notifier?: BookingNotifier | null,
 ): Promise<{ booking: DbBookingRow | null; error: string | null }> {
   const { data, error } = await client.rpc('create_free_booking', {
     p_session_id: params.sessionId,
@@ -487,10 +488,25 @@ export async function createFreeBooking(
     };
   }
 
-  return {
-    booking: rowFrom<DbBookingRow>(data),
-    error: null,
-  };
+  const booking = rowFrom<DbBookingRow>(data);
+  const notify = resolveNotifier(client, notifier);
+  if (notify) {
+    try {
+      // The Host push is best effort: the Booking is saved and the Host sees it in the Guest List
+      await notify('free_booking_confirmed', {
+        id: booking.id,
+        ticket_code: booking.ticket_code,
+        guest_name: booking.guest_name,
+        adults: booking.adults,
+        youths: booking.youths,
+        total: booking.total,
+      });
+    } catch {
+      // Ignored on purpose
+    }
+  }
+
+  return { booking, error: null };
 }
 
 function slipDataUrlToBlob(dataUrl: string): { blob: Blob; mimeType: string } {

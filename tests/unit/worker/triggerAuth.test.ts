@@ -8,6 +8,7 @@ const ROLES: Role[] = ['guest', 'owner', 'admin'];
 const TABLE: Array<[TriggerEvent, Role[]]> = [
   ['slip_uploaded', ['guest']],
   ['guest_cancelled', ['guest']],
+  ['free_booking_confirmed', ['guest']],
   ['booking_approved', ['owner', 'admin']],
   ['booking_rejected', ['owner', 'admin']],
   ['session_cancelled', ['owner', 'admin']],
