@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
+  Bell,
   Compass,
   Download,
   LogIn,
@@ -17,6 +18,12 @@ import {
   useProfileSlice,
 } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
+import { useUnreadNotificationCount } from '../hooks/useNotifications';
+import { formatUnreadBadge } from '../utils/notificationText';
+import {
+  createNotificationsNavState,
+  getNotificationsOriginForPath,
+} from '../utils/navigation';
 import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
 import { useInstall } from '../pwa/useInstall';
@@ -25,6 +32,33 @@ import { useInstallAction } from './install/useInstallAction';
 interface NavDrawerProps {
   open: boolean;
   onClose: () => void;
+}
+
+function CountPill({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+        active
+          ? 'bg-brand text-brand-foreground'
+          : 'bg-brand/25 text-brand-foreground'
+      }`}
+    >
+      {children}
+    </span>
+  );
+}
+
+// Own component so the count query runs only while the drawer is open
+function UnreadBadge({ active }: { active: boolean }) {
+  const { data } = useUnreadNotificationCount();
+  const badge = formatUnreadBadge(data ?? 0);
+  return badge ? <CountPill active={active}>{badge}</CountPill> : null;
 }
 
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
@@ -64,18 +98,36 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
       label: 'Discover',
       icon: Compass,
       badge: null as number | null,
+      state: undefined as
+        | ReturnType<typeof createNotificationsNavState>
+        | undefined,
     },
     {
       to: '/bookings',
       label: 'My Bookings',
       icon: Ticket,
       badge: upcomingCount > 0 ? upcomingCount : null,
+      state: undefined,
     },
+    ...(signedIn
+      ? [
+          {
+            to: '/notifications',
+            label: 'Notifications',
+            icon: Bell,
+            badge: null,
+            state: createNotificationsNavState(
+              getNotificationsOriginForPath(pathname),
+            ),
+          },
+        ]
+      : []),
     {
       to: '/profile',
       label: 'My Profile',
       icon: User,
       badge: null as number | null,
+      state: undefined,
     },
   ];
 
@@ -115,7 +167,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
             </div>
 
             <nav className="mt-7 flex flex-col gap-2" aria-label="Main">
-              {navItems.map(({ to, label, icon: Icon, badge }) => {
+              {navItems.map(({ to, label, icon: Icon, badge, state }) => {
                 const isActive =
                   pathname === to ||
                   (to === '/discover' &&
@@ -126,6 +178,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                   <Link
                     key={to}
                     to={to}
+                    state={state}
                     onClick={onClose}
                     className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
                       isActive
@@ -137,16 +190,12 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                       <Icon size={19} strokeWidth={2} />
                       <span>{label}</span>
                     </span>
-                    {badge !== null && (
-                      <span
-                        className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
-                          isActive
-                            ? 'bg-brand text-brand-foreground'
-                            : 'bg-brand/25 text-brand-foreground'
-                        }`}
-                      >
-                        {badge}
-                      </span>
+                    {to === '/notifications' ? (
+                      <UnreadBadge active={isActive} />
+                    ) : (
+                      badge !== null && (
+                        <CountPill active={isActive}>{badge}</CountPill>
+                      )
                     )}
                   </Link>
                 );

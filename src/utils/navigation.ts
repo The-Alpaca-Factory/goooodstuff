@@ -127,3 +127,11 @@ export function getNotificationsOrigin(state: unknown): NotificationsOrigin {
   }
   return '/discover';
 }
+
+export function getNotificationsOriginForPath(
+  pathname: string,
+): NotificationsOrigin {
+  if (pathname === '/host' || pathname.startsWith('/host/')) return '/host';
+  if (pathname === '/bookings' || pathname === '/profile') return pathname;
+  return '/discover';
+}

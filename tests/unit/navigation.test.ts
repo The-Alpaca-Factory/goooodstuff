@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getNotificationsOriginForPath,
   appendRedirectQuery,
   createListingNavState,
   getListingOrigin,
@@ -115,5 +116,19 @@ describe('getGuestDetails', () => {
   it('keeps the origin when guest details are added', () => {
     const state = createListingNavState('/bookings', { contact: '0812345678' });
     expect(getListingOrigin(state)).toBe('/bookings');
+  });
+});
+
+describe('getNotificationsOriginForPath', () => {
+  it.each([
+    ['/host', '/host'],
+    ['/host/listings/new', '/host'],
+    ['/bookings', '/bookings'],
+    ['/profile', '/profile'],
+    ['/discover', '/discover'],
+    ['/listings/pottery', '/discover'],
+    ['/hostile', '/discover'],
+  ])('maps %s to %s', (path, origin) => {
+    expect(getNotificationsOriginForPath(path)).toBe(origin);
   });
 });
