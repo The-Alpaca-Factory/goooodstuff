@@ -226,6 +226,27 @@ async function goToStep(step: 1 | 2 | 3) {
   await click(buttonIncluding(labels[step]));
 }
 
+async function scheduleFixedRound(time: string) {
+  const calendar = container.querySelector('[aria-label="Month calendar"]');
+  const days = [
+    ...(calendar?.querySelectorAll('button:not([disabled])') ?? []),
+  ];
+  const targetDay = days[days.length - 1] ?? days[0];
+  if (!targetDay) {
+    await click(labelled('Next month'));
+    const nextDays = [
+      ...(container
+        .querySelector('[aria-label="Month calendar"]')
+        ?.querySelectorAll('button:not([disabled])') ?? []),
+    ];
+    await click(nextDays[0]);
+  } else {
+    await click(targetDay);
+  }
+  await press(time);
+  await click(buttonIncluding('Apply'));
+}
+
 async function uploadPhoto(name = 'cover.jpg') {
   const input = field<HTMLInputElement>(
     'input[aria-label="Upload workshop photos"]',
@@ -572,9 +593,8 @@ describe('Listing form: validation and step jumping', () => {
     await type(TITLE, 'Lab');
     await type(DESCRIPTION, 'Hands-on session');
     await goToStep(2);
-    await click(container.querySelectorAll('.no-scrollbar button')[2]);
     await type(PRICE, '500');
-    await press('10:00');
+    await scheduleFixedRound('10:00');
     await goToStep(3);
     await press('PUBLISH WORKSHOP');
     expect(text()).toContain(E.qr);
@@ -637,7 +657,7 @@ describe('Listing form: clearing errors', () => {
     expect(text()).not.toContain(E.categories);
 
     await goToStep(2);
-    await press('10:00');
+    await scheduleFixedRound('10:00');
     expect(text()).not.toContain(E.slots);
 
     await type(PRICE, '-5');
@@ -654,7 +674,7 @@ describe('Listing form: clearing errors', () => {
     await type(DESCRIPTION, 'Desc');
     await goToStep(2);
     await type(PRICE, '900');
-    await press('10:00');
+    await scheduleFixedRound('10:00');
     await goToStep(3);
     await press('PUBLISH WORKSHOP');
     expect(text()).toContain(E.qr);
@@ -713,6 +733,10 @@ describe('Listing form: saving & double-click protection', () => {
       promptPayQr: null,
       status: 'paused',
       slots: {},
+      scheduleConfig: {
+        mode: 'fixed',
+        capacity: 8,
+      },
     });
     expect(mocks.track).toHaveBeenCalledWith('listing_created');
     expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
@@ -730,8 +754,7 @@ describe('Listing form: saving & double-click protection', () => {
     await goToStep(2);
     await press('3 hrs');
     await click(labelled('Increase capacity'));
-    await click(container.querySelectorAll('.no-scrollbar button')[2]);
-    await press('10:00');
+    await scheduleFixedRound('10:00');
     await goToStep(3);
     await press('Non-refundable');
     await press('PUBLISH WORKSHOP');
@@ -797,6 +820,10 @@ describe('Listing form: saving & double-click protection', () => {
       promptPayQr: { qrImageUrl: 'qr.png' },
       status: 'published',
       slots: { '2099-12-20': ['10:00'] },
+      scheduleConfig: {
+        mode: 'fixed',
+        capacity: 5,
+      },
     });
     expect(mocks.createListing).not.toHaveBeenCalled();
     expect(mocks.track).not.toHaveBeenCalled();
@@ -850,8 +877,7 @@ describe('Listing form: saving & double-click protection', () => {
     await type(TITLE, 'Lab');
     await type(DESCRIPTION, 'Desc');
     await goToStep(2);
-    await click(container.querySelectorAll('.no-scrollbar button')[2]);
-    await press('10:00');
+    await scheduleFixedRound('10:00');
     await goToStep(3);
 
     const first = button('SAVE DRAFT');
@@ -876,8 +902,7 @@ describe('Listing form: draft after a failed publish', () => {
     await type(DESCRIPTION, 'Desc');
     await goToStep(2);
     await type(PRICE, '850');
-    await click(container.querySelectorAll('.no-scrollbar button')[2]);
-    await press('10:00');
+    await scheduleFixedRound('10:00');
     await goToStep(3);
     await press('PUBLISH WORKSHOP');
     expect(text()).toContain(E.qr);

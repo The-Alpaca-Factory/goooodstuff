@@ -8,13 +8,40 @@ import {
   Clock,
   Lock,
   Plus,
+  Repeat,
   X,
 } from 'lucide-react';
-import { DISCOVER_DATES, getBangkokDateIso } from '../../data/listings';
-import { formatDateShort, toIsoDate } from '../../utils/format';
+import { getBangkokDateIso } from '../../data/listings';
+import type {
+  ListingScheduleConfig,
+  MonthlyKind,
+  MonthlyMonthsAhead,
+  NthWeekdayOrdinal,
+  ScheduleMode,
+  WeeklyWindowPreset,
+} from '../../types';
+import { formatDateShort } from '../../utils/format';
+import {
+  applyFixedDatesTimes,
+  daysInMonthUtc,
+  formatYmd,
+  generateMonthlySessionTimes,
+  generateScheduleSessionTimes,
+  generateWeeklySessionTimes,
+  mergeBookedSessions,
+  MONTHLY_WINDOW_OPTIONS,
+  normalizeScheduleConfigForEditor,
+  normalizeTimeHHmm,
+  NTH_WEEK_OPTIONS,
+  parseYmd,
+  resolveScheduleMode,
+  resolveWeeklyDateRange,
+  SCHEDULE_PRESET_TIMES,
+  WEEKDAY_PILLS,
+  WEEKLY_WINDOW_OPTIONS,
+} from '../../utils/scheduleGenerator';
 
-const PRESET_TIMES = ['09:00', '10:00', '14:00', '16:00', '17:30', '19:30'];
-const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const CALENDAR_WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const MONTHS_LONG = [
   'January',
   'February',
@@ -30,18 +57,154 @@ const MONTHS_LONG = [
   'December',
 ];
 
+const MODE_TABS: Array<{ id: ScheduleMode; label: string }> = [
+  { id: 'fixed', label: 'Fixed Dates' },
+  { id: 'weekly', label: 'Weekly' },
+  { id: 'monthly', label: 'Monthly' },
+];
+
 function parseYearMonth(iso: string): { year: number; month: number } {
-  const parts = iso.split('-').map(Number);
-  if (parts.length === 3 && !parts.some((n) => Number.isNaN(n))) {
-    return { year: parts[0], month: parts[1] - 1 };
-  }
+  const parsed = parseYmd(iso);
+  if (parsed) return { year: parsed.year, month: parsed.month };
   const now = new Date();
   return { year: now.getFullYear(), month: now.getMonth() };
 }
 
+interface RoundTimePickerProps {
+  title: string;
+  selectedTimes: string[];
+  onToggleTime: (time: string) => void;
+  onAddCustomTime: (time: string) => void;
+  badgeText?: string;
+}
+
+function RoundTimePicker({
+  title,
+  selectedTimes,
+  onToggleTime,
+  onAddCustomTime,
+  badgeText,
+}: RoundTimePickerProps) {
+  const [customTime, setCustomTime] = useState('11:00');
+  const [timeError, setTimeError] = useState<string | null>(null);
+
+  const customAddedTimes = useMemo(
+    () =>
+      selectedTimes.filter(
+        (t) => !(SCHEDULE_PRESET_TIMES as readonly string[]).includes(t),
+      ),
+    [selectedTimes],
+  );
+
+  const handleAdd = () => {
+    setTimeError(null);
+    const valid = normalizeTimeHHmm(customTime);
+    if (!valid) {
+      setTimeError('Use HH:MM format (e.g. 11:30).');
+      return;
+    }
+    if (selectedTimes.includes(valid)) {
+      setTimeError(`${valid} is already selected.`);
+      return;
+    }
+    onAddCustomTime(valid);
+  };
+
+  return (
+    <div className="rounded-3xl border border-border bg-secondary/45 p-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-[13px] font-bold text-foreground">
+          <Clock size={14} className="text-muted-foreground" />
+          <span>{title}</span>
+        </div>
+        {badgeText && (
+          <span className="rounded-full bg-brand/25 px-2 py-0.5 text-[10px] font-extrabold text-brand-foreground">
+            {badgeText}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-2.5 grid grid-cols-3 gap-2">
+        {SCHEDULE_PRESET_TIMES.map((time) => {
+          const active = selectedTimes.includes(time);
+          return (
+            <button
+              key={time}
+              type="button"
+              onClick={() => {
+                setTimeError(null);
+                onToggleTime(time);
+              }}
+              aria-pressed={active}
+              className={`inline-flex items-center justify-center rounded-2xl border py-2 text-[13px] font-bold transition active:scale-95 ${
+                active
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+              }`}
+            >
+              {time}
+            </button>
+          );
+        })}
+      </div>
+
+      {customAddedTimes.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {customAddedTimes.map((time) => (
+            <button
+              key={time}
+              type="button"
+              onClick={() => onToggleTime(time)}
+              aria-label={`Remove custom time ${time}`}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--ink)] bg-[var(--ink)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-foreground)] transition active:scale-95"
+            >
+              <span>{time}</span>
+              <X size={11} strokeWidth={2.5} />
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-3 flex items-center gap-2">
+        <input
+          type="time"
+          value={customTime}
+          onChange={(e) => {
+            setCustomTime(e.target.value);
+            setTimeError(null);
+          }}
+          aria-label="Custom start time"
+          className="min-w-0 flex-1 rounded-2xl border border-border bg-white px-3.5 py-2 text-[13px] font-semibold text-foreground focus:border-ink focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={handleAdd}
+          className="inline-flex shrink-0 items-center gap-1 rounded-2xl border border-ink bg-card px-3.5 py-2 text-[12px] font-bold text-foreground transition hover:bg-ink hover:text-ink-foreground active:scale-95"
+        >
+          <Plus size={14} />
+          <span>Add</span>
+        </button>
+      </div>
+
+      {timeError && (
+        <p
+          role="alert"
+          className="mt-1.5 text-[11px] font-semibold text-destructive"
+        >
+          {timeError}
+        </p>
+      )}
+    </div>
+  );
+}
+
 interface SessionBuilderProps {
   sessionTimes: Record<string, string[]>;
-  onChange: (sessionTimes: Record<string, string[]>) => void;
+  scheduleConfig: ListingScheduleConfig;
+  onChange: (
+    sessionTimes: Record<string, string[]>,
+    scheduleConfig: ListingScheduleConfig,
+  ) => void;
   /** Optional map of `${dateIso}|${time}` -> booked seat count to protect booked sessions */
   bookedCountsBySessionTime?: Record<string, number>;
   error?: string;
@@ -49,46 +212,65 @@ interface SessionBuilderProps {
 
 export function SessionBuilder({
   sessionTimes,
+  scheduleConfig,
   onChange,
   bookedCountsBySessionTime = {},
   error,
 }: SessionBuilderProps) {
   const todayIso = useMemo(() => getBangkokDateIso(), []);
+  const activeMode = resolveScheduleMode(scheduleConfig.mode);
+  const normalizedConfig = useMemo(
+    () => normalizeScheduleConfigForEditor(scheduleConfig),
+    [scheduleConfig],
+  );
 
-  const initialActiveDate = useMemo(() => {
-    const keys = Object.keys(sessionTimes)
-      .filter((d) => (sessionTimes[d]?.length ?? 0) > 0)
-      .sort();
-    return keys[0] ?? DISCOVER_DATES[0]?.iso ?? todayIso;
-  }, [sessionTimes, todayIso]);
-
-  const [selectedDate, setSelectedDate] = useState<string>(initialActiveDate);
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const [batchTimes, setBatchTimes] = useState<string[]>(() =>
+    normalizedConfig.mode === 'fixed' && normalizedConfig.times?.length
+      ? normalizedConfig.times
+      : [],
+  );
   const [calendarMonth, setCalendarMonth] = useState<{
     year: number;
     month: number;
-  }>(() => parseYearMonth(initialActiveDate));
-  const [showFullCalendar, setShowFullCalendar] = useState(false);
-  const [customTime, setCustomTime] = useState('11:00');
-  const [timeError, setTimeError] = useState<string | null>(null);
+  }>(() => {
+    const firstKey = Object.keys(sessionTimes)
+      .filter((d) => (sessionTimes[d]?.length ?? 0) > 0)
+      .sort()[0];
+    return parseYearMonth(firstKey ?? todayIso);
+  });
+  const [showAllSessions, setShowAllSessions] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const getBookedCount = (dateIso: string, time: string): number =>
+    bookedCountsBySessionTime[`${dateIso}|${time}`] ?? 0;
+
+  const bookedRoundsCount = useMemo(() => {
+    let count = 0;
+    for (const [dateIso, times] of Object.entries(sessionTimes)) {
+      for (const t of times ?? []) {
+        if ((bookedCountsBySessionTime[`${dateIso}|${t}`] ?? 0) > 0) {
+          count += 1;
+        }
+      }
+    }
+    return count;
+  }, [sessionTimes, bookedCountsBySessionTime]);
 
   const calendarCells = useMemo(() => {
     const { year, month } = calendarMonth;
-    const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const firstDayOffset =
+      (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
+    const totalDays = daysInMonthUtc(year, month);
     const cells: Array<{ day: number | null; iso?: string }> = [];
     for (let i = 0; i < firstDayOffset; i++) {
       cells.push({ day: null });
     }
-    for (let day = 1; day <= daysInMonth; day++) {
-      cells.push({ day, iso: toIsoDate(year, month, day) });
+    for (let day = 1; day <= totalDays; day++) {
+      cells.push({ day, iso: formatYmd(year, month, day) });
     }
     return cells;
   }, [calendarMonth]);
-
-  const discoverIsoSet = useMemo(
-    () => new Set(DISCOVER_DATES.map((d) => d.iso)),
-    [],
-  );
 
   const activeDateEntries = useMemo(() => {
     return Object.entries(sessionTimes)
@@ -101,172 +283,219 @@ export function SessionBuilder({
     [activeDateEntries],
   );
 
-  const selectedDateTimes = sessionTimes[selectedDate] ?? [];
+  const visibleDateEntries = showAllSessions
+    ? activeDateEntries
+    : activeDateEntries.slice(0, 6);
 
-  const getBookedCount = (dateIso: string, time: string): number =>
-    bookedCountsBySessionTime[`${dateIso}|${time}`] ?? 0;
-
-  const toggleTimeForDate = (dateIso: string, time: string) => {
-    setTimeError(null);
-    const existing = sessionTimes[dateIso] ?? [];
-    const hasTime = existing.includes(time);
-
-    if (hasTime) {
-      const bookedCount = getBookedCount(dateIso, time);
-      if (bookedCount > 0) {
-        setTimeError(
-          `Cannot remove ${time} on ${formatDateShort(dateIso)} — ${bookedCount} ${
-            bookedCount === 1 ? 'seat is' : 'seats are'
-          } already booked.`,
-        );
-        return;
-      }
+  const handleModeSwitch = (nextMode: ScheduleMode) => {
+    if (nextMode === activeMode) return;
+    setActionError(null);
+    const nextConfig = normalizeScheduleConfigForEditor({
+      ...normalizedConfig,
+      mode: nextMode,
+    });
+    if (nextMode === 'fixed') {
+      const preserved = mergeBookedSessions(
+        {},
+        sessionTimes,
+        bookedCountsBySessionTime,
+      );
+      onChange(preserved, nextConfig);
+      return;
     }
+    const generated = generateScheduleSessionTimes(nextConfig);
+    const merged = mergeBookedSessions(
+      generated,
+      sessionTimes,
+      bookedCountsBySessionTime,
+    );
+    onChange(merged, nextConfig);
+  };
 
-    const nextTimes = hasTime
-      ? existing.filter((t) => t !== time)
-      : [...existing, time].sort();
+  // --- Fixed Dates handlers ---
+  const toggleDateSelection = (iso: string) => {
+    setActionError(null);
+    setSelectedDates((prev) =>
+      prev.includes(iso)
+        ? prev.filter((d) => d !== iso)
+        : [...prev, iso].sort(),
+    );
+  };
 
+  const toggleBatchTime = (time: string) => {
+    setActionError(null);
+    setBatchTimes((prev) =>
+      prev.includes(time)
+        ? prev.filter((t) => t !== time)
+        : [...prev, time].sort(),
+    );
+  };
+
+  const handleApplyFixedDates = () => {
+    setActionError(null);
+    if (selectedDates.length === 0 || batchTimes.length === 0) return;
+    const nextSessionTimes = applyFixedDatesTimes(
+      sessionTimes,
+      selectedDates,
+      batchTimes,
+    );
+    onChange(nextSessionTimes, { ...normalizedConfig, mode: 'fixed' });
+    setSelectedDates([]);
+  };
+
+  // --- Weekly handlers ---
+  const applyWeeklyConfig = (patch: Partial<ListingScheduleConfig>) => {
+    setActionError(null);
+    const base = normalizeScheduleConfigForEditor({
+      ...normalizedConfig,
+      mode: 'weekly',
+      ...patch,
+    });
+    const generated = generateWeeklySessionTimes(base);
+    const merged = mergeBookedSessions(
+      generated,
+      sessionTimes,
+      bookedCountsBySessionTime,
+    );
+    onChange(merged, base);
+  };
+
+  const toggleWeeklyDay = (dayVal: number) => {
+    const current = normalizedConfig.daysOfWeek ?? [];
+    const next = current.includes(dayVal)
+      ? current.filter((d) => d !== dayVal)
+      : [...current, dayVal].sort((a, b) => a - b);
+    applyWeeklyConfig({ daysOfWeek: next });
+  };
+
+  const toggleWeeklyTime = (time: string) => {
+    const current = normalizedConfig.times ?? [];
+    const next = current.includes(time)
+      ? current.filter((t) => t !== time)
+      : [...current, time].sort();
+    applyWeeklyConfig({ times: next });
+  };
+
+  const handleWeeklyWindowChange = (preset: WeeklyWindowPreset) => {
+    const range = resolveWeeklyDateRange(
+      {
+        windowPreset: preset,
+        startDate: normalizedConfig.startDate,
+        endDate: normalizedConfig.endDate,
+      },
+      todayIso,
+    );
+    applyWeeklyConfig({
+      windowPreset: preset,
+      startDate: range.startDate,
+      endDate: range.endDate,
+    });
+  };
+
+  // --- Monthly handlers ---
+  const applyMonthlyConfig = (patch: Partial<ListingScheduleConfig>) => {
+    setActionError(null);
+    const base = normalizeScheduleConfigForEditor({
+      ...normalizedConfig,
+      mode: 'monthly',
+      ...patch,
+    });
+    const generated = generateMonthlySessionTimes(base);
+    const merged = mergeBookedSessions(
+      generated,
+      sessionTimes,
+      bookedCountsBySessionTime,
+    );
+    onChange(merged, base);
+  };
+
+  const toggleMonthlyTime = (time: string) => {
+    const current = normalizedConfig.times ?? [];
+    const next = current.includes(time)
+      ? current.filter((t) => t !== time)
+      : [...current, time].sort();
+    applyMonthlyConfig({ times: next });
+  };
+
+  // --- Individual session/date removal ---
+  const handleRemoveRound = (dateIso: string, time: string) => {
+    setActionError(null);
+    const bookedCount = getBookedCount(dateIso, time);
+    if (bookedCount > 0) {
+      setActionError(
+        `Cannot remove ${time} on ${formatDateShort(dateIso)} — ${bookedCount} ${
+          bookedCount === 1 ? 'seat is' : 'seats are'
+        } already booked.`,
+      );
+      return;
+    }
+    const existing = sessionTimes[dateIso] ?? [];
+    const nextTimes = existing.filter((t) => t !== time);
     const nextSessionTimes = { ...sessionTimes };
     if (nextTimes.length === 0) {
       delete nextSessionTimes[dateIso];
     } else {
       nextSessionTimes[dateIso] = nextTimes;
     }
-    onChange(nextSessionTimes);
-  };
-
-  const handleAddCustomTime = () => {
-    setTimeError(null);
-    const trimmed = customTime.trim();
-    if (!/^\d{2}:\d{2}$/.test(trimmed)) {
-      setTimeError('Use HH:MM format (e.g. 11:30)');
-      return;
-    }
-    const [hh, mm] = trimmed.split(':').map(Number);
-    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) {
-      setTimeError('Enter a valid 24-hour time');
-      return;
-    }
-
-    const existing = sessionTimes[selectedDate] ?? [];
-    if (existing.includes(trimmed)) {
-      setTimeError(
-        `${trimmed} is already added for ${formatDateShort(selectedDate)}`,
-      );
-      return;
-    }
-
-    onChange({
-      ...sessionTimes,
-      [selectedDate]: [...existing, trimmed].sort(),
-    });
+    onChange(nextSessionTimes, normalizedConfig);
   };
 
   const handleRemoveDate = (dateIso: string) => {
-    setTimeError(null);
+    setActionError(null);
     const times = sessionTimes[dateIso] ?? [];
     const bookedTimes = times.filter((t) => getBookedCount(dateIso, t) > 0);
     if (bookedTimes.length > 0) {
-      setTimeError(
+      setActionError(
         `Cannot clear ${formatDateShort(dateIso)} — ${bookedTimes.join(', ')} already has booked guests.`,
       );
       return;
     }
     const nextSessionTimes = { ...sessionTimes };
     delete nextSessionTimes[dateIso];
-    onChange(nextSessionTimes);
+    onChange(nextSessionTimes, normalizedConfig);
   };
 
   const shiftMonth = (delta: number) => {
     setCalendarMonth((prev) => {
-      const d = new Date(prev.year, prev.month + delta, 1);
-      return { year: d.getFullYear(), month: d.getMonth() };
+      const d = new Date(Date.UTC(prev.year, prev.month + delta, 1));
+      return { year: d.getUTCFullYear(), month: d.getUTCMonth() };
     });
-  };
-
-  const handleSelectDate = (iso: string) => {
-    setSelectedDate(iso);
-    setCalendarMonth(parseYearMonth(iso));
-    setTimeError(null);
   };
 
   const activeMonthLabel = `${MONTHS_LONG[calendarMonth.month]} ${calendarMonth.year}`;
 
   return (
     <div className="space-y-4">
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-              {activeMonthLabel}
-            </span>
-            <span className="rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-foreground">
-              Upcoming
-            </span>
-          </div>
+      <div
+        role="tablist"
+        aria-label="Schedule mode"
+        className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-secondary/60 p-1"
+      >
+        {MODE_TABS.map((tab) => {
+          const active = activeMode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => handleModeSwitch(tab.id)}
+              className={`rounded-xl px-2 py-2 text-[12px] font-bold transition ${
+                active
+                  ? 'bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
 
-          <button
-            type="button"
-            onClick={() => setShowFullCalendar((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground transition hover:bg-border/70"
-          >
-            <Calendar size={12} />
-            <span>{showFullCalendar ? 'Hide calendar' : 'Full calendar'}</span>
-            {showFullCalendar ? (
-              <ChevronUp size={12} />
-            ) : (
-              <ChevronDown size={12} />
-            )}
-          </button>
-        </div>
-
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-          {DISCOVER_DATES.map((item) => {
-            const isSelected = selectedDate === item.iso;
-            const sessionTimeCount = sessionTimes[item.iso]?.length ?? 0;
-
-            return (
-              <button
-                key={item.iso}
-                type="button"
-                onClick={() => handleSelectDate(item.iso)}
-                aria-pressed={isSelected}
-                className={`relative flex min-w-[58px] shrink-0 flex-col items-center rounded-2xl border px-2.5 py-2.5 transition active:scale-95 ${
-                  isSelected
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                    : sessionTimeCount > 0
-                      ? 'border-[var(--ink)]/35 bg-white text-foreground hover:border-[var(--ink)]/60'
-                      : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                }`}
-              >
-                <span
-                  className={`text-[10px] font-bold uppercase tracking-wider ${
-                    isSelected ? 'text-white/75' : 'text-muted-foreground'
-                  }`}
-                >
-                  {item.dayShort}
-                </span>
-                <span className="mt-0.5 text-[16px] font-extrabold leading-none">
-                  {item.dayNum}
-                </span>
-                <span
-                  className={`mt-1.5 h-1.5 w-1.5 rounded-full ${
-                    sessionTimeCount > 0
-                      ? isSelected
-                        ? 'bg-[var(--brand)]'
-                        : 'bg-available'
-                      : 'bg-transparent'
-                  }`}
-                />
-              </button>
-            );
-          })}
-        </div>
-
-        {showFullCalendar && (
-          <div className="mt-3 rounded-3xl border border-border bg-card p-3.5">
-            <div className="mb-2.5 flex items-center justify-between">
+      {activeMode === 'fixed' && (
+        <div className="space-y-3">
+          <div className="rounded-3xl border border-border bg-card p-3.5">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => shiftMonth(-1)}
@@ -275,9 +504,12 @@ export function SessionBuilder({
               >
                 <ChevronLeft size={14} />
               </button>
-              <span className="text-[13px] font-bold text-foreground">
-                {activeMonthLabel}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <Calendar size={13} className="text-muted-foreground" />
+                <span className="text-[13px] font-bold text-foreground">
+                  {activeMonthLabel}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => shiftMonth(1)}
@@ -289,7 +521,7 @@ export function SessionBuilder({
             </div>
 
             <div className="grid grid-cols-7 gap-1 text-center">
-              {WEEKDAYS.map((wd) => (
+              {CALENDAR_WEEKDAYS.map((wd) => (
                 <span
                   key={wd}
                   className="text-[10px] font-semibold tracking-wider text-muted-foreground"
@@ -299,7 +531,10 @@ export function SessionBuilder({
               ))}
             </div>
 
-            <div className="mt-2 grid grid-cols-7 gap-1">
+            <div
+              aria-label="Month calendar"
+              className="mt-2 grid grid-cols-7 gap-1"
+            >
               {calendarCells.map((cell, idx) => {
                 if (cell.day === null || !cell.iso) {
                   return <div key={`empty-${idx}`} className="h-9" />;
@@ -307,8 +542,10 @@ export function SessionBuilder({
 
                 const iso = cell.iso;
                 const count = sessionTimes[iso]?.length ?? 0;
-                const isSelected = selectedDate === iso;
-                const isDiscoverDay = discoverIsoSet.has(iso);
+                const hasBookedOnDate = (sessionTimes[iso] ?? []).some(
+                  (t) => getBookedCount(iso, t) > 0,
+                );
+                const isSelected = selectedDates.includes(iso);
                 const isPast = iso < todayIso && count === 0;
 
                 return (
@@ -316,23 +553,26 @@ export function SessionBuilder({
                     key={iso}
                     type="button"
                     disabled={isPast}
-                    onClick={() => setSelectedDate(iso)}
+                    onClick={() => toggleDateSelection(iso)}
+                    aria-label={formatDateShort(iso)}
                     aria-pressed={isSelected}
-                    className={`flex h-9 flex-col items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 ${
+                    className={`relative flex h-9 flex-col items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 ${
                       isSelected
                         ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
                         : count > 0
                           ? 'border-[var(--ink)]/35 bg-white text-foreground hover:border-[var(--ink)]/60'
-                          : isDiscoverDay
-                            ? 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                            : 'border-transparent bg-transparent text-foreground/80 hover:border-[var(--ink)]/30 hover:bg-white'
+                          : 'border-transparent bg-transparent text-foreground/85 hover:border-[var(--ink)]/30 hover:bg-white'
                     }`}
                   >
                     <span className="leading-none">{cell.day}</span>
                     {count > 0 && (
                       <span
                         className={`mt-0.5 h-1 w-1 rounded-full ${
-                          isSelected ? 'bg-[var(--brand)]' : 'bg-available'
+                          isSelected
+                            ? 'bg-[var(--brand)]'
+                            : hasBookedOnDate
+                              ? 'bg-amber-500'
+                              : 'bg-available'
                         }`}
                       />
                     )}
@@ -340,85 +580,357 @@ export function SessionBuilder({
                 );
               })}
             </div>
+
+            <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[11px]">
+              <span className="font-semibold text-muted-foreground">
+                {selectedDates.length === 0
+                  ? 'Tap 1 or more dates on the calendar'
+                  : `${selectedDates.length} ${
+                      selectedDates.length === 1 ? 'date' : 'dates'
+                    } selected`}
+              </span>
+              {selectedDates.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDates([])}
+                  className="font-bold text-foreground underline-offset-2 hover:underline"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
-        )}
-      </div>
 
-      <div className="rounded-3xl border border-border bg-secondary/45 p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[13px] font-bold text-foreground">
-            <Clock size={14} className="text-muted-foreground" />
-            <span>Times for {formatDateShort(selectedDate)}</span>
-          </div>
-          {selectedDateTimes.length > 0 && (
-            <span className="rounded-full bg-brand/25 px-2 py-0.5 text-[10px] font-extrabold text-brand-foreground">
-              {selectedDateTimes.length} active
-            </span>
-          )}
-        </div>
-
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
-          {PRESET_TIMES.map((time) => {
-            const active = selectedDateTimes.includes(time);
-            const bookedCount = getBookedCount(selectedDate, time);
-            return (
-              <button
-                key={time}
-                type="button"
-                onClick={() => toggleTimeForDate(selectedDate, time)}
-                aria-pressed={active}
-                className={`inline-flex items-center justify-center gap-1 rounded-2xl border py-2.5 text-[13px] font-bold transition active:scale-95 ${
-                  active
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                    : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
-                }`}
-              >
-                <span>{time}</span>
-                {bookedCount > 0 && (
-                  <Lock
-                    size={11}
-                    className="text-[var(--brand)]"
-                    aria-label="Has booked guests"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-3 flex items-center gap-2">
-          <input
-            type="time"
-            value={customTime}
-            onChange={(e) => {
-              setCustomTime(e.target.value);
-              setTimeError(null);
-            }}
-            aria-label="Custom start time"
-            className="flex-1 rounded-2xl border border-border bg-white px-3.5 py-2 text-[13px] font-semibold text-foreground focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
+          <RoundTimePicker
+            title="Round start times"
+            selectedTimes={batchTimes}
+            onToggleTime={toggleBatchTime}
+            onAddCustomTime={toggleBatchTime}
+            badgeText={
+              batchTimes.length > 0
+                ? `${batchTimes.length} selected`
+                : undefined
+            }
           />
+
           <button
             type="button"
-            onClick={handleAddCustomTime}
-            className="inline-flex items-center gap-1 rounded-2xl border border-ink bg-card px-3.5 py-2 text-[12px] font-bold text-foreground transition hover:bg-ink hover:text-ink-foreground active:scale-95"
+            disabled={selectedDates.length === 0 || batchTimes.length === 0}
+            onClick={handleApplyFixedDates}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-[var(--ink)] bg-[var(--ink)] px-4 py-3 text-[13px] font-bold text-[var(--ink-foreground)] transition hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Plus size={14} />
-            <span>Add</span>
+            <Plus size={15} />
+            <span>
+              {selectedDates.length === 0 || batchTimes.length === 0
+                ? 'Select dates & times to apply'
+                : `Apply ${batchTimes.length} ${
+                    batchTimes.length === 1 ? 'round' : 'rounds'
+                  } to ${selectedDates.length} ${
+                    selectedDates.length === 1 ? 'date' : 'dates'
+                  }`}
+            </span>
           </button>
         </div>
+      )}
 
-        {timeError && (
-          <p
-            role="alert"
-            className="mt-1.5 text-[11px] font-semibold text-destructive"
-          >
-            {timeError}
-          </p>
-        )}
-      </div>
+      {activeMode === 'weekly' && (
+        <div className="space-y-3">
+          <div className="rounded-3xl border border-border bg-card p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground">
+                <Repeat size={14} className="text-muted-foreground" />
+                <span>Active weekdays</span>
+              </span>
+              {(normalizedConfig.daysOfWeek?.length ?? 0) > 0 && (
+                <span className="rounded-full bg-brand/25 px-2 py-0.5 text-[10px] font-extrabold text-brand-foreground">
+                  {normalizedConfig.daysOfWeek?.length} days/wk
+                </span>
+              )}
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-7 gap-1">
+              {WEEKDAY_PILLS.map((day) => {
+                const active = (normalizedConfig.daysOfWeek ?? []).includes(
+                  day.value,
+                );
+                return (
+                  <button
+                    key={day.value}
+                    type="button"
+                    onClick={() => toggleWeeklyDay(day.value)}
+                    aria-pressed={active}
+                    className={`rounded-xl border py-2 text-[11px] font-bold transition active:scale-95 ${
+                      active
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                    }`}
+                  >
+                    {day.short}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <RoundTimePicker
+            title="Daily round times"
+            selectedTimes={normalizedConfig.times ?? []}
+            onToggleTime={toggleWeeklyTime}
+            onAddCustomTime={toggleWeeklyTime}
+            badgeText={
+              (normalizedConfig.times?.length ?? 0) > 0
+                ? `${normalizedConfig.times?.length} / day`
+                : undefined
+            }
+          />
+
+          <div className="rounded-3xl border border-border bg-card p-3.5">
+            <span className="block text-[13px] font-bold text-foreground">
+              Booking window
+            </span>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {WEEKLY_WINDOW_OPTIONS.map((opt) => {
+                const active = normalizedConfig.windowPreset === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => handleWeeklyWindowChange(opt.value)}
+                    aria-pressed={active}
+                    className={`rounded-2xl border px-3 py-2 text-[12px] font-bold transition active:scale-95 ${
+                      active
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {normalizedConfig.windowPreset === 'custom' && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="min-w-0">
+                  <label
+                    htmlFor="weekly-start-date"
+                    className="block text-[11px] font-semibold text-muted-foreground"
+                  >
+                    Start date
+                  </label>
+                  <input
+                    id="weekly-start-date"
+                    type="date"
+                    min={todayIso}
+                    value={normalizedConfig.startDate ?? todayIso}
+                    onChange={(e) =>
+                      applyWeeklyConfig({
+                        windowPreset: 'custom',
+                        startDate: e.target.value,
+                      })
+                    }
+                    className="mt-1 w-full min-w-0 rounded-2xl border border-border bg-white px-2.5 py-2 text-[12px] font-semibold text-foreground focus:border-ink focus:outline-none"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label
+                    htmlFor="weekly-end-date"
+                    className="block text-[11px] font-semibold text-muted-foreground"
+                  >
+                    End date
+                  </label>
+                  <input
+                    id="weekly-end-date"
+                    type="date"
+                    min={normalizedConfig.startDate ?? todayIso}
+                    value={normalizedConfig.endDate ?? todayIso}
+                    onChange={(e) =>
+                      applyWeeklyConfig({
+                        windowPreset: 'custom',
+                        endDate: e.target.value,
+                      })
+                    }
+                    className="mt-1 w-full min-w-0 rounded-2xl border border-border bg-white px-2.5 py-2 text-[12px] font-semibold text-foreground focus:border-ink focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeMode === 'monthly' && (
+        <div className="space-y-3">
+          <div className="rounded-3xl border border-border bg-card p-3.5 space-y-3">
+            <span className="block text-[13px] font-bold text-foreground">
+              Monthly pattern
+            </span>
+
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { id: 'day_of_month', label: 'Day of month' },
+                  { id: 'nth_weekday', label: 'Nth weekday' },
+                ] as Array<{ id: MonthlyKind; label: string }>
+              ).map((kind) => {
+                const active = normalizedConfig.monthlyKind === kind.id;
+                return (
+                  <button
+                    key={kind.id}
+                    type="button"
+                    onClick={() => applyMonthlyConfig({ monthlyKind: kind.id })}
+                    aria-pressed={active}
+                    className={`rounded-2xl border px-3 py-2 text-[12px] font-bold transition active:scale-95 ${
+                      active
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                    }`}
+                  >
+                    {kind.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {normalizedConfig.monthlyKind === 'day_of_month' ? (
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="monthly-day-of-month"
+                    className="text-[12px] font-semibold text-muted-foreground"
+                  >
+                    Day of every month (1–31)
+                  </label>
+                  <input
+                    id="monthly-day-of-month"
+                    type="number"
+                    min={1}
+                    max={31}
+                    value={normalizedConfig.dayOfMonth ?? 1}
+                    onChange={(e) => {
+                      const raw = Number(e.target.value);
+                      if (Number.isNaN(raw)) return;
+                      const clamped = Math.min(
+                        31,
+                        Math.max(1, Math.round(raw)),
+                      );
+                      applyMonthlyConfig({ dayOfMonth: clamped });
+                    }}
+                    className="w-20 appearance-none rounded-2xl border border-border bg-white px-3 py-1.5 text-center text-[14px] font-bold text-foreground focus:border-ink focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                </div>
+                {(normalizedConfig.dayOfMonth ?? 1) >= 29 && (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    Shorter months without day {normalizedConfig.dayOfMonth} are
+                    skipped automatically.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-5 gap-1.5">
+                  {NTH_WEEK_OPTIONS.map((opt) => {
+                    const active = normalizedConfig.nthWeek === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() =>
+                          applyMonthlyConfig({
+                            nthWeek: opt.value as NthWeekdayOrdinal,
+                          })
+                        }
+                        aria-pressed={active}
+                        className={`rounded-xl border py-2 text-[11px] font-bold transition active:scale-95 ${
+                          active
+                            ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
+                            : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1">
+                  {WEEKDAY_PILLS.map((day) => {
+                    const active = normalizedConfig.weekday === day.value;
+                    return (
+                      <button
+                        key={day.value}
+                        type="button"
+                        onClick={() =>
+                          applyMonthlyConfig({ weekday: day.value })
+                        }
+                        aria-pressed={active}
+                        className={`rounded-xl border py-2 text-[11px] font-bold transition active:scale-95 ${
+                          active
+                            ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
+                            : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                        }`}
+                      >
+                        {day.short}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <RoundTimePicker
+            title="Monthly round times"
+            selectedTimes={normalizedConfig.times ?? []}
+            onToggleTime={toggleMonthlyTime}
+            onAddCustomTime={toggleMonthlyTime}
+            badgeText={
+              (normalizedConfig.times?.length ?? 0) > 0
+                ? `${normalizedConfig.times?.length} / day`
+                : undefined
+            }
+          />
+
+          <div className="rounded-3xl border border-border bg-card p-3.5">
+            <span className="block text-[13px] font-bold text-foreground">
+              Booking window
+            </span>
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
+              {MONTHLY_WINDOW_OPTIONS.map((opt) => {
+                const active = normalizedConfig.monthsAhead === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() =>
+                      applyMonthlyConfig({
+                        monthsAhead: opt.value as MonthlyMonthsAhead,
+                      })
+                    }
+                    aria-pressed={active}
+                    className={`rounded-2xl border px-2 py-2 text-[12px] font-bold transition active:scale-95 ${
+                      active
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
+                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {actionError && (
+        <p role="alert" className="text-[12px] font-semibold text-destructive">
+          {actionError}
+        </p>
+      )}
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
             Scheduled sessions
           </span>
@@ -429,13 +941,28 @@ export function SessionBuilder({
           </span>
         </div>
 
+        {bookedRoundsCount > 0 && (
+          <div className="flex items-center gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11.5px] font-semibold text-amber-950">
+            <Lock size={13} className="shrink-0 text-amber-700" />
+            <span>
+              {bookedRoundsCount}{' '}
+              {bookedRoundsCount === 1 ? 'round has' : 'rounds have'} booked
+              seats and {bookedRoundsCount === 1 ? 'is' : 'are'} locked.
+            </span>
+          </div>
+        )}
+
         {activeDateEntries.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-secondary/40 px-4 py-3 text-center text-[12px] text-muted-foreground">
-            Pick a date above and tap at least one start time.
+            {activeMode === 'fixed'
+              ? 'Select dates on the calendar, pick round times, and tap Apply.'
+              : activeMode === 'weekly'
+                ? 'Pick active weekdays and daily round times above to generate sessions.'
+                : 'Pick a monthly pattern and round times above to generate sessions.'}
           </div>
         ) : (
           <div className="space-y-2">
-            {activeDateEntries.map(([dateIso, times]) => {
+            {visibleDateEntries.map(([dateIso, times]) => {
               const hasAnyBooked = times.some(
                 (t) => getBookedCount(dateIso, t) > 0,
               );
@@ -445,13 +972,9 @@ export function SessionBuilder({
                   className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5"
                 >
                   <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => handleSelectDate(dateIso)}
-                      className="text-left text-[13px] font-bold text-foreground hover:underline"
-                    >
+                    <span className="block text-[13px] font-bold text-foreground">
                       {formatDateShort(dateIso)}
-                    </button>
+                    </span>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {times.map((t) => {
                         const bookedCount = getBookedCount(dateIso, t);
@@ -472,7 +995,7 @@ export function SessionBuilder({
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => toggleTimeForDate(dateIso, t)}
+                                onClick={() => handleRemoveRound(dateIso, t)}
                                 aria-label={`Remove ${t} on ${formatDateShort(dateIso)}`}
                                 className="rounded-full p-0.5 text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive"
                               >
@@ -498,6 +1021,29 @@ export function SessionBuilder({
                 </div>
               );
             })}
+
+            {activeDateEntries.length > 6 && (
+              <button
+                type="button"
+                onClick={() => setShowAllSessions((v) => !v)}
+                className="inline-flex w-full items-center justify-center gap-1 rounded-2xl border border-border bg-secondary/50 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary"
+              >
+                {showAllSessions ? (
+                  <>
+                    <ChevronUp size={14} />
+                    <span>Show fewer days</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown size={14} />
+                    <span>
+                      Show all {activeDateEntries.length} days ({totalSessions}{' '}
+                      sessions)
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         )}
       </div>

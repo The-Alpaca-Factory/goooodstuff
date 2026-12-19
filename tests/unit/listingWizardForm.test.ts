@@ -61,6 +61,7 @@ const VALID_WIZARD_VALUES: ListingWizardValues = {
   durationHours: 2.5,
   maxGroupSize: 8,
   sessionTimes: { '2026-12-20': ['10:00'] },
+  scheduleConfig: { mode: 'fixed' },
   priceStr: '950',
   cancellationPolicy: 'free_24h',
   promptPayQr: { qrImageUrl: 'https://img.test/qr.png' },
@@ -332,6 +333,7 @@ describe('Wizard form builders and submission payload', () => {
     expect(singleCat.images).toEqual([]);
     expect(singleCat.categories).toEqual(['Craft']);
     expect(singleCat.sessionTimes).toEqual({});
+    expect(singleCat.scheduleConfig).toEqual({ mode: 'fixed' });
     expect(singleCat.priceStr).toBe('0');
     expect(singleCat.youthAllowed).toBe(false);
     expect(singleCat.useStudioLocation).toBe(true);
@@ -436,5 +438,98 @@ describe('Wizard form builders and submission payload', () => {
     expect(restored.description).toBe('Line 1\nLine 2');
     expect(restored.youthMinAgeStr).toBe('8');
     expect(restored.youthMaxAgeStr).toBe('');
+    expect(restored.scheduleConfig).toEqual({ mode: 'fixed' });
+  });
+});
+
+describe('duration, capacity, and scheduleConfig wizard validation & mapping', () => {
+  it('supports 30-min (0.5h) to 8h durations in 30-min steps and 1 to 30 seats', () => {
+    for (const durationHours of [0.5, 1, 2.5, 6, 8]) {
+      for (const maxGroupSize of [1, 8, 30]) {
+        expect(
+          validateDraftListing({
+            ...VALID_WIZARD_VALUES,
+            durationHours,
+            maxGroupSize,
+          }),
+        ).toEqual({});
+      }
+    }
+
+    const tooShort = validateDraftListing({
+      ...VALID_WIZARD_VALUES,
+      durationHours: 0.25,
+      maxGroupSize: 0,
+    });
+    expect(tooShort.durationHours).toBeDefined();
+    expect(tooShort.maxGroupSize).toBeDefined();
+
+    const tooLong = validatePublishListing(
+      {
+        ...VALID_WIZARD_VALUES,
+        durationHours: 8.5,
+        maxGroupSize: 31,
+      },
+      {
+        studioVerificationStatus: 'approved',
+        studioDefaultGoogleMapsUrl:
+          STUDIO_WITH_LOCATION.default_google_maps_url,
+        now: NOW,
+      },
+    );
+    expect(tooLong.durationHours).toBeDefined();
+    expect(tooLong.maxGroupSize).toBeDefined();
+  });
+
+  it('restores and submits weekly and monthly scheduleConfig accurately', () => {
+    const weeklyListing = {
+      id: 'l2',
+      slug: 'weekly-clay',
+      title: 'Weekly Clay',
+      tagline: '',
+      category: 'Craft',
+      categories: ['Craft'],
+      neighborhood: 'Ari',
+      meetingPoint: 'Ari',
+      price: 0,
+      youthPrice: 0,
+      youthAllowed: false,
+      durationHours: 2,
+      maxGroupSize: 6,
+      slots: { '2026-12-20': ['10:00'] },
+      scheduleConfig: {
+        mode: 'weekly',
+        daysOfWeek: [2, 4, 6],
+        times: ['10:00', '14:00'],
+        windowPreset: '4w',
+      },
+      images: [],
+      about: { intro: 'Hi', steps: [], included: [], goodToKnow: [] },
+      reviews: [],
+      cancellationPolicy: 'Free',
+      status: 'paused',
+    } as unknown as Listing;
+
+    const restored = buildWizardFormValuesFromListing(
+      weeklyListing,
+      STUDIO_WITH_LOCATION,
+    );
+    expect(restored.scheduleConfig.mode).toBe('weekly');
+    expect(restored.scheduleConfig.daysOfWeek).toEqual([2, 4, 6]);
+    expect(restored.scheduleConfig.times).toEqual(['10:00', '14:00']);
+    expect(restored.scheduleConfig.windowPreset).toBe('4w');
+
+    const payload = buildWizardSubmissionInput(
+      restored,
+      'paused',
+      STUDIO_WITH_LOCATION,
+    );
+    expect(payload.scheduleConfig).toMatchObject({
+      mode: 'weekly',
+      daysOfWeek: [2, 4, 6],
+      times: ['10:00', '14:00'],
+      windowPreset: '4w',
+      capacity: 6,
+    });
   });
 });

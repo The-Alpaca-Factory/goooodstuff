@@ -25,13 +25,16 @@ import type {
   ListingAbout,
   ListingCategory,
   ListingImage,
+  ListingScheduleConfig,
   ListingVideo,
   CancellationPolicy,
+  HostSessionInput,
   Listing,
   ListingStatus,
   PromptPayQrConfig,
   SessionStatus,
 } from '../types';
+import { materializeHostSessions } from '../utils/scheduleGenerator';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { QueryClient } from '@tanstack/react-query';
 import type { Database } from '../lib/database.types';
@@ -46,13 +49,7 @@ export interface HostListingServiceOptions {
   userId?: string;
 }
 
-export interface HostSessionInput {
-  id?: string;
-  startsAt: string;
-  endsAt: string;
-  capacity: number;
-  status?: SessionStatus;
-}
+export type { HostSessionInput };
 
 export interface HostListingInput {
   slug?: string;
@@ -82,6 +79,7 @@ export interface HostListingInput {
   status: ListingStatus;
   slots?: Record<string, string[]>;
   sessions?: HostSessionInput[];
+  scheduleConfig?: ListingScheduleConfig | null;
 }
 
 export type UploadListingAssetResult = Result<{
@@ -325,40 +323,7 @@ export function buildSessionRangesFromSessionTimes(
   durationHours: number,
   capacity: number,
 ): HostSessionInput[] {
-  const safeDuration = Math.max(0.5, Number(durationHours) || 2);
-  const safeCapacity = Math.max(1, Math.round(Number(capacity) || 8));
-  const durationMs = Math.round(safeDuration * 60 * 60 * 1000);
-  const results: HostSessionInput[] = [];
-  const seenKeys = new Set<string>();
-
-  const sortedDates = Object.keys(sessionTimes).sort();
-  for (const dateIso of sortedDates) {
-    const times = Array.isArray(sessionTimes[dateIso])
-      ? [...sessionTimes[dateIso]].sort()
-      : [];
-    for (const rawTime of times) {
-      const time = rawTime.trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso) || !/^\d{2}:\d{2}$/.test(time)) {
-        continue;
-      }
-      const key = `${dateIso}|${time}`;
-      if (seenKeys.has(key)) continue;
-      seenKeys.add(key);
-
-      const start = new Date(`${dateIso}T${time}:00+07:00`);
-      if (Number.isNaN(start.getTime())) continue;
-      const end = new Date(start.getTime() + durationMs);
-
-      results.push({
-        startsAt: start.toISOString(),
-        endsAt: end.toISOString(),
-        capacity: safeCapacity,
-        status: 'open',
-      });
-    }
-  }
-
-  return results;
+  return materializeHostSessions(sessionTimes, durationHours, capacity);
 }
 
 function normalizeDesiredSessions(input: HostListingInput): HostSessionInput[] {
@@ -591,6 +556,13 @@ function buildListingDbPayload(
       : {}),
     ...(input.highlights !== undefined
       ? { highlights: normalizeStringList(input.highlights) }
+      : {}),
+    ...(input.scheduleConfig !== undefined
+      ? {
+          schedule_config: input.scheduleConfig
+            ? asJson(input.scheduleConfig)
+            : null,
+        }
       : {}),
     level: input.level?.trim() || 'All levels',
     price: cleanPrice,

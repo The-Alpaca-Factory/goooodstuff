@@ -688,10 +688,19 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
 
     await hostPage.getByRole('button', { name: 'NEXT' }).click();
 
-    // Step 2: Schedule & Price (/host/new starts at 0 sessions & ฿0; add DISCOVER_DATES[3] >48h out)
+    // Step 2: Schedule & Price (/host/new starts at 0 sessions & ฿0; pick a date >48h out in Fixed Dates)
     await expect(hostPage.locator('#host-price')).toBeEnabled();
-    await hostPage.locator('.no-scrollbar button[aria-pressed]').nth(3).click();
+    const calendarDays = hostPage
+      .getByLabel('Month calendar')
+      .locator('button:not([disabled])');
+    if ((await calendarDays.count()) < 5) {
+      await hostPage.getByRole('button', { name: 'Next month' }).click();
+    }
+    await calendarDays.nth(4).click();
     await hostPage.getByRole('button', { name: '14:00', exact: true }).click();
+    await hostPage
+      .getByRole('button', { name: /Apply 1 round to 1 date/i })
+      .click();
     await hostPage.locator('#host-price').fill('950');
 
     await hostPage.getByRole('button', { name: 'NEXT' }).click();
@@ -739,7 +748,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       ),
     ).toBeVisible();
 
-    // Publish Listing (default SessionBuilder already creates 2 future Sessions)
+    // Publish Listing
     await hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }).click();
     await expect(hostPage).toHaveURL(/\/host$/);
     const hostListingCard = hostPage
