@@ -15,6 +15,13 @@ import {
   handleHostVerification,
   parseHostVerificationPayload,
 } from './routes/hostVerification';
+import {
+  handlePushStatus,
+  handleSubscribePush,
+  handleUnsubscribePush,
+  parseSubscribePayload,
+  parseUnsubscribePayload,
+} from './routes/push';
 import { handleVerifySlip, readStubCode } from './routes/verifySlip';
 import { isSlipCheckEnabled } from './slipCheck';
 import type { Env, RouteContext } from './types';
@@ -153,6 +160,14 @@ function routeContext(c: Context<ApiEnv>): RouteContext {
       ? () => createClient(env.SUPABASE_URL, serviceKey, clientOptions)
       : null,
     fetch: (input, init) => fetch(input, init),
+    waitUntil: (promise) => {
+      try {
+        c.executionCtx.waitUntil(promise);
+      } catch {
+        // No execution context outside the Workers runtime: the work still runs, unawaited
+        void promise;
+      }
+    },
   };
 }
 
@@ -160,6 +175,22 @@ export const app = new Hono<ApiEnv>()
   // Public: lets the browser skip the Slip Check steps when the Worker has them off
   .get('/api/slip-check/status', (c) =>
     jsonResponse({ enabled: isSlipCheckEnabled(c.env) }),
+  )
+  // Public: the browser asks whether push is on and gets this environment's public key
+  .get('/api/push/status', (c) => handlePushStatus(c.env))
+  .post(
+    '/api/push/subscribe',
+    guard,
+    requireParsableJson('Invalid JSON body'),
+    jsonPayload(parseSubscribePayload),
+    (c) => handleSubscribePush(c.req.valid('json'), routeContext(c)),
+  )
+  .post(
+    '/api/push/unsubscribe',
+    guard,
+    requireParsableJson('Invalid JSON body'),
+    jsonPayload(parseUnsubscribePayload),
+    (c) => handleUnsubscribePush(c.req.valid('json'), routeContext(c)),
   )
   .post(
     '/api/notify/host-verification',
@@ -192,6 +223,11 @@ export type AppType = typeof app;
 app.get('/api/health', (c) => handleHealthRequest(c.env));
 
 // Registered after the typed routes and kept out of AppType, so the client sees only the real methods
+app.all('/api/push/status', () =>
+  apiError('Method not allowed', 405, { Allow: 'GET' }),
+);
+app.all('/api/push/subscribe', methodNotAllowed);
+app.all('/api/push/unsubscribe', methodNotAllowed);
 app.all('/api/notify/host-verification', methodNotAllowed);
 app.all('/api/notify/booking-lifecycle', methodNotAllowed);
 app.all('/api/bookings/:id/verify-slip', methodNotAllowed);
