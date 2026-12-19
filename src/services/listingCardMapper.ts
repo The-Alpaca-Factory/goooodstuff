@@ -7,6 +7,7 @@ import {
   getPresetPhotoForCategory,
 } from '../data/listings';
 import { formatSessionBadge } from '../utils/format';
+import { parseStoredListingVideo } from '../utils/listingVideo';
 import type {
   ListingAbout,
   ListingAboutStep,
@@ -82,6 +83,7 @@ export interface DbListingRow {
   max_group_size: number;
   cancellation_policy: CancellationPolicy;
   images: unknown;
+  video?: unknown;
   about: unknown;
   payment_destination?: DbPaymentDestination | null;
   status: ListingStatus;
@@ -497,6 +499,8 @@ export function mapDbListingToListing(
       )
     : [];
 
+  const video = parseStoredListingVideo(row.video);
+
   const highlights = Array.isArray(row.highlights)
     ? row.highlights.filter(
         (item): item is string =>
@@ -560,6 +564,7 @@ export function mapDbListingToListing(
     remainingSeats,
     mapPos,
     images: parseImages(row.images, category, row.title, preserveEmptyImages),
+    ...(video ? { video } : {}),
     about: parseAbout(
       row.about,
       row.tagline || `Join ${hostName} in ${row.neighborhood}, Bangkok.`,

@@ -703,6 +703,7 @@ describe('Listing form: saving & double-click protection', () => {
       maxGroupSize: 8,
       cancellationPolicy: 'free_24h',
       images: [],
+      video: null,
       about: {
         intro: '',
         steps: [],
@@ -785,6 +786,7 @@ describe('Listing form: saving & double-click protection', () => {
       maxGroupSize: 5,
       cancellationPolicy: 'non_refundable',
       images: [{ url: 'a.jpg', alt: 'A' }],
+      video: null,
       about: {
         intro: 'Clay A intro',
         steps: [{ title: 'S1', description: 'D1' }],

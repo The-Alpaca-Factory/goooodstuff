@@ -30,6 +30,7 @@ import { ListingFormFooter } from '../../components/host/ListingFormFooter';
 import { ListingFormHeader } from '../../components/host/ListingFormHeader';
 import { ListingLocationSection } from '../../components/host/ListingLocationSection';
 import { ListingPhotosSection } from '../../components/host/ListingPhotosSection';
+import { ListingVideoSection } from '../../components/host/ListingVideoSection';
 import { ListingPricingSection } from '../../components/host/ListingPricingSection';
 import { ListingPromptPaySection } from '../../components/host/ListingPromptPaySection';
 import { ListingScheduleSection } from '../../components/host/ListingScheduleSection';
@@ -158,6 +159,7 @@ function ListingFormScreen() {
 
   // Section & field refs for smooth scroll/focus to first validation error
   const photosRef = useRef<HTMLElement>(null);
+  const videoRef = useRef<HTMLElement>(null);
   const basicsRef = useRef<HTMLElement>(null);
   const locationRef = useRef<HTMLElement>(null);
   const scheduleRef = useRef<HTMLElement>(null);
@@ -176,6 +178,11 @@ function ListingFormScreen() {
     const focusAndScroll = () => {
       if (errors.images) {
         photosRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      } else if (errors.videoUrl) {
+        videoRef.current?.scrollIntoView?.({
           behavior: 'smooth',
           block: 'start',
         });
@@ -489,6 +496,8 @@ function ListingFormScreen() {
             className="space-y-6"
           >
             <ListingPhotosSection sectionRef={photosRef} form={form} />
+            <div className="h-px bg-border/70" />
+            <ListingVideoSection sectionRef={videoRef} form={form} />
             <div className="h-px bg-border/70" />
             <ListingBasicsSection
               sectionRef={basicsRef}

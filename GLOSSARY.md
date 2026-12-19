@@ -86,6 +86,10 @@ _Avoid_: Favorite, Wishlist
 A reusable catalog entry for any host-led local gathering (hands-on classes, socials, walks, wellness sessions, or outdoor outings), defining its photos, **Categories**, free-text IG/FB caption (`about.intro`) with auto-derived `tagline` (≤ 140 chars), `highlights` chips, `takeHome`, kids age-range option (`youth_allowed`, `youth_note`), location (inheriting **Studio** default venue & Google Maps link with per-**Listing** override), pricing, **Package Options**, **Cancellation Policy**, and per-**Listing** **Static PromptPay QR**. User-facing brand copy may still say "workshop" for marketing voice, while the domain model and code always use **Listing**.
 _Avoid_: Activity, Experience, Workshop (in domain/code)
 
+**Listing Video**:
+An optional public TikTok video or Instagram Reel that a **Host** embeds on a **Listing**. It is stored as the platform and the video ID, never the link, and it loads only when a **Guest** taps play.
+_Avoid_: Reel (for both platforms), clip, promo video
+
 **Category**:
 The kind of gathering a **Listing** is: Craft, Food, Culture, Wellness, Outdoor, Social or Other. A **Listing** supports multi-select **Categories** (`categories`) and optional custom specialties (`custom_categories`), keeping the primary `category` and `custom_category_label` synced to the first selection.
 _Avoid_: Type, Tag

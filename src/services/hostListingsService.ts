@@ -25,6 +25,7 @@ import type {
   ListingAbout,
   ListingCategory,
   ListingImage,
+  ListingVideo,
   CancellationPolicy,
   Listing,
   ListingStatus,
@@ -75,6 +76,7 @@ export interface HostListingInput {
   maxGroupSize: number;
   cancellationPolicy: CancellationPolicy;
   images: ListingImage[];
+  video?: ListingVideo | null;
   about: ListingAbout;
   promptPayQr?: PromptPayQrConfig | null;
   status: ListingStatus;
@@ -133,6 +135,7 @@ const HOST_LISTING_SELECT = `
   max_group_size,
   cancellation_policy,
   images,
+  video,
   about,
   payment_destination:listing_payment_destination,
   status,
@@ -600,6 +603,7 @@ function buildListingDbPayload(
     max_group_size: maxGroupSize,
     cancellation_policy: cancellationPolicy,
     images: asJson(images),
+    video: input.video ? asJson(input.video) : null,
     about: asJson({
       intro: input.about.intro?.trim() ?? '',
       steps: (input.about.steps ?? []).filter(

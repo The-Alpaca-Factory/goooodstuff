@@ -64,6 +64,8 @@ const VALID_WIZARD_VALUES: ListingWizardValues = {
   priceStr: '950',
   cancellationPolicy: 'free_24h',
   promptPayQr: { qrImageUrl: 'https://img.test/qr.png' },
+  videoUrl: '',
+  video: null,
 };
 
 describe('deriveTaglineFromDescription', () => {

@@ -103,6 +103,68 @@ describe('validateListingForm', () => {
   });
 });
 
+describe('Listing Video in the form', () => {
+  const video = { platform: 'tiktok', id: '7312345678901234567' } as const;
+
+  it('blocks the save when a link is pasted but no video was found', () => {
+    expect(
+      validateListingForm(
+        { ...validValues, videoUrl: 'https://example.com/x', video: null },
+        'paused',
+      ).video,
+    ).toBe('Paste a TikTok video or Instagram Reel link.');
+  });
+
+  it('accepts no link, or a link that found a video', () => {
+    expect(
+      validateListingForm({ ...validValues, videoUrl: '  ' }, 'published')
+        .video,
+    ).toBeUndefined();
+    expect(
+      validateListingForm(
+        { ...validValues, videoUrl: 'https://vt.tiktok.com/ZSabc/', video },
+        'published',
+      ).video,
+    ).toBeUndefined();
+  });
+
+  it('maps the error to the link field and scrolls to the video section', () => {
+    expect(toListingFieldErrors({ video: 'x' })).toEqual({ videoUrl: 'x' });
+    expect(getFirstErrorSection({ video: 'x', title: 'x' })).toBe('video');
+    expect(getFirstErrorSection({ video: 'x', images: 'x' })).toBe('photos');
+  });
+
+  it('fills the link field from a saved video', () => {
+    const values = buildListingFormValuesFromListing(
+      listing({
+        neighborhood: 'Ari',
+        images: [],
+        about: {},
+        category: 'Craft',
+        price: 0,
+        slots: {},
+        video,
+      }),
+    );
+    expect(values.video).toEqual(video);
+    expect(values.videoUrl).toBe(
+      'https://www.tiktok.com/video/7312345678901234567',
+    );
+    expect(
+      buildListingFormValuesFromListing(
+        listing({
+          neighborhood: 'Ari',
+          images: [],
+          about: {},
+          category: 'Craft',
+          price: 0,
+          slots: {},
+        }),
+      ).videoUrl,
+    ).toBe('');
+  });
+});
+
 describe('getFirstErrorSection', () => {
   it('follows the page order', () => {
     expect(getFirstErrorSection({})).toBeNull();
