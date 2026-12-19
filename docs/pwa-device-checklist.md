@@ -51,13 +51,13 @@ Run this list on a real phone before a release that changes the service worker, 
 
 ## 6. Offline Ticket
 
-| #   | Step                                                                                                | Expected result                                                                                                                                                                                                          |
-| --- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 6.1 | Online, sign in and open the Ticket of a confirmed Booking once. Wait for it to load fully.         | The Ticket shows the code and the QR.                                                                                                                                                                                    |
-| 6.2 | Turn on airplane mode. Close the app from the app switcher and open it again. Open the same Ticket. | The Ticket opens with the code and the QR. A short note says it is a saved copy.                                                                                                                                         |
-| 6.3 | Offline, open a Ticket that you did not open before.                                                | The screen says "You're offline" and "Connect to the internet to load" the page, with a Try again button. It shows no blank screen and no browser error.                                                                 |
-| 6.4 | Offline, open `/discover` and `/bookings`.                                                          | A banner says "You're offline. Actions that need the internet are paused." The pages open. A page that has no saved data shows the "You're offline" screen with Try again. The browser's "no internet" page never shows. |
-| 6.5 | Tap Try again while still offline, then turn airplane mode off.                                     | While offline, Try again keeps the offline screen. After reconnect the banner goes away within a few seconds and fresh data loads without a manual reload.                                                               |
+| #   | Step                                                                                                | Expected result                                                                                                                                                                                                                                          |
+| --- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 6.1 | Online, sign in and open the Ticket of a confirmed Booking once. Wait for it to load fully.         | The Ticket shows the code and the QR. The app saves a copy on the phone.                                                                                                                                                                                 |
+| 6.2 | Turn on airplane mode. Close the app from the app switcher and open it again. Open the same Ticket. | The Ticket opens with the same code and QR. A notice says "Saved copy, updated" with the Bangkok time of the last save. The meeting point map link and the Host Contact show. The Guest's own note, name, contact and Transfer Slip are not in the copy. |
+| 6.3 | Offline, open a Ticket that you did not open before.                                                | The screen says "You're offline" and "Connect to the internet to load" the page, with a Try again button. It shows no blank screen and no browser error.                                                                                                 |
+| 6.4 | Offline, open `/discover` and `/bookings`.                                                          | A banner says "You're offline. Actions that need the internet are paused." The pages open. A page that has no saved data shows the "You're offline" screen with Try again. The browser's "no internet" page never shows.                                 |
+| 6.5 | Tap Try again while still offline, then turn airplane mode off.                                     | While offline, Try again keeps the offline screen. After reconnect the banner goes away within a few seconds and fresh data loads without a manual reload.                                                                                               |
 
 ## 7. Offline messages
 
@@ -91,12 +91,12 @@ Automated in `tests/e2e/push-opt-in.spec.ts` with a fake push service: the Profi
 
 ## 10. Sign out and uninstall
 
-| #    | Step                                                                                            | Expected result                                                           |
-| ---- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| 10.1 | Sign out in `/profile`. Open a Ticket URL you opened before, while offline.                     | The saved Ticket copy is gone. The app asks you to sign in.               |
-| 10.2 | Sign in as another account on the same phone. Check `/bookings`.                                | You see only the new account's Bookings. No push goes to the old account. |
-| 10.3 | **Android.** Press and hold the icon, then Uninstall. **iOS.** Press and hold, then Remove App. | The icon is gone. Opening the site in the browser still works.            |
-| 10.4 | Install the app again and open it.                                                              | It starts clean, with no old Ticket and no old session.                   |
+| #    | Step                                                                                            | Expected result                                                                                       |
+| ---- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 10.1 | Sign out in `/profile`. Turn on airplane mode and open the Ticket URL you opened before.        | The saved copy is gone: no code and no QR show. The offline screen or a sign-in prompt shows instead. |
+| 10.2 | Sign in as another account on the same phone. Check `/bookings`.                                | You see only the new account's Bookings. No push goes to the old account.                             |
+| 10.3 | **Android.** Press and hold the icon, then Uninstall. **iOS.** Press and hold, then Remove App. | The icon is gone. Opening the site in the browser still works.                                        |
+| 10.4 | Install the app again and open it.                                                              | It starts clean, with no old Ticket and no old session.                                               |
 
 ## After the run
 

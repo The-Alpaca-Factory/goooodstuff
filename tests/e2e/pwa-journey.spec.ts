@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 
-// The 'pwa' project runs this with service workers on, against the built app. Offline shell, update and cache rules live in pwa.spec.ts and pwa-update.spec.ts.
+// The 'pwa' project runs this with service workers on, against the built app. Offline shell, update and cache rules live in pwa.spec.ts and pwa-update.spec.ts, and the offline Ticket in pwa-offline-ticket.spec.ts.
 test.describe('PWA on the built app (#455)', () => {
   test('the manifest and every icon load, and the worker activates', async ({
     page,

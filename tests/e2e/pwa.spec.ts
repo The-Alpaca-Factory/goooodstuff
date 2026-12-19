@@ -188,7 +188,7 @@ test.describe('Service worker (#444)', () => {
   }) => {
     await page.goto('/discover');
     await waitForControl(page);
-    // The first request can warm the Worker's row cache, so allow a few tries.
+    // The Worker keeps the list for 60 seconds (LISTINGS_TTL_MS), and an earlier spec may have left it empty, so allow for that.
     await expect
       .poll(
         async () => {
@@ -199,7 +199,7 @@ test.describe('Service worker (#444)', () => {
             cards: html.includes('id="gs-listings"'),
           };
         },
-        { timeout: 20_000 },
+        { timeout: 75_000 },
       )
       .toEqual({ viaWorker: true, cards: true });
     // A page load through the active worker shows the cards without a client fetch.

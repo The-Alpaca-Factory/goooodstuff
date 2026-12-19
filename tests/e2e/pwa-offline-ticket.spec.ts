@@ -21,13 +21,6 @@ const CLIENT_OPTIONS = {
   },
 } as const;
 
-// A full close and restart offline needs the service worker, which only a production build registers.
-test.skip(
-  process.env.E2E_TARGET !== 'worker',
-  'The service worker needs the built app (E2E_TARGET=worker)',
-);
-test.use({ serviceWorkers: 'allow' });
-
 async function waitForControl(page: Page) {
   await expect
     .poll(

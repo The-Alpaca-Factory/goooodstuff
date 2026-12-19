@@ -295,6 +295,8 @@ test.describe('Push opt-in (#451)', () => {
     await profileSwitch(page).click();
     await expect.poll(async () => (await savedRows()).length).toBe(1);
 
+    // A reload after sign-out must not put the test session back
+    await page.evaluate(() => localStorage.setItem('e2e_signed_out', '1'));
     await page.getByRole('button', { name: /^Sign out/ }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect.poll(async () => (await savedRows()).length).toBe(0);
