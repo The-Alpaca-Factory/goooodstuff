@@ -9,8 +9,9 @@ Use this when the service worker (ADR 0015) causes harm on production: a blank p
 
 ## Steps
 
+0. Rehearse on dev first. In Settings, Environments, `dev`, add `VITE_SW_KILL_SWITCH=true`, run the dev deploy, and open the dev app on a phone or browser that has the worker. Confirm the worker and the caches are gone (step 5). Then delete the variable from `dev` and deploy again, and confirm the normal worker returns.
 1. To test first, build locally: `VITE_SW_KILL_SWITCH=true bun run build`. Then check that `dist/sw.js` is the small self-removing worker.
-2. In GitHub, open Settings, Environments, `production`, and add the variable `VITE_SW_KILL_SWITCH` with the value `true`. Set it in the `production` environment only, not at repo level and not in `dev` (AGENTS.md rule 8). The deploy workflow passes it to the build.
+2. In GitHub, open Settings, Environments, `production`, and add the variable `VITE_SW_KILL_SWITCH` with the value `true`. Never set it at repo level (AGENTS.md rule 8). The deploy workflow passes it to the build.
 3. Run the `Deploy production` workflow again for the current release tag. The build reads the variable and publishes the self-removing `sw.js`.
 4. Run the smoke check against production: `bun scripts/smoke-check.ts https://<production-url>`. It must pass: `/sw.js` has status 200, a JavaScript content type and `Cache-Control: no-cache`. A long cache on `/sw.js` stops the fix from reaching phones.
 5. Check a phone that had the old worker. Open the app. The kill worker installs, deletes every cache, unregisters itself and reloads the page once. In the browser dev tools, Application, Service Workers must list none, and Cache Storage must be empty.

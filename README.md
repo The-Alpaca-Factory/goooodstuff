@@ -55,6 +55,7 @@ bun run test:integration
 # Playwright browser E2E suite at 390 x 844 (lifecycle + back navigation).
 # Needs a local Supabase and .env.local (see AGENTS.md); CI runs it as the E2E workflow.
 bun run test:e2e
+# The PWA specs (pwa*.spec.ts) run only with E2E_TARGET=worker, against the built app.
 ```
 
 ## Production MVP Setup & Deployment

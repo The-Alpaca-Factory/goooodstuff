@@ -39,9 +39,7 @@ export function iconUrls(manifest: unknown, base: string): string[] {
 // The worker must be revalidated on every visit, or a bad one cannot be replaced (ADR 0015).
 export function revalidatesEveryVisit(cacheControl: string | null): boolean {
   const value = (cacheControl ?? '').toLowerCase();
-  if (/\bno-cache\b|\bno-store\b|\bmax-age=0\b/.test(value)) return true;
-  const maxAge = /\bmax-age=(\d+)/.exec(value);
-  return maxAge !== null && Number(maxAge[1]) === 0;
+  return /\bno-cache\b|\bno-store\b|\bmax-age=0\b/.test(value);
 }
 
 // Errors never include the anon key: they end up in public CI logs.

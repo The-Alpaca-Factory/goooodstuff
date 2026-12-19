@@ -16,7 +16,7 @@ export const test = base.extend<{ analyticsGuard: string[] }>({
 
       const originalNewContext = browser.newContext.bind(browser);
       browser.newContext = async (...args) => {
-        // Contexts made by hand get the config's serviceWorkers option too: blocked, except in the PWA tests (test.use).
+        // Contexts made by hand get the config's serviceWorkers option too: blocked, except in the 'pwa' project (playwright.config.ts).
         const [options, ...rest] = args;
         const context = await originalNewContext(
           { serviceWorkers, ...options },
