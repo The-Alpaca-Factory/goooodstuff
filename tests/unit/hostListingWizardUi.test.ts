@@ -1,0 +1,587 @@
+// @vitest-environment jsdom
+import { createElement, act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../src/lib/queryClient';
+import type { StudioRow } from '../../src/lib/supabase';
+import type { Listing } from '../../src/types';
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mocks = vi.hoisted(() => ({
+  fetchMyStudio: vi.fn(),
+  updateStudioProfile: vi.fn(),
+  fetchMyListingBySlug: vi.fn(),
+  createListing: vi.fn(),
+  updateListing: vi.fn(),
+  uploadListingAsset: vi.fn(),
+  compressListingPhotoToDataUrl: vi.fn(),
+  showToast: vi.fn(),
+  refreshPublicListings: vi.fn(),
+  track: vi.fn(),
+  invalidateListing: vi.fn(),
+  auth: {} as Record<string, unknown>,
+}));
+
+vi.mock('../../src/services/analytics', () => ({ track: mocks.track }));
+vi.mock('../../src/services/listingPrefetch', async (orig) => ({
+  ...(await orig<typeof import('../../src/services/listingPrefetch')>()),
+  invalidateListingCache: mocks.invalidateListing,
+}));
+vi.mock('../../src/services/studioService', () => ({
+  fetchMyStudio: mocks.fetchMyStudio,
+  updateStudioProfile: mocks.updateStudioProfile,
+}));
+vi.mock('../../src/services/hostListingsService', () => ({
+  fetchMyListingBySlug: mocks.fetchMyListingBySlug,
+  createListingWithSessions: mocks.createListing,
+  updateListingWithSessions: mocks.updateListing,
+  uploadListingAsset: mocks.uploadListingAsset,
+}));
+vi.mock('../../src/utils/imageResize', async (orig) => ({
+  ...(await orig<typeof import('../../src/utils/imageResize')>()),
+  compressListingPhotoToDataUrl: mocks.compressListingPhotoToDataUrl,
+}));
+vi.mock('../../src/store/appStore', () => ({
+  useAppStore: () => ({
+    profile: { id: 'u1', name: 'Host' },
+    showToast: mocks.showToast,
+    refreshPublicListings: mocks.refreshPublicListings,
+  }),
+}));
+vi.mock('../../src/store/auth', () => ({
+  useAuthSession: () => mocks.auth,
+  useAccount: () => mocks.auth,
+}));
+
+import HostListingFormPage from '../../src/pages/host/HostListingFormPage';
+import { AboutListingSheet } from '../../src/components/listing/AboutListingSheet';
+
+const unverifiedStudio = {
+  id: 's1',
+  owner_id: 'u1',
+  name: 'Ari Clay Studio',
+  bio: 'Clay studio',
+  primary_neighborhood: 'Ari',
+  teaching_categories: ['Craft'],
+  custom_categories: ['Wheel Throwing', 'Hand Building'],
+  verification_status: 'unverified',
+  default_meeting_point: 'Soi Ari 4 North',
+  default_meeting_note: 'Green gate',
+  default_google_maps_url: 'https://maps.app.goo.gl/ari-clay',
+} as unknown as StudioRow;
+
+const approvedStudio = {
+  ...unverifiedStudio,
+  verification_status: 'approved',
+} as unknown as StudioRow;
+
+const studioWithoutDefaultLocation = {
+  ...approvedStudio,
+  default_meeting_point: null,
+  default_meeting_note: null,
+  default_google_maps_url: null,
+} as unknown as StudioRow;
+
+let container: HTMLDivElement;
+let root: Root;
+let client: QueryClient;
+let navigateTo: (path: string, state?: unknown) => void;
+
+function Nav() {
+  navigateTo = useNavigate();
+  return null;
+}
+
+function tree(path: string) {
+  return createElement(
+    MemoryRouter,
+    { initialEntries: [path] },
+    createElement(Nav),
+    createElement(
+      Routes,
+      null,
+      createElement(Route, {
+        path: '/host/new',
+        element: createElement(HostListingFormPage),
+      }),
+      createElement(Route, {
+        path: '/host/:slug/edit',
+        element: createElement(HostListingFormPage),
+      }),
+      createElement(Route, {
+        path: '/host/verify',
+        element: createElement('div', null, 'VERIFY STUDIO PAGE'),
+      }),
+      createElement(Route, {
+        path: '/host',
+        element: createElement('div', null, 'HOST HOME'),
+      }),
+    ),
+  );
+}
+
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+async function mount(path: string) {
+  await act(async () =>
+    root.render(createElement(QueryClientProvider, { client }, tree(path))),
+  );
+  await settle();
+}
+
+async function go(path: string, state?: unknown) {
+  await act(async () => navigateTo(path, state));
+  await settle();
+}
+
+function el<T extends Element = HTMLInputElement>(selector: string): T {
+  return container.querySelector(selector) as T;
+}
+
+async function type(selector: string, value: string) {
+  const input = el<HTMLInputElement | HTMLTextAreaElement>(selector);
+  const proto =
+    input instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+function button(label: string) {
+  return [...container.querySelectorAll('button')].find((b) =>
+    b.textContent?.trim().includes(label),
+  )!;
+}
+
+async function press(label: string) {
+  const btn = button(label);
+  if (!btn) throw new Error(`Button not found: ${label}`);
+  await act(async () => btn.click());
+  await settle();
+}
+
+async function click(target: Element | null | undefined) {
+  if (!target) throw new Error('Target element not found');
+  await act(async () => (target as HTMLElement).click());
+  await settle();
+}
+
+function text() {
+  return container.textContent ?? '';
+}
+
+function stepContainer(step: 1 | 2 | 3) {
+  const nav = container.querySelector(
+    'nav[aria-label="Workshop wizard steps"]',
+  );
+  const formBody = nav?.parentElement?.nextElementSibling;
+  return formBody?.children[step - 1] as HTMLElement;
+}
+
+function makeListing(over: Record<string, unknown> = {}): Listing {
+  return {
+    id: 'l1',
+    slug: 'clay-a',
+    title: 'Clay A',
+    tagline: 'Tag A',
+    category: 'Craft',
+    categories: ['Craft'],
+    customCategories: [],
+    neighborhood: 'Ari',
+    meetingPoint: 'Soi Ari 4 North',
+    meetingNote: 'Green gate',
+    googleMapsUrl: 'https://maps.app.goo.gl/ari-clay',
+    highlights: ['All materials included'],
+    hostName: 'Ari Clay Studio',
+    price: 500,
+    youthPrice: 500,
+    youthAllowed: false,
+    youthNote: 'Adults only (18+)',
+    durationHours: 2,
+    maxGroupSize: 8,
+    images: [{ url: 'https://img.test/a.jpg', alt: 'A' }],
+    about: {
+      intro: 'Hands-on clay workshop\nBring a friend!',
+      steps: [{ title: 'Legacy step', description: 'Legacy desc' }],
+      included: ['Legacy included'],
+      takeHome: 'Ceramic cup',
+      goodToKnow: ['Legacy tip'],
+    },
+    reviews: [],
+    cancellationPolicy: 'Free cancellation',
+    cancellationPolicyCode: 'free_24h',
+    level: 'Beginner friendly',
+    isHostCreated: true,
+    status: 'published',
+    slots: { '2099-01-10': ['10:00'] },
+    sessions: [],
+    promptPayQr: { qrImageUrl: 'https://img.test/qr.png' },
+    ...over,
+  } as unknown as Listing;
+}
+
+async function uploadFiles(files: File[]) {
+  const input = el<HTMLInputElement>(
+    'input[aria-label="Upload workshop photos"]',
+  );
+  await act(async () => {
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: files,
+    });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await settle();
+}
+
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  client = createQueryClient();
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.scrollTo = vi.fn();
+
+  mocks.auth = {
+    authLoading: false,
+    user: { id: 'u1' },
+    dbProfile: null,
+    dbStudio: null,
+  };
+  mocks.fetchMyStudio
+    .mockReset()
+    .mockResolvedValue({ studio: approvedStudio, error: null });
+  mocks.updateStudioProfile
+    .mockReset()
+    .mockResolvedValue({ studio: approvedStudio, error: null });
+  mocks.fetchMyListingBySlug.mockReset();
+  mocks.createListing.mockReset().mockResolvedValue({
+    listing: makeListing({ slug: 'new-slug' }),
+    error: null,
+  });
+  mocks.updateListing
+    .mockReset()
+    .mockResolvedValue({ listing: makeListing(), error: null });
+  mocks.compressListingPhotoToDataUrl
+    .mockReset()
+    .mockResolvedValue('data:image/jpeg;base64,abc');
+  let uploadCounter = 0;
+  mocks.uploadListingAsset.mockReset().mockImplementation(async () => {
+    uploadCounter += 1;
+    return {
+      url: `https://cdn.test/photo-${uploadCounter}.jpg`,
+      path: `u1/photo-${uploadCounter}.jpg`,
+      error: null,
+    };
+  });
+  mocks.showToast.mockReset();
+  mocks.refreshPublicListings.mockReset().mockResolvedValue(undefined);
+  mocks.track.mockReset();
+  mocks.invalidateListing.mockReset();
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe('3-step wizard shell & navigation', () => {
+  it('starts /host/new on Step 1 with empty photos, 0 sessions, ฿0, and legacy fields removed', async () => {
+    await mount('/host/new');
+
+    expect(stepContainer(1).hidden).toBe(false);
+    expect(stepContainer(2).hidden).toBe(true);
+    expect(stepContainer(3).hidden).toBe(true);
+
+    // Removed legacy fields
+    expect(container.querySelector('#host-studio-name')).toBeNull();
+    expect(container.querySelector('#host-studio-bio')).toBeNull();
+    expect(container.querySelector('#host-tagline')).toBeNull();
+    expect(text()).not.toContain('Preset Gallery');
+    expect(text()).not.toContain('Paste URL');
+    expect(text()).not.toContain('What guests should know');
+
+    // Empty photos & single Studio category pre-selected
+    expect(text()).toContain('0/8');
+    expect(text()).toContain('Add photos from camera roll');
+    expect(button('Craft').getAttribute('aria-pressed')).toBe('true');
+
+    // Step 2 starts with 0 sessions and ฿0
+    expect(text()).toContain('0 sessions across 0 days');
+    expect(el('#host-price').value).toBe('0');
+  });
+
+  it('opens directly on Step 2 when ?step=2 is provided (1-tap Duplicate flow)', async () => {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeListing({
+        title: 'Clay A (Copy)',
+        status: 'paused',
+        slots: {},
+        sessions: [],
+      }),
+      studio: approvedStudio,
+      error: null,
+    });
+    await mount('/host/clay-a-copy/edit?step=2');
+
+    expect(stepContainer(1).hidden).toBe(true);
+    expect(stepContainer(2).hidden).toBe(false);
+    expect(stepContainer(3).hidden).toBe(true);
+    expect(text()).toContain('0 sessions across 0 days');
+    expect(text()).toContain('SAVE DRAFT');
+    expect(text()).toContain('NEXT');
+  });
+
+  it('allows jumping freely between steps while keeping form values mounted', async () => {
+    await mount('/host/new');
+    await type('#host-workshop-title', 'Pottery Night');
+    await press('2. Schedule & Price');
+    expect(stepContainer(2).hidden).toBe(false);
+    await press('3. Policy & Payment');
+    expect(stepContainer(3).hidden).toBe(false);
+    expect(text()).toContain('Pottery Night');
+    expect(text()).toContain('Free · auto-confirms without PromptPay');
+
+    await press('1. Details');
+    expect(stepContainer(1).hidden).toBe(false);
+    expect(el('#host-workshop-title').value).toBe('Pottery Night');
+  });
+});
+
+describe('Step 1: Multi-photo upload, details, kids range, highlights, and Studio location', () => {
+  it('uploads up to 8 portrait (4:5) photos, caps >8 selection with a notice, and supports Make cover & Remove', async () => {
+    await mount('/host/new');
+
+    const tenFiles = Array.from({ length: 10 }, (_, idx) => {
+      return new File(['x'], `photo-${idx + 1}.jpg`, { type: 'image/jpeg' });
+    });
+    await uploadFiles(tenFiles);
+
+    expect(mocks.compressListingPhotoToDataUrl).toHaveBeenCalledTimes(8);
+    expect(mocks.uploadListingAsset).toHaveBeenCalledTimes(8);
+    expect(text()).toContain('8/8');
+    expect(text()).toContain(
+      'You can upload up to 8 photos. Added the first 8.',
+    );
+    expect(
+      container.querySelectorAll('.aspect-\\[4\\/5\\]').length,
+    ).toBeGreaterThanOrEqual(8);
+
+    // Make 2nd photo cover, then remove 1st photo
+    const makeCoverButtons = [...container.querySelectorAll('button')].filter(
+      (b) => b.textContent?.trim() === 'Make cover',
+    );
+    await click(makeCoverButtons[0]);
+    await click(container.querySelector('button[aria-label="Remove photo 1"]'));
+    expect(text()).toContain('7/8');
+  });
+
+  it('supports Studio custom_categories chips, IG/FB caption line breaks, take-home, kids age range, and highlights', async () => {
+    await mount('/host/new');
+
+    await type('#host-workshop-title', 'Wheel Throwing');
+    await press('Wheel Throwing');
+    expect(el('#host-custom-categories').value).toBe('Wheel Throwing');
+
+    await press('Intermediate');
+    await type('#host-description', '✨ Line 1\nLine 2 🎨');
+    await type('#host-take-home', 'Two glazed bowls');
+
+    const kidsSwitch = container.querySelector(
+      'button[role="switch"][aria-label="Kids workshop"]',
+    );
+    expect(kidsSwitch?.getAttribute('aria-checked')).toBe('false');
+    expect(text()).toContain('Intended for adults · 18+');
+    await click(kidsSwitch);
+    await type('#host-youth-min-age', '6');
+    await type('#host-youth-max-age', '12');
+
+    await press('All materials included');
+    await press('Thai & English');
+
+    await press('SAVE DRAFT');
+    expect(mocks.createListing).toHaveBeenCalledTimes(1);
+    const payload = mocks.createListing.mock.calls[0]![0];
+    expect(payload).toMatchObject({
+      title: 'Wheel Throwing',
+      categories: ['Craft'],
+      customCategories: ['Wheel Throwing'],
+      level: 'Intermediate',
+      youthAllowed: true,
+      youthPrice: 0,
+      youthNote: 'Ages 6–12',
+      highlights: ['All materials included', 'Thai & English'],
+      about: {
+        intro: '✨ Line 1\nLine 2 🎨',
+        takeHome: 'Two glazed bowls',
+        steps: [],
+        included: [],
+        goodToKnow: [],
+      },
+      images: [],
+      status: 'paused',
+      slots: {},
+    });
+  });
+
+  it('uses Studio default location and supports 1-tap Pop-up override', async () => {
+    await mount('/host/new');
+    expect(text()).toContain('At Studio');
+    expect(text()).toContain('Ari Clay Studio · Ari');
+    expect(text()).toContain('Soi Ari 4 North');
+
+    await press('Pop-up / different venue');
+    await type('#host-google-maps-url', 'https://maps.app.goo.gl/popup');
+    await type('#host-arrival-directions', '2nd floor cafe');
+    await type('#host-workshop-title', 'Pop-up Craft');
+
+    await press('SAVE DRAFT');
+    const payload = mocks.createListing.mock.calls[0]![0];
+    expect(payload.googleMapsUrl).toBe('https://maps.app.goo.gl/popup');
+    expect(payload.neighborhood).toBe('Ari');
+    expect(payload.meetingPoint).toBe('2nd floor cafe');
+  });
+
+  it('shows pre-checked Studio default checkbox when Studio has no default location and saves it back on submit', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: studioWithoutDefaultLocation,
+      error: null,
+    });
+    await mount('/host/new');
+
+    const checkbox = el('#host-save-studio-default');
+    expect(checkbox.checked).toBe(true);
+    await type('#host-workshop-title', 'First Studio Workshop');
+    await type('#host-google-maps-url', 'https://maps.app.goo.gl/first');
+    await type('#host-arrival-directions', 'Ring green bell');
+    await press('SAVE DRAFT');
+
+    expect(mocks.updateStudioProfile).toHaveBeenCalledTimes(1);
+    expect(mocks.updateStudioProfile.mock.calls[0]![0]).toMatchObject({
+      defaultGoogleMapsUrl: 'https://maps.app.goo.gl/first',
+      defaultMeetingNote: 'Ring green bell',
+    });
+  });
+});
+
+describe('Step 2 & Step 3: Verification lock, free vs paid, one-way lifecycle, and auto-jump validation', () => {
+  it('locks price at ฿0 for unverified/pending/rejected Studios and handles "Save draft & verify Studio"', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: { ...unverifiedStudio, verification_status: 'pending' },
+      error: null,
+    });
+    await mount('/host/new');
+    await press('2. Schedule & Price');
+
+    expect(el('#host-price').disabled).toBe(true);
+    expect(el('#host-price').value).toBe('0');
+    expect(text()).toContain('pending review');
+
+    // Empty title navigates directly to /host/verify without saving draft
+    await press('Save draft & verify Studio');
+    expect(mocks.createListing).not.toHaveBeenCalled();
+    expect(text()).toContain('VERIFY STUDIO PAGE');
+
+    // With title filled, saves ฿0 Draft first then navigates to /host/verify
+    await go('/host/new');
+    await type('#host-workshop-title', 'Draft Before Verify');
+    await press('2. Schedule & Price');
+    await press('Save draft & verify Studio');
+    expect(mocks.createListing).toHaveBeenCalledTimes(1);
+    expect(mocks.createListing.mock.calls[0]![0]).toMatchObject({
+      title: 'Draft Before Verify',
+      price: 0,
+      status: 'paused',
+    });
+    expect(text()).toContain('VERIFY STUDIO PAGE');
+  });
+
+  it('jumps to the first step with errors on Publish and preserves legacy about lists on edit', async () => {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeListing({
+        status: 'paused',
+        images: [],
+        slots: {},
+        sessions: [],
+      }),
+      studio: approvedStudio,
+      error: null,
+    });
+
+    await mount('/host/clay-a/edit?step=3');
+    expect(stepContainer(3).hidden).toBe(false);
+
+    // Step 3 Publish fails because Step 1 has 0 photos and Step 2 has 0 sessions -> jumps to Step 1
+    await press('PUBLISH WORKSHOP');
+    expect(stepContainer(1).hidden).toBe(false);
+    expect(text()).toContain('Add at least 1 photo.');
+    expect(mocks.updateListing).not.toHaveBeenCalled();
+
+    // Save Draft preserves legacy about.steps/included/goodToKnow
+    await press('SAVE DRAFT');
+    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
+    expect(mocks.updateListing.mock.calls[0]![1].about).toEqual({
+      intro: 'Hands-on clay workshop\nBring a friend!',
+      steps: [{ title: 'Legacy step', description: 'Legacy desc' }],
+      included: ['Legacy included'],
+      takeHome: 'Ceramic cup',
+      goodToKnow: ['Legacy tip'],
+    });
+  });
+
+  it('keeps Published listings one-way with SAVE CHANGES only (no Save draft button)', async () => {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeListing({ status: 'published' }),
+      studio: approvedStudio,
+      error: null,
+    });
+    await mount('/host/clay-a/edit');
+
+    expect(text()).toContain('Published');
+    expect(text()).toContain('SAVE CHANGES');
+    expect(text()).not.toContain('SAVE DRAFT');
+    expect(text()).not.toContain('Paused');
+  });
+});
+
+describe('AboutListingSheet empty section guards', () => {
+  it('hides empty steps, included, takeHome, and goodToKnow headings while keeping intro line breaks', async () => {
+    const listing = makeListing({
+      about: {
+        intro: 'Line 1\nLine 2',
+        steps: [],
+        included: [],
+        takeHome: undefined,
+        goodToKnow: [],
+      },
+    });
+
+    await act(async () => {
+      root.render(
+        createElement(AboutListingSheet, {
+          open: true,
+          listing,
+          onClose: vi.fn(),
+        }),
+      );
+    });
+
+    expect(text()).toContain('Line 1\nLine 2');
+    expect(text()).not.toContain('What will I do?');
+    expect(text()).not.toContain("What's included?");
+    expect(text()).not.toContain('What will I take home?');
+    expect(text()).not.toContain('Good to know');
+  });
+});

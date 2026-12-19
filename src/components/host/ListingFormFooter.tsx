@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom';
-import { AlertCircle, Clock } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Clock } from 'lucide-react';
 import type { ListingStatus, StudioVerificationStatus } from '../../types';
+import type { WizardStep } from '../../utils/listingForm';
 
 interface ListingFormFooterProps {
+  activeStep: WizardStep;
+  onStepChange: (step: WizardStep) => void;
   paidPublishBlocked: boolean;
   studioVerificationStatus: StudioVerificationStatus;
   submitError: string | null;
@@ -10,11 +13,12 @@ interface ListingFormFooterProps {
   isEditMode: boolean;
   listingStatus: ListingStatus | undefined;
   isSubmitting: boolean;
-  onCancel: () => void;
   onSubmit: (targetStatus: ListingStatus) => void | Promise<void>;
 }
 
 export function ListingFormFooter({
+  activeStep,
+  onStepChange,
   paidPublishBlocked,
   studioVerificationStatus,
   submitError,
@@ -22,9 +26,10 @@ export function ListingFormFooter({
   isEditMode,
   listingStatus,
   isSubmitting,
-  onCancel,
   onSubmit,
 }: ListingFormFooterProps) {
+  const isPublished = isEditMode && listingStatus === 'published';
+
   return (
     <footer className="shrink-0 border-t border-border bg-background/95 px-5 pb-5 pt-3 backdrop-blur-xs">
       {paidPublishBlocked && (
@@ -32,7 +37,7 @@ export function ListingFormFooter({
           <Clock size={14} className="mt-0.5 shrink-0 text-amber-700" />
           <span>
             {studioVerificationStatus === 'pending'
-              ? 'Host Verification pending — save as draft or publish free (฿0) now. '
+              ? 'Host Verification pending — switch to Free (฿0) or wait for approval to publish paid changes. '
               : studioVerificationStatus === 'rejected'
                 ? 'Host Verification needs updates to publish paid workshops. '
                 : 'Paid workshops require Host Verification to publish. '}
@@ -75,28 +80,21 @@ export function ListingFormFooter({
         </p>
       )}
 
-      <div className="flex items-center gap-2.5">
-        {isEditMode && listingStatus !== 'paused' ? (
+      <div className="flex items-center gap-2">
+        {activeStep > 1 && (
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => onStepChange((activeStep - 1) as WizardStep)}
+            aria-label="Previous step"
+            className="flex h-14 w-12 shrink-0 items-center justify-center rounded-3xl border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-45"
+          >
+            <ArrowLeft size={18} />
+          </button>
+        )}
+
+        {isPublished ? (
           <>
-            {paidPublishBlocked ? (
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => void onSubmit('paused')}
-                className="gs-btn flex-1 border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary disabled:opacity-50"
-              >
-                {isSubmitting ? 'SAVING...' : 'SAVE AS DRAFT'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={onCancel}
-                className="gs-btn flex-[0.85] border border-border bg-background px-4 text-[13px] text-foreground hover:bg-secondary disabled:opacity-50"
-              >
-                CANCEL
-              </button>
-            )}
             <button
               type="button"
               disabled={isSubmitting || paidPublishBlocked}
@@ -106,10 +104,22 @@ export function ListingFormFooter({
                   : undefined
               }
               onClick={() => void onSubmit('published')}
-              className="gs-btn flex-[1.35] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+              className="gs-btn flex-1 bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {isSubmitting ? 'SAVING...' : 'SAVE CHANGES'}
             </button>
+
+            {activeStep < 3 && (
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => onStepChange((activeStep + 1) as WizardStep)}
+                className="gs-btn border border-border bg-card px-4 text-[13px] text-foreground hover:bg-secondary disabled:opacity-45"
+              >
+                <span>NEXT</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -117,23 +127,36 @@ export function ListingFormFooter({
               type="button"
               disabled={isSubmitting}
               onClick={() => void onSubmit('paused')}
-              className="gs-btn flex-[0.9] border border-border bg-background px-3.5 text-[12px] text-foreground hover:bg-secondary disabled:opacity-50"
+              className="gs-btn flex-[0.9] border border-border bg-card px-3.5 text-[12px] text-foreground hover:bg-secondary disabled:opacity-50"
             >
-              {isSubmitting ? 'SAVING...' : 'SAVE'}
+              {isSubmitting ? 'SAVING...' : 'SAVE DRAFT'}
             </button>
-            <button
-              type="button"
-              disabled={isSubmitting || paidPublishBlocked}
-              title={
-                paidPublishBlocked
-                  ? 'Host Verification approval is required before publishing paid workshops'
-                  : undefined
-              }
-              onClick={() => void onSubmit('published')}
-              className="gs-btn flex-[1.3] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {isSubmitting ? 'PUBLISHING...' : 'PUBLISH WORKSHOP'}
-            </button>
+
+            {activeStep < 3 ? (
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => onStepChange((activeStep + 1) as WizardStep)}
+                className="gs-btn flex-[1.2] bg-[var(--ink)] px-4 text-[13px] text-[var(--ink-foreground)] shadow-sm hover:opacity-95 disabled:opacity-45"
+              >
+                <span>NEXT</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={isSubmitting || paidPublishBlocked}
+                title={
+                  paidPublishBlocked
+                    ? 'Host Verification approval is required before publishing paid workshops'
+                    : undefined
+                }
+                onClick={() => void onSubmit('published')}
+                className="gs-btn flex-[1.3] bg-brand px-4 text-[13px] text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {isSubmitting ? 'PUBLISHING...' : 'PUBLISH WORKSHOP'}
+              </button>
+            )}
           </>
         )}
       </div>

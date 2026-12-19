@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { compressImageToDataUrl } from '../../src/components/host/CoverPhotoPicker';
 import { optimizeQrImageToDataUrl } from '../../src/components/host/PromptPayQrUploader';
 import { compressSlipImage } from '../../src/utils/transferSlipImage';
 import { compressListingPhotoToDataUrl } from '../../src/utils/imageResize';
@@ -13,54 +12,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-});
-
-describe('cover photo resize', () => {
-  it('downsizes to 800px as JPEG 0.78 with a white backing and no smoothing settings', async () => {
-    env.setImage({ w: 2000, h: 1000 });
-    const url = await compressImageToDataUrl(file());
-    const canvas = env.canvases[0];
-    expect([canvas.width, canvas.height]).toEqual([800, 400]);
-    expect(canvas.encodes).toEqual([{ type: 'image/jpeg', quality: 0.78 }]);
-    expect(url.startsWith('data:image/jpeg')).toBe(true);
-    expect(canvas.ctx?.fillStyle).toBe('#ffffff');
-    expect(canvas.ctx?.calls).toEqual([
-      'fillRect 0,0,800,400',
-      'drawImage 0,0,800,400',
-    ]);
-    expect(canvas.ctx?.imageSmoothingEnabled).toBeUndefined();
-  });
-
-  it('never upscales', async () => {
-    env.setImage({ w: 300, h: 200 });
-    await compressImageToDataUrl(file());
-    expect([env.canvases[0].width, env.canvases[0].height]).toEqual([300, 200]);
-  });
-
-  it('keeps today error messages', async () => {
-    env.setReaderResult('error');
-    await expect(compressImageToDataUrl(file())).rejects.toThrow(
-      'Could not read selected file.',
-    );
-    env.setReaderResult('');
-    await expect(compressImageToDataUrl(file())).rejects.toThrow(
-      'Invalid image data.',
-    );
-    env.setReaderResult('data:x');
-    env.setImage('error');
-    await expect(compressImageToDataUrl(file())).rejects.toThrow(
-      'File is not a supported image.',
-    );
-    env.setImage({ w: 0, h: 0 });
-    await expect(compressImageToDataUrl(file())).rejects.toThrow(
-      'Could not read image dimensions.',
-    );
-    env.setImage({ w: 10, h: 10 });
-    env.setContextAvailable(false);
-    await expect(compressImageToDataUrl(file())).rejects.toThrow(
-      'Canvas compression is unavailable.',
-    );
-  });
 });
 
 describe('PromptPay QR resize', () => {

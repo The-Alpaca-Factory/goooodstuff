@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-form';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Sparkles } from 'lucide-react';
 import { useFreshRead } from '../../hooks/useFreshRead';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { track } from '../../services/analytics';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';
 import { useOwnDbStudio } from '../../store/useMyStudio';
@@ -13,6 +13,7 @@ import {
   hostListingQuery,
   hostStudioQuery,
   storeSavedListing,
+  storeSavedStudio,
   type HostListingData,
   type HostStudioData,
 } from '../../lib/hostQueries';
@@ -23,10 +24,10 @@ import {
   createListingWithSessions,
   updateListingWithSessions,
 } from '../../services/hostListingsService';
+import { updateStudioProfile } from '../../services/studioService';
 import { ListingBasicsSection } from '../../components/host/ListingBasicsSection';
 import { ListingFormFooter } from '../../components/host/ListingFormFooter';
 import { ListingFormHeader } from '../../components/host/ListingFormHeader';
-import { ListingGuestInfoSection } from '../../components/host/ListingGuestInfoSection';
 import { ListingLocationSection } from '../../components/host/ListingLocationSection';
 import { ListingPhotosSection } from '../../components/host/ListingPhotosSection';
 import { ListingPricingSection } from '../../components/host/ListingPricingSection';
@@ -34,23 +35,36 @@ import { ListingPromptPaySection } from '../../components/host/ListingPromptPayS
 import { ListingScheduleSection } from '../../components/host/ListingScheduleSection';
 import { useListingForm } from '../../components/host/useListingForm';
 import {
-  buildListingSubmissionFields,
+  buildWizardSubmissionInput,
   canPublishListing,
   derivePriceInfo,
   getBookedCountsBySessionTime,
-  getFirstErrorSection,
+  getFirstWizardErrorStep,
   getMaxBookedSeats,
+  hasStudioDefaultLocation,
   isPaidPublishBlocked,
-  resolveListingFormDefaults,
-  validateListingForm,
-  type FormErrors,
-  type ListingFormFields,
+  normalizeListingCategories,
+  validateDraftListing,
+  validatePublishListing,
+  type ListingValidationContext,
+  type ListingWizardErrors,
+  type ListingWizardValues,
+  type WizardStep,
 } from '../../utils/listingForm';
-import type {
-  ListingStatus,
-  StudioVerificationStatus,
-  UserProfile,
-} from '../../types';
+import { getSafeGoogleMapsUrl } from '../../utils/studioProfile';
+import type { ListingStatus, StudioVerificationStatus } from '../../types';
+
+function parseInitialStep(search: string, state: unknown): WizardStep {
+  const param = new URLSearchParams(search).get('step');
+  if (param === '1' || param === '2' || param === '3') {
+    return Number(param) as WizardStep;
+  }
+  const stateStep = (state as { step?: unknown } | null)?.step;
+  if (stateStep === 1 || stateStep === 2 || stateStep === 3) {
+    return stateStep;
+  }
+  return 1;
+}
 
 // One form per User: typed text, errors and the loaded Listing never carry over to the next User
 export default function HostListingFormPage() {
@@ -60,21 +74,31 @@ export default function HostListingFormPage() {
 
 function ListingFormScreen() {
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const justOnboarded = Boolean(
-    (useLocation().state as { justOnboarded?: boolean } | null)?.justOnboarded,
+    (location.state as { justOnboarded?: boolean } | null)?.justOnboarded,
   );
   const goToStudio = () =>
     navigate('/host', justOnboarded ? { state: { justOnboarded: true } } : {});
-  const { profile, refreshPublicListings, showToast } = useAppStore();
+  const { refreshPublicListings, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
 
   const isEditMode = Boolean(slug);
 
+  const [activeStep, setActiveStep] = useState<WizardStep>(() =>
+    parseInitialStep(location.search, location.state),
+  );
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showKnowDetails, setShowKnowDetails] = useState(isEditMode);
+
+  const afterSaveRedirectRef = useRef<string | null>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setActiveStep(parseInitialStep(location.search, location.state));
+  }, [slug, location.search, location.state]);
 
   const queryClient = useQueryClient();
   const userId = user?.id ?? '';
@@ -112,7 +136,7 @@ function ListingFormScreen() {
     ? (listingData?.listing ?? undefined)
     : undefined;
 
-  // The latest read decides, as before: a Studio that came back with an error still counts, and a failed read falls back to the auth provider's copy
+  // The latest read decides: a Studio that came back with an error still counts, and a failed read falls back to the auth provider's copy
   const queriedStudio = activeQuery.isError
     ? partialOf<HostListingData | HostStudioData>(activeQuery.error)?.studio
     : isEditMode
@@ -124,109 +148,106 @@ function ListingFormScreen() {
   const studioVerificationStatus: StudioVerificationStatus =
     activeStudio?.verification_status ?? 'unverified';
 
-  // The saved profile can still be the earlier User's until this User's account has loaded
-  const ownProfile: UserProfile =
-    user && profile.id === user.id
-      ? profile
-      : {
-          ...profile,
-          name: '',
-          studioName: undefined,
-          hostBio: undefined,
-          savedAreas: [],
-          interests: [],
-          customCategories: [],
-        };
-  const defaults = resolveListingFormDefaults(ownProfile, activeStudio);
-  const { defaultStudioName } = defaults;
+  const validationContext = useMemo<ListingValidationContext>(
+    () => ({
+      studioVerificationStatus,
+      studioDefaultGoogleMapsUrl: activeStudio?.default_google_maps_url,
+    }),
+    [studioVerificationStatus, activeStudio?.default_google_maps_url],
+  );
 
-  // Section refs for smooth scroll to first validation error
+  // Section & field refs for smooth scroll/focus to first validation error
   const photosRef = useRef<HTMLElement>(null);
   const basicsRef = useRef<HTMLElement>(null);
   const locationRef = useRef<HTMLElement>(null);
-  const pricingRef = useRef<HTMLElement>(null);
   const scheduleRef = useRef<HTMLElement>(null);
+  const pricingRef = useRef<HTMLElement>(null);
   const promptPayRef = useRef<HTMLElement>(null);
-  const customCategoryInputRef = useRef<HTMLInputElement>(null);
-  const shouldFocusCustomCategoryRef = useRef(false);
 
-  const scrollToFirstError = (nextErrors: FormErrors) => {
-    const section = getFirstErrorSection(nextErrors);
-    const refs = {
-      photos: photosRef,
-      basics: basicsRef,
-      location: locationRef,
-      pricing: pricingRef,
-      schedule: scheduleRef,
-      promptPay: promptPayRef,
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const descriptionInputRef = useRef<HTMLTextAreaElement>(null);
+  const googleMapsInputRef = useRef<HTMLInputElement>(null);
+  const priceInputRef = useRef<HTMLInputElement>(null);
+
+  const scrollToFirstError = (errors: ListingWizardErrors) => {
+    const step = getFirstWizardErrorStep(errors);
+    if (!step) return;
+
+    const focusAndScroll = () => {
+      if (errors.images) {
+        photosRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      } else if (errors.title) {
+        titleInputRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'center',
+        });
+        titleInputRef.current?.focus();
+      } else if (errors.categories) {
+        basicsRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      } else if (errors.description) {
+        descriptionInputRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'center',
+        });
+        descriptionInputRef.current?.focus();
+      } else if (errors.youthMinAgeStr || errors.youthMaxAgeStr) {
+        basicsRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'end',
+        });
+      } else if (errors.googleMapsUrl) {
+        locationRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'start',
+        });
+        googleMapsInputRef.current?.focus();
+      } else if (
+        errors.durationHours ||
+        errors.maxGroupSize ||
+        errors.sessionTimes
+      ) {
+        scheduleRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      } else if (errors.priceStr) {
+        pricingRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'center',
+        });
+        priceInputRef.current?.focus();
+      } else if (errors.promptPayQr) {
+        promptPayRef.current?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      }
     };
-    if (!section) return;
-    refs[section].current?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    });
-    if (
-      section === 'basics' &&
-      !nextErrors.title &&
-      nextErrors.customCategory
-    ) {
-      customCategoryInputRef.current?.focus();
-    }
+
+    setActiveStep(step);
+    setTimeout(focusAndScroll, 0);
+  };
+
+  const handleStepChange = (nextStep: WizardStep) => {
+    setActiveStep(nextStep);
+    scrollAreaRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
   };
 
   const persistListing = async (
-    values: ListingFormFields,
+    values: ListingWizardValues,
     targetStatus: ListingStatus,
   ) => {
-    const { parsedPrice } = derivePriceInfo(values.priceStr);
-    const {
-      cleanNeighborhood,
-      cleanCustomCategoryLabel,
-      roundedPrice,
-      cleanAbout,
-      resolvedTagline,
-      resolvedYouthNote,
-    } = buildListingSubmissionFields({
-      neighborhoodText: values.isOtherNeighborhood
-        ? values.customNeighborhood
-        : values.neighborhood,
-      category: values.category,
-      customCategoryLabel: values.customCategoryLabel,
-      tagline: values.tagline,
-      hostName: values.hostName,
-      defaultStudioName,
-      title: values.title,
-      parsedPrice,
-      youthAllowed: values.youthAllowed,
-      steps: values.steps,
-      included: values.included,
-      takeHome: values.takeHome,
-      goodToKnow: values.goodToKnow,
-    });
-    const dbInput = {
-      title: values.title.trim(),
-      tagline: resolvedTagline,
-      category: values.category,
-      customCategoryLabel: cleanCustomCategoryLabel,
-      neighborhood: cleanNeighborhood,
-      meetingPoint: values.meetingPoint.trim(),
-      meetingNote: values.meetingNote.trim() || undefined,
-      level: values.level,
-      price: roundedPrice,
-      youthAllowed: values.youthAllowed,
-      youthPrice: values.youthAllowed
-        ? Math.round(roundedPrice / 2)
-        : roundedPrice,
-      youthNote: resolvedYouthNote,
-      durationHours: values.durationHours,
-      maxGroupSize: values.maxGroupSize,
-      cancellationPolicy: values.cancellationPolicy,
-      images: values.images,
-      about: cleanAbout,
-      promptPayQr: values.promptPayQr?.qrImageUrl ? values.promptPayQr : null,
-      status: targetStatus,
-      slots: values.sessionTimes,
-    };
+    const dbInput = buildWizardSubmissionInput(
+      values,
+      targetStatus,
+      activeStudio,
+    );
 
     const result =
       isEditMode && existingListing?.id
@@ -234,6 +255,7 @@ function ListingFormScreen() {
         : await createListingWithSessions(dbInput);
 
     if (result.error || !result.listing) {
+      afterSaveRedirectRef.current = null;
       if (result.listingSaved && existingListing?.slug) {
         invalidateListingCache(existingListing.slug);
         void refreshPublicListings();
@@ -242,6 +264,38 @@ function ListingFormScreen() {
         result.error || 'Unable to save workshop. Please try again.',
       );
       return;
+    }
+
+    const safeMapsUrl = getSafeGoogleMapsUrl(values.googleMapsUrl);
+    if (
+      activeStudio &&
+      !hasStudioDefaultLocation(activeStudio) &&
+      values.saveLocationAsStudioDefault &&
+      safeMapsUrl &&
+      typeof updateStudioProfile === 'function'
+    ) {
+      try {
+        const studioRes = await updateStudioProfile({
+          name: activeStudio.name,
+          bio: activeStudio.bio ?? '',
+          primaryNeighborhood: activeStudio.primary_neighborhood || 'Ari',
+          defaultMeetingPoint: activeStudio.default_meeting_point ?? '',
+          defaultGoogleMapsUrl: safeMapsUrl,
+          defaultMeetingNote:
+            activeStudio.default_meeting_note?.trim() ||
+            values.meetingNote.trim(),
+          hostContact: activeStudio.host_contact ?? null,
+          teachingCategories: normalizeListingCategories(
+            activeStudio.teaching_categories,
+          ),
+          customCategories: activeStudio.custom_categories ?? [],
+        });
+        if (studioRes.studio && user) {
+          await storeSavedStudio(queryClient, user.id, studioRes.studio);
+        }
+      } catch {
+        // Non-fatal: the workshop itself was saved successfully
+      }
     }
 
     if (!isEditMode) track('listing_created');
@@ -263,12 +317,18 @@ function ListingFormScreen() {
           : 'Workshop published to Discover'
         : 'Workshop saved as draft',
     );
-    goToStudio();
+    const redirectPath = afterSaveRedirectRef.current;
+    afterSaveRedirectRef.current = null;
+    if (redirectPath) {
+      navigate(redirectPath);
+    } else {
+      goToStudio();
+    }
   };
 
   // The form's own flag is not enough: form.reset sets it to false while a save is still running
   const saveListing = async (
-    values: ListingFormFields,
+    values: ListingWizardValues,
     targetStatus: ListingStatus,
   ) => {
     setIsSubmitting(true);
@@ -283,23 +343,47 @@ function ListingFormScreen() {
     existingListing,
     isEditMode,
     activeStudio: formStudio,
-    defaults,
+    validationContext,
     setSubmitError,
     onSubmit: saveListing,
-    onSubmitInvalid: (values, targetStatus) =>
-      scrollToFirstError(validateListingForm(values, targetStatus)),
+    onSubmitInvalid: (values, targetStatus) => {
+      afterSaveRedirectRef.current = null;
+      const errors =
+        targetStatus === 'paused'
+          ? validateDraftListing(values, validationContext)
+          : validatePublishListing(values, validationContext);
+      scrollToFirstError(errors);
+    },
   });
+
   // Covers the click itself: the page flag is set only after the async validation
   const formSubmitting = useSelector(form.store, (state) => state.isSubmitting);
   const priceStr = useSelector(form.store, (state) => state.values.priceStr);
-  const category = useSelector(form.store, (state) => state.values.category);
-  const errorCount = useSelector(
-    form.store,
-    (state) =>
-      Object.values(state.fieldMeta).filter(
-        (meta) => (meta?.errors.length ?? 0) > 0,
-      ).length,
-  );
+  const fieldMeta = useSelector(form.store, (state) => state.fieldMeta);
+
+  const errorCount = Object.values(fieldMeta).filter(
+    (meta) => (meta?.errors.length ?? 0) > 0,
+  ).length;
+
+  const hasFieldError = (name: keyof ListingWizardValues) =>
+    (fieldMeta[name]?.errors.length ?? 0) > 0;
+
+  const stepErrors: Record<WizardStep, boolean> = {
+    1:
+      hasFieldError('images') ||
+      hasFieldError('title') ||
+      hasFieldError('categories') ||
+      hasFieldError('description') ||
+      hasFieldError('youthMinAgeStr') ||
+      hasFieldError('youthMaxAgeStr') ||
+      hasFieldError('googleMapsUrl'),
+    2:
+      hasFieldError('durationHours') ||
+      hasFieldError('maxGroupSize') ||
+      hasFieldError('sessionTimes') ||
+      hasFieldError('priceStr'),
+    3: hasFieldError('promptPayQr'),
+  };
 
   const bookedCountsBySessionTime = useMemo(
     () => getBookedCountsBySessionTime(existingListing?.sessions),
@@ -310,13 +394,6 @@ function ListingFormScreen() {
     () => getMaxBookedSeats(existingListing?.sessions),
     [existingListing?.sessions],
   );
-
-  useEffect(() => {
-    if (category === 'Other' && shouldFocusCustomCategoryRef.current) {
-      shouldFocusCustomCategoryRef.current = false;
-      customCategoryInputRef.current?.focus();
-    }
-  }, [category]);
 
   if (
     !loadingInitial &&
@@ -368,6 +445,20 @@ function ListingFormScreen() {
     await submitAs(targetStatus);
   };
 
+  const handleSaveDraftAndVerify = async () => {
+    setSubmitError(null);
+    const title = form.state.values.title.trim();
+    if (!title) {
+      navigate('/host/verify');
+      return;
+    }
+    if (studioVerificationStatus !== 'approved') {
+      form.setFieldValue('priceStr', '0', { dontValidate: true });
+    }
+    afterSaveRedirectRef.current = '/host/verify';
+    await submitAs('paused');
+  };
+
   return (
     <>
       {loadingInitial && <LoadingScreen message="Loading workshop..." />}
@@ -379,60 +470,78 @@ function ListingFormScreen() {
         <ListingFormHeader
           isEditMode={isEditMode}
           listingStatus={existingListing?.status}
+          activeStep={activeStep}
+          stepErrors={stepErrors}
+          onStepChange={handleStepChange}
           onBack={goToStudio}
         />
 
-        <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-5">
-          <ListingPhotosSection sectionRef={photosRef} form={form} />
+        <div
+          ref={scrollAreaRef}
+          className="flex-1 overflow-y-auto px-5 pb-8 pt-5"
+        >
+          {/* All 3 steps stay mounted and are hidden via CSS so form.Field preserves values and errors */}
+          <div
+            hidden={activeStep !== 1}
+            aria-hidden={activeStep !== 1}
+            className="space-y-6"
+          >
+            <ListingPhotosSection sectionRef={photosRef} form={form} />
+            <div className="h-px bg-border/70" />
+            <ListingBasicsSection
+              sectionRef={basicsRef}
+              titleInputRef={titleInputRef}
+              descriptionInputRef={descriptionInputRef}
+              form={form}
+              activeStudio={activeStudio}
+            />
+            <div className="h-px bg-border/70" />
+            <ListingLocationSection
+              sectionRef={locationRef}
+              googleMapsInputRef={googleMapsInputRef}
+              form={form}
+              activeStudio={activeStudio}
+            />
+          </div>
 
-          <div className="h-px bg-border/70" />
+          <div
+            hidden={activeStep !== 2}
+            aria-hidden={activeStep !== 2}
+            className="space-y-6"
+          >
+            <ListingScheduleSection
+              sectionRef={scheduleRef}
+              form={form}
+              bookedCountsBySessionTime={bookedCountsBySessionTime}
+              maxBookedSeats={maxBookedSeats}
+            />
+            <div className="h-px bg-border/70" />
+            <ListingPricingSection
+              sectionRef={pricingRef}
+              priceInputRef={priceInputRef}
+              form={form}
+              studioVerificationStatus={studioVerificationStatus}
+              isSubmitting={isSubmitting || formSubmitting}
+              onSaveDraftAndVerify={handleSaveDraftAndVerify}
+            />
+          </div>
 
-          <ListingBasicsSection
-            sectionRef={basicsRef}
-            customCategoryInputRef={customCategoryInputRef}
-            shouldFocusCustomCategoryRef={shouldFocusCustomCategoryRef}
-            form={form}
-          />
-
-          <div className="h-px bg-border/70" />
-
-          <ListingLocationSection sectionRef={locationRef} form={form} />
-
-          <div className="h-px bg-border/70" />
-
-          <ListingPricingSection
-            sectionRef={pricingRef}
-            form={form}
-            maxBookedSeats={maxBookedSeats}
-            paidPublishBlocked={paidPublishBlocked}
-          />
-
-          <div className="h-px bg-border/70" />
-
-          <ListingScheduleSection
-            sectionRef={scheduleRef}
-            form={form}
-            bookedCountsBySessionTime={bookedCountsBySessionTime}
-          />
-
-          <div className="h-px bg-border/70" />
-
-          <ListingPromptPaySection
-            sectionRef={promptPayRef}
-            form={form}
-            defaultStudioName={defaultStudioName}
-          />
-
-          <div className="h-px bg-border/70" />
-
-          <ListingGuestInfoSection
-            form={form}
-            expanded={showKnowDetails}
-            onToggle={() => setShowKnowDetails((v) => !v)}
-          />
+          <div
+            hidden={activeStep !== 3}
+            aria-hidden={activeStep !== 3}
+            className="space-y-6"
+          >
+            <ListingPromptPaySection
+              sectionRef={promptPayRef}
+              form={form}
+              activeStudio={activeStudio}
+            />
+          </div>
         </div>
 
         <ListingFormFooter
+          activeStep={activeStep}
+          onStepChange={handleStepChange}
           paidPublishBlocked={paidPublishBlocked}
           studioVerificationStatus={studioVerificationStatus}
           submitError={submitError}
@@ -440,7 +549,6 @@ function ListingFormScreen() {
           isEditMode={isEditMode}
           listingStatus={existingListing?.status}
           isSubmitting={isSubmitting || formSubmitting}
-          onCancel={goToStudio}
           onSubmit={handleSubmit}
         />
       </div>
