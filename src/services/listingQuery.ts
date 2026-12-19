@@ -23,6 +23,7 @@ export const LISTING_PUBLIC_SELECT = `
   max_group_size,
   cancellation_policy,
   images,
+  video,
   about,
   payment_destination:listing_payment_destination,
   status,
