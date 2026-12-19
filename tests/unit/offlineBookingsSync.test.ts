@@ -33,6 +33,7 @@ function live(id: string, over: Partial<LiveBooking> = {}): LiveBooking {
 }
 
 function setup() {
+  sync.resetHostContactThrottle();
   let value: OfflineCopy | null = null;
   const backend: CopyBackend = {
     read: async () => value,
@@ -159,5 +160,44 @@ describe('saving the offline copy', () => {
     expect(rebuilt.ticketCode).toBe('GS-1');
     expect(rebuilt.guestName).toBe('');
     expect(rebuilt.transferSlipPath).toBeUndefined();
+  });
+
+  it('does not ask for the contact of an expired Booking', async () => {
+    const { store, contact } = setup();
+    const ended = live('old', {
+      startsAt: '2026-12-18T03:00:00Z',
+      endsAt: '2026-12-18T05:00:00Z',
+    });
+    await sync.saveBookingListOffline('u1', [ended], store, contact, () => NOW);
+    expect(contact).not.toHaveBeenCalled();
+  });
+
+  it('does not ask again within 5 minutes, also when the contact is empty', async () => {
+    const { store, get } = setup();
+    const empty = vi.fn(async () => ({ hostContact: null, error: null }));
+    await sync.saveBookingListOffline(
+      'u1',
+      [live('z')],
+      store,
+      empty,
+      () => NOW,
+    );
+    await sync.saveBookingListOffline(
+      'u1',
+      [live('z')],
+      store,
+      empty,
+      () => NOW + 60_000,
+    );
+    expect(empty).toHaveBeenCalledTimes(1);
+    expect(get()!.bookings[0].hostContact).toBeNull();
+    await sync.saveBookingListOffline(
+      'u1',
+      [live('z')],
+      store,
+      empty,
+      () => NOW + 6 * 60_000,
+    );
+    expect(empty).toHaveBeenCalledTimes(2);
   });
 });

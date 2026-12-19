@@ -186,6 +186,11 @@ export default function TicketConfirmationPage() {
     );
   }
 
+  // Online with a saved session that waits for its refresh: the Ticket is not in the copy, so wait for the session, not a dead Retry
+  if (!booking && !user && offlineUserId && online) {
+    return <LoadingScreen message="Loading your Ticket…" />;
+  }
+
   if (!booking && ((!user && offlineUserId) || (!online && fetchError))) {
     return (
       <OfflineScreen onRetry={() => void query.refetch()} what="your Ticket" />

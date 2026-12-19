@@ -208,7 +208,6 @@ describe('startAuthSession with no connection', () => {
       async () => ({ auth }) as never as SupabaseClient,
       false,
       {
-        isOffline: () => Boolean(opts.hang),
         storedUserId: () => (opts.stored === undefined ? 'u1' : opts.stored),
         onceOnline: (fn) => {
           online = fn;

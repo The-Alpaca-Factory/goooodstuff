@@ -82,7 +82,6 @@ test.describe('Offline Tickets (#447)', () => {
   const slug = `offline-ticket-${run}`;
   let guestSession: { user: { id: string } } & Record<string, unknown>;
   let otherSession: unknown;
-  let guestId = '';
   let guestClient: SupabaseClient;
   const bookingIds: string[] = [];
   const codes: string[] = [];
@@ -128,7 +127,6 @@ test.describe('Offline Tickets (#447)', () => {
     const host = await newUser('host');
     const guest = await newUser('guest');
     const other = await newUser('other');
-    guestId = guest.id;
     guestSession = guest.session as never;
     otherSession = other.session;
     guestClient = guest.client;
@@ -424,16 +422,56 @@ test.describe('Offline Tickets (#447)', () => {
     await context.close();
   });
 
-  test('goooodstuff_poc_v1 is not touched', async ({ browser }) => {
+  test('with a weak signal (the phone says online, nothing gets through) and an old token, the saved Ticket shows within about 5 seconds', async ({
+    browser,
+  }) => {
     const booking = await book();
     const context = await guestContext(browser);
     const page = await context.newPage();
     await openTicketOnline(page, booking.id);
-    const saved = await page.evaluate(() =>
-      window.localStorage.getItem('goooodstuff_poc_v1'),
-    );
-    expect(saved ?? '').not.toContain(booking.id);
+    await page.evaluate((key) => {
+      const saved = JSON.parse(window.localStorage.getItem(key) ?? '{}');
+      saved.expires_at = Math.floor(Date.now() / 1000) - 3600;
+      saved.access_token = 'expired.token.value';
+      window.localStorage.setItem(key, JSON.stringify(saved));
+    }, STORAGE_KEY);
+    // navigator.onLine stays true and the app's own health route answers; every Supabase request fails
+    await context.route(`${SUPABASE_URL}/**`, (route) => route.abort('failed'));
+    await page.close();
+
+    const restarted = await context.newPage();
+    await restarted.goto(`/booking/${booking.id}/ticket`);
+    expect(await restarted.evaluate(() => navigator.onLine)).toBe(true);
+    await expect(restarted.getByTestId('offline-copy-notice')).toBeVisible({
+      timeout: 5_000,
+    });
+    await expect(
+      restarted.getByText(booking.ticket_code).first(),
+    ).toBeVisible();
     await context.close();
-    void guestId;
+  });
+
+  test('goooodstuff_poc_v1 is not touched', async ({ browser }) => {
+    const booking = await book();
+    const context = await guestContext(browser);
+    const page = await context.newPage();
+    const readPoc = () =>
+      page.evaluate(() => window.localStorage.getItem('goooodstuff_poc_v1'));
+    await openTicketOnline(page, booking.id);
+    // The profile loads into this key after sign-in; wait until it settles, then use the saved copy offline
+    let before = await readPoc();
+    await expect
+      .poll(async () => {
+        const now = await readPoc();
+        const same = now === before;
+        before = now;
+        return same;
+      })
+      .toBe(true);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByTestId('offline-copy-notice')).toBeVisible();
+    expect(await readPoc()).toBe(before);
+    await context.close();
   });
 });

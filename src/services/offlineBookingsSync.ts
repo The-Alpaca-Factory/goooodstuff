@@ -1,5 +1,6 @@
 import { extractBangkokDateAndTime } from '../data/listings';
 import {
+  OFFLINE_RETENTION_MS,
   isOfflineStatus,
   offlineBookings,
   type OfflineBooking,
@@ -87,6 +88,10 @@ export function fromOfflineBooking(saved: OfflineBooking): LiveBooking {
 const CONTACT_REFRESH_MS = 5 * 60 * 1000;
 const contactReadAt = new Map<string, number>();
 
+export function resetHostContactThrottle(): void {
+  contactReadAt.clear();
+}
+
 // Host Contact is read for each saved Booking; a failed read keeps the contact that the copy already held
 async function withHostContacts(
   userId: string,
@@ -103,12 +108,14 @@ async function withHostContacts(
       if (booking.source !== 'supabase' || !isOfflineStatus(booking.dbStatus)) {
         return null;
       }
+      // The store drops it anyway: do not ask for a contact nobody will read
+      if (Date.parse(booking.endsAt) + OFFLINE_RETENTION_MS < now) return null;
       const known = previous.get(booking.id)?.hostContact ?? null;
       let contact = known;
       // The Ticket page reads the Booking every few seconds while a Slip Check runs: do not ask for the contact each time
       const recent =
         now - (contactReadAt.get(booking.id) ?? 0) < CONTACT_REFRESH_MS;
-      if (!(known && recent)) {
+      if (!recent) {
         try {
           const read = await loadContact(booking.id);
           if (!read.error) {

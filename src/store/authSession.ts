@@ -22,17 +22,15 @@ export interface AuthSessionHandlers {
 }
 
 export interface AuthSessionEnv {
-  isOffline: () => boolean;
   storedUserId: () => string | null;
   // Calls back once when a connection returns
   onceOnline: (fn: () => void) => () => void;
 }
 
-// With no connection a refresh retries for about 30 seconds: the saved Tickets must not wait that long
-const OFFLINE_SESSION_WAIT_MS = 3000;
+// A refresh that cannot reach the server retries for about 30 seconds: the saved Tickets must not wait that long. A late answer still arrives as an auth event.
+const SESSION_WAIT_MS = 3000;
 
 const realEnv: AuthSessionEnv = {
-  isOffline: () => !connectivity.getSnapshot().online,
   storedUserId: () =>
     readStoredAuthUserId(
       (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '',
@@ -77,14 +75,14 @@ export function startAuthSession(
       unsubscribe = () => subscription.unsubscribe();
 
       const read = client.auth.getSession();
-      const result = env.isOffline()
-        ? await Promise.race([
-            read,
-            new Promise<null>((resolve) =>
-              setTimeout(() => resolve(null), OFFLINE_SESSION_WAIT_MS),
-            ),
-          ])
-        : await read;
+      // Whatever navigator.onLine says: a weak signal or a captive portal also stalls the refresh
+      let waitTimer: ReturnType<typeof setTimeout> | undefined;
+      const result = await Promise.race([
+        read,
+        new Promise<null>((resolve) => {
+          waitTimer = setTimeout(() => resolve(null), SESSION_WAIT_MS);
+        }),
+      ]).finally(() => clearTimeout(waitTimer));
       if (!active) return;
       const initialSession = result?.data.session ?? null;
       // No session and no verdict from the server: a saved session may wait for a connection
