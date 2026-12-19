@@ -19,6 +19,7 @@ import {
   removeCustomCategory,
   toggleInList,
 } from '../utils/profileDetails';
+import { getReleaseId } from '../pwa/release';
 import type { Listing, ListingCategory } from '../types';
 
 export default function ProfilePage() {
@@ -193,6 +194,10 @@ export default function ProfilePage() {
               </button>
             )}
           </section>
+
+          <p className="text-center text-[11px] text-muted-foreground">
+            Version <span data-testid="release-id">{getReleaseId()}</span>
+          </p>
         </div>
       )}
 

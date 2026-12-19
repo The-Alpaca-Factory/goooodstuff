@@ -1,0 +1,53 @@
+import { useLocation } from 'react-router-dom';
+import { RefreshCw, X } from 'lucide-react';
+import { applyServiceWorkerUpdate } from '../pwa/serviceWorker';
+import { reloadOnce } from '../pwa/reload';
+import {
+  dismissUpdate,
+  getUpdateNotice,
+  isBusyPath,
+  useUpdateState,
+} from '../pwa/updateState';
+
+// In flow at the top of the shell, so it covers no button; hidden while a reload would lose work.
+export function UpdateBanner() {
+  const { pathname } = useLocation();
+  const state = useUpdateState();
+  const notice = getUpdateNotice(state, isBusyPath(pathname));
+
+  return (
+    <div role="status" aria-live="polite">
+      {notice && (
+        <div className="flex shrink-0 items-center gap-2 bg-ink px-4 py-2.5 text-sm text-ink-foreground">
+          <RefreshCw size={16} aria-hidden="true" className="shrink-0" />
+          <p className="min-w-0 flex-1 font-semibold">
+            {notice === 'update'
+              ? 'New version available'
+              : 'The app was updated in another tab'}
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              notice === 'update'
+                ? applyServiceWorkerUpdate()
+                : reloadOnce({ userInitiated: true })
+            }
+            className="shrink-0 rounded-full bg-brand px-3.5 py-1.5 text-[13px] font-bold text-brand-foreground active:scale-95"
+          >
+            {notice === 'update' ? 'Update' : 'Reload'}
+          </button>
+          {notice === 'update' && (
+            <button
+              type="button"
+              onClick={() => dismissUpdate()}
+              aria-label="Close"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full active:scale-95"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
