@@ -14,7 +14,7 @@ export interface BookingPushRows {
 export const PUSH_KINDS = {
   slipToReview: 'slip_to_review',
   newBookingHost: 'new_booking_host',
-  guestCancelledHost: 'booking_cancelled_host',
+  guestCancelledHost: 'booking_cancelled',
   bookingConfirmed: 'booking_confirmed',
   slipRejected: 'slip_rejected',
   sessionCancelled: 'session_cancelled',
