@@ -50,24 +50,40 @@ set search_path = public
 as $$
 declare
   v_user_id uuid := auth.uid();
+  v_owner uuid;
+  v_p256dh text;
+  v_auth text;
 begin
   if v_user_id is null then
     raise exception 'Authentication required to save a push subscription'
       using errcode = '42501';
   end if;
 
-  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, device_label)
-  values (v_user_id, p_endpoint, p_p256dh, p_auth, nullif(trim(coalesce(p_device_label, '')), ''))
-  on conflict (endpoint) do update
-    set user_id = excluded.user_id,
-        p256dh = excluded.p256dh,
-        auth = excluded.auth,
-        device_label = excluded.device_label,
-        created_at = case
-          when public.push_subscriptions.user_id = excluded.user_id then public.push_subscriptions.created_at
-          else now()
-        end,
-        last_used_at = null;
+  select user_id, p256dh, auth
+    into v_owner, v_p256dh, v_auth
+    from public.push_subscriptions
+   where endpoint = p_endpoint
+     for update;
+
+  if not found then
+    insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, device_label)
+    values (v_user_id, p_endpoint, p_p256dh, p_auth, nullif(trim(coalesce(p_device_label, '')), ''));
+    return;
+  end if;
+
+  -- Only the browser that owns the subscription knows its keys, so a User who merely learns an endpoint cannot take it over
+  if v_p256dh is distinct from p_p256dh or v_auth is distinct from p_auth then
+    raise exception 'push_endpoint_conflict'
+      using errcode = 'PT409',
+            hint = 'This endpoint is saved with different keys.';
+  end if;
+
+  update public.push_subscriptions
+     set user_id = v_user_id,
+         device_label = nullif(trim(coalesce(p_device_label, '')), ''),
+         created_at = case when v_owner = v_user_id then created_at else now() end,
+         last_used_at = null
+   where endpoint = p_endpoint;
 end;
 $$;
 

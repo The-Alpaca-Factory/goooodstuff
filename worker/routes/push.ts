@@ -73,6 +73,9 @@ export async function handleSubscribePush(
     p_auth: payload.keys.auth,
     p_device_label: payload.deviceLabel ?? undefined,
   });
+  if (error?.code === 'PT409') {
+    return apiError('This device is already registered', 409);
+  }
   if (error) {
     return apiError('Could not save the push subscription', 500);
   }

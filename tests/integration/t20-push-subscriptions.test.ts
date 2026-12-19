@@ -143,6 +143,31 @@ describe('T20 (#450): Push Subscriptions', () => {
     expect((await rowsOf(bob, url)).data).toHaveLength(1);
   });
 
+  it('refuses to move an endpoint when the keys differ, and leaves the row unchanged', async () => {
+    const url = endpoint();
+    await save(alice, url, 'Alice phone');
+    const { error } = await bob.client.rpc('save_push_subscription', {
+      p_endpoint: url,
+      p_p256dh: 'other-p256dh',
+      p_auth: 'other-auth',
+      p_device_label: 'Taken',
+    });
+    expect(error?.code).toBe('PT409');
+
+    const { data } = await admin
+      .from('push_subscriptions')
+      .select('user_id, p256dh, auth, device_label')
+      .eq('endpoint', url);
+    expect(data).toEqual([
+      {
+        user_id: alice.id,
+        p256dh: keys.p,
+        auth: keys.a,
+        device_label: 'Alice phone',
+      },
+    ]);
+  });
+
   it('refuses a signed-out caller and an endpoint that is not HTTPS', async () => {
     const anon = await createAnonClient().rpc('save_push_subscription', {
       p_endpoint: endpoint(),

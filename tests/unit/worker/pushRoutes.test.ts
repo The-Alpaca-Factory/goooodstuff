@@ -141,6 +141,14 @@ describe('handleSubscribePush', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('gives 409 when the endpoint is saved with other keys', async () => {
+    const ctx = makeContext({ userId: 'u1', env: await makeVapid() });
+    ctx.userClient = {
+      rpc: async () => ({ error: { code: 'PT409' } }),
+    } as unknown as SupabaseClient;
+    expect((await handleSubscribePush(await payload(), ctx)).status).toBe(409);
+  });
+
   it('gives 500 when the save fails', async () => {
     const ctx = makeContext({ userId: 'u1', env: await makeVapid() });
     ctx.userClient = {
