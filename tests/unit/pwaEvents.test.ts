@@ -186,13 +186,9 @@ describe('standalone first open', () => {
       { name: 'standalone_first_open', props: undefined },
     ]);
     expect(storage.getItem(STANDALONE_SEEN_KEY)).toBe('1');
-    const again = createPwaEvents(
-      (event) => sent().push({ name: event, props: undefined }),
-      () => true,
-      storage,
-    );
-    again.standaloneOpened(true);
-    expect(sent()).toHaveLength(1);
+    const second = vi.fn();
+    createPwaEvents(second, () => true, storage).standaloneOpened(true);
+    expect(second).not.toHaveBeenCalled();
   });
 
   it('is not sent in a browser tab', async () => {

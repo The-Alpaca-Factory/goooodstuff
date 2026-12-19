@@ -1,4 +1,5 @@
 // Pure rules for push messages, kept apart so unit tests can import them without a worker scope.
+import { isNotificationKind } from '../src/pwa/notificationKinds';
 
 export const FALLBACK_TITLE = 'Goooodstuff';
 export const FALLBACK_BODY = 'You have a new update.';
@@ -61,13 +62,12 @@ export function resolveTapUrl(
 // The page reads these two query values after a tap (src/pwa/notificationOpen.ts) and removes them from the address.
 export const NOTIFICATION_PARAM = 'from';
 export const NOTIFICATION_KIND_PARAM = 'nk';
-const KIND_PATTERN = /^[a-z][a-z_]{0,31}$/;
 
-// Only a plain kind name passes: it can never carry an ID, a ticket code or message text
+// Only a listed kind passes: it can never carry an ID, a ticket code or message text
 export function parsePushKind(raw: string | null | undefined): string | null {
   try {
     const kind = (JSON.parse(raw ?? 'null') as { kind?: unknown } | null)?.kind;
-    return typeof kind === 'string' && KIND_PATTERN.test(kind) ? kind : null;
+    return isNotificationKind(kind) ? kind : null;
   } catch {
     return null;
   }
@@ -76,7 +76,7 @@ export function parsePushKind(raw: string | null | undefined): string | null {
 export function withNotificationMarker(url: string, kind: unknown): string {
   const marked = new URL(url);
   marked.searchParams.set(NOTIFICATION_PARAM, 'notification');
-  if (typeof kind === 'string' && KIND_PATTERN.test(kind)) {
+  if (isNotificationKind(kind)) {
     marked.searchParams.set(NOTIFICATION_KIND_PARAM, kind);
   }
   return marked.href;

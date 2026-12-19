@@ -1,5 +1,9 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  isNotificationKind,
+  type NotificationKind,
+} from '../src/pwa/notificationKinds';
 import { errorFields, log } from './log';
 import type { Env, RouteContext } from './types';
 
@@ -12,8 +16,8 @@ export interface PushMessage {
   path: string;
   // A message with the same tag replaces the earlier one on the device
   tag: string;
-  // The kind of message, such as booking_confirmed; the app counts opens by it, so it must hold no ID or text
-  kind?: string;
+  // The kind of message; the app counts opens by it, so it is one of a fixed list
+  kind?: NotificationKind;
 }
 
 const EXACT_PUSH_HOSTS = new Set([
@@ -94,9 +98,7 @@ export function payloadFor(message: PushMessage) {
     body: truncate(message.body, 300),
     path: safePath(message.path),
     tag: truncate(message.tag, 100),
-    ...(message.kind && /^[a-z][a-z_]{0,31}$/.test(message.kind)
-      ? { kind: message.kind }
-      : {}),
+    ...(isNotificationKind(message.kind) ? { kind: message.kind } : {}),
   };
 }
 

@@ -30,7 +30,14 @@ describe('notification marker', () => {
   });
 
   it('never passes a kind that could hold an ID or text', () => {
-    for (const kind of ['booking-123', 'Hello there', 'a@b.com', '1abc', '']) {
+    for (const kind of [
+      'booking-123',
+      'Hello there',
+      'a@b.com',
+      '1abc',
+      'slip_verified',
+      '',
+    ]) {
       const url = withNotificationMarker(`${ORIGIN}/`, kind);
       expect(new URL(url).searchParams.has(NOTIFICATION_KIND_PARAM)).toBe(
         false,
@@ -56,7 +63,7 @@ describe('notification marker', () => {
   it('keeps other query values and ignores another origin', () => {
     expect(
       readNotificationOpen(
-        `${ORIGIN}/a?x=1&from=notification&nk=b_c&y=2`,
+        `${ORIGIN}/a?x=1&from=notification&nk=slip_rejected&y=2`,
         ORIGIN,
       )?.cleanUrl,
     ).toBe(`${ORIGIN}/a?x=1&y=2`);
@@ -75,6 +82,7 @@ describe('notification marker', () => {
       'booking_confirmed',
     );
     expect(parsePushKind('{"kind":"booking-1"}')).toBeNull();
+    expect(parsePushKind('{"kind":"made_up_kind"}')).toBeNull();
     expect(parsePushKind('{"kind":5}')).toBeNull();
     expect(parsePushKind('nope')).toBeNull();
     expect(parsePushKind(null)).toBeNull();

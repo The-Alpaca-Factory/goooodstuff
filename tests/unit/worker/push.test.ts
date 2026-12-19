@@ -413,6 +413,9 @@ describe('payloadFor kind', () => {
     expect(payloadFor({ ...message, kind: 'booking-123' })).not.toHaveProperty(
       'kind',
     );
+    expect(
+      payloadFor({ ...message, kind: 'made_up' as never }),
+    ).not.toHaveProperty('kind');
     expect(payloadFor(message)).not.toHaveProperty('kind');
   });
 });

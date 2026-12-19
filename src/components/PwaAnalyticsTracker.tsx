@@ -4,8 +4,8 @@ import { hasAnalyticsConsent } from '../utils/analyticsConsent';
 import { createPwaEvents } from '../services/pwaEvents';
 import { detectStandalone, subscribeInstallEvents } from '../pwa/installState';
 import { pushClient } from '../pwa/pushClient';
-import { subscribeUpdateApplied } from '../pwa/serviceWorker';
-import { readNotificationOpen } from '../pwa/notificationOpen';
+import { takeNotificationOpen } from '../pwa/notificationOpen';
+import { takeUpdateApplied } from '../pwa/updateApplied';
 
 const events = createPwaEvents();
 
@@ -18,30 +18,18 @@ export function PwaAnalyticsTracker() {
     const stops = [
       subscribeInstallEvents(events.install),
       pushClient.subscribeEvents(events.push),
-      subscribeUpdateApplied(events.updateApplied),
     ];
     return () => stops.forEach((stop) => stop());
   }, []);
 
+  // Each runs once consent holds; a tap or an update from before an Accept is sent right after it
   useEffect(() => {
     if (!consented) return;
     events.standaloneOpened(detectStandalone());
+    if (takeUpdateApplied()) events.updateApplied();
+    const kind = takeNotificationOpen();
+    if (kind) events.notificationOpened(kind);
   }, [consented]);
-
-  useEffect(() => {
-    // The marker is removed at once, so a reload does not count the same tap again
-    const open = readNotificationOpen(
-      window.location.href,
-      window.location.origin,
-    );
-    if (!open) return;
-    try {
-      window.history.replaceState(window.history.state, '', open.cleanUrl);
-    } catch {
-      // Analytics must never break the page
-    }
-    events.notificationOpened(open.kind);
-  }, []);
 
   return null;
 }
