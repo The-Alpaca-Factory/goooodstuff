@@ -20,6 +20,7 @@ import {
 import { useAppStore } from '../store/appStore';
 import { useAuthSession } from '../store/auth';
 import { PhotoCarousel } from '../components/listing/PhotoCarousel';
+import { ListingVideoHero } from '../components/listing/ListingVideoHero';
 import { AboutListingSheet } from '../components/listing/AboutListingSheet';
 import { ReviewsList } from '../components/listing/ReviewsList';
 import { ListingBookBar } from '../components/listing/ListingBookBar';
@@ -66,6 +67,8 @@ export default function ListingDetailPage() {
     return params.get('tab') === 'review' ? 'review' : 'detail';
   });
   const [aboutOpen, setAboutOpen] = useState(false);
+  // Keyed by slug, so opening another Listing shows its photos again
+  const [videoPlayingFor, setVideoPlayingFor] = useState<string | null>(null);
   const [fallbackLink, setFallbackLink] = useState<string | null>(null);
   const [ratingOverride, setRatingOverride] = useState<RatingOverride | null>(
     null,
@@ -244,6 +247,15 @@ export default function ListingDetailPage() {
     navigate(origin, { replace: true });
   };
 
+  const handlePlayVideo = () => {
+    if (!listing.video) return;
+    setVideoPlayingFor(listing.slug);
+    track('listing_video_played', {
+      listing_slug: listing.slug,
+      platform: listing.video.platform,
+    });
+  };
+
   const handleToggleSave = () => {
     const willSave = !saved;
     toggleSave(listing.slug);
@@ -267,14 +279,24 @@ export default function ListingDetailPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <div className="flex-1 overflow-y-auto">
-        <PhotoCarousel
-          images={listing.images}
-          title={listing.title}
-          isSaved={saved}
-          onBack={handleBack}
-          onToggleSave={handleToggleSave}
-          onShare={handleShare}
-        />
+        {listing.video && videoPlayingFor === listing.slug ? (
+          <ListingVideoHero
+            video={listing.video}
+            onBack={handleBack}
+            onClose={() => setVideoPlayingFor(null)}
+          />
+        ) : (
+          <PhotoCarousel
+            images={listing.images}
+            title={listing.title}
+            isSaved={saved}
+            onBack={handleBack}
+            onToggleSave={handleToggleSave}
+            onShare={handleShare}
+            video={listing.video}
+            onPlayVideo={handlePlayVideo}
+          />
+        )}
 
         <div className="relative z-10 -mt-5 rounded-t-[26px] bg-background px-5 pb-8 pt-5">
           {fallbackLink && (

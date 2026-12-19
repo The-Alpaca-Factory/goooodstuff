@@ -4,6 +4,7 @@ import { scrubDeep } from '../utils/scrubPii';
 export type AnalyticsEvent =
   | 'discover_viewed'
   | 'listing_opened'
+  | 'listing_video_played'
   | 'slot_chosen'
   | 'review_opened'
   | 'slip_uploaded'
@@ -18,6 +19,7 @@ export type AnalyticsEvent =
 
 export type AnalyticsProps = {
   listing_slug?: string;
+  platform?: 'tiktok' | 'instagram';
   role?: 'guest' | 'host';
   method?: 'password' | 'google' | 'email_link';
   cancelled_by?: 'guest';
