@@ -336,13 +336,14 @@ export function createPushClient(deps: PushDeps) {
     const marker = deps.storage?.getItem(PUSH_SYNCED_KEY);
     if (!marker) return;
     if (marker.split('|')[0] !== userId) {
-      deps.storage?.removeItem(PUSH_SYNCED_KEY);
       try {
-        if (!deps.supported()) return;
-        const reg = await deps.currentRegistration();
-        await (await reg?.pushManager.getSubscription())?.unsubscribe();
+        if (deps.supported()) {
+          const reg = await deps.currentRegistration();
+          await (await reg?.pushManager.getSubscription())?.unsubscribe();
+        }
+        deps.storage?.removeItem(PUSH_SYNCED_KEY);
       } catch {
-        // The next start tries again only if a marker is still there, so the User stays unsubscribed from the server side too
+        // Keep the marker so the next start tries the unsubscribe again
       }
       return;
     }

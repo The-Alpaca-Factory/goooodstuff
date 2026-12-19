@@ -399,6 +399,22 @@ describe('resync at start-up', () => {
     expect(api.subscribe).not.toHaveBeenCalled();
     expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
   });
+
+  it('cold start: keeps the marker to retry when the unsubscribe fails', async () => {
+    const sub = fakeSub();
+    sub.unsubscribe.mockRejectedValueOnce(new Error('failed'));
+    const { client, api, store } = setup({
+      permission: 'granted',
+      existing: sub,
+    });
+    store.set(PUSH_SYNCED_KEY, 'u1|x|y');
+    await client.resync(null);
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(true);
+    await client.resync(null);
+    expect(sub.unsubscribe).toHaveBeenCalledTimes(2);
+    expect(api.subscribe).not.toHaveBeenCalled();
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
+  });
 });
 
 describe('the signed-in User changes without the sign-out button', () => {
