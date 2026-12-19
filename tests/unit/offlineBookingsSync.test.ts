@@ -1,0 +1,163 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  createOfflineBookingsStore,
+  type CopyBackend,
+  type OfflineCopy,
+} from '../../src/lib/offlineBookings';
+import type { LiveBooking } from '../../src/services/bookingsService';
+import { makeBooking } from './fixtures';
+
+const sync = await vi.importActual<
+  typeof import('../../src/services/offlineBookingsSync')
+>('../../src/services/offlineBookingsSync');
+
+const NOW = Date.parse('2026-12-20T10:00:00Z');
+
+function live(id: string, over: Partial<LiveBooking> = {}): LiveBooking {
+  return {
+    ...makeBooking({ id, guestName: 'Secret Guest', guestNote: 'allergic' }),
+    source: 'supabase',
+    sessionId: 's1',
+    listingId: 'l1',
+    studioId: 'st1',
+    startsAt: '2026-12-22T03:00:00Z',
+    endsAt: '2026-12-22T05:00:00Z',
+    dbStatus: 'confirmed',
+    dbPaymentMethod: 'promptpay',
+    cancellationPolicySnapshot: 'non_refundable',
+    transferSlipPath: 'slips/secret-path.png',
+    guestContact: '0812345678',
+    mapUrl: 'https://maps.example/x',
+    ...over,
+  };
+}
+
+function setup() {
+  let value: OfflineCopy | null = null;
+  const backend: CopyBackend = {
+    read: async () => value,
+    write: async (c) => void (value = c),
+    remove: async () => void (value = null),
+  };
+  const store = createOfflineBookingsStore(backend, () => NOW);
+  store.setActiveUser('u1');
+  const contact = vi.fn(async (id: string) => ({
+    hostContact: `line-${id}`,
+    error: null,
+  }));
+  return { store, contact, get: () => value };
+}
+
+describe('saving the offline copy', () => {
+  it('holds no Transfer Slip path, signed URL, guest note, name, contact or price', async () => {
+    const { store, contact, get } = setup();
+    await sync.saveBookingListOffline(
+      'u1',
+      [live('a')],
+      store,
+      contact,
+      () => NOW,
+    );
+    const text = JSON.stringify(get());
+    for (const secret of [
+      'secret-path',
+      'allergic',
+      'Secret Guest',
+      '0812345678',
+      'signed',
+      'Token',
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+    expect(Object.keys(get()!.bookings[0]).sort()).toMatchSnapshot();
+  });
+
+  it('keeps ticket code, status, title, time, seats, meeting point, map link and Host Contact', async () => {
+    const { store, contact, get } = setup();
+    await sync.saveBookingListOffline(
+      'u1',
+      [live('a')],
+      store,
+      contact,
+      () => NOW,
+    );
+    expect(get()!.bookings[0]).toMatchObject({
+      ticketCode: 'GS-1',
+      dbStatus: 'confirmed',
+      activityTitle: 'Wheel Pottery',
+      startsAt: '2026-12-22T03:00:00Z',
+      adults: 2,
+      meetingPoint: 'Ari BTS',
+      mapUrl: 'https://maps.example/x',
+      hostContact: 'line-a',
+    });
+  });
+
+  it('removes a Booking that the server now shows as cancelled', async () => {
+    const { store, contact, get } = setup();
+    await sync.saveBookingListOffline(
+      'u1',
+      [live('a')],
+      store,
+      contact,
+      () => NOW,
+    );
+    await sync.saveBookingOffline(
+      'u1',
+      'a',
+      live('a', { dbStatus: 'cancelled' }),
+      store,
+      contact,
+      () => NOW,
+    );
+    expect(get()!.bookings).toEqual([]);
+  });
+
+  it('keeps the earlier Host Contact when the read fails', async () => {
+    const { store, contact, get } = setup();
+    await sync.saveBookingListOffline(
+      'u1',
+      [live('a')],
+      store,
+      contact,
+      () => NOW,
+    );
+    const failing = vi.fn(async () => ({ hostContact: null, error: 'x' }));
+    await sync.saveBookingListOffline(
+      'u1',
+      [live('a')],
+      store,
+      failing,
+      () => NOW + 10 * 60_000,
+    );
+    expect(get()!.bookings[0].hostContact).toBe('line-a');
+  });
+
+  it('does not save for a User who signed out meanwhile', async () => {
+    const { store, contact, get } = setup();
+    await store.clear();
+    await sync.saveBookingListOffline(
+      'u1',
+      [live('a')],
+      store,
+      contact,
+      () => NOW,
+    );
+    expect(get()).toBeNull();
+  });
+
+  it('rebuilds a Ticket for the QR from the copy', async () => {
+    const { store, contact, get } = setup();
+    await sync.saveBookingListOffline(
+      'u1',
+      [live('a')],
+      store,
+      contact,
+      () => NOW,
+    );
+    const rebuilt = sync.fromOfflineBooking(get()!.bookings[0]);
+    expect(rebuilt.ticketCode).toBe('GS-1');
+    expect(rebuilt.guestName).toBe('');
+    expect(rebuilt.transferSlipPath).toBeUndefined();
+  });
+});

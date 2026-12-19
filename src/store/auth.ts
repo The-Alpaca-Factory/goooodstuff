@@ -8,6 +8,8 @@ export interface AuthSessionValue {
   forcedSignOutCount: number;
   session: Session | null;
   user: User | null;
+  // Set when a saved session cannot be refreshed with no connection: the Guest is still the owner of the offline copy (#447)
+  offlineUserId: string | null;
   signOutAuth: () => Promise<void>;
 }
 

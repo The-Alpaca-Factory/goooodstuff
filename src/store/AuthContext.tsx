@@ -27,6 +27,7 @@ import { clearCheckoutSignIn } from '../checkout/checkout';
 import { invalidateHostStudioReads } from '../lib/hostQueries';
 import { useUserQueryCleanup } from './useUserQueryCleanup';
 import { createProfileReadOrder } from './profileReadOrder';
+import { offlineBookings } from '../lib/offlineBookings';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionLoading, setSessionLoading] = useState<boolean>(true);
@@ -36,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [forcedSignOutCount, setForcedSignOutCount] = useState(0);
+  const [offlineUserId, setOfflineUserId] = useState<string | null>(null);
   const [profileOrder] = useState(() => createProfileReadOrder(setDbProfile));
 
   const currentUserIdRef = useRef<string | null>(null);
@@ -56,6 +58,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInRef.current = {};
       }
       currentUserIdRef.current = nextId;
+      offlineBookings.setActiveUser(nextId);
+      if (nextId) setOfflineUserId(null);
       profileOrder.setUser(nextId);
       setSession(next);
     },
@@ -67,6 +71,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const authLoading =
     sessionLoading || Boolean(user && hydratedUserId !== user.id);
+
+  // After start-up the copy stays only for the User who is signed in, or whose saved session waits for a connection.
+  // This covers a cold start where the stored owner differs from the current User, and drops Bookings 24 hours after their Session.
+  const copyOwnerId = user?.id ?? offlineUserId;
+  useEffect(() => {
+    if (sessionLoading) return;
+    void offlineBookings.reconcile(copyOwnerId);
+  }, [sessionLoading, copyOwnerId]);
 
   const hydrateForUser = useCallback(
     async (userId: string) => {
@@ -96,7 +108,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setDbProfile(null);
         setDbStudio(null);
         setHydratedUserId(null);
+        setOfflineUserId(null);
+        // The server or the User ended this session: the next person on this phone must not find the Tickets
+        void offlineBookings.clear();
       },
+      onOfflineSession: setOfflineUserId,
       onForcedSignOut: () => setForcedSignOutCount((n) => n + 1),
       onSettled: () => setSessionLoading(false),
     });
@@ -113,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOutAuth = useCallback(async () => {
     // The next person on this tab must not see this Guest's booking details
     clearCheckoutSignIn();
+    void offlineBookings.clear();
     await supabase.auth.signOut();
     changeSession(null);
     setDbProfile(null);
@@ -159,9 +176,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       forcedSignOutCount,
       session,
       user,
+      offlineUserId,
       signOutAuth,
     }),
-    [authLoading, forcedSignOutCount, session, user, signOutAuth],
+    [
+      authLoading,
+      forcedSignOutCount,
+      session,
+      user,
+      offlineUserId,
+      signOutAuth,
+    ],
   );
 
   let profileStatus: ProfileStatus = 'ready';

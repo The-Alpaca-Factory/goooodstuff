@@ -106,6 +106,7 @@ const found = (listing: Listing) => ({ listing, error: null });
 const auth = {
   authLoading: false,
   forcedSignOutCount: 0,
+  offlineUserId: null,
   session: null,
   user: { id: 'u1' },
   dbProfile: null,

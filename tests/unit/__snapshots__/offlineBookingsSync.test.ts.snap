@@ -1,0 +1,24 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`saving the offline copy > holds no Transfer Slip path, signed URL, guest note, name, contact or price 1`] = `
+[
+  "activityImage",
+  "activitySlug",
+  "activityTitle",
+  "adults",
+  "category",
+  "dbStatus",
+  "durationLabel",
+  "endsAt",
+  "hostContact",
+  "hostName",
+  "id",
+  "mapUrl",
+  "meetingPoint",
+  "neighborhood",
+  "savedAt",
+  "startsAt",
+  "ticketCode",
+  "youths",
+]
+`;

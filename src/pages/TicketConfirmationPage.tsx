@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { OfflineScreen } from '../components/OfflineScreen';
 import { useOnline } from '../hooks/useConnectivity';
+import { useOfflineCopy } from '../hooks/useOfflineCopy';
+import { isNetworkFailureMessage } from '../utils/offlineCopy';
+import { OfflineTicketInfo } from '../components/booking/OfflineBookings';
+import { fromOfflineBooking } from '../services/offlineBookingsSync';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -62,7 +66,7 @@ export default function TicketConfirmationPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { authLoading, user } = useAuthSession();
+  const { authLoading, user, offlineUserId } = useAuthSession();
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [justBooked] = useState(() =>
@@ -123,13 +127,33 @@ export default function TicketConfirmationPage() {
       setCancelModalOpen(false);
     }, liveBooking?.activitySlug);
 
-  const booking: Booking | LiveBooking | undefined = liveBooking ?? undefined;
+  // With no connection, the saved copy of this Ticket stands in for a read that cannot run (#447)
+  const copyOwnerId = user?.id ?? offlineUserId;
+  const wantCopy =
+    copyOwnerId !== null &&
+    liveBooking === null &&
+    (user
+      ? query.isError &&
+        (!online || isNetworkFailureMessage(query.error.message))
+      : true);
+  const offlineCopy = useOfflineCopy(copyOwnerId, wantCopy);
+  const savedBooking = wantCopy
+    ? (offlineCopy.copy?.bookings.find((b) => b.id === id) ?? null)
+    : null;
+  const fromCopy = savedBooking !== null;
 
-  if ((authLoading || loadingLive) && !booking) {
+  const booking: Booking | LiveBooking | undefined =
+    liveBooking ??
+    (savedBooking ? fromOfflineBooking(savedBooking) : undefined);
+
+  if (
+    (authLoading || loadingLive || (wantCopy && offlineCopy.loading)) &&
+    !booking
+  ) {
     return <LoadingScreen message="Loading your Ticket…" />;
   }
 
-  if (!authLoading && !user && !booking) {
+  if (!authLoading && !user && !booking && !offlineUserId) {
     const returnUrl = `${location.pathname}${location.search}`;
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
@@ -162,7 +186,7 @@ export default function TicketConfirmationPage() {
     );
   }
 
-  if (!booking && !online && fetchError) {
+  if (!booking && ((!user && offlineUserId) || (!online && fetchError))) {
     return (
       <OfflineScreen onRetry={() => void query.refetch()} what="your Ticket" />
     );
@@ -201,8 +225,8 @@ export default function TicketConfirmationPage() {
   }
 
   const isSupabaseBooking =
-    isLiveBooking(booking) && booking.source === 'supabase';
-  const live = isLiveBooking(booking) ? booking : null;
+    !fromCopy && isLiveBooking(booking) && booking.source === 'supabase';
+  const live = !fromCopy && isLiveBooking(booking) ? booking : null;
   const cancelEligibility =
     isSupabaseBooking && live ? getGuestCancellationEligibility(live) : null;
 
@@ -225,7 +249,9 @@ export default function TicketConfirmationPage() {
       </header>
 
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
-        <TicketCard booking={booking} />
+        <TicketCard booking={booking} offline={fromCopy} />
+
+        {savedBooking && <OfflineTicketInfo booking={savedBooking} />}
 
         {isSupabaseBooking && live?.dbStatus === 'pending_verification' && (
           <SlipCheckPanel
@@ -312,7 +338,7 @@ export default function TicketConfirmationPage() {
           >
             VIEW MY BOOKINGS
           </Link>
-          {booking.activitySlug && (
+          {booking.activitySlug && !fromCopy && (
             <Link
               to={`/listings/${booking.activitySlug}`}
               state={createListingNavState('/bookings')}

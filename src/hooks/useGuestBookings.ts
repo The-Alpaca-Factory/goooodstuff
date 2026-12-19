@@ -7,6 +7,10 @@ import {
   fetchMyBookings,
   type LiveBooking,
 } from '../services/bookingsService';
+import {
+  saveBookingListOffline,
+  saveBookingOffline,
+} from '../services/offlineBookingsSync';
 
 // Stale time 0: Booking Status matters more than saving a request, so a cached Booking shows while a fresh read runs
 export function useMyBookingsQuery() {
@@ -14,7 +18,11 @@ export function useMyBookingsQuery() {
   const userId = user?.id ?? null;
   return useQuery({
     queryKey: queryKeys.userBookings(userId ?? ''),
-    queryFn: async () => (await unwrapService(fetchMyBookings())).bookings,
+    queryFn: async () => {
+      const { bookings } = await unwrapService(fetchMyBookings());
+      if (userId) void saveBookingListOffline(userId, bookings);
+      return bookings;
+    },
     enabled: !authLoading && userId !== null,
     staleTime: 0,
   });
@@ -36,8 +44,15 @@ export function useBookingQuery(
   const { refetchInterval } = options;
   const query = useQuery({
     queryKey: queryKeys.userBooking(userId ?? '', bookingId ?? ''),
-    queryFn: async () =>
-      (await unwrapService(fetchBookingById(bookingId ?? ''))).booking,
+    queryFn: async () => {
+      const { booking } = await unwrapService(
+        fetchBookingById(bookingId ?? ''),
+      );
+      if (userId && bookingId) {
+        void saveBookingOffline(userId, bookingId, booking);
+      }
+      return booking;
+    },
     enabled: !authLoading && userId !== null && Boolean(bookingId),
     staleTime: 0,
     refetchInterval: refetchInterval

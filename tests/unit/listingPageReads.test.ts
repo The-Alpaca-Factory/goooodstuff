@@ -99,6 +99,7 @@ const listingOf = (title: string, extra = {}) => ({
 const auth = {
   authLoading: false,
   forcedSignOutCount: 0,
+  offlineUserId: null,
   session: null,
   user: { id: 'u1' },
   dbProfile: null,
