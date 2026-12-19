@@ -113,6 +113,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOutAuth = useCallback(async () => {
     // The next person on this tab must not see this Guest's booking details
     clearCheckoutSignIn();
+    // Needs the Auth session, so it runs first. It never throws and waits at most 2 seconds.
+    await import('../pwa/pushClient')
+      .then((m) => m.pushClient.cleanupForSignOut())
+      .catch(() => undefined);
     await supabase.auth.signOut();
     changeSession(null);
     setDbProfile(null);
