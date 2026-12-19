@@ -1,3 +1,4 @@
+import type { NotificationKind } from '../src/pwa/notificationKinds';
 import { sendPush, type PushMessage } from './push';
 import { errorFields, log } from './log';
 import type { BookingLifecycleEvent } from './routes/bookingLifecycle';
@@ -10,7 +11,7 @@ export interface BookingPushRows {
   session: { starts_at: string } | null;
 }
 
-// Stable names with no IDs, for analytics (#454); each matches ^[a-z][a-z_]{0,31}$
+// Stable names with no IDs, for analytics (#454); the list they must belong to is in src/pwa/notificationKinds.ts
 export const PUSH_KINDS = {
   slipToReview: 'slip_to_review',
   newBookingHost: 'new_booking_host',
@@ -19,13 +20,12 @@ export const PUSH_KINDS = {
   slipRejected: 'slip_rejected',
   sessionCancelled: 'session_cancelled',
   refundSent: 'refund_sent',
-} as const;
+} as const satisfies Record<string, NotificationKind>;
 
 export type PushKind = (typeof PUSH_KINDS)[keyof typeof PUSH_KINDS];
 
 export interface BookingPush {
   userId: string;
-  kind: PushKind;
   message: PushMessage;
 }
 
@@ -70,8 +70,7 @@ export function buildBookingPushes(
       ? [
           {
             userId: booking.guest_user_id,
-            kind,
-            message: { title, body, path: ticketPath(booking.id), tag },
+            message: { title, body, kind, path: ticketPath(booking.id), tag },
           },
         ]
       : [];
@@ -82,8 +81,13 @@ export function buildBookingPushes(
   ): BookingPush[] => [
     {
       userId: studio.owner_id,
-      kind,
-      message: { title, body, path: guestListPath(rows), tag: hostTag },
+      message: {
+        title,
+        body,
+        kind,
+        path: guestListPath(rows),
+        tag: hostTag,
+      },
     },
   ];
 

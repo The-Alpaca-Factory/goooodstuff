@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const sendPush = vi.hoisted(() => vi.fn());
 vi.mock('../../../worker/push', () => ({ sendPush }));
 
+import {
+  NOTIFICATION_KINDS,
+  isNotificationKind,
+} from '../../../src/pwa/notificationKinds';
 import { PUSH_KINDS, buildBookingPushes } from '../../../worker/bookingPush';
 import {
   BOOKING_LIFECYCLE_EVENTS,
@@ -115,10 +119,10 @@ describe('buildBookingPushes', () => {
       expect(buildBookingPushes(event, rows)).toEqual([
         {
           userId: who,
-          kind: expect.any(String),
           message: {
             title,
             body: `Muay Thai Class · ${WHEN}`,
+            kind: expect.any(String),
             path,
             tag: `${event}:b1`,
           },
@@ -129,11 +133,17 @@ describe('buildBookingPushes', () => {
 
   it('gives every push a stable kind with no IDs', () => {
     const kinds = BOOKING_LIFECYCLE_EVENTS.flatMap((event) =>
-      buildBookingPushes(event, rows, 'slip_check').map((p) => p.kind),
+      buildBookingPushes(event, rows, 'slip_check').map((p) => p.message.kind),
     );
     expect(kinds.length).toBeGreaterThan(0);
     for (const kind of kinds) expect(kind).toMatch(/^[a-z][a-z_]{0,31}$/);
-    expect(Object.values(PUSH_KINDS)).toEqual(expect.arrayContaining(kinds));
+    expect(NOTIFICATION_KINDS).toEqual(expect.arrayContaining(kinds));
+  });
+
+  it('lists every PUSH_KINDS value in the shared kinds', () => {
+    for (const kind of Object.values(PUSH_KINDS)) {
+      expect(isNotificationKind(kind)).toBe(true);
+    }
   });
 
   it('sends nothing for slip_overdue', () => {
