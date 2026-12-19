@@ -4,6 +4,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { unwrapService } from '../lib/queryResult';
 import {
   fetchBookingById,
+  fetchBookingHostContact,
   fetchMyBookings,
   type LiveBooking,
 } from '../services/bookingsService';
@@ -85,6 +86,26 @@ export function useBookingQuery(
     };
   }
   return query;
+}
+
+export function useBookingHostContactQuery(
+  bookingId: string | undefined,
+  enabled: boolean,
+) {
+  const { authLoading, user } = useAuthSession();
+  const userId = user?.id ?? null;
+  return useQuery({
+    queryKey: queryKeys.bookingHostContact(userId ?? '', bookingId ?? ''),
+    queryFn: async () => {
+      const { hostContact, error } = await fetchBookingHostContact(
+        bookingId ?? '',
+      );
+      if (error) return null;
+      return hostContact;
+    },
+    enabled: !authLoading && userId !== null && Boolean(bookingId) && enabled,
+    retry: false,
+  });
 }
 
 // One prefix covers the list and every single Booking, so a write refreshes both. The cancel starts at once, before the first await.

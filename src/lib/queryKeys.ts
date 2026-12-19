@@ -18,6 +18,8 @@ export const queryKeys = {
   userBookings: (userId: string) => [...user(userId), 'bookings'] as const,
   userBooking: (userId: string, bookingId: string) =>
     [...user(userId), 'bookings', bookingId] as const,
+  bookingHostContact: (userId: string, bookingId: string) =>
+    [...user(userId), 'bookings', bookingId, 'hostContact'] as const,
   hostStudio: (userId: string) => [...user(userId), 'host', 'studio'] as const,
   hostListings: (userId: string) =>
     [...user(userId), 'host', 'listings'] as const,

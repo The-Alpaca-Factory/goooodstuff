@@ -1,14 +1,19 @@
 import { Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
-import { formatPrice } from '../../utils/format';
+import {
+  formatListingPriceLabel,
+  getListingPriceSubtext,
+} from '../../utils/format';
 import { beginSignIn } from '../../checkout/checkout';
 import {
   createListingNavState,
   type ListingOrigin,
 } from '../../utils/navigation';
+import type { Listing } from '../../types';
 
 interface ListingBookBarProps {
   price: number;
+  pricingOptions?: Listing['pricingOptions'];
   bookPath: string;
   origin: ListingOrigin;
   requiresSignIn?: boolean;
@@ -16,6 +21,7 @@ interface ListingBookBarProps {
 
 export function ListingBookBar({
   price,
+  pricingOptions,
   bookPath,
   origin,
   requiresSignIn = false,
@@ -25,16 +31,18 @@ export function ListingBookBar({
   const linkState = requiresSignIn
     ? signIn.state
     : createListingNavState(origin);
+  const priceLabel = formatListingPriceLabel({ price, pricingOptions });
+  const priceSubtext = getListingPriceSubtext({ pricingOptions });
 
   return (
     <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
       <div className="flex items-center gap-4">
         <div className="shrink-0">
           <p className="text-[20px] font-bold leading-tight text-foreground">
-            {formatPrice(price)}
+            {priceLabel}
           </p>
           <p className="text-xs font-medium text-muted-foreground">
-            per person
+            {priceSubtext}
           </p>
         </div>
         <Link

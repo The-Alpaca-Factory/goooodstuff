@@ -1,4 +1,5 @@
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
+import type { CancellationPolicy, SelectedBookingOption } from '../../types';
 import { formatPrice } from '../../utils/format';
 
 interface ReviewPriceSummaryProps {
@@ -8,6 +9,7 @@ interface ReviewPriceSummaryProps {
   youthTotal: number;
   total: number;
   isFreeListing: boolean;
+  selectedOptions?: SelectedBookingOption[];
 }
 
 export function ReviewPriceSummary({
@@ -17,28 +19,45 @@ export function ReviewPriceSummary({
   youthTotal,
   total,
   isFreeListing,
+  selectedOptions,
 }: ReviewPriceSummaryProps) {
+  const options = selectedOptions?.filter((o) => o.quantity > 0) ?? [];
+
   return (
     <section className="rounded-3xl border border-border bg-card px-4 py-4">
       <div className="space-y-2 text-[14px]">
-        {youths > 0 && (
-          <>
-            {safeAdults > 0 && (
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span>Adult × {safeAdults}</span>
-                <span className="font-medium tabular-nums">
-                  {formatPrice(adultTotal)}
+        {options.length > 0
+          ? options.map((opt) => (
+              <div
+                key={opt.id}
+                className="flex items-center justify-between gap-2 text-muted-foreground"
+              >
+                <span className="min-w-0 truncate">
+                  {opt.name} × {opt.quantity}
+                </span>
+                <span className="shrink-0 font-medium tabular-nums">
+                  {formatPrice(opt.unitPrice * opt.quantity)}
                 </span>
               </div>
+            ))
+          : youths > 0 && (
+              <>
+                {safeAdults > 0 && (
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span>Adult × {safeAdults}</span>
+                    <span className="font-medium tabular-nums">
+                      {formatPrice(adultTotal)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>Youth × {youths}</span>
+                  <span className="font-medium tabular-nums">
+                    {formatPrice(youthTotal)}
+                  </span>
+                </div>
+              </>
             )}
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span>Youth × {youths}</span>
-              <span className="font-medium tabular-nums">
-                {formatPrice(youthTotal)}
-              </span>
-            </div>
-          </>
-        )}
         <div className="flex items-center justify-between text-muted-foreground">
           <span>Subtotal</span>
           <span className="font-medium tabular-nums">{formatPrice(total)}</span>
@@ -66,22 +85,28 @@ export function ReviewPriceSummary({
 
 export function ReviewCancellationNotice({
   isNonRefundable,
+  cancellationPolicyCode,
 }: {
   isNonRefundable: boolean;
+  cancellationPolicyCode?: CancellationPolicy;
 }) {
-  const copy = isNonRefundable
-    ? 'Non-refundable booking. Once confirmed, this booking cannot be refunded.'
-    : 'Free cancellation up to 24 hours before start time. After that the booking is non-refundable.';
+  const policy: CancellationPolicy =
+    cancellationPolicyCode ?? (isNonRefundable ? 'non_refundable' : 'free_24h');
+  const isStrict = policy !== 'free_24h';
+  const copy =
+    policy === 'reschedule_48h'
+      ? 'No refund · Message your host at least 48 hours before the session to reschedule.'
+      : policy === 'non_refundable'
+        ? 'Non-refundable · contact your host directly via social media / Host Contact to arrange any cancellation or reschedule.'
+        : 'Free cancellation up to 24 hours before start time. After that the booking is non-refundable.';
 
   return (
     <div
       className={`flex items-start gap-3 rounded-2xl px-4 py-3.5 ${
-        isNonRefundable
-          ? 'border border-amber-500/25 bg-amber-500/10'
-          : 'bg-secondary'
+        isStrict ? 'border border-amber-500/25 bg-amber-500/10' : 'bg-secondary'
       }`}
     >
-      {isNonRefundable ? (
+      {isStrict ? (
         <ShieldAlert
           size={18}
           className="mt-0.5 shrink-0 text-amber-800"

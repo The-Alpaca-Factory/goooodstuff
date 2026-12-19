@@ -1,3 +1,4 @@
+import type { SelectedBookingOption } from '../../types';
 import {
   formatDateShort,
   formatPartySummary,
@@ -10,6 +11,7 @@ interface PaySummaryBarProps {
   time: string;
   adults: number;
   youths: number;
+  selectedOptions?: SelectedBookingOption[];
   totalPrice: number;
 }
 
@@ -19,6 +21,7 @@ export function PaySummaryBar({
   time,
   adults,
   youths,
+  selectedOptions,
   totalPrice,
 }: PaySummaryBarProps) {
   return (
@@ -29,7 +32,7 @@ export function PaySummaryBar({
         </p>
         <p className="mt-0.5 text-[12px] font-medium text-muted-foreground">
           {formatDateShort(date)} · {time} ·{' '}
-          {formatPartySummary({ adults, youths })}
+          {formatPartySummary({ adults, youths, selectedOptions })}
         </p>
       </div>
       <span className="shrink-0 text-[15px] font-bold tabular-nums text-foreground">

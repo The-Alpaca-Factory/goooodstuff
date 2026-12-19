@@ -42,6 +42,9 @@ export function toOfflineBooking(
     endsAt: booking.endsAt,
     adults: booking.adults,
     youths: booking.youths,
+    ...(booking.selectedOptions && booking.selectedOptions.length > 0
+      ? { selectedOptions: booking.selectedOptions }
+      : {}),
     savedAt,
   };
 }
@@ -66,6 +69,9 @@ export function fromOfflineBooking(saved: OfflineBooking): LiveBooking {
     durationLabel: saved.durationLabel,
     adults: saved.adults,
     youths: saved.youths,
+    ...(saved.selectedOptions && saved.selectedOptions.length > 0
+      ? { selectedOptions: saved.selectedOptions }
+      : {}),
     unitAdultPrice: 0,
     unitYouthPrice: 0,
     totalPrice: 0,

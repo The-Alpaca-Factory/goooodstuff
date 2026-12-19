@@ -261,10 +261,10 @@ export function formatCancellationPolicyLabel(
   policy: CancellationPolicy | string | undefined,
 ): string {
   if (policy === 'non_refundable') {
-    return 'Non-refundable once your booking is confirmed.';
+    return 'Non-refundable · contact your host directly via social media / Host Contact to arrange any cancellation or reschedule';
   }
   if (policy === 'reschedule_48h') {
-    return 'Non-refundable. Reschedule by contacting the host at least 48 hours before session start.';
+    return 'No refund · Message your host at least 48 hours before the session to reschedule';
   }
   if (policy === 'free_24h' || !policy) {
     return 'Free cancellation up to 24 hours before session start.';

@@ -1,12 +1,19 @@
 import { Minus, Plus } from 'lucide-react';
 import type { Listing, Session } from '../../types';
+import {
+  getTotalOptionSeats,
+  type OptionQuantities,
+} from '../../utils/bookingOptions';
 import { isSessionOpen } from '../../utils/bookingSessionSelection';
+import { PackageOptionsSteppers } from './PackageOptionsSteppers';
 
 interface DateGuestsSectionProps {
   listing: Listing;
   selectedSession: Session | null;
   people: number;
   maxSelectableSeats: number;
+  optionQuantities?: OptionQuantities;
+  onChangeOptionQuantity?: (optionId: string, nextQuantity: number) => void;
   onDecrease: () => void;
   onIncrease: () => void;
 }
@@ -16,9 +23,48 @@ export function DateGuestsSection({
   selectedSession,
   people,
   maxSelectableSeats,
+  optionQuantities = {},
+  onChangeOptionQuantity,
   onDecrease,
   onIncrease,
 }: DateGuestsSectionProps) {
+  const pricingOptions = listing.pricingOptions ?? [];
+  const hasPackages =
+    pricingOptions.length > 0 && Boolean(onChangeOptionQuantity);
+
+  if (hasPackages && onChangeOptionQuantity) {
+    const totalSeats = getTotalOptionSeats(optionQuantities, pricingOptions);
+    const sessionCapacityText = selectedSession
+      ? isSessionOpen(selectedSession)
+        ? `${totalSeats} / ${selectedSession.remainingSeats} ${
+            selectedSession.remainingSeats === 1 ? 'seat' : 'seats'
+          } left`
+        : 'This session is sold out'
+      : `${totalSeats} / ${maxSelectableSeats} max`;
+
+    return (
+      <section aria-label="Packages">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-[15px] font-bold text-foreground">
+            Package options
+          </h2>
+          <span className="text-xs font-medium text-muted-foreground">
+            {sessionCapacityText}
+          </span>
+        </div>
+        <div className="mt-3">
+          <PackageOptionsSteppers
+            pricingOptions={pricingOptions}
+            quantities={optionQuantities}
+            maxSelectableSeats={maxSelectableSeats}
+            disabled={maxSelectableSeats < 1}
+            onChangeQuantity={onChangeOptionQuantity}
+          />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Participants">
       <h2 className="text-[15px] font-bold text-foreground">Guests</h2>

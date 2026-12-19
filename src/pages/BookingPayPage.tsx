@@ -40,6 +40,12 @@ import type { Session } from '../types';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { computeBookingTotal } from '../utils/bookingTotal';
+import {
+  encodeSelectedOptionsParam,
+  optionQuantitiesToInputs,
+  parseSelectedOptionsParam,
+  resolveSelectedBookingOptions,
+} from '../utils/bookingOptions';
 import { formatPartySummary } from '../utils/format';
 import { isSafeQrImageUrl } from '../utils/url';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
@@ -201,13 +207,32 @@ export default function BookingPayPage() {
     return <CheckoutListingNotFound onRetry={() => void refreshListing()} />;
   }
 
+  const pricingOptions = listing.pricingOptions ?? [];
+  const hasPricingOptions = pricingOptions.length > 0;
+  const parsedOptionQuantities = parseSelectedOptionsParam(
+    searchParams.get('options'),
+    pricingOptions,
+  );
+  const selectedOptionInputs = hasPricingOptions
+    ? optionQuantitiesToInputs(parsedOptionQuantities, pricingOptions)
+    : undefined;
+  const resolvedSelectedOptions = hasPricingOptions
+    ? resolveSelectedBookingOptions(parsedOptionQuantities, pricingOptions)
+    : undefined;
   const bookingTotal = computeBookingTotal({
     listing,
     session: selectedSession,
     adults: safeAdults,
     youths,
+    selectedOptions: selectedOptionInputs,
   });
-  const { isFreeListing, total: totalPrice } = bookingTotal;
+  const effectiveAdults =
+    hasPricingOptions && bookingTotal.seats > 0
+      ? bookingTotal.seats
+      : safeAdults;
+  const effectiveYouths = hasPricingOptions ? 0 : youths;
+  const isFreeCheckout = bookingTotal.total <= 0;
+  const { total: totalPrice } = bookingTotal;
   const isSessionSoldOut = Boolean(selectedSession && !bookingTotal.seatsFit);
   const requiresSignIn = requiresUserSignIn({
     authLoading,
@@ -217,15 +242,21 @@ export default function BookingPayPage() {
   const loginRedirectUrl = beginSignIn(currentUrl).to;
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
+  const encodedOptions = hasPricingOptions
+    ? encodeSelectedOptionsParam(parsedOptionQuantities, pricingOptions)
+    : null;
 
   const reviewParams = new URLSearchParams({
     date: selectedDate,
     time: selectedTime,
-    adults: String(safeAdults),
-    youth: String(youths),
+    adults: String(effectiveAdults),
+    youth: String(effectiveYouths),
   });
   if (selectedSession) {
     reviewParams.set('sessionId', selectedSession.id);
+  }
+  if (encodedOptions) {
+    reviewParams.set('options', encodedOptions);
   }
 
   const guestName =
@@ -250,8 +281,9 @@ export default function BookingPayPage() {
   const canSubmit =
     !isSubmitting &&
     !processingSlip &&
-    !isFreeListing &&
+    !isFreeCheckout &&
     !isSessionSoldOut &&
+    (!hasPricingOptions || bookingTotal.seats > 0) &&
     hasStaticPromptPay &&
     Boolean(preparedSlip) &&
     slipGate === null &&
@@ -343,7 +375,7 @@ export default function BookingPayPage() {
       return;
     }
 
-    if (isFreeListing) {
+    if (isFreeCheckout) {
       navigate(`/listings/${listing.slug}/review?${reviewParams.toString()}`, {
         replace: true,
         state: reviewNavState,
@@ -386,8 +418,8 @@ export default function BookingPayPage() {
           attemptRef.current,
           {
             sessionId: selectedSession.id,
-            adults: safeAdults,
-            youths,
+            adults: effectiveAdults,
+            youths: effectiveYouths,
           },
           user.id,
           () =>
@@ -397,12 +429,15 @@ export default function BookingPayPage() {
                 filename: preparedSlip.filename,
               },
               sessionId: selectedSession.id,
-              adults: safeAdults,
-              youths,
+              adults: effectiveAdults,
+              youths: effectiveYouths,
               guestName,
               guestContact: trimmedContact,
               transferSlipRefHint: slipRefHint,
               guestNote: guestNote || null,
+              ...(selectedOptionInputs && selectedOptionInputs.length > 0
+                ? { selectedOptions: selectedOptionInputs }
+                : {}),
             }),
           {
             findExisting: (userId, attempt) =>
@@ -498,12 +533,13 @@ export default function BookingPayPage() {
           title={listing.title}
           date={selectedDate}
           time={selectedTime}
-          adults={safeAdults}
-          youths={youths}
+          adults={effectiveAdults}
+          youths={effectiveYouths}
+          selectedOptions={resolvedSelectedOptions}
           totalPrice={totalPrice}
         />
 
-        {isFreeListing && (
+        {isFreeCheckout && (
           <FreeListingNotice
             reviewUrl={`/listings/${listing.slug}/review?${reviewParams.toString()}`}
             navState={reviewNavState}
@@ -521,7 +557,10 @@ export default function BookingPayPage() {
           onCopyId={() => void handleCopyPromptPayId()}
         />
 
-        <PayCancellationNotice isNonRefundable={isNonRefundable} />
+        <PayCancellationNotice
+          isNonRefundable={isNonRefundable}
+          cancellationPolicyCode={listing.cancellationPolicyCode}
+        />
 
         {!guestFromState.contact && (
           <PayContactField
@@ -534,8 +573,9 @@ export default function BookingPayPage() {
         )}
 
         <TransferSlipUpload
-          adults={safeAdults}
-          youths={youths}
+          adults={effectiveAdults}
+          youths={effectiveYouths}
+          selectedOptions={resolvedSelectedOptions}
           hostName={listing.hostName}
           preparedSlip={preparedSlip}
           processingSlip={processingSlip}
@@ -559,8 +599,12 @@ export default function BookingPayPage() {
         {isSessionSoldOut && (
           <PayAlert>
             This session is no longer available for{' '}
-            {formatPartySummary({ adults: safeAdults, youths })}. Go back to
-            choose another session.
+            {formatPartySummary({
+              adults: effectiveAdults,
+              youths: effectiveYouths,
+              selectedOptions: resolvedSelectedOptions,
+            })}
+            . Go back to choose another session.
           </PayAlert>
         )}
 

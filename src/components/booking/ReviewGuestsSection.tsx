@@ -1,6 +1,8 @@
 import { Minus, Plus } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
 import type { Listing } from '../../types';
+import type { OptionQuantities } from '../../utils/bookingOptions';
+import { PackageOptionsSteppers } from './PackageOptionsSteppers';
 
 interface ReviewGuestsSectionProps {
   listing: Listing;
@@ -10,6 +12,8 @@ interface ReviewGuestsSectionProps {
   maxGuests: number;
   isFreeListing: boolean;
   isSessionSoldOut: boolean;
+  optionQuantities?: OptionQuantities;
+  onChangeOptionQuantity?: (optionId: string, nextQuantity: number) => void;
   onDecreaseAdults: () => void;
   onIncreaseAdults: () => void;
   onDecreaseYouths: () => void;
@@ -24,11 +28,42 @@ export function ReviewGuestsSection({
   maxGuests,
   isFreeListing,
   isSessionSoldOut,
+  optionQuantities = {},
+  onChangeOptionQuantity,
   onDecreaseAdults,
   onIncreaseAdults,
   onDecreaseYouths,
   onIncreaseYouths,
 }: ReviewGuestsSectionProps) {
+  const pricingOptions = listing.pricingOptions ?? [];
+  const hasPackages =
+    pricingOptions.length > 0 && Boolean(onChangeOptionQuantity);
+
+  if (hasPackages && onChangeOptionQuantity) {
+    return (
+      <section aria-label="Packages">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-[15px] font-bold text-foreground">
+            Package options
+          </h2>
+          <span className="text-xs font-medium text-muted-foreground">
+            {totalGuests} / {Math.max(1, maxGuests)} max
+          </span>
+        </div>
+
+        <div className="mt-3">
+          <PackageOptionsSteppers
+            pricingOptions={pricingOptions}
+            quantities={optionQuantities}
+            maxSelectableSeats={maxGuests}
+            disabled={maxGuests < 1}
+            onChangeQuantity={onChangeOptionQuantity}
+          />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Guests">
       <div className="flex items-baseline justify-between">

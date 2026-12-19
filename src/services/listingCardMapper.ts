@@ -1,4 +1,7 @@
-import { migrateLegacyActivityImageUrl } from '../utils/url';
+import {
+  migrateLegacyActivityImageUrl,
+  getSafeGoogleMapsUrl,
+} from '../utils/url';
 import {
   ALL_CATEGORIES,
   DISCOVER_DATES,
@@ -34,6 +37,8 @@ export interface DbStudioSummary {
   bio: string;
   primary_neighborhood: string;
   verification_status: StudioVerificationStatus;
+  default_meeting_point?: string | null;
+  default_google_maps_url?: string | null;
 }
 
 export interface DbPaymentDestination {
@@ -117,6 +122,7 @@ export type DbListingCardRow = Pick<
   | 'neighborhood'
   | 'meeting_point'
   | 'price'
+  | 'pricing_options'
   | 'youth_allowed'
   | 'youth_price'
   | 'duration_hours'
@@ -516,6 +522,19 @@ export function mapDbListingToListing(
     options?.preserveEmptyImages || row.status === 'paused',
   );
 
+  const googleMapsUrl = (() => {
+    const direct = getSafeGoogleMapsUrl(row.google_maps_url);
+    if (direct) return direct;
+    const studioMaps = getSafeGoogleMapsUrl(studio?.default_google_maps_url);
+    if (!studioMaps) return undefined;
+    const listingPoint = row.meeting_point?.trim() ?? '';
+    const studioPoint = studio?.default_meeting_point?.trim() ?? '';
+    if (listingPoint && studioPoint && listingPoint !== studioPoint) {
+      return undefined;
+    }
+    return studioMaps;
+  })();
+
   return {
     id: row.id,
     studioId: row.studio_id,
@@ -529,9 +548,7 @@ export function mapDbListingToListing(
     neighborhood: row.neighborhood,
     meetingPoint: row.meeting_point || row.neighborhood,
     meetingNote: row.meeting_note?.trim() || undefined,
-    ...(row.google_maps_url?.trim()
-      ? { googleMapsUrl: row.google_maps_url.trim() }
-      : {}),
+    ...(googleMapsUrl ? { googleMapsUrl } : {}),
     ...(highlights.length > 0 ? { highlights } : {}),
     ...(pricingOptions.length > 0 ? { pricingOptions } : {}),
     ...(row.schedule_config ? { scheduleConfig: row.schedule_config } : {}),

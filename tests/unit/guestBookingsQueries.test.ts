@@ -49,6 +49,10 @@ vi.mock('../../src/services/bookingsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/bookingsService')>()),
   fetchMyBookings: mocks.fetchMyBookings,
   fetchBookingById: mocks.fetchBookingById,
+  fetchBookingHostContact: vi.fn(async () => ({
+    hostContact: null,
+    error: null,
+  })),
   uploadTransferSlip: mocks.uploadTransferSlip,
   replaceTransferSlip: mocks.replaceTransferSlip,
 }));

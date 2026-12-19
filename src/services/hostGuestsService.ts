@@ -11,8 +11,15 @@ import {
   type DbBookingStatus,
   type LiveBooking,
 } from './bookingsService';
+import type { SelectedBookingOptionInput } from '../types';
 import type { DbClient } from '../lib/supabase';
-import { nullableArg, rowFrom, rowsFrom, type Result } from './typedSupabase';
+import {
+  asJson,
+  nullableArg,
+  rowFrom,
+  rowsFrom,
+  type Result,
+} from './typedSupabase';
 
 export const OVERDUE_SLIP_THRESHOLD_HOURS = 12;
 export const OVERDUE_SLIP_THRESHOLD_MS =
@@ -79,6 +86,7 @@ export interface AddHostWalkInGuestParams {
   youths: number;
   guestNote?: string | null;
   checkInNow?: boolean;
+  selectedOptions?: SelectedBookingOptionInput[];
 }
 
 export type SendOverdueReminderResult = Result<{
@@ -576,6 +584,9 @@ export async function addHostWalkInGuest(
     p_youths: params.youths,
     p_guest_note: nullableArg(params.guestNote?.trim() || null),
     p_check_in_now: Boolean(params.checkInNow),
+    ...(params.selectedOptions && params.selectedOptions.length > 0
+      ? { p_selected_options: asJson(params.selectedOptions) }
+      : {}),
   });
 
   if (error) {

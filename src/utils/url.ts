@@ -31,3 +31,19 @@ const LEGACY_ACTIVITY_PNG =
 export function migrateLegacyActivityImageUrl(url: string): string {
   return url.replace(LEGACY_ACTIVITY_PNG, '$1.webp');
 }
+
+// Matches studios_default_google_maps_url_safe: strictly https:// with a domain and no whitespace
+export function getSafeGoogleMapsUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.trim();
+    if (!host || !host.includes('.')) return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}

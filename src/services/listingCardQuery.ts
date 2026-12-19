@@ -22,6 +22,7 @@ export const LISTING_CARD_SELECT = `
   neighborhood,
   meeting_point,
   price,
+  pricing_options,
   youth_allowed,
   youth_price,
   duration_hours,

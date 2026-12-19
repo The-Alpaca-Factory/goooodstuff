@@ -1,4 +1,4 @@
-import type { SelectedBookingOption } from '../types';
+import type { Listing, SelectedBookingOption } from '../types';
 
 export const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const MONTHS_SHORT = [
@@ -33,6 +33,42 @@ export function toIsoDate(
 export function formatPrice(amount: number): string {
   if (amount <= 0) return 'Free';
   return `฿${Math.round(amount).toLocaleString('en-US')}`;
+}
+
+export function hasVaryingPackagePrices(
+  listing: Pick<Listing, 'pricingOptions'>,
+): boolean {
+  const options = listing.pricingOptions ?? [];
+  if (options.length < 2) return false;
+  const prices = options.map((opt) => Math.max(0, Math.round(opt.price)));
+  return Math.min(...prices) !== Math.max(...prices);
+}
+
+export function formatListingPriceLabel(
+  listing: Pick<Listing, 'price' | 'pricingOptions'>,
+): string {
+  const options = listing.pricingOptions ?? [];
+  if (options.length === 0) {
+    return formatPrice(listing.price);
+  }
+  const prices = options.map((opt) => Math.max(0, Math.round(opt.price)));
+  const minPrice = Math.min(...prices);
+  const maxPrice = Math.max(...prices);
+  if (minPrice !== maxPrice) {
+    return `From ${minPrice <= 0 ? '฿0' : formatPrice(minPrice)}`;
+  }
+  return formatPrice(minPrice);
+}
+
+export function getListingPriceSubtext(
+  listing: Pick<Listing, 'pricingOptions'>,
+): string {
+  const options = listing.pricingOptions ?? [];
+  if (options.length > 1) return 'package options';
+  if (options.length === 1 && options[0].seatsPerUnit > 1) {
+    return 'per package';
+  }
+  return 'per person';
 }
 
 export function formatDateShort(iso: string): string {

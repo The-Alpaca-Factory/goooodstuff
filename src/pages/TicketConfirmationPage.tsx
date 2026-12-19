@@ -9,20 +9,28 @@ import { fromOfflineBooking } from '../services/offlineBookingsSync';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Lock,
+  MapPin,
+  MessageCircle,
   RefreshCw,
   Star,
   Ticket,
   XCircle,
 } from 'lucide-react';
+import { useAppStore } from '../store/appStore';
 import { useAuthSession } from '../store/auth';
 import type { LiveBooking } from '../services/bookingsService';
 import {
+  useBookingHostContactQuery,
   useBookingQuery,
   useInvalidateBookings,
 } from '../hooks/useGuestBookings';
+import { copyTextToClipboard } from '../utils/browserActions';
+import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 import {
   SLIP_POLL_TIMEOUT_MS,
   isSlipCheckSettled,
@@ -71,9 +79,12 @@ export default function TicketConfirmationPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const notificationsReturn = getNotificationsReturn(location.state);
+  const { showToast } = useAppStore();
   const { authLoading, user, offlineUserId } = useAuthSession();
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [copiedContact, setCopiedContact] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const [justBooked] = useState(() =>
     Boolean((location.state as { justBooked?: boolean } | null)?.justBooked),
   );
@@ -146,6 +157,27 @@ export default function TicketConfirmationPage() {
     ? (offlineCopy.copy?.bookings.find((b) => b.id === id) ?? null)
     : null;
   const fromCopy = savedBooking !== null;
+
+  const isSupabaseBooking =
+    !fromCopy &&
+    liveBooking !== null &&
+    isLiveBooking(liveBooking) &&
+    liveBooking.source === 'supabase';
+  const canShowHostContact = Boolean(
+    isSupabaseBooking && liveBooking && liveBooking.dbStatus !== 'rejected',
+  );
+  const hostContactQuery = useBookingHostContactQuery(
+    liveBooking?.id,
+    canShowHostContact,
+  );
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const booking: Booking | LiveBooking | undefined =
     liveBooking ??
@@ -234,11 +266,34 @@ export default function TicketConfirmationPage() {
     );
   }
 
-  const isSupabaseBooking =
-    !fromCopy && isLiveBooking(booking) && booking.source === 'supabase';
   const live = !fromCopy && isLiveBooking(booking) ? booking : null;
   const cancelEligibility =
     isSupabaseBooking && live ? getGuestCancellationEligibility(live) : null;
+  const hostContact = canShowHostContact
+    ? (hostContactQuery.data ?? null)
+    : null;
+  const safeMapUrl = !fromCopy
+    ? getSafeGoogleMapsUrl(live?.mapUrl ?? (booking as LiveBooking).mapUrl)
+    : null;
+
+  const handleCopyHostContact = async () => {
+    if (!hostContact) return;
+    const ok = await copyTextToClipboard(hostContact);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+    if (!ok) {
+      setCopiedContact(false);
+      showToast('Could not copy Host Contact');
+      return;
+    }
+    setCopiedContact(true);
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedContact(false);
+    }, 1800);
+    showToast('Host contact copied');
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-secondary/40">
@@ -271,6 +326,67 @@ export default function TicketConfirmationPage() {
         <TicketCard booking={booking} offline={fromCopy} />
 
         {savedBooking && <OfflineTicketInfo booking={savedBooking} />}
+
+        {(hostContact || safeMapUrl) && (
+          <section
+            aria-label="Venue and Host Contact"
+            className="mt-4 space-y-3 rounded-2xl border border-border bg-card p-4 shadow-2xs"
+          >
+            {hostContact && (
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
+                    <MessageCircle size={15} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Contact Host
+                    </p>
+                    <p
+                      data-testid="ticket-host-contact"
+                      className="mt-0.5 break-all text-[14px] font-semibold text-foreground"
+                    >
+                      {hostContact}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyHostContact()}
+                  aria-label="Copy Host Contact"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1.5 text-[12px] font-bold text-foreground transition hover:bg-border/60 active:scale-95"
+                >
+                  {copiedContact ? (
+                    <>
+                      <Check size={13} aria-hidden="true" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={13} aria-hidden="true" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+
+            {safeMapUrl && (
+              <a
+                href={safeMapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary px-3.5 py-2.5 text-[13px] font-bold text-foreground transition hover:bg-border/60 active:scale-[0.99] ${
+                  hostContact ? 'mt-1' : ''
+                }`}
+              >
+                <MapPin size={14} aria-hidden="true" />
+                <span>Open in Google Maps</span>
+                <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            )}
+          </section>
+        )}
 
         {isSupabaseBooking && live?.dbStatus === 'pending_verification' && (
           <SlipCheckPanel
@@ -402,6 +518,16 @@ export default function TicketConfirmationPage() {
                   <XCircle size={14} aria-hidden="true" />
                   Cancel Booking
                 </button>
+              ) : live.cancellationPolicySnapshot === 'reschedule_48h' ? (
+                <p className="text-xs font-medium text-muted-foreground">
+                  No refund · Message your host at least 48 hours before the
+                  session to reschedule
+                </p>
+              ) : live.cancellationPolicySnapshot === 'non_refundable' ? (
+                <p className="text-xs font-medium text-muted-foreground">
+                  Non-refundable · contact your host directly via social media /
+                  Host Contact to arrange any cancellation or reschedule
+                </p>
               ) : (
                 cancelEligibility?.reasonLabel && (
                   <p className="text-xs font-medium text-muted-foreground">

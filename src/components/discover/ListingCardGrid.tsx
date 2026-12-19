@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { SearchX, Sparkles, Star } from 'lucide-react';
-import { formatPrice } from '../../utils/format';
+import { formatListingPriceLabel } from '../../utils/format';
 import { CategoryIcon } from '../CategoryIcon';
 import { getListingCategoryLabel } from '../../utils/category';
 import type { Listing } from '../../types';
@@ -140,7 +140,7 @@ export function ListingCardGrid({
 
               <div className="mt-2.5 flex items-center justify-between gap-1">
                 <span className="text-[13.5px] font-bold text-foreground">
-                  {formatPrice(listing.price)}
+                  {formatListingPriceLabel(listing)}
                 </span>
 
                 <span className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-slate-600">

@@ -1,4 +1,9 @@
-import type { Session } from '../types';
+import type { PricingOption, Session } from '../types';
+import {
+  buildInitialOptionQuantities,
+  clampOptionQuantities,
+  type OptionQuantities,
+} from './bookingOptions';
 
 export const WALK_IN_NAME_ERROR = 'Please enter the guest’s name';
 export const WALK_IN_NO_SESSION_ERROR =
@@ -11,6 +16,7 @@ export interface WalkInFormValues {
   selectedSessionId: string;
   adults: number;
   youth: number;
+  selectedOptions: OptionQuantities;
   guestNote: string;
   checkInNow: boolean;
 }
@@ -50,17 +56,38 @@ export function pickSessionOnDate(
 export function buildWalkInValues(
   liveSessions: Session[],
   dateIso: string,
+  pricingOptions: readonly PricingOption[] = [],
 ): WalkInFormValues {
+  const initialSession = pickSessionOnDate(liveSessions, dateIso);
+  const initialMax = Math.max(0, initialSession?.remainingSeats ?? 0);
   return {
     guestName: '',
     guestContact: '',
     selectedDate: dateIso,
-    selectedSessionId: pickSessionOnDate(liveSessions, dateIso)?.id ?? '',
+    selectedSessionId: initialSession?.id ?? '',
     adults: 1,
     youth: 0,
+    selectedOptions: buildInitialOptionQuantities(
+      pricingOptions,
+      initialMax,
+      null,
+    ),
     guestNote: '',
     checkInNow: false,
   };
+}
+
+export function optionsAfterSessionChange(
+  selectedOptions: OptionQuantities,
+  pricingOptions: readonly PricingOption[],
+  session: Session | undefined,
+): OptionQuantities {
+  if (!session || pricingOptions.length === 0) return selectedOptions;
+  return clampOptionQuantities(
+    selectedOptions,
+    pricingOptions,
+    Math.max(0, session.remainingSeats),
+  );
 }
 
 // No fallback: a guest must never move to another Session without the Host choosing it.

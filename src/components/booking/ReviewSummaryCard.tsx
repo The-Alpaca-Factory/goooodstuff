@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
-import { formatDateShort, formatPrice } from '../../utils/format';
+import {
+  formatDateShort,
+  formatListingPriceLabel,
+  getListingPriceSubtext,
+} from '../../utils/format';
 import type { Listing, Session } from '../../types';
 import type { ListingNavState } from '../../utils/navigation';
 
@@ -43,10 +47,12 @@ export function ReviewSummaryCard({
             {listing.hostName} · {listing.meetingPoint}
           </p>
           <p className="mt-1 text-[14px] font-bold text-foreground">
-            {formatPrice(listing.price)}{' '}
+            {formatListingPriceLabel(listing)}{' '}
             {!isFreeListing && (
               <span className="text-xs font-medium text-muted-foreground">
-                / adult
+                {listing.pricingOptions && listing.pricingOptions.length > 0
+                  ? getListingPriceSubtext(listing)
+                  : '/ adult'}
               </span>
             )}
           </p>

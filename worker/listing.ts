@@ -49,7 +49,7 @@ export function buildHeroPlaceholder(url: string, alt: string): string {
   const set = srcSet
     ? ` srcset="${escapeAttr(srcSet)}" sizes="${escapeAttr(LISTING_HERO_SIZES)}"`
     : '';
-  return `<div style="position:relative;height:300px;max-width:28rem;margin:0 auto;overflow:hidden;background:var(--ink)"><img src="${escapeAttr(url)}"${set} alt="${escapeAttr(alt)}" fetchpriority="high" width="1200" height="900" style="height:100%;width:100%;object-fit:cover"></div>`;
+  return `<div style="position:relative;aspect-ratio:4/5;width:100%;max-width:28rem;margin:0 auto;overflow:hidden;background:var(--ink)"><img src="${escapeAttr(url)}"${set} alt="${escapeAttr(alt)}" fetchpriority="high" width="1200" height="1500" style="height:100%;width:100%;object-fit:cover"></div>`;
 }
 
 export function buildHeroData(slug: string, url: string, alt: string): string {
