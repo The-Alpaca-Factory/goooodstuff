@@ -43,8 +43,11 @@ export default function HostDashboardPage() {
   const { refreshPublicListings, showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
-  const justOnboarded = Boolean(
-    (useLocation().state as { justOnboarded?: boolean } | null)?.justOnboarded,
+  const location = useLocation();
+  const [justOnboarded] = useState(() =>
+    Boolean(
+      (location.state as { justOnboarded?: boolean } | null)?.justOnboarded,
+    ),
   );
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -250,7 +253,7 @@ export default function HostDashboardPage() {
 
       {isDashboardReady && hasStudio && justOnboarded && (
         <div className="shrink-0 px-5">
-          <InstallCard surface="host_studio" />
+          <InstallCard surface="host_studio" flag="justOnboarded" />
         </div>
       )}
 

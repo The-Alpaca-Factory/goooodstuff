@@ -23,3 +23,11 @@ export function detectInstallPlatform(env: PlatformEnv): InstallPlatform {
   if (/Chrome|Chromium|Edg\//.test(ua)) return 'chromium';
   return 'unsupported';
 }
+
+// Chrome, Firefox and Edge on iOS install from their own address bar menu, not from Safari's toolbar
+export function isIosSafari(env: PlatformEnv): boolean {
+  return (
+    detectInstallPlatform(env) === 'ios' &&
+    !/CriOS|FxiOS|EdgiOS|OPiOS/.test(env.userAgent)
+  );
+}

@@ -8,16 +8,26 @@ import {
   SquarePlus,
   X,
 } from 'lucide-react';
+import { isIosSafari } from '../../pwa/installPlatform';
 import { copyTextToClipboard } from '../../utils/browserActions';
 
 type SheetKind = 'ios' | 'in-app';
 
-const IOS_STEPS = [
-  {
+const SHARE_STEP = {
+  safari: {
     icon: Share,
     title: 'Tap Share',
     text: 'Tap the Share button at the bottom of Safari. It is a square with an arrow pointing up.',
   },
+  other: {
+    icon: Share,
+    title: 'Tap Share',
+    text: 'Tap the Share button in the address bar or the menu of your browser. It is a square with an arrow pointing up.',
+  },
+};
+
+const IOS_STEPS = [
+  null,
   {
     icon: SquarePlus,
     title: 'Tap Add to Home Screen',
@@ -28,7 +38,7 @@ const IOS_STEPS = [
     title: 'Tap Add',
     text: 'Tap Add at the top right. Goooodstuff now sits on your home screen.',
   },
-] as const;
+];
 
 const FOCUSABLE = 'button, a[href], input, [tabindex]:not([tabindex="-1"])';
 
@@ -41,6 +51,14 @@ export function InstallSheet({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+  const safari = isIosSafari({
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    maxTouchPoints: navigator.maxTouchPoints,
+  });
+  const iosSteps = IOS_STEPS.map(
+    (step) => step ?? (safari ? SHARE_STEP.safari : SHARE_STEP.other),
+  );
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -117,7 +135,7 @@ export function InstallSheet({
                 Add Goooodstuff to your home screen
               </h2>
               <ol className="mt-4 space-y-3">
-                {IOS_STEPS.map(({ icon: Icon, title, text }, i) => (
+                {iosSteps.map(({ icon: Icon, title, text }, i) => (
                   <li
                     key={title}
                     className="flex items-start gap-3 rounded-2xl border border-border bg-card p-3.5"
@@ -138,7 +156,9 @@ export function InstallSheet({
               </ol>
               <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground">
                 <MoreHorizontal size={14} aria-hidden="true" />
-                Not there? Look under the ... menu, or open this page in Safari.
+                {safari
+                  ? 'Not there? Look under the ... menu, or open this page in Safari.'
+                  : 'Not there? Look under the ... menu.'}
               </p>
             </>
           ) : (

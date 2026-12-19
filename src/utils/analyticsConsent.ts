@@ -28,6 +28,14 @@ export function createAnalyticsConsent(
   };
 }
 
+// The consent prompt shows only where analytics can run and no choice is saved
+export function isConsentPromptOpen(
+  analyticsEnabled: boolean,
+  consent: AnalyticsConsent | null,
+): boolean {
+  return analyticsEnabled && !consent;
+}
+
 export function hasAnalyticsConsent(consent: AnalyticsConsent | null): boolean {
   return consent?.choice === 'accepted';
 }

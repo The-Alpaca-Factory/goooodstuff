@@ -268,6 +268,43 @@ test.describe('Install invite (#448)', () => {
     ).toBeHidden();
   });
 
+  test.describe('LINE in-app browser', () => {
+    test.use({ userAgent: IOS_SAFARI + ' Line/14.5.0' });
+
+    test('the sheet explains how to open the page in a browser', async ({
+      page,
+    }) => {
+      await signInGuest(page);
+      await bookFree(page);
+      await page
+        .getByRole('region', { name: 'Install app' })
+        .getByRole('button', { name: 'Install app' })
+        .click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toContainText('Open in Safari');
+      await expect(
+        dialog.getByRole('button', { name: /copy link/i }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    });
+  });
+
+  test('the card does not return after a reload', async ({ page }) => {
+    await signInGuest(page);
+    await bookFree(page);
+    await fireInstallEvent(page);
+    await expect(
+      page.getByRole('region', { name: 'Install app' }),
+    ).toBeVisible();
+    await page.reload();
+    await fireInstallEvent(page);
+    await expect(page.getByRole('heading', { name: /going/i })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Install app' }),
+    ).toBeHidden();
+  });
+
   test.describe('iOS Safari', () => {
     test.use({ userAgent: IOS_SAFARI });
 

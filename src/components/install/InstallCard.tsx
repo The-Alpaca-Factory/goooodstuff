@@ -1,22 +1,46 @@
 import { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Download, X } from 'lucide-react';
 import { isAnalyticsEnabled } from '../../services/analytics';
 import { useProfileSlice } from '../../store/appStore';
+import { isConsentPromptOpen } from '../../utils/analyticsConsent';
 import { closeInvite, emitInstallEvent } from '../../pwa/installState';
 import { useInstall } from '../../pwa/useInstall';
 import { useInstallAction } from './useInstallAction';
 
-export function InstallCard({ surface }: { surface: string }) {
+export function InstallCard({
+  surface,
+  flag,
+}: {
+  surface: string;
+  flag: 'justBooked' | 'justOnboarded';
+}) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { offer, showCard } = useInstall();
   const { analyticsConsent } = useProfileSlice();
   const { start, sheet } = useInstallAction(offer);
-  const consentOpen = isAnalyticsEnabled() && !analyticsConsent;
+  const consentOpen = isConsentPromptOpen(
+    isAnalyticsEnabled(),
+    analyticsConsent,
+  );
   const visible = showCard && offer !== null && !consentOpen;
 
   useEffect(() => {
-    if (visible && offer)
-      emitInstallEvent({ type: 'invite_shown', offer, surface });
-  }, [visible, offer, surface]);
+    if (!visible || !offer) return;
+    emitInstallEvent({ type: 'invite_shown', offer, surface });
+    // Reload and Back must not show the card again
+    const { [flag]: _shown, ...rest } = (location.state ?? {}) as Record<
+      string,
+      unknown
+    >;
+    navigate(`${location.pathname}${location.search}`, {
+      replace: true,
+      state: rest,
+    });
+    // Runs once per showing; the location is read at that moment
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, offer]);
 
   if (!visible) return sheet;
 

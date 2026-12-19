@@ -63,8 +63,8 @@ export default function TicketConfirmationPage() {
   const { authLoading, user } = useAuthSession();
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
-  const justBooked = Boolean(
-    (location.state as { justBooked?: boolean } | null)?.justBooked,
+  const [justBooked] = useState(() =>
+    Boolean((location.state as { justBooked?: boolean } | null)?.justBooked),
   );
 
   // Set by checkout (or a replacement) when the Worker queued a Slip Check; polling ends at the result or after a timeout
@@ -270,7 +270,7 @@ export default function TicketConfirmationPage() {
           </div>
         )}
 
-        {justBooked && <InstallCard surface="ticket" />}
+        {justBooked && <InstallCard surface="ticket" flag="justBooked" />}
 
         <div className="mt-6 space-y-2.5">
           {isSupabaseBooking &&

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { detectInstallPlatform } from '../../src/pwa/installPlatform';
+import {
+  detectInstallPlatform,
+  isIosSafari,
+} from '../../src/pwa/installPlatform';
 
 const UA = {
   iosSafari:
@@ -47,5 +50,23 @@ describe('detectInstallPlatform', () => {
         maxTouchPoints: 5,
       }),
     ).toBe('ios');
+  });
+});
+
+describe('isIosSafari', () => {
+  it('is true for Safari and false for other iOS browsers', () => {
+    expect(isIosSafari({ userAgent: UA.iosSafari })).toBe(true);
+    expect(isIosSafari({ userAgent: UA.iosChrome })).toBe(false);
+    expect(
+      isIosSafari({ userAgent: UA.iosSafari.replace('Version/', 'FxiOS/') }),
+    ).toBe(false);
+    expect(
+      isIosSafari({ userAgent: UA.iosSafari.replace('Version/', 'EdgiOS/') }),
+    ).toBe(false);
+  });
+
+  it('is false off iOS', () => {
+    expect(isIosSafari({ userAgent: UA.desktopSafari })).toBe(false);
+    expect(isIosSafari({ userAgent: UA.androidChrome })).toBe(false);
   });
 });

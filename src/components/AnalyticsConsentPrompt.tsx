@@ -1,12 +1,13 @@
 import { BarChart3 } from 'lucide-react';
 import { isAnalyticsEnabled } from '../services/analytics';
+import { isConsentPromptOpen } from '../utils/analyticsConsent';
 import { useAppActions, useProfileSlice } from '../store/appStore';
 
 export function AnalyticsConsentPrompt() {
   const { analyticsConsent } = useProfileSlice();
   const { setAnalyticsChoice } = useAppActions();
 
-  if (!isAnalyticsEnabled() || analyticsConsent) return null;
+  if (!isConsentPromptOpen(isAnalyticsEnabled(), analyticsConsent)) return null;
 
   return (
     <section
