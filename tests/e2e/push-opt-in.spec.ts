@@ -90,6 +90,7 @@ test.describe('Push opt-in (#451)', () => {
   let listingSlug = '';
   let sessionId = '';
   let guestLogin = { email: '', password: '' };
+  let hostLogin = { email: '', password: '' };
 
   async function createUser(role: 'host' | 'guest') {
     const email = `e2e-push-${role}-${token}@goooodstuff.test`;
@@ -123,6 +124,7 @@ test.describe('Push opt-in (#451)', () => {
     const guest = await createUser('guest');
     hostId = host.id;
     guestId = guest.id;
+    hostLogin = { email: host.email, password: host.password };
     guestLogin = { email: guest.email, password: guest.password };
 
     const { data: studio } = await admin
@@ -195,7 +197,10 @@ test.describe('Push opt-in (#451)', () => {
     await installFakePushService(page);
     await page.context().addInitScript(
       ({ key, serialized }) => {
-        if (!window.localStorage.getItem(key)) {
+        if (
+          !window.localStorage.getItem(key) &&
+          !window.localStorage.getItem('e2e_signed_out')
+        ) {
           window.localStorage.setItem(key, serialized);
         }
       },
@@ -237,9 +242,7 @@ test.describe('Push opt-in (#451)', () => {
     await expect.poll(async () => (await savedRows()).length).toBe(0);
   });
 
-  test('the card after a Booking turns push on, and closing hides it for 30 days', async ({
-    page,
-  }) => {
+  test('the card after a Booking turns push on', async ({ page }) => {
     await signInGuest(page);
     await bookFree(page);
     const card = page.getByRole('region', { name: 'Notifications' });
@@ -322,6 +325,50 @@ test.describe('Push opt-in (#451)', () => {
     expect(
       await page.evaluate(() => localStorage.getItem('e2e_fake_push')),
     ).toBeNull();
+  });
+
+  test('cold start: a session that ended while the app was closed drops the phone subscription, and the next User gets none', async ({
+    page,
+  }) => {
+    await signInGuest(page);
+    await page.goto('/profile');
+    await profileSwitch(page).click();
+    await expect.poll(async () => (await savedRows()).length).toBe(1);
+
+    // The Auth session is replaced by another User's while the app is closed
+    const anon = createClient(SUPABASE_URL, ANON_KEY, CLIENT_OPTIONS);
+    const { data } = await anon.auth.signInWithPassword(hostLogin);
+    await page.evaluate(
+      ({ key, serialized }) => localStorage.setItem(key, serialized),
+      { key: STORAGE_KEY, serialized: JSON.stringify(data.session) },
+    );
+    await page.reload();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('e2e_fake_push')))
+      .toBeNull();
+    const { data: hostRows } = await admin
+      .from('push_subscriptions')
+      .select('endpoint')
+      .eq('user_id', hostId);
+    expect(hostRows).toHaveLength(0);
+  });
+
+  test('cold start: with the Auth session gone, the phone subscription is dropped', async ({
+    page,
+  }) => {
+    await signInGuest(page);
+    await page.goto('/profile');
+    await profileSwitch(page).click();
+    await expect.poll(async () => (await savedRows()).length).toBe(1);
+
+    await page.evaluate((k) => {
+      localStorage.removeItem(k);
+      localStorage.setItem('e2e_signed_out', '1');
+    }, STORAGE_KEY);
+    await page.reload();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('e2e_fake_push')))
+      .toBeNull();
   });
 
   test('blocked notifications show how to allow them', async ({ page }) => {

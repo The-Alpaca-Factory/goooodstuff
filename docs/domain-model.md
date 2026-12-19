@@ -258,7 +258,7 @@ stateDiagram-v2
 
 ## 5. Domain events
 
-Events are named in the past tense and each one sends an email. The **Booking** events are sent by `worker/routes/bookingLifecycle.ts`, which builds the email. Services send them through the `BookingNotifier` in `src/lib/bookingNotifications.ts`. The **Host Verification** events live in `worker/routes/hostVerification.ts`.
+Events are named in the past tense. Each one sends an email, and each one except `slip_overdue` and `host_applied` also writes a **Notification** row for its recipient. Postgres triggers on `bookings` and `studios` write the rows (`supabase/migrations/202612190400_notifications.sql`), so every path is covered. A **Booking** cancelled while its **Session** is already cancelled counts as `session_cancelled`, otherwise as `guest_cancelled`. No row is written for a **Walk-in Guest**, or for a **Free Listing** **Booking** created as **Confirmed**. The **Booking** events are sent by `worker/routes/bookingLifecycle.ts`, which builds the email. Services send them through the `BookingNotifier` in `src/lib/bookingNotifications.ts`. The **Host Verification** events live in `worker/routes/hostVerification.ts`.
 
 | Event               | Raised when                                                      | Told                    |
 | ------------------- | ---------------------------------------------------------------- | ----------------------- |

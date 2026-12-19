@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { disablePush, enablePush } from '../../pwa/pushClient';
+import { disablePush, enablePush, pushClient } from '../../pwa/pushClient';
 import { useAuthSession } from '../../store/auth';
 import { usePush } from '../../pwa/usePush';
 import { emitInstallEvent } from '../../pwa/installState';
@@ -83,6 +83,7 @@ export function NotificationsSection() {
           type="button"
           onClick={() => {
             emitInstallEvent({ type: 'guide_opened', offer: 'ios' });
+            pushClient.emit({ type: 'guide_opened' });
             setGuideOpen(true);
           }}
           className="mt-3 inline-flex items-center rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-ink-foreground transition active:scale-95"
