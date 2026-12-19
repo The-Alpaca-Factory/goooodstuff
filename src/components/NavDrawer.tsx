@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Compass,
+  Download,
   LogIn,
   LogOut,
   ShieldCheck,
@@ -18,6 +19,8 @@ import {
 import { useAuthSession, useAccount } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
+import { useInstall } from '../pwa/useInstall';
+import { useInstallAction } from './install/useInstallAction';
 
 interface NavDrawerProps {
   open: boolean;
@@ -31,6 +34,8 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { profile } = useProfileSlice();
   const { user } = useAuthSession();
   const { dbProfile } = useAccount();
+  const { offer } = useInstall();
+  const install = useInstallAction(offer);
 
   const signedIn = isUserSignedIn({
     hasSupabaseUser: Boolean(user),
@@ -146,6 +151,19 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                   </Link>
                 );
               })}
+              {offer && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    install.start();
+                    if (offer === 'native') onClose();
+                  }}
+                  className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                >
+                  <Download size={19} strokeWidth={2} />
+                  <span>Install app</span>
+                </button>
+              )}
             </nav>
 
             <div className="mt-6 border-t border-border pt-5">
@@ -256,6 +274,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
             </p>
           </div>
         </aside>
+        {install.sheet}
       </div>
     </div>
   );

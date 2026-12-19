@@ -234,7 +234,7 @@ export function HostOnboardingPage() {
         }}
         onSecondaryAction={() => {
           showToast(readyMessage);
-          navigate('/host', { replace: true });
+          navigate('/host', { replace: true, state: { justOnboarded: true } });
         }}
       />
     );
