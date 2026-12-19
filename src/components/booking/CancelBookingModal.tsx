@@ -3,6 +3,8 @@ import { AlertCircle, AlertTriangle, Loader2, X } from 'lucide-react';
 import type { Booking } from '../../types';
 import type { LiveBooking } from '../../services/bookingsService';
 import { formatDateShort, formatPrice } from '../../utils/format';
+import { useOnline } from '../../hooks/useConnectivity';
+import { OfflineReason } from '../OfflineReason';
 
 interface CancelBookingModalProps {
   booking: Booking | LiveBooking | null;
@@ -19,6 +21,7 @@ export function CancelBookingModal({
   onClose,
   onConfirm,
 }: CancelBookingModalProps) {
+  const offline = !useOnline();
   useEffect(() => {
     if (!booking) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -111,10 +114,11 @@ export function CancelBookingModal({
             </div>
           )}
 
+          {offline && <OfflineReason action="cancel" className="mt-4" />}
           <div className="mt-6 flex flex-col gap-2.5">
             <button
               type="button"
-              disabled={isSubmitting}
+              disabled={isSubmitting || offline}
               onClick={() => void onConfirm(booking.id)}
               className="gs-btn w-full gap-2 bg-destructive text-white hover:brightness-95 disabled:opacity-60"
             >

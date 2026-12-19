@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
+import { OfflineScreen } from '../components/OfflineScreen';
+import { useOnline } from '../hooks/useConnectivity';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -28,6 +30,7 @@ import { TicketCard } from '../components/booking/TicketCard';
 import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { InstallCard } from '../components/install/InstallCard';
+import { PushCard } from '../components/push/PushCard';
 import { SlipCheckPanel } from '../components/booking/SlipCheckPanel';
 import {
   createListingNavState,
@@ -81,6 +84,7 @@ export default function TicketConfirmationPage() {
   // A Booking cached from before this visit must not end the check: only a read after mount can
   const mountedAt = useRef(Date.now());
 
+  const online = useOnline();
   const query = useBookingQuery(id, {
     refetchInterval: ({ booking, failed, dataUpdatedAt }) =>
       slipPollDelay({
@@ -160,6 +164,12 @@ export default function TicketConfirmationPage() {
           </Link>
         </div>
       </div>
+    );
+  }
+
+  if (!booking && !online && fetchError) {
+    return (
+      <OfflineScreen onRetry={() => void query.refetch()} what="your Ticket" />
     );
   }
 
@@ -284,6 +294,16 @@ export default function TicketConfirmationPage() {
         )}
 
         {justBooked && <InstallCard surface="ticket" flag="justBooked" />}
+        {justBooked && (
+          <PushCard
+            surface="ticket"
+            flag="justBooked"
+            copy={{
+              title: 'Get a message when your booking changes',
+              text: 'We tell you when the Host confirms or changes your booking. Turn it off any time in your Profile.',
+            }}
+          />
+        )}
 
         <div className="mt-6 space-y-2.5">
           {isSupabaseBooking &&

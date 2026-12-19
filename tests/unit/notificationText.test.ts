@@ -34,6 +34,23 @@ describe('buildNotificationText', () => {
     ).toBe('A Guest cancelled a Booking');
   });
 
+  it.each([
+    ['booking_approved', 'Your Booking was approved'],
+    ['booking_rejected', 'Your Booking was not approved'],
+    ['session_cancelled', 'The Host cancelled a Session you booked'],
+    ['booking_refunded', 'Your Booking was refunded'],
+  ])('writes the Guest text for %s', (event, title) => {
+    expect(buildNotificationText({ ...base, event })).toEqual({
+      title,
+      detail: 'Pottery Basics · Sun 20 Dec 2026, 10:00',
+    });
+  });
+
+  it('shows no Host contact or reason text for a rejected Booking', () => {
+    const text = buildNotificationText({ ...base, event: 'booking_rejected' });
+    expect(JSON.stringify(text)).not.toMatch(/reason|phone|line|@/i);
+  });
+
   it('names the Studio for Host Verification events', () => {
     const item = { ...base, hasBookingLink: false, hasStudioLink: true };
     expect(buildNotificationText({ ...item, event: 'host_approved' })).toEqual({

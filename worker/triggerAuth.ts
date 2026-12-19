@@ -18,6 +18,7 @@ export function canTrigger(
   switch (event) {
     case 'slip_uploaded':
     case 'guest_cancelled':
+    case 'free_booking_confirmed':
       return isGuest;
     case 'booking_approved':
     case 'booking_rejected':

@@ -1,4 +1,5 @@
 import { apiError, jsonResponse } from '../http';
+import { sendBookingPushes } from '../bookingPush';
 import { reportError } from '../errorTracking';
 import { errorFields, log } from '../log';
 import { isSlipCheckEnabled, type SlipCheckMessage } from '../slipCheck';
@@ -67,6 +68,7 @@ export async function handleVerifySlip(
     // The claim stays: a guest-callable release would let a fake slip loop paid Slip2Go calls. A retry claims again after 30 minutes.
     reportError(ctx.env, undefined, error);
     log('error', 'verify slip enqueue failed', errorFields(error));
+    await pushHostToReview(booking.id, ctx);
     return apiError('Could not queue the check', 503);
   }
   return jsonResponse({ queued: true as const }, 202);
@@ -74,4 +76,50 @@ export async function handleVerifySlip(
 
 export function readStubCode(req: Request): string | null {
   return req.headers.get(STUB_HEADER);
+}
+
+// No check will run, so the Host hears about the pending slip now. Reads run as the Guest under RLS, like the lifecycle route.
+async function pushHostToReview(bookingId: string, ctx: RouteContext) {
+  try {
+    const db = ctx.userClient;
+    const { data: row } = await db
+      .from('bookings')
+      .select('id, guest_user_id, studio_id, listing_id, session_id')
+      .eq('id', bookingId)
+      .maybeSingle<{
+        id: string;
+        guest_user_id: string | null;
+        studio_id: string;
+        listing_id: string;
+        session_id: string;
+      }>();
+    if (!row) return;
+    const [{ data: studio }, { data: listing }, { data: session }] =
+      await Promise.all([
+        db
+          .from('studios')
+          .select('owner_id')
+          .eq('id', row.studio_id)
+          .maybeSingle<{ owner_id: string }>(),
+        db
+          .from('listings')
+          .select('title, slug')
+          .eq('id', row.listing_id)
+          .maybeSingle<{ title: string; slug: string }>(),
+        db
+          .from('sessions')
+          .select('starts_at')
+          .eq('id', row.session_id)
+          .maybeSingle<{ starts_at: string }>(),
+      ]);
+    if (!studio) return;
+    sendBookingPushes(ctx, 'slip_uploaded', {
+      booking: row,
+      studio,
+      listing,
+      session,
+    });
+  } catch (error) {
+    log('warn', 'verify slip push failed', errorFields(error));
+  }
 }

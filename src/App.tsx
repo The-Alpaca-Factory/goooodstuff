@@ -17,6 +17,10 @@ import { AnalyticsConsentPrompt } from './components/AnalyticsConsentPrompt';
 import { AnalyticsRouteTracker } from './components/AnalyticsRouteTracker';
 import { BookingFunnelTracker } from './components/BookingFunnelTracker';
 import { ForegroundRefresh } from './components/ForegroundRefresh';
+import { ConnectivityEffects } from './components/ConnectivityEffects';
+import { OfflineBanner } from './components/OfflineBanner';
+import { PushSync } from './components/PushSync';
+import { PwaAnalyticsTracker } from './components/PwaAnalyticsTracker';
 import { UpdateBanner } from './components/UpdateBanner';
 import { ToastHost } from './components/ToastHost';
 import { ListingHeroPlaceholder } from './components/listing/ListingHeroImage';
@@ -98,7 +102,11 @@ export default function App() {
             <AnalyticsRouteTracker />
             <BookingFunnelTracker />
             <ForegroundRefresh />
+            <ConnectivityEffects />
+            <PushSync />
+            <PwaAnalyticsTracker />
             <MobileShell>
+              <OfflineBanner />
               <UpdateBanner />
               <PageErrorBoundary>
                 <Suspense fallback={<PageFallback />}>

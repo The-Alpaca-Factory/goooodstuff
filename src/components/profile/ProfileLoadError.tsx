@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { OfflineScreen } from '../OfflineScreen';
+import { useOnline } from '../../hooks/useConnectivity';
 
 export function ProfileLoadError({
   onRetry,
@@ -6,6 +8,7 @@ export function ProfileLoadError({
   onRetry: () => Promise<void>;
 }) {
   const [retrying, setRetrying] = useState(false);
+  const online = useOnline();
 
   const handleRetry = async () => {
     setRetrying(true);
@@ -17,6 +20,12 @@ export function ProfileLoadError({
       setRetrying(false);
     }
   };
+
+  if (!online) {
+    return (
+      <OfflineScreen onRetry={() => void handleRetry()} what="your profile" />
+    );
+  }
 
   return (
     <div

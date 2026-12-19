@@ -1,4 +1,6 @@
 import { Loader2 } from 'lucide-react';
+import { useOnline } from '../../hooks/useConnectivity';
+import { OfflineReason } from '../OfflineReason';
 
 interface ReviewFooterProps {
   submitting: boolean;
@@ -15,11 +17,16 @@ export function ReviewFooter({
   isFreeListing,
   onPrimaryAction,
 }: ReviewFooterProps) {
+  const offline = !useOnline();
   return (
     <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
       <button
         type="button"
-        disabled={submitting || (!requiresSignIn && isSessionSoldOut)}
+        disabled={
+          submitting ||
+          (!requiresSignIn && isSessionSoldOut) ||
+          (offline && (requiresSignIn || isFreeListing))
+        }
         onClick={onPrimaryAction}
         className="gs-btn w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:opacity-55"
       >
@@ -38,6 +45,11 @@ export function ReviewFooter({
           'PROCEED TO PAYMENT'
         )}
       </button>
+      {offline && (requiresSignIn || isFreeListing) && (
+        <OfflineReason
+          action={requiresSignIn ? 'sign in' : 'confirm your booking'}
+        />
+      )}
     </div>
   );
 }

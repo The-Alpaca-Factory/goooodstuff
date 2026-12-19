@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, ArrowRight, Clock } from 'lucide-react';
+import { useOnline } from '../../hooks/useConnectivity';
+import { OfflineReason } from '../OfflineReason';
 import type { ListingStatus, StudioVerificationStatus } from '../../types';
 import type { WizardStep } from '../../utils/listingForm';
 
@@ -31,6 +33,7 @@ export function ListingFormFooter({
   isSubmitting,
   onSubmit,
 }: ListingFormFooterProps) {
+  const offline = !useOnline();
   const isPublished = isEditMode && listingStatus === 'published';
 
   return (
@@ -83,6 +86,8 @@ export function ListingFormFooter({
         </p>
       )}
 
+      {offline && <OfflineReason action="save or publish" className="mb-2.5" />}
+
       <div className="flex items-center gap-1.5">
         {activeStep > 1 && (
           <button
@@ -100,7 +105,7 @@ export function ListingFormFooter({
           <>
             <button
               type="button"
-              disabled={isSubmitting || paidPublishBlocked}
+              disabled={isSubmitting || paidPublishBlocked || offline}
               title={
                 paidPublishBlocked
                   ? 'Host Verification approval is required before publishing paid workshops'
@@ -128,7 +133,7 @@ export function ListingFormFooter({
           <>
             <button
               type="button"
-              disabled={isSubmitting}
+              disabled={isSubmitting || offline}
               onClick={() => void onSubmit('paused')}
               className={`${FOOTER_BTN_BASE} shrink-0 border border-border bg-card px-3 text-[11px] tracking-[0.03em] text-foreground hover:bg-secondary`}
             >
@@ -148,7 +153,7 @@ export function ListingFormFooter({
             ) : (
               <button
                 type="button"
-                disabled={isSubmitting || paidPublishBlocked}
+                disabled={isSubmitting || paidPublishBlocked || offline}
                 title={
                   paidPublishBlocked
                     ? 'Host Verification approval is required before publishing paid workshops'

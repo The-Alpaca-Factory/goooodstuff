@@ -1,5 +1,7 @@
 import type { FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, KeyRound, Loader2 } from 'lucide-react';
+import { useOnline } from '../../hooks/useConnectivity';
+import { OfflineReason } from '../OfflineReason';
 
 interface LoginOtpFormProps {
   otpCode: string;
@@ -22,6 +24,7 @@ export function LoginOtpForm({
   onUseDifferentEmail,
   onResend,
 }: LoginOtpFormProps) {
+  const offline = !useOnline();
   return (
     <form onSubmit={onSubmit} noValidate className="mt-7 space-y-4">
       {statusMessage && (
@@ -83,7 +86,7 @@ export function LoginOtpForm({
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || offline}
         className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_6px_20px_-6px_rgba(62,240,72,0.55)] hover:opacity-95 disabled:opacity-60"
       >
         {submitting ? (
@@ -98,6 +101,7 @@ export function LoginOtpForm({
           </>
         )}
       </button>
+      {offline && <OfflineReason action="sign in" className="mt-0" />}
 
       <div className="flex items-center justify-between pt-1 text-[12.5px] font-semibold">
         <button
@@ -110,7 +114,7 @@ export function LoginOtpForm({
         </button>
         <button
           type="button"
-          disabled={submitting}
+          disabled={submitting || offline}
           onClick={onResend}
           className="text-foreground underline decoration-[var(--brand)] decoration-2 underline-offset-4 transition hover:opacity-80"
         >

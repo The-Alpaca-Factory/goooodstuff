@@ -264,7 +264,9 @@ test.describe('Tapping a Notification marks it read and opens its screen', () =>
     await page.goto('/notifications');
     await expect(page.locator('[data-unread="true"]')).toHaveCount(1);
 
-    await page.locator('[data-unread="true"] button').click();
+    await page
+      .getByRole('button', { name: /Your Booking was approved/ })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/booking/${bookingId}/ticket$`));
     await expect.poll(() => readAt(guestId)).not.toBeNull();
 

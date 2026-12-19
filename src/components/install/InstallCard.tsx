@@ -19,7 +19,7 @@ export function InstallCard({
   const navigate = useNavigate();
   const { offer, showCard } = useInstall();
   const { analyticsConsent } = useProfileSlice();
-  const { start, sheet } = useInstallAction(offer);
+  const { start, sheet } = useInstallAction(offer, surface);
   const consentOpen = isConsentPromptOpen(
     isAnalyticsEnabled(),
     analyticsConsent,

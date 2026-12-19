@@ -1,5 +1,6 @@
 import { ArrowLeft, Bell } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { useAuthSession } from '../store/auth';
 import { useAppStore } from '../store/appStore';
 import {
@@ -74,12 +75,7 @@ export default function NotificationsPage() {
 
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
         {query.isPending && (
-          <p
-            role="status"
-            className="py-10 text-center text-sm text-muted-foreground"
-          >
-            Loading...
-          </p>
+          <LoadingScreen message="Loading notifications..." />
         )}
         {query.isError && (
           <div

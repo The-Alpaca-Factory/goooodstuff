@@ -5,6 +5,7 @@ import { ListingCardGrid } from './ListingCardGrid';
 import { ListingGridSkeleton } from './ListingGridSkeleton';
 import { ListingsLoadError } from './ListingsLoadError';
 import { SortDropdown } from './SortDropdown';
+import { useOnline } from '../../hooks/useConnectivity';
 import type { Listing, ListingCategory, SortOption } from '../../types';
 
 export interface DiscoverScreenProps {
@@ -26,6 +27,7 @@ export interface DiscoverScreenProps {
   matchedSlugs?: Set<string>;
   hasActiveFilters: boolean;
   onOpenMenu: () => void;
+  headerAction?: ReactNode;
   onOpenFilters: () => void;
   onSearchChange: (value: string) => void;
   onToggleDate: () => void;
@@ -58,6 +60,7 @@ export function DiscoverScreen({
   matchedSlugs,
   hasActiveFilters,
   onOpenMenu,
+  headerAction,
   onOpenFilters,
   onSearchChange,
   onToggleDate,
@@ -70,6 +73,7 @@ export function DiscoverScreen({
   overlays,
 }: DiscoverScreenProps) {
   const allCategoriesActive = selectedCategories.length === 0;
+  const online = useOnline();
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden bg-background">
@@ -85,27 +89,30 @@ export function DiscoverScreen({
 
         <h1 className="gs-title text-[27px] text-foreground">Discover</h1>
 
-        <button
-          type="button"
-          onClick={onOpenFilters}
-          aria-label={
-            activeFilterCount > 0
-              ? `Open filters (${activeFilterCount} active)`
-              : 'Open filters'
-          }
-          className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 ${
-            activeFilterCount > 0
-              ? 'border-[var(--ink)] bg-[var(--ink)] text-white shadow-xs'
-              : 'border-border bg-background text-foreground hover:bg-secondary'
-          }`}
-        >
-          <SlidersHorizontal size={17} strokeWidth={2} />
-          {activeFilterCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-extrabold text-[var(--brand-foreground)] shadow-sm">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          {headerAction}
+          <button
+            type="button"
+            onClick={onOpenFilters}
+            aria-label={
+              activeFilterCount > 0
+                ? `Open filters (${activeFilterCount} active)`
+                : 'Open filters'
+            }
+            className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 ${
+              activeFilterCount > 0
+                ? 'border-[var(--ink)] bg-[var(--ink)] text-white shadow-xs'
+                : 'border-border bg-background text-foreground hover:bg-secondary'
+            }`}
+          >
+            <SlidersHorizontal size={17} strokeWidth={2} />
+            {activeFilterCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-extrabold text-[var(--brand-foreground)] shadow-sm">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
       </header>
 
       <div className="flex shrink-0 items-center gap-2.5 px-4 pb-3">
@@ -246,7 +253,7 @@ export function DiscoverScreen({
 
         {listingsLoading ? (
           <ListingGridSkeleton />
-        ) : listingsError ? (
+        ) : listingsError && !(!online && listings.length > 0) ? (
           <ListingsLoadError message={listingsError} onRetry={onRetry} />
         ) : (
           <ListingCardGrid

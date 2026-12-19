@@ -463,6 +463,7 @@ const BOOKING_DETAIL_SELECT = `
 export async function createFreeBooking(
   params: CreateFreeBookingParams,
   client: DbClient = supabase,
+  notifier?: BookingNotifier | null,
 ): Promise<{ booking: DbBookingRow | null; error: string | null }> {
   const { data, error } = await client.rpc('create_free_booking', {
     p_session_id: params.sessionId,
@@ -487,10 +488,25 @@ export async function createFreeBooking(
     };
   }
 
-  return {
-    booking: rowFrom<DbBookingRow>(data),
-    error: null,
-  };
+  const booking = rowFrom<DbBookingRow>(data);
+  const notify = resolveNotifier(client, notifier);
+  if (notify) {
+    try {
+      // The Host push is best effort: the Booking is saved and the Host sees it in the Guest List
+      await notify('free_booking_confirmed', {
+        id: booking.id,
+        ticket_code: booking.ticket_code,
+        guest_name: booking.guest_name,
+        adults: booking.adults,
+        youths: booking.youths,
+        total: booking.total,
+      });
+    } catch {
+      // Ignored on purpose
+    }
+  }
+
+  return { booking, error: null };
 }
 
 function slipDataUrlToBlob(dataUrl: string): { blob: Blob; mimeType: string } {
@@ -758,6 +774,40 @@ export async function fetchMyBookings(
     bookings: rows.map(mapDbBookingToLiveBooking),
     error: null,
   };
+}
+
+export interface BookingAttempt {
+  sessionId: string;
+  adults: number;
+  youths: number;
+  startedAt: string;
+}
+
+// A phone clock ahead of the server's would put startedAt after the Booking's created_at, so look back this far
+const ATTEMPT_CLOCK_SKEW_MS = 2 * 60 * 1000;
+
+// After a lost answer: did the server make this Guest's Booking anyway?
+export async function findBookingForAttempt(
+  userId: string,
+  attempt: BookingAttempt,
+  client: DbClient = supabase,
+): Promise<{ booking: DbBookingRow | null; error: string | null }> {
+  const since = new Date(
+    Date.parse(attempt.startedAt) - ATTEMPT_CLOCK_SKEW_MS,
+  ).toISOString();
+  const { data, error } = await client
+    .from('bookings')
+    .select('*')
+    .eq('guest_user_id', userId)
+    .eq('session_id', attempt.sessionId)
+    .eq('adults', attempt.adults)
+    .eq('youths', attempt.youths)
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  if (error) return { booking: null, error: error.message };
+  const rows = rowsFrom<DbBookingRow>(data);
+  return { booking: rows[0] ?? null, error: null };
 }
 
 export async function fetchBookingById(

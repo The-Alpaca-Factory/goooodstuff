@@ -1,5 +1,6 @@
 import type { SupabaseClient as BaseSupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
+import { connectivity, reportingFetch } from './connectivity';
 
 type SupabaseClient = BaseSupabaseClient<Database>;
 
@@ -73,6 +74,7 @@ export function getSupabase(): Promise<SupabaseClient> {
   clientPromise ??= import('@supabase/supabase-js').then(
     ({ createClient }) =>
       createClient<Database>(supabaseUrl, supabaseAnonKey, {
+        global: { fetch: reportingFetch },
         auth: {
           persistSession: true,
           autoRefreshToken: true,
@@ -154,7 +156,10 @@ function deferredChain(steps: ChainStep[]): unknown {
           getSupabase()
             .then(
               (client) => replay(client, steps),
-              (error: unknown) => loadFailure(steps, error),
+              (error: unknown) => {
+                connectivity.reportNetworkFailure();
+                return loadFailure(steps, error);
+              },
             )
             .then(onFulfilled, onRejected);
       }

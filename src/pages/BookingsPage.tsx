@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
 import { useAuthSession } from '../store/auth';
@@ -75,14 +76,17 @@ export default function BookingsPage() {
 
         <h1 className="gs-title text-[26px] text-foreground">My Bookings</h1>
 
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-label="Open menu"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
-        >
-          <Menu size={21} />
-        </button>
+        <div className="flex items-center gap-2">
+          <NotificationBell from="/bookings" />
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open menu"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
+          >
+            <Menu size={21} />
+          </button>
+        </div>
       </header>
 
       {!requiresSignIn && (
