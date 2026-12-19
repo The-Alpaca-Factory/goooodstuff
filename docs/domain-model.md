@@ -86,15 +86,15 @@ A **Host** runs a **Studio** and publishes **Listings** (hands-on local gatherin
 
 ## 2. Subdomains
 
-| Subdomain                | Kind       | What it covers                                                                                              | Main terms                                                                     |
-| ------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **Booking & Payment**    | Core       | Turning interest into a paid, verified, checked-in **Seat**. This is what makes Goooodstuff different.      | Booking, Seat Hold, Transfer Slip, Slip Check, Ticket, Check-in, Refund        |
-| **Catalog & Scheduling** | Core       | What **Hosts** offer and when.                                                                              | Listing, Package Option, Session, Capacity, Seat, Cancellation Policy          |
-| **Host & Studio**        | Supporting | Becoming a **Host**, running a **Studio**, **Host Verification**, **Host Contact**.                         | Host, Studio, Host Onboarding, Host Verification, Platform Admin, Host Contact |
-| **Discovery**            | Supporting | Finding the right **Listing**.                                                                              | Discover, For You, Interests, Favorite Neighborhood, Saved Listing             |
-| **Reputation**           | Supporting | Verified feedback from real **Guests**.                                                                     | Review                                                                         |
-| **Identity**             | Generic    | Sign-in, **Auth sessions** and profiles. Off-the-shelf (Supabase Auth).                                     | User, Visitor, Auth session                                                    |
-| **Notifications**        | Generic    | Emails sent when a **Booking** or **Host Verification** changes. Off-the-shelf (Resend through the Worker). | Domain events (section 5)                                                      |
+| Subdomain                | Kind       | What it covers                                                                                              | Main terms                                                                                        |
+| ------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Booking & Payment**    | Core       | Turning interest into a paid, verified, checked-in **Seat**. This is what makes Goooodstuff different.      | Booking, Seat Hold, Transfer Slip, Slip Check, Ticket, Check-in, Refund                           |
+| **Catalog & Scheduling** | Core       | What **Hosts** offer and when.                                                                              | Listing, Draft, Published, Category, Package Option, Session, Capacity, Seat, Cancellation Policy |
+| **Host & Studio**        | Supporting | Becoming a **Host**, running a **Studio**, **Host Verification**, **Host Contact**.                         | Host, Studio, Host Onboarding, Host Verification, Platform Admin, Host Contact                    |
+| **Discovery**            | Supporting | Finding the right **Listing**.                                                                              | Discover, For You, Interests, Favorite Neighborhood, Saved Listing                                |
+| **Reputation**           | Supporting | Verified feedback from real **Guests**.                                                                     | Review                                                                                            |
+| **Identity**             | Generic    | Sign-in, **Auth sessions** and profiles. Off-the-shelf (Supabase Auth).                                     | User, Visitor, Auth session                                                                       |
+| **Notifications**        | Generic    | Emails sent when a **Booking** or **Host Verification** changes. Off-the-shelf (Resend through the Worker). | Domain events (section 5)                                                                         |
 
 The repo has **one bounded context** and one glossary (see `docs/agents/domain.md`). The subdomains above are modules inside it, not separate contexts. Split into several contexts (with a `GLOSSARY-MAP.md`) only if one word starts to mean two different things in two areas.
 
@@ -130,11 +130,19 @@ An aggregate is a cluster of data that changes together and has one entry point 
 ### Listing
 
 - **Root:** Listing (table `listings`). Belongs to one **Studio**.
-- **Holds:** content, **Category**, location and Google Maps link, price and youth price, **Package Options** (`pricing_options`), **Cancellation Policy**, **Static PromptPay QR**, **Published**/**Paused**, rating summary.
+- **Holds:** photos (`images`), title, multi-select **Categories** (`categories`, `custom_categories`) synced with `category` and `custom_category_label`, skill level, free-text IG/FB caption (`about.intro`) with auto-derived `tagline` (≤ 140 chars), optional `highlights` chips, optional `about.takeHome`, kids age-range option (`youth_allowed`, `youth_note`, flat `youth_price = price`), location (`google_maps_url`, `meeting_point`, `meeting_note`, `neighborhood`), price and **Package Options** (`pricing_options`), **Cancellation Policy**, per-**Listing** **Static PromptPay QR**, **Draft**/**Published** status (stored as `'paused'`/`'published'`), and rating summary.
 - **Rules:**
-  - Title cannot be empty, and price (including any **Package Option** price) is never negative.
-  - A new **Listing** starts **Paused**.
-  - **Publish gate:** a **Paid Listing** (base price above ฿0 or at least one paid **Package Option**) can be **Published** only if its **Studio** is **Approved** and has a **Static PromptPay QR**. A **Free Listing** can be **Published** by any **Studio**.
+  - Title cannot be empty (required to save a **Draft** or **Publish**), and price (including any **Package Option** price) is never negative.
+  - A new **Listing** (or one created via 1-tap Duplicate) starts as a **Draft** (stored as `'paused'` in `listings.status` for backward compatibility) with 0 **Sessions**.
+  - **One-way lifecycle:** **Draft** → **Published**. Once **Published**, a **Listing** cannot revert to **Draft** (`'published'` → `'paused'` is blocked).
+  - **Multi-select categories:** `categories` and `custom_categories` store all selected **Categories** and custom specialties, keeping `category` and `custom_category_label` synced to the first selection; **Discover** and **For You** match any selected entry.
+  - **Caption & highlights:** `about.intro` accepts free-text IG/FB captions (preserving line breaks and emojis), from which a single-line plain-text `tagline` (≤ 140 chars) is auto-derived; `highlights` stores quick-tap highlight chips and `about.takeHome` captures what **Guests** take home.
+  - **Kids age-range option:** Defaults to off (`youth_allowed = false`, `youth_note = "Adults only (18+)"`). When enabled (`youth_allowed = true`), requires a valid age range (`0 <= min <= max <= 17`), formats `youth_note` (`"Ages X–Y"` or `"Ages X+"`), and uses flat `youth_price = price`.
+  - **Venue inheritance & override:** A **Listing** inherits its **Studio**'s default venue and Google Maps link (`default_meeting_point`, `default_meeting_note`, `default_google_maps_url`) with a per-**Listing** override for pop-up or alternate venues; `neighborhood` is populated from `studio.primary_neighborhood` (with `'Bangkok'` fallback).
+  - **Per-Listing Static PromptPay QR:** **Static PromptPay QR** is configured per **Listing** only (no **Studio** default QR).
+  - **Unapproved Studio ฿0 default & UI lock:** New **Listings** default to ฿0; for **Studios** whose **Verification Status** is not **Approved**, price is locked to ฿0 in the UI in #195 (with the Postgres trigger tracked separately in #327).
+  - **1-tap Duplicate:** Clones an existing **Listing** (photos, `"<Title> (Copy)"`, categories, skill level, caption/`about`, highlights, kids option, location/Google Maps link, duration, capacity, pricing, **Cancellation Policy**, and per-**Listing** **Static PromptPay QR**) into a new **Draft** with 0 **Sessions**.
+  - **Publish gate:** Publishing requires ≥ 1 photo, title, ≥ 1 **Category**, non-empty `about.intro`, effective location with an `https://` Google Maps link, valid price ≥ 0, ≥ 1 upcoming **Session**, and—for a **Paid Listing** (base price above ฿0 or at least one paid **Package Option**)—an **Approved** **Studio** with a per-**Listing** **Static PromptPay QR**. A **Free Listing** can be **Published** by any **Studio**.
   - The rating summary is computed from **Reviews**. Nobody edits it by hand.
 
 ### Session
@@ -229,7 +237,13 @@ stateDiagram-v2
 
 ### Listing
 
-`Paused` → `Published` (passes the publish gate) → `Paused` (Host hides it). New **Listings** start **Paused**.
+```mermaid
+stateDiagram-v2
+  [*] --> Draft: New Listing or 1-tap Duplicate (0 Sessions)
+  Draft --> Published: Passes publish validation & publish gate (one-way)
+```
+
+One-way lifecycle: new **Listings** and duplicated **Listings** start as **Draft** (stored as `'paused'` in `listings.status` for backward compatibility) and move to **Published** once they pass publish validation and the publish gate. A **Published** **Listing** cannot revert to **Draft**.
 
 ### Studio (Host Verification)
 
@@ -244,7 +258,7 @@ stateDiagram-v2
 
 ## 5. Domain events
 
-Events are named in the past tense and each one sends an email. The **Booking** events are sent by `worker/routes/bookingLifecycle.ts`, which builds the email. Services send them through the `BookingNotifier` in `src/lib/bookingNotifications.ts`. The **Host Verification** events live in `worker/routes/hostVerification.ts`.
+Events are named in the past tense. Each one sends an email, and each one except `slip_overdue` and `host_applied` also writes a **Notification** row for its recipient. Postgres triggers on `bookings` and `studios` write the rows (`supabase/migrations/202612190400_notifications.sql`), so every path is covered. A **Booking** cancelled while its **Session** is already cancelled counts as `session_cancelled`, otherwise as `guest_cancelled`. No row is written for a **Walk-in Guest**, or for a **Free Listing** **Booking** created as **Confirmed**. The **Booking** events are sent by `worker/routes/bookingLifecycle.ts`, which builds the email. Services send them through the `BookingNotifier` in `src/lib/bookingNotifications.ts`. The **Host Verification** events live in `worker/routes/hostVerification.ts`.
 
 | Event               | Raised when                                                      | Told                    |
 | ------------------- | ---------------------------------------------------------------- | ----------------------- |
@@ -276,7 +290,8 @@ Events are named in the past tense and each one sends an email. The **Booking** 
 | Read **Studio** **Host Contact**                 | `get_booking_host_contact` RPC                                                                               |
 | Edit a **Session**                               | `host_update_session` RPC                                                                                    |
 | Write a **Review**                               | `submit_listing_review` RPC                                                                                  |
-| Publish a **Listing**                            | `enforce_listing_publish_gate` trigger                                                                       |
+| Publish a **Listing**                            | `enforce_listing_publish_gate` trigger, `validatePublishListing`                                             |
+| Duplicate a **Listing**                          | `duplicateListing` (clones into a **Draft** with 0 **Sessions**)                                             |
 
 The frontend calls these through `src/services/` and keeps local state in `src/store/AppStoreContext.tsx`.
 
@@ -284,15 +299,16 @@ The frontend calls these through `src/services/` and keeps local state in `src/s
 
 These names predate the glossary. Use the glossary word in new code, and rename the old ones when you next touch that area. Do not rename the `localStorage` keys without following rule 4 in `AGENTS.md`.
 
-| In the code                                                          | Glossary word                                            |
-| -------------------------------------------------------------------- | -------------------------------------------------------- |
-| `Booking.activitySlug`, `activityTitle`, `activityImage`; "activity" | **Listing**                                              |
-| `Listing.slots`, `nextSlotLabel`, "slot"                             | **Session**                                              |
-| `Booking.status` holding `upcoming`/`completed`/`cancelled`          | My Bookings tab (`BookingTab`), not a **Booking Status** |
-| "Explorer" in onboarding and profile copy                            | **Guest**                                                |
-| "Workshop Host" in profile copy                                      | **Host** (marketing copy may still say "workshop")       |
-| `Listing.maxGroupSize`                                               | default **Capacity** for new **Sessions**                |
-| `profiles` table                                                     | **User**                                                 |
+| In the code                                                          | Glossary word                                                   |
+| -------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `Booking.activitySlug`, `activityTitle`, `activityImage`; "activity" | **Listing**                                                     |
+| `Listing.slots`, `nextSlotLabel`, "slot"                             | **Session**                                                     |
+| `Booking.status` holding `upcoming`/`completed`/`cancelled`          | My Bookings tab (`BookingTab`), not a **Booking Status**        |
+| "Explorer" in onboarding and profile copy                            | **Guest**                                                       |
+| "Workshop Host" in profile copy                                      | **Host** (marketing copy may still say "workshop")              |
+| `Listing.maxGroupSize`                                               | default **Capacity** for new **Sessions**                       |
+| `profiles` table                                                     | **User**                                                        |
+| `listings.status = 'paused'` (`ListingStatus` `'paused'`)            | **Draft** (DB value `'paused'` kept for backward compatibility) |
 
 ## 8. How to change the language
 

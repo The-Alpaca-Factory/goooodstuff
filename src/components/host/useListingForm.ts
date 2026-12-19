@@ -3,14 +3,15 @@ import { useForm } from '@tanstack/react-form';
 import type { AnyFormApi } from '@tanstack/react-form';
 import type { StudioRow } from '../../lib/supabase';
 import {
-  buildListingFormValuesFromListing,
-  buildNewListingFormValues,
-  resolveNeighborhoodFields,
-  toListingFieldErrors,
-  validateListingForm,
-  type ListingErrorField,
-  type ListingFormFields,
-  type resolveListingFormDefaults,
+  buildNewWizardFormValues,
+  buildWizardFormValuesFromListing,
+  hasStudioDefaultLocation,
+  normalizeListingCategories,
+  validateDraftListing,
+  validatePublishListing,
+  type ListingValidationContext,
+  type ListingWizardErrorField,
+  type ListingWizardValues,
 } from '../../utils/listingForm';
 import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
 import type { Listing, ListingStatus } from '../../types';
@@ -19,11 +20,14 @@ interface UseListingFormArgs {
   existingListing: Listing | undefined;
   isEditMode: boolean;
   activeStudio: StudioRow | null | undefined;
-  defaults: ReturnType<typeof resolveListingFormDefaults>;
+  validationContext: ListingValidationContext;
   setSubmitError: (value: string | null) => void;
-  onSubmit: (values: ListingFormFields, targetStatus: ListingStatus) => unknown;
+  onSubmit: (
+    values: ListingWizardValues,
+    targetStatus: ListingStatus,
+  ) => unknown;
   onSubmitInvalid: (
-    values: ListingFormFields,
+    values: ListingWizardValues,
     targetStatus: ListingStatus,
   ) => void;
 }
@@ -32,26 +36,36 @@ export function useListingForm({
   existingListing,
   isEditMode,
   activeStudio,
-  defaults,
+  validationContext,
   setSubmitError,
   onSubmit,
   onSubmitInvalid,
 }: UseListingFormArgs) {
-  // The validator gets no submit meta, so it reads the target status from here
+  // The validator gets no submit meta, so it reads target status and studio context from refs
   const targetStatusRef = useRef<ListingStatus>('paused');
+  const validationContextRef =
+    useRef<ListingValidationContext>(validationContext);
+  validationContextRef.current = validationContext;
+  const activeStudioRef = useRef<StudioRow | null | undefined>(activeStudio);
+  activeStudioRef.current = activeStudio;
+
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
-  const [defaultValues] = useState(() => buildNewListingFormValues(defaults));
+  const [defaultValues] = useState(() =>
+    buildNewWizardFormValues(activeStudio),
+  );
 
   const form = useForm({
     defaultValues,
     onSubmitMeta: { targetStatus: 'paused' } as { targetStatus: ListingStatus },
     validators: {
-      onSubmit: ({ value }) =>
-        toFormErrors(
-          toListingFieldErrors(
-            validateListingForm(value, targetStatusRef.current),
-          ),
-        ),
+      onSubmit: ({ value }) => {
+        const ctx = validationContextRef.current;
+        const errors =
+          targetStatusRef.current === 'paused'
+            ? validateDraftListing(value, ctx)
+            : validatePublishListing(value, ctx);
+        return toFormErrors(errors);
+      },
     },
     onSubmitInvalid: ({ value, meta }) =>
       onSubmitInvalid(value, meta.targetStatus),
@@ -66,39 +80,33 @@ export function useListingForm({
 
   useEffect(() => {
     if (isEditMode || !activeStudio) return;
-    // A field the Host typed in is never replaced; every other one follows the Studio
+    // A field the Host touched is never replaced; untouched Studio-derived fields track the Studio
     const options = { dontUpdateMeta: true, dontValidate: true };
     const dirty = (
       name:
-        | 'hostName'
-        | 'hostBio'
-        | 'neighborhood'
-        | 'isOtherNeighborhood'
-        | 'customNeighborhood',
+        | 'categories'
+        | 'useStudioLocation'
+        | 'googleMapsUrl'
+        | 'saveLocationAsStudioDefault',
     ) => form.getFieldMeta(name)?.isDirty;
-    if (!dirty('hostName'))
-      form.setFieldValue('hostName', activeStudio.name, options);
-    if (!dirty('hostBio'))
-      form.setFieldValue('hostBio', activeStudio.bio || '', options);
-    const area = activeStudio.primary_neighborhood?.trim();
-    if (
-      area &&
-      !dirty('neighborhood') &&
-      !dirty('isOtherNeighborhood') &&
-      !dirty('customNeighborhood')
-    ) {
-      const fields = resolveNeighborhoodFields(area);
-      form.setFieldValue('neighborhood', fields.neighborhood, options);
-      form.setFieldValue(
-        'isOtherNeighborhood',
-        fields.isOtherNeighborhood,
-        options,
+
+    if (!dirty('categories')) {
+      const studioCategories = normalizeListingCategories(
+        activeStudio.teaching_categories,
       );
       form.setFieldValue(
-        'customNeighborhood',
-        fields.customNeighborhood,
+        'categories',
+        studioCategories.length === 1 ? [studioCategories[0]] : [],
         options,
       );
+    }
+
+    const studioHasLoc = hasStudioDefaultLocation(activeStudio);
+    if (!dirty('useStudioLocation') && !dirty('googleMapsUrl')) {
+      form.setFieldValue('useStudioLocation', studioHasLoc, options);
+    }
+    if (!dirty('saveLocationAsStudioDefault')) {
+      form.setFieldValue('saveLocationAsStudioDefault', !studioHasLoc, options);
     }
   }, [form, isEditMode, activeStudio]);
 
@@ -118,9 +126,10 @@ export function useListingForm({
     const key = listing.id ?? listing.slug;
     if (filledListingId.current === key) return;
     filledListingId.current = key;
-    form.reset(buildListingFormValuesFromListing(listing), {
-      keepDefaultValues: true,
-    });
+    form.reset(
+      buildWizardFormValuesFromListing(listing, activeStudioRef.current),
+      { keepDefaultValues: true },
+    );
     setSubmitError(null);
   }, [form, isEditMode, existingKey, setSubmitError]);
 
@@ -129,10 +138,9 @@ export function useListingForm({
 
 export type ListingFormApi = ReturnType<typeof useListingForm>['form'];
 
-// Clears only the errors the old screen cleared: the library would clear a field's own error on any change
 export function clearListingErrors(
   form: AnyFormApi,
-  ...names: ListingErrorField[]
+  ...names: ListingWizardErrorField[]
 ): void {
   for (const name of names) {
     if (!form.getFieldMeta(name)?.errorMap.onSubmit) continue;

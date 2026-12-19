@@ -136,6 +136,7 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 // The push service replaced the subscription. Subscribe again; the app saves it on its next start (src/pwa/pushClient.ts).
+// With no old subscription there are no options to copy, so nothing is done: the User turns push on again from the Profile.
 self.addEventListener('pushsubscriptionchange', (event) => {
   const change = event as Event & {
     oldSubscription?: PushSubscription | null;

@@ -4,7 +4,7 @@ import { clearAppBadge, pushClient } from '../pwa/pushClient';
 
 // At start-up: clear the icon badge, and save the subscription again if the push service changed it
 export function PushSync() {
-  const { user } = useAuthSession();
+  const { user, authLoading } = useAuthSession();
   const userId = user?.id ?? null;
   const previousUserId = useRef<string | null>(null);
 
@@ -18,12 +18,14 @@ export function PushSync() {
   }, []);
 
   useEffect(() => {
+    // The user id is null while the session loads, which must not wipe a valid subscription
+    if (authLoading) return;
     // Whatever ended the session, the phone must not keep the old User's subscription
     void pushClient
       .userChanged(previousUserId.current, userId)
-      .then(() => (userId ? pushClient.resync(userId) : undefined));
+      .then(() => pushClient.resync(userId));
     previousUserId.current = userId;
-  }, [userId]);
+  }, [userId, authLoading]);
 
   return null;
 }

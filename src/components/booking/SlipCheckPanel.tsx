@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { AlertCircle, Loader2, ScanSearch, UserCheck } from 'lucide-react';
 import {
   replaceTransferSlip,
@@ -7,6 +7,7 @@ import {
 } from '../../services/bookingsService';
 import { readSlipRef, requestSlipCheck } from '../../services/slipCheckService';
 import { canReplaceSlip, guestSlipState } from '../../utils/slipCheck';
+import { setUpdateUploading } from '../../pwa/updateState';
 import { compressSlipImage } from '../../utils/transferSlipImage';
 
 interface SlipCheckPanelProps {
@@ -26,6 +27,12 @@ export function SlipCheckPanel({
 }: SlipCheckPanelProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // A reload during the upload would lose the slip, so the update message waits
+  useEffect(() => {
+    setUpdateUploading(busy);
+    return () => setUpdateUploading(false);
+  }, [busy]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { slipCheck } = booking;
 

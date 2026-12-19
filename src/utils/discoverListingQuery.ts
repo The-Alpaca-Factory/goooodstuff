@@ -1,4 +1,5 @@
 import type { SheetFilters } from './discoverFilters';
+import { listingMatchesCategories } from './discoverFilters';
 import { getPersonalizationScore } from './personalization';
 import { compareByTopRated } from './listingSort';
 import type { Listing, SortOption, UserProfile } from '../types';
@@ -38,7 +39,9 @@ export function filterDiscoverListings(
         listing.title,
         listing.neighborhood,
         listing.category,
+        ...(listing.categories ?? []),
         listing.customCategoryLabel ?? '',
+        ...(listing.customCategories ?? []),
         listing.meetingPoint,
         listing.hostName,
         listing.tagline,
@@ -53,10 +56,7 @@ export function filterDiscoverListings(
       if (!daySessionTimes || daySessionTimes.length === 0) return false;
     }
 
-    if (
-      sheetFilters.categories.length > 0 &&
-      !sheetFilters.categories.includes(listing.category)
-    ) {
+    if (!listingMatchesCategories(listing, sheetFilters.categories)) {
       return false;
     }
 

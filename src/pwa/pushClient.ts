@@ -329,17 +329,32 @@ export function createPushClient(deps: PushDeps) {
     }
   }
 
-  // At start-up with permission granted: the push service may have replaced the subscription
-  async function resync(userId: string): Promise<void> {
+  // At start-up, once the Auth session is known. The marker names the User who saved this phone. Another User, or none
+  // (the session ended while the app was closed), means the subscription is not theirs: drop it and do not save, so the
+  // phone never moves to a new User without a tap. The same User whose subscription the push service replaced saves again.
+  async function resync(userId: string | null): Promise<void> {
+    const marker = deps.storage?.getItem(PUSH_SYNCED_KEY);
+    if (!marker) return;
+    if (marker.split('|')[0] !== userId) {
+      try {
+        if (deps.supported()) {
+          const reg = await deps.currentRegistration();
+          await (await reg?.pushManager.getSubscription())?.unsubscribe();
+        }
+        deps.storage?.removeItem(PUSH_SYNCED_KEY);
+      } catch {
+        // Keep the marker so the next start tries the unsubscribe again
+      }
+      return;
+    }
+    if (!userId) return;
     if (!deps.supported() || deps.permission() !== 'granted') return;
     const status = await getStatus();
     if (!status.enabled) return;
     const reg = await deps.currentRegistration().catch(() => null);
     const sub = await reg?.pushManager.getSubscription().catch(() => null);
     if (!sub) return;
-    if (deps.storage?.getItem(PUSH_SYNCED_KEY) === fingerprint(sub, userId)) {
-      return;
-    }
+    if (marker === fingerprint(sub, userId)) return;
     await save(sub, userId).catch(() => undefined);
   }
 

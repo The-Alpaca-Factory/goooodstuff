@@ -71,18 +71,50 @@ isOneToOne: false
                   ]
                 },"listings": {
                   Row: {
-                    "about": NonNullable<Json>,"cancellation_policy": string,"category": string,"created_at": string,"custom_category_label": string | null,"duration_hours": number,"google_maps_url": string | null,"highlights": (string)[],"id": string,"images": NonNullable<Json>,"level": string,"max_group_size": number,"meeting_note": string,"meeting_point": string,"neighborhood": string,"price": number,"pricing_options": NonNullable<Json>,"promptpay_account_name": string | null,"promptpay_id": string | null,"promptpay_qr_url": string | null,"promptpay_target": string | null,"promptpay_target_type": string | null,"rating_avg": number,"review_count": number,"schedule_config": Json | null,"slug": string,"status": string,"studio_id": string,"tagline": string,"title": string,"updated_at": string,"youth_allowed": boolean,"youth_note": string | null,"youth_price": number,"listing_payment_destination": Json | null
+                    "about": NonNullable<Json>,"cancellation_policy": string,"categories": (string)[],"category": string,"created_at": string,"custom_categories": (string)[],"custom_category_label": string | null,"duration_hours": number,"google_maps_url": string | null,"highlights": (string)[],"id": string,"images": NonNullable<Json>,"level": string,"max_group_size": number,"meeting_note": string,"meeting_point": string,"neighborhood": string,"price": number,"pricing_options": NonNullable<Json>,"promptpay_account_name": string | null,"promptpay_id": string | null,"promptpay_qr_url": string | null,"promptpay_target": string | null,"promptpay_target_type": string | null,"rating_avg": number,"review_count": number,"schedule_config": Json | null,"slug": string,"status": string,"studio_id": string,"tagline": string,"title": string,"updated_at": string,"video": Json | null,"youth_allowed": boolean,"youth_note": string | null,"youth_price": number,"listing_payment_destination": Json | null
                   }
                   ComputedFields: "listing_payment_destination"
                   Insert: {
-                    "about"?: NonNullable<Json>,"cancellation_policy"?: string,"category": string,"created_at"?: string,"custom_category_label"?: string | null,"duration_hours"?: number,"google_maps_url"?: string | null,"highlights"?: (string)[],"id"?: string,"images"?: NonNullable<Json>,"level"?: string,"max_group_size"?: number,"meeting_note"?: string,"meeting_point"?: string,"neighborhood": string,"price": number,"pricing_options"?: NonNullable<Json>,"promptpay_account_name"?: string | null,"promptpay_id"?: string | null,"promptpay_qr_url"?: string | null,"promptpay_target"?: string | null,"promptpay_target_type"?: string | null,"rating_avg"?: number,"review_count"?: number,"schedule_config"?: Json | null,"slug": string,"status"?: string,"studio_id": string,"tagline"?: string,"title": string,"updated_at"?: string,"youth_allowed"?: boolean,"youth_note"?: string | null,"youth_price"?: number
+                    "about"?: NonNullable<Json>,"cancellation_policy"?: string,"categories"?: (string)[],"category": string,"created_at"?: string,"custom_categories"?: (string)[],"custom_category_label"?: string | null,"duration_hours"?: number,"google_maps_url"?: string | null,"highlights"?: (string)[],"id"?: string,"images"?: NonNullable<Json>,"level"?: string,"max_group_size"?: number,"meeting_note"?: string,"meeting_point"?: string,"neighborhood": string,"price": number,"pricing_options"?: NonNullable<Json>,"promptpay_account_name"?: string | null,"promptpay_id"?: string | null,"promptpay_qr_url"?: string | null,"promptpay_target"?: string | null,"promptpay_target_type"?: string | null,"rating_avg"?: number,"review_count"?: number,"schedule_config"?: Json | null,"slug": string,"status"?: string,"studio_id": string,"tagline"?: string,"title": string,"updated_at"?: string,"video"?: Json | null,"youth_allowed"?: boolean,"youth_note"?: string | null,"youth_price"?: number
                   }
                   Update: {
-                    "about"?: NonNullable<Json>,"cancellation_policy"?: string,"category"?: string,"created_at"?: string,"custom_category_label"?: string | null,"duration_hours"?: number,"google_maps_url"?: string | null,"highlights"?: (string)[],"id"?: string,"images"?: NonNullable<Json>,"level"?: string,"max_group_size"?: number,"meeting_note"?: string,"meeting_point"?: string,"neighborhood"?: string,"price"?: number,"pricing_options"?: NonNullable<Json>,"promptpay_account_name"?: string | null,"promptpay_id"?: string | null,"promptpay_qr_url"?: string | null,"promptpay_target"?: string | null,"promptpay_target_type"?: string | null,"rating_avg"?: number,"review_count"?: number,"schedule_config"?: Json | null,"slug"?: string,"status"?: string,"studio_id"?: string,"tagline"?: string,"title"?: string,"updated_at"?: string,"youth_allowed"?: boolean,"youth_note"?: string | null,"youth_price"?: number
+                    "about"?: NonNullable<Json>,"cancellation_policy"?: string,"categories"?: (string)[],"category"?: string,"created_at"?: string,"custom_categories"?: (string)[],"custom_category_label"?: string | null,"duration_hours"?: number,"google_maps_url"?: string | null,"highlights"?: (string)[],"id"?: string,"images"?: NonNullable<Json>,"level"?: string,"max_group_size"?: number,"meeting_note"?: string,"meeting_point"?: string,"neighborhood"?: string,"price"?: number,"pricing_options"?: NonNullable<Json>,"promptpay_account_name"?: string | null,"promptpay_id"?: string | null,"promptpay_qr_url"?: string | null,"promptpay_target"?: string | null,"promptpay_target_type"?: string | null,"rating_avg"?: number,"review_count"?: number,"schedule_config"?: Json | null,"slug"?: string,"status"?: string,"studio_id"?: string,"tagline"?: string,"title"?: string,"updated_at"?: string,"video"?: Json | null,"youth_allowed"?: boolean,"youth_note"?: string | null,"youth_price"?: number
                   }
                   Relationships: [
                     {
       foreignKeyName: "listings_studio_id_fkey"
+      columns: ["studio_id"]
+isOneToOne: false
+      referencedRelation: "studios"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notifications": {
+                  Row: {
+                    "booking_id": string | null,"created_at": string,"event": string,"id": string,"read_at": string | null,"recipient_id": string,"studio_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id"?: string | null,"created_at"?: string,"event": string,"id"?: string,"read_at"?: string | null,"recipient_id": string,"studio_id"?: string | null
+                  }
+                  Update: {
+                    "booking_id"?: string | null,"created_at"?: string,"event"?: string,"id"?: string,"read_at"?: string | null,"recipient_id"?: string,"studio_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_recipient_id_fkey"
+      columns: ["recipient_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_studio_id_fkey"
       columns: ["studio_id"]
 isOneToOne: false
       referencedRelation: "studios"
@@ -226,14 +258,14 @@ isOneToOne: true
           Views: {
             "public_listings": {
                   Row: {
-                    "category": string,"created_at": string,"custom_category_label": string | null,"duration_hours": number,"id": string,"images": NonNullable<Json>,"max_group_size": number,"meeting_point": string,"neighborhood": string,"price": number,"rating_avg": number,"review_count": number,"slug": string,"status": string,"studio_id": string,"tagline": string,"title": string,"youth_allowed": boolean,"youth_price": number
+                    "categories": (string)[],"category": string,"created_at": string,"custom_categories": (string)[],"custom_category_label": string | null,"duration_hours": number,"id": string,"images": NonNullable<Json>,"max_group_size": number,"meeting_point": string,"neighborhood": string,"price": number,"rating_avg": number,"review_count": number,"slug": string,"status": string,"studio_id": string,"tagline": string,"title": string,"youth_allowed": boolean,"youth_price": number
                   }
                   ComputedFields: never
                   Insert: {
-                           "category"?: string | null,"created_at"?: string | null,"custom_category_label"?: string | null,"duration_hours"?: number | null,"id"?: string | null,"images"?: Json | null,"max_group_size"?: number | null,"meeting_point"?: string | null,"neighborhood"?: string | null,"price"?: number | null,"rating_avg"?: number | null,"review_count"?: number | null,"slug"?: string | null,"status"?: string | null,"studio_id"?: string | null,"tagline"?: string | null,"title"?: string | null,"youth_allowed"?: boolean | null,"youth_price"?: number | null
+                           "categories"?: (string)[] | null,"category"?: string | null,"created_at"?: string | null,"custom_categories"?: (string)[] | null,"custom_category_label"?: string | null,"duration_hours"?: number | null,"id"?: string | null,"images"?: Json | null,"max_group_size"?: number | null,"meeting_point"?: string | null,"neighborhood"?: string | null,"price"?: number | null,"rating_avg"?: number | null,"review_count"?: number | null,"slug"?: string | null,"status"?: string | null,"studio_id"?: string | null,"tagline"?: string | null,"title"?: string | null,"youth_allowed"?: boolean | null,"youth_price"?: number | null
                          }
                         Update: {
-                           "category"?: string | null,"created_at"?: string | null,"custom_category_label"?: string | null,"duration_hours"?: number | null,"id"?: string | null,"images"?: Json | null,"max_group_size"?: number | null,"meeting_point"?: string | null,"neighborhood"?: string | null,"price"?: number | null,"rating_avg"?: number | null,"review_count"?: number | null,"slug"?: string | null,"status"?: string | null,"studio_id"?: string | null,"tagline"?: string | null,"title"?: string | null,"youth_allowed"?: boolean | null,"youth_price"?: number | null
+                           "categories"?: (string)[] | null,"category"?: string | null,"created_at"?: string | null,"custom_categories"?: (string)[] | null,"custom_category_label"?: string | null,"duration_hours"?: number | null,"id"?: string | null,"images"?: Json | null,"max_group_size"?: number | null,"meeting_point"?: string | null,"neighborhood"?: string | null,"price"?: number | null,"rating_avg"?: number | null,"review_count"?: number | null,"slug"?: string | null,"status"?: string | null,"studio_id"?: string | null,"tagline"?: string | null,"title"?: string | null,"youth_allowed"?: boolean | null,"youth_price"?: number | null
                          }
                         Relationships: [
                     {
@@ -712,6 +744,9 @@ isOneToOne: false
 "is_safe_listing_image_url":
 { Args: { "p_url": string }; Returns: boolean
                            },
+"is_valid_listing_video":
+{ Args: { "p_video": Json }; Returns: boolean
+                           },
 "listing_has_paid_pricing":
 { Args: { "p_price": number,"p_pricing_options": Json }; Returns: boolean
                            },
@@ -723,6 +758,12 @@ isOneToOne: false
                            },
 "listing_pricing_options_are_valid":
 { Args: { "p_options": Json }; Returns: boolean
+                           },
+"mark_all_notifications_read":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"mark_notification_read":
+{ Args: { "p_id": string }; Returns: undefined
                            },
 "resolve_booking_selected_options":
 { Args: { "p_listing_pricing_options": Json,"p_selected_options": Json }; Returns: {
