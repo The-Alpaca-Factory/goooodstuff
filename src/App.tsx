@@ -18,6 +18,7 @@ import { AnalyticsRouteTracker } from './components/AnalyticsRouteTracker';
 import { BookingFunnelTracker } from './components/BookingFunnelTracker';
 import { ForegroundRefresh } from './components/ForegroundRefresh';
 import { PushSync } from './components/PushSync';
+import { UpdateBanner } from './components/UpdateBanner';
 import { ToastHost } from './components/ToastHost';
 import { ListingHeroPlaceholder } from './components/listing/ListingHeroImage';
 import { readInjectedListingHero } from './services/listingHero';
@@ -99,6 +100,7 @@ export default function App() {
             <ForegroundRefresh />
             <PushSync />
             <MobileShell>
+              <UpdateBanner />
               <PageErrorBoundary>
                 <Suspense fallback={<PageFallback />}>
                   <Routes>

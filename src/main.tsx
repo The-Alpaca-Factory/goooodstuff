@@ -8,16 +8,11 @@ import { captureException, startErrorTracking } from './services/analytics';
 import { startBootListingFetch } from './services/listingQuery';
 import { pruneExpiredCheckout } from './checkout/checkout';
 import { startInstallCapture } from './pwa/installState';
-
-const RELOAD_FLAG = 'goooodstuff_chunk_reload';
-const RELOAD_COOLDOWN_MS = 60_000;
+import { reloadOnce } from './pwa/reload';
 
 // A deploy removes old hashed chunks, so a stale tab fails to load a lazy page; reload once to get the new build
 window.addEventListener('vite:preloadError', () => {
-  const last = Number(sessionStorage.getItem(RELOAD_FLAG) ?? 0);
-  if (Date.now() - last < RELOAD_COOLDOWN_MS) return;
-  sessionStorage.setItem(RELOAD_FLAG, String(Date.now()));
-  window.location.reload();
+  reloadOnce();
 });
 
 if (
@@ -54,9 +49,7 @@ if (import.meta.env.PROD) {
     'load',
     () => {
       setTimeout(() => {
-        void import('./pwa/serviceWorker').then((m) =>
-          m.registerServiceWorker(),
-        );
+        void import('./pwa/updates').then((m) => m.startUpdateDetection());
       }, 4000);
     },
     { once: true },
