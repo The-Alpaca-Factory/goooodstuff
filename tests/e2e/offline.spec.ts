@@ -199,8 +199,10 @@ test.describe('Offline detection and states (#446)', () => {
     page,
     context,
   }) => {
-    await page.goto('/discover');
-    await expect(page.getByText(`Offline Free ${token}`)).toBeVisible();
+    await page.goto(`/listings/${freeSlug}`);
+    await expect(
+      page.getByRole('heading', { name: `Offline Free ${token}` }),
+    ).toBeVisible();
 
     await context.setOffline(true);
     await expect(page.getByTestId('connectivity-banner')).toContainText(
@@ -208,18 +210,23 @@ test.describe('Offline detection and states (#446)', () => {
       { timeout: 2_000 },
     );
     // Data already on the screen stays
-    await expect(page.getByText(`Offline Free ${token}`)).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: `Offline Free ${token}` }),
+    ).toBeVisible();
     await expectBannerCoversNoButton(page);
 
     const freshTitle = `Offline Fresh ${token}`;
-    await seedListing(`offline-fresh-${token}`, 0, freshTitle);
+    await admin
+      .from('listings')
+      .update({ title: freshTitle })
+      .eq('slug', freeSlug);
     await expect(page.getByText(freshTitle)).toHaveCount(0);
 
     await context.setOffline(false);
     await expect(page.getByTestId('connectivity-banner')).toContainText(
       'Back online',
     );
-    await expect(page.getByText(freshTitle)).toBeVisible();
+    await expect(page.getByRole('heading', { name: freshTitle })).toBeVisible();
     await expect(page.getByTestId('connectivity-banner')).toHaveText('', {
       timeout: 6_000,
     });
@@ -229,7 +236,8 @@ test.describe('Offline detection and states (#446)', () => {
     page,
     context,
   }) => {
-    await page.goto('/');
+    await page.goto('/discover');
+    await expect(page.getByTestId('connectivity-banner')).toBeAttached();
     await context.setOffline(true);
     await expect(page.getByTestId('connectivity-banner')).toContainText(
       "You're offline",
@@ -242,7 +250,7 @@ test.describe('Offline detection and states (#446)', () => {
 
     await context.setOffline(false);
     await expect(
-      page.getByRole('heading', { name: `Offline Free ${token}` }),
+      page.getByRole('heading', { name: /Offline (Free|Fresh)/ }),
     ).toBeVisible();
   });
 
@@ -296,6 +304,12 @@ test.describe('Offline detection and states (#446)', () => {
         buffer: PLAIN_PNG,
       });
     const submit = page.getByRole('button', { name: /SUBMIT TRANSFER SLIP/i });
+    // With Slip Check on, a slip without a bank QR asks first; sending anyway enables the submit
+    const sendAnyway = page.getByRole('button', {
+      name: 'Send to host anyway',
+    });
+    await expect(submit.or(sendAnyway)).toBeVisible();
+    if (await sendAnyway.isVisible()) await sendAnyway.click();
     await expect(submit).toBeEnabled();
 
     await context.setOffline(true);
