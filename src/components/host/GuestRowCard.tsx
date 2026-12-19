@@ -98,6 +98,13 @@ export function GuestRowCard({
   const note = booking.guestNote?.trim() || booking.notes?.trim() || '';
   const isContactEmail = contact.includes('@');
   const checkedInTime = formatClockTime(booking.checkedInAt);
+  const selectedOptions = booking.selectedOptions?.filter(
+    (o) => o.quantity > 0,
+  );
+  const totalPackageSeats = selectedOptions?.reduce(
+    (sum, opt) => sum + opt.quantity * opt.seatsPerUnit,
+    0,
+  );
   const partySummary = formatPartySummary(booking);
 
   const { status, isOverdueSlip, overdueWindow, slipBadge } =
@@ -278,6 +285,9 @@ export function GuestRowCard({
               aria-hidden="true"
             />
             {partySummary}
+            {totalPackageSeats && totalPackageSeats > 0
+              ? ` (${totalPackageSeats} ${totalPackageSeats === 1 ? 'seat' : 'seats'})`
+              : ''}
           </span>
         </div>
 

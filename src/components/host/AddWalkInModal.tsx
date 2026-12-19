@@ -31,6 +31,7 @@ export function AddWalkInModal({
     sessionsForSelectedDate,
     adults,
     youth,
+    selectedOptions,
     sessionError,
     serverError,
     submitting,
@@ -40,6 +41,7 @@ export function AddWalkInModal({
     clearServerError,
     handleSelectDate,
     handleSelectLiveSession,
+    handleChangeOptionQuantity,
     handleSubmit,
   } = useWalkInForm({ open, listing, defaultDate, onClose, onAdded });
 
@@ -197,6 +199,8 @@ export function AddWalkInModal({
                 form={form}
                 adults={adults}
                 youth={youth}
+                selectedOptions={selectedOptions}
+                onChangeOptionQuantity={handleChangeOptionQuantity}
                 totalGuests={totalGuests}
                 maxGuests={maxGuests}
                 liveTotal={liveTotal}
@@ -283,7 +287,10 @@ export function AddWalkInModal({
               <button
                 type="submit"
                 disabled={
-                  submitting || sessionHasNoCapacity || !selectedLiveSession
+                  submitting ||
+                  sessionHasNoCapacity ||
+                  !selectedLiveSession ||
+                  totalGuests < 1
                 }
                 className="gs-btn w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               >

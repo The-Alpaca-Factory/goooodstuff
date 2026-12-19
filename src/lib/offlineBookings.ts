@@ -1,7 +1,7 @@
 // Offline copy of one User's upcoming Bookings (#447). It holds only what a Ticket needs on the day: no Transfer Slip path, signed URL, guest note, guest name, contact or price.
 // Not Cache Storage and not goooodstuff_poc_v1 (ADR 0015): the copy belongs to one User and must be easy to delete.
 import type { DbBookingStatus } from '../services/bookingsService';
-import type { ListingCategory } from '../types';
+import type { ListingCategory, SelectedBookingOption } from '../types';
 
 export const OFFLINE_RETENTION_MS = 24 * 60 * 60 * 1000;
 
@@ -29,6 +29,7 @@ export interface OfflineBooking {
   endsAt: string;
   adults: number;
   youths: number;
+  selectedOptions?: SelectedBookingOption[];
   savedAt: number;
 }
 

@@ -51,9 +51,9 @@ describe('listing hero markup', () => {
     });
   }
 
-  it('uses the same 300px box as the carousel', () => {
-    expect(LISTING_HERO_BOX_CLASS).toContain('h-[300px]');
-    expect(buildHeroPlaceholder('/a.webp', '')).toContain('height:300px');
+  it('uses the same 4:5 box as the carousel', () => {
+    expect(LISTING_HERO_BOX_CLASS).toContain('aspect-[4/5]');
+    expect(buildHeroPlaceholder('/a.webp', '')).toContain('aspect-ratio:4/5');
   });
 });
 

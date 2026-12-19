@@ -365,6 +365,7 @@ export default function ListingDetailPage() {
               )}
 
               <ListingLinkRows
+                about={listing.about}
                 displayedRating={displayedRating}
                 displayedReviewCount={displayedReviewCount}
                 canSubmitReview={canSubmitReview}
@@ -392,6 +393,7 @@ export default function ListingDetailPage() {
 
       <ListingBookBar
         price={listing.price}
+        pricingOptions={listing.pricingOptions}
         bookPath={bookPath}
         origin={origin}
         requiresSignIn={requiresSignIn}

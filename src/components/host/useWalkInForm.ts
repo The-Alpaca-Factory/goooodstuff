@@ -5,6 +5,12 @@ import { track } from '../../services/analytics';
 import { useRefreshSeats } from './useRefreshSeats';
 import { useAppStore } from '../../store/appStore';
 import type { Booking, Listing, Session } from '../../types';
+import {
+  getTotalOptionSeats,
+  optionQuantitiesToInputs,
+  type OptionQuantities,
+} from '../../utils/bookingOptions';
+import { computeBookingTotal } from '../../utils/bookingTotal';
 import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
 import {
   WALK_IN_NAME_ERROR,
@@ -16,6 +22,7 @@ import {
   getWalkInSeatError,
   guestsAfterDateChange,
   guestsAfterSessionChange,
+  optionsAfterSessionChange,
   pickSessionOnDate,
   resolveSelectedSession,
   type WalkInFormValues,
@@ -70,9 +77,15 @@ export function useWalkInForm({
   const [serverError, setServerError] = useState<string | null>(null);
   const openedRef = useRef(false);
   const hadSessionsRef = useRef(false);
+  const pricingOptions = useMemo(
+    () => listing.pricingOptions ?? [],
+    [listing.pricingOptions],
+  );
+  const hasPricingOptions = pricingOptions.length > 0;
+
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
   const [defaultValues] = useState<WalkInFormValues>(() =>
-    buildWalkInValues(liveSessions, initialDate),
+    buildWalkInValues(liveSessions, initialDate, pricingOptions),
   );
 
   const form = useForm({
@@ -96,7 +109,16 @@ export function useWalkInForm({
         setSessionError(WALK_IN_NO_SESSION_ERROR);
         return;
       }
-      const totalGuests = value.adults + value.youth;
+      const selectedOptionInputs = hasPricingOptions
+        ? optionQuantitiesToInputs(value.selectedOptions, pricingOptions)
+        : [];
+      const totalGuests = hasPricingOptions
+        ? getTotalOptionSeats(value.selectedOptions, pricingOptions)
+        : value.adults + value.youth;
+      if (hasPricingOptions && totalGuests < 1) {
+        setSessionError('Please select at least one package option.');
+        return;
+      }
       const seatError = getWalkInSeatError(session, totalGuests);
       if (seatError) {
         setSessionError(seatError);
@@ -108,10 +130,13 @@ export function useWalkInForm({
         sessionId: session.id,
         guestName,
         guestContact: value.guestContact.trim(),
-        adults: value.adults,
-        youths: listing.youthAllowed ? value.youth : 0,
+        adults: hasPricingOptions ? totalGuests : value.adults,
+        youths: hasPricingOptions ? 0 : listing.youthAllowed ? value.youth : 0,
         guestNote: value.guestNote.trim() || null,
         checkInNow: value.checkInNow,
+        ...(selectedOptionInputs.length > 0
+          ? { selectedOptions: selectedOptionInputs }
+          : {}),
       });
 
       if (error || !booking) {
@@ -144,13 +169,17 @@ export function useWalkInForm({
   );
   const adults = useSelector(form.store, (state) => state.values.adults);
   const youth = useSelector(form.store, (state) => state.values.youth);
+  const selectedOptions = useSelector(
+    form.store,
+    (state) => state.values.selectedOptions,
+  );
 
   useEffect(() => {
     if (!open) {
       openedRef.current = false;
       return;
     }
-    const start = buildWalkInValues(liveSessions, initialDate);
+    const start = buildWalkInValues(liveSessions, initialDate, pricingOptions);
     if (!openedRef.current) {
       openedRef.current = true;
       hadSessionsRef.current = liveSessions.length > 0;
@@ -176,7 +205,7 @@ export function useWalkInForm({
     form.setFieldValue('selectedSessionId', '');
     // With no Session left, the picker's empty message is enough
     setSessionError(liveSessions.length > 0 ? WALK_IN_NO_SESSION_ERROR : null);
-  }, [open, initialDate, liveSessions, form]);
+  }, [open, initialDate, liveSessions, pricingOptions, form]);
 
   useEffect(() => {
     if (!open) return;
@@ -199,10 +228,19 @@ export function useWalkInForm({
 
   const maxGuests = Math.max(0, selectedLiveSession?.remainingSeats ?? 0);
 
-  const totalGuests = adults + youth;
-  const liveTotal =
-    adults * listing.price +
-    (listing.youthAllowed ? youth * listing.youthPrice : 0);
+  const selectedOptionInputs = hasPricingOptions
+    ? optionQuantitiesToInputs(selectedOptions, pricingOptions)
+    : undefined;
+  const totalGuests = hasPricingOptions
+    ? getTotalOptionSeats(selectedOptions, pricingOptions)
+    : adults + youth;
+  const liveTotal = computeBookingTotal({
+    listing,
+    session: selectedLiveSession,
+    adults,
+    youths: listing.youthAllowed ? youth : 0,
+    selectedOptions: selectedOptionInputs,
+  }).total;
 
   const clearServerError = () => setServerError(null);
 
@@ -215,6 +253,12 @@ export function useWalkInForm({
     form.setFieldValue('selectedSessionId', preferred?.id ?? '');
     form.setFieldValue('adults', next.adults);
     form.setFieldValue('youth', next.youth);
+    if (hasPricingOptions) {
+      form.setFieldValue(
+        'selectedOptions',
+        optionsAfterSessionChange(selectedOptions, pricingOptions, preferred),
+      );
+    }
   };
 
   const handleSelectLiveSession = (session: Session) => {
@@ -224,6 +268,32 @@ export function useWalkInForm({
     form.setFieldValue('selectedSessionId', session.id);
     form.setFieldValue('adults', next.adults);
     form.setFieldValue('youth', next.youth);
+    if (hasPricingOptions) {
+      form.setFieldValue(
+        'selectedOptions',
+        optionsAfterSessionChange(selectedOptions, pricingOptions, session),
+      );
+    }
+  };
+
+  const handleChangeOptionQuantity = (
+    optionId: string,
+    nextQuantity: number,
+  ) => {
+    setSessionError(null);
+    setServerError(null);
+    const candidate: OptionQuantities = {
+      ...selectedOptions,
+      [optionId]: Math.max(0, Math.floor(nextQuantity)),
+    };
+    form.setFieldValue(
+      'selectedOptions',
+      optionsAfterSessionChange(
+        candidate,
+        pricingOptions,
+        selectedLiveSession ?? undefined,
+      ),
+    );
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -242,6 +312,7 @@ export function useWalkInForm({
     sessionsForSelectedDate,
     adults,
     youth,
+    selectedOptions,
     sessionError,
     serverError,
     submitting,
@@ -251,6 +322,7 @@ export function useWalkInForm({
     clearServerError,
     handleSelectDate,
     handleSelectLiveSession,
+    handleChangeOptionQuantity,
     handleSubmit,
   };
 }

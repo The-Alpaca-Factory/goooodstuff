@@ -1,3 +1,4 @@
+import type { SelectedBookingOption } from '../../types';
 import {
   formatDateShort,
   formatPartySummary,
@@ -10,6 +11,7 @@ interface DateFooterProps {
   selectedTime: string;
   adults: number;
   youths: number;
+  selectedOptions?: SelectedBookingOption[];
   requiresSignIn: boolean;
   canContinue: boolean;
   onContinue: () => void;
@@ -21,21 +23,28 @@ export function DateFooter({
   selectedTime,
   adults,
   youths,
+  selectedOptions,
   requiresSignIn,
   canContinue,
   onContinue,
 }: DateFooterProps) {
+  const hasPackages = Boolean(selectedOptions && selectedOptions.length > 0);
+  const summaryLabel = hasPackages
+    ? formatPartySummary({ adults, youths, selectedOptions })
+    : selectedOptions !== undefined
+      ? 'Select package'
+      : formatPartySummary({ adults, youths });
+
   return (
     <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
       <div className="flex items-center gap-4">
-        <div className="min-w-0 shrink-0">
+        <div className="min-w-0 flex-1">
           <p className="text-[20px] font-bold leading-tight text-foreground">
             {formatPrice(total)}
           </p>
-          <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+          <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
             {selectedDate ? formatDateShort(selectedDate) : 'Select date'}
-            {selectedTime ? ` · ${selectedTime}` : ''} ·{' '}
-            {formatPartySummary({ adults, youths })}
+            {selectedTime ? ` · ${selectedTime}` : ''} · {summaryLabel}
           </p>
         </div>
         <button

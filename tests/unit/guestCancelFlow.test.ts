@@ -57,6 +57,10 @@ vi.mock('../../src/services/bookingsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/bookingsService')>()),
   fetchMyBookings: mocks.fetchMyBookings,
   fetchBookingById: mocks.fetchBookingById,
+  fetchBookingHostContact: vi.fn(async () => ({
+    hostContact: null,
+    error: null,
+  })),
 }));
 
 import BookingsPage from '../../src/pages/BookingsPage';

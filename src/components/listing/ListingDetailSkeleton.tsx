@@ -10,7 +10,7 @@ export function ListingDetailSkeleton() {
       {hero ? (
         <ListingHeroPlaceholder image={hero} />
       ) : (
-        <div className="aspect-[4/3] w-full animate-pulse bg-border/60" />
+        <div className="aspect-[4/5] w-full animate-pulse bg-border/60" />
       )}
       <div className="space-y-4 px-5 py-6">
         <div className="h-8 w-3/4 animate-pulse rounded-xl bg-border/60" />

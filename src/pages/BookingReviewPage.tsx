@@ -39,6 +39,15 @@ import {
   computeBookingTotal,
   maxSeats,
 } from '../utils/bookingTotal';
+import {
+  areOptionQuantitiesEqual,
+  buildInitialOptionQuantities,
+  clampOptionQuantities,
+  encodeSelectedOptionsParam,
+  optionQuantitiesToInputs,
+  resolveSelectedBookingOptions,
+  type OptionQuantities,
+} from '../utils/bookingOptions';
 import { clearSubmitErrors } from '../utils/tanstackForm';
 import {
   LOST_CONNECTION_MESSAGE,
@@ -201,8 +210,41 @@ export default function BookingReviewPage() {
     return maxSeats(selectedSession, listing);
   }, [listing, selectedSession]);
 
+  const pricingOptions = useMemo(
+    () => listing?.pricingOptions ?? [],
+    [listing?.pricingOptions],
+  );
+  const hasPricingOptions = pricingOptions.length > 0;
+  const rawOptionsParam = searchParams.get('options');
+  const [optionQuantities, setOptionQuantities] = useState<OptionQuantities>(
+    () =>
+      buildInitialOptionQuantities(pricingOptions, maxGuests, rawOptionsParam),
+  );
+
+  useEffect(() => {
+    if (!hasPricingOptions) return;
+    setOptionQuantities((prev) => {
+      const hasAny = Object.values(prev).some((qty) => qty > 0);
+      if (!hasAny) {
+        const next = buildInitialOptionQuantities(
+          pricingOptions,
+          maxGuests,
+          rawOptionsParam,
+        );
+        return areOptionQuantitiesEqual(prev, next, pricingOptions)
+          ? prev
+          : next;
+      }
+      const clamped = clampOptionQuantities(prev, pricingOptions, maxGuests);
+      return areOptionQuantitiesEqual(prev, clamped, pricingOptions)
+        ? prev
+        : clamped;
+    });
+  }, [hasPricingOptions, pricingOptions, maxGuests, rawOptionsParam]);
+
   const listingLoaded = Boolean(listing);
   useEffect(() => {
+    if (hasPricingOptions) return;
     const next = clampGuestsToSeats(
       adults,
       youths,
@@ -211,7 +253,7 @@ export default function BookingReviewPage() {
     if (!next) return;
     setYouths(next.youths);
     setAdults(next.adults);
-  }, [listingLoaded, maxGuests, adults, youths]);
+  }, [hasPricingOptions, listingLoaded, maxGuests, adults, youths]);
 
   if ((fetchingListing || listingsLoading) && !listing) {
     return <LoadingScreen message="Loading booking details…" />;
@@ -222,46 +264,77 @@ export default function BookingReviewPage() {
   }
 
   const safeAdults = adults + youths === 0 ? 1 : adults;
-  const totalGuests = safeAdults + youths;
+  const selectedOptionInputs = hasPricingOptions
+    ? optionQuantitiesToInputs(optionQuantities, pricingOptions)
+    : undefined;
+  const resolvedSelectedOptions = hasPricingOptions
+    ? resolveSelectedBookingOptions(optionQuantities, pricingOptions)
+    : undefined;
   const bookingTotal = computeBookingTotal({
     listing,
     session: selectedSession,
     adults: safeAdults,
     youths,
+    selectedOptions: selectedOptionInputs,
   });
-  const { isFreeListing, total } = bookingTotal;
-  const adultTotal = isFreeListing ? 0 : safeAdults * listing.price;
+  const totalGuests = hasPricingOptions
+    ? bookingTotal.seats
+    : safeAdults + youths;
+  const effectiveAdults = hasPricingOptions ? totalGuests : safeAdults;
+  const effectiveYouths = hasPricingOptions ? 0 : youths;
+  const { total } = bookingTotal;
+  const isFreeCheckout = hasPricingOptions
+    ? bookingTotal.total <= 0
+    : bookingTotal.isFreeListing;
+  const adultTotal = bookingTotal.isFreeListing
+    ? 0
+    : safeAdults * listing.price;
   const youthTotal = total - adultTotal;
 
-  const isSessionSoldOut = Boolean(selectedSession && !bookingTotal.seatsFit);
+  const noPackageSelected = hasPricingOptions && totalGuests < 1;
+  const isSessionSoldOut = Boolean(
+    selectedSession &&
+    (selectedSession.status !== 'open' ||
+      selectedSession.remainingSeats < 1 ||
+      !bookingTotal.seatsFit),
+  );
   const requiresSignIn = requiresUserSignIn({
     authLoading,
     hasSupabaseUser: Boolean(user),
   });
-  const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
+  const encodedOptions = hasPricingOptions
+    ? encodeSelectedOptionsParam(optionQuantities, pricingOptions)
+    : null;
 
   const editParams = new URLSearchParams({
     date: selectedDate,
     time: selectedTime,
-    adults: String(safeAdults),
-    youth: String(youths),
+    adults: String(effectiveAdults),
+    youth: String(effectiveYouths),
   });
   if (selectedSession) {
     editParams.set('sessionId', selectedSession.id);
+  }
+  if (encodedOptions) {
+    editParams.set('options', encodedOptions);
   }
 
   // Saves the Checkout, as Pay does; the email link opens a new tab that continues from the saved copy
   const startSignIn = () => {
     const values = form.state.values;
+    const signInParams = new URLSearchParams({
+      ...Object.fromEntries(searchParams),
+      adults: String(effectiveAdults),
+      youth: String(effectiveYouths),
+      ...(selectedSession ? { sessionId: selectedSession.id } : {}),
+    });
+    if (encodedOptions) {
+      signInParams.set('options', encodedOptions);
+    }
     const signIn = beginSignInWithHandoff(
       {
         pathname: location.pathname,
-        search: `?${new URLSearchParams({
-          ...Object.fromEntries(searchParams),
-          adults: String(safeAdults),
-          youth: String(youths),
-          ...(selectedSession ? { sessionId: selectedSession.id } : {}),
-        }).toString()}`,
+        search: `?${signInParams.toString()}`,
       },
       {
         name: values.name.trim() || undefined,
@@ -295,24 +368,31 @@ export default function BookingReviewPage() {
       setSubmitError('Please select an upcoming session before confirming.');
       return;
     }
+    if (hasPricingOptions && totalGuests < 1) {
+      setSubmitError('Please select at least one package option.');
+      return;
+    }
 
     setSubmitting(true);
     const outcome = await runBookingAttempt(
       attemptRef.current,
       {
         sessionId: selectedSession.id,
-        adults: safeAdults,
-        youths,
+        adults: effectiveAdults,
+        youths: effectiveYouths,
       },
       user.id,
       () =>
         bookingActions.createFree({
           sessionId: selectedSession.id,
-          adults: safeAdults,
-          youths,
+          adults: effectiveAdults,
+          youths: effectiveYouths,
           guestName: resolvedName,
           guestContact: trimmedContact,
           guestNote: trimmedNote || null,
+          ...(selectedOptionInputs && selectedOptionInputs.length > 0
+            ? { selectedOptions: selectedOptionInputs }
+            : {}),
         }),
       {
         findExisting: (userId, attempt) =>
@@ -363,15 +443,22 @@ export default function BookingReviewPage() {
     note,
   }: GuestDetailsValues) => {
     setSubmitError(null);
+    if (hasPricingOptions && totalGuests < 1) {
+      setSubmitError('Please select at least one package option.');
+      return;
+    }
 
     const payParams = new URLSearchParams({
       date: selectedDate,
       time: selectedTime,
-      adults: String(safeAdults),
-      youth: String(youths),
+      adults: String(effectiveAdults),
+      youth: String(effectiveYouths),
     });
     if (selectedSession) {
       payParams.set('sessionId', selectedSession.id);
+    }
+    if (encodedOptions) {
+      payParams.set('options', encodedOptions);
     }
 
     navigate(`/listings/${listing.slug}/pay?${payParams.toString()}`, {
@@ -384,11 +471,29 @@ export default function BookingReviewPage() {
   };
 
   submitRef.current = async (values) => {
-    if (isFreeListing) {
+    if (hasPricingOptions && totalGuests < 1) {
+      setSubmitError('Please select at least one package option.');
+      return;
+    }
+    if (isFreeCheckout) {
       await handleConfirmFreeBooking(values);
       return;
     }
     handleProceedToPayment(values);
+  };
+
+  const handleChangeOptionQuantity = (
+    optionId: string,
+    nextQuantity: number,
+  ) => {
+    setSubmitError(null);
+    setOptionQuantities((prev) => {
+      const candidate = {
+        ...prev,
+        [optionId]: Math.max(0, Math.floor(nextQuantity)),
+      };
+      return clampOptionQuantities(candidate, pricingOptions, maxGuests);
+    });
   };
 
   const handlePrimaryCta = () => {
@@ -436,7 +541,7 @@ export default function BookingReviewPage() {
           selectedTime={selectedTime}
           selectedSession={selectedSession}
           isSessionSoldOut={isSessionSoldOut}
-          isFreeListing={isFreeListing}
+          isFreeListing={isFreeCheckout}
           editUrl={`/listings/${listing.slug}/book?${editParams.toString()}`}
           navState={createListingNavState(origin)}
         />
@@ -447,8 +552,10 @@ export default function BookingReviewPage() {
           youths={youths}
           totalGuests={totalGuests}
           maxGuests={maxGuests}
-          isFreeListing={isFreeListing}
+          isFreeListing={isFreeCheckout}
           isSessionSoldOut={isSessionSoldOut}
+          optionQuantities={optionQuantities}
+          onChangeOptionQuantity={handleChangeOptionQuantity}
           onDecreaseAdults={() =>
             setAdults((a) => (a + youths > 1 && a > 0 ? a - 1 : a))
           }
@@ -471,10 +578,14 @@ export default function BookingReviewPage() {
           adultTotal={adultTotal}
           youthTotal={youthTotal}
           total={total}
-          isFreeListing={isFreeListing}
+          isFreeListing={isFreeCheckout}
+          selectedOptions={resolvedSelectedOptions}
         />
 
-        <ReviewCancellationNotice isNonRefundable={isNonRefundable} />
+        <ReviewCancellationNotice
+          isNonRefundable={listing.cancellationPolicyCode === 'non_refundable'}
+          cancellationPolicyCode={listing.cancellationPolicyCode}
+        />
 
         {submitError && (
           <div
@@ -495,7 +606,8 @@ export default function BookingReviewPage() {
         submitting={submitting}
         requiresSignIn={requiresSignIn}
         isSessionSoldOut={isSessionSoldOut}
-        isFreeListing={isFreeListing}
+        noPackageSelected={noPackageSelected}
+        isFreeListing={isFreeCheckout}
         onPrimaryAction={handlePrimaryCta}
       />
     </div>

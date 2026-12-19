@@ -20,6 +20,7 @@ import {
   unwrapJoin,
 } from './serviceHelpers';
 import { migrateLegacyActivityImageUrl } from '../utils/url';
+import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 import type {
   ListingCategory,
   Booking,
@@ -74,6 +75,8 @@ export interface DbBookingListingSummary {
 export interface DbBookingStudioSummary {
   id: string;
   name: string;
+  default_meeting_point?: string | null;
+  default_google_maps_url?: string | null;
 }
 
 export interface DbPaymentVerification {
@@ -318,7 +321,18 @@ function mapBookingListingFields(
         : undefined,
     neighborhood,
     meetingPoint,
-    mapUrl: listing?.google_maps_url?.trim() || null,
+    mapUrl: (() => {
+      const direct = getSafeGoogleMapsUrl(listing?.google_maps_url);
+      if (direct) return direct;
+      const studioMaps = getSafeGoogleMapsUrl(studio?.default_google_maps_url);
+      if (!studioMaps) return null;
+      const listingPoint = listing?.meeting_point?.trim() ?? '';
+      const studioPoint = studio?.default_meeting_point?.trim() ?? '';
+      if (listingPoint && studioPoint && listingPoint !== studioPoint) {
+        return null;
+      }
+      return studioMaps;
+    })(),
     hostName: studio?.name?.trim() || 'Local Studio',
     durationLabel: computeDurationLabel(
       listing?.duration_hours,
@@ -461,7 +475,9 @@ const BOOKING_DETAIL_SELECT = `
   ),
   studio:studios (
     id,
-    name
+    name,
+    default_meeting_point,
+    default_google_maps_url
   )
 `;
 

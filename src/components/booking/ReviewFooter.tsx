@@ -6,6 +6,7 @@ interface ReviewFooterProps {
   submitting: boolean;
   requiresSignIn: boolean;
   isSessionSoldOut: boolean;
+  noPackageSelected?: boolean;
   isFreeListing: boolean;
   onPrimaryAction: () => void;
 }
@@ -14,6 +15,7 @@ export function ReviewFooter({
   submitting,
   requiresSignIn,
   isSessionSoldOut,
+  noPackageSelected = false,
   isFreeListing,
   onPrimaryAction,
 }: ReviewFooterProps) {
@@ -24,7 +26,7 @@ export function ReviewFooter({
         type="button"
         disabled={
           submitting ||
-          (!requiresSignIn && isSessionSoldOut) ||
+          (!requiresSignIn && (isSessionSoldOut || noPackageSelected)) ||
           (offline && (requiresSignIn || isFreeListing))
         }
         onClick={onPrimaryAction}
@@ -39,6 +41,8 @@ export function ReviewFooter({
           'SIGN IN TO BOOK'
         ) : isSessionSoldOut ? (
           'SESSION SOLD OUT'
+        ) : noPackageSelected ? (
+          'SELECT A PACKAGE'
         ) : isFreeListing ? (
           'CONFIRM FREE BOOKING'
         ) : (

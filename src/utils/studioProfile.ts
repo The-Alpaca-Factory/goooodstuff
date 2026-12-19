@@ -2,6 +2,9 @@ import { ALL_CATEGORIES } from '../data/listings';
 import type { StudioRow, StudioVerificationStatus } from '../lib/supabase';
 import type { ListingCategory, UserProfile } from '../types';
 import { parseCustomCategories } from './personalization';
+import { getSafeGoogleMapsUrl } from './url';
+
+export { getSafeGoogleMapsUrl };
 
 export interface StudioProfileFormValues {
   name: string;
@@ -41,22 +44,6 @@ export interface StudioVerificationNotice {
 }
 
 const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
-
-// Matches studios_default_google_maps_url_safe: strictly https:// with a domain and no whitespace
-export function getSafeGoogleMapsUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed || /\s/.test(trimmed)) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:') return null;
-    const host = parsed.hostname.trim();
-    if (!host || !host.includes('.')) return null;
-    return trimmed;
-  } catch {
-    return null;
-  }
-}
 
 function normalizeCategoryList(
   raw: readonly string[] | undefined,

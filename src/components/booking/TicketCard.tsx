@@ -108,6 +108,14 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
   const statusDisplay = getBookingStatusDisplay(booking);
   const paymentLabel = formatBookingPaymentLabel(booking);
   const live = isLiveBooking(booking) ? booking : null;
+  const selectedOptions = booking.selectedOptions?.filter(
+    (o) => o.quantity > 0,
+  );
+  const totalPackageSeats =
+    selectedOptions?.reduce(
+      (sum, opt) => sum + opt.quantity * opt.seatsPerUnit,
+      0,
+    ) ?? 0;
 
   const pillConfig = (() => {
     switch (statusDisplay.tone) {
@@ -236,6 +244,12 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
               <p className="mt-1 text-[13px] font-bold text-ink">
                 {formatPartySummary(booking)}
               </p>
+              {totalPackageSeats > 0 && (
+                <p className="mt-0.5 text-[11px] font-semibold text-ink/70">
+                  {totalPackageSeats}{' '}
+                  {totalPackageSeats === 1 ? 'seat' : 'seats'}
+                </p>
+              )}
               {!offline && booking.guestName && (
                 <p className="mt-0.5 truncate text-[11px] font-medium text-ink/65">
                   {booking.guestName}

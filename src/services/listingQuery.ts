@@ -38,7 +38,9 @@ export const LISTING_PUBLIC_SELECT = `
     name,
     bio,
     primary_neighborhood,
-    verification_status
+    verification_status,
+    default_meeting_point,
+    default_google_maps_url
   ),
   sessions (
     id,

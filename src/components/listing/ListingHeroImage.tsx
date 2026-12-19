@@ -5,7 +5,7 @@ import {
 import type { ListingImage } from '../../types/index';
 
 export const LISTING_HERO_BOX_CLASS =
-  'relative h-[300px] w-full shrink-0 overflow-hidden bg-ink';
+  'relative aspect-[4/5] w-full shrink-0 overflow-hidden bg-ink';
 
 // worker/listing.ts writes a copy of this box and image into the HTML; tests/unit/worker/listing.test.ts keeps them equal.
 export function ListingHeroImage({ image }: { image: ListingImage }) {
@@ -20,7 +20,7 @@ export function ListingHeroImage({ image }: { image: ListingImage }) {
       className="h-full w-full object-cover"
       loading="eager"
       width={1200}
-      height={900}
+      height={1500}
     />
   );
 }

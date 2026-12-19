@@ -1,4 +1,13 @@
 import { computeBookingTotal, maxSeats } from '../utils/bookingTotal';
+import {
+  areOptionQuantitiesEqual,
+  buildInitialOptionQuantities,
+  clampOptionQuantities,
+  encodeSelectedOptionsParam,
+  optionQuantitiesToInputs,
+  resolveSelectedBookingOptions,
+  type OptionQuantities,
+} from '../utils/bookingOptions';
 import { splitPeople } from '../utils/partySplit';
 import { useEffect, useMemo, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
@@ -131,13 +140,52 @@ export default function BookingDatePage() {
     initialSession?.id ?? '',
   );
   const [people, setPeople] = useState(initialPeople);
+  const pricingOptions = useMemo(
+    () => listing?.pricingOptions ?? [],
+    [listing?.pricingOptions],
+  );
+  const hasPricingOptions = pricingOptions.length > 0;
+  const rawOptionsParam = searchParams.get('options');
+  const initialMaxCap = useMemo(() => {
+    if (!listing) return 1;
+    if (initialSession) {
+      return isSessionOpen(initialSession)
+        ? Math.max(1, maxSeats(initialSession))
+        : 0;
+    }
+    return maxSeats(null, listing);
+  }, [listing, initialSession]);
+
+  const [optionQuantities, setOptionQuantities] = useState<OptionQuantities>(
+    () =>
+      buildInitialOptionQuantities(
+        pricingOptions,
+        initialMaxCap,
+        rawOptionsParam,
+      ),
+  );
 
   useEffect(() => {
     setSelectedDate(initialDate);
     setSelectedTime(initialTime);
     setSelectedSessionId(initialSession?.id ?? '');
     setPeople(initialPeople);
-  }, [initialDate, initialTime, initialSession?.id, initialPeople]);
+    setOptionQuantities(
+      buildInitialOptionQuantities(
+        pricingOptions,
+        initialMaxCap,
+        rawOptionsParam,
+      ),
+    );
+  }, [
+    initialDate,
+    initialTime,
+    initialSession?.id,
+    initialPeople,
+    pricingOptions,
+    initialMaxCap,
+    rawOptionsParam,
+  ]);
 
   const sessionsForDate = useMemo(
     () =>
@@ -181,6 +229,20 @@ export default function BookingDatePage() {
       setPeople(maxSelectableSeats);
     }
   }, [maxSelectableSeats, people]);
+
+  useEffect(() => {
+    if (!hasPricingOptions) return;
+    setOptionQuantities((prev) => {
+      const clamped = clampOptionQuantities(
+        prev,
+        pricingOptions,
+        maxSelectableSeats,
+      );
+      return areOptionQuantitiesEqual(prev, clamped, pricingOptions)
+        ? prev
+        : clamped;
+    });
+  }, [hasPricingOptions, pricingOptions, maxSelectableSeats]);
 
   if ((fetchingListing || listingsLoading) && !listing) {
     return <LoadingScreen message="Loading upcoming sessions…" />;
@@ -232,17 +294,44 @@ export default function BookingDatePage() {
     ? Boolean(selectedSession && isSessionOpen(selectedSession))
     : Boolean(selectedDate && selectedTime);
   const party = splitPeople(people, initialAdults, initialYouth);
-  const { total } = computeBookingTotal({
+  const selectedOptionInputs = hasPricingOptions
+    ? optionQuantitiesToInputs(optionQuantities, pricingOptions)
+    : undefined;
+  const resolvedSelectedOptions = hasPricingOptions
+    ? resolveSelectedBookingOptions(optionQuantities, pricingOptions)
+    : undefined;
+  const bookingTotal = computeBookingTotal({
     listing,
     session: selectedSession,
     adults: party.adults,
     youths: party.youths,
+    selectedOptions: selectedOptionInputs,
   });
+  const totalSeats = hasPricingOptions ? bookingTotal.seats : people;
+  const { total } = bookingTotal;
   const canContinue =
-    hasBookableSelection && people >= 1 && people <= maxSelectableSeats;
+    hasBookableSelection && totalSeats >= 1 && totalSeats <= maxSelectableSeats;
+
+  const handleChangeOptionQuantity = (
+    optionId: string,
+    nextQuantity: number,
+  ) => {
+    setOptionQuantities((prev) => {
+      const candidate = {
+        ...prev,
+        [optionId]: Math.max(0, Math.floor(nextQuantity)),
+      };
+      return clampOptionQuantities(
+        candidate,
+        pricingOptions,
+        maxSelectableSeats,
+      );
+    });
+  };
 
   const handleContinue = () => {
-    const { adults: nextAdults, youths: preservedYouth } = party;
+    const nextAdults = hasPricingOptions ? totalSeats : party.adults;
+    const preservedYouth = hasPricingOptions ? 0 : party.youths;
     const qs = new URLSearchParams({
       date: selectedSession?.dateIso ?? selectedDate,
       time: selectedSession?.startTime ?? selectedTime,
@@ -251,6 +340,12 @@ export default function BookingDatePage() {
     });
     if (selectedSession) {
       qs.set('sessionId', selectedSession.id);
+    }
+    const encodedOptions = hasPricingOptions
+      ? encodeSelectedOptionsParam(optionQuantities, pricingOptions)
+      : null;
+    if (encodedOptions) {
+      qs.set('options', encodedOptions);
     }
 
     if (requiresSignIn) {
@@ -332,6 +427,8 @@ export default function BookingDatePage() {
           selectedSession={selectedSession}
           people={people}
           maxSelectableSeats={maxSelectableSeats}
+          optionQuantities={optionQuantities}
+          onChangeOptionQuantity={handleChangeOptionQuantity}
           onDecrease={() => setPeople((p) => Math.max(1, p - 1))}
           onIncrease={() =>
             setPeople((p) => Math.min(maxSelectableSeats, p + 1))
@@ -343,8 +440,9 @@ export default function BookingDatePage() {
         total={total}
         selectedDate={selectedDate}
         selectedTime={selectedTime}
-        adults={party.adults}
-        youths={party.youths}
+        adults={hasPricingOptions ? totalSeats : party.adults}
+        youths={hasPricingOptions ? 0 : party.youths}
+        selectedOptions={resolvedSelectedOptions}
         requiresSignIn={requiresSignIn}
         canContinue={canContinue}
         onContinue={handleContinue}

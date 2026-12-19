@@ -1,6 +1,8 @@
 import { Minus, Plus } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
 import type { Listing } from '../../types';
+import type { OptionQuantities } from '../../utils/bookingOptions';
+import { PackageOptionsSteppers } from '../booking/PackageOptionsSteppers';
 import type { WalkInFormApi } from './useWalkInForm';
 
 export function WalkInParticipants({
@@ -8,6 +10,8 @@ export function WalkInParticipants({
   listing,
   adults,
   youth,
+  selectedOptions = {},
+  onChangeOptionQuantity,
   totalGuests,
   maxGuests,
   liveTotal,
@@ -20,6 +24,8 @@ export function WalkInParticipants({
   listing: Listing;
   adults: number;
   youth: number;
+  selectedOptions?: OptionQuantities;
+  onChangeOptionQuantity?: (optionId: string, nextQuantity: number) => void;
   totalGuests: number;
   maxGuests: number;
   liveTotal: number;
@@ -28,10 +34,16 @@ export function WalkInParticipants({
   needsSession: boolean;
   onEdit: () => void;
 }) {
+  const pricingOptions = listing.pricingOptions ?? [];
+  const hasPackages =
+    pricingOptions.length > 0 && Boolean(onChangeOptionQuantity);
+
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <p className="text-[13px] font-bold text-foreground">Participants</p>
+        <p className="text-[13px] font-bold text-foreground">
+          {hasPackages ? 'Package options' : 'Participants'}
+        </p>
         <span className="text-[12px] font-medium text-muted-foreground">
           {needsSession
             ? null
@@ -41,60 +53,34 @@ export function WalkInParticipants({
         </span>
       </div>
 
-      <div className="mt-2 space-y-3 rounded-3xl border border-border bg-secondary/50 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[14px] font-bold text-foreground">Adult (18+)</p>
-            <p className="text-[12px] text-muted-foreground">
-              {formatPrice(listing.price)} each
-            </p>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                onEdit();
-                form.setFieldValue('adults', (a) =>
-                  a > 0 && a + youth > 1 ? a - 1 : a,
-                );
-              }}
-              disabled={submitting || adults <= 0 || totalGuests <= 1}
-              aria-label="Decrease adults"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
-            >
-              <Minus size={14} />
-            </button>
-            <span
-              className="min-w-[1.5rem] text-center text-[15px] font-bold tabular-nums text-foreground"
-              aria-live="polite"
-            >
-              {adults}
+      {hasPackages && onChangeOptionQuantity ? (
+        <div className="mt-2 space-y-3 rounded-3xl border border-border bg-secondary/50 p-4">
+          <PackageOptionsSteppers
+            pricingOptions={pricingOptions}
+            quantities={selectedOptions}
+            maxSelectableSeats={maxGuests}
+            disabled={submitting || sessionHasNoCapacity || needsSession}
+            compact
+            onChangeQuantity={onChangeOptionQuantity}
+          />
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[13px] font-semibold text-muted-foreground">
+              Estimated total
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                onEdit();
-                form.setFieldValue('adults', (a) =>
-                  totalGuests < maxGuests ? a + 1 : a,
-                );
-              }}
-              disabled={submitting || totalGuests >= maxGuests}
-              aria-label="Increase adults"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
-            >
-              <Plus size={14} />
-            </button>
+            <span className="text-[17px] font-bold tabular-nums text-foreground">
+              {formatPrice(liveTotal)}
+            </span>
           </div>
         </div>
-
-        {listing.youthAllowed && (
-          <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
+      ) : (
+        <div className="mt-2 space-y-3 rounded-3xl border border-border bg-secondary/50 p-4">
+          <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[14px] font-bold text-foreground">
-                Youth (8–17)
+                Adult (18+)
               </p>
               <p className="text-[12px] text-muted-foreground">
-                {formatPrice(listing.youthPrice)} each
+                {formatPrice(listing.price)} each
               </p>
             </div>
             <div className="flex items-center gap-2.5">
@@ -102,12 +88,12 @@ export function WalkInParticipants({
                 type="button"
                 onClick={() => {
                   onEdit();
-                  form.setFieldValue('youth', (y) =>
-                    y > 0 && adults + y > 1 ? y - 1 : y,
+                  form.setFieldValue('adults', (a) =>
+                    a > 0 && a + youth > 1 ? a - 1 : a,
                   );
                 }}
-                disabled={submitting || youth <= 0 || totalGuests <= 1}
-                aria-label="Decrease youth"
+                disabled={submitting || adults <= 0 || totalGuests <= 1}
+                aria-label="Decrease adults"
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
               >
                 <Minus size={14} />
@@ -116,35 +102,84 @@ export function WalkInParticipants({
                 className="min-w-[1.5rem] text-center text-[15px] font-bold tabular-nums text-foreground"
                 aria-live="polite"
               >
-                {youth}
+                {adults}
               </span>
               <button
                 type="button"
                 onClick={() => {
                   onEdit();
-                  form.setFieldValue('youth', (y) =>
-                    totalGuests < maxGuests ? y + 1 : y,
+                  form.setFieldValue('adults', (a) =>
+                    totalGuests < maxGuests ? a + 1 : a,
                   );
                 }}
                 disabled={submitting || totalGuests >= maxGuests}
-                aria-label="Increase youth"
+                aria-label="Increase adults"
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
               >
                 <Plus size={14} />
               </button>
             </div>
           </div>
-        )}
 
-        <div className="flex items-center justify-between border-t border-border/70 pt-3">
-          <span className="text-[13px] font-semibold text-muted-foreground">
-            Estimated total
-          </span>
-          <span className="text-[17px] font-bold tabular-nums text-foreground">
-            {formatPrice(liveTotal)}
-          </span>
+          {listing.youthAllowed && (
+            <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
+              <div>
+                <p className="text-[14px] font-bold text-foreground">
+                  Youth (8–17)
+                </p>
+                <p className="text-[12px] text-muted-foreground">
+                  {formatPrice(listing.youthPrice)} each
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onEdit();
+                    form.setFieldValue('youth', (y) =>
+                      y > 0 && adults + y > 1 ? y - 1 : y,
+                    );
+                  }}
+                  disabled={submitting || youth <= 0 || totalGuests <= 1}
+                  aria-label="Decrease youth"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
+                >
+                  <Minus size={14} />
+                </button>
+                <span
+                  className="min-w-[1.5rem] text-center text-[15px] font-bold tabular-nums text-foreground"
+                  aria-live="polite"
+                >
+                  {youth}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onEdit();
+                    form.setFieldValue('youth', (y) =>
+                      totalGuests < maxGuests ? y + 1 : y,
+                    );
+                  }}
+                  disabled={submitting || totalGuests >= maxGuests}
+                  aria-label="Increase youth"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between border-t border-border/70 pt-3">
+            <span className="text-[13px] font-semibold text-muted-foreground">
+              Estimated total
+            </span>
+            <span className="text-[17px] font-bold tabular-nums text-foreground">
+              {formatPrice(liveTotal)}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
