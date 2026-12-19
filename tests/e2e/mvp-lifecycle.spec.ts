@@ -628,7 +628,9 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       hostPage.getByText(/Host Verification is pending review/i),
     ).toBeVisible();
     await expect(
-      hostPage.getByText('Pick a date above and tap at least one start time.'),
+      hostPage.getByText(
+        'Select dates on the calendar, pick round times, and tap Apply.',
+      ),
     ).toBeVisible();
 
     await adminPage.goto('/admin');
