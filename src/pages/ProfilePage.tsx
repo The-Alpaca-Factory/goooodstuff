@@ -10,6 +10,7 @@ import { requiresUserSignIn } from '../utils/authStatus';
 import { NavDrawer } from '../components/NavDrawer';
 import { AnalyticsSection } from '../components/profile/AnalyticsSection';
 import { ContactDetailsSection } from '../components/profile/ContactDetailsSection';
+import { NotificationsSection } from '../components/profile/NotificationsSection';
 import { InterestsSection } from '../components/profile/InterestsSection';
 import { NeighborhoodsSection } from '../components/profile/NeighborhoodsSection';
 import { ProfileHero } from '../components/profile/ProfileHero';
@@ -167,6 +168,8 @@ export default function ProfilePage() {
               showToast('Removed from saved');
             }}
           />
+
+          <NotificationsSection />
 
           <AnalyticsSection
             consent={analyticsConsent}

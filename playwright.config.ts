@@ -5,7 +5,15 @@ const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 // CI sets E2E_TARGET=worker to test the built app through the Worker; local runs use the Vite dev server.
 const USE_WORKER = process.env.E2E_TARGET === 'worker';
 
-const PWA_SPECS = /pwa[^/]*\.spec\.ts$/;
+// Specs that need the service worker: they run in the 'pwa' project.
+const PWA_SPECS = /(pwa|push)[^/]*\.spec\.ts$/;
+
+// wrangler.jsonc lists the secrets the Worker reads, and the VAPID keys are not in it (push is optional), so .dev.vars cannot turn push on. The push test passes a throwaway pair with --var instead.
+const { E2E_VAPID_PUBLIC_KEY, E2E_VAPID_PRIVATE_KEY } = process.env;
+const VAPID_VARS =
+  E2E_VAPID_PUBLIC_KEY && E2E_VAPID_PRIVATE_KEY
+    ? ` --var VAPID_PUBLIC_KEY:${E2E_VAPID_PUBLIC_KEY} VAPID_PRIVATE_KEY:${E2E_VAPID_PRIVATE_KEY} VAPID_SUBJECT:mailto:e2e@goooodstuff.test`
+    : '';
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -41,7 +49,7 @@ export default defineConfig({
   ],
   webServer: {
     command: USE_WORKER
-      ? `npx wrangler dev --ip 127.0.0.1 --port ${E2E_PORT}`
+      ? `npx wrangler dev --ip 127.0.0.1 --port ${E2E_PORT}${VAPID_VARS}`
       : `npx vite --host 127.0.0.1 --port ${E2E_PORT} --strictPort --bypass-lock`,
     url: BASE_URL,
     // An empty key keeps analytics off, even if a developer has a key in .env.local.

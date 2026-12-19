@@ -76,13 +76,18 @@ Run this list on a real phone before a release that changes the service worker, 
 
 ## 9. Push (needs the VAPID settings of the environment)
 
-| #   | Step                                                                                                                            | Expected result                                                               |
-| --- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 9.1 | **iOS.** Check that the app is installed to the home screen. In `/profile`, turn on notifications and accept the system prompt. | The setting shows on. On iOS the option is offered only in the installed app. |
-| 9.2 | **Android.** In `/profile`, turn on notifications and accept the prompt.                                                        | The setting shows on.                                                         |
-| 9.3 | **App closed.** Close the app. From the Host account, confirm a Booking of this Guest.                                          | A notification arrives within a minute. Tap it: the app opens on the Ticket.  |
-| 9.4 | **App open.** Keep the app open on `/discover`. Confirm another Booking from the Host account.                                  | The message shows in the app or as a notification. It does not show twice.    |
-| 9.5 | Deny the permission on a second account, or turn the setting off.                                                               | No notification arrives. The app does not ask again on every visit.           |
+Automated in `tests/e2e/push-opt-in.spec.ts` with a fake push service: the Profile switch, the card after a Booking, sign-out cleanup and the blocked state. Only a phone shows the real system prompt and a real delivery.
+
+| #   | Step                                                                                                                   | Expected result                                                                                                      |
+| --- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 9.1 | **iOS, in Safari (not installed).** Sign in and open `/profile`.                                                       | The Notifications row says to add Goooodstuff to the home screen first. The switch does not turn on.                 |
+| 9.2 | **iOS, installed app.** In `/profile`, turn on the "Notifications on this device" switch and accept the system prompt. | The switch shows on. The row says you get a message when a booking changes.                                          |
+| 9.3 | **Android.** In `/profile`, turn on the switch and accept the prompt.                                                  | The switch shows on.                                                                                                 |
+| 9.4 | Finish a Booking. Look for the "Turn on notifications" card. Close it.                                                 | The card shows only while push is off and no install card shows with it. After Close it does not return for 30 days. |
+| 9.5 | **App closed.** Close the app. From the Host account, confirm a Booking of this Guest.                                 | A notification arrives within a minute. Tap it: the app opens on the Ticket.                                         |
+| 9.6 | **App open.** Keep the app open on `/discover`. Confirm another Booking from the Host account.                         | The message shows in the app or as a notification. It does not show twice.                                           |
+| 9.7 | Turn the switch off, then confirm another Booking.                                                                     | No notification arrives.                                                                                             |
+| 9.8 | In the phone settings, block notifications for the app. Open `/profile`.                                               | The row says "Notifications are blocked for this app" and shows how to allow them.                                   |
 
 ## 10. Sign out and uninstall
 

@@ -55,7 +55,7 @@ bun run test:integration
 # Playwright browser E2E suite at 390 x 844 (lifecycle + back navigation).
 # Needs a local Supabase and .env.local (see AGENTS.md); CI runs it as the E2E workflow.
 bun run test:e2e
-# The PWA specs (pwa*.spec.ts) run only with E2E_TARGET=worker, against the built app.
+# The PWA specs (pwa*.spec.ts and push*.spec.ts) run only with E2E_TARGET=worker, against the built app.
 ```
 
 ## Production MVP Setup & Deployment
@@ -119,7 +119,7 @@ bunx wrangler secret put SUPABASE_URL --env dev            # repeat for each nam
 bunx wrangler secret put SUPABASE_URL --env production
 ```
 
-**Web Push (#450, ADR 0016).** The Worker sends Web Push straight to the push services with VAPID, using `@block65/webcrypto-web-push` (`worker/push.ts`). Each environment needs its own key pair. Run `bun run vapid:generate`, then set the three values as Worker secrets (`bunx wrangler secret put VAPID_PUBLIC_KEY --env dev`, and the same for `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`). Without them, push is off: the status route says so, and `sendPush` does nothing and logs nothing. Other code sends a message with `sendPush(ctx, userId, { title, body, path, tag })`. It runs after the response through `waitUntil`, retries a temporary failure once, deletes a subscription on 404 or 410, and logs other failures without the endpoint, the keys or the text.
+**Web Push (#450, ADR 0016).** The Worker sends Web Push straight to the push services with VAPID, using `@block65/webcrypto-web-push` (`worker/push.ts`). Each environment needs its own key pair. Run `bun run vapid:generate`, then set the three values as Worker secrets (`bunx wrangler secret put VAPID_PUBLIC_KEY --env dev`, and the same for `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`). For local `wrangler dev`, pass them as `--var VAPID_PUBLIC_KEY:... --var VAPID_PRIVATE_KEY:... --var VAPID_SUBJECT:...`, because `secrets.required` in `wrangler.jsonc` hides names that `.dev.vars` sets. Without them, push is off: the status route says so, and `sendPush` does nothing and logs nothing. Other code sends a message with `sendPush(ctx, userId, { title, body, path, tag })`. It runs after the response through `waitUntil`, retries a temporary failure once, deletes a subscription on 404 or 410, and logs other failures without the endpoint, the keys or the text.
 
 The project must sign access tokens with its JWT signing keys (an asymmetric key in the JWKS). A project that still uses the legacy shared JWT secret has an empty JWKS and every request gets 401.
 
@@ -233,7 +233,8 @@ To read usage, run `gh api /orgs/The-Alpaca-Factory/settings/billing/usage/summa
 | `/listings/:slug/pay`    | Step 3 — Free `฿0` instant confirmation or paid **Static PromptPay QR** + **Transfer Slip** upload with **Seat Hold**                                            |
 | `/booking/:id/ticket`    | Pending Host Verification status screen -> unlocked notched e-**Ticket** (`GS-XXXXX` + QR) once confirmed                                                        |
 | `/bookings`              | My Bookings (`Upcoming`, `Completed`, `Cancelled`) with >24h self-cancel and refund tracking                                                                     |
-| `/profile`               | User profile, interests, favorite neighborhoods, saved Listings, and Sign Out                                                                                    |
+| `/profile`               | User profile, interests, favorite neighborhoods, saved Listings, push notifications for this device, and Sign Out                                                |
+| `/notifications`         | **Notification** list for the signed-in User (newest 50, unread in bold); the bell on the **Host** dashboard shows the unread count                              |
 | `/host`                  | **Host Studio** dashboard with verification status banner and published/paused **Listings**                                                                      |
 | `/host/studio`           | **Studio** profile editor (name, bio, neighborhood, categories) with current **Host Verification** status                                                        |
 | `/host/verify`           | **Host** Studio verification submission and status screen (unlocks paid **Listings**)                                                                            |
