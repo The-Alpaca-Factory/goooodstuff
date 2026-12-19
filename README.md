@@ -232,7 +232,7 @@ To read usage, run `gh api /orgs/The-Alpaca-Factory/settings/billing/usage/summa
 | `/listings/:slug/pay`    | Step 3 — Free `฿0` instant confirmation or paid **Static PromptPay QR** + **Transfer Slip** upload with **Seat Hold**                                            |
 | `/booking/:id/ticket`    | Pending Host Verification status screen -> unlocked notched e-**Ticket** (`GS-XXXXX` + QR) once confirmed                                                        |
 | `/bookings`              | My Bookings (`Upcoming`, `Completed`, `Cancelled`) with >24h self-cancel and refund tracking                                                                     |
-| `/profile`               | User profile, interests, favorite neighborhoods, saved Listings, and Sign Out                                                                                    |
+| `/profile`               | User profile, interests, favorite neighborhoods, saved Listings, push notifications for this device, and Sign Out                                                |
 | `/host`                  | **Host Studio** dashboard with verification status banner and published/paused **Listings**                                                                      |
 | `/host/studio`           | **Studio** profile editor (name, bio, neighborhood, categories) with current **Host Verification** status                                                        |
 | `/host/verify`           | **Host** Studio verification submission and status screen (unlocks paid **Listings**)                                                                            |
