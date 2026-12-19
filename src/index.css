@@ -147,6 +147,27 @@
   }
 }
 
+/* Unlayered, so it beats the text-* utilities. iOS zooms the page on focus when a field is under 16px. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  body {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+}
+
 .gs-title {
   font-family: var(--font-display);
   font-weight: 400;

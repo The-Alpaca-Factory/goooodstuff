@@ -41,7 +41,7 @@ export function AboutListingSheet({
           className="absolute inset-0 bg-ink/45 backdrop-blur-[2px]"
         />
 
-        <div className="relative z-10 flex max-h-[88dvh] flex-col rounded-t-[28px] bg-background shadow-2xl">
+        <div className="relative z-10 flex max-h-[88dvh] flex-col rounded-t-[28px] bg-background pb-[env(safe-area-inset-bottom)] shadow-2xl">
           <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">

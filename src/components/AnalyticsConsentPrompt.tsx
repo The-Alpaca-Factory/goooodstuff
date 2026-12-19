@@ -11,7 +11,7 @@ export function AnalyticsConsentPrompt() {
   return (
     <section
       aria-label="Analytics consent"
-      className="absolute inset-x-3 bottom-3 z-40 rounded-2xl border border-border bg-card p-4 shadow-lg"
+      className="absolute inset-x-3 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))] z-40 rounded-2xl border border-border bg-card p-4 shadow-lg"
     >
       <div className="flex items-start gap-3">
         <BarChart3
