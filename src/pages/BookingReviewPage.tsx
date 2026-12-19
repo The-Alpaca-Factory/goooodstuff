@@ -41,6 +41,12 @@ import {
 } from '../utils/bookingTotal';
 import { clearSubmitErrors } from '../utils/tanstackForm';
 import {
+  LOST_CONNECTION_MESSAGE,
+  runBookingAttempt,
+  type AttemptState,
+} from '../utils/bookingAttempt';
+import { connectivity } from '../lib/connectivity';
+import {
   pickCheckoutDate,
   pickCheckoutSession,
   pickCheckoutTime,
@@ -133,6 +139,7 @@ export default function BookingReviewPage() {
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const attemptRef = useRef<AttemptState>({ current: null });
 
   // The submit handler needs values that exist only after the early returns below
   const submitRef = useRef<(values: GuestDetailsValues) => Promise<void>>(
@@ -211,7 +218,7 @@ export default function BookingReviewPage() {
   }
 
   if (!listing) {
-    return <CheckoutListingNotFound />;
+    return <CheckoutListingNotFound onRetry={() => void refreshListing()} />;
   }
 
   const safeAdults = adults + youths === 0 ? 1 : adults;
@@ -290,20 +297,47 @@ export default function BookingReviewPage() {
     }
 
     setSubmitting(true);
-    const { booking, error } = await bookingActions.createFree({
-      sessionId: selectedSession.id,
-      adults: safeAdults,
-      youths,
-      guestName: resolvedName,
-      guestContact: trimmedContact,
-      guestNote: trimmedNote || null,
-    });
+    const outcome = await runBookingAttempt(
+      attemptRef.current,
+      {
+        sessionId: selectedSession.id,
+        adults: safeAdults,
+        youths,
+      },
+      user.id,
+      () =>
+        bookingActions.createFree({
+          sessionId: selectedSession.id,
+          adults: safeAdults,
+          youths,
+          guestName: resolvedName,
+          guestContact: trimmedContact,
+          guestNote: trimmedNote || null,
+        }),
+      {
+        findExisting: (userId, attempt) =>
+          bookingActions.findExisting(userId, attempt),
+        networkFailureCount: connectivity.getFailureCount,
+      },
+    );
     setSubmitting(false);
     if (slug) invalidateListingCache(slug);
 
+    if (outcome.kind === 'check_failed') {
+      setSubmitError(outcome.error);
+      return;
+    }
+    const { booking, error } =
+      outcome.kind === 'existing'
+        ? { booking: outcome.booking, error: null }
+        : outcome.result;
+
     if (error || !booking) {
       setSubmitError(
-        error ?? 'Unable to confirm your booking right now. Please try again.',
+        outcome.kind === 'created' && outcome.lostConnection
+          ? LOST_CONNECTION_MESSAGE
+          : (error ??
+              'Unable to confirm your booking right now. Please try again.'),
       );
       // Refresh listing so seat counts stay accurate if sold out concurrently
       if (slug) await refreshListing();

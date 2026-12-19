@@ -776,6 +776,40 @@ export async function fetchMyBookings(
   };
 }
 
+export interface BookingAttempt {
+  sessionId: string;
+  adults: number;
+  youths: number;
+  startedAt: string;
+}
+
+// A phone clock ahead of the server's would put startedAt after the Booking's created_at, so look back this far
+const ATTEMPT_CLOCK_SKEW_MS = 2 * 60 * 1000;
+
+// After a lost answer: did the server make this Guest's Booking anyway?
+export async function findBookingForAttempt(
+  userId: string,
+  attempt: BookingAttempt,
+  client: DbClient = supabase,
+): Promise<{ booking: DbBookingRow | null; error: string | null }> {
+  const since = new Date(
+    Date.parse(attempt.startedAt) - ATTEMPT_CLOCK_SKEW_MS,
+  ).toISOString();
+  const { data, error } = await client
+    .from('bookings')
+    .select('*')
+    .eq('guest_user_id', userId)
+    .eq('session_id', attempt.sessionId)
+    .eq('adults', attempt.adults)
+    .eq('youths', attempt.youths)
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  if (error) return { booking: null, error: error.message };
+  const rows = rowsFrom<DbBookingRow>(data);
+  return { booking: rows[0] ?? null, error: null };
+}
+
 export async function fetchBookingById(
   bookingId: string,
   client: DbClient = supabase,

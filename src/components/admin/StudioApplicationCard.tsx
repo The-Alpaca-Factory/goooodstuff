@@ -22,6 +22,8 @@ import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
 import { formatStudioTimestamp } from '../../utils/format';
 import { getSafeExternalHttpUrl } from '../../utils/studioVerification';
 import { CategoryIcon } from '../CategoryIcon';
+import { OfflineReason } from '../OfflineReason';
+import { useOnline } from '../../hooks/useConnectivity';
 
 const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
 
@@ -50,6 +52,7 @@ export function StudioApplicationCard({
   onConfirmReject,
   onRejectionDraftChange,
 }: StudioApplicationCardProps) {
+  const offline = !useOnline();
   const statusBadge = getStatusBadgeConfig(studio.verification_status);
   const contact = studio.owner.contact_phone_or_line?.trim();
   const contactLooksLikePhone =
@@ -249,11 +252,14 @@ export function StudioApplicationCard({
 
       {studio.verification_status === 'pending' && (
         <div className="mt-4">
+          {offline && (
+            <OfflineReason action="approve or reject" className="mb-2" />
+          )}
           {!isRejectOpen ? (
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                disabled={isBusy}
+                disabled={isBusy || offline}
                 onClick={onApprove}
                 className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[var(--brand)] px-4 text-[13px] font-extrabold uppercase tracking-wider text-[var(--brand-foreground)] shadow-xs transition hover:brightness-95 active:scale-[0.98] disabled:opacity-50"
               >
@@ -271,7 +277,7 @@ export function StudioApplicationCard({
 
               <button
                 type="button"
-                disabled={isBusy}
+                disabled={isBusy || offline}
                 onClick={onStartReject}
                 className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-border bg-white px-4 text-[13px] font-extrabold uppercase tracking-wider text-foreground transition hover:border-destructive/50 hover:text-destructive active:scale-[0.98] disabled:opacity-50"
               >
@@ -307,7 +313,7 @@ export function StudioApplicationCard({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  disabled={isBusy}
+                  disabled={isBusy || offline}
                   onClick={onCancelReject}
                   className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-white px-3 text-[12.5px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
                 >
@@ -315,7 +321,7 @@ export function StudioApplicationCard({
                 </button>
                 <button
                   type="button"
-                  disabled={isBusy}
+                  disabled={isBusy || offline}
                   onClick={onConfirmReject}
                   className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-destructive px-3 text-[12.5px] font-extrabold uppercase tracking-wider text-white transition hover:opacity-95 active:scale-[0.98] disabled:opacity-50"
                 >
@@ -339,7 +345,7 @@ export function StudioApplicationCard({
         <div className="mt-4">
           <button
             type="button"
-            disabled={isBusy}
+            disabled={isBusy || offline}
             onClick={onApprove}
             className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[var(--brand)] px-4 text-[13px] font-extrabold uppercase tracking-wider text-[var(--brand-foreground)] shadow-xs transition hover:brightness-95 active:scale-[0.98] disabled:opacity-50"
           >

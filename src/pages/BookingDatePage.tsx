@@ -39,7 +39,7 @@ export default function BookingDatePage() {
   const { authLoading, user } = useAuthSession();
 
   const storeListing = getListing(slug);
-  const { liveListing, fetchingListing } = useLiveListing(slug);
+  const { liveListing, fetchingListing, refreshListing } = useLiveListing(slug);
   const listing =
     liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
   const sessions = useMemo(
@@ -188,7 +188,7 @@ export default function BookingDatePage() {
 
   if (!listing) {
     return (
-      <CheckoutListingNotFound>
+      <CheckoutListingNotFound onRetry={() => void refreshListing()}>
         <p className="mt-2 text-sm text-muted-foreground">
           We couldn&apos;t find this listing to schedule a booking.
         </p>

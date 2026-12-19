@@ -1,9 +1,27 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import {
+  Component,
+  useEffect,
+  useRef,
+  type ErrorInfo,
+  type ReactNode,
+} from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import { captureException } from '../services/analytics';
+import { useOnline } from '../hooks/useConnectivity';
+import { OfflineScreen } from './OfflineScreen';
 
 function PageErrorFallback() {
+  const online = useOnline();
+  const shownOffline = useRef(false);
+  if (!online) shownOffline.current = true;
+  useEffect(() => {
+    if (online && shownOffline.current) window.location.reload();
+  }, [online]);
+  // A page chunk that failed to load offline is not cached by the browser; a reload gets it once the phone is back online
+  if (!online) {
+    return <OfflineScreen onRetry={() => window.location.reload()} />;
+  }
   return (
     <div
       role="alert"
