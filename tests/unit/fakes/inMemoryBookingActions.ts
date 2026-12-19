@@ -5,6 +5,7 @@ import type {
   CreatePaidBookingOutcome,
 } from '../../../src/services/bookingActions';
 import type {
+  BookingAttempt,
   CreateFreeBookingParams,
   DbBookingRow,
   DbBookingStatus,
@@ -76,6 +77,23 @@ export class InMemoryBookingActions implements BookingActions {
       failedAt: error ? 'create' : null,
       slipCheckQueued: false,
     };
+  }
+
+  async findExisting(
+    userId: string,
+    attempt: BookingAttempt,
+  ): Promise<BookingResult> {
+    const since = Date.parse(attempt.startedAt);
+    const booking =
+      [...this.bookings.values()].find(
+        (b) =>
+          b.guest_user_id === userId &&
+          b.session_id === attempt.sessionId &&
+          b.adults === attempt.adults &&
+          b.youths === attempt.youths &&
+          Date.parse(b.created_at) >= since,
+      ) ?? null;
+    return { booking, error: null };
   }
 
   async cancel(bookingId: string): Promise<BookingResult> {

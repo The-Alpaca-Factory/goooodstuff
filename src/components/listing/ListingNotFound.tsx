@@ -1,7 +1,13 @@
 import { Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { OfflineScreen } from '../OfflineScreen';
+import { useOnline } from '../../hooks/useConnectivity';
 
-export function ListingNotFound() {
+export function ListingNotFound({ onRetry }: { onRetry?: () => void }) {
+  const online = useOnline();
+  if (!online && onRetry) {
+    return <OfflineScreen onRetry={onRetry} what="this listing" />;
+  }
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
       <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary text-foreground">

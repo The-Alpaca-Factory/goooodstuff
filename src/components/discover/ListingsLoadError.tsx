@@ -1,4 +1,6 @@
 import { RefreshCw } from 'lucide-react';
+import { OfflineScreen } from '../OfflineScreen';
+import { useOnline } from '../../hooks/useConnectivity';
 
 export function ListingsLoadError({
   message,
@@ -7,6 +9,9 @@ export function ListingsLoadError({
   message: string;
   onRetry: () => void;
 }) {
+  if (!useOnline()) {
+    return <OfflineScreen onRetry={onRetry} what="listings" />;
+  }
   return (
     <div className="flex flex-col items-center justify-center rounded-3xl border border-border bg-secondary/50 px-6 py-12 text-center">
       <h3 className="gs-title text-2xl text-foreground">

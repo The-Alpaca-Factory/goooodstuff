@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Loader2, Upload } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
+import { useOnline } from '../../hooks/useConnectivity';
+import { OfflineReason } from '../OfflineReason';
 
 interface PayFooterProps {
   totalPrice: number;
@@ -19,6 +21,7 @@ export function PayFooter({
   canSubmit,
   isSubmitting,
 }: PayFooterProps) {
+  const offline = !useOnline();
   return (
     <div className="shrink-0 border-t border-border bg-background/95 px-5 pb-4 pt-3 backdrop-blur-md">
       <div className="mb-2.5 flex items-center justify-between">
@@ -35,14 +38,15 @@ export function PayFooter({
             event.preventDefault();
             onSignIn();
           }}
-          className="gs-btn w-full bg-brand px-4 text-brand-foreground shadow-sm hover:brightness-[0.98]"
+          aria-disabled={offline}
+          className={`gs-btn w-full bg-brand px-4 text-brand-foreground shadow-sm hover:brightness-[0.98] ${offline ? 'pointer-events-none opacity-45' : ''}`}
         >
           SIGN IN TO SUBMIT TRANSFER SLIP
         </Link>
       ) : (
         <button
           type="submit"
-          disabled={!canSubmit}
+          disabled={!canSubmit || offline}
           className="gs-btn w-full bg-brand px-4 text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isSubmitting ? (
@@ -63,6 +67,11 @@ export function PayFooter({
             </>
           )}
         </button>
+      )}
+      {offline && (
+        <OfflineReason
+          action={requiresSignIn ? 'sign in' : 'send your Transfer Slip'}
+        />
       )}
     </div>
   );

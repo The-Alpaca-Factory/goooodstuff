@@ -5,6 +5,7 @@ import { ListingCardGrid } from './ListingCardGrid';
 import { ListingGridSkeleton } from './ListingGridSkeleton';
 import { ListingsLoadError } from './ListingsLoadError';
 import { SortDropdown } from './SortDropdown';
+import { useOnline } from '../../hooks/useConnectivity';
 import type { Listing, ListingCategory, SortOption } from '../../types';
 
 export interface DiscoverScreenProps {
@@ -70,6 +71,7 @@ export function DiscoverScreen({
   overlays,
 }: DiscoverScreenProps) {
   const allCategoriesActive = selectedCategories.length === 0;
+  const online = useOnline();
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden bg-background">
@@ -246,7 +248,7 @@ export function DiscoverScreen({
 
         {listingsLoading ? (
           <ListingGridSkeleton />
-        ) : listingsError ? (
+        ) : listingsError && !(!online && listings.length > 0) ? (
           <ListingsLoadError message={listingsError} onRetry={onRetry} />
         ) : (
           <ListingCardGrid

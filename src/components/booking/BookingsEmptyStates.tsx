@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BookingTab } from '../../types';
+import { OfflineScreen } from '../OfflineScreen';
+import { useOnline } from '../../hooks/useConnectivity';
 
 export function BookingsSignInPrompt() {
   return (
@@ -52,6 +54,9 @@ export function BookingsLoadError({
   message: string;
   onRetry: () => void;
 }) {
+  if (!useOnline()) {
+    return <OfflineScreen onRetry={onRetry} what="your bookings" />;
+  }
   return (
     <div className="mt-6 rounded-3xl border border-destructive/25 bg-destructive/6 p-5 text-center">
       <AlertCircle
