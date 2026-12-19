@@ -311,6 +311,24 @@ export function createPushClient(deps: PushDeps) {
     await withTimeout(work, SIGN_OUT_CLEANUP_MS, undefined);
   }
 
+  // The signed-in User ended or changed by any route (forced sign-out, refresh failure, another tab). The phone must stop
+  // receiving the old User's messages; without a token the row stays, and the push service answers 404 or 410 on the next send.
+  async function userChanged(
+    previousUserId: string | null | undefined,
+    userId: string | null,
+  ): Promise<void> {
+    if (!previousUserId || previousUserId === userId) return;
+    try {
+      deps.storage?.removeItem(PUSH_SYNCED_KEY);
+      if (!deps.supported()) return;
+      const reg = await deps.currentRegistration();
+      const sub = await reg?.pushManager.getSubscription();
+      await sub?.unsubscribe();
+    } catch {
+      // Safe to run again: the next change or sign-out tries once more
+    }
+  }
+
   // At start-up with permission granted: the push service may have replaced the subscription
   async function resync(userId: string): Promise<void> {
     if (!deps.supported() || deps.permission() !== 'granted') return;
@@ -330,6 +348,7 @@ export function createPushClient(deps: PushDeps) {
     enable,
     disable,
     cleanupForSignOut,
+    userChanged,
     resync,
     subscribeEvents(listener: (event: PushEvent) => void) {
       listeners.add(listener);

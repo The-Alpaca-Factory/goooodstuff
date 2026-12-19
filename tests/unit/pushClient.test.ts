@@ -380,3 +380,32 @@ describe('resync at start-up', () => {
     expect(api.subscribe).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('the signed-in User changes without the sign-out button', () => {
+  it('removes the phone subscription when the User id goes from A to null', async () => {
+    const sub = fakeSub();
+    const { client, store } = setup({ permission: 'granted', existing: sub });
+    store.set(PUSH_SYNCED_KEY, 'x');
+    await client.userChanged('A', null);
+    expect(sub.unsubscribe).toHaveBeenCalledOnce();
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
+  });
+
+  it('removes it when the User id goes from A to B', async () => {
+    const sub = fakeSub();
+    const { client } = setup({ permission: 'granted', existing: sub });
+    await client.userChanged('A', 'B');
+    expect(sub.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('does nothing at first sign-in, with the same User, or when run twice', async () => {
+    const sub = fakeSub();
+    const { client } = setup({ permission: 'granted', existing: sub });
+    await client.userChanged(null, 'A');
+    await client.userChanged('A', 'A');
+    expect(sub.unsubscribe).not.toHaveBeenCalled();
+    await client.userChanged('A', null);
+    await client.userChanged('A', null);
+    expect(sub.unsubscribe).toHaveBeenCalled();
+  });
+});

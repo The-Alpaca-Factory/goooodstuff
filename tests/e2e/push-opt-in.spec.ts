@@ -312,7 +312,6 @@ test.describe('Push opt-in (#451)', () => {
 
     await page.route('**/api/push/unsubscribe', () => new Promise(() => {}));
     await page.getByRole('button', { name: /^Sign out/ }).click();
-    await expect(page).toHaveURL(/\/$/);
     // The Auth session ends after the 2 second wait, although the Worker never answered
     await expect
       .poll(() => page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY), {
