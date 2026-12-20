@@ -8,7 +8,6 @@ import {
 } from '../../../worker/routes/feedback';
 import type { Env } from '../../../worker/types';
 
-const NOW = 1_800_000_000_000;
 const IP = '203.0.113.77';
 
 type Captured = { url: string; body: Record<string, unknown> };
@@ -56,7 +55,6 @@ function setup(
   const deps: FeedbackDeps = {
     fetch: fetchMock as unknown as typeof fetch,
     waitUntil: (p) => void pending.push(p),
-    now: () => NOW,
     randomId: () => 'anon-uuid',
     verifyToken: async () => (opts.userId === undefined ? null : opts.userId),
     lookupRole: async () => opts.role ?? 'guest',
@@ -75,7 +73,7 @@ function setup(
 const validBody = {
   message: ' Great app ',
   honeypot: '',
-  openedAt: NOW - 10_000,
+  openDurationMs: 10_000,
   turnstileToken: 'tok',
   path: '/listings/yoga?utm=1',
   displayMode: 'standalone',
@@ -110,9 +108,14 @@ describe('POST /api/feedback rejections', () => {
     ['too-long message', { message: 'a'.repeat(1001) }],
     ['filled honeypot', { honeypot: 'bot' }],
     ['missing honeypot', { honeypot: undefined }],
-    ['too fast', { openedAt: NOW - 2999 }],
-    ['openedAt in the future', { openedAt: NOW + 3_600_000 }],
-    ['non-number openedAt', { openedAt: 'now' }],
+    ['too fast', { openDurationMs: 2999 }],
+    ['zero duration', { openDurationMs: 0 }],
+    ['negative duration', { openDurationMs: -5000 }],
+    ['NaN duration', { openDurationMs: 'NaN' }],
+    ['string duration', { openDurationMs: '5000' }],
+    ['huge duration', { openDurationMs: 86_400_001 }],
+    ['missing duration', { openDurationMs: undefined }],
+    ['the old openedAt field only', { openDurationMs: undefined, openedAt: 1 }],
     ['non-string message', { message: 42 }],
   ])('returns 400 invalid for %s', async (_name, patch) => {
     const s = setup();
@@ -131,7 +134,7 @@ describe('POST /api/feedback rejections', () => {
 
   it('accepts a submit exactly 3 seconds after opening', async () => {
     const s = setup();
-    const res = await run(s, { ...validBody, openedAt: NOW - 3000 });
+    const res = await run(s, { ...validBody, openDurationMs: 3000 });
     expect(res.status).toBe(204);
   });
 

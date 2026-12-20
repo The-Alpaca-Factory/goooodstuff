@@ -17,13 +17,11 @@ export const SITEVERIFY_URL =
   'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const MAX_PATH_LENGTH = 200;
 const MAX_TOKEN_LENGTH = 2048;
-// A clock a little ahead of the server still counts as "opened"; a far-future value does not
-const CLOCK_SKEW_MS = 60_000;
+const MAX_OPEN_DURATION_MS = 86_400_000;
 
 export interface FeedbackDeps {
   fetch: typeof fetch;
   waitUntil: (promise: Promise<unknown>) => void;
-  now: () => number;
   randomId: () => string;
   verifyToken: (token: string) => Promise<string | null>;
   lookupRole: (token: string, userId: string) => Promise<'guest' | 'host'>;
@@ -36,7 +34,6 @@ export function defaultFeedbackDeps(
   return {
     fetch: (input, init) => fetch(input, init),
     waitUntil,
-    now: () => Date.now(),
     randomId: () => crypto.randomUUID(),
     verifyToken: (token) => verifyAccessToken(token, env.SUPABASE_URL),
     lookupRole: async (token, userId) => {
@@ -58,7 +55,7 @@ export function defaultFeedbackDeps(
 interface FeedbackPayload {
   message: string;
   honeypot: string;
-  openedAt: number;
+  openDurationMs: number;
   turnstileToken: string;
   path: string;
   displayMode: 'browser' | 'standalone';
@@ -69,13 +66,16 @@ function parsePayload(value: unknown): FeedbackPayload | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
   if (typeof v.message !== 'string') return null;
-  if (typeof v.openedAt !== 'number' || !Number.isFinite(v.openedAt)) {
+  if (
+    typeof v.openDurationMs !== 'number' ||
+    !Number.isFinite(v.openDurationMs)
+  ) {
     return null;
   }
   return {
     message: v.message,
     honeypot: typeof v.honeypot === 'string' ? v.honeypot : 'x',
-    openedAt: v.openedAt,
+    openDurationMs: v.openDurationMs,
     turnstileToken:
       typeof v.turnstileToken === 'string' ? v.turnstileToken : '',
     path: typeof v.path === 'string' ? v.path : '',
@@ -148,8 +148,8 @@ export async function handleFeedback(
     !payload ||
     validateFeedbackMessage(payload.message) !== null ||
     payload.honeypot !== '' ||
-    deps.now() - payload.openedAt < FEEDBACK_MIN_OPEN_MS ||
-    payload.openedAt > deps.now() + CLOCK_SKEW_MS
+    payload.openDurationMs < FEEDBACK_MIN_OPEN_MS ||
+    payload.openDurationMs > MAX_OPEN_DURATION_MS
   ) {
     return invalid();
   }
