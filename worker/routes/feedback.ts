@@ -116,9 +116,7 @@ async function passesTurnstile(
 }
 
 async function limited(env: Env, key: string): Promise<boolean> {
-  const limiter = env.FEEDBACK_RATE_LIMITER;
-  if (!limiter) return false;
-  const { success } = await limiter.limit({ key });
+  const { success } = await env.FEEDBACK_RATE_LIMITER.limit({ key });
   return !success;
 }
 
@@ -132,6 +130,10 @@ export async function handleFeedback(
   env: Env,
   deps: FeedbackDeps,
 ): Promise<Response> {
+  // Fail closed: without the limiter the bot checks are incomplete
+  if (!env.FEEDBACK_RATE_LIMITER) {
+    return jsonResponse({ error: 'unavailable' as const }, 503);
+  }
   // The IP is only a limiter key: it is never forwarded or stored
   const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
   if (await limited(env, `ip:${ip}`)) return rateLimited();

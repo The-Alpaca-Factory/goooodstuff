@@ -45,6 +45,8 @@
       "SUPABASE_ANON_KEY",
       "SUPABASE_SERVICE_ROLE_KEY",
       "SLIP2GO_SECRET_KEY",
+      // Top level only, so wrangler dev reads it from .dev.vars. Not in the env blocks: a missing secret must reject at runtime, never fail a deploy. Never declare it under vars: a var with a secret's name deletes the secret on deploy.
+      "TURNSTILE_SECRET_KEY",
     ],
   },
   // vars and queues are not inherited either. The Slip Check is on in dev and stays off in production until the pre-production checklist in #35 is done (#320).
@@ -53,8 +55,6 @@
     "SLIP_CHECK_ENABLED": "false",
     // Declared so .dev.vars can set it to "stub" for local runs and E2E (undeclared names are not read).
     "SLIP_VERIFIER": "",
-    // Declared so .dev.vars can set Cloudflare's always-pass test secret for local runs and E2E. Real secrets are set per environment with `wrangler secret put`.
-    "TURNSTILE_SECRET_KEY": "",
   },
   "queues": {
     "producers": [

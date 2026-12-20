@@ -188,6 +188,16 @@ describe('POST /api/feedback rejections', () => {
     expect(s.captured).toHaveLength(0);
   });
 
+  it('fails closed with 503 when the rate limiter is not bound', async () => {
+    const s = setup();
+    delete (s.env as unknown as Record<string, unknown>).FEEDBACK_RATE_LIMITER;
+    const res = await run(s, validBody);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'unavailable' });
+    expect(s.siteverifyCalls).toHaveLength(0);
+    expect(s.captured).toHaveLength(0);
+  });
+
   it('does not use a per-user key for anonymous requests', async () => {
     const s = setup();
     await run(s, validBody);
