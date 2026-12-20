@@ -1,0 +1,21 @@
+import { useQuery } from '@tanstack/react-query';
+import type { FeatureFlagKey } from '../lib/featureFlags';
+import { queryKeys } from '../lib/queryKeys';
+import { fetchFeatureFlags } from '../services/featureFlagsService';
+import { useAuthSession } from '../store/auth';
+
+export const FEATURE_FLAGS_STALE_MS = 60_000;
+
+// Off while loading and on any error, so a flagged control never appears and then vanishes
+export function useFeatureFlag(key: FeatureFlagKey): boolean {
+  const { authLoading, user } = useAuthSession();
+  const { data } = useQuery({
+    // The key changes on sign-in and sign-out, which refetches the flags for the new User
+    queryKey: queryKeys.featureFlags(user?.id ?? null),
+    queryFn: () => fetchFeatureFlags(),
+    enabled: !authLoading,
+    staleTime: FEATURE_FLAGS_STALE_MS,
+    retry: false,
+  });
+  return data?.[key] === true;
+}

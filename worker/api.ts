@@ -5,6 +5,7 @@ import { validator } from 'hono/validator';
 import { readBearerToken, verifyAccessToken } from './auth';
 import { apiError, jsonResponse, MAX_BODY_BYTES } from './http';
 import { reportError } from './errorTracking';
+import { ANONYMOUS_DISTINCT_ID, evaluateFlags } from './featureFlags';
 import { handleHealthRequest } from './health';
 import { errorFields, log } from './log';
 import {
@@ -176,7 +177,38 @@ function routeContext(c: Context<ApiEnv>): RouteContext {
   };
 }
 
+function executionContextOf(c: Context<ApiEnv>) {
+  try {
+    return c.executionCtx;
+  } catch {
+    // No execution context outside the Workers runtime
+    return undefined;
+  }
+}
+
+// A missing, invalid or expired token is a logged-out visitor: flags must never break a page
+async function flagsDistinctId(c: Context<ApiEnv>): Promise<string> {
+  const token = readBearerToken(c.req.raw);
+  if (!token || !c.env.SUPABASE_URL) return ANONYMOUS_DISTINCT_ID;
+  return (
+    (await verifyAccessToken(token, c.env.SUPABASE_URL)) ??
+    ANONYMOUS_DISTINCT_ID
+  );
+}
+
 export const app = new Hono<ApiEnv>()
+  // Public: the flags this visitor sees, evaluated here so the browser never needs PostHog or consent (ADR 0018)
+  .get('/api/flags', async (c) =>
+    jsonResponse(
+      await evaluateFlags(
+        c.env,
+        executionContextOf(c),
+        await flagsDistinctId(c),
+      ),
+      200,
+      { 'Cache-Control': 'private, no-store' },
+    ),
+  )
   // Public: lets the browser skip the Slip Check steps when the Worker has them off
   .get('/api/slip-check/status', (c) =>
     jsonResponse({ enabled: isSlipCheckEnabled(c.env) }),
@@ -250,6 +282,9 @@ export type AppType = typeof app;
 app.get('/api/health', (c) => handleHealthRequest(c.env));
 
 // Registered after the typed routes and kept out of AppType, so the client sees only the real methods
+app.all('/api/flags', () =>
+  apiError('Method not allowed', 405, { Allow: 'GET' }),
+);
 app.all('/api/push/status', () =>
   apiError('Method not allowed', 405, { Allow: 'GET' }),
 );
@@ -268,13 +303,7 @@ app.onError((err, c) => {
     path: c.req.path,
     ...errorFields(err),
   });
-  let ctx: { waitUntil(promise: Promise<unknown>): void } | undefined;
-  try {
-    ctx = c.executionCtx;
-  } catch {
-    // No execution context outside the Workers runtime
-  }
-  reportError(c.env, ctx, err);
+  reportError(c.env, executionContextOf(c), err);
   return apiError('Internal error', 500);
 });
 

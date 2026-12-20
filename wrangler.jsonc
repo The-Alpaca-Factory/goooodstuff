@@ -55,6 +55,8 @@
     "SLIP_CHECK_ENABLED": "false",
     // Declared so .dev.vars can set it to "stub" for local runs and E2E (undeclared names are not read).
     "SLIP_VERIFIER": "",
+    // Local runs and E2E only: forces feature flags, e.g. "schedule-import=true". Ignored when ENVIRONMENT is production.
+    "FLAG_OVERRIDES": "",
   },
   "queues": {
     "producers": [
