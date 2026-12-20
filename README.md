@@ -13,7 +13,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 - **Frontend**: React 19 + TypeScript + Vite + TanStack Form + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
 - **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-covers`, `promptpay-qrs`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
-- **Notifications**: in-app **Notification** rows. Web Push for **Booking** events is built (`docs/adr/0016-web-push-direct-from-the-worker.md`) but stays off until the `VAPID_*` Worker secrets are set. The app sends no transactional email: no `RESEND_API_KEY` is set, so the Worker email path only logs a dry run (#595). Supabase Auth sends its own emails (sign-in codes, magic links, password resets) through Brevo SMTP
+- **Notifications**: in-app **Notification** rows, and Web Push for **Booking** events (`docs/adr/0016-web-push-direct-from-the-worker.md`). Push is on in dev and off in production, which has no `VAPID_*` Worker secrets yet. The app sends no transactional email: no `RESEND_API_KEY` is set, so the Worker email path only logs a dry run (#595). Supabase Auth sends its own emails (sign-in codes, magic links, password resets) through Brevo SMTP
 - **Testing**: Vitest unit tests (`bun run test`) + Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
 ## Quickstart (Local Development)
