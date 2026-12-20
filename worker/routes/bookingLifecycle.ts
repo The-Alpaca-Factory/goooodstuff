@@ -348,7 +348,14 @@ export async function handleBookingLifecycle(
 
   // The push goes out first and never waits, so an email failure cannot stop it
   // With Slip Check on, the job tells the Host once the check leaves the Booking pending
-  if (payload.event !== 'slip_uploaded' || !isSlipCheckEnabled(ctx.env)) {
+  if (
+    payload.event !== 'slip_uploaded' ||
+    !(await isSlipCheckEnabled(
+      ctx.env,
+      { waitUntil: ctx.waitUntil },
+      ctx.userId,
+    ))
+  ) {
     sendBookingPushes(
       {
         env: ctx.env,

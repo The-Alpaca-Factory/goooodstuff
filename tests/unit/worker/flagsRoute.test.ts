@@ -51,7 +51,10 @@ describe('GET /api/flags', () => {
     const calls = stubPostHog();
     const res = await app.request('/api/flags', {}, env);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ 'schedule-import': true });
+    expect(await res.json()).toEqual({
+      'schedule-import': true,
+      'slip-check': false,
+    });
     expect(calls[0].distinct_id).toBe('anonymous');
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });
@@ -81,7 +84,10 @@ describe('GET /api/flags', () => {
   it('returns all flags off when PostHog is not configured', async () => {
     const res = await app.request('/api/flags', {}, {} as Env);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ 'schedule-import': false });
+    expect(await res.json()).toEqual({
+      'schedule-import': false,
+      'slip-check': false,
+    });
   });
 
   it('rejects other methods with 405', async () => {

@@ -41,7 +41,7 @@ describe('evaluateFlags', () => {
     const flags = await evaluateFlags(devEnv, undefined, 'user-1', {
       fetch: doFetch as typeof fetch,
     });
-    expect(flags).toEqual({ 'schedule-import': true });
+    expect(flags).toEqual({ 'schedule-import': true, 'slip-check': false });
   });
 
   it('sends only the distinct id and the environment', async () => {
@@ -54,7 +54,7 @@ describe('evaluateFlags', () => {
       api_key: 'phc_test',
       distinct_id: 'user-1',
       person_properties: { environment: 'dev' },
-      flag_keys_to_evaluate: ['schedule-import'],
+      flag_keys_to_evaluate: ['schedule-import', 'slip-check'],
       geoip_disable: true,
     });
   });
@@ -71,7 +71,7 @@ describe('evaluateFlags', () => {
     const flags = await evaluateFlags(devEnv, undefined, 'user-1', {
       fetch: doFetch as typeof fetch,
     });
-    expect(flags).toEqual({ 'schedule-import': false });
+    expect(flags).toEqual({ 'schedule-import': false, 'slip-check': false });
   });
 
   it('is off and silent without a PostHog key', async () => {
@@ -79,7 +79,7 @@ describe('evaluateFlags', () => {
     const flags = await evaluateFlags({} as Env, undefined, 'user-1', {
       fetch: doFetch as typeof fetch,
     });
-    expect(flags).toEqual({ 'schedule-import': false });
+    expect(flags).toEqual({ 'schedule-import': false, 'slip-check': false });
     expect(doFetch).not.toHaveBeenCalled();
   });
 
@@ -109,7 +109,7 @@ describe('evaluateFlags', () => {
     const flags = await evaluateFlags(devEnv, undefined, 'user-1', {
       fetch: doFetch as unknown as typeof fetch,
     });
-    expect(flags).toEqual({ 'schedule-import': false });
+    expect(flags).toEqual({ 'schedule-import': false, 'slip-check': false });
     const [event] = captureCalls(doFetch);
     expect(event).toMatchObject({
       event: 'feature_flags_failed',
@@ -127,7 +127,7 @@ describe('evaluateFlags', () => {
     const flags = await evaluateFlags(devEnv, undefined, 'user-1', {
       fetch: doFetch as unknown as typeof fetch,
     });
-    expect(flags).toEqual({ 'schedule-import': false });
+    expect(flags).toEqual({ 'schedule-import': false, 'slip-check': false });
     expect(captureCalls(doFetch)[0].properties.reason).toBe('network');
   });
 
@@ -144,7 +144,7 @@ describe('evaluateFlags', () => {
       fetch: doFetch as unknown as typeof fetch,
       timeoutMs: 5,
     });
-    expect(flags).toEqual({ 'schedule-import': false });
+    expect(flags).toEqual({ 'schedule-import': false, 'slip-check': false });
     expect(captureCalls(doFetch)[0].properties.reason).toBe('timeout');
   });
 
@@ -182,13 +182,13 @@ describe('evaluateFlags', () => {
       FLAG_OVERRIDES: 'schedule-import=true',
     } as unknown as Env;
     const flags = await evaluateFlags(env, undefined, ANONYMOUS_DISTINCT_ID);
-    expect(flags).toEqual({ 'schedule-import': true });
+    expect(flags).toEqual({ 'schedule-import': true, 'slip-check': false });
   });
 
   it('applies FLAG_OVERRIDES in a local run with no environment', async () => {
     const env = { FLAG_OVERRIDES: 'schedule-import=true' } as unknown as Env;
     const flags = await evaluateFlags(env, undefined, ANONYMOUS_DISTINCT_ID);
-    expect(flags).toEqual({ 'schedule-import': true });
+    expect(flags).toEqual({ 'schedule-import': true, 'slip-check': false });
   });
 
   it('ignores FLAG_OVERRIDES in production', async () => {
@@ -203,7 +203,7 @@ describe('evaluateFlags', () => {
     const flags = await evaluateFlags(env, undefined, 'user-1', {
       fetch: doFetch as typeof fetch,
     });
-    expect(flags).toEqual({ 'schedule-import': false });
+    expect(flags).toEqual({ 'schedule-import': false, 'slip-check': false });
   });
 });
 

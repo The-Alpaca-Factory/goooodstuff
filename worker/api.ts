@@ -29,7 +29,6 @@ import {
 } from './routes/push';
 import { defaultFeedbackDeps, handleFeedback } from './routes/feedback';
 import { handleVerifySlip, readStubCode } from './routes/verifySlip';
-import { isSlipCheckEnabled } from './slipCheck';
 import type { Env, RouteContext } from './types';
 
 type ApiEnv = {
@@ -208,10 +207,6 @@ export const app = new Hono<ApiEnv>()
       200,
       { 'Cache-Control': 'private, no-store' },
     ),
-  )
-  // Public: lets the browser skip the Slip Check steps when the Worker has them off
-  .get('/api/slip-check/status', (c) =>
-    jsonResponse({ enabled: isSlipCheckEnabled(c.env) }),
   )
   // Public: the browser asks whether push is on and gets this environment's public key
   .get('/api/push/status', (c) => handlePushStatus(c.env))

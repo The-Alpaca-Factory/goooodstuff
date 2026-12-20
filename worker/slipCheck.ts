@@ -15,7 +15,6 @@ import {
   type VerifyOutcome,
 } from './payments/verifier';
 import { sendLifecycleEmail, type BookingRow } from './routes/bookingLifecycle';
-import { isSlipCheckEnabled } from './slipCheckFlag';
 import { sendBookingPushes } from './bookingPush';
 import type { Env } from './types';
 
@@ -36,8 +35,6 @@ export interface SlipCheckMessage {
   stubCode?: string;
   notFoundRetried?: boolean;
 }
-
-export { isSlipCheckEnabled };
 
 // The stub never runs in production, even if a stray var asks for it
 export function useStubVerifier(env: Env): boolean {

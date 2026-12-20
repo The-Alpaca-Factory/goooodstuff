@@ -4,7 +4,7 @@ const decodeSlipQrText = vi.fn();
 const parseSlipQr = vi.fn();
 const readSuccess = vi.fn();
 const post = vi.fn();
-const statusGet = vi.fn();
+const fetchFeatureFlags = vi.fn();
 
 vi.mock('../../src/lib/supabase', () => ({ supabase: null }));
 vi.mock('../../src/utils/slipQr', () => ({ decodeSlipQrText, parseSlipQr }));
@@ -12,10 +12,10 @@ vi.mock('../../src/lib/notificationApi', () => ({
   createApiClient: () => ({
     api: { bookings: { ':id': { 'verify-slip': { $post: post } } } },
   }),
-  createPublicApiClient: () => ({
-    api: { 'slip-check': { status: { $get: statusGet } } },
-  }),
   readSuccess,
+}));
+vi.mock('../../src/services/featureFlagsService', () => ({
+  fetchFeatureFlags: (...args: unknown[]) => fetchFeatureFlags(...args),
 }));
 
 type Service = typeof import('../../src/services/slipCheckService');
@@ -37,7 +37,7 @@ beforeEach(() => {
   parseSlipQr.mockReset();
   readSuccess.mockReset();
   post.mockReset();
-  statusGet.mockReset();
+  fetchFeatureFlags.mockReset();
 });
 
 describe('readSlipRef', () => {
@@ -122,7 +122,10 @@ describe('requestSlipCheck', () => {
   const client = {} as never;
 
   function enable(enabled: boolean) {
-    statusGet.mockResolvedValue({ ok: true, json: async () => ({ enabled }) });
+    fetchFeatureFlags.mockResolvedValue({
+      'schedule-import': false,
+      'slip-check': enabled,
+    });
   }
 
   it('returns false and does not post when the check is off', async () => {

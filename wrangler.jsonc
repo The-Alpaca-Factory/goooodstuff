@@ -49,10 +49,9 @@
       "TURNSTILE_SECRET_KEY",
     ],
   },
-  // vars and queues are not inherited either. The Slip Check is on in dev and stays off in production until the pre-production checklist in #35 is done (#320).
+  // vars and queues are not inherited either. The PostHog flag slip-check turns the Slip Check on: on in dev, off in production until the pre-production checklist in #35 is done (#320, #586).
   "vars": {
     "SLIP2GO_API_URL": "https://connect.slip2go.com",
-    "SLIP_CHECK_ENABLED": "false",
     // Declared so .dev.vars can set it to "stub" for local runs and E2E (undeclared names are not read).
     "SLIP_VERIFIER": "",
     // Local runs and E2E only: forces feature flags, e.g. "schedule-import=true". Ignored when ENVIRONMENT is production.
@@ -91,7 +90,6 @@
       },
       "vars": {
         "SLIP2GO_API_URL": "https://connect.slip2go.com",
-        "SLIP_CHECK_ENABLED": "true",
       },
       "queues": {
         "producers": [
@@ -142,7 +140,6 @@
       },
       "vars": {
         "SLIP2GO_API_URL": "https://connect.slip2go.com",
-        "SLIP_CHECK_ENABLED": "false",
       },
       "queues": {
         "producers": [

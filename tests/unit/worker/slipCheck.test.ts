@@ -8,7 +8,6 @@ import {
   SLIP_CHECK_MAX_ATTEMPTS,
   isSafeSlipPath,
   loadSlip,
-  isSlipCheckEnabled,
   processSlipCheck,
   useStubVerifier,
   type SlipCheckDeps,
@@ -683,25 +682,6 @@ describe('slip path safety', () => {
 });
 
 describe('Slip Check switches', () => {
-  const queue = { send: vi.fn() };
-  it('is on only with the var set to true and a queue bound', () => {
-    expect(
-      isSlipCheckEnabled({
-        SLIP_CHECK_ENABLED: 'true',
-        SLIP_CHECK_QUEUE: queue,
-      } as never),
-    ).toBe(true);
-    expect(
-      isSlipCheckEnabled({
-        SLIP_CHECK_ENABLED: 'false',
-        SLIP_CHECK_QUEUE: queue,
-      } as never),
-    ).toBe(false);
-    expect(isSlipCheckEnabled({ SLIP_CHECK_ENABLED: 'true' } as never)).toBe(
-      false,
-    );
-  });
-
   it('never uses the stub in production', () => {
     expect(useStubVerifier({ SLIP_VERIFIER: 'stub' } as never)).toBe(true);
     expect(
@@ -748,7 +728,7 @@ describe('handleVerifySlip', () => {
     };
     const ctx = {
       env: {
-        SLIP_CHECK_ENABLED: options.enabled === false ? 'false' : 'true',
+        FLAG_OVERRIDES: options.enabled === false ? '' : 'slip-check=true',
         SLIP_CHECK_QUEUE: { send },
       },
       userId: 'u1',

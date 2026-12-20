@@ -36,7 +36,7 @@ function route(sendFails: boolean) {
     return builder;
   };
   return {
-    env: { SLIP_CHECK_ENABLED: 'true', SLIP_CHECK_QUEUE: { send } },
+    env: { FLAG_OVERRIDES: 'slip-check=true', SLIP_CHECK_QUEUE: { send } },
     userId: 'u1',
     userClient: { from, rpc: async () => ({ data: 'job1', error: null }) },
     createServiceClient: null,

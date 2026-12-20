@@ -130,8 +130,8 @@ async function createRoleContext(
   });
 
   // This spec covers checkout and Host review without the Slip Check; slip-check.spec.ts covers it
-  await context.route('**/api/slip-check/status', (route) =>
-    route.fulfill({ json: { enabled: false } }),
+  await context.route('**/api/flags', (route) =>
+    route.fulfill({ json: { 'slip-check': false } }),
   );
 
   if (session) {

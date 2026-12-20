@@ -2,6 +2,11 @@
 
 Flags come from PostHog and are evaluated on the Worker only (`docs/adr/0018-feature-flags-evaluated-on-the-worker.md`). The browser reads them from `GET /api/flags`.
 
+| Flag              | Gates                                                                                                  | Targeting                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------ | -------------------------- |
+| `schedule-import` | The AI Schedule Importer (#589, #590).                                                                 | `environment = dev`        |
+| `slip-check`      | Slip Check (ADR 0011), evaluated for the Guest. Off, or PostHog down, means the Host reviews the slip. | `environment = dev` (#586) |
+
 ## Add a flag
 
 1. Add the key to `FEATURE_FLAG_KEYS` in `src/lib/featureFlags.ts`. Use kebab-case named after the feature, for example `schedule-import`.
