@@ -1,10 +1,7 @@
-import {
-  createApiClient,
-  createPublicApiClient,
-  readSuccess,
-} from '../lib/notificationApi';
+import { createApiClient, readSuccess } from '../lib/notificationApi';
 import { supabase, type DbClient } from '../lib/supabase';
 import { decodeSlipQrText, parseSlipQr } from '../utils/slipQr';
+import { fetchFeatureFlags } from './featureFlagsService';
 
 export const SLIP_GATE_MAX_TRIES = 3;
 
@@ -18,17 +15,13 @@ export async function readSlipRef(image: Blob): Promise<string | null> {
   return (text ? parseSlipQr(text)?.transRef : null) ?? null;
 }
 
-let statusPromise: Promise<boolean> | null = null;
-
-// The Worker owns the SLIP_CHECK_ENABLED switch. No Worker (local Vite) or any failure means off, so checkout behaves as before.
-export function isSlipCheckEnabled(): Promise<boolean> {
-  statusPromise ??= createPublicApiClient()
-    .api['slip-check'].status.$get()
-    .then((res) => (res.ok ? res.json() : { enabled: false }))
-    .then((body) => body.enabled === true)
-    // Off is the safe default: checkout works as before and the Host reviews the slip
+// Any failure means off: checkout works as before and the Host reviews the slip
+export function isSlipCheckEnabled(
+  client: DbClient = supabase,
+): Promise<boolean> {
+  return fetchFeatureFlags(client)
+    .then((flags) => flags['slip-check'])
     .catch(() => false);
-  return statusPromise;
 }
 
 export async function runSlipGate(
@@ -53,7 +46,7 @@ export async function requestSlipCheck(
   bookingId: string,
   client: DbClient = supabase,
 ): Promise<boolean> {
-  if (!(await isSlipCheckEnabled())) return false;
+  if (!(await isSlipCheckEnabled(client))) return false;
   try {
     const api = createApiClient(client);
     const body = await readSuccess(

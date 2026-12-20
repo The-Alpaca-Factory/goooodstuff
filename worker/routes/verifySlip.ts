@@ -2,7 +2,8 @@ import { apiError, jsonResponse } from '../http';
 import { sendBookingPushes } from '../bookingPush';
 import { reportError } from '../errorTracking';
 import { errorFields, log } from '../log';
-import { isSlipCheckEnabled, type SlipCheckMessage } from '../slipCheck';
+import type { SlipCheckMessage } from '../slipCheck';
+import { isSlipCheckEnabled } from '../slipCheckFlag';
 import type { RouteContext } from '../types';
 
 const STUB_HEADER = 'X-Stub-Slip-Code';
@@ -21,7 +22,13 @@ export async function handleVerifySlip(
   stubCode: string | null,
   ctx: RouteContext,
 ) {
-  if (!isSlipCheckEnabled(ctx.env)) {
+  if (
+    !(await isSlipCheckEnabled(
+      ctx.env,
+      { waitUntil: ctx.waitUntil },
+      ctx.userId,
+    ))
+  ) {
     return jsonResponse({ queued: false as const }, 202);
   }
 

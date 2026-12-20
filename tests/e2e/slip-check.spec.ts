@@ -17,7 +17,7 @@ const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL || 'http://x').hostname.split('.')[0]}-auth-token`;
 
 // The Slip Check runs in the Worker, so it needs the built app behind `wrangler dev` (E2E_TARGET=worker)
-// with SLIP_CHECK_ENABLED=true and SLIP_VERIFIER=stub in .dev.vars.
+// with FLAG_OVERRIDES=slip-check=true and SLIP_VERIFIER=stub in .dev.vars.
 test.skip(
   process.env.E2E_TARGET !== 'worker',
   'The Slip Check needs the Worker (E2E_TARGET=worker)',

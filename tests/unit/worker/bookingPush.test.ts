@@ -246,7 +246,7 @@ describe('push from the lifecycle route', () => {
 
   it('holds back the upload push when Slip Check is on', async () => {
     const env = {
-      SLIP_CHECK_ENABLED: 'true',
+      FLAG_OVERRIDES: 'slip-check=true',
       SLIP_CHECK_QUEUE: { send: async () => {} },
     } as unknown as Partial<Env>;
     const res = await call(
@@ -259,7 +259,7 @@ describe('push from the lifecycle route', () => {
 
   it('still pushes other events when Slip Check is on', async () => {
     const env = {
-      SLIP_CHECK_ENABLED: 'true',
+      FLAG_OVERRIDES: 'slip-check=true',
       SLIP_CHECK_QUEUE: { send: async () => {} },
     } as unknown as Partial<Env>;
     await call(as('host', 'rejected', { env }), 'booking_rejected');

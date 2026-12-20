@@ -1,5 +1,5 @@
 // Every flag the app reads. /api/flags returns only these keys, so other PostHog flags never reach the browser.
-export const FEATURE_FLAG_KEYS = ['schedule-import'] as const;
+export const FEATURE_FLAG_KEYS = ['schedule-import', 'slip-check'] as const;
 
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
 
