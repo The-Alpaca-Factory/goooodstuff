@@ -108,7 +108,7 @@ describe('addScriptHashToHeaders', () => {
   it('adds the hash to script-src only and keeps every other line', () => {
     const hash = "'sha256-abc='";
     const patched = addScriptHashToHeaders(headers, hash);
-    expect(patched).toContain(`script-src 'self' ${hash};`);
+    expect(patched).toMatch(new RegExp(`script-src [^;]*${hash};`));
     expect(patched.replace(` ${hash}`, '')).toBe(headers);
   });
 

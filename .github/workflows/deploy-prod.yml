@@ -80,6 +80,7 @@ jobs:
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
       VITE_POSTHOG_ENV: production
+      VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
       # Set to true to ship a worker that removes itself (docs/pwa-off-switch.md).
       VITE_SW_KILL_SWITCH: ${{ vars.VITE_SW_KILL_SWITCH }}
     steps:
