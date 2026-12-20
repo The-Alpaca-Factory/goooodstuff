@@ -51,6 +51,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://xjeajscouihnnsoytfkd.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_k8h5jbjZgwQYbR-KlbpNWA_e82TREbb' }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
         run: bun run build
       - name: Secret check (dist/ and VITE_* values)
         env:

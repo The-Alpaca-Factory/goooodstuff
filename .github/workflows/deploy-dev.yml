@@ -41,6 +41,7 @@ jobs:
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
       VITE_POSTHOG_ENV: dev
+      VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
       VITE_SW_KILL_SWITCH: ${{ vars.VITE_SW_KILL_SWITCH }}
     steps:
       - uses: actions/checkout@v7

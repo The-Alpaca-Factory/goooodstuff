@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Bell,
@@ -6,6 +6,7 @@ import {
   Download,
   LogIn,
   LogOut,
+  MessageSquare,
   ShieldCheck,
   Store,
   Ticket,
@@ -28,6 +29,7 @@ import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
 import { useInstall } from '../pwa/useInstall';
 import { useInstallAction } from './install/useInstallAction';
+import { FeedbackSheet } from './feedback/FeedbackSheet';
 
 interface NavDrawerProps {
   open: boolean;
@@ -70,6 +72,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { dbProfile } = useAccount();
   const { offer } = useInstall();
   const install = useInstallAction(offer, 'menu');
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const signedIn = isUserSignedIn({
     hasSupabaseUser: Boolean(user),
@@ -200,6 +203,14 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                   </Link>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(true)}
+                className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+              >
+                <MessageSquare size={19} strokeWidth={2} />
+                <span>Something to tell us?</span>
+              </button>
               {offer && (
                 <button
                   type="button"
@@ -324,6 +335,14 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           </div>
         </aside>
         {install.sheet}
+        {feedbackOpen && (
+          <FeedbackSheet
+            onClose={() => {
+              setFeedbackOpen(false);
+              onClose();
+            }}
+          />
+        )}
       </div>
     </div>
   );

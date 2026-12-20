@@ -54,6 +54,8 @@ jobs:
             echo "VITE_SUPABASE_URL=$API_URL"
             echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            # Cloudflare's always-pass Turnstile test key
+            echo "VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA"
           } >> "$GITHUB_ENV"
           # Local-only keys of the throwaway CI database. The Worker reads them from .dev.vars.
           {
