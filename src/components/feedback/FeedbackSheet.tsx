@@ -12,6 +12,7 @@ import { useAppActions, useProfileSlice } from '../../store/appStore';
 import { hasAnalyticsConsent } from '../../utils/analyticsConsent';
 import {
   FEEDBACK_MAX_LENGTH,
+  FEEDBACK_MIN_OPEN_MS,
   validateFeedbackMessage,
 } from '../../utils/feedbackMessage';
 
@@ -19,29 +20,19 @@ const FAILED = "Couldn't send. Try again.";
 const RATE_LIMITED = 'Too many messages, try again in a minute.';
 const FOCUSABLE = 'button, textarea, a[href], [tabindex]:not([tabindex="-1"])';
 
-// Managed mode: the widget stays hidden unless the visitor must click, and Send waits for its token
-function useTurnstileToken(onFailure: () => void) {
+// Managed mode: the widget stays hidden unless the visitor must click, and Send waits for its token.
+// Turnstile retries and refreshes by itself; resetting from an error callback loops on a permanent error.
+function useTurnstileToken() {
   const containerRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<TurnstileApi | null>(null);
   const widgetRef = useRef<string | null>(null);
-  const failureRef = useRef(onFailure);
-  failureRef.current = onFailure;
   const [token, setToken] = useState('');
 
   useEffect(() => {
     const siteKey = getTurnstileSiteKey();
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || !siteKey) return;
     let cancelled = false;
-    const fail = () => {
-      setToken('');
-      failureRef.current();
-      if (widgetRef.current) apiRef.current?.reset(widgetRef.current);
-    };
-    if (!siteKey) {
-      failureRef.current();
-      return;
-    }
     loadTurnstile()
       .then((api) => {
         if (cancelled) return;
@@ -49,21 +40,22 @@ function useTurnstileToken(onFailure: () => void) {
         widgetRef.current = api.render(container, {
           sitekey: siteKey,
           appearance: 'interaction-only',
+          retry: 'auto',
+          'refresh-expired': 'auto',
           callback: setToken,
-          'expired-callback': fail,
-          'error-callback': fail,
+          'expired-callback': () => setToken(''),
+          'error-callback': () => setToken(''),
         });
       })
-      .catch(() => {
-        if (!cancelled) failureRef.current();
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
       if (widgetRef.current) apiRef.current?.remove(widgetRef.current);
+      widgetRef.current = null;
     };
   }, []);
 
-  // A token works once, so ask for a new one after each send
+  // A token works once, so ask for a new one after a failed send
   const refresh = () => {
     setToken('');
     if (widgetRef.current) apiRef.current?.reset(widgetRef.current);
@@ -76,15 +68,28 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
   const { showToast } = useAppActions();
   const { analyticsConsent } = useProfileSlice();
   const panelRef = useRef<HTMLFormElement>(null);
-  const openedAtRef = useRef(Date.now());
+  const openedAtRef = useRef(performance.now());
+  const closedRef = useRef(false);
+  const [waited, setWaited] = useState(false);
   const [message, setMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const { containerRef, token, refresh } = useTurnstileToken(() =>
-    setError(FAILED),
-  );
+  const { containerRef, token, refresh } = useTurnstileToken();
+  const ready = Boolean(token) && waited;
   const tooLong = validateFeedbackMessage(message) === 'too_long';
+
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), FEEDBACK_MIN_OPEN_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    closedRef.current = false;
+    return () => {
+      closedRef.current = true;
+    };
+  }, []);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -123,18 +128,19 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (sending || !token || validateFeedbackMessage(message)) return;
+    if (sending || !ready || validateFeedbackMessage(message)) return;
     setSending(true);
     setError('');
     const result = await sendFeedback({
       message: message.trim(),
       honeypot,
-      openedAt: openedAtRef.current,
+      openDurationMs: Math.round(performance.now() - openedAtRef.current),
       turnstileToken: token,
       path: window.location.pathname,
       displayMode: detectStandalone() ? 'standalone' : 'browser',
       analyticsConsent: hasAnalyticsConsent(analyticsConsent),
     });
+    if (closedRef.current) return;
     if (result === 'sent') {
       showToast('Thanks, we read every message.');
       onClose();
@@ -225,6 +231,11 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
               className="mt-1 text-[13px] font-semibold text-destructive"
             >
               {error}
+            </p>
+          )}
+          {!token && !error && (
+            <p className="mt-1 text-[12px] text-muted-foreground">
+              Checking you&apos;re not a bot…
             </p>
           )}
           <p className="mt-2 text-[12px] leading-snug text-muted-foreground">

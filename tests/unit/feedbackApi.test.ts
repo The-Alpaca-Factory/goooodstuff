@@ -15,7 +15,7 @@ const { sendFeedback } = await import('../../src/lib/feedbackApi');
 const payload = {
   message: 'hi',
   honeypot: '',
-  openedAt: 1,
+  openDurationMs: 3500,
   turnstileToken: 't',
   path: '/discover',
   displayMode: 'browser' as const,

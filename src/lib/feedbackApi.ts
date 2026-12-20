@@ -5,7 +5,7 @@ export type FeedbackResult = 'sent' | 'rate_limited' | 'failed';
 export interface FeedbackPayload {
   message: string;
   honeypot: string;
-  openedAt: number;
+  openDurationMs: number;
   turnstileToken: string;
   path: string;
   displayMode: 'browser' | 'standalone';

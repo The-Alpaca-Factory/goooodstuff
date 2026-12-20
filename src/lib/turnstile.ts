@@ -9,6 +9,8 @@ export interface TurnstileApi {
     options: {
       sitekey: string;
       appearance?: 'always' | 'execute' | 'interaction-only';
+      retry?: 'auto' | 'never';
+      'refresh-expired'?: 'auto' | 'manual' | 'never';
       callback?: (token: string) => void;
       'error-callback'?: () => void;
       'expired-callback'?: () => void;
