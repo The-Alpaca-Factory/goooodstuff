@@ -48,3 +48,43 @@ gh pr create --title "..." --body-file "$TMP/body.md" \
 1. Post them in a comment: `gh pr comment <n> --body-file "$TMP/comment.md" --attach "$TMP/after.png#After: ..."`. It prints the comment URL, which ends in `#issuecomment-<id>`.
 2. Read the uploaded URLs: `gh api repos/The-Alpaca-Factory/goooodstuff/issues/comments/<id> --jq .body`.
 3. Put those URLs in the evidence table of the body, and run `gh pr edit <n> --body-file "$TMP/body.md"`. The description then always shows the latest evidence.
+
+## Publish long evidence as a pull request artifact
+
+A pull request artifact is a Markdown or HTML report attached to a pull request. It shows in the pull request's Artifacts tab, not in the description. The feature is a GitHub public preview and can change. See [Adding artifacts to a pull request](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/adding-artifacts-to-a-pull-request).
+
+An artifact adds to the description; it never replaces it. The description keeps its evidence table and key screenshots, and the `PR description` workflow still checks them. Publish an artifact only when the evidence is long:
+
+- more than 4 screenshots, or
+- command or test output longer than about 30 lines.
+
+Use only these names:
+
+| Name             | Content                                                  |
+| ---------------- | -------------------------------------------------------- |
+| `ui-walkthrough` | Markdown with every screenshot of the change, at 390 px. |
+| `test-output`    | Long command or test output, in a Markdown code block.   |
+
+Before you publish, check that the extension is installed: `gh extension list | grep github/gh-pr-artifact`. If it is missing, stop and ask the orchestrator to install it (`gh extension install github/gh-pr-artifact`), as for a `gh` older than 2.99.0.
+
+Write the report in the same temporary folder as the pull request body. Reference each screenshot by the same path that you pass to `--attach`, and put the alt text after `#`:
+
+```bash
+# Markdown with screenshots
+gh pr-artifact publish <pr-url> --name ui-walkthrough --body-file "$TMP/walkthrough.md" \
+  --attach "$TMP/discover.png#Discover at 390 px" \
+  --attach "$TMP/listing.png#Listing at 390 px"
+
+# Long output
+gh pr-artifact publish <pr-url> --name test-output --body-file "$TMP/test-output.md"
+
+# An HTML report
+gh pr-artifact publish <pr-url> "$TMP/report.html"
+```
+
+- An artifact belongs to the pull request's head commit when you publish it. After a fix, publish again with the same `--name` only when the evidence changed. The artifact then gets a new version that belongs to the new head. Publishing only updates your own artifact: another user's artifact with the same name stays as it is. Do not publish again for commits that do not change the evidence.
+- Add one line to the description that names the artifact, for example `Full walkthrough: see the ui-walkthrough artifact.`
+- If `gh pr-artifact publish` fails for any other reason, for example during a preview outage, put the evidence in the description with `gh --attach` (see [Attach screenshots](#attach-screenshots)) and say in the description that the artifact could not be published.
+- Only the author of the pull request (the worker or a person) publishes artifacts. The reviewer publishes none.
+
+Example: [#604](https://github.com/The-Alpaca-Factory/goooodstuff/pull/604) publishes a `test-output` artifact.
