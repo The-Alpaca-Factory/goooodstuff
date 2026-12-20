@@ -87,4 +87,4 @@ gh pr-artifact publish <pr-url> "$TMP/report.html"
 - If `gh pr-artifact publish` fails for any other reason, for example during a preview outage, put the evidence in the description with `gh --attach` (see [Attach screenshots](#attach-screenshots)) and say in the description that the artifact could not be published.
 - Only the author of the pull request (the worker or a person) publishes artifacts. The reviewer publishes none.
 
-Example: EXAMPLE_PR publishes a `test-output` artifact.
+Example: [#604](https://github.com/The-Alpaca-Factory/goooodstuff/pull/604) publishes a `test-output` artifact.
