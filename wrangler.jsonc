@@ -33,6 +33,11 @@
       "namespace_id": "1461",
       "simple": { "limit": 10, "period": 60 },
     },
+    {
+      "name": "FEEDBACK_RATE_LIMITER",
+      "namespace_id": "1463",
+      "simple": { "limit": 3, "period": 60 },
+    },
   ],
   "secrets": {
     "required": [
@@ -48,6 +53,8 @@
     "SLIP_CHECK_ENABLED": "false",
     // Declared so .dev.vars can set it to "stub" for local runs and E2E (undeclared names are not read).
     "SLIP_VERIFIER": "",
+    // Declared so .dev.vars can set Cloudflare's always-pass test secret for local runs and E2E. Real secrets are set per environment with `wrangler secret put`.
+    "TURNSTILE_SECRET_KEY": "",
   },
   "queues": {
     "producers": [
@@ -65,6 +72,11 @@
           "name": "NOTIFY_RATE_LIMITER",
           "namespace_id": "1461",
           "simple": { "limit": 10, "period": 60 },
+        },
+        {
+          "name": "FEEDBACK_RATE_LIMITER",
+          "namespace_id": "1463",
+          "simple": { "limit": 3, "period": 60 },
         },
       ],
       "secrets": {
@@ -95,6 +107,11 @@
             "namespace_id": "1461",
             "simple": { "limit": 10, "period": 60 },
           },
+          {
+            "name": "FEEDBACK_RATE_LIMITER",
+            "namespace_id": "1463",
+            "simple": { "limit": 3, "period": 60 },
+          },
         ],
       },
     },
@@ -106,6 +123,11 @@
           "name": "NOTIFY_RATE_LIMITER",
           "namespace_id": "1462",
           "simple": { "limit": 10, "period": 60 },
+        },
+        {
+          "name": "FEEDBACK_RATE_LIMITER",
+          "namespace_id": "1464",
+          "simple": { "limit": 3, "period": 60 },
         },
       ],
       "secrets": {

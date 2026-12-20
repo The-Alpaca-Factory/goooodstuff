@@ -64,6 +64,8 @@ jobs:
             echo "SLIP2GO_SECRET_KEY=stub"
             echo "SLIP_CHECK_ENABLED=true"
             echo "SLIP_VERIFIER=stub"
+            # Cloudflare's public always-pass Turnstile test secret: feedback is rejected without a secret (#581).
+            echo "TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA"
           } > .dev.vars
           # A throwaway VAPID pair turns push on for the push opt-in test (#451). The config passes it to wrangler with --var.
           keys="$(bun scripts/generate-vapid-keys.ts)"

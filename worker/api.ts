@@ -26,6 +26,7 @@ import {
   parseSubscribePayload,
   parseUnsubscribePayload,
 } from './routes/push';
+import { defaultFeedbackDeps, handleFeedback } from './routes/feedback';
 import { handleVerifySlip, readStubCode } from './routes/verifySlip';
 import { isSlipCheckEnabled } from './slipCheck';
 import type { Env, RouteContext } from './types';
@@ -217,6 +218,21 @@ export const app = new Hono<ApiEnv>()
     jsonPayload(parseResolveListingVideoPayload),
     (c) => handleResolveListingVideo(c.req.valid('json'), routeContext(c)),
   )
+  // Public: bots are stopped by the honeypot, the minimum open time, Turnstile and the rate limits
+  .post('/api/feedback', jsonBodyWithinLimit, (c) => {
+    const waitUntil = (promise: Promise<unknown>) => {
+      try {
+        c.executionCtx.waitUntil(promise);
+      } catch {
+        void promise;
+      }
+    };
+    return handleFeedback(
+      c.req.raw,
+      c.env,
+      defaultFeedbackDeps(c.env, waitUntil),
+    );
+  })
   .post(
     '/api/bookings/:id/verify-slip',
     guard,
@@ -237,6 +253,7 @@ app.get('/api/health', (c) => handleHealthRequest(c.env));
 app.all('/api/push/status', () =>
   apiError('Method not allowed', 405, { Allow: 'GET' }),
 );
+app.all('/api/feedback', methodNotAllowed);
 app.all('/api/push/subscribe', methodNotAllowed);
 app.all('/api/push/unsubscribe', methodNotAllowed);
 app.all('/api/notify/host-verification', methodNotAllowed);
