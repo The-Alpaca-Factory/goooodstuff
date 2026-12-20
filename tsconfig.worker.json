@@ -22,6 +22,7 @@
   "include": [
     "worker",
     "worker-configuration.d.ts",
+    "src/lib/featureFlags.ts",
     "src/pwa/notificationKinds.ts",
     "src/services/listingCardMapper.ts",
     "src/services/listingCardQuery.ts",

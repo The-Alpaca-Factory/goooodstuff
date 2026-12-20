@@ -3,7 +3,7 @@ import type { Env } from './types';
 
 const CAPTURE_URL = 'https://eu.i.posthog.com/capture/';
 
-export type WorkerEvent = 'slip_checked';
+export type WorkerEvent = 'slip_checked' | 'feature_flags_failed';
 
 // Operational counts with no personal data, like Worker errors, so they do not depend on consent
 export function buildWorkerEvent(

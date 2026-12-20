@@ -1,0 +1,18 @@
+# Feature flags
+
+Flags come from PostHog and are evaluated on the Worker only (`docs/adr/0018-feature-flags-evaluated-on-the-worker.md`). The browser reads them from `GET /api/flags`.
+
+## Add a flag
+
+1. Add the key to `FEATURE_FLAG_KEYS` in `src/lib/featureFlags.ts`. Use kebab-case named after the feature, for example `schedule-import`.
+2. In PostHog, create a boolean flag with the same key. Add a release condition on the person property `environment`: `dev` to turn it on in dev, `production` for production. Leave production out until the feature is ready. To try it with chosen Hosts, add a condition on their user UUIDs (the PostHog distinct id).
+3. In a component, read it with `useFeatureFlag('schedule-import')`. It is `false` while loading and on any error, so render the flagged UI only when it is `true`.
+4. On the Worker, check it again before doing the work: `(await evaluateFlags(env, ctx, userId))['schedule-import']`. Return 404 when it is off, so a hidden button cannot be bypassed.
+
+## Local runs and E2E
+
+Without `POSTHOG_KEY` every flag is off. To force one on, set `FLAG_OVERRIDES` in `.dev.vars`, for example `FLAG_OVERRIDES=schedule-import=true`. Separate several flags with commas. The Worker ignores it when `ENVIRONMENT` is `production`.
+
+## Remove a flag
+
+When a feature is on for everyone in production, delete the checks, remove the key from `FEATURE_FLAG_KEYS`, then delete the flag in PostHog.

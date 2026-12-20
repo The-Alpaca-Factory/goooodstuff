@@ -46,6 +46,11 @@ export const queryKeys = {
     [...user(userId), 'notifications', 'list'] as const,
   userUnreadNotificationCount: (userId: string) =>
     [...user(userId), 'notifications', 'unreadCount'] as const,
+  // Signed in, the flags sit under the User so sign-out clears them; signed out, one shared anonymous entry.
+  featureFlags: (userId: string | null) =>
+    userId
+      ? ([...user(userId), 'featureFlags'] as const)
+      : (['featureFlags', 'anonymous'] as const),
   discoverListings: () => ['listings', 'discover'] as const,
   savedListings: (slugs: readonly string[]) =>
     ['listings', 'saved', [...slugs].sort()] as const,
