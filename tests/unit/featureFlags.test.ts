@@ -54,10 +54,12 @@ async function mount(
   return { render, unmount: () => act(async () => root.unmount()) };
 }
 
-// TanStack Query notifies on a zero-delay timer, so let it run inside act
+// TanStack Query settles over several zero-delay timers, so let a few run inside act
 const flush = () =>
   act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < 5; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
   });
 
 afterEach(() => {
