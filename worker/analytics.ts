@@ -46,3 +46,52 @@ export function captureWorkerEvent(
     // Analytics must never break a Slip Check
   }
 }
+
+export interface SurveyEventInput {
+  surveyId: string;
+  questionId: string;
+  response: string;
+  path: string;
+  displayMode: string;
+  distinctId: string;
+  identified: boolean;
+  role: 'guest' | 'host' | null;
+}
+
+// Same capture endpoint as the Worker events. Never takes an IP: the caller has none to pass.
+export function captureSurveyResponse(
+  env: Env,
+  ctx: Pick<ExecutionContext, 'waitUntil'> | undefined,
+  input: SurveyEventInput,
+  doFetch: typeof fetch = fetch,
+): void {
+  if (!env.POSTHOG_KEY?.trim()) return;
+  try {
+    const body = scrubDeep({
+      api_key: env.POSTHOG_KEY,
+      event: 'survey sent',
+      distinct_id: input.distinctId,
+      timestamp: new Date().toISOString(),
+      properties: {
+        $survey_id: input.surveyId,
+        $survey_response: input.response,
+        [`$survey_response_${input.questionId}`]: input.response,
+        path: input.path,
+        display_mode: input.displayMode,
+        ...(input.role ? { role: input.role } : {}),
+        $lib: 'goooodstuff-worker',
+        $process_person_profile: input.identified,
+        environment: env.ENVIRONMENT,
+        release: env.RELEASE,
+      },
+    });
+    const sending = doFetch(CAPTURE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => {});
+    ctx?.waitUntil(sending);
+  } catch {
+    // Analytics must never break a feedback request
+  }
+}
