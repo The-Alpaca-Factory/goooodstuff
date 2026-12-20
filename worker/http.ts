@@ -48,3 +48,7 @@ export function apiError<S extends ContentfulStatusCode>(
 
 export const forbidden = () =>
   apiError('Not allowed to send this notification', 403);
+
+export function noContentResponse(): Response {
+  return new Response(null, { status: 204, headers: API_HEADERS });
+}

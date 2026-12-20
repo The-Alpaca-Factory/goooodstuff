@@ -33,6 +33,11 @@
       "namespace_id": "1461",
       "simple": { "limit": 10, "period": 60 },
     },
+    {
+      "name": "FEEDBACK_RATE_LIMITER",
+      "namespace_id": "1463",
+      "simple": { "limit": 3, "period": 60 },
+    },
   ],
   "secrets": {
     "required": [
@@ -40,6 +45,8 @@
       "SUPABASE_ANON_KEY",
       "SUPABASE_SERVICE_ROLE_KEY",
       "SLIP2GO_SECRET_KEY",
+      // Top level only, so wrangler dev reads it from .dev.vars. Not in the env blocks: a missing secret must reject at runtime, never fail a deploy. Never declare it under vars: a var with a secret's name deletes the secret on deploy.
+      "TURNSTILE_SECRET_KEY",
     ],
   },
   // vars and queues are not inherited either. The Slip Check is on in dev and stays off in production until the pre-production checklist in #35 is done (#320).
@@ -65,6 +72,11 @@
           "name": "NOTIFY_RATE_LIMITER",
           "namespace_id": "1461",
           "simple": { "limit": 10, "period": 60 },
+        },
+        {
+          "name": "FEEDBACK_RATE_LIMITER",
+          "namespace_id": "1463",
+          "simple": { "limit": 3, "period": 60 },
         },
       ],
       "secrets": {
@@ -95,6 +107,11 @@
             "namespace_id": "1461",
             "simple": { "limit": 10, "period": 60 },
           },
+          {
+            "name": "FEEDBACK_RATE_LIMITER",
+            "namespace_id": "1463",
+            "simple": { "limit": 3, "period": 60 },
+          },
         ],
       },
     },
@@ -106,6 +123,11 @@
           "name": "NOTIFY_RATE_LIMITER",
           "namespace_id": "1462",
           "simple": { "limit": 10, "period": 60 },
+        },
+        {
+          "name": "FEEDBACK_RATE_LIMITER",
+          "namespace_id": "1464",
+          "simple": { "limit": 3, "period": 60 },
         },
       ],
       "secrets": {
