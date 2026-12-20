@@ -2,9 +2,11 @@ import { test, expect } from './fixtures';
 import { FEEDBACK_MIN_OPEN_MS } from '../../src/utils/feedbackMessage';
 
 // The stub stands in for Cloudflare's script so the test needs no network and gets a token at once.
-const TURNSTILE_STUB = `window.turnstile = {
-  render: (_el, opts) => { setTimeout(() => opts.callback('e2e-token'), 0); return 'w1'; },
-  reset: () => {},
+const TURNSTILE_STUB = `let options;
+const issue = () => setTimeout(() => options.callback('e2e-token'), 0);
+window.turnstile = {
+  render: (_el, opts) => { options = opts; issue(); return 'w1'; },
+  reset: issue,
   remove: () => {},
 };`;
 
