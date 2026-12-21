@@ -36,22 +36,22 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/pngjs": "^6.0.5",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
     "dotenv": "^18.0.10",
     "jpeg-js": "^0.4.4",
-    "jsdom": "^31.2.0",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.97.0",
+    "jsdom": "^31.3.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "pngjs": "^7.0.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "workbox-cacheable-response": "^7.4.1",
@@ -61,7 +61,7 @@
     "workbox-routing": "^7.4.1",
     "workbox-strategies": "^7.4.1",
     "workbox-window": "^7.4.1",
-    "wrangler": "^4.172.1"
+    "wrangler": "^4.173.1"
   },
   "engines": {
     "node": ">=26"
