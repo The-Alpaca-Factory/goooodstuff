@@ -485,6 +485,76 @@ describe('updateListingWithSessions', () => {
     expect(await run({}, {})).toBe('open');
   });
 
+  describe('Session status on Save Changes', () => {
+    const FULL = { status: 'full', booked_seats: 2 };
+    const saveForm = async (
+      existing: Record<string, unknown>,
+      over: Partial<HostListingInput> = {},
+      times: Record<string, string[]> = { '2026-12-20': ['10:00'] },
+    ) => {
+      const { client, calls } = recordingClient(
+        updateResponder({ existing: ok([existingSession(existing)]) }),
+      );
+      // The Listing form sends date and time only, so every Session arrives as Open
+      const res = await updateListingWithSessions(
+        'l1',
+        { ...INPUT, sessions: undefined, slots: times, ...over },
+        { client },
+      );
+      expect(res.error).toBeNull();
+      return {
+        statuses: calls
+          .filter((c) => c.target === 'rpc:host_update_session')
+          .map((c) => (c.ops[0][1][0] as { p_status: string }).p_status),
+        inserted: calls
+          .filter((c) => c.target === 'from:sessions')
+          .flatMap((c) => c.ops.filter(([name]) => name === 'insert'))
+          .flatMap(([, args]) => args[0] as { status: string }[]),
+      };
+    };
+
+    it('keeps a Full Session with Seats left Full when only the QR changes', async () => {
+      const { statuses } = await saveForm(FULL, {
+        promptPayQr: { qrImageUrl: 'https://img.test/new-qr.png' },
+      });
+      expect(statuses).toEqual(['full']);
+    });
+
+    it('keeps a sold-out Session Full when max group size is raised', async () => {
+      const { statuses } = await saveForm(
+        { status: 'full', booked_seats: 6 },
+        { maxGroupSize: 10 },
+      );
+      expect(statuses).toEqual(['full']);
+    });
+
+    it('creates a new Session Open next to a Full one', async () => {
+      const { statuses, inserted } = await saveForm(
+        FULL,
+        {},
+        { '2026-12-20': ['10:00'], '2026-12-22': ['10:00'] },
+      );
+      expect(statuses).toEqual(['full']);
+      expect(inserted).toMatchObject([{ status: 'open' }]);
+    });
+
+    it('keeps a Cancelled Session Cancelled', async () => {
+      const { statuses } = await saveForm(
+        { status: 'cancelled' },
+        { sessions: [{ ...INPUT.sessions![0], id: 'ss1' }] },
+      );
+      expect(statuses).toEqual(['cancelled']);
+    });
+
+    it('makes an Open Session Full when it reaches its Capacity', async () => {
+      const { statuses } = await saveForm(
+        { booked_seats: 4 },
+        { maxGroupSize: 4 },
+      );
+      expect(statuses).toEqual(['full']);
+    });
+  });
+
   it('rejects lowering capacity below booked seats before any write', async () => {
     const { client, calls } = recordingClient(
       updateResponder({ existing: ok([existingSession({ booked_seats: 5 })]) }),
