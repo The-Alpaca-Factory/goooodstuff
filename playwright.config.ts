@@ -15,6 +15,9 @@ const VAPID_VARS =
     ? ` --var VAPID_PUBLIC_KEY:${E2E_VAPID_PUBLIC_KEY} VAPID_PRIVATE_KEY:${E2E_VAPID_PRIVATE_KEY} VAPID_SUBJECT:mailto:e2e@goooodstuff.test`
     : '';
 
+// An earlier spec can leave the Worker's Discover list empty, so E2E keeps it for 1 second, not 60.
+const DISCOVER_TTL_VAR = ' --var DISCOVER_TTL_MS:1000';
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 120_000,
@@ -49,7 +52,7 @@ export default defineConfig({
   ],
   webServer: {
     command: USE_WORKER
-      ? `npx wrangler dev --ip 127.0.0.1 --port ${E2E_PORT}${VAPID_VARS}`
+      ? `npx wrangler dev --ip 127.0.0.1 --port ${E2E_PORT}${DISCOVER_TTL_VAR}${VAPID_VARS}`
       : `npx vite --host 127.0.0.1 --port ${E2E_PORT} --strictPort --bypass-lock`,
     url: BASE_URL,
     // An empty key keeps analytics off, even if a developer has a key in .env.local.

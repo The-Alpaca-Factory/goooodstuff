@@ -15,7 +15,15 @@ export const LISTINGS_TIMEOUT_MS = 300;
 export const LISTINGS_MAX_STALE_MS = 10 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 3_000;
 
-type DiscoverEnv = Pick<Env, 'ASSETS' | 'SUPABASE_URL' | 'SUPABASE_ANON_KEY'>;
+type DiscoverEnv = Pick<
+  Env,
+  'ASSETS' | 'SUPABASE_URL' | 'SUPABASE_ANON_KEY' | 'DISCOVER_TTL_MS'
+>;
+
+function listingsTtlMs(env: DiscoverEnv): number {
+  const ttl = Number(env.DISCOVER_TTL_MS);
+  return Number.isFinite(ttl) && ttl > 0 ? ttl : LISTINGS_TTL_MS;
+}
 
 interface Stored {
   key: string;
@@ -79,14 +87,18 @@ async function readEdgeCache(key: string): Promise<unknown[] | null> {
   }
 }
 
-async function writeEdgeCache(key: string, rows: unknown[]): Promise<void> {
+async function writeEdgeCache(
+  key: string,
+  rows: unknown[],
+  ttlMs: number,
+): Promise<void> {
   try {
     await edgeCache()?.put(
       cacheRequest(key),
       new Response(JSON.stringify(rows), {
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': `public, max-age=${LISTINGS_TTL_MS / 1000}`,
+          'Cache-Control': `public, max-age=${Math.ceil(ttlMs / 1000)}`,
         },
       }),
     );
@@ -104,7 +116,7 @@ async function refreshRows(
   const rows = (await readEdgeCache(key)) ?? (await fetchRows(env, fetcher));
   if (rows) {
     memory = { key, rows, fetchedAt: Date.now() };
-    ctx.waitUntil(writeEdgeCache(key, rows));
+    ctx.waitUntil(writeEdgeCache(key, rows, listingsTtlMs(env)));
   }
   return rows;
 }
@@ -115,13 +127,14 @@ async function loadRows(
   ctx: Pick<ExecutionContext, 'waitUntil'>,
   fetcher: typeof fetch,
 ): Promise<unknown[] | null> {
+  const ttl = listingsTtlMs(env);
   const age =
     memory && memory.key === env.SUPABASE_URL
       ? Date.now() - memory.fetchedAt
       : Infinity;
-  if (memory && age < LISTINGS_TTL_MS) return memory.rows;
+  if (memory && age < ttl) return memory.rows;
 
-  if (memory && age < LISTINGS_TTL_MS + LISTINGS_MAX_STALE_MS) {
+  if (memory && age < ttl + LISTINGS_MAX_STALE_MS) {
     if (!refreshing) {
       refreshing = true;
       ctx.waitUntil(
@@ -153,22 +166,21 @@ export function peekRows(
   ctx: Pick<ExecutionContext, 'waitUntil'>,
   fetcher: typeof fetch = fetch,
 ): unknown[] | null {
+  const ttl = listingsTtlMs(env);
   const age =
     memory && memory.key === env.SUPABASE_URL
       ? Date.now() - memory.fetchedAt
       : Infinity;
-  if (memory && age < LISTINGS_TTL_MS) return memory.rows;
+  if (memory && age < ttl) return memory.rows;
   if (refreshing)
-    return age < LISTINGS_TTL_MS + LISTINGS_MAX_STALE_MS ? memory!.rows : null;
+    return age < ttl + LISTINGS_MAX_STALE_MS ? memory!.rows : null;
   refreshing = true;
   ctx.waitUntil(
     refreshRows(env, ctx, fetcher).finally(() => {
       refreshing = false;
     }),
   );
-  return memory && age < LISTINGS_TTL_MS + LISTINGS_MAX_STALE_MS
-    ? memory.rows
-    : null;
+  return memory && age < ttl + LISTINGS_MAX_STALE_MS ? memory.rows : null;
 }
 
 // `<` and friends are escaped so a title such as "</script>" cannot end the data block.
