@@ -108,6 +108,20 @@ export function beginSignInWithHandoff(
   return beginSignIn(`${location.pathname}?${params.toString()}`);
 }
 
+// Login opens on top of this step, so its own history entry must hold the details for a Guest who goes Back without signing in
+export function saveCheckoutInHistory(
+  location: Required<CheckoutLocation>,
+  guest: GuestDetails,
+): CheckoutResume {
+  const params = new URLSearchParams(location.search);
+  params.delete(GUEST_HANDOFF_PARAM);
+  const query = params.toString();
+  return {
+    to: `${location.pathname}${query ? `?${query}` : ''}`,
+    state: createListingNavState(getListingOrigin(location.state), guest),
+  };
+}
+
 // After sign-in the Review or Pay URL may carry a handoff code: drop it, clear the copy, keep the details in history state
 export function resumeCheckout(
   location: Required<CheckoutLocation>,

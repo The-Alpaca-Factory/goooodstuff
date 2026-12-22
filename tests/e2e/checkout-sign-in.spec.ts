@@ -223,6 +223,42 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
     ).toBeVisible();
   });
 
+  test('Back from login without signing in keeps the details on Review (#629)', async ({
+    page,
+  }) => {
+    await fillReviewSignedOut(page);
+    await page.getByRole('button', { name: 'SIGN IN TO BOOK' }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await page.goBack();
+    await expectReviewKept(page);
+
+    await page.getByRole('button', { name: 'SIGN IN TO BOOK' }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await page.goBack();
+    await expectReviewKept(page);
+  });
+
+  test('Back from login without signing in keeps the contact typed on Pay (#629)', async ({
+    page,
+  }) => {
+    await page.goto(
+      `/listings/${slugPath()}/pay?sessionId=${sessionIds[1]}&adults=2&youth=0`,
+    );
+    await page.locator('#pay-guest-contact').fill(GUEST_CONTACT);
+    await page
+      .getByRole('link', { name: 'SIGN IN TO SUBMIT TRANSFER SLIP' })
+      .click();
+    await expect(page).toHaveURL(/\/login/);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/listings/${slugPath()}/pay`));
+
+    await page.getByRole('button', { name: 'Back to review' }).click();
+    await expect(page.locator('#booking-guest-contact')).toHaveValue(
+      GUEST_CONTACT,
+    );
+    await expect(page.getByText('2 / 8 max')).toBeVisible();
+  });
+
   test('email-link sign-in from Review continues the Checkout in a new tab', async ({
     page,
     context,
