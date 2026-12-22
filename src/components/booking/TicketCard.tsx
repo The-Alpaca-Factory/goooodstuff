@@ -117,8 +117,11 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
       0,
     ) ?? 0;
 
+  // A refunded Ticket stays muted, so it does not read as a live one
+  const pillTone =
+    statusDisplay.code === 'refunded' ? 'neutral' : statusDisplay.tone;
   const pillConfig = (() => {
-    switch (statusDisplay.tone) {
+    switch (pillTone) {
       case 'checked_in':
         return {
           pillClass: 'bg-ink text-brand',
