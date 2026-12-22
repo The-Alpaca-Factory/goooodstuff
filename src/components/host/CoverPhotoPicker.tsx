@@ -6,12 +6,13 @@ import {
   compressListingPhotoToDataUrl,
   MAX_LISTING_PHOTOS,
 } from '../../utils/imageResize';
-import type { StartUpload } from './useUploadTracker';
+import { FILE_REFUSED_MESSAGE, type StartUpload } from './useUploadTracker';
 
 interface CoverPhotoPickerProps {
   images: ListingImage[];
   onChange: (images: ListingImage[]) => void;
   onUploadStart: StartUpload;
+  isSaving: boolean;
   error?: string;
 }
 
@@ -19,6 +20,7 @@ export function CoverPhotoPicker({
   images,
   onChange,
   onUploadStart,
+  isSaving,
   error,
 }: CoverPhotoPickerProps) {
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -79,8 +81,12 @@ export function CoverPhotoPicker({
       return;
     }
 
-    setUploadingCount(imageFiles.length);
     const finishUpload = onUploadStart();
+    if (!finishUpload) {
+      setUploadError(FILE_REFUSED_MESSAGE);
+      return;
+    }
+    setUploadingCount(imageFiles.length);
     const uploadedImages: ListingImage[] = [];
     let firstFailure: string | null = null;
 
@@ -158,9 +164,10 @@ export function CoverPhotoPicker({
 
               <button
                 type="button"
+                disabled={isSaving}
                 onClick={() => handleRemove(idx)}
                 aria-label={`Remove photo ${idx + 1}`}
-                className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/80 text-white shadow-xs transition hover:bg-destructive active:scale-95"
+                className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/80 text-white shadow-xs transition hover:bg-destructive active:scale-95 disabled:opacity-50"
               >
                 <X size={13} strokeWidth={2.5} />
               </button>
@@ -173,8 +180,9 @@ export function CoverPhotoPicker({
               ) : (
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={() => handleMakeCover(idx)}
-                  className="absolute bottom-1.5 left-1.5 rounded-full bg-ink/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs transition hover:bg-ink active:scale-95"
+                  className="absolute bottom-1.5 left-1.5 rounded-full bg-ink/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs transition hover:bg-ink active:scale-95 disabled:opacity-50"
                 >
                   Make cover
                 </button>
@@ -185,7 +193,7 @@ export function CoverPhotoPicker({
           {canAddMore && (
             <button
               type="button"
-              disabled={isUploading}
+              disabled={isUploading || isSaving}
               onClick={() => fileInputRef.current?.click()}
               aria-label="Add more photos"
               className="flex aspect-[4/5] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-border bg-secondary/40 px-2 text-center transition hover:border-ink/40 hover:bg-secondary/70 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
@@ -206,7 +214,7 @@ export function CoverPhotoPicker({
       {images.length === 0 && (
         <button
           type="button"
-          disabled={isUploading}
+          disabled={isUploading || isSaving}
           onClick={() => fileInputRef.current?.click()}
           className="flex w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed border-border bg-secondary/35 px-4 py-7 text-center transition hover:border-ink/40 hover:bg-secondary/55 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
         >

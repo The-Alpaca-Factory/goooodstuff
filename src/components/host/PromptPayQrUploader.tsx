@@ -13,7 +13,7 @@ import {
   resizeImageToCanvas,
 } from '../../utils/imageResize';
 import { decodeSlipQrText } from '../../utils/slipQr';
-import type { StartUpload } from './useUploadTracker';
+import { FILE_REFUSED_MESSAGE, type StartUpload } from './useUploadTracker';
 
 const MAX_QR_DIMENSION = 640;
 const MAX_PNG_DATA_URL_LENGTH = 180_000;
@@ -23,6 +23,7 @@ interface PromptPayQrUploaderProps {
   value: PromptPayQrConfig | null;
   onChange: (next: PromptPayQrConfig | null) => void;
   onUploadStart: StartUpload;
+  isSaving: boolean;
   badgeText?: string;
   accountNamePlaceholder?: string;
   idPrefix?: string;
@@ -78,6 +79,7 @@ export function PromptPayQrUploader({
   value,
   onChange,
   onUploadStart,
+  isSaving,
   badgeText,
   accountNamePlaceholder = 'Panisara Studio',
   idPrefix = 'promptpay-qr',
@@ -114,8 +116,12 @@ export function PromptPayQrUploader({
       return;
     }
 
-    setIsProcessing(true);
     const finishUpload = onUploadStart();
+    if (!finishUpload) {
+      setUploadError(FILE_REFUSED_MESSAGE);
+      return;
+    }
+    setIsProcessing(true);
     try {
       const optimizedDataUrl = await optimizeQrImageToDataUrl(file);
       const text = await readQrText(file, optimizedDataUrl);
@@ -229,7 +235,7 @@ export function PromptPayQrUploader({
               <div className="mt-3.5 grid w-full grid-cols-2 gap-2">
                 <button
                   type="button"
-                  disabled={isProcessing}
+                  disabled={isProcessing || isSaving}
                   onClick={() => fileInputRef.current?.click()}
                   className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-secondary/70 px-3 py-2.5 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
                 >
@@ -238,8 +244,9 @@ export function PromptPayQrUploader({
                 </button>
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={handleRemove}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[12px] font-bold text-destructive transition hover:bg-destructive/10 active:scale-[0.98]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[12px] font-bold text-destructive transition hover:bg-destructive/10 active:scale-[0.98] disabled:opacity-50"
                 >
                   <Trash2 size={13} aria-hidden="true" />
                   <span>Remove</span>
@@ -251,7 +258,7 @@ export function PromptPayQrUploader({
       ) : (
         <button
           type="button"
-          disabled={isProcessing}
+          disabled={isProcessing || isSaving}
           onClick={() => fileInputRef.current?.click()}
           className={`flex w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed bg-card px-4 py-6 text-center transition hover:border-promptpay/50 hover:bg-secondary/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${
             error ? 'border-destructive' : 'border-border'

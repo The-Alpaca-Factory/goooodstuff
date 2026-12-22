@@ -250,8 +250,21 @@ test.describe('Saving a Listing while a new PromptPay QR uploads', () => {
     await expect(dialog).toBeHidden();
     await expect(save).toBeFocused();
 
+    let finishSave = () => {};
+    const saveHeld = new Promise<void>((resolve) => (finishSave = resolve));
+    await page.route(/\/rest\/v1\//, async (route) => {
+      if (route.request().method() !== 'GET') await saveHeld;
+      await route.continue();
+    });
     await save.click();
     await dialog.getByRole('button', { name: 'CONFIRM AND SAVE' }).click();
+    // No file can change while the save runs
+    await expect(
+      page.getByRole('button', { name: 'Replace QR' }),
+    ).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    await screenshot(page, 'saving-step-3');
+    finishSave();
     await expect(page).toHaveURL(/\/host$/);
     const { data } = await admin
       .from('listings')

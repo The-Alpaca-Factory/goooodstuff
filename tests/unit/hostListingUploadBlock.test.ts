@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   createListing: vi.fn(),
   updateListing: vi.fn(),
   uploadListingAsset: vi.fn(),
+  showToast: vi.fn(),
   auth: {} as Record<string, unknown>,
 }));
 
@@ -44,7 +45,10 @@ vi.mock('../../src/utils/slipQr', async (orig) => ({
   decodeSlipQrText: async () => null,
 }));
 vi.mock('../../src/store/appStore', () => ({
-  useAppStore: () => ({ profile: { id: 'u1' }, showToast: vi.fn() }),
+  useAppStore: () => ({
+    profile: { id: 'u1' },
+    showToast: mocks.showToast,
+  }),
 }));
 vi.mock('../../src/store/auth', () => ({
   useAuthSession: () => mocks.auth,
@@ -236,6 +240,7 @@ beforeEach(() => {
   mocks.createListing.mockReset().mockResolvedValue(saved);
   mocks.updateListing.mockReset().mockResolvedValue(saved);
   mocks.uploadListingAsset.mockReset();
+  mocks.showToast.mockReset();
 });
 
 afterEach(() => {
@@ -432,5 +437,104 @@ describe('Listing form: the QR confirmation dialog', () => {
 
     await waitOutShield();
     expect(shield()).toBeNull();
+  });
+});
+
+// The save waits until the test ends it
+function delaySave() {
+  let resolve: (result: unknown) => void = () => {};
+  mocks.updateListing.mockImplementation(
+    () => new Promise((r) => (resolve = r)),
+  );
+  return async (error: string | null = null) => {
+    await act(async () =>
+      resolve({
+        listing: error ? null : makeListing({ slug: 'x' }),
+        error,
+      }),
+    );
+    await settle();
+  };
+}
+
+const labelled = (label: string) =>
+  container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+
+describe('Listing form: files while a save runs', () => {
+  const twoPhotos = {
+    images: [
+      { url: 'a.jpg', alt: 'A' },
+      { url: 'b.jpg', alt: 'B' },
+    ],
+  };
+  const controls = () => [
+    button('Replace QR'),
+    button('Remove'),
+    button('Make cover'),
+    button('Add more'),
+    labelled('Remove photo 1'),
+  ];
+
+  it('disables every QR and photo control until the save ends', async () => {
+    const endSave = delaySave();
+    await edit(twoPhotos);
+    await press('SAVE CHANGES');
+    expect(controls().map((b) => b.disabled)).toEqual(Array(5).fill(true));
+
+    await endSave('Network is down');
+    expect(controls().map((b) => b.disabled)).toEqual(Array(5).fill(false));
+  });
+
+  it.each(['Upload PromptPay QR image', 'Upload workshop photos'])(
+    'refuses a file from "%s" that arrives during the save, and says so',
+    async (label) => {
+      delayUploads();
+      const endSave = delaySave();
+      await edit(twoPhotos);
+      await press('SAVE CHANGES');
+      await choose(label);
+
+      expect(mocks.uploadListingAsset).not.toHaveBeenCalled();
+      expect(waiting()).toBe(false);
+      expect(container.textContent).toContain(
+        'Your workshop is saving. Choose the file again after the save.',
+      );
+      await endSave();
+      expect(mocks.showToast.mock.calls).toEqual([
+        ['Workshop changes published. The new file was not added.'],
+      ]);
+    },
+  );
+
+  it('does not report a refused file after a later save', async () => {
+    delayUploads();
+    const endSave = delaySave();
+    await edit(twoPhotos);
+    await press('SAVE CHANGES');
+    await choose('Upload workshop photos');
+    await endSave('Network is down');
+    await press('SAVE CHANGES');
+    await endSave();
+    expect(mocks.showToast.mock.calls).toEqual([
+      ['Workshop changes published'],
+    ]);
+  });
+});
+
+describe('Listing form: an upload that starts while the QR dialog is open', () => {
+  it('closes the dialog, so the values from before the file cannot be saved', async () => {
+    const upload = delayUploads();
+    await edit();
+    await chooseQr();
+    await upload.succeed();
+    await press('SAVE CHANGES');
+    const confirm = button('CONFIRM AND SAVE');
+    await choosePhotos();
+
+    expect(dialog()).toBeNull();
+    await click(confirm);
+    expect(waiting()).toBe(true);
+    await upload.succeed('https://img.test/photo.jpg');
+    expect(mocks.updateListing).not.toHaveBeenCalled();
   });
 });

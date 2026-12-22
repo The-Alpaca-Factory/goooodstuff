@@ -34,6 +34,7 @@ interface ListingPromptPaySectionProps {
   form: ListingFormApi;
   activeStudio: StudioRow | null | undefined;
   onUploadStart: StartUpload;
+  isSaving: boolean;
 }
 
 export function ListingPromptPaySection({
@@ -41,10 +42,12 @@ export function ListingPromptPaySection({
   form,
   activeStudio,
   onUploadStart,
+  isSaving,
 }: ListingPromptPaySectionProps) {
   const [isQrUploading, setIsQrUploading] = useState(false);
   const startQrUpload: StartUpload = () => {
     const finishUpload = onUploadStart();
+    if (!finishUpload) return null;
     setIsQrUploading(true);
     return () => {
       setIsQrUploading(false);
@@ -181,6 +184,7 @@ export function ListingPromptPaySection({
                       clearListingErrors(form, 'promptPayQr');
                   }}
                   onUploadStart={startQrUpload}
+                  isSaving={isSaving}
                   accountNamePlaceholder={studioName}
                   idPrefix="workshop-promptpay-qr"
                   error={fieldError(field.state.meta.errors)}
