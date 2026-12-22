@@ -4,6 +4,7 @@ import {
   getActivityImageSrcSet,
 } from '../src/utils/responsiveImage';
 import { INJECTED_LISTING_HERO_ELEMENT_ID } from '../src/services/listingCardQuery';
+import { fetchAppShell } from './appShell';
 import { peekRows, plainRequest, serializeForScript } from './discover';
 import { errorFields, log } from './log';
 import type { Env } from './types';
@@ -14,7 +15,7 @@ export const LISTINGS_PREFIX = '/listings/';
 
 const LISTING_PATH = /^\/listings\/([^/]+)\/?$/;
 
-// Only the detail page has a hero; /listings/:slug/book and the like go to the assets.
+// Only the detail page has a hero; /listings/:slug/book and the like get the plain app.
 export function matchListingSlug(pathname: string): string | null {
   const match = LISTING_PATH.exec(pathname);
   if (!match) return null;
@@ -69,18 +70,18 @@ export async function handleListingRequest(
     !env.SUPABASE_URL ||
     !env.SUPABASE_ANON_KEY
   ) {
-    return env.ASSETS.fetch(req);
+    return fetchAppShell(req, env);
   }
 
   try {
     const rows = peekRows(env, ctx, fetcher);
-    if (!rows) return env.ASSETS.fetch(req);
+    if (!rows) return fetchAppShell(req, env);
     const row = rows.find(
       (r) => (r as { slug?: unknown } | null)?.slug === slug,
     );
-    if (!row) return env.ASSETS.fetch(req);
+    if (!row) return fetchAppShell(req, env);
     const hero = mapPublishedListingRows([row], new Date())[0]?.images[0];
-    if (!hero) return env.ASSETS.fetch(req);
+    if (!hero) return fetchAppShell(req, env);
 
     const page = await env.ASSETS.fetch(plainRequest(req));
     if (!page.ok || !page.headers.get('content-type')?.includes('text/html')) {
@@ -106,6 +107,6 @@ export async function handleListingRequest(
     return new Response(rewritten.body, { status: rewritten.status, headers });
   } catch (error) {
     log('error', 'listing hero preload skipped', errorFields(error));
-    return env.ASSETS.fetch(req);
+    return fetchAppShell(req, env);
   }
 }
