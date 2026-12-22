@@ -43,11 +43,12 @@ Run this list on a real phone before a release that changes the service worker, 
 
 ## 5. Sign in
 
-| #   | Step                                                                                       | Expected result                                                                                               |
-| --- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| 5.1 | In the installed app, sign in with a password.                                             | You land signed in and stay inside the installed app.                                                         |
-| 5.2 | Sign in with Google or an email link. On iOS the link opens Safari, so open the app again. | Note the result. If the session does not carry into the installed app, record it: iOS keeps separate storage. |
-| 5.3 | Close and reopen the app.                                                                  | The session is still there.                                                                                   |
+| #   | Step                                                                                                     | Expected result                                                                                               |
+| --- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 5.1 | In the installed app, sign in with a password.                                                           | You land signed in and stay inside the installed app.                                                         |
+| 5.2 | Sign in with Google or an email link. On iOS the link opens Safari, so open the app again.               | Note the result. If the session does not carry into the installed app, record it: iOS keeps separate storage. |
+| 5.3 | Close and reopen the app.                                                                                | The session is still there.                                                                                   |
+| 5.4 | Sign out. Tap Forgot password?, enter the email, type the code from the email and choose a new password. | You land signed in and never leave the installed app. The new password works at the next sign-in.             |
 
 ## 6. Offline Ticket
 
