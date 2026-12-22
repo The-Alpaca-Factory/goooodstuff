@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   updateListing: vi.fn(),
   uploadListingAsset: vi.fn(),
   compressListingPhotoToDataUrl: vi.fn(),
+  resizeImageToCanvas: vi.fn(),
+  decodeSlipQrText: vi.fn(),
   showToast: vi.fn(),
   track: vi.fn(),
   invalidateListing: vi.fn(),
@@ -44,6 +46,11 @@ vi.mock('../../src/services/hostListingsService', () => ({
 vi.mock('../../src/utils/imageResize', async (orig) => ({
   ...(await orig<typeof import('../../src/utils/imageResize')>()),
   compressListingPhotoToDataUrl: mocks.compressListingPhotoToDataUrl,
+  resizeImageToCanvas: mocks.resizeImageToCanvas,
+}));
+vi.mock('../../src/utils/slipQr', async (orig) => ({
+  ...(await orig<typeof import('../../src/utils/slipQr')>()),
+  decodeSlipQrText: mocks.decodeSlipQrText,
 }));
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
@@ -58,6 +65,7 @@ vi.mock('../../src/store/auth', () => ({
 
 import HostListingFormPage from '../../src/pages/host/HostListingFormPage';
 import { AboutListingSheet } from '../../src/components/listing/AboutListingSheet';
+import { crc16 } from '../../src/utils/slipQr';
 import { makeWorkshop } from './fixtures';
 
 const unverifiedStudio = {
@@ -285,6 +293,10 @@ beforeEach(() => {
       error: null,
     };
   });
+  mocks.resizeImageToCanvas
+    .mockReset()
+    .mockResolvedValue({ toDataURL: () => 'data:image/png;base64,abc' });
+  mocks.decodeSlipQrText.mockReset().mockResolvedValue(null);
   mocks.showToast.mockReset();
   mocks.track.mockReset();
   mocks.invalidateListing.mockReset();
@@ -728,5 +740,170 @@ describe('Package pricing options & Step 3 Non-refundable policy card', () => {
     expect(mocks.updateListing.mock.calls[0]![1].cancellationPolicy).toBe(
       'non_refundable',
     );
+  });
+});
+
+describe('Confirming a different PromptPay QR on a Published Paid Listing', () => {
+  const tlv = (id: string, value: string) =>
+    `${id}${String(value.length).padStart(2, '0')}${value}`;
+
+  function phonePayload(phone: string) {
+    const body = `${tlv('00', '01')}${tlv('29', `${tlv('00', 'A000000677010111')}${tlv('01', `0066${phone.slice(1)}`)}`)}${tlv('58', 'TH')}6304`;
+    return `${body}${crc16(body)}`;
+  }
+
+  const savedQr = {
+    qrImageUrl: 'https://img.test/qr.png',
+    accountName: 'Ari Clay',
+    promptPayTarget: { type: 'phone' as const, target: '0812345678' },
+    promptPayId: '0812345678',
+  };
+
+  const dialog = () => container.querySelector('[role="dialog"]');
+
+  async function edit(over: Partial<Listing> = {}) {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeListing({ promptPayQr: savedQr, ...over }),
+      studio: approvedStudio,
+      error: null,
+    });
+    await mount('/host/clay-a/edit?step=3');
+  }
+
+  async function uploadQr(payload: string | null) {
+    mocks.decodeSlipQrText.mockResolvedValue(payload);
+    const input = el('input[aria-label="Upload PromptPay QR image"]');
+    await act(async () => {
+      Object.defineProperty(input, 'files', {
+        configurable: true,
+        value: [new File(['qr'], 'qr.png', { type: 'image/png' })],
+      });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle();
+  }
+
+  const previewSrc = () =>
+    el<HTMLImageElement>(
+      'img[alt="Uploaded PromptPay QR preview"]',
+    ).getAttribute('src');
+
+  it('shows both accounts masked and saves nothing until the Host answers', async () => {
+    await edit();
+    await uploadQr(phonePayload('0898765432'));
+    await press('SAVE CHANGES');
+
+    const shown = dialog()!.textContent;
+    expect(shown).toContain('This QR pays phone 081…678');
+    expect(shown).toContain('This QR pays phone 089…432');
+    expect(shown).toContain(
+      "New Guests will pay this account. Existing Bookings don't change.",
+    );
+    expect(shown).not.toContain('0812345678');
+    expect(shown).not.toContain('0898765432');
+    expect(mocks.updateListing).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing on Cancel and keeps the new QR in the form', async () => {
+    await edit();
+    await uploadQr(phonePayload('0898765432'));
+    const uploaded = previewSrc();
+    await press('SAVE CHANGES');
+    await press('CANCEL');
+
+    expect(dialog()).toBeNull();
+    expect(mocks.updateListing).not.toHaveBeenCalled();
+    expect(previewSrc()).toBe(uploaded);
+    expect(button('SAVE CHANGES').disabled).toBe(false);
+  });
+
+  it('saves all changes once on Confirm, even on a double tap', async () => {
+    await edit();
+    await type('#host-workshop-title', 'Clay B');
+    await uploadQr(phonePayload('0898765432'));
+    await press('SAVE CHANGES');
+    const confirm = button('CONFIRM AND SAVE');
+    await act(async () => {
+      confirm.click();
+      confirm.click();
+    });
+    await settle();
+
+    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
+    expect(mocks.updateListing.mock.calls[0]![1]).toMatchObject({
+      title: 'Clay B',
+      status: 'published',
+      promptPayQr: {
+        qrImageUrl: 'https://cdn.test/photo-1.jpg',
+        promptPayTarget: { type: 'phone', target: '0898765432' },
+      },
+    });
+    expect(text()).toContain('HOST HOME');
+  });
+
+  it('asks again for the same account uploaded as a new image', async () => {
+    await edit();
+    await uploadQr(phonePayload('0812345678'));
+    await press('SAVE CHANGES');
+    expect(dialog()).not.toBeNull();
+  });
+
+  it('says when an account could not be read', async () => {
+    await edit({ promptPayQr: { qrImageUrl: 'https://img.test/qr.png' } });
+    await uploadQr(null);
+    await press('SAVE CHANGES');
+
+    const unread =
+      'The account could not be read. You will need to review Bookings paid to it.';
+    expect(dialog()!.textContent!.split(unread)).toHaveLength(3);
+  });
+
+  it('keeps focus inside and closes on Escape without saving', async () => {
+    await edit();
+    await uploadQr(phonePayload('0898765432'));
+    await press('SAVE CHANGES');
+    const key = (name: string, shiftKey = false) =>
+      act(async () => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: name,
+            shiftKey,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+
+    expect(document.activeElement).toBe(button('CANCEL'));
+    await key('Tab');
+    expect(document.activeElement).toBe(button('CONFIRM AND SAVE'));
+    await key('Tab', true);
+    expect(document.activeElement).toBe(button('CANCEL'));
+    await key('Escape');
+    expect(dialog()).toBeNull();
+    expect(mocks.updateListing).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an account-name edit', {}, 'SAVE CHANGES', false],
+    ['a Draft save', { status: 'paused' }, 'SAVE DRAFT', true],
+    ['a first publish', { status: 'paused' }, 'PUBLISH WORKSHOP', true],
+    ['no QR before', { promptPayQr: undefined }, 'SAVE CHANGES', true],
+  ] as const)('does not ask for %s', async (_case, over, save, replace) => {
+    await edit(over);
+    if (replace) await uploadQr(phonePayload('0898765432'));
+    else await type('#workshop-promptpay-qr-account-name', 'New Name');
+    await press(save);
+
+    expect(dialog()).toBeNull();
+    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask for a Free Listing', async () => {
+    await edit({ price: 0, youthPrice: 0, promptPayQr: undefined });
+    await press('SAVE CHANGES');
+
+    expect(dialog()).toBeNull();
+    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
   });
 });
