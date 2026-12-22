@@ -26,3 +26,23 @@ export function readStoredAuthUserId(
     return null;
   }
 }
+
+// Removes the saved session and the keys that auth-js keeps next to it, such as -user and -code-verifier. True when a session was saved.
+export function removeStoredAuthSession(
+  supabaseUrl: string = (
+    import.meta.env.VITE_SUPABASE_URL as string | undefined
+  )?.trim() ?? '',
+): boolean {
+  const key = authStorageKey(supabaseUrl);
+  if (!key) return false;
+  try {
+    const storage = window.localStorage;
+    const hadSession = storage.getItem(key) !== null;
+    Object.keys(storage)
+      .filter((name) => name === key || name.startsWith(`${key}-`))
+      .forEach((name) => storage.removeItem(name));
+    return hadSession;
+  } catch {
+    return false;
+  }
+}

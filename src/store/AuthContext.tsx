@@ -29,6 +29,7 @@ import { useUserQueryCleanup } from './useUserQueryCleanup';
 import { createProfileReadOrder } from './profileReadOrder';
 import { offlineBookings } from '../lib/offlineBookings';
 import { withTimeout } from '../utils/withTimeout';
+import { removeStoredAuthSession } from '../lib/storedAuthUser';
 
 const REVOKE_WAIT_MS = 2000;
 
@@ -139,11 +140,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined);
     try {
       // 'local' ends the session on this phone first, even offline. The server revoke after it is best-effort.
-      await withTimeout(
+      const { error } = await withTimeout<{ error: unknown }>(
         supabase.auth.signOut({ scope: 'local' }),
         REVOKE_WAIT_MS,
-        { error: null },
+        { error: 'Sign-out did not finish' },
       );
+      // With an expired token auth-js refreshes it before it removes the session, so a stalled refresh leaves the session saved
+      if (error && removeStoredAuthSession()) {
+        // With nothing saved this sends no request: it makes auth-js drop a late refresh and tell the other tabs.
+        // Promise.resolve starts it, because the lazy client runs a call only when it is awaited.
+        void Promise.resolve(supabase.auth.signOut({ scope: 'local' })).catch(
+          () => undefined,
+        );
+      }
     } finally {
       changeSession(null);
       setDbProfile(null);
