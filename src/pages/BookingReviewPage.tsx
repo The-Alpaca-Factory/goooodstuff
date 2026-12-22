@@ -28,6 +28,7 @@ import type { Session } from '../types';
 import { requiresUserSignIn } from '../utils/authStatus';
 import {
   beginSignInWithHandoff,
+  saveCheckoutInHistory,
   readCheckout,
   resumeCheckout,
 } from '../checkout/checkout';
@@ -323,17 +324,19 @@ export default function BookingReviewPage() {
     if (encodedOptions) {
       signInParams.set('options', encodedOptions);
     }
-    const signIn = beginSignInWithHandoff(
-      {
-        pathname: location.pathname,
-        search: `?${signInParams.toString()}`,
-      },
-      {
-        name: values.name.trim() || undefined,
-        contact: values.contact.trim() || undefined,
-        note: values.note.trim() || undefined,
-      },
-    );
+    const checkoutLocation = {
+      pathname: location.pathname,
+      search: `?${signInParams.toString()}`,
+      state: location.state,
+    };
+    const guest = {
+      name: values.name.trim() || undefined,
+      contact: values.contact.trim() || undefined,
+      note: values.note.trim() || undefined,
+    };
+    const signIn = beginSignInWithHandoff(checkoutLocation, guest);
+    const current = saveCheckoutInHistory(checkoutLocation, guest);
+    navigate(current.to, { replace: true, state: current.state });
     navigate(signIn.to, { state: signIn.state });
   };
 

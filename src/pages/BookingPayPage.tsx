@@ -63,6 +63,7 @@ import {
   beginSignInWithHandoff,
   readCheckout,
   resumeCheckout,
+  saveCheckoutInHistory,
   updateCheckout,
 } from '../checkout/checkout';
 import { savePromptPayQr } from '../utils/promptpayQrDownload';
@@ -273,10 +274,10 @@ export default function BookingPayPage() {
     'Guest';
   const guestNote = guestFromState.note ?? '';
   const startSignIn = () => {
-    const signIn = beginSignInWithHandoff(
-      location,
-      updateCheckout(guestFromState, guestContact),
-    );
+    const guest = updateCheckout(guestFromState, guestContact);
+    const signIn = beginSignInWithHandoff(location, guest);
+    const current = saveCheckoutInHistory(location, guest);
+    navigate(current.to, { replace: true, state: current.state });
     navigate(signIn.to, { state: signIn.state });
   };
   // Going back to Review keeps the details the Guest entered

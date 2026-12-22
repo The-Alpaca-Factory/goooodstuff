@@ -9,6 +9,7 @@ import {
   readEarlierSignIn,
   resumeAfterSignIn,
   resumeCheckout,
+  saveCheckoutInHistory,
   updateCheckout,
   type CheckoutPorts,
 } from '../../../src/checkout/checkout';
@@ -73,6 +74,27 @@ describe('sign-in from Pay', () => {
       state: { from: returnUrl },
     });
     expect(local.length).toBe(1);
+  });
+
+  it('the history entry under Login gives the details back without a code (#629)', () => {
+    const entry = saveCheckoutInHistory(
+      {
+        pathname: PAY,
+        search: `?${PAY_QUERY}&handoff=${NONCE}`,
+        state: { from: '/bookings' },
+      },
+      GUEST,
+    );
+    expect(entry).toEqual({
+      to: `${PAY}?${PAY_QUERY}`,
+      state: createListingNavState('/bookings', GUEST),
+    });
+    expect(
+      readCheckout(
+        { pathname: PAY, search: `?${PAY_QUERY}`, state: entry.state },
+        ports,
+      ),
+    ).toEqual(GUEST);
   });
 
   it('adds no code and saves nothing when there are no details', () => {
