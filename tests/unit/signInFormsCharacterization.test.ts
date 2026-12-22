@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   updatePassword: vi.fn(),
   signInWithPassword: vi.fn(),
   sendPasswordResetEmail: vi.fn(),
+  verifyPasswordResetCode: vi.fn(),
   signInWithGoogle: vi.fn(),
   auth: {} as Record<string, unknown>,
 }));
@@ -47,10 +48,12 @@ import HostOnboardingPage from '../../src/pages/HostOnboardingPage';
 let container: HTMLDivElement;
 let root: Root;
 let lastLocation: { pathname: string; search: string; state: unknown };
+let visited: string[] = [];
 
 function LocationProbe() {
   const location = useLocation();
   lastLocation = location;
+  if (visited.at(-1) !== location.pathname) visited.push(location.pathname);
   return null;
 }
 
@@ -120,6 +123,7 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
+  visited = [];
   for (const fn of [
     mocks.showToast,
     mocks.clearToast,
@@ -129,6 +133,7 @@ beforeEach(() => {
     mocks.updatePassword,
     mocks.signInWithPassword,
     mocks.sendPasswordResetEmail,
+    mocks.verifyPasswordResetCode,
     mocks.signInWithGoogle,
   ]) {
     fn.mockReset();
@@ -138,6 +143,7 @@ beforeEach(() => {
   mocks.updatePassword.mockResolvedValue({ error: null } as Result);
   mocks.signInWithPassword.mockResolvedValue({ error: null } as Result);
   mocks.sendPasswordResetEmail.mockResolvedValue({ error: null } as Result);
+  mocks.verifyPasswordResetCode.mockResolvedValue({ error: null } as Result);
   mocks.signInWithGoogle.mockResolvedValue({ error: null } as Result);
   Object.assign(mocks.auth, {
     authLoading: false,
@@ -150,6 +156,7 @@ beforeEach(() => {
     updatePassword: mocks.updatePassword,
     signInWithPassword: mocks.signInWithPassword,
     sendPasswordResetEmail: mocks.sendPasswordResetEmail,
+    verifyPasswordResetCode: mocks.verifyPasswordResetCode,
     signInWithGoogle: mocks.signInWithGoogle,
     saveProfileToDb: vi.fn(),
     refreshProfileAndStudio: vi.fn(),
@@ -495,20 +502,93 @@ describe('LoginPage sign-in errors', () => {
     expect(alertText()).toBe('Google failed');
   });
 
-  it('forgot password sends the reset and shows the status message', async () => {
-    await mount('/login', () => createElement(LoginPage));
+  async function toResetCodeStep(entry = '/login') {
+    await mount(entry, () => createElement(LoginPage));
     await clickButton('Forgot');
     await typeInto(container.querySelector('#forgot-email'), 'A@Example.com');
     await submit('#forgot-email');
+  }
+
+  const firstDigit = '[aria-label="Digit 1 of 6"]';
+
+  // A correct code signs the User in before the new password is saved
+  function signInOnVerify() {
+    mocks.verifyPasswordResetCode.mockImplementation(async () => {
+      Object.assign(mocks.auth, {
+        user: { id: 'u1', email: 'a@example.com' },
+        session: { access_token: 'token' },
+        dbProfile: { onboarding_completed: true },
+      });
+      return { error: null };
+    });
+  }
+
+  async function toNewPasswordStep(entry?: string) {
+    signInOnVerify();
+    await toResetCodeStep(entry);
+    await typeInto(container.querySelector(firstDigit), '123456');
+    await submit(firstDigit);
+  }
+
+  async function chooseNewPassword(value: string) {
+    await typeInto(container.querySelector('#create-password-new'), value);
+    await typeInto(container.querySelector('#create-password-confirm'), value);
+    await submit('#create-password-new');
+  }
+
+  it('forgot password sends a code and opens the code step', async () => {
+    await toResetCodeStep();
     expect(mocks.sendPasswordResetEmail).toHaveBeenCalledWith(
       'A@Example.com',
       null,
     );
-    expect(statusText()).toBe(
-      'Password reset instructions have been sent to a@example.com.',
+    expect(text()).toContain('A 6 digit code has been sent to');
+    await clickButton('Resend');
+    expect(mocks.sendPasswordResetEmail).toHaveBeenCalledTimes(2);
+    expect(statusText()).toBe('A new 6-digit code was sent to a@example.com.');
+  });
+
+  it('a wrong reset code stays on the code step', async () => {
+    mocks.verifyPasswordResetCode.mockResolvedValue({ error: 'Token expired' });
+    await toResetCodeStep();
+    await typeInto(container.querySelector(firstDigit), '123456');
+    await submit(firstDigit);
+    expect(alertText()).toBe('Token expired');
+    expect(container.querySelector(firstDigit)).not.toBeNull();
+    expect(mocks.updatePassword).not.toHaveBeenCalled();
+  });
+
+  it('a correct reset code asks for a new password before it leaves login', async () => {
+    await toNewPasswordStep('/login?redirect=%2Flistings%2Fyoga');
+    expect(mocks.verifyPasswordResetCode).toHaveBeenCalledWith(
+      'A@Example.com',
+      '123456',
     );
-    await typeInto(container.querySelector('#forgot-email'), 'b@example.com');
-    expect(statusText()).toBeUndefined();
+    expect(container.querySelector('#create-password-new')).not.toBeNull();
+    expect(lastLocation.pathname).toBe('/login');
+
+    await chooseNewPassword('NewPassw0rd');
+    expect(mocks.updatePassword).toHaveBeenCalledWith('NewPassw0rd');
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      'Password changed. You are signed in.',
+    );
+    // The test keeps LoginPage mounted on every path, so check the first path it went to
+    expect(visited.slice(0, 2)).toEqual(['/login', '/listings/yoga']);
+  });
+
+  it('a failed password change keeps the new password step open', async () => {
+    mocks.updatePassword.mockResolvedValue({ error: 'Same password' });
+    await toNewPasswordStep();
+    await chooseNewPassword('NewPassw0rd');
+    expect(alertText()).toBe('Same password');
+    expect(lastLocation.pathname).toBe('/login');
+  });
+
+  it('back from the new password step goes on signed in', async () => {
+    await toNewPasswordStep();
+    await clickLabel('Skip and keep the old password');
+    expect(mocks.updatePassword).not.toHaveBeenCalled();
+    expect(lastLocation.pathname).toBe('/discover');
   });
 
   it('forgot password shows the reset error', async () => {
