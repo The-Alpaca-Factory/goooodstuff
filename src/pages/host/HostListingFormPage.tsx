@@ -25,6 +25,7 @@ import {
   updateListingWithSessions,
 } from '../../services/hostListingsService';
 import { updateStudioProfile } from '../../services/studioService';
+import { ConfirmQrChangeModal } from '../../components/host/ConfirmQrChangeModal';
 import { ListingBasicsSection } from '../../components/host/ListingBasicsSection';
 import { ListingFormFooter } from '../../components/host/ListingFormFooter';
 import { ListingFormHeader } from '../../components/host/ListingFormHeader';
@@ -52,7 +53,11 @@ import {
   type WizardStep,
 } from '../../utils/listingForm';
 import { getSafeGoogleMapsUrl } from '../../utils/studioProfile';
-import type { ListingStatus, StudioVerificationStatus } from '../../types';
+import type {
+  ListingStatus,
+  PromptPayQrConfig,
+  StudioVerificationStatus,
+} from '../../types';
 
 function parseInitialStep(search: string, state: unknown): WizardStep {
   const param = new URLSearchParams(search).get('step');
@@ -92,6 +97,13 @@ function ListingFormScreen() {
   );
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [pendingQrChange, setPendingQrChange] = useState<{
+    values: ListingWizardValues;
+    targetStatus: ListingStatus;
+    savedQr: PromptPayQrConfig;
+    nextQr: PromptPayQrConfig;
+  } | null>(null);
 
   const afterSaveRedirectRef = useRef<string | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -348,13 +360,38 @@ function ListingFormScreen() {
     }
   };
 
+  // Runs after validation: a different QR on a Published Paid Listing waits for the Host to confirm
+  const confirmOrSave = (
+    values: ListingWizardValues,
+    targetStatus: ListingStatus,
+  ) => {
+    const savedQr =
+      existingListing?.status === 'published'
+        ? existingListing.promptPayQr
+        : undefined;
+    const nextQr = buildWizardSubmissionInput(
+      values,
+      targetStatus,
+      activeStudio,
+    ).promptPayQr;
+    if (
+      savedQr?.qrImageUrl &&
+      nextQr &&
+      nextQr.qrImageUrl !== savedQr.qrImageUrl
+    ) {
+      setPendingQrChange({ values, targetStatus, savedQr, nextQr });
+      return;
+    }
+    return saveListing(values, targetStatus);
+  };
+
   const { form, submitAs } = useListingForm({
     existingListing,
     isEditMode,
     activeStudio: formStudio,
     validationContext,
     setSubmitError,
-    onSubmit: saveListing,
+    onSubmit: confirmOrSave,
     onSubmitInvalid: (values, targetStatus) => {
       afterSaveRedirectRef.current = null;
       const errors =
@@ -585,6 +622,23 @@ function ListingFormScreen() {
           onSubmit={handleSubmit}
         />
       </div>
+      {pendingQrChange && (
+        <ConfirmQrChangeModal
+          savedQr={pendingQrChange.savedQr}
+          nextQr={pendingQrChange.nextQr}
+          onCancel={() => {
+            afterSaveRedirectRef.current = null;
+            setPendingQrChange(null);
+          }}
+          onConfirm={() => {
+            setPendingQrChange(null);
+            void saveListing(
+              pendingQrChange.values,
+              pendingQrChange.targetStatus,
+            );
+          }}
+        />
+      )}
     </>
   );
 }
