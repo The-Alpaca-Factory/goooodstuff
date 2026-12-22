@@ -16,6 +16,7 @@ import {
 } from './payments/verifier';
 import { sendLifecycleEmail, type BookingRow } from './routes/bookingLifecycle';
 import { sendBookingPushes } from './bookingPush';
+import { PREVIOUS_QR_REASON } from '../src/utils/slipCheck';
 import type { Env } from './types';
 
 export const SLIP_CHECK_MAX_ATTEMPTS = 5;
@@ -265,11 +266,26 @@ async function insertVerification(
   return { id: data?.id ?? null, error };
 }
 
+// A read error throws, so the job is retried rather than auto-confirming
+async function paidToPreviousQr(
+  deps: SlipCheckDeps,
+  bookingId: string,
+): Promise<boolean> {
+  const { data, error } = await deps.admin
+    .from('bookings')
+    .select('paid_to_previous_qr')
+    .eq('id', bookingId)
+    .maybeSingle<{ paid_to_previous_qr: boolean }>();
+  if (error) throw new Error(`booking read failed: ${error.message}`);
+  return data?.paid_to_previous_qr === true;
+}
+
 async function confirm(
   deps: SlipCheckDeps,
   bookingId: string,
   verificationId: string,
 ) {
+  if (await paidToPreviousQr(deps, bookingId)) return;
   const { error } = await deps.admin.rpc('system_confirm_booking', {
     p_booking_id: bookingId,
     p_verification_id: verificationId,
@@ -400,6 +416,11 @@ async function applyResult(
     };
   }
 
+  // The Host may never have received money sent to a previous QR, so only the Host confirms it
+  const hostOnly =
+    result.status === 'passed' && (await paidToPreviousQr(deps, bookingId));
+  if (hostOnly) result = { ...result, reason: PREVIOUS_QR_REASON };
+
   const { id, error } = await insertVerification(deps, bookingId, result);
   if (error?.code === '23505' && result.status === 'passed') {
     // Another job won the race for this bank transaction
@@ -409,8 +430,9 @@ async function applyResult(
   if (error || !id) {
     throw new Error(`payment_verifications insert failed: ${error?.message}`);
   }
-  if (result.status === 'passed') await confirm(deps, bookingId, id);
-  else await notifyHostToReview(deps, bookingId);
+  if (result.status === 'passed' && !hostOnly) {
+    await confirm(deps, bookingId, id);
+  } else await notifyHostToReview(deps, bookingId);
 }
 
 function unchecked(rawCode: string | null): VerificationResult {

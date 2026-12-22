@@ -37,6 +37,13 @@ describe('isSlipCheckSettled', () => {
       ),
     ).toBe(true);
   });
+  it('is true for a pass that waits for the Host', () => {
+    const slipCheck = {
+      ...check('passed')!,
+      reason: 'Paid to your previous QR',
+    };
+    expect(isSlipCheckSettled(pending({ slipCheck }))).toBe(true);
+  });
   it('is true for any other result', () => {
     expect(isSlipCheckSettled(pending({ slipCheck: check('mismatch') }))).toBe(
       true,

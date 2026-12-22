@@ -26,6 +26,9 @@ interface SlipCheckRow {
   created_at: string;
 }
 
+// A clean check of a Booking paid to a previous QR: stored as passed, so reuse of the slip is still caught
+export const PREVIOUS_QR_REASON = 'Paid to your previous QR';
+
 // The latest Slip Check is the one that counts; PostgREST returns embedded rows in no set order
 export function latestSlipCheck(
   rows: SlipCheckRow[] | null | undefined,
@@ -71,7 +74,14 @@ export function hostSlipBadge(
   if (!slipCheck) return null;
   const { status } = slipCheck;
   if (status === 'passed') {
-    if (!options.confirmed) return null;
+    if (!options.confirmed) {
+      if (slipCheck.reason !== PREVIOUS_QR_REASON) return null;
+      return {
+        tone: 'warning',
+        label: PREVIOUS_QR_REASON,
+        detail: options.replaced ? 'Slip replaced' : undefined,
+      };
+    }
     return {
       tone: 'success',
       label: `Verified by bank${slipCheck.providerRef ? ` · ref ${slipCheck.providerRef}` : ''}`,

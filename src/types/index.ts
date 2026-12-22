@@ -105,6 +105,7 @@ export interface PromptPayTarget {
 }
 
 export interface PromptPayQrConfig {
+  id?: string;
   qrImageUrl: string;
   accountName?: string;
   // Mirror of the decoded target, kept for screens that read the old column

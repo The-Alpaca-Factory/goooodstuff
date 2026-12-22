@@ -33,6 +33,7 @@
     "src/utils/listingVideo.ts",
     "src/utils/navigation.ts",
     "src/data/listings.ts",
+    "src/utils/slipCheck.ts",
     "src/utils/url.ts",
     "src/utils/scrubPii.ts",
     "src/utils/analyticsSanitize.ts",

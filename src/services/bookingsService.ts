@@ -166,6 +166,8 @@ export interface CreatePaidBookingParams {
   transferSlipRefHint?: string | null;
   guestNote?: string | null;
   selectedOptions?: SelectedBookingOptionInput[];
+  // ID of the Static PromptPay QR the Guest was shown; left out, the current one is assumed
+  promptPayQrId?: string | null;
 }
 
 export interface CreatePaidBookingOptions {
@@ -693,6 +695,9 @@ export async function createPaidBooking(
     p_transfer_slip_path: params.transferSlipPath.trim(),
     ...(params.transferSlipRefHint
       ? { p_transfer_slip_ref_hint: params.transferSlipRefHint }
+      : {}),
+    ...(params.promptPayQrId
+      ? { p_promptpay_qr_id: params.promptPayQrId }
       : {}),
     p_guest_note: nullableArg(params.guestNote?.trim() || null),
     ...(params.selectedOptions && params.selectedOptions.length > 0

@@ -177,7 +177,7 @@ An in-app record of a domain event for one **User** (a **Guest** or a **Host**; 
 _Avoid_: Alert, Message
 
 **Slip Check**:
-An automatic check of a **Transfer Slip** with a third-party verification provider (and a payment gateway in phase 2), run in the background right after a paid **Booking** is created. It checks the amount, receiver, date and duplicate bank references. A clean pass turns the **Booking** **Confirmed** with no **Host** action; a duplicate bank reference already used on another active **Booking** turns it **Rejected**; any other result leaves it **Pending Verification** for the **Host** with a reason badge, and allows one **Transfer Slip** replacement.
+An automatic check of a **Transfer Slip** with a third-party verification provider (and a payment gateway in phase 2), run in the background right after a paid **Booking** is created. It checks the amount, receiver, date and duplicate bank references. A clean pass turns the **Booking** **Confirmed** with no **Host** action; a duplicate bank reference already used on another active **Booking** turns it **Rejected**; any other result leaves it **Pending Verification** for the **Host** with a reason badge. A mismatch, not-found or fraud result allows one **Transfer Slip** replacement. A **Booking** paid to a previous **Static PromptPay QR** is never confirmed by **Slip Check**: a clean pass leaves it **Pending Verification** with "Paid to your previous QR".
 _Avoid_: Auto-approval, OCR check
 
 **Check-in**:
@@ -192,11 +192,11 @@ The check-in pass (with unique code and QR) issued to a **Guest** once a **Booki
 _Avoid_: Pass, Voucher, Receipt
 
 **Static PromptPay QR**:
-A **Host**-uploaded Thai PromptPay QR image configured per **Listing** (no **Studio** default QR) that transfers funds directly into the **Host**'s bank account without an embedded transaction amount. Goooodstuff decodes it at upload into a **PromptPay Target**.
+A **Host**-uploaded Thai PromptPay QR image configured per **Listing** (no **Studio** default QR) that transfers funds directly into the **Host**'s bank account without an embedded transaction amount. Goooodstuff decodes it at upload into a **PromptPay Target**. A **Listing** keeps a private history of the QRs it has used. A **Guest** who paid a previous one can still book, with no time limit, and the **Host** always reviews that **Booking**.
 _Avoid_: Dynamic QR, Platform QR
 
 **PromptPay Target**:
-The account a **Static PromptPay QR** pays, decoded from the QR at upload: a phone number, a national or tax ID, an e-wallet ID, or a biller ID (shop QR). It is the receiver that **Slip Check** compares with the **Transfer Slip**. A paid **Booking** keeps a copy of the **PromptPay Target** in effect when it was made, and **Slip Check** reads only that copy, so a **Host** who changes the QR later does not fail a correct payment. Only the Worker can read the copy, and no one can change it. A QR that cannot be read has no **PromptPay Target**, so its slips go to the **Host**.
+The account a **Static PromptPay QR** pays, decoded from the QR at upload: a phone number, a national or tax ID, an e-wallet ID, or a biller ID (shop QR). It is the receiver that **Slip Check** compares with the **Transfer Slip**. A paid **Booking** keeps a copy of the **PromptPay Target** of the QR the **Guest** was shown (the current one, or a previous one named by the **Guest**'s browser), and **Slip Check** reads only that copy, so a **Host** who changes the QR later does not fail a correct payment. Only the Worker can read the copy, and no one can change it. A QR that cannot be read has no **PromptPay Target**, so its slips go to the **Host**.
 _Avoid_: PromptPay ID, Receiver
 
 **Payment Method**:

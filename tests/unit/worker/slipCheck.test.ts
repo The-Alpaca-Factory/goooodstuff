@@ -101,6 +101,7 @@ function setup(options: {
   target?: { type: string; target: string } | null;
   liveListingTarget?: { type: string; target: string };
   insertError?: Db['insertError'];
+  previousQr?: boolean;
 }) {
   const copy =
     'target' in options
@@ -120,6 +121,7 @@ function setup(options: {
           listing_id: 'l1',
           studio_id: 's1',
           session_id: 'ss1',
+          paid_to_previous_qr: options.previousQr ?? false,
         },
       ],
       booking_promptpay_targets: copy
@@ -207,6 +209,37 @@ describe('processSlipCheck', () => {
       p_booking_id: 'b1',
       p_verification_id: 'v1',
     });
+    expect(msg.ack).toHaveBeenCalled();
+  });
+
+  it('leaves a clean pass to the Host when it was paid to a previous QR', async () => {
+    const db = setup({ previousQr: true });
+    const { msg, done } = run(db, passed);
+    await done;
+    expect(db.inserted[0]).toMatchObject({
+      status: 'passed',
+      reason: 'Paid to your previous QR',
+    });
+    expect(db.rpcs.map((r) => r.name)).not.toContain('system_confirm_booking');
+    expect(msg.ack).toHaveBeenCalled();
+  });
+
+  it('does not confirm a previous-QR pass when the job is redelivered', async () => {
+    const db = setup({
+      previousQr: true,
+      verifications: [
+        {
+          id: 'v0',
+          booking_id: 'b1',
+          status: 'passed',
+          reason: 'Paid to your previous QR',
+          created_at: '2026-12-12T11:00:00Z',
+        },
+      ],
+    });
+    const { msg, done } = run(db, passed);
+    await done;
+    expect(db.rpcs).toEqual([]);
     expect(msg.ack).toHaveBeenCalled();
   });
 

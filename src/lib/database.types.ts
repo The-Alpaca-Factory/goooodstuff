@@ -27,14 +27,14 @@ isOneToOne: true
                   ]
                 },"bookings": {
                   Row: {
-                    "adults": number,"cancellation_policy_snapshot": string,"cancelled_at": string | null,"checked_in_at": string | null,"created_at": string,"guest_contact": string,"guest_name": string,"guest_note": string | null,"guest_user_id": string | null,"id": string,"is_walk_in": boolean,"listing_id": string,"overdue_reminder_sent_at": string | null,"payment_method": string,"refunded_at": string | null,"rejection_reason": string | null,"seat_count": number | null,"selected_options": NonNullable<Json>,"session_id": string,"slip_check_job_id": string | null,"slip_check_requested_at": string | null,"slip_replaced_at": string | null,"status": string,"studio_id": string,"subtotal": number,"ticket_code": string,"total": number,"transfer_slip_path": string | null,"transfer_slip_ref_hint": string | null,"unit_price_snapshot": number,"updated_at": string,"youth_price_snapshot": number,"youths": number
+                    "adults": number,"cancellation_policy_snapshot": string,"cancelled_at": string | null,"checked_in_at": string | null,"created_at": string,"guest_contact": string,"guest_name": string,"guest_note": string | null,"guest_user_id": string | null,"id": string,"is_walk_in": boolean,"listing_id": string,"overdue_reminder_sent_at": string | null,"paid_to_previous_qr": boolean,"payment_method": string,"refunded_at": string | null,"rejection_reason": string | null,"seat_count": number | null,"selected_options": NonNullable<Json>,"session_id": string,"slip_check_job_id": string | null,"slip_check_requested_at": string | null,"slip_replaced_at": string | null,"status": string,"studio_id": string,"subtotal": number,"ticket_code": string,"total": number,"transfer_slip_path": string | null,"transfer_slip_ref_hint": string | null,"unit_price_snapshot": number,"updated_at": string,"youth_price_snapshot": number,"youths": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "adults"?: number,"cancellation_policy_snapshot": string,"cancelled_at"?: string | null,"checked_in_at"?: string | null,"created_at"?: string,"guest_contact": string,"guest_name": string,"guest_note"?: string | null,"guest_user_id"?: string | null,"id"?: string,"is_walk_in"?: boolean,"listing_id": string,"overdue_reminder_sent_at"?: string | null,"payment_method"?: string,"refunded_at"?: string | null,"rejection_reason"?: string | null,"seat_count"?: never,"selected_options"?: NonNullable<Json>,"session_id": string,"slip_check_job_id"?: string | null,"slip_check_requested_at"?: string | null,"slip_replaced_at"?: string | null,"status": string,"studio_id": string,"subtotal": number,"ticket_code": string,"total": number,"transfer_slip_path"?: string | null,"transfer_slip_ref_hint"?: string | null,"unit_price_snapshot": number,"updated_at"?: string,"youth_price_snapshot"?: number,"youths"?: number
+                    "adults"?: number,"cancellation_policy_snapshot": string,"cancelled_at"?: string | null,"checked_in_at"?: string | null,"created_at"?: string,"guest_contact": string,"guest_name": string,"guest_note"?: string | null,"guest_user_id"?: string | null,"id"?: string,"is_walk_in"?: boolean,"listing_id": string,"overdue_reminder_sent_at"?: string | null,"paid_to_previous_qr"?: boolean,"payment_method"?: string,"refunded_at"?: string | null,"rejection_reason"?: string | null,"seat_count"?: never,"selected_options"?: NonNullable<Json>,"session_id": string,"slip_check_job_id"?: string | null,"slip_check_requested_at"?: string | null,"slip_replaced_at"?: string | null,"status": string,"studio_id": string,"subtotal": number,"ticket_code": string,"total": number,"transfer_slip_path"?: string | null,"transfer_slip_ref_hint"?: string | null,"unit_price_snapshot": number,"updated_at"?: string,"youth_price_snapshot"?: number,"youths"?: number
                   }
                   Update: {
-                    "adults"?: number,"cancellation_policy_snapshot"?: string,"cancelled_at"?: string | null,"checked_in_at"?: string | null,"created_at"?: string,"guest_contact"?: string,"guest_name"?: string,"guest_note"?: string | null,"guest_user_id"?: string | null,"id"?: string,"is_walk_in"?: boolean,"listing_id"?: string,"overdue_reminder_sent_at"?: string | null,"payment_method"?: string,"refunded_at"?: string | null,"rejection_reason"?: string | null,"seat_count"?: never,"selected_options"?: NonNullable<Json>,"session_id"?: string,"slip_check_job_id"?: string | null,"slip_check_requested_at"?: string | null,"slip_replaced_at"?: string | null,"status"?: string,"studio_id"?: string,"subtotal"?: number,"ticket_code"?: string,"total"?: number,"transfer_slip_path"?: string | null,"transfer_slip_ref_hint"?: string | null,"unit_price_snapshot"?: number,"updated_at"?: string,"youth_price_snapshot"?: number,"youths"?: number
+                    "adults"?: number,"cancellation_policy_snapshot"?: string,"cancelled_at"?: string | null,"checked_in_at"?: string | null,"created_at"?: string,"guest_contact"?: string,"guest_name"?: string,"guest_note"?: string | null,"guest_user_id"?: string | null,"id"?: string,"is_walk_in"?: boolean,"listing_id"?: string,"overdue_reminder_sent_at"?: string | null,"paid_to_previous_qr"?: boolean,"payment_method"?: string,"refunded_at"?: string | null,"rejection_reason"?: string | null,"seat_count"?: never,"selected_options"?: NonNullable<Json>,"session_id"?: string,"slip_check_job_id"?: string | null,"slip_check_requested_at"?: string | null,"slip_replaced_at"?: string | null,"status"?: string,"studio_id"?: string,"subtotal"?: number,"ticket_code"?: string,"total"?: number,"transfer_slip_path"?: string | null,"transfer_slip_ref_hint"?: string | null,"unit_price_snapshot"?: number,"updated_at"?: string,"youth_price_snapshot"?: number,"youths"?: number
                   }
                   Relationships: [
                     {
@@ -69,11 +69,37 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"listing_promptpay_qrs": {
+                  Row: {
+                    "created_at": string,"id": string,"listing_id": string,"qr_url": string,"target": string | null,"target_type": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"listing_id": string,"qr_url": string,"target"?: string | null,"target_type"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"listing_id"?: string,"qr_url"?: string,"target"?: string | null,"target_type"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "listing_promptpay_qrs_listing_id_fkey"
+      columns: ["listing_id"]
+isOneToOne: false
+      referencedRelation: "listings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "listing_promptpay_qrs_listing_id_fkey"
+      columns: ["listing_id"]
+isOneToOne: false
+      referencedRelation: "public_listings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"listings": {
                   Row: {
-                    "about": NonNullable<Json>,"cancellation_policy": string,"categories": (string)[],"category": string,"created_at": string,"custom_categories": (string)[],"custom_category_label": string | null,"duration_hours": number,"google_maps_url": string | null,"highlights": (string)[],"id": string,"images": NonNullable<Json>,"level": string,"max_group_size": number,"meeting_note": string,"meeting_point": string,"neighborhood": string,"price": number,"pricing_options": NonNullable<Json>,"promptpay_account_name": string | null,"promptpay_id": string | null,"promptpay_qr_url": string | null,"promptpay_target": string | null,"promptpay_target_type": string | null,"rating_avg": number,"review_count": number,"schedule_config": Json | null,"slug": string,"status": string,"studio_id": string,"tagline": string,"title": string,"updated_at": string,"video": Json | null,"youth_allowed": boolean,"youth_note": string | null,"youth_price": number,"listing_payment_destination": Json | null
+                    "about": NonNullable<Json>,"cancellation_policy": string,"categories": (string)[],"category": string,"created_at": string,"custom_categories": (string)[],"custom_category_label": string | null,"duration_hours": number,"google_maps_url": string | null,"highlights": (string)[],"id": string,"images": NonNullable<Json>,"level": string,"max_group_size": number,"meeting_note": string,"meeting_point": string,"neighborhood": string,"price": number,"pricing_options": NonNullable<Json>,"promptpay_account_name": string | null,"promptpay_id": string | null,"promptpay_qr_url": string | null,"promptpay_target": string | null,"promptpay_target_type": string | null,"rating_avg": number,"review_count": number,"schedule_config": Json | null,"slug": string,"status": string,"studio_id": string,"tagline": string,"title": string,"updated_at": string,"video": Json | null,"youth_allowed": boolean,"youth_note": string | null,"youth_price": number,"listing_payment_destination": Json | null,"listing_promptpay_qr_id": string | null
                   }
-                  ComputedFields: "listing_payment_destination"
+                  ComputedFields: "listing_payment_destination" | "listing_promptpay_qr_id"
                   Insert: {
                     "about"?: NonNullable<Json>,"cancellation_policy"?: string,"categories"?: (string)[],"category": string,"created_at"?: string,"custom_categories"?: (string)[],"custom_category_label"?: string | null,"duration_hours"?: number,"google_maps_url"?: string | null,"highlights"?: (string)[],"id"?: string,"images"?: NonNullable<Json>,"level"?: string,"max_group_size"?: number,"meeting_note"?: string,"meeting_point"?: string,"neighborhood": string,"price": number,"pricing_options"?: NonNullable<Json>,"promptpay_account_name"?: string | null,"promptpay_id"?: string | null,"promptpay_qr_url"?: string | null,"promptpay_target"?: string | null,"promptpay_target_type"?: string | null,"rating_avg"?: number,"review_count"?: number,"schedule_config"?: Json | null,"slug": string,"status"?: string,"studio_id": string,"tagline"?: string,"title": string,"updated_at"?: string,"video"?: Json | null,"youth_allowed"?: boolean,"youth_note"?: string | null,"youth_price"?: number
                   }
@@ -303,6 +329,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -331,7 +358,7 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "create_paid_booking":
-{ Args: { "p_adults": number,"p_guest_contact": string,"p_guest_name": string,"p_guest_note"?: string,"p_selected_options"?: Json,"p_session_id": string,"p_transfer_slip_path": string,"p_transfer_slip_ref_hint"?: string,"p_youths": number }; Returns: {
+{ Args: { "p_adults": number,"p_guest_contact": string,"p_guest_name": string,"p_guest_note"?: string,"p_promptpay_qr_id"?: string,"p_selected_options"?: Json,"p_session_id": string,"p_transfer_slip_path": string,"p_transfer_slip_ref_hint"?: string,"p_youths": number }; Returns: {
               "adults": number,
 "cancellation_policy_snapshot": string,
 "cancelled_at": string | null,
@@ -345,6 +372,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -398,6 +426,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -440,6 +469,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -482,6 +512,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -524,6 +555,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -566,6 +598,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -608,6 +641,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -650,6 +684,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -692,6 +727,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -759,11 +795,17 @@ isOneToOne: false
 "listing_pricing_options_are_valid":
 { Args: { "p_options": Json }; Returns: boolean
                            },
+"listing_promptpay_qr_id":
+{ Args: { "l": Omit<Database["public"]['Tables']["listings"]['Row'], Database["public"]['Tables']["listings"]['ComputedFields']> }; Returns: string
+                           },
 "mark_all_notifications_read":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "mark_notification_read":
 { Args: { "p_id": string }; Returns: undefined
+                           },
+"record_listing_promptpay_qr":
+{ Args: { "p_listing_id": string }; Returns: undefined
                            },
 "resolve_booking_selected_options":
 { Args: { "p_listing_pricing_options": Json,"p_selected_options": Json }; Returns: {
@@ -817,6 +859,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
@@ -859,6 +902,7 @@ isOneToOne: false
 "is_walk_in": boolean,
 "listing_id": string,
 "overdue_reminder_sent_at": string | null,
+"paid_to_previous_qr": boolean,
 "payment_method": string,
 "refunded_at": string | null,
 "rejection_reason": string | null,
