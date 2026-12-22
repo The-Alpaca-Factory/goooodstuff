@@ -235,14 +235,14 @@ isOneToOne: false
                   ]
                 },"sessions": {
                   Row: {
-                    "booked_seats": number,"cancel_reason": string | null,"capacity": number,"created_at": string,"ends_at": string,"id": string,"listing_id": string,"starts_at": string,"status": string,"updated_at": string
+                    "booked_seats": number,"cancel_reason": string | null,"capacity": number,"created_at": string,"ends_at": string,"host_marked_full": boolean,"id": string,"listing_id": string,"starts_at": string,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "booked_seats"?: number,"cancel_reason"?: string | null,"capacity": number,"created_at"?: string,"ends_at": string,"id"?: string,"listing_id": string,"starts_at": string,"status"?: string,"updated_at"?: string
+                    "booked_seats"?: number,"cancel_reason"?: string | null,"capacity": number,"created_at"?: string,"ends_at": string,"host_marked_full"?: boolean,"id"?: string,"listing_id": string,"starts_at": string,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "booked_seats"?: number,"cancel_reason"?: string | null,"capacity"?: number,"created_at"?: string,"ends_at"?: string,"id"?: string,"listing_id"?: string,"starts_at"?: string,"status"?: string,"updated_at"?: string
+                    "booked_seats"?: number,"cancel_reason"?: string | null,"capacity"?: number,"created_at"?: string,"ends_at"?: string,"host_marked_full"?: boolean,"id"?: string,"listing_id"?: string,"starts_at"?: string,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -755,6 +755,26 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"host_set_session_full":
+{ Args: { "p_marked_full": boolean,"p_session_id": string }; Returns: {
+              "booked_seats": number,
+"cancel_reason": string | null,
+"capacity": number,
+"created_at": string,
+"ends_at": string,
+"host_marked_full": boolean,
+"id": string,
+"listing_id": string,
+"starts_at": string,
+"status": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "sessions"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "host_update_session":
 { Args: { "p_capacity": number,"p_ends_at"?: string,"p_session_id": string,"p_starts_at"?: string,"p_status"?: string }; Returns: {
               "booked_seats": number,
@@ -762,6 +782,7 @@ isOneToOne: false
 "capacity": number,
 "created_at": string,
 "ends_at": string,
+"host_marked_full": boolean,
 "id": string,
 "listing_id": string,
 "starts_at": string,

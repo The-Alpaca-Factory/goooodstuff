@@ -58,6 +58,7 @@ export interface DbSessionRow {
   booked_seats: number;
   status: SessionStatus;
   cancel_reason: string | null;
+  host_marked_full?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -102,7 +103,10 @@ export interface DbListingRow {
   sessions?: DbSessionRow[] | null;
 }
 
-export type DbSessionCardRow = Omit<DbSessionRow, 'cancel_reason'>;
+export type DbSessionCardRow = Omit<
+  DbSessionRow,
+  'cancel_reason' | 'host_marked_full'
+>;
 
 export interface DbStudioCardSummary {
   id: string;
@@ -376,6 +380,9 @@ function mapDbSession(row: DbSessionRow | DbSessionCardRow): Session {
     remainingSeats,
     status: row.status,
     cancelReason: ('cancel_reason' in row ? row.cancel_reason : null) ?? null,
+    ...('host_marked_full' in row && {
+      hostMarkedFull: row.host_marked_full,
+    }),
   };
 }
 

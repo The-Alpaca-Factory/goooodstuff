@@ -33,7 +33,6 @@ import type {
   ListingStatus,
   PricingOption,
   PromptPayQrConfig,
-  SessionStatus,
 } from '../types';
 import { materializeHostSessions } from '../utils/scheduleGenerator';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -160,7 +159,8 @@ const HOST_LISTING_SELECT = `
     capacity,
     booked_seats,
     status,
-    cancel_reason
+    cancel_reason,
+    host_marked_full
   )
 `;
 
@@ -1049,22 +1049,12 @@ async function applySessionPlan(
   { toUpdate, toInsert, toDelete }: SessionPlan,
 ): Promise<string | null> {
   for (const { existing, desired } of toUpdate) {
-    const requested = desired.status ?? 'open';
-    // The form sends every Session as Open, so only an explicit reopen (#495) may clear Full
-    const nextStatus: SessionStatus =
-      existing.status === 'cancelled'
-        ? 'cancelled'
-        : existing.booked_seats >= desired.capacity ||
-            (existing.status === 'full' && requested === 'open')
-          ? 'full'
-          : requested;
-
+    // No p_status: the database works it out from the mark, booked Seats and Capacity
     const { error: rpcError } = await client.rpc('host_update_session', {
       p_session_id: existing.id,
       p_capacity: desired.capacity,
       p_starts_at: desired.startsAt,
       p_ends_at: desired.endsAt,
-      p_status: nextStatus,
     });
 
     if (rpcError) return formatHostListingError(rpcError.message);

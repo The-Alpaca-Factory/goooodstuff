@@ -360,7 +360,7 @@ describe('updateListingWithSessions', () => {
       {
         ...INPUT,
         sessions: [
-          { ...INPUT.sessions![0], capacity: 4, status: 'open' },
+          { ...INPUT.sessions![0], capacity: 4 },
           {
             startsAt: '2026-12-22T03:00:00.000Z',
             endsAt: '2026-12-22T05:00:00.000Z',
@@ -397,7 +397,6 @@ describe('updateListingWithSessions', () => {
         p_capacity: 4,
         p_starts_at: '2026-12-20T03:00:00.000Z',
         p_ends_at: '2026-12-20T05:00:00.000Z',
-        p_status: 'open',
       },
     ]);
     expect(calls[3].ops).toStrictEqual([
@@ -457,36 +456,7 @@ describe('updateListingWithSessions', () => {
     expect(rpcs).toEqual(['ss2', 'ss1']);
   });
 
-  it('derives the next status: cancelled stays, full at capacity, else desired', async () => {
-    const run = async (
-      row: Record<string, unknown>,
-      desired: Record<string, unknown>,
-    ) => {
-      const { client, calls } = recordingClient(
-        updateResponder({ existing: ok([existingSession(row)]) }),
-      );
-      await updateListingWithSessions(
-        'l1',
-        {
-          ...INPUT,
-          sessions: [{ ...INPUT.sessions![0], ...desired } as never],
-        },
-        { client },
-      );
-      return (
-        calls.find((c) => c.target.startsWith('rpc:'))!.ops[0][1][0] as {
-          p_status: string;
-        }
-      ).p_status;
-    };
-    expect(await run({ status: 'cancelled' }, { id: 'ss1' })).toBe('cancelled');
-    expect(await run({ booked_seats: 6 }, { capacity: 6 })).toBe('full');
-    expect(await run({}, { status: 'closed' })).toBe('closed');
-    expect(await run({}, {})).toBe('open');
-  });
-
   describe('Session status on Save Changes', () => {
-    const FULL = { status: 'full', booked_seats: 2 };
     const saveForm = async (
       existing: Record<string, unknown>,
       over: Partial<HostListingInput> = {},
@@ -495,7 +465,6 @@ describe('updateListingWithSessions', () => {
       const { client, calls } = recordingClient(
         updateResponder({ existing: ok([existingSession(existing)]) }),
       );
-      // The Listing form sends date and time only, so every Session arrives as Open
       const res = await updateListingWithSessions(
         'l1',
         { ...INPUT, sessions: undefined, slots: times, ...over },
@@ -503,9 +472,9 @@ describe('updateListingWithSessions', () => {
       );
       expect(res.error).toBeNull();
       return {
-        statuses: calls
+        updates: calls
           .filter((c) => c.target === 'rpc:host_update_session')
-          .map((c) => (c.ops[0][1][0] as { p_status: string }).p_status),
+          .map((c) => c.ops[0][1][0]),
         inserted: calls
           .filter((c) => c.target === 'from:sessions')
           .flatMap((c) => c.ops.filter(([name]) => name === 'insert'))
@@ -513,45 +482,32 @@ describe('updateListingWithSessions', () => {
       };
     };
 
-    it('keeps a Full Session with Seats left Full when only the QR changes', async () => {
-      const { statuses } = await saveForm(FULL, {
-        promptPayQr: { qrImageUrl: 'https://img.test/new-qr.png' },
-      });
-      expect(statuses).toEqual(['full']);
+    it.each([
+      ['a Full Session with Seats left', { status: 'full', booked_seats: 2 }],
+      ['a sold-out Session', { status: 'full', booked_seats: 6 }],
+      ['an Open Session', { booked_seats: 4 }],
+    ])('sends no status for %s', async (_, existing) => {
+      const { updates } = await saveForm(existing, { maxGroupSize: 10 });
+      expect(updates).toHaveLength(1);
+      expect(updates[0]).not.toHaveProperty('p_status');
     });
 
-    it('keeps a sold-out Session Full when max group size is raised', async () => {
-      const { statuses } = await saveForm(
-        { status: 'full', booked_seats: 6 },
-        { maxGroupSize: 10 },
-      );
-      expect(statuses).toEqual(['full']);
-    });
-
-    it('creates a new Session Open next to a Full one', async () => {
-      const { statuses, inserted } = await saveForm(
-        FULL,
-        {},
-        { '2026-12-20': ['10:00'], '2026-12-22': ['10:00'] },
-      );
-      expect(statuses).toEqual(['full']);
-      expect(inserted).toMatchObject([{ status: 'open' }]);
-    });
-
-    it('keeps a Cancelled Session Cancelled', async () => {
-      const { statuses } = await saveForm(
+    it('sends no status for a Cancelled Session', async () => {
+      const { updates } = await saveForm(
         { status: 'cancelled' },
         { sessions: [{ ...INPUT.sessions![0], id: 'ss1' }] },
       );
-      expect(statuses).toEqual(['cancelled']);
+      expect(updates).toHaveLength(1);
+      expect(updates[0]).not.toHaveProperty('p_status');
     });
 
-    it('makes an Open Session Full when it reaches its Capacity', async () => {
-      const { statuses } = await saveForm(
-        { booked_seats: 4 },
-        { maxGroupSize: 4 },
+    it('creates a new Session Open', async () => {
+      const { inserted } = await saveForm(
+        { status: 'full', booked_seats: 2 },
+        {},
+        { '2026-12-20': ['10:00'], '2026-12-22': ['10:00'] },
       );
-      expect(statuses).toEqual(['full']);
+      expect(inserted).toMatchObject([{ status: 'open' }]);
     });
   });
 
