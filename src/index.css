@@ -71,10 +71,7 @@
   --promptpay: #113566;
   --success: #18a832;
   --success-foreground: #117a24;
-  --star: #22c55e;
-  --positive: #16a34a;
-  --available: #18c83a;
-  --published: #19c42e;
+  --star: #d97706;
 }
 
 @supports (color: oklch(81.42% 0.2579 144.76)) {
@@ -120,9 +117,6 @@
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-star: var(--star);
-  --color-positive: var(--positive);
-  --color-available: var(--available);
-  --color-published: var(--published);
 }
 
 @layer base {

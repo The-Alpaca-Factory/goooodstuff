@@ -27,7 +27,7 @@ export function ListingPolicyAndHost({ listing }: { listing: Listing }) {
             <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-foreground shadow-2xs">
               <BadgeCheck
                 size={13}
-                className="text-positive"
+                className="text-success"
                 aria-hidden="true"
               />
               Verified Studio

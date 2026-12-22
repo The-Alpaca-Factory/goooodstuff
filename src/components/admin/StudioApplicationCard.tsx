@@ -241,8 +241,8 @@ export function StudioApplicationCard({
       )}
 
       {studio.verification_status === 'approved' && studio.verified_at && (
-        <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-success">
-          <CheckCircle2 size={14} aria-hidden="true" />
+        <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-success-foreground">
+          <CheckCircle2 size={14} className="text-success" aria-hidden="true" />
           <span>Verified {formatStudioTimestamp(studio.verified_at)}</span>
         </div>
       )}

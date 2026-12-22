@@ -313,8 +313,7 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
                         y={r}
                         width="1"
                         height="1"
-                        // QR modules keep the hex: --ink renders a few levels lighter
-                        fill="#121318"
+                        className="fill-ink"
                       />
                     ) : null,
                   ),

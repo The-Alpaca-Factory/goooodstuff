@@ -91,7 +91,7 @@ export function HostListingCard({
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] font-bold text-brand-foreground">
-                <span className="h-1.5 w-1.5 rounded-full bg-published" />
+                <span className="h-1.5 w-1.5 rounded-full bg-success" />
                 Published
               </span>
             )}
@@ -160,7 +160,7 @@ export function HostListingCard({
           <CheckCircle2
             size={14}
             className={
-              checkedInGuests > 0 ? 'text-positive' : 'text-muted-foreground'
+              checkedInGuests > 0 ? 'text-success' : 'text-muted-foreground'
             }
           />
           <span>{checkedInGuests} checked in</span>
