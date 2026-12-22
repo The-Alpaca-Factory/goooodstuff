@@ -13,6 +13,7 @@ import {
 import type { DbBookingRow } from '../../services/bookingsService';
 import { queryKeys } from '../../lib/queryKeys';
 import { unwrapService } from '../../lib/queryResult';
+import type { Session } from '../../types';
 
 interface LiveListOptions {
   slug: string | undefined;
@@ -118,6 +119,23 @@ export function useHostGuestsLiveList({
     [client, userId, listingId],
   );
 
+  // The server decides Open or Full, so show its row without waiting for the reload.
+  const applySessionUpdate = useCallback(
+    async (session: Session) => {
+      if (!userId || !slug) return;
+      const key = queryKeys.hostListing(userId, slug);
+      await client.cancelQueries({ queryKey: key, exact: true });
+      client.setQueryData<ListingData>(key, (prev) => {
+        if (!prev?.listing) return prev;
+        const sessions = prev.listing.sessions?.map((s) =>
+          s.id === session.id ? session : s,
+        );
+        return { ...prev, listing: { ...prev.listing, sessions } };
+      });
+    },
+    [client, userId, slug],
+  );
+
   return {
     liveListing,
     liveBookings,
@@ -125,5 +143,6 @@ export function useHostGuestsLiveList({
     loadError,
     loadLiveGuestList,
     applyBookingUpdate,
+    applySessionUpdate,
   };
 }

@@ -21,6 +21,7 @@ import {
   type DbListingRow,
   type DbSessionRow,
 } from './listingsService';
+import { mapDbSession } from './listingCardMapper';
 import type {
   ListingAbout,
   ListingCategory,
@@ -33,6 +34,7 @@ import type {
   ListingStatus,
   PricingOption,
   PromptPayQrConfig,
+  Session,
 } from '../types';
 import { materializeHostSessions } from '../utils/scheduleGenerator';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -1198,6 +1200,31 @@ export async function updateSessionCapacity(
     session: rowFrom<DbSessionRow | null>(data) ?? null,
     error: null,
   };
+}
+
+export async function setSessionMarkedFull(
+  sessionId: string,
+  markedFull: boolean,
+  options?: HostListingServiceOptions,
+): Promise<{ session: Session | null; error: string | null }> {
+  const client = resolveClient(options);
+
+  const { data, error } = await client.rpc('host_set_session_full', {
+    p_session_id: sessionId,
+    p_marked_full: markedFull,
+  });
+
+  const row = rowFrom<DbSessionRow | null>(data);
+  if (error || !row) {
+    return {
+      session: null,
+      error: formatHostListingError(
+        error?.message ?? 'Could not update the Session.',
+      ),
+    };
+  }
+
+  return { session: mapDbSession(row), error: null };
 }
 
 export async function toggleListingStatus(

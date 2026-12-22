@@ -1,6 +1,6 @@
 import { isLiveBooking } from '../services/bookingDisplay';
 import type { HostGuestBooking } from '../services/hostGuestsService';
-import type { Booking, Listing, Session } from '../types';
+import type { Booking, Listing } from '../types';
 
 export type HostStatusFilter =
   | 'all'
@@ -75,17 +75,6 @@ export function countBookingsByDate(
     counts[b.date] = (counts[b.date] ?? 0) + 1;
   }
   return counts;
-}
-
-export function countSessionAffectedBookings(
-  session: Session,
-  bookings: HostGuestBooking[],
-): number {
-  return bookings.filter(
-    (b) =>
-      b.sessionId === session.id &&
-      (b.dbStatus === 'confirmed' || b.dbStatus === 'pending_verification'),
-  ).length;
 }
 
 export function computeGuestSummaryStats(

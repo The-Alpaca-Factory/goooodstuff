@@ -16,7 +16,6 @@ export type AnalyticsEvent =
   | 'signup_completed'
   | 'login_completed'
   | 'booking_cancelled'
-  | 'session_cancelled'
   | 'install_prompt_shown'
   | 'install_prompt_accepted'
   | 'install_prompt_closed'

@@ -24,7 +24,6 @@ import { GuestDateFilter } from '../../components/host/GuestDateFilter';
 import { GuestListSection } from '../../components/host/GuestListSection';
 import { GuestSearchFilters } from '../../components/host/GuestSearchFilters';
 import { GuestSummaryPanel } from '../../components/host/GuestSummaryPanel';
-import { HostCancelSessionModal } from '../../components/host/HostCancelSessionModal';
 import {
   GuestsListingNotFound,
   GuestsSignInRequired,
@@ -33,9 +32,9 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { HostTransferSlipModal } from '../../components/host/HostTransferSlipModal';
 import { useHostGuestsLiveList } from '../../components/host/useHostGuestsLiveList';
 import { useRefreshSeats } from '../../components/host/useRefreshSeats';
+import { useSessionFull } from '../../components/host/useSessionFull';
 import { useHostAction } from '../../components/host/useHostAction';
 import { useHostGuestsView } from '../../components/host/useHostGuestsView';
-import { useSessionCancel } from '../../components/host/useSessionCancel';
 import { useSlipViewer } from '../../components/host/useSlipViewer';
 import { guestDisplayName } from '../../utils/guestName';
 import { buildGuestListCsv } from '../../utils/guestListCsv';
@@ -80,18 +79,14 @@ export default function HostGuestsPage() {
     loadError,
     loadLiveGuestList,
     applyBookingUpdate,
+    applySessionUpdate,
   } = useHostGuestsLiveList({ slug, authLoading, user });
 
-  const sessionCancel = useSessionCancel(
-    () => loadLiveGuestList({ silent: true }),
-    slug,
-  );
-  const {
-    session: sessionToCancel,
-    cancelling: cancellingSession,
-    reset: resetSessionCancel,
-    close: closeSessionModal,
-  } = sessionCancel;
+  const sessionFull = useSessionFull({
+    listingSlug: slug,
+    applySessionUpdate,
+    reload: () => loadLiveGuestList({ silent: true }),
+  });
 
   useEffect(() => {
     setSelectedDate('all');
@@ -99,30 +94,16 @@ export default function HostGuestsPage() {
     setSearchQuery('');
     setWalkInOpen(false);
     closeSlip();
-    resetSessionCancel();
-  }, [slug, closeSlip, resetSessionCancel]);
+  }, [slug, closeSlip]);
 
   useEffect(() => {
-    if (!slipBooking && !sessionToCancel) return;
+    if (!slipBooking) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (sessionToCancel && !cancellingSession) {
-          closeSessionModal();
-        } else if (slipBooking && busyBookingId !== slipBooking.id) {
-          closeSlip();
-        }
-      }
+      if (e.key === 'Escape' && busyBookingId !== slipBooking.id) closeSlip();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    slipBooking,
-    sessionToCancel,
-    cancellingSession,
-    busyBookingId,
-    closeSlip,
-    closeSessionModal,
-  ]);
+  }, [slipBooking, busyBookingId, closeSlip]);
 
   const listing = liveListing;
   const allBookings: GuestBooking[] = liveBookings;
@@ -130,7 +111,6 @@ export default function HostGuestsPage() {
   const {
     sessionDates,
     sessionsForSelectedDate,
-    sessionToCancelAffectedCount,
     bookingCountByDate,
     summaryStats,
     statusCounts,
@@ -138,11 +118,9 @@ export default function HostGuestsPage() {
   } = useHostGuestsView({
     listing,
     allBookings,
-    liveBookings,
     selectedDate,
     searchQuery,
     statusFilter,
-    sessionToCancel,
   });
 
   useEffect(() => {
@@ -320,7 +298,9 @@ export default function HostGuestsPage() {
           totalCount={allBookings.length}
           sessionsForSelectedDate={sessionsForSelectedDate}
           onSelectDate={setSelectedDate}
-          onRequestCancelSession={sessionCancel.request}
+          hasSessions={Boolean(listing.sessions?.length)}
+          busySessionIds={sessionFull.busyIds}
+          onToggleSessionFull={(session) => void sessionFull.toggle(session)}
         />
 
         <GuestSearchFilters
@@ -376,20 +356,6 @@ export default function HostGuestsPage() {
           onCancelReject={slip.cancelReject}
           onReasonChange={slip.changeReason}
           onConfirmReject={() => void handleSlipModalReject()}
-        />
-      )}
-
-      {sessionToCancel && (
-        <HostCancelSessionModal
-          session={sessionToCancel}
-          affectedCount={sessionToCancelAffectedCount}
-          reason={sessionCancel.reason}
-          error={sessionCancel.error}
-          cancelling={cancellingSession}
-          onClose={closeSessionModal}
-          onPickPreset={sessionCancel.pickPreset}
-          onReasonChange={sessionCancel.changeReason}
-          onConfirm={() => void sessionCancel.confirm()}
         />
       )}
     </div>

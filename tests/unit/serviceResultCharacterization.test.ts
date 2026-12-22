@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DbClient } from '../../src/lib/supabase';
-import {
-  guestCancelBooking,
-  hostCancelSession,
-} from '../../src/services/cancellationService';
+import { guestCancelBooking } from '../../src/services/cancellationService';
 import {
   addHostWalkInGuest,
   checkInHostBooking,
@@ -96,52 +93,6 @@ describe('guestCancelBooking results', () => {
     );
     expect(res.error).toBe('Unable to cancel booking. Please try again.');
     expect(res.booking).toBeNull();
-  });
-});
-
-describe('hostCancelSession results', () => {
-  it('keeps an array of bookings', async () => {
-    const res = await hostCancelSession(
-      's1',
-      'rain',
-      noNotifier,
-      fakeClient(ok([BOOKING, BOOKING])),
-    );
-    expect(res.bookings).toEqual([BOOKING, BOOKING]);
-    expect(res.error).toBeNull();
-  });
-  it('wraps a single row into a list', async () => {
-    const res = await hostCancelSession(
-      's1',
-      'rain',
-      noNotifier,
-      fakeClient(ok(BOOKING)),
-    );
-    expect(res.bookings).toEqual([BOOKING]);
-  });
-  it('returns an empty list for null data', async () => {
-    const res = await hostCancelSession(
-      's1',
-      'rain',
-      noNotifier,
-      fakeClient(ok(null)),
-    );
-    expect(res.bookings).toEqual([]);
-    expect(res.error).toBeNull();
-  });
-  it('returns the RPC error message', async () => {
-    const res = await hostCancelSession(
-      's1',
-      'rain',
-      noNotifier,
-      fakeClient(fail('boom')),
-    );
-    expect(res).toEqual({
-      bookings: [],
-      error: 'boom',
-      notificationsDispatched: 0,
-      notificationErrors: [],
-    });
   });
 });
 

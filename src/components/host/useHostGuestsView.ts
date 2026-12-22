@@ -1,11 +1,9 @@
 import { useMemo } from 'react';
-import type { HostGuestBooking } from '../../services/hostGuestsService';
-import type { Listing, Session } from '../../types';
+import type { Listing } from '../../types';
 import {
   collectSessionDates,
   computeGuestSummaryStats,
   countBookingsByDate,
-  countSessionAffectedBookings,
   countStatusBuckets,
   filterBookingsByStatus,
   searchGuestBookings,
@@ -16,21 +14,17 @@ import {
 interface GuestsViewInput {
   listing: Listing | null | undefined;
   allBookings: GuestBooking[];
-  liveBookings: HostGuestBooking[];
   selectedDate: string;
   searchQuery: string;
   statusFilter: HostStatusFilter;
-  sessionToCancel: Session | null;
 }
 
 export function useHostGuestsView({
   listing,
   allBookings,
-  liveBookings,
   selectedDate,
   searchQuery,
   statusFilter,
-  sessionToCancel,
 }: GuestsViewInput) {
   const sessionDates = useMemo(
     () => (listing ? collectSessionDates(listing, allBookings) : []),
@@ -41,14 +35,6 @@ export function useHostGuestsView({
     if (!listing?.sessions || selectedDate === 'all') return [];
     return listing.sessions.filter((s) => s.dateIso === selectedDate);
   }, [listing, selectedDate]);
-
-  const sessionToCancelAffectedCount = useMemo(
-    () =>
-      sessionToCancel
-        ? countSessionAffectedBookings(sessionToCancel, liveBookings)
-        : 0,
-    [sessionToCancel, liveBookings],
-  );
 
   const bookingCountByDate = useMemo(
     () => countBookingsByDate(allBookings),
@@ -84,7 +70,6 @@ export function useHostGuestsView({
   return {
     sessionDates,
     sessionsForSelectedDate,
-    sessionToCancelAffectedCount,
     bookingCountByDate,
     summaryStats,
     statusCounts,
