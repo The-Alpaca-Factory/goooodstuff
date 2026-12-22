@@ -1,0 +1,170 @@
+// @vitest-environment jsdom
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AuthSessionHandlers } from '../../src/store/authSession';
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mocks = vi.hoisted(() => ({
+  handlers: null as unknown,
+  signOut: vi.fn(),
+  cleanupForSignOut: vi.fn(),
+}));
+
+vi.mock('../../src/lib/supabase', () => ({
+  supabase: { auth: { signOut: mocks.signOut } },
+}));
+vi.mock('../../src/pwa/pushClient', () => ({
+  pushClient: {
+    cleanupForSignOut: mocks.cleanupForSignOut,
+    userChanged: vi.fn(async () => undefined),
+    resync: vi.fn(async () => undefined),
+  },
+}));
+vi.mock('../../src/store/authSession', () => ({
+  startAuthSession: (handlers: unknown) => {
+    mocks.handlers = handlers;
+    return () => {};
+  },
+}));
+vi.mock('../../src/services/accountService', () => ({
+  fetchAccount: vi.fn(async (_client, _id, onProfile) => {
+    onProfile({ id: 'u1', display_name: 'Nok' });
+    return { studio: null };
+  }),
+  updateProfile: vi.fn(),
+}));
+
+import { createQueryClient } from '../../src/lib/queryClient';
+import { AuthProvider } from '../../src/store/AuthContext';
+import { useAccount, useAuthSession } from '../../src/store/auth';
+import { AppActionsContext, type AppActions } from '../../src/store/appStore';
+import { useSignOut } from '../../src/hooks/useSignOut';
+
+let root: Root;
+let screen: { path: string; userId: string | null; profile: string | null };
+let visits: Array<{ path: string; userId: string | null }>;
+let hook: ReturnType<typeof useSignOut>;
+
+function Probe() {
+  const { pathname } = useLocation();
+  const userId = useAuthSession().user?.id ?? null;
+  const profile = useAccount().dbProfile?.display_name ?? null;
+  hook = useSignOut();
+  screen = { path: pathname, userId, profile };
+  visits.push({ path: pathname, userId });
+  return null;
+}
+
+function Actions() {
+  const { signOutAuth } = useAuthSession();
+  return createElement(
+    AppActionsContext.Provider,
+    { value: { signOut: signOutAuth } as unknown as AppActions },
+    createElement(Probe),
+  );
+}
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+beforeEach(async () => {
+  visits = [];
+  mocks.signOut.mockReset().mockResolvedValue({ error: null });
+  mocks.cleanupForSignOut.mockReset().mockResolvedValue(undefined);
+  root = createRoot(document.createElement('div'));
+  await act(async () =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: createQueryClient() },
+        createElement(
+          MemoryRouter,
+          { initialEntries: ['/profile'] },
+          createElement(AuthProvider, null, createElement(Actions)),
+        ),
+      ),
+    ),
+  );
+  const handlers = mocks.handlers as AuthSessionHandlers;
+  await act(async () => {
+    handlers.setSession({ user: { id: 'u1' } } as never);
+    await handlers.hydrate('u1');
+    handlers.onSettled();
+  });
+  expect(screen).toEqual({ path: '/profile', userId: 'u1', profile: 'Nok' });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  vi.useRealTimers();
+});
+
+const SIGNED_OUT = { path: '/', userId: null, profile: null };
+
+describe('useSignOut', () => {
+  it('goes to Welcome only after the session is cleared', async () => {
+    const cleanup = deferred();
+    mocks.cleanupForSignOut.mockReturnValue(cleanup.promise);
+    await act(async () => void hook.signOut());
+    expect(hook.signingOut).toBe(true);
+    expect(screen.path).toBe('/profile');
+    expect(screen.userId).toBe('u1');
+
+    await act(async () => cleanup.resolve());
+    expect(screen).toEqual(SIGNED_OUT);
+    expect(hook.signingOut).toBe(false);
+    expect(visits).not.toContainEqual({ path: '/', userId: 'u1' });
+  });
+
+  it('ignores a second tap while sign-out is in flight', async () => {
+    const cleanup = deferred();
+    mocks.cleanupForSignOut.mockReturnValue(cleanup.promise);
+    await act(async () => {
+      void hook.signOut();
+      void hook.signOut();
+    });
+    await act(async () => void hook.signOut());
+    await act(async () => cleanup.resolve());
+    expect(mocks.cleanupForSignOut).toHaveBeenCalledTimes(1);
+    expect(mocks.signOut).toHaveBeenCalledTimes(1);
+    expect(screen).toEqual(SIGNED_OUT);
+  });
+
+  it('signs out of this device only, after the push cleanup', async () => {
+    await act(async () => hook.signOut());
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(mocks.cleanupForSignOut.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.signOut.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('still signs out when the push cleanup throws', async () => {
+    mocks.cleanupForSignOut.mockRejectedValue(new Error('push'));
+    await act(async () => hook.signOut());
+    expect(mocks.signOut).toHaveBeenCalledTimes(1);
+    expect(screen).toEqual(SIGNED_OUT);
+  });
+
+  it('still signs out when Supabase throws', async () => {
+    mocks.signOut.mockRejectedValue(new Error('network'));
+    await act(async () => hook.signOut());
+    expect(screen).toEqual(SIGNED_OUT);
+  });
+
+  it('does not wait forever for the server to revoke the token', async () => {
+    vi.useFakeTimers();
+    mocks.signOut.mockReturnValue(new Promise(() => {}));
+    await act(async () => void hook.signOut());
+    await act(async () => vi.advanceTimersByTimeAsync(2_000));
+    expect(screen).toEqual(SIGNED_OUT);
+  });
+});

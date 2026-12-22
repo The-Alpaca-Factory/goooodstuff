@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { LogIn, LogOut, Menu } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
 import { useAccount, useAuthSession } from '../store/auth';
+import { useSignOut } from '../hooks/useSignOut';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { ProfileLoadError } from '../components/profile/ProfileLoadError';
 import { requiresUserSignIn } from '../utils/authStatus';
@@ -24,7 +25,6 @@ import { getReleaseId } from '../pwa/release';
 import type { Listing, ListingCategory } from '../types';
 
 export default function ProfilePage() {
-  const navigate = useNavigate();
   const {
     profile,
     analyticsConsent,
@@ -34,7 +34,6 @@ export default function ProfilePage() {
     getListing,
     toggleSave,
     updateProfile,
-    signOut,
     showToast,
     ensureSavedListings,
   } = useAppStore();
@@ -45,6 +44,7 @@ export default function ProfilePage() {
 
   const { authLoading, user } = useAuthSession();
   const { profileStatus, retryProfile } = useAccount();
+  const { signOut, signingOut } = useSignOut();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // The store keeps the placeholder profile until its hydration effect has run for this User
@@ -109,11 +109,6 @@ export default function ProfilePage() {
     [profile.savedAreas],
   );
 
-  const handleSignOut = () => {
-    signOut();
-    navigate('/');
-  };
-
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-3 pt-5">
@@ -177,7 +172,7 @@ export default function ProfilePage() {
           />
 
           <section className="border-t border-border pt-5">
-            {requiresSignIn ? (
+            {requiresSignIn && !signingOut ? (
               <Link
                 to="/login?redirect=%2Fprofile"
                 state={{ from: '/profile' }}
@@ -189,11 +184,16 @@ export default function ProfilePage() {
             ) : (
               <button
                 type="button"
-                onClick={handleSignOut}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99]"
+                onClick={() => void signOut()}
+                disabled={signingOut}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60"
               >
                 <LogOut size={15} strokeWidth={2.1} aria-hidden="true" />
-                <span>Sign out · Try Sign Up / Log In</span>
+                <span>
+                  {signingOut
+                    ? 'Signing out…'
+                    : 'Sign out · Try Sign Up / Log In'}
+                </span>
               </button>
             )}
           </section>

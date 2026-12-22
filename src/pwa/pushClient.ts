@@ -2,6 +2,7 @@ import { createApiClient, createPublicApiClient } from '../lib/notificationApi';
 import { supabase } from '../lib/supabase';
 import type { InstallPlatform } from './installPlatform';
 import { detectStandalone, getInstallSnapshot } from './installState';
+import { withTimeout } from '../utils/withTimeout';
 
 export type PushState =
   | 'unsupported'
@@ -151,22 +152,6 @@ function sameKey(sub: SubscriptionLike, publicKey: string): boolean {
   const a = new Uint8Array(current);
   const b = base64UrlToBytes(publicKey);
   return a.length === b.length && a.every((v, i) => v === b[i]);
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T) {
-  return new Promise<T>((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), ms);
-    promise.then(
-      (v) => {
-        clearTimeout(timer);
-        resolve(v);
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(fallback);
-      },
-    );
-  });
 }
 
 export function createPushClient(deps: PushDeps) {

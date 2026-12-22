@@ -28,6 +28,9 @@ import { invalidateHostStudioReads } from '../lib/hostQueries';
 import { useUserQueryCleanup } from './useUserQueryCleanup';
 import { createProfileReadOrder } from './profileReadOrder';
 import { offlineBookings } from '../lib/offlineBookings';
+import { withTimeout } from '../utils/withTimeout';
+
+const REVOKE_WAIT_MS = 2000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionLoading, setSessionLoading] = useState<boolean>(true);
@@ -134,11 +137,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await import('../pwa/pushClient')
       .then((m) => m.pushClient.cleanupForSignOut())
       .catch(() => undefined);
-    await supabase.auth.signOut();
-    changeSession(null);
-    setDbProfile(null);
-    setDbStudio(null);
-    setHydratedUserId(null);
+    try {
+      // 'local' ends the session on this phone first, even offline. The server revoke after it is best-effort.
+      await withTimeout(
+        supabase.auth.signOut({ scope: 'local' }),
+        REVOKE_WAIT_MS,
+        { error: null },
+      );
+    } finally {
+      changeSession(null);
+      setDbProfile(null);
+      setDbStudio(null);
+      setHydratedUserId(null);
+    }
   }, [changeSession]);
 
   const refreshProfileAndStudio = useCallback(async () => {

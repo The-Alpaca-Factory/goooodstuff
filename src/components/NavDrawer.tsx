@@ -13,13 +13,10 @@ import {
   User,
   X,
 } from 'lucide-react';
-import {
-  useAppActions,
-  useBookingsSlice,
-  useProfileSlice,
-} from '../store/appStore';
+import { useBookingsSlice } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useUnreadNotificationCount } from '../hooks/useNotifications';
+import { useSignOut } from '../hooks/useSignOut';
 import { formatUnreadBadge } from '../utils/notificationText';
 import {
   createNotificationsNavState,
@@ -65,9 +62,8 @@ function UnreadBadge({ active }: { active: boolean }) {
 
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
-  const { signOut } = useAppActions();
+  const { signOut, signingOut } = useSignOut();
   const { bookings } = useBookingsSlice();
-  const { profile } = useProfileSlice();
   const { user } = useAuthSession();
   const { dbProfile } = useAccount();
   const { offer } = useInstall();
@@ -300,7 +296,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           </div>
 
           <div className="border-t border-border pt-4">
-            {!signedIn ? (
+            {!signedIn && !signingOut ? (
               <Link
                 to="/login"
                 onClick={onClose}
@@ -310,21 +306,19 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 <span>Sign In / Create Account</span>
               </Link>
             ) : (
-              <Link
-                to="/"
-                onClick={() => {
-                  signOut();
-                  onClose();
-                }}
-                className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95"
+              <button
+                type="button"
+                onClick={() => void signOut().then(onClose)}
+                disabled={signingOut}
+                className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-60"
               >
                 <LogOut size={13} strokeWidth={2.1} aria-hidden="true" />
                 <span>
-                  {user
-                    ? `Sign Out (${user.email ?? 'Account'})`
-                    : `Sign Out (${profile.name || 'Account'})`}
+                  {signingOut
+                    ? 'Signing out…'
+                    : `Sign Out (${user?.email ?? 'Account'})`}
                 </span>
-              </Link>
+              </button>
             )}
             <p className="gs-title text-2xl text-foreground">
               Go out. Find out.

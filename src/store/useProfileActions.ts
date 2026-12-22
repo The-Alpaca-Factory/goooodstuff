@@ -196,10 +196,8 @@ export function useProfileActions({ setState, stateRef }: Params) {
     [user, refreshProfileAndStudio, setState, showToast],
   );
 
-  const signOut = useCallback(() => {
-    if (user) {
-      void signOutAuth();
-    }
+  const signOut = useCallback(async () => {
+    if (user) await signOutAuth();
     setState((prev) => ({ ...prev, profile: DEFAULT_PROFILE }));
     showToast('Signed out');
   }, [user, signOutAuth, showToast, setState]);

@@ -318,10 +318,10 @@ describe('a save that ends after sign-out', () => {
 });
 
 describe('signOut', () => {
-  it('signs out of Supabase and clears the signed-in profile fields', () => {
+  it('signs out of Supabase and clears the signed-in profile fields', async () => {
     mount({ id: 'u1' });
     act(() => store.updateProfile({ hostContact: 'line', isAdmin: true }));
-    act(() => store.signOut());
+    await act(async () => store.signOut());
     expect(signOutAuth).toHaveBeenCalled();
     expect(store.profile.id).toBeUndefined();
     expect(store.profile.isAdmin).toBeFalsy();
@@ -331,9 +331,9 @@ describe('signOut', () => {
     expect(toast).toBe('Signed out');
   });
 
-  it('does not call Supabase sign-out when there is no user', () => {
+  it('does not call Supabase sign-out when there is no user', async () => {
     mount(null);
-    act(() => store.signOut());
+    await act(async () => store.signOut());
     expect(signOutAuth).not.toHaveBeenCalled();
     expect(toast).toBe('Signed out');
   });
