@@ -13,6 +13,8 @@ export interface Env extends Cloudflare.Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  // E2E only: shortens the Discover cache time. Unset or invalid means LISTINGS_TTL_MS.
+  DISCOVER_TTL_MS?: string;
 }
 
 export interface RouteContext {

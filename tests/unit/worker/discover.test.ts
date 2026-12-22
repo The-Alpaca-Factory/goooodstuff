@@ -218,6 +218,46 @@ describe('handleDiscoverRequest', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  describe('DISCOVER_TTL_MS', () => {
+    const load = async (ttl: string | undefined, afterMs: number) => {
+      vi.useFakeTimers({ now: new Date('2026-12-20T00:00:00Z') });
+      const put = vi.fn(async (_req: Request, _res: Response) => {});
+      vi.stubGlobal('caches', {
+        default: { match: vi.fn(async () => undefined), put },
+      });
+      const fetcher = vi.fn(async () => jsonResponse([row('a')]));
+      const testEnv = { ...env(), DISCOVER_TTL_MS: ttl };
+      await handleDiscoverRequest(request(), testEnv, ctx, fetcher);
+      await vi.advanceTimersByTimeAsync(afterMs);
+      await handleDiscoverRequest(request(), testEnv, ctx, fetcher);
+      return {
+        fetches: fetcher.mock.calls.length,
+        cacheControl: put.mock.calls[0][1].headers.get('cache-control'),
+      };
+    };
+
+    it.each([undefined, '', 'soon', '0', '-5', 'Infinity'])(
+      'keeps the rows for 60 seconds when it is %j',
+      async (ttl) => {
+        expect(await load(ttl, 59_999)).toEqual({
+          fetches: 1,
+          cacheControl: 'public, max-age=60',
+        });
+        resetDiscoverCache();
+        expect((await load(ttl, 60_000)).fetches).toBe(2);
+      },
+    );
+
+    it('sets both the memory and the edge cache time when it is valid', async () => {
+      expect(await load('2000', 1_999)).toEqual({
+        fetches: 1,
+        cacheControl: 'public, max-age=2',
+      });
+      resetDiscoverCache();
+      expect((await load('2000', 2_000)).fetches).toBe(2);
+    });
+  });
+
   it('does not ask the assets for a 304 of the plain page', async () => {
     const e = env();
     await handleDiscoverRequest(

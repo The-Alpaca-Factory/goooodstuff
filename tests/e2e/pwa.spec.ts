@@ -188,7 +188,7 @@ test.describe('Service worker (#444)', () => {
   }) => {
     await page.goto('/discover');
     await waitForControl(page);
-    // The Worker keeps the list for 60 seconds (LISTINGS_TTL_MS), and an earlier spec may have left it empty, so allow for that.
+    // An earlier spec may have left the Worker's list empty; E2E keeps it for 1 second (DISCOVER_TTL_MS in playwright.config.ts).
     await expect
       .poll(
         async () => {
@@ -199,7 +199,7 @@ test.describe('Service worker (#444)', () => {
             cards: html.includes('id="gs-listings"'),
           };
         },
-        { timeout: 75_000 },
+        { timeout: 20_000 },
       )
       .toEqual({ viaWorker: true, cards: true });
     // A page load through the active worker shows the cards without a client fetch.
