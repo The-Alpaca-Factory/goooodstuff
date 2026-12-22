@@ -81,10 +81,14 @@ export function hostSlipBadge(
       detail: options.replaced ? 'Slip replaced' : undefined,
     };
   }
+  // A receiver mismatch means the money reached neither QR, so do not say it was paid to the previous one
+  const previous = isReceiverMismatch(slipCheck)
+    ? 'Guest was shown your previous QR'
+    : PREVIOUS_QR_REASON;
   return {
     tone: badge.tone === 'danger' ? 'danger' : 'warning',
     label: badge.label,
-    detail: [PREVIOUS_QR_REASON, badge.detail].filter(Boolean).join(' · '),
+    detail: [previous, badge.detail].filter(Boolean).join(' · '),
   };
 }
 

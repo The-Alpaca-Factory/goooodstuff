@@ -35,6 +35,8 @@ import { PayContactField } from '../components/booking/PayContactField';
 import { PayFooter } from '../components/booking/PayFooter';
 import { PaySummaryBar } from '../components/booking/PaySummaryBar';
 import { PromptPayQrCard } from '../components/booking/PromptPayQrCard';
+import { QrChangedNotice } from '../components/booking/QrChangedNotice';
+import { useShownPromptPayQr } from '../components/booking/useShownPromptPayQr';
 import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
 import type { Session } from '../types';
 import { useLiveListing } from '../components/booking/useLiveListing';
@@ -110,9 +112,15 @@ export default function BookingPayPage() {
     refreshListing,
     fetchingListing,
   } = useLiveListing(slug);
-  const staticPromptPay = isSafeQrImageUrl(listing?.promptPayQr?.qrImageUrl)
+  const latestQr = isSafeQrImageUrl(listing?.promptPayQr?.qrImageUrl)
     ? listing?.promptPayQr
     : undefined;
+  const {
+    shownQr: staticPromptPay,
+    qrChanged,
+    keepShownQr,
+    showLatestQr,
+  } = useShownPromptPayQr(latestQr);
   const hasStaticPromptPay = Boolean(staticPromptPay?.qrImageUrl);
 
   const sessions = useMemo(
@@ -173,6 +181,7 @@ export default function BookingPayPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const copyIdTimerRef = useRef<number | null>(null);
+  const qrCardRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (guestContact.trim()) return;
@@ -277,6 +286,7 @@ export default function BookingPayPage() {
     !isSessionSoldOut &&
     (!hasPricingOptions || bookingTotal.seats > 0) &&
     hasStaticPromptPay &&
+    !qrChanged &&
     Boolean(preparedSlip) &&
     slipGate === null &&
     (requiresSignIn || guestContact.trim().length > 0);
@@ -358,9 +368,22 @@ export default function BookingPayPage() {
     setErrorMsg(null);
   };
 
+  // The focused button goes away with the notice, so focus moves on to the QR
+  const handlePaidOldQr = () => {
+    keepShownQr();
+    qrCardRef.current?.focus();
+  };
+
+  const handleShowNewQr = () => {
+    showLatestQr();
+    handleRemoveSlip();
+    setCopiedId(false);
+    qrCardRef.current?.focus();
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (isSubmitting || processingSlip) return;
+    if (isSubmitting || processingSlip || qrChanged) return;
 
     if (requiresSignIn) {
       startSignIn();
@@ -427,6 +450,9 @@ export default function BookingPayPage() {
               guestContact: trimmedContact,
               transferSlipRefHint: slipRefHint,
               guestNote: guestNote || null,
+              ...(staticPromptPay?.id
+                ? { promptPayQrId: staticPromptPay.id }
+                : {}),
               ...(selectedOptionInputs && selectedOptionInputs.length > 0
                 ? { selectedOptions: selectedOptionInputs }
                 : {}),
@@ -537,8 +563,18 @@ export default function BookingPayPage() {
           />
         )}
 
+        {qrChanged && (
+          <QrChangedNotice
+            hasNewQr={Boolean(latestQr)}
+            disabled={isSubmitting || processingSlip}
+            onPaidOldQr={handlePaidOldQr}
+            onShowNewQr={handleShowNewQr}
+          />
+        )}
+
         {/* Single PromptPay-only payment header (ADR 0001) */}
         <PromptPayQrCard
+          ref={qrCardRef}
           hostName={listing.hostName}
           staticPromptPay={staticPromptPay}
           hasStaticPromptPay={hasStaticPromptPay}
