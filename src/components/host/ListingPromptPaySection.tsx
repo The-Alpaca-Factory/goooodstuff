@@ -13,6 +13,7 @@ import {
 import type { StudioRow } from '../../lib/supabase';
 import { formatPrice } from '../../utils/format';
 import {
+  countSessionKeys,
   deriveWizardPricingSummary,
   getCancellationPolicyMeta,
   hasStudioDefaultLocation,
@@ -35,6 +36,7 @@ interface ListingPromptPaySectionProps {
   activeStudio: StudioRow | null | undefined;
   onUploadStart: StartUpload;
   isSaving: boolean;
+  lockedSessionKeys: ReadonlySet<string>;
 }
 
 export function ListingPromptPaySection({
@@ -43,6 +45,7 @@ export function ListingPromptPaySection({
   activeStudio,
   onUploadStart,
   isSaving,
+  lockedSessionKeys,
 }: ListingPromptPaySectionProps) {
   const [isQrUploading, setIsQrUploading] = useState(false);
   const startQrUpload: StartUpload = () => {
@@ -72,6 +75,8 @@ export function ListingPromptPaySection({
     (sum, [, times]) => sum + times.length,
     0,
   );
+
+  const pastSessions = countSessionKeys(values.sessionTimes, lockedSessionKeys);
 
   const selectedCategories = normalizeListingCategories(values.categories);
   const customCategories = parseCustomCategories(values.customCategoriesText);
@@ -266,6 +271,7 @@ export function ListingPromptPaySection({
                 {totalSessions === 0
                   ? 'No sessions yet'
                   : `${totalSessions} ${totalSessions === 1 ? 'session' : 'sessions'}`}
+                {pastSessions > 0 && ` (${pastSessions} past)`}
               </span>
               {values.pricingMode === 'packages' && optionCount > 0 && (
                 <span className="inline-flex items-center gap-1">

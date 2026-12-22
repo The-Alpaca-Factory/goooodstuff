@@ -788,6 +788,29 @@ describe('Confirming a different PromptPay QR on a Published Paid Listing', () =
       'img[alt="Uploaded PromptPay QR preview"]',
     ).getAttribute('src');
 
+  it('refuses on the field a new time that passed under the dialog', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2099-01-05T02:00:00.000Z'));
+    try {
+      await edit({
+        slots: { '2099-01-05': ['10:00'], '2099-01-09': ['10:00'] },
+      });
+      await uploadQr(phonePayload('0898765432'));
+      await press('SAVE CHANGES');
+      vi.setSystemTime(new Date('2099-01-05T04:00:00.000Z'));
+      await press('CONFIRM AND SAVE');
+
+      expect(dialog()).toBeNull();
+      expect(mocks.updateListing).not.toHaveBeenCalled();
+      expect(stepContainer(2).textContent).toContain(
+        '10:00 today has already passed. Remove it to save.',
+      );
+      expect(stepContainer(2).hidden).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows both accounts masked and saves nothing until the Host answers', async () => {
     await edit();
     await uploadQr(phonePayload('0898765432'));
@@ -908,7 +931,7 @@ describe('Confirming a different PromptPay QR on a Published Paid Listing', () =
   });
 });
 
-describe('the capacity minimum follows the booked Seats of past Sessions', () => {
+describe('the capacity minimum and the booked Seats of past Sessions', () => {
   const past = {
     id: 'ss1',
     startsAt: '2020-01-10T03:00:00.000Z',
@@ -917,15 +940,21 @@ describe('the capacity minimum follows the booked Seats of past Sessions', () =>
     status: 'open',
     bookedSeats: 4,
   } as Session;
+  const upcoming = {
+    id: 'ss2',
+    startsAt: '2099-01-10T03:00:00.000Z',
+    dateIso: '2099-01-10',
+    startTime: '10:00',
+    status: 'open',
+    bookedSeats: 3,
+  } as Session;
 
-  const openWith = async (status: 'published' | 'paused') => {
+  const openWith = async (
+    status: 'published' | 'paused',
+    sessions: Session[],
+  ) => {
     mocks.fetchMyListingBySlug.mockResolvedValue({
-      listing: makeListing({
-        status,
-        maxGroupSize: 4,
-        slots: {},
-        sessions: [past],
-      }),
+      listing: makeListing({ status, maxGroupSize: 4, slots: {}, sessions }),
       studio: approvedStudio,
       error: null,
     });
@@ -934,13 +963,38 @@ describe('the capacity minimum follows the booked Seats of past Sessions', () =>
   const decrease = () =>
     el<HTMLButtonElement>('button[aria-label="Decrease capacity"]');
 
-  // Lower it, add a date, and every later save is refused until #646
-  it.each(['published', 'paused'] as const)(
-    'holds on a %s Listing with only past Sessions',
-    async (status) => {
-      await openWith(status);
-      expect(decrease().disabled).toBe(true);
-      expect(text()).toContain('Min 4 (booked seats)');
-    },
-  );
+  it('has no minimum on a Published Listing with only past Sessions', async () => {
+    await openWith('published', [past]);
+    expect(decrease().disabled).toBe(false);
+    expect(text()).not.toContain('(booked seats)');
+  });
+
+  it('follows the upcoming Session of a Published Listing', async () => {
+    await openWith('published', [past, upcoming]);
+    expect(text()).toContain('Min 3 (booked seats)');
+  });
+
+  it('counts every Session of a Draft, as its save does', async () => {
+    await openWith('paused', [past]);
+    expect(decrease().disabled).toBe(true);
+    expect(text()).toContain('Min 4 (booked seats)');
+  });
+
+  it('shows a past date as locked and sends the Sessions it loaded', async () => {
+    await openWith('published', [past, { ...upcoming, bookedSeats: 0 }]);
+    expect(text()).toContain('2 sessions across 2 days (1 past)');
+    expect(text()).toContain(', past session, locked');
+    expect(
+      container.querySelector('button[aria-label^="Remove 10:00 on Fri 10"]'),
+    ).toBeNull();
+    expect(
+      container.querySelectorAll('button[aria-label^="Clear all sessions on"]'),
+    ).toHaveLength(1);
+    mocks.updateListing.mockResolvedValue({ listing: null, error: 'stop' });
+    await press('SAVE CHANGES');
+    expect(mocks.updateListing.mock.calls[0]![1].loadedSessions).toEqual([
+      { id: 'ss1', startsAt: past.startsAt },
+      { id: 'ss2', startsAt: upcoming.startsAt },
+    ]);
+  });
 });

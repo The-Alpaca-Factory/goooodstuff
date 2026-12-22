@@ -226,6 +226,17 @@ describe('materializeHostSessions & formatDurationHoursLabel', () => {
 });
 
 describe('mergeBookedSessions & scheduleConfig normalization', () => {
+  it('keeps locked times that a new schedule does not have', () => {
+    expect(
+      mergeBookedSessions(
+        { '2026-12-29': ['10:00'] },
+        { '2026-12-21': ['10:00', '14:00'] },
+        {},
+        new Set(['2026-12-21|10:00']),
+      ),
+    ).toEqual({ '2026-12-21': ['10:00'], '2026-12-29': ['10:00'] });
+  });
+
   it('preserves booked sessions across mode switches and regeneration', () => {
     const existing = {
       '2026-12-20': ['10:00', '14:00'],

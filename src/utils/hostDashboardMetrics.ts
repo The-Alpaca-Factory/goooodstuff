@@ -41,6 +41,8 @@ export function getDraftPublishValidation(
   const errors = validatePublishListing(values, {
     studioVerificationStatus: studio?.verification_status,
     studioDefaultGoogleMapsUrl: studio?.default_google_maps_url,
+    // Its saved past Sessions are not new ones
+    savedListing: listing,
     now,
   });
   const step = getFirstWizardErrorStep(errors);

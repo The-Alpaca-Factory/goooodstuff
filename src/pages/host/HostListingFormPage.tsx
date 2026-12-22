@@ -46,6 +46,7 @@ import {
   getBookedCountsBySessionTime,
   getFirstWizardErrorStep,
   getMaxBookedSeats,
+  getStartedSessionKeys,
   hasStudioDefaultLocation,
   isWizardPaidPublishBlocked,
   needsUpcomingSession,
@@ -174,13 +175,8 @@ function ListingFormScreen() {
     () => ({
       studioVerificationStatus,
       studioDefaultGoogleMapsUrl: activeStudio?.default_google_maps_url,
-      savedListing: existingListing,
     }),
-    [
-      studioVerificationStatus,
-      activeStudio?.default_google_maps_url,
-      existingListing,
-    ],
+    [studioVerificationStatus, activeStudio?.default_google_maps_url],
   );
 
   // Section & field refs for smooth scroll/focus to first validation error
@@ -281,11 +277,10 @@ function ListingFormScreen() {
     values: ListingWizardValues,
     targetStatus: ListingStatus,
   ) => {
-    const dbInput = buildWizardSubmissionInput(
-      values,
-      targetStatus,
-      activeStudio,
-    );
+    const dbInput = {
+      ...buildWizardSubmissionInput(values, targetStatus, activeStudio),
+      ...getSessionHistory(),
+    };
 
     const result =
       isEditMode && existingListing?.id
@@ -294,6 +289,7 @@ function ListingFormScreen() {
 
     if (result.error || !result.listing) {
       afterSaveRedirectRef.current = null;
+      noteNewSessions(result.insertedSessions, result.unconfirmedSessions);
       if (result.listingSaved && existingListing?.slug) {
         invalidateListingCache(existingListing.slug);
       }
@@ -426,7 +422,14 @@ function ListingFormScreen() {
     return saveListing(values, targetStatus);
   };
 
-  const { form, submitAs } = useListingForm({
+  const {
+    form,
+    submitAs,
+    loadedListing,
+    noteRemovedSessionTimes,
+    noteNewSessions,
+    getSessionHistory,
+  } = useListingForm({
     existingListing,
     isEditMode,
     activeStudio: formStudio,
@@ -435,10 +438,11 @@ function ListingFormScreen() {
     onSubmit: confirmOrSave,
     onSubmitInvalid: (values, targetStatus) => {
       afterSaveRedirectRef.current = null;
+      const context = { ...validationContext, savedListing: loadedListing };
       const errors =
         targetStatus === 'paused'
-          ? validateDraftListing(values, validationContext)
-          : validatePublishListing(values, validationContext);
+          ? validateDraftListing(values, context)
+          : validatePublishListing(values, context);
       scrollToFirstError(errors);
     },
   });
@@ -486,10 +490,12 @@ function ListingFormScreen() {
     [existingListing?.sessions],
   );
 
-  const maxBookedSeats = useMemo(
-    () => getMaxBookedSeats(existingListing?.sessions),
-    [existingListing?.sessions],
+  // Not memoised: a Session can start while the form is open
+  const maxBookedSeats = getMaxBookedSeats(
+    existingListing?.sessions,
+    existingListing?.status,
   );
+  const lockedSessionKeys = getStartedSessionKeys(loadedListing);
 
   if (
     !loadingInitial &&
@@ -627,7 +633,10 @@ function ListingFormScreen() {
               form={form}
               bookedCountsBySessionTime={bookedCountsBySessionTime}
               maxBookedSeats={maxBookedSeats}
-              upcomingSessionRequired={needsUpcomingSession(existingListing)}
+              lockedSessionKeys={lockedSessionKeys}
+              refusePassedTimes={loadedListing?.status === 'published'}
+              onRemoveTimes={noteRemovedSessionTimes}
+              upcomingSessionRequired={needsUpcomingSession(loadedListing)}
             />
             <div className="h-px bg-border/70" />
             <ListingPricingSection
@@ -651,6 +660,7 @@ function ListingFormScreen() {
           >
             <ListingPromptPaySection
               sectionRef={promptPayRef}
+              lockedSessionKeys={lockedSessionKeys}
               form={form}
               activeStudio={activeStudio}
               onUploadStart={startFileUpload}
@@ -684,12 +694,17 @@ function ListingFormScreen() {
             setPendingQrChange(null);
           }}
           onConfirm={() => {
+            const { values, targetStatus } = pendingQrChange;
             setPendingQrChange(null);
-            void confirmOrSave(
-              pendingQrChange.values,
-              pendingQrChange.targetStatus,
-              true,
-            );
+            // A time can pass under the dialog: validating again shows it on the field
+            const passed =
+              targetStatus === 'published' &&
+              validatePublishListing(values, {
+                ...validationContext,
+                savedListing: loadedListing,
+              }).sessionTimes;
+            if (passed) void submitAs(targetStatus);
+            else void confirmOrSave(values, targetStatus, true);
           }}
         />
       )}

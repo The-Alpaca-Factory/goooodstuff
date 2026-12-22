@@ -339,6 +339,8 @@ describe('the upcoming Session rule on a saved Listing', () => {
   const past = {
     status: 'open' as const,
     startsAt: '2026-12-09T11:00:00.000Z',
+    dateIso: '2026-12-09',
+    startTime: '18:00',
   };
   const upcoming = {
     status: 'open' as const,
@@ -376,9 +378,27 @@ describe('the upcoming Session rule on a saved Listing', () => {
       [{ ...upcoming, status: 'cancelled' as const }],
     ],
   ])('is off for a Published Listing with %s', (_, sessions) => {
-    const listing = saved('published', sessions);
-    expect(sessionError(listing, { '2026-12-09': ['18:00'] })).toBeUndefined();
-    expect(sessionError(listing)).toBeUndefined();
+    expect(sessionError(saved('published', sessions))).toBeUndefined();
+  });
+
+  it('refuses a new time that has passed, also on a first publish', () => {
+    const passed = { '2026-12-09': ['18:00'], '2026-12-20': ['10:00'] };
+    const message =
+      '18:00 on Wed 9 Dec 2026 has already passed. Remove it to save.';
+    expect(sessionError(saved('published', [upcoming]), passed)).toBe(message);
+    expect(sessionError(saved('paused', []), passed)).toBe(message);
+    expect(sessionError(undefined, passed)).toBe(message);
+  });
+
+  it('allows a saved time that has started since', () => {
+    for (const status of ['published', 'paused'] as const) {
+      expect(
+        sessionError(saved(status, [past]), {
+          '2026-12-09': ['18:00'],
+          '2026-12-20': ['10:00'],
+        }),
+      ).toBeUndefined();
+    }
   });
 
   it.each(['open', 'full'] as const)(

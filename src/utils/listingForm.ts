@@ -1,4 +1,9 @@
-import { ALL_CATEGORIES, PRESET_COVER_PHOTOS } from '../data/listings';
+import {
+  ALL_CATEGORIES,
+  getBangkokDateIso,
+  PRESET_COVER_PHOTOS,
+} from '../data/listings';
+import { formatDateShort } from './format';
 import type { StudioRow } from '../lib/supabase';
 import type { HostListingInput } from '../services/hostListingsService';
 import { LISTING_VIDEO_ERROR, listingVideoPageUrl } from './listingVideo';
@@ -196,10 +201,16 @@ export function getBookedCountsBySessionTime(
   return map;
 }
 
-export function getMaxBookedSeats(sessions: Listing['sessions']): number {
+// A save leaves a started Session of a Published Listing alone, so its booked Seats are no limit
+export function getMaxBookedSeats(
+  sessions: Listing['sessions'],
+  status?: ListingStatus,
+  now: Date = new Date(),
+): number {
   let max = 0;
   for (const s of sessions ?? []) {
     if (s.status === 'cancelled') continue;
+    if (status === 'published' && !isUpcomingSession(s, now)) continue;
     if (s.bookedSeats > max) max = s.bookedSeats;
   }
   return max;
@@ -798,6 +809,62 @@ export function isUpcomingSession(
   );
 }
 
+// The dates the editor locks. A Draft has none
+export function getStartedSessionKeys(
+  savedListing?: Pick<Listing, 'status' | 'sessions'>,
+  now: Date = new Date(),
+): Set<string> {
+  const keys = new Set<string>();
+  if (savedListing?.status !== 'published') return keys;
+  for (const s of savedListing.sessions ?? []) {
+    if (s.status === 'cancelled' || isUpcomingSession(s, now)) continue;
+    keys.add(`${s.dateIso}|${s.startTime}`);
+  }
+  return keys;
+}
+
+export function describePassedTime(
+  dateIso: string,
+  time: string,
+  now: Date = new Date(),
+): string {
+  const day =
+    dateIso === getBangkokDateIso(now)
+      ? 'today'
+      : `on ${formatDateShort(dateIso)}`;
+  return `${time} ${day} has already passed.`;
+}
+
+// The first of these times that is in the past and not among `savedKeys`
+export function findPassedSessionTime(
+  sessionTimes: Record<string, string[]>,
+  savedKeys: ReadonlySet<string>,
+  now: Date = new Date(),
+): { dateIso: string; time: string } | undefined {
+  for (const dateIso of Object.keys(sessionTimes).sort()) {
+    for (const time of sessionTimes[dateIso]) {
+      if (
+        !savedKeys.has(`${dateIso}|${time}`) &&
+        Date.parse(`${dateIso}T${time}:00+07:00`) < now.getTime()
+      ) {
+        return { dateIso, time };
+      }
+    }
+  }
+  return undefined;
+}
+
+export function countSessionKeys(
+  sessionTimes: Record<string, string[]>,
+  keys: ReadonlySet<string>,
+): number {
+  return Object.entries(sessionTimes).reduce(
+    (sum, [dateIso, times]) =>
+      sum + times.filter((time) => keys.has(`${dateIso}|${time}`)).length,
+    0,
+  );
+}
+
 // A first publish needs one, and so does a save that could remove a Published Listing's last one
 export function needsUpcomingSession(
   savedListing?: Pick<Listing, 'status' | 'sessions'>,
@@ -1202,7 +1269,19 @@ export function validatePublishListing(
     errors.maxGroupSize = 'Enter a capacity from 1 to 30 seats.';
   }
 
-  if (
+  const savedKeys = new Set(
+    context?.savedListing?.sessions
+      ?.filter((s) => s.status !== 'cancelled')
+      .map((s) => `${s.dateIso}|${s.startTime}`),
+  );
+  const passed = findPassedSessionTime(
+    values.sessionTimes,
+    savedKeys,
+    context?.now,
+  );
+  if (passed) {
+    errors.sessionTimes = `${describePassedTime(passed.dateIso, passed.time, context?.now)} Remove it to save.`;
+  } else if (
     needsUpcomingSession(context?.savedListing, context?.now) &&
     !hasUpcomingSessionTime(values.sessionTimes, context?.now)
   ) {

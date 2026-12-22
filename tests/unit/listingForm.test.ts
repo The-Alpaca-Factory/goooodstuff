@@ -7,6 +7,8 @@ import {
   getBookedCountsBySessionTime,
   getFirstErrorSection,
   getMaxBookedSeats,
+  getStartedSessionKeys,
+  countSessionKeys,
   isPaidPublishBlocked,
   resolveInitialCancellationPolicy,
   buildListingFormValuesFromListing,
@@ -263,6 +265,45 @@ describe('session time helpers', () => {
     });
     expect(getMaxBookedSeats(sessions)).toBe(5);
     expect(getMaxBookedSeats(undefined)).toBe(0);
+  });
+
+  const at = (startsAt: string, bookedSeats: number, status = 'open') => ({
+    dateIso: startsAt.slice(0, 10),
+    startTime: '10:00',
+    startsAt,
+    status,
+    bookedSeats,
+  });
+  const now = new Date('2026-12-22T04:00:00.000Z');
+  const saved = listing({
+    status: 'published',
+    sessions: [
+      at('2026-12-21T03:00:00.000Z', 7),
+      at('2026-12-22T03:00:00.000Z', 6),
+      at('2026-12-23T03:00:00.000Z', 2),
+      at('2026-12-20T03:00:00.000Z', 1, 'cancelled'),
+    ],
+  });
+
+  it('counts only upcoming booked Seats of a Published Listing', () => {
+    expect(getMaxBookedSeats(saved.sessions, 'published', now)).toBe(2);
+    expect(getMaxBookedSeats(saved.sessions, 'paused', now)).toBe(7);
+  });
+
+  it('locks the past and running Sessions of a Published Listing only', () => {
+    expect([...getStartedSessionKeys(saved, now)]).toEqual([
+      '2026-12-21|10:00',
+      '2026-12-22|10:00',
+    ]);
+    expect(
+      getStartedSessionKeys({ ...saved, status: 'paused' }, now).size,
+    ).toBe(0);
+    expect(
+      countSessionKeys(
+        { '2026-12-21': ['10:00', '14:00'], '2026-12-23': ['10:00'] },
+        getStartedSessionKeys(saved, now),
+      ),
+    ).toBe(1);
   });
 });
 

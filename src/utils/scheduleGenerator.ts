@@ -379,6 +379,7 @@ export function mergeBookedSessions(
   generated: Record<string, string[]>,
   existing: Record<string, string[]>,
   bookedCountsBySessionTime: Record<string, number>,
+  lockedKeys: ReadonlySet<string> = new Set(),
 ): Record<string, string[]> {
   const merged: Record<string, Set<string>> = {};
 
@@ -393,7 +394,8 @@ export function mergeBookedSessions(
   }
 
   const preserveIfBooked = (dateIso: string, time: string) => {
-    if ((bookedCountsBySessionTime[`${dateIso}|${time}`] ?? 0) > 0) {
+    const key = `${dateIso}|${time}`;
+    if ((bookedCountsBySessionTime[key] ?? 0) > 0 || lockedKeys.has(key)) {
       merged[dateIso] ??= new Set<string>();
       merged[dateIso].add(time);
     }
