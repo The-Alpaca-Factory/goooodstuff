@@ -174,16 +174,39 @@ export async function smokeCheck(
   return errors;
 }
 
+// Right after a deploy some Cloudflare locations still miss the new files, so only a failure that stays is real (#628)
+export async function retryUntilHealthy(
+  check: () => Promise<string[]>,
+  {
+    retryForMs = 60_000,
+    waitMs = 5_000,
+    now = Date.now,
+    sleep = (ms: number) =>
+      new Promise<void>((resolve) => setTimeout(resolve, ms)),
+    log = console.log,
+  } = {},
+): Promise<string[]> {
+  const deadline = now() + retryForMs;
+  for (;;) {
+    const errors = await check();
+    if (errors.length === 0 || now() + waitMs > deadline) return errors;
+    log(`Not healthy yet, trying again: ${errors.join(' ')}`);
+    await sleep(waitMs);
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const url = process.argv[2] ?? process.env.SMOKE_URL;
   if (!url) {
     console.error('Usage: node scripts/smoke-check.ts <url>');
     process.exit(2);
   }
-  const errors = await smokeCheck(url, {
-    supabaseUrl: process.env.VITE_SUPABASE_URL,
-    anonKey: process.env.VITE_SUPABASE_ANON_KEY,
-  });
+  const errors = await retryUntilHealthy(() =>
+    smokeCheck(url, {
+      supabaseUrl: process.env.VITE_SUPABASE_URL,
+      anonKey: process.env.VITE_SUPABASE_ANON_KEY,
+    }),
+  );
   for (const error of errors) console.error(`::error::${error}`);
   if (errors.length > 0) {
     console.error(
