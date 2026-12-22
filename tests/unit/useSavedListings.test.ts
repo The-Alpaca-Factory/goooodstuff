@@ -188,6 +188,7 @@ describe('useSavedListings', () => {
   });
 
   it('reads by slug at once when the Discover list becomes outdated while open', async () => {
+    const consoleError = vi.spyOn(console, 'error');
     await loadDiscover();
     await show('a');
     expect(m.fetchBySlugs).not.toHaveBeenCalled();
@@ -198,6 +199,8 @@ describe('useSavedListings', () => {
     act(() => void queryClient.invalidateQueries());
     await settle();
     expect(m.fetchBySlugs.mock.calls).toEqual([[['a']]]);
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
     expect(titles).toEqual(['a new']);
     expect(m.fetchPublished).toHaveBeenCalledTimes(1);
   });

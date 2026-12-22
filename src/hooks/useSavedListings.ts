@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import {
+  notifyManager,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -56,7 +57,9 @@ export function useSavedListings(savedSlugs: string[]): Listing[] {
   // An invalidated list waits for Discover to open, so its cards may be old and are read by slug here
   const discoverOutdated = useSyncExternalStore(
     useCallback(
-      (onChange: () => void) => client.getQueryCache().subscribe(onChange),
+      // Batched: a render can add a query to the cache, and React must not be updated during it
+      (onChange: () => void) =>
+        client.getQueryCache().subscribe(notifyManager.batchCalls(onChange)),
       [client],
     ),
     () =>
