@@ -54,6 +54,8 @@ export const queryKeys = {
   discoverListings: () => ['listings', 'discover'] as const,
   savedListings: (slugs: readonly string[]) =>
     ['listings', 'saved', [...slugs].sort()] as const,
+  // Prefix of every Saved Listings read
+  allSavedListings: () => ['listings', 'saved'] as const,
   listing: (slug: string) => ['listings', 'detail', slug.trim()] as const,
   listingReviews: (slug: string) =>
     ['listings', 'reviews', slug.trim()] as const,

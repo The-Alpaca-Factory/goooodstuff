@@ -8,7 +8,7 @@ export function useGuestCancel(
   onCancelled: () => void | Promise<void>,
   listingSlug?: string,
 ) {
-  const { bookingActions, showToast, refreshLoadedListings } = useAppStore();
+  const { bookingActions, showToast } = useAppStore();
   const invalidateBookings = useInvalidateBookings();
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -25,7 +25,6 @@ export function useGuestCancel(
     }
 
     invalidateListingCache(listingSlug);
-    void refreshLoadedListings();
     setCancelError(null);
     showToast(
       res.booking.status === 'cancelled_refund_pending'

@@ -35,7 +35,6 @@ vi.mock('../../src/store/appStore', () => ({
       customCategoriesText: '',
     },
     showToast: vi.fn(),
-    refreshPublicListings: vi.fn(),
     updateStudioProfile: vi.fn(),
   }),
 }));

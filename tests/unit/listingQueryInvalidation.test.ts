@@ -17,10 +17,10 @@ const mocks = vi.hoisted(() => ({
   listener: null as null | ((event: string, s: Session | null) => void),
   session: null as unknown,
   showToast: vi.fn(),
-  refreshLoadedListings: vi.fn(),
   cancel: vi.fn(),
   hostCancelSession: vi.fn(),
   fetchListing: vi.fn(),
+  fetchPublished: vi.fn(),
   fetchReviews: vi.fn(),
 }));
 
@@ -46,7 +46,6 @@ vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     showToast: mocks.showToast,
-    refreshLoadedListings: mocks.refreshLoadedListings,
     bookingActions: { cancel: mocks.cancel },
   }),
 }));
@@ -56,6 +55,7 @@ vi.mock('../../src/services/cancellationService', () => ({
 vi.mock('../../src/services/listingsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/listingsService')>()),
   fetchPublishedListingBySlug: mocks.fetchListing,
+  fetchPublishedListings: mocks.fetchPublished,
 }));
 vi.mock('../../src/services/reviewsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/reviewsService')>()),
@@ -72,6 +72,8 @@ const {
   listingQueryOptions,
   listingReviewsQueryOptions,
 } = await import('../../src/services/listingPrefetch');
+const { discoverListingsQueryOptions } =
+  await import('../../src/services/listingCardQueries');
 import type { Session as AppSession } from '../../src/types';
 
 const sessionOf = (id: string) => ({ user: { id } }) as unknown as Session;
@@ -173,28 +175,38 @@ const withProviders = (Probe: () => null) =>
 describe('seat changes', () => {
   let guest: ReturnType<typeof useGuestCancel>;
   let host: ReturnType<typeof useSessionCancel>;
+  // Discover is open and its refresh never answers
+  async function openDiscoverWithSlowRefresh() {
+    mocks.fetchPublished.mockResolvedValueOnce({ listings: [], error: null });
+    await queryClient.fetchQuery(discoverListingsQueryOptions());
+    mocks.fetchPublished.mockReturnValue(new Promise(() => undefined));
+  }
   function GuestProbe() {
+    useQuery(discoverListingsQueryOptions());
     guest = useGuestCancel(() => undefined, undefined);
     return null;
   }
   function HostProbe() {
+    useQuery(discoverListingsQueryOptions());
     host = useSessionCancel(() => undefined, undefined);
     return null;
   }
 
   it('a Guest cancel does not wait for the Discover refresh before the toast', async () => {
-    mocks.refreshLoadedListings.mockReturnValue(new Promise(() => undefined));
+    await openDiscoverWithSlowRefresh();
     await act(async () => root.render(withProviders(GuestProbe)));
     await act(async () => guest.confirmCancel('b1'));
+    expect(mocks.fetchPublished).toHaveBeenCalledTimes(2);
     expect(mocks.showToast).toHaveBeenCalledTimes(1);
   });
 
   it('a Session Cancellation does not wait for the Discover refresh before the toast', async () => {
-    mocks.refreshLoadedListings.mockReturnValue(new Promise(() => undefined));
+    await openDiscoverWithSlowRefresh();
     await act(async () => root.render(withProviders(HostProbe)));
     act(() => host.request({ id: 's1' } as AppSession));
     act(() => host.changeReason('Sick'));
     await act(async () => host.confirm());
+    expect(mocks.fetchPublished).toHaveBeenCalledTimes(2);
     expect(mocks.showToast).toHaveBeenCalledTimes(1);
   });
 

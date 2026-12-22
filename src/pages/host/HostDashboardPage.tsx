@@ -55,7 +55,7 @@ interface BusyListingAction {
 }
 
 export default function HostDashboardPage() {
-  const { refreshPublicListings, showToast } = useAppStore();
+  const { showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
   const location = useLocation();
@@ -169,7 +169,6 @@ export default function HostDashboardPage() {
 
       await storeSavedListing(queryClient, userId, updated, listing.slug);
       invalidateListingCache(listing.slug);
-      await refreshPublicListings();
       showToast('Workshop published to Discover');
     } catch (err) {
       const msg =
@@ -234,7 +233,6 @@ export default function HostDashboardPage() {
 
       await storeDeletedListing(queryClient, userId, target);
       invalidateListingCache(slug);
-      await refreshPublicListings();
       showToast('Workshop deleted');
     } catch (err) {
       const msg =

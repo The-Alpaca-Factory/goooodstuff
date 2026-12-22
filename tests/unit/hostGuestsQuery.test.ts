@@ -19,7 +19,6 @@ import type { DbBookingRow } from '../../src/services/bookingsService';
 const checkIn = vi.fn();
 const addWalkIn = vi.fn();
 const showToast = vi.fn();
-const refreshLoaded = vi.fn();
 const invalidateListing = vi.fn();
 vi.mock('../../src/services/listingPrefetch', async (orig) => ({
   ...(await orig<typeof import('../../src/services/listingPrefetch')>()),
@@ -29,7 +28,6 @@ vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     bookingActions: { checkIn, addWalkIn },
     showToast,
-    refreshLoadedListings: refreshLoaded,
   }),
 }));
 const track = vi.fn();
@@ -256,7 +254,6 @@ beforeEach(() => {
     fetchBookings,
     approve,
     reject,
-    refreshLoaded,
     invalidateListing,
     track,
   ])
@@ -370,7 +367,6 @@ describe('Guest List on queries', () => {
     await click('Confirm Reject');
     expect(reject).toHaveBeenCalledWith('y', 'Wrong amount');
     expect(invalidateListing).toHaveBeenCalledWith('pottery');
-    expect(refreshLoaded).toHaveBeenCalledTimes(1);
   });
 
   it('does not refresh Discover when a reject fails', async () => {
@@ -392,7 +388,6 @@ describe('Guest List on queries', () => {
     });
     await click('Confirm Reject');
     expect(invalidateListing).not.toHaveBeenCalled();
-    expect(refreshLoaded).not.toHaveBeenCalled();
   });
 
   it('keeps the screen, filters, search and open Transfer Slip during a background refresh', async () => {
@@ -643,7 +638,6 @@ describe('Guest List on queries', () => {
     await tick();
     expect(text()).toContain('Walker Guest');
     expect(invalidateListing).toHaveBeenCalledWith('pottery');
-    expect(refreshLoaded).toHaveBeenCalledTimes(1);
   });
 
   it('shows the cached list at once on a revisit, then refreshes it', async () => {

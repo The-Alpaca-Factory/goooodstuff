@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LogIn, LogOut, Menu } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
+import { useSavedListings } from '../hooks/useSavedListings';
 import { useAccount, useAuthSession } from '../store/auth';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { ProfileLoadError } from '../components/profile/ProfileLoadError';
@@ -21,7 +22,7 @@ import {
   toggleInList,
 } from '../utils/profileDetails';
 import { getReleaseId } from '../pwa/release';
-import type { Listing, ListingCategory } from '../types';
+import type { ListingCategory } from '../types';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -31,17 +32,11 @@ export default function ProfilePage() {
     setAnalyticsChoice,
     bookings,
     savedSlugs,
-    getListing,
     toggleSave,
     updateProfile,
     signOut,
     showToast,
-    ensureSavedListings,
   } = useAppStore();
-
-  useEffect(() => {
-    ensureSavedListings();
-  }, [ensureSavedListings]);
 
   const { authLoading, user } = useAuthSession();
   const { profileStatus, retryProfile } = useAccount();
@@ -67,13 +62,7 @@ export default function ProfilePage() {
     [bookings],
   );
 
-  const savedListings = useMemo(
-    () =>
-      savedSlugs
-        .map((s) => getListing(s))
-        .filter((a): a is Listing => Boolean(a)),
-    [savedSlugs, getListing],
-  );
+  const savedListings = useSavedListings(savedSlugs);
 
   const handleToggleInterest = (category: ListingCategory) => {
     const { exists, next } = toggleInList(profile.interests, category);

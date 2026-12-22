@@ -79,15 +79,7 @@ export default function BookingPayPage() {
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
   const [guestFromState] = useState(() => readCheckout(location));
-  const {
-    bookingActions,
-    getListing,
-    listingsLoading,
-    profile,
-    updateProfile,
-    refreshPublicListings,
-    showToast,
-  } = useAppStore();
+  const { bookingActions, profile, updateProfile, showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
   useEffect(() => {
@@ -113,11 +105,11 @@ export default function BookingPayPage() {
     navigate,
   ]);
 
-  const storeListing = getListing(slug);
-  const { liveListing, refreshListing, fetchingListing } = useLiveListing(slug);
-
-  const listing =
-    liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
+  const {
+    liveListing: listing,
+    refreshListing,
+    fetchingListing,
+  } = useLiveListing(slug);
   const staticPromptPay = isSafeQrImageUrl(listing?.promptPayQr?.qrImageUrl)
     ? listing?.promptPayQr
     : undefined;
@@ -199,7 +191,7 @@ export default function BookingPayPage() {
     };
   }, []);
 
-  if ((fetchingListing || listingsLoading) && !listing) {
+  if (fetchingListing && !listing) {
     return <LoadingScreen message="Loading PromptPay checkout…" />;
   }
 
@@ -487,7 +479,6 @@ export default function BookingPayPage() {
       contact: trimmedContact,
     });
     void refreshProfileAndStudio();
-    void refreshPublicListings();
     showToast(
       result.slipCheckQueued
         ? 'Transfer Slip submitted! Checking your slip now.'

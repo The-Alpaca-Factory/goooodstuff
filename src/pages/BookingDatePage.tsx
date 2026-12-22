@@ -20,7 +20,6 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { useAppStore } from '../store/appStore';
 import { useAuthSession } from '../store/auth';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { BookingCalendar } from '../components/booking/BookingCalendar';
@@ -44,13 +43,13 @@ export default function BookingDatePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
-  const { getListing, listingsLoading } = useAppStore();
   const { authLoading, user } = useAuthSession();
 
-  const storeListing = getListing(slug);
-  const { liveListing, fetchingListing, refreshListing } = useLiveListing(slug);
-  const listing =
-    liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
+  const {
+    liveListing: listing,
+    fetchingListing,
+    refreshListing,
+  } = useLiveListing(slug);
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
     [listing],
@@ -244,7 +243,7 @@ export default function BookingDatePage() {
     });
   }, [hasPricingOptions, pricingOptions, maxSelectableSeats]);
 
-  if ((fetchingListing || listingsLoading) && !listing) {
+  if (fetchingListing && !listing) {
     return <LoadingScreen message="Loading upcoming sessions…" />;
   }
 

@@ -30,7 +30,6 @@ vi.mock('../../src/components/notifications/NotificationBell', () => ({
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     showToast: mocks.showToast,
-    refreshLoadedListings: vi.fn(),
     bookingActions: { cancel: vi.fn() },
   }),
 }));

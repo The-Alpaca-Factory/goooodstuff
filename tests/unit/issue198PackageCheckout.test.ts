@@ -59,8 +59,6 @@ vi.mock('../../src/store/auth', () => ({
 }));
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
-    getListing: () => mocks.listing,
-    listingsLoading: false,
     profile: { name: 'Mint', contact: '089-111-2222', isAuthenticated: true },
     bookingActions: {
       createFree: mocks.createFree,
@@ -69,8 +67,6 @@ vi.mock('../../src/store/appStore', () => ({
       findExisting: mocks.findExisting,
     },
     updateProfile: vi.fn(),
-    refreshPublicListings: vi.fn(),
-    refreshLoadedListings: vi.fn(),
     showToast: mocks.showToast,
   }),
 }));

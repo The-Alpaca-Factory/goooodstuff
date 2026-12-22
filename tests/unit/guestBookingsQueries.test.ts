@@ -35,7 +35,6 @@ vi.mock('../../src/components/notifications/NotificationBell', () => ({
 vi.mock('../../src/store/appStore', () => {
   const value = {
     showToast: vi.fn(),
-    refreshLoadedListings: vi.fn(),
     bookingActions: {
       cancel: async (id: string) => mocks.guestCancelBooking(id),
     },

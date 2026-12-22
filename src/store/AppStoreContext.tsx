@@ -16,16 +16,13 @@ import { useToastActions } from './toast';
 import {
   AppActionsContext,
   BookingsContext,
-  ListingsContext,
   ProfileContext,
   SavedContext,
   type AppActions,
   type BookingsSlice,
-  type ListingsSlice,
   type ProfileSlice,
   type SavedSlice,
 } from './appStore';
-import { usePublicListings } from './usePublicListings';
 import { useAnalyticsConsent } from './useAnalyticsConsent';
 import { useSavedActions } from './useSavedActions';
 import { useProfileActions } from './useProfileActions';
@@ -169,18 +166,6 @@ export function AppStoreProvider({
     userId: user?.id,
   });
 
-  const {
-    refreshPublicListings,
-    refreshLoadedListings,
-    ensurePublicListings,
-    ensureSavedListings,
-    allListings,
-    listingsLoading,
-    listingsLoaded,
-    listingsError,
-    getListing,
-  } = usePublicListings(savedSlugs);
-
   const { toggleSave } = useSavedActions(setState);
 
   const {
@@ -192,10 +177,6 @@ export function AppStoreProvider({
 
   const actions = useMemo<AppActions>(
     () => ({
-      refreshPublicListings,
-      refreshLoadedListings,
-      ensurePublicListings,
-      ensureSavedListings,
       toggleSave,
       bookingActions,
       updateProfile,
@@ -207,10 +188,6 @@ export function AppStoreProvider({
       clearToast,
     }),
     [
-      refreshPublicListings,
-      refreshLoadedListings,
-      ensurePublicListings,
-      ensureSavedListings,
       toggleSave,
       bookingActions,
       updateProfile,
@@ -248,25 +225,12 @@ export function AppStoreProvider({
     [state.profile, state.analyticsConsent],
   );
 
-  const listings = useMemo<ListingsSlice>(
-    () => ({
-      allListings,
-      listingsLoading,
-      listingsLoaded,
-      listingsError,
-      getListing,
-    }),
-    [allListings, listingsLoading, listingsLoaded, listingsError, getListing],
-  );
-
   return (
     <AppActionsContext.Provider value={actions}>
       <SavedContext.Provider value={saved}>
         <BookingsContext.Provider value={bookings}>
           <ProfileContext.Provider value={profile}>
-            <ListingsContext.Provider value={listings}>
-              {children}
-            </ListingsContext.Provider>
+            {children}
           </ProfileContext.Provider>
         </BookingsContext.Provider>
       </SavedContext.Provider>
