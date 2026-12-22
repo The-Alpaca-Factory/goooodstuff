@@ -4,6 +4,7 @@ import {
   PUBLIC_LISTINGS_VIEW,
   buildDiscoverListingsParams,
 } from '../src/services/listingCardQuery';
+import { appShellUrl, fetchAppShell } from './appShell';
 import { renderDiscoverFirstScreen } from './discoverMarkup';
 import { errorFields, log } from './log';
 import type { Env } from './types';
@@ -186,7 +187,7 @@ export function plainRequest(req: Request): Request {
   for (const name of ['if-none-match', 'if-modified-since', 'range']) {
     headers.delete(name);
   }
-  return new Request(req.url, { method: 'GET', headers });
+  return new Request(appShellUrl(req), { method: 'GET', headers });
 }
 
 export async function handleDiscoverRequest(
@@ -196,7 +197,7 @@ export async function handleDiscoverRequest(
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
   if (req.method !== 'GET' || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-    return env.ASSETS.fetch(req);
+    return fetchAppShell(req, env);
   }
 
   let page: Response;
@@ -211,7 +212,7 @@ export async function handleDiscoverRequest(
       reason: 'load_error',
       ...errorFields(error),
     });
-    return env.ASSETS.fetch(req);
+    return fetchAppShell(req, env);
   }
 
   if (!page.ok || !page.headers.get('content-type')?.includes('text/html')) {

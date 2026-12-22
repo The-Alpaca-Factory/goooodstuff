@@ -61,4 +61,23 @@ test.describe('PWA on the built app (#455)', () => {
     expect(response.headers()['content-type']).toContain('javascript');
     expect(response.headers()['cache-control']).toContain('no-cache');
   });
+
+  test('a missing script is a 404 that no browser keeps, and a client route is the app (#613)', async ({
+    page,
+    request,
+  }) => {
+    const missing = await request.get('/assets/index-missing.js');
+    expect(missing.status()).toBe(404);
+    expect(missing.headers()['cache-control']).toBe('no-store');
+
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+    const script = await page
+      .locator('script[type="module"][src]')
+      .first()
+      .getAttribute('src');
+    const real = await request.get(script!);
+    expect(real.status()).toBe(200);
+    expect(real.headers()['cache-control']).toContain('immutable');
+  });
 });
