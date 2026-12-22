@@ -31,10 +31,7 @@ export interface AuthSessionEnv {
 const SESSION_WAIT_MS = 3000;
 
 const realEnv: AuthSessionEnv = {
-  storedUserId: () =>
-    readStoredAuthUserId(
-      (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '',
-    ),
+  storedUserId: () => readStoredAuthUserId(),
   onceOnline: (fn) => {
     const off = connectivity.onReconnect(() => {
       off();

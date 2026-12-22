@@ -1,17 +1,25 @@
 import { Link, Navigate } from 'react-router-dom';
 import { GooodStuffLogo } from '../components/Brand';
 import { CatRunningIllustration } from '../components/BrandIllustrations';
+import { LoadingScreen } from '../components/LoadingScreen';
+import { readStoredAuthUserId } from '../lib/storedAuthUser';
 import { useAuthSession } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 
 export function WelcomePage() {
-  const { authLoading, user } = useAuthSession();
+  const { authLoading, user, offlineUserId } = useAuthSession();
   const signedIn = isUserSignedIn({
     hasSupabaseUser: Boolean(user),
   });
 
-  if (!authLoading && signedIn) {
+  // A saved session that waits for a connection still belongs to a signed-in User
+  if (!authLoading && (signedIn || offlineUserId)) {
     return <Navigate to="/discover" replace />;
+  }
+
+  // Only with a saved session, so a new visitor sees Welcome at once
+  if (authLoading && (signedIn || readStoredAuthUserId())) {
+    return <LoadingScreen message="Checking your session..." />;
   }
 
   return (
