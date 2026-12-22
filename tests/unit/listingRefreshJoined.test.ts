@@ -96,8 +96,8 @@ describe.each([
   });
 });
 
-describe('Session Cancellation on the Guest List', () => {
-  async function cancelSession(app: App) {
+describe('Mark as Full on the Guest List', () => {
+  async function markFull(app: App) {
     await app.go(`/host/${SLUG}/guests`);
     const dates = Array.from(
       app.container.querySelectorAll<HTMLButtonElement>(
@@ -105,23 +105,34 @@ describe('Session Cancellation on the Guest List', () => {
       ),
     );
     await app.clickElement(dates.find((b) => b.textContent?.includes('2099'))!);
-    await app.click('Cancel Session');
-    await app.click('Weather conditions');
-    await app.click('CONFIRM CANCEL SESSION');
+    await app.click('Mark as Full');
   }
 
-  it('shows the new Seat count on Discover and reads the Listing again', async () => {
+  it('shows Sold out on Discover and reads the Listing again, both ways', async () => {
     const app = await discoverWithPrimedListing();
-    await cancelSession(app);
-    expect(backend.sessionCancelled).toBe(true);
-    await expectFreshAfter(app, '4 seats left', 2);
+    await markFull(app);
+    expect(backend.markedFull).toBe(true);
+    expect(app.text()).toContain('Full · marked by you');
+    expect(app.text()).not.toContain('Cancel Session');
+    await expectFreshAfter(app, 'Sold out', 2);
+
+    await app.go(`/host/${SLUG}/guests`);
+    const dates = Array.from(
+      app.container.querySelectorAll<HTMLButtonElement>(
+        '[aria-label="Filter by session date"] button',
+      ),
+    );
+    await app.clickElement(dates.find((b) => b.textContent?.includes('2099'))!);
+    await app.click('Reopen');
+    expect(backend.markedFull).toBe(false);
+    await expectFreshAfter(app, '3 seats left', 3);
   });
 
-  it('refreshes nothing when the cancellation fails', async () => {
+  it('refreshes nothing when the change fails', async () => {
     const app = await discoverWithPrimedListing();
-    backend.failNext = 'Session already started';
-    await cancelSession(app);
-    expect(app.text()).toContain('Session already started');
+    backend.failNext = 'Session not found';
+    await markFull(app);
+    expect(app.text()).not.toContain('Full · marked by you');
     await expectUntouchedAfter(app);
   });
 });

@@ -69,7 +69,7 @@ vi.mock('../../src/services/slipCheckService', async (orig) => ({
 import ListingDetailPage from '../../src/pages/ListingDetailPage';
 import BookingPayPage from '../../src/pages/BookingPayPage';
 import { useGuestCancel } from '../../src/components/booking/useGuestCancel';
-import { useSessionCancel } from '../../src/components/host/useSessionCancel';
+import { useSessionFull } from '../../src/components/host/useSessionFull';
 import {
   invalidateListingCache,
   listingQueryOptions,
@@ -460,14 +460,18 @@ const withProviders = (Probe: () => null) =>
 
 describe('Seat changes that fail refresh nothing', () => {
   let guest: ReturnType<typeof useGuestCancel>;
-  let host: ReturnType<typeof useSessionCancel>;
+  let host: ReturnType<typeof useSessionFull>;
   const cancel = vi.fn();
   function GuestProbe() {
     guest = useGuestCancel(() => undefined, 'pottery');
     return null;
   }
   function HostProbe() {
-    host = useSessionCancel(() => undefined, 'pottery');
+    host = useSessionFull({
+      listingSlug: 'pottery',
+      applySessionUpdate: async () => undefined,
+      reload: async () => undefined,
+    });
     return null;
   }
   beforeEach(() => {
@@ -488,18 +492,16 @@ describe('Seat changes that fail refresh nothing', () => {
     expect(m.fetchListing).not.toHaveBeenCalled();
   });
 
-  it('a failed Session Cancellation', async () => {
+  it('a failed Mark as Full', async () => {
     await queryClient.fetchQuery(listingQueryOptions('pottery'));
     m.fetchListing.mockClear();
-    const service = await import('../../src/services/cancellationService');
-    vi.spyOn(service, 'hostCancelSession').mockResolvedValue({
-      bookings: [],
+    const service = await import('../../src/services/hostListingsService');
+    vi.spyOn(service, 'setSessionMarkedFull').mockResolvedValue({
+      session: null,
       error: 'No',
     });
     await act(async () => root.render(withProviders(HostProbe)));
-    act(() => host.request({ id: 's1' } as Session));
-    act(() => host.changeReason('Sick'));
-    await act(async () => host.confirm());
+    await act(async () => host.toggle({ id: 's1' } as Session));
     await queryClient.fetchQuery(listingQueryOptions('pottery'));
     expect(m.fetchListing).not.toHaveBeenCalled();
   });

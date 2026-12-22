@@ -300,7 +300,7 @@ Events are named in the past tense. No email goes out: the Worker builds one, bu
 | Publish a **Listing**                            | `enforce_listing_publish_gate` trigger, `validatePublishListing`                                             |
 | Duplicate a **Listing**                          | `duplicateListing` (clones into a **Draft** with 0 **Sessions**)                                             |
 
-The frontend calls these through `src/services/` and keeps local state in `src/store/AppStoreContext.tsx`.
+The frontend calls these through `src/services/` and keeps local state in `src/store/AppStoreContext.tsx`. No screen calls `host_cancel_session` in this release phase (before a payment gateway): the **Host** arranges changes with **Guests** and marks the **Session** **Full**.
 
 ## 7. Where the code still uses old words
 

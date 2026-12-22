@@ -4,7 +4,6 @@ import {
   collectSessionDates,
   computeGuestSummaryStats,
   countBookingsByDate,
-  countSessionAffectedBookings,
   countStatusBuckets,
   filterBookingsByStatus,
   isBookingOverdue,
@@ -131,18 +130,6 @@ describe('countBookingsByDate', () => {
       makeBooking({ date: '2026-12-11' }),
     ]);
     expect(counts).toEqual({ '2026-12-10': 2, '2026-12-11': 1 });
-  });
-});
-
-describe('countSessionAffectedBookings', () => {
-  it('counts confirmed and pending bookings of the session only', () => {
-    const count = countSessionAffectedBookings(makeSession({ id: 's1' }), [
-      makeLive('confirmed', { sessionId: 's1' }),
-      makeLive('pending_verification', { sessionId: 's1' }),
-      makeLive('cancelled', { sessionId: 's1' }),
-      makeLive('confirmed', { sessionId: 's2' }),
-    ]);
-    expect(count).toBe(2);
   });
 });
 

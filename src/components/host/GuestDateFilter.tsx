@@ -1,4 +1,6 @@
-import { Ban, Clock } from 'lucide-react';
+import { Clock, Loader2, Lock, LockOpen } from 'lucide-react';
+import { useOnline } from '../../hooks/useConnectivity';
+import { OfflineReason } from '../OfflineReason';
 import { formatDateShort } from '../../utils/format';
 import type { Session } from '../../types';
 
@@ -8,8 +10,10 @@ interface GuestDateFilterProps {
   bookingCountByDate: Record<string, number>;
   totalCount: number;
   sessionsForSelectedDate: Session[];
+  hasSessions: boolean;
+  busySessionIds: ReadonlySet<string>;
   onSelectDate: (date: string) => void;
-  onRequestCancelSession: (session: Session) => void;
+  onToggleSessionFull: (session: Session) => void;
 }
 
 export function GuestDateFilter({
@@ -18,9 +22,13 @@ export function GuestDateFilter({
   bookingCountByDate,
   totalCount,
   sessionsForSelectedDate,
+  hasSessions,
+  busySessionIds,
   onSelectDate,
-  onRequestCancelSession,
+  onToggleSessionFull,
 }: GuestDateFilterProps) {
+  const offline = !useOnline();
+
   return (
     <section aria-label="Filter by session date">
       <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-0.5">
@@ -76,10 +84,19 @@ export function GuestDateFilter({
         })}
       </div>
 
+      {selectedDate === 'all' && hasSessions && (
+        <p className="mt-2 text-[11px] font-medium text-muted-foreground">
+          Pick a date to mark a Session Full or reopen it.
+        </p>
+      )}
+
       {selectedDate !== 'all' && sessionsForSelectedDate.length > 0 && (
         <div className="mt-2.5 space-y-2">
           {sessionsForSelectedDate.map((sess) => {
             const isCancelledSession = sess.status === 'cancelled';
+            const marked = Boolean(sess.hostMarkedFull);
+            const busy = busySessionIds.has(sess.id);
+            const ToggleIcon = busy ? Loader2 : marked ? LockOpen : Lock;
             return (
               <div
                 key={sess.id}
@@ -103,6 +120,11 @@ export function GuestDateFilter({
                       ({sess.bookedSeats}/{sess.capacity} seats)
                     </span>
                   </div>
+                  {sess.status === 'full' && (
+                    <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+                      {marked ? 'Full · marked by you' : 'Full · sold out'}
+                    </p>
+                  )}
                   {isCancelledSession && (
                     <p className="mt-0.5 text-[11px] font-medium text-destructive/90">
                       Session cancelled
@@ -114,11 +136,22 @@ export function GuestDateFilter({
                 {!isCancelledSession ? (
                   <button
                     type="button"
-                    onClick={() => onRequestCancelSession(sess)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/5 px-3 py-1.5 text-[11px] font-bold text-destructive transition hover:bg-destructive/10 active:scale-95"
+                    // A second tap of a double tap would undo the first one once the server has answered
+                    onClick={(e) => e.detail <= 1 && onToggleSessionFull(sess)}
+                    disabled={busy || offline}
+                    aria-busy={busy}
+                    className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition active:scale-95 disabled:opacity-50 ${
+                      marked
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)]'
+                        : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                    }`}
                   >
-                    <Ban size={12} aria-hidden="true" />
-                    Cancel Session
+                    <ToggleIcon
+                      size={12}
+                      className={busy ? 'animate-spin' : undefined}
+                      aria-hidden="true"
+                    />
+                    {marked ? 'Reopen' : 'Mark as Full'}
                   </button>
                 ) : (
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-destructive">
@@ -128,6 +161,7 @@ export function GuestDateFilter({
               </div>
             );
           })}
+          {offline && <OfflineReason action="change a Session" />}
         </div>
       )}
     </section>

@@ -11,6 +11,7 @@ import {
   createStudio,
   futureIsoRange,
 } from './helpers/fixtures';
+import { hostCancelSession } from './helpers/cancelSession';
 import { createInMemoryNotifier } from './helpers/inMemoryNotifier';
 import {
   createFreeBooking,
@@ -23,7 +24,6 @@ import { approveHostBooking } from '../../src/services/hostGuestsService';
 import {
   getGuestCancellationEligibility,
   guestCancelBooking,
-  hostCancelSession,
   hostMarkBookingRefunded,
 } from '../../src/services/cancellationService';
 
@@ -217,10 +217,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
   }
 
   async function cancelByHost(sessionId: string, reason: string) {
-    const res = await hostCancelSession(sessionId, reason, {
-      client: hostUser.client,
-      notifier: null,
-    });
+    const res = await hostCancelSession(sessionId, reason, hostUser.client);
     expect(res.error).toBeNull();
     return res;
   }
@@ -450,7 +447,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
       const rivalHostCancel = await hostCancelSession(
         sessionId,
         'Unauthorized cancel attempt',
-        { client: otherHostUser.client, notifier: null },
+        otherHostUser.client,
       );
       expect(rivalHostCancel.bookings).toHaveLength(0);
       expect(rivalHostCancel.error).toMatch(/forbidden|owning studio host/i);
@@ -458,7 +455,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
       const guestAttemptHostCancel = await hostCancelSession(
         sessionId,
         'Guest trying to cancel session',
-        { client: guestA.client, notifier: null },
+        guestA.client,
       );
       expect(guestAttemptHostCancel.error).toMatch(
         /forbidden|owning studio host/i,
@@ -480,19 +477,15 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
       expect(emptyReasonRpc.error?.message).toMatch(/reason is required/i);
     });
 
-    it('cancels the Session, overrides the policy for confirmed and pending bookings and emails each Guest', async () => {
-      const notified = createInMemoryNotifier();
+    it('cancels the Session and overrides the policy for confirmed and pending bookings', async () => {
       const cancelSessionRes = await hostCancelSession(
         sessionId,
         cancelReason,
-        { notifier: notified.notifier },
         hostUser.client,
       );
 
       expect(cancelSessionRes.error).toBeNull();
       expect(cancelSessionRes.bookings).toHaveLength(2);
-      expect(cancelSessionRes.notificationsDispatched).toBe(2);
-      expect(cancelSessionRes.notificationErrors).toHaveLength(0);
 
       for (const affected of cancelSessionRes.bookings) {
         expect(affected.status).toBe('cancelled_refund_pending');
@@ -506,15 +499,6 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
       expect(cancelledSession?.status).toBe('cancelled');
       expect(cancelledSession?.cancel_reason).toBe(cancelReason);
       expect(cancelledSession?.booked_seats).toBe(0);
-
-      expect(notified.sent).toHaveLength(2);
-      expect(notified.sent.map((n) => n.booking.id).sort()).toEqual(
-        cancelSessionRes.bookings.map((b) => b.id).sort(),
-      );
-      for (const { event, booking } of notified.sent) {
-        expect(event).toBe('session_cancelled');
-        expect(booking.cancel_reason).toBe(cancelReason);
-      }
     });
 
     it('still shows the Guest their booking with Session details after the Session is cancelled', async () => {
@@ -554,7 +538,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
       const repeatSessionCancel = await hostCancelSession(
         sessionId,
         'Duplicate cancel',
-        { client: hostUser.client, notifier: null },
+        hostUser.client,
       );
       expect(repeatSessionCancel.error).toMatch(/already been cancelled/i);
     });
@@ -641,25 +625,16 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
       });
     });
 
-    it('moves the affected free booking to cancelled and emails the Guest', async () => {
-      const notifiedFree = createInMemoryNotifier();
+    it('moves the affected free booking to cancelled', async () => {
       const cancelFreeSessionRes = await hostCancelSession(
         sessionId,
         'Heavy rainstorm in Ekkamai',
-        { notifier: notifiedFree.notifier },
         hostUser.client,
       );
       expect(cancelFreeSessionRes.error).toBeNull();
       expect(cancelFreeSessionRes.bookings).toHaveLength(1);
       expect(cancelFreeSessionRes.bookings[0].id).toBe(freeGuestBookingId);
       expect(cancelFreeSessionRes.bookings[0].status).toBe('cancelled');
-      expect(cancelFreeSessionRes.notificationsDispatched).toBe(1);
-      expect(notifiedFree.sent).toHaveLength(1);
-      expect(notifiedFree.sent[0].event).toBe('session_cancelled');
-      expect(notifiedFree.sent[0].booking.id).toBe(freeGuestBookingId);
-      expect(notifiedFree.sent[0].booking.cancel_reason).toBe(
-        'Heavy rainstorm in Ekkamai',
-      );
     });
 
     it('fails cleanly when marking a free-cancelled booking refunded', async () => {

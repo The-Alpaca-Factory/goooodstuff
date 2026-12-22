@@ -361,7 +361,7 @@ function parseAbout(
   };
 }
 
-function mapDbSession(row: DbSessionRow | DbSessionCardRow): Session {
+export function mapDbSession(row: DbSessionRow | DbSessionCardRow): Session {
   const start = extractBangkokDateAndTime(row.starts_at);
   const end = extractBangkokDateAndTime(row.ends_at);
   const capacity = Math.max(1, Number(row.capacity) || 1);

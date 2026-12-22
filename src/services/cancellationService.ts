@@ -7,7 +7,7 @@ import {
 } from '../lib/bookingNotifications';
 import type { DbBookingRow, LiveBooking } from './bookingsService';
 import type { DbClient } from '../lib/supabase';
-import { rowFrom, rowsFrom, type Result } from './typedSupabase';
+import { rowFrom, type Result } from './typedSupabase';
 
 export const FREE_CANCELLATION_CUTOFF_HOURS = 24;
 export const FREE_CANCELLATION_CUTOFF_MS =
@@ -27,12 +27,6 @@ export type CancellationBookingResult = Result<{
   booking: DbBookingRow | null;
   notificationDispatched: boolean;
   notificationError: string | null;
-}>;
-
-export type HostCancelSessionResult = Result<{
-  bookings: DbBookingRow[];
-  notificationsDispatched: number;
-  notificationErrors: string[];
 }>;
 
 function normalizeOptions(
@@ -184,86 +178,6 @@ export async function guestCancelBooking(
     error: null,
     notificationDispatched,
     notificationError,
-  };
-}
-
-// Overrides non_refundable snapshots, because the Host cancelled the Session
-export async function hostCancelSession(
-  sessionId: string,
-  reason: string,
-  options?: CancellationNotificationOptions | null,
-  clientOverride?: DbClient,
-): Promise<HostCancelSessionResult> {
-  const { client, notifier: explicitNotifier } = normalizeOptions(
-    options,
-    clientOverride,
-  );
-
-  const trimmedReason = reason.trim();
-  if (!trimmedReason) {
-    return {
-      bookings: [],
-      error:
-        'Please enter a cancellation reason before cancelling this session.',
-      notificationsDispatched: 0,
-      notificationErrors: [],
-    };
-  }
-
-  const { data, error } = await client.rpc('host_cancel_session', {
-    p_session_id: sessionId,
-    p_reason: trimmedReason,
-  });
-
-  if (error) {
-    return {
-      bookings: [],
-      error: error.message,
-      notificationsDispatched: 0,
-      notificationErrors: [],
-    };
-  }
-
-  const affectedBookings = Array.isArray(data)
-    ? rowsFrom<DbBookingRow>(data)
-    : data
-      ? [rowFrom<DbBookingRow>(data)]
-      : [];
-
-  let notificationsDispatched = 0;
-  const notificationErrors: string[] = [];
-
-  const notifier = resolveNotifier(client, explicitNotifier);
-
-  for (const booking of affectedBookings) {
-    // Walk-in bookings without a user profile or email address cannot be emailed
-    const isWalkInWithoutEmail =
-      !booking.guest_user_id && !looksLikeEmail(booking.guest_contact);
-
-    if (isWalkInWithoutEmail) {
-      continue;
-    }
-
-    if (!notifier) continue;
-
-    const failure = await notifyBooking(
-      notifier,
-      'session_cancelled',
-      toNotifiable(booking, { cancel_reason: trimmedReason }),
-      `Failed to email guest for booking ${booking.ticket_code}`,
-    );
-    if (failure === null) {
-      notificationsDispatched += 1;
-    } else {
-      notificationErrors.push(failure);
-    }
-  }
-
-  return {
-    bookings: affectedBookings,
-    error: null,
-    notificationsDispatched,
-    notificationErrors,
   };
 }
 

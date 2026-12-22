@@ -12,7 +12,7 @@ interface BackendState {
   status: 'published' | 'paused';
   deleted: boolean;
   bookingCancelled: boolean;
-  sessionCancelled: boolean;
+  markedFull: boolean;
   failNext: string | null;
   listingReads: number;
 }
@@ -22,7 +22,7 @@ const initial = (): BackendState => ({
   status: 'published',
   deleted: false,
   bookingCancelled: false,
-  sessionCancelled: false,
+  markedFull: false,
   failNext: null,
   listingReads: 0,
 });
@@ -51,7 +51,7 @@ function listing(overrides: Partial<Listing> = {}): Listing {
     youthAllowed: false,
     youthPrice: 0,
     slots: { '2099-01-01': ['10:00'] },
-    remainingSeats: backend.seats,
+    remainingSeats: backend.markedFull ? 0 : backend.seats,
     status: backend.status,
     ...overrides,
   });
@@ -68,7 +68,8 @@ const hostSession = () => ({
   capacity: CAPACITY,
   bookedSeats: CAPACITY - backend.seats,
   remainingSeats: backend.seats,
-  status: backend.sessionCancelled ? ('cancelled' as const) : ('open' as const),
+  status: backend.markedFull ? ('full' as const) : ('open' as const),
+  hostMarkedFull: backend.markedFull,
 });
 
 export const studio = {
@@ -147,21 +148,15 @@ export const fakeCancellationService = {
     backend.seats += 1;
     return { booking: { status: 'cancelled' }, error: null };
   },
-  hostCancelSession: async () => {
-    const error = takeFailure();
-    if (error) return { bookings: [], error };
-    backend.sessionCancelled = true;
-    backend.seats = CAPACITY;
-    return {
-      bookings: [],
-      error: null,
-      notificationsDispatched: 0,
-      notificationErrors: [],
-    };
-  },
 };
 
 export const fakeHostListingsService = {
+  setSessionMarkedFull: async (_id: string, markedFull: boolean) => {
+    const error = takeFailure();
+    if (error) return { session: null, error };
+    backend.markedFull = markedFull;
+    return { session: hostSession(), error: null };
+  },
   fetchMyStudioListings: async () => ({
     studio,
     listings: backend.deleted ? [] : [listing()],

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { hostCancelSession } from './helpers/cancelSession';
 import {
   createAdminClient,
   TestUserRegistry,
@@ -23,7 +24,6 @@ import {
 } from '../../src/services/hostGuestsService';
 import {
   guestCancelBooking,
-  hostCancelSession,
   hostMarkBookingRefunded,
 } from '../../src/services/cancellationService';
 
@@ -190,10 +190,7 @@ describe('T22 (#559): Notification rows for Booking and Host Verification events
     const sessionId = await newSession(listingId);
     const id = await bookPaid(guest, sessionId);
     await approveHostBooking(id, { client: host.client, notifier: null });
-    const res = await hostCancelSession(sessionId, 'Kiln broke', {
-      client: host.client,
-      notifier: null,
-    });
+    const res = await hostCancelSession(sessionId, 'Kiln broke', host.client);
     expect(res.error).toBeNull();
     const events = await rowsFor(id);
     expect(events.slice(2)).toEqual([
@@ -239,10 +236,7 @@ describe('T22 (#559): Notification rows for Booking and Host Verification events
     const sessionId = await newSession(listingId);
     const id = await bookPaid(guest, sessionId);
     await approveHostBooking(id, { client: host.client, notifier: null });
-    await hostCancelSession(sessionId, 'Kiln broke', {
-      client: host.client,
-      notifier: null,
-    });
+    await hostCancelSession(sessionId, 'Kiln broke', host.client);
     const res = await hostMarkBookingRefunded(id, {
       client: host.client,
       notifier: null,
@@ -282,10 +276,7 @@ describe('T22 (#559): Notification rows for Booking and Host Verification events
     expect(walkIn.error).toBeNull();
     const id = walkIn.booking!.id;
     expect(walkIn.booking!.guest_user_id).toBeNull();
-    const res = await hostCancelSession(sessionId, 'Rain', {
-      client: host.client,
-      notifier: null,
-    });
+    const res = await hostCancelSession(sessionId, 'Rain', host.client);
     expect(res.error).toBeNull();
     expect(await rowsFor(id)).toEqual([]);
   });

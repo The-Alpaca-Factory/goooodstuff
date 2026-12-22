@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   guestCancelBooking,
-  hostCancelSession,
   hostMarkBookingRefunded,
 } from '../../src/services/cancellationService';
 import {
@@ -115,46 +114,6 @@ describe('hostMarkBookingRefunded notification', () => {
     const res = await hostMarkBookingRefunded('b1', { client, notifier });
     expect(notifier).not.toHaveBeenCalled();
     expect(res.notificationDispatched).toBe(false);
-  });
-});
-
-describe('hostCancelSession notification', () => {
-  it('sends session_cancelled per booking, skips walk-ins, collects errors', async () => {
-    const { client } = clientWith([
-      row({ id: 'b1', ticket_code: 'T-1' }),
-      row({ id: 'b2', ticket_code: 'T-2', guest_user_id: null }),
-      row({ id: 'b3', ticket_code: 'T-3' }),
-      row({ id: 'b4', ticket_code: 'T-4' }),
-    ]);
-    const notifier = vi
-      .fn()
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new Error('bounced'))
-      .mockRejectedValueOnce('nope');
-    const res = await hostCancelSession('s1', '  Rain  ', {
-      client,
-      notifier,
-    });
-    expect(notifier).toHaveBeenCalledTimes(3);
-    expect(notifier).toHaveBeenNthCalledWith(
-      1,
-      'session_cancelled',
-      expect.objectContaining({ id: 'b1', cancel_reason: 'Rain' }),
-    );
-    expect(res.notificationsDispatched).toBe(1);
-    expect(res.notificationErrors).toEqual([
-      'bounced',
-      'Failed to email guest for booking T-4',
-    ]);
-  });
-
-  it('rejects an empty reason before calling the database', async () => {
-    const { client, rpc } = clientWith([]);
-    const res = await hostCancelSession('s1', '  ', { client });
-    expect(res.error).toBe(
-      'Please enter a cancellation reason before cancelling this session.',
-    );
-    expect(rpc).not.toHaveBeenCalled();
   });
 });
 
