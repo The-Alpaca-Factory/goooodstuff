@@ -169,12 +169,9 @@ beforeEach(() => {
   queryClient.clear();
   window.__bootListing = null;
   m.store = {
-    getListing: () => undefined,
-    listingsLoading: false,
     isSaved: () => false,
     toggleSave: vi.fn(),
     showToast: m.showToast,
-    refreshPublicListings: vi.fn(),
     updateProfile: vi.fn(),
     profile: { name: '' },
     bookingActions: { createPaid: m.createPaid },
@@ -464,7 +461,6 @@ const withProviders = (Probe: () => null) =>
 describe('Seat changes that fail refresh nothing', () => {
   let guest: ReturnType<typeof useGuestCancel>;
   let host: ReturnType<typeof useSessionCancel>;
-  const refreshLoadedListings = vi.fn();
   const cancel = vi.fn();
   function GuestProbe() {
     guest = useGuestCancel(() => undefined, 'pottery');
@@ -475,11 +471,9 @@ describe('Seat changes that fail refresh nothing', () => {
     return null;
   }
   beforeEach(() => {
-    refreshLoadedListings.mockReset();
     cancel.mockReset();
     m.store = {
       showToast: m.showToast,
-      refreshLoadedListings,
       bookingActions: { cancel },
     };
   });
@@ -490,7 +484,6 @@ describe('Seat changes that fail refresh nothing', () => {
     cancel.mockResolvedValue({ booking: null, error: 'Too late' });
     await act(async () => root.render(withProviders(GuestProbe)));
     await act(async () => guest.confirmCancel('b1'));
-    expect(refreshLoadedListings).not.toHaveBeenCalled();
     await queryClient.fetchQuery(listingQueryOptions('pottery'));
     expect(m.fetchListing).not.toHaveBeenCalled();
   });
@@ -507,7 +500,6 @@ describe('Seat changes that fail refresh nothing', () => {
     act(() => host.request({ id: 's1' } as Session));
     act(() => host.changeReason('Sick'));
     await act(async () => host.confirm());
-    expect(refreshLoadedListings).not.toHaveBeenCalled();
     await queryClient.fetchQuery(listingQueryOptions('pottery'));
     expect(m.fetchListing).not.toHaveBeenCalled();
   });

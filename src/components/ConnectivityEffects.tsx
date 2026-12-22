@@ -1,12 +1,11 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { connectivity } from '../lib/connectivity';
-import { useAppActions } from '../store/appStore';
+import { queryKeys } from '../lib/queryKeys';
 
 // Starts the browser listeners once and loads the current screen's data again on reconnect.
 export function ConnectivityEffects() {
   const queryClient = useQueryClient();
-  const { refreshLoadedListings } = useAppActions();
 
   useEffect(() => {
     const onOffline = () => connectivity.handleBrowserOffline();
@@ -24,11 +23,14 @@ export function ConnectivityEffects() {
   useEffect(
     () =>
       connectivity.onReconnect(() => {
+        // A first Discover load sent while offline must not be joined by the new read
+        void queryClient.cancelQueries({
+          queryKey: queryKeys.discoverListings(),
+        });
         // Only mounted queries refetch, and their data stays on screen meanwhile
         void queryClient.invalidateQueries();
-        void refreshLoadedListings();
       }),
-    [queryClient, refreshLoadedListings],
+    [queryClient],
   );
 
   return null;

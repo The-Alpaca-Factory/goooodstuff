@@ -181,12 +181,9 @@ beforeEach(() => {
   resetCaches();
   window.__bootListing = null;
   mocks.store = {
-    getListing: () => undefined,
-    listingsLoading: false,
     isSaved: () => false,
     toggleSave: vi.fn(),
     showToast: mocks.showToast,
-    refreshPublicListings: vi.fn(),
     updateProfile: vi.fn(),
     profile: { name: '' },
     bookingActions: { createFree: mocks.createFree },
@@ -397,9 +394,7 @@ describe.each([
     expect(text()).toContain('Pottery Newer');
   });
 
-  it('shows Listing not found when the read fails and the store has only a card-only Listing', async () => {
-    const cardOnly = pottery('Card Only', 3, { cardOnly: true });
-    mocks.store.getListing = () => cardOnly;
+  it('shows Listing not found when the read fails', async () => {
     mocks.fetchListing.mockResolvedValue({ listing: null, error: 'boom' });
     await open(path);
     expect(text()).toContain('Listing not found');
@@ -424,27 +419,6 @@ describe('Checkout: reads of the other screens', () => {
     second.resolve(found(pottery('Pottery Second', 2)));
     await flush();
     expect(text()).toContain('Pottery Second');
-  });
-
-  it('shows a full Listing of the store at once and replaces it with the read', async () => {
-    const full = pottery('Pottery Stored', 3);
-    mocks.store.getListing = () => full;
-    const gate = deferred<ReturnType<typeof found>>();
-    mocks.fetchListing.mockReturnValueOnce(gate.promise);
-    await open('/listings/pottery/review?sessionId=s1');
-    expect(text()).toContain('Review Booking');
-    expect(text()).toContain('3 seats left');
-    gate.resolve(found(pottery('Pottery Read', 2)));
-    await flush();
-    expect(text()).toContain('2 seats left');
-  });
-
-  it('keeps showing a full Listing of the store when the read fails', async () => {
-    const full = pottery('Pottery Stored', 3);
-    mocks.store.getListing = () => full;
-    mocks.fetchListing.mockResolvedValue({ listing: null, error: 'boom' });
-    await open('/listings/pottery/review?sessionId=s1');
-    expect(text()).toContain('3 seats left');
   });
 });
 

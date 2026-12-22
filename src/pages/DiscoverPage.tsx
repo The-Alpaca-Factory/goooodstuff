@@ -1,20 +1,11 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useDiscoverViewed } from '../hooks/useDiscoverViewed';
 import { ALL_CATEGORIES } from '../data/listings';
 import { formatDateShort } from '../utils/format';
-import {
-  useAppActions,
-  useListingsSlice,
-  useProfileSlice,
-} from '../store/appStore';
+import { useProfileSlice } from '../store/appStore';
+import { discoverListingsQueryOptions } from '../services/listingCardQueries';
 import { useAuthSession } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 import { getPersonalizationScore } from '../utils/personalization';
@@ -27,7 +18,7 @@ import {
   sortDiscoverListings,
   summarizeCategories,
 } from '../utils/discoverListingQuery';
-import type { ListingCategory, SortOption } from '../types';
+import type { Listing, ListingCategory, SortOption } from '../types';
 
 const NavDrawer = lazy(() =>
   import('../components/NavDrawer').then((m) => ({ default: m.NavDrawer })),
@@ -43,14 +34,11 @@ const FiltersSheet = lazy(() =>
   })),
 );
 
-export function DiscoverPage() {
-  const { allListings, listingsLoading, listingsLoaded, listingsError } =
-    useListingsSlice();
-  const { refreshPublicListings, ensurePublicListings } = useAppActions();
+const NO_LISTINGS: Listing[] = [];
 
-  useEffect(() => {
-    ensurePublicListings();
-  }, [ensurePublicListings]);
+export function DiscoverPage() {
+  const discover = useQuery(discoverListingsQueryOptions());
+  const allListings = discover.data?.listings ?? NO_LISTINGS;
 
   useDiscoverViewed();
   const { profile } = useProfileSlice();
@@ -159,8 +147,9 @@ export function DiscoverPage() {
     <DiscoverScreen
       listings={filteredListings}
       listingCount={filteredListings.length}
-      listingsLoading={listingsLoading || !listingsLoaded}
-      listingsError={listingsError}
+      listingsLoading={discover.isPending}
+      // A failed refresh keeps the cards on screen
+      listingsError={discover.isLoadingError ? discover.error.message : null}
       search={search}
       selectedDate={selectedDate}
       dateOpen={dateOpen}
@@ -183,11 +172,12 @@ export function DiscoverPage() {
       onClearCategories={handleClearCategories}
       onSortChange={setSortBy}
       onResetFilters={handleResetAllFilters}
-      onRetry={() => void refreshPublicListings()}
+      onRetry={() => void discover.refetch()}
       dateStrip={
         dateOpen ? (
           <Suspense fallback={null}>
             <DateStrip
+              listings={allListings}
               selectedDate={selectedDate}
               onSelectDate={setSelectedDate}
               onDone={() => setDateOpen(false)}

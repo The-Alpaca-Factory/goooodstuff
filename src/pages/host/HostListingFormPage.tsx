@@ -81,7 +81,7 @@ function ListingFormScreen() {
   );
   const goToStudio = () =>
     navigate('/host', justOnboarded ? { state: { justOnboarded: true } } : {});
-  const { refreshPublicListings, showToast } = useAppStore();
+  const { showToast } = useAppStore();
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
 
@@ -269,7 +269,6 @@ function ListingFormScreen() {
       afterSaveRedirectRef.current = null;
       if (result.listingSaved && existingListing?.slug) {
         invalidateListingCache(existingListing.slug);
-        void refreshPublicListings();
       }
       setSubmitError(
         result.error || 'Unable to save workshop. Please try again.',
@@ -320,7 +319,6 @@ function ListingFormScreen() {
     }
     if (existingListing?.slug) invalidateListingCache(existingListing.slug);
     if (result.listing.slug) invalidateListingCache(result.listing.slug);
-    await refreshPublicListings();
     showToast(
       targetStatus === 'published'
         ? isEditMode

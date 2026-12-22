@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
   uploadListingAsset: vi.fn(),
   compressListingPhotoToDataUrl: vi.fn(),
   showToast: vi.fn(),
-  refreshPublicListings: vi.fn(),
   track: vi.fn(),
   invalidateListing: vi.fn(),
   auth: {} as Record<string, unknown>,
@@ -50,7 +49,6 @@ vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     profile: { id: 'u1', name: 'Host' },
     showToast: mocks.showToast,
-    refreshPublicListings: mocks.refreshPublicListings,
   }),
 }));
 vi.mock('../../src/store/auth', () => ({
@@ -288,7 +286,6 @@ beforeEach(() => {
     };
   });
   mocks.showToast.mockReset();
-  mocks.refreshPublicListings.mockReset().mockResolvedValue(undefined);
   mocks.track.mockReset();
   mocks.invalidateListing.mockReset();
 });

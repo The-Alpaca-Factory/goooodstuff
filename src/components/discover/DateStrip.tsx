@@ -1,23 +1,23 @@
 import { useMemo } from 'react';
 import { DISCOVER_DATES, createDiscoverDateItem } from '../../data/listings';
-import { useListingsSlice } from '../../store/appStore';
+import type { Listing } from '../../types';
 
 interface DateStripProps {
+  listings: Listing[];
   selectedDate: string | null;
   onSelectDate: (iso: string | null) => void;
   onDone: () => void;
 }
 
 export function DateStrip({
+  listings,
   selectedDate,
   onSelectDate,
   onDone,
 }: DateStripProps) {
-  const { allListings } = useListingsSlice();
-
   const dateItems = useMemo(() => {
     const byIso = new Map(DISCOVER_DATES.map((item) => [item.iso, item]));
-    for (const listing of allListings) {
+    for (const listing of listings) {
       for (const dateIso of Object.keys(listing.slots)) {
         if ((listing.slots[dateIso]?.length ?? 0) > 0 && !byIso.has(dateIso)) {
           byIso.set(dateIso, createDiscoverDateItem(dateIso));
@@ -27,7 +27,7 @@ export function DateStrip({
     return Array.from(byIso.values())
       .sort((a, b) => a.iso.localeCompare(b.iso))
       .slice(0, 14);
-  }, [allListings]);
+  }, [listings]);
 
   return (
     <div
@@ -38,7 +38,7 @@ export function DateStrip({
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
         {dateItems.map((item) => {
           const isSelected = selectedDate === item.iso;
-          const count = allListings.filter(
+          const count = listings.filter(
             (a) => (a.slots[item.iso]?.length ?? 0) > 0,
           ).length;
 

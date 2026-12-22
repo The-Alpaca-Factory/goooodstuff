@@ -26,7 +26,20 @@ export function invalidateListingData(
   }
 }
 
-// A mounted page keeps what it shows; the next visit reads again.
+// Cards stay on screen during the refresh. A list that no page shows is read again when it next opens.
+function invalidateListingCards(client: QueryClient): void {
+  for (const queryKey of [
+    queryKeys.discoverListings(),
+    queryKeys.allSavedListings(),
+  ]) {
+    void client.cancelQueries({ queryKey });
+    void client.invalidateQueries({ queryKey });
+  }
+}
+
+// Call after every change to a Listing or its Seats.
+// A mounted Listing page keeps what it shows; the next visit reads again.
 export function invalidateListingCache(slug?: string): void {
   invalidateListingData(queryClient, { slug, refetchActive: false });
+  invalidateListingCards(queryClient);
 }

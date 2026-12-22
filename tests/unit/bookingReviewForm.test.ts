@@ -82,12 +82,9 @@ function setListing(overrides: Partial<Listing> = {}) {
 
 function setStore(profile: Record<string, unknown> = { name: '' }) {
   mocks.store = {
-    getListing: () => undefined,
-    listingsLoading: false,
     profile,
     bookingActions: { createFree: mocks.createFree },
     updateProfile: mocks.updateProfile,
-    refreshPublicListings: vi.fn(),
     showToast: vi.fn(),
   };
 }

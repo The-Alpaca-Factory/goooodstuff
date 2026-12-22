@@ -10,7 +10,7 @@ export function useSessionCancel(
   onCancelled: () => void | Promise<void>,
   listingSlug?: string,
 ) {
-  const { showToast, refreshLoadedListings } = useAppStore();
+  const { showToast } = useAppStore();
   const [session, setSession] = useState<Session | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +64,6 @@ export function useSessionCancel(
     const affected = res.bookings.length;
     track('session_cancelled', { guests_affected: affected });
     invalidateListingCache(listingSlug);
-    void refreshLoadedListings();
     reset();
     showToast(
       res.notificationErrors.length > 0

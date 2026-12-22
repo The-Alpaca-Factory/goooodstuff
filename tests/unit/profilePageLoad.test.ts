@@ -2,9 +2,11 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProfileRow } from '../../src/lib/supabase';
 import type { ProfileStatus } from '../../src/store/auth';
+import { createQueryClient } from '../../src/lib/queryClient';
 import { AppStoreProvider } from '../../src/store/AppStoreContext';
 import { ToastProvider } from '../../src/store/ToastContext';
 import {
@@ -70,7 +72,11 @@ function mount(auth: AuthFakeValue) {
           createElement(
             ToastProvider,
             null,
-            createElement(AppStoreProvider, null, createElement(ProfilePage)),
+            createElement(
+              QueryClientProvider,
+              { client: createQueryClient() },
+              createElement(AppStoreProvider, null, createElement(ProfilePage)),
+            ),
           ),
         ),
       ),

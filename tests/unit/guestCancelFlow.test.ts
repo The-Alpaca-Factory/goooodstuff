@@ -31,7 +31,6 @@ vi.mock('../../src/store/appStore', () => {
     bookings: [],
     profile: { isAuthenticated: false },
     showToast: mocks.showToast,
-    refreshLoadedListings: vi.fn(),
     getBookingById: () => undefined,
     bookingActions: {
       cancel: async (id: string) => {

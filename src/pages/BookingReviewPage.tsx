@@ -68,15 +68,7 @@ export default function BookingReviewPage() {
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
   const [guestFromState] = useState(() => readCheckout(location));
-  const {
-    getListing,
-    listingsLoading,
-    profile,
-    bookingActions,
-    updateProfile,
-    refreshPublicListings,
-    showToast,
-  } = useAppStore();
+  const { profile, bookingActions, updateProfile, showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
 
@@ -103,11 +95,11 @@ export default function BookingReviewPage() {
     navigate,
   ]);
 
-  const storeListing = getListing(slug);
-  const { liveListing, refreshListing, fetchingListing } = useLiveListing(slug);
-
-  const listing =
-    liveListing ?? (storeListing?.cardOnly ? undefined : storeListing);
+  const {
+    liveListing: listing,
+    refreshListing,
+    fetchingListing,
+  } = useLiveListing(slug);
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
     [listing],
@@ -255,7 +247,7 @@ export default function BookingReviewPage() {
     setAdults(next.adults);
   }, [hasPricingOptions, listingLoaded, maxGuests, adults, youths]);
 
-  if ((fetchingListing || listingsLoading) && !listing) {
+  if (fetchingListing && !listing) {
     return <LoadingScreen message="Loading booking details…" />;
   }
 
@@ -429,7 +421,6 @@ export default function BookingReviewPage() {
       contact: trimmedContact,
     });
     void refreshProfileAndStudio();
-    void refreshPublicListings();
     showToast('Booking confirmed! Your Ticket is ready.');
     navigate(`/booking/${booking.id}/ticket`, {
       replace: true,

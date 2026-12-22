@@ -47,14 +47,7 @@ export default function ListingDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const {
-    getListing,
-    listingsLoading,
-    refreshPublicListings,
-    isSaved,
-    toggleSave,
-    showToast,
-  } = useAppStore();
+  const { isSaved, toggleSave, showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
   const origin = getListingOrigin(location.state);
   const requiresSignIn = requiresUserSignIn({
@@ -75,26 +68,21 @@ export default function ListingDetailPage() {
   );
   const queryClient = useQueryClient();
 
-  const cachedListing = getListing(slug);
-  const hasFullCache = Boolean(cachedListing && !cachedListing.cardOnly);
-  const needsDirect = Boolean(slug) && !hasFullCache;
   const listingQuery = useQuery({
     ...listingQueryOptions(slug ?? ''),
-    enabled: needsDirect,
+    enabled: Boolean(slug),
   });
   // As on main, a visit waits for its own read when the data is stale or invalidated, so old data is never shown first.
   // Data that is still fresh shows at once with no read. After a failed read the page shows "not found".
   const listingSettled = !(
     listingQuery.isFetching && !listingQuery.isFetchedAfterMount
   );
-  const directListing =
+  const listing =
     listingSettled && !listingQuery.isRefetchError
       ? (listingQuery.data?.listing ?? null)
       : null;
-  const directLoading =
-    needsDirect && (!listingSettled || listingQuery.isPending);
-  // A card-only listing lacks detail fields, so never render it here.
-  const listing = (hasFullCache ? cachedListing : undefined) ?? directListing;
+  const listingLoading =
+    Boolean(slug) && (!listingSettled || listingQuery.isPending);
   const listingId = listing?.id;
   const listingSlug = listing?.slug;
 
@@ -200,36 +188,25 @@ export default function ListingDetailPage() {
           rating: listingRes.listing.rating,
           reviewCount: listingRes.listing.reviewCount,
         });
-        if (!hasFullCache) {
-          await queryClient.cancelQueries({
-            queryKey: queryKeys.listing(listingSlug),
-          });
-          queryClient.setQueryData(queryKeys.listing(listingSlug), {
-            listing: listingRes.listing,
-          });
-        }
+        await queryClient.cancelQueries({
+          queryKey: queryKeys.listing(listingSlug),
+        });
+        queryClient.setQueryData(queryKeys.listing(listingSlug), {
+          listing: listingRes.listing,
+        });
       } else if (!reviewsRes.error && reviewsRes.reviews.length > 0) {
         setRatingOverride(averageRatingOverride(listingId, reviewsRes.reviews));
       }
 
       // What is on screen is right, but the next visit reads again, as it did when the cache entry was dropped
       invalidateListingCache(listingSlug);
-      void refreshPublicListings();
       showToast('Thank you for your review!');
       return { error: null };
     },
-    [
-      listingId,
-      listingSlug,
-      hasFullCache,
-      eligibilityKey,
-      queryClient,
-      refreshPublicListings,
-      showToast,
-    ],
+    [listingId, listingSlug, eligibilityKey, queryClient, showToast],
   );
 
-  if (!listing && (listingsLoading || directLoading)) {
+  if (!listing && listingLoading) {
     return <ListingDetailSkeleton />;
   }
 

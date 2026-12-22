@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
   uploadListingAsset: vi.fn(),
   compressListingPhotoToDataUrl: vi.fn(),
   showToast: vi.fn(),
-  refreshPublicListings: vi.fn(),
   track: vi.fn(),
   invalidateListing: vi.fn(),
   profile: {} as Record<string, unknown>,
@@ -51,7 +50,6 @@ vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     profile: mocks.profile,
     showToast: mocks.showToast,
-    refreshPublicListings: mocks.refreshPublicListings,
   }),
 }));
 vi.mock('../../src/store/auth', () => ({
@@ -357,7 +355,6 @@ beforeEach(() => {
     error: null,
   });
   mocks.showToast.mockReset();
-  mocks.refreshPublicListings.mockReset().mockResolvedValue(undefined);
   mocks.track.mockReset();
   mocks.invalidateListing.mockReset();
   setAuth();
@@ -742,7 +739,6 @@ describe('Listing form: saving & double-click protection', () => {
       },
     });
     expect(mocks.track).toHaveBeenCalledWith('listing_created');
-    expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
     expect(mocks.showToast).toHaveBeenCalledWith('Workshop saved as draft');
     expect(text()).toContain('HOST HOME');
   });
@@ -852,7 +848,6 @@ describe('Listing form: saving & double-click protection', () => {
     await press('SAVE DRAFT');
     expect(text()).toContain('Server said no');
     expect(field(TITLE).value).toBe('Lab');
-    expect(mocks.refreshPublicListings).not.toHaveBeenCalled();
     await press('SAVE DRAFT');
     expect(text()).not.toContain('Server said no');
     expect(mocks.createListing).toHaveBeenCalledTimes(2);
@@ -868,7 +863,6 @@ describe('Listing form: saving & double-click protection', () => {
     await mount('/host/a/edit');
     await press('SAVE CHANGES');
     expect(mocks.invalidateListing).toHaveBeenCalledExactlyOnceWith('a');
-    expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
     expect(text()).toContain('Session step failed');
     expect(text()).not.toContain('HOST HOME');
   });

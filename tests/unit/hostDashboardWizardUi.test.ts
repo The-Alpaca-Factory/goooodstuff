@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
   toggle: vi.fn(),
   duplicate: vi.fn(),
   remove: vi.fn(),
-  refreshPublicListings: vi.fn(),
   invalidateListingCache: vi.fn(),
   showToast: vi.fn(),
 }));
@@ -43,7 +42,6 @@ vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     profile: { name: 'Host', teachingCategories: [] },
     showToast: mocks.showToast,
-    refreshPublicListings: mocks.refreshPublicListings,
   }),
 }));
 vi.mock('../../src/components/NavDrawer', () => ({ NavDrawer: () => null }));
@@ -235,7 +233,6 @@ beforeEach(() => {
     summariesByListingId: {},
     error: null,
   });
-  mocks.refreshPublicListings.mockResolvedValue(undefined);
   mocks.fetchMyStudioListings.mockResolvedValue({
     studio: approvedStudio,
     listings: [publishedWorkshop, readyDraftWorkshop],
@@ -389,7 +386,6 @@ describe('HostDashboardPage: Draft/Published lifecycle (#195)', () => {
     expect(mocks.invalidateListingCache).toHaveBeenCalledWith(
       'matcha-bowl-draft',
     );
-    expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
     expect(mocks.showToast).toHaveBeenCalledWith(
       'Workshop published to Discover',
     );

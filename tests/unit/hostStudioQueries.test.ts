@@ -30,7 +30,6 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   updateListing: vi.fn(),
   updateStudioProfile: vi.fn(),
-  refreshPublicListings: vi.fn(),
   invalidateListingCache: vi.fn(),
   showToast: vi.fn(),
   submit: vi.fn(),
@@ -61,7 +60,6 @@ vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     profile: savedProfile.current,
     showToast: mocks.showToast,
-    refreshPublicListings: mocks.refreshPublicListings,
     updateStudioProfile: mocks.updateStudioProfile,
   }),
 }));
@@ -229,7 +227,6 @@ beforeEach(() => {
     listing: slug === 'a' ? { ...listingA } : { ...listingB },
     error: null,
   }));
-  mocks.refreshPublicListings.mockResolvedValue(undefined);
   mocks.submit.mockResolvedValue({ studio: null, error: 'unused' });
 });
 
@@ -462,8 +459,6 @@ describe('Host Studio: Dashboard on queries', () => {
     );
     await mount('/host');
     expect(container.querySelector('[aria-label="Pause Clay B"]')).toBeNull();
-    const discover = deferred<void>();
-    mocks.refreshPublicListings.mockReturnValue(discover.promise);
     mocks.toggle.mockResolvedValue({
       listing: { ...draftClay, status: 'published' },
       error: null,
@@ -475,10 +470,7 @@ describe('Host Studio: Dashboard on queries', () => {
     expect(
       container.querySelector('[aria-label="Pause Draft Clay"]'),
     ).toBeNull();
-    expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
     expect(mocks.invalidateListingCache).toHaveBeenCalledWith('draft-clay');
-    expect(mocks.showToast).not.toHaveBeenCalled();
-    await act(async () => discover.resolve());
     expect(mocks.showToast).toHaveBeenCalledWith(
       'Workshop published to Discover',
     );
@@ -492,7 +484,6 @@ describe('Host Studio: Dashboard on queries', () => {
     expect(text()).not.toContain('Clay A');
     expect(text()).toContain('Clay B');
     expect(mocks.invalidateListingCache).toHaveBeenCalledWith('a');
-    expect(mocks.refreshPublicListings).toHaveBeenCalledTimes(1);
   });
 
   it('still shows the Listings when the booking summaries fail', async () => {

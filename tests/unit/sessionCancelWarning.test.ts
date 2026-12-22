@@ -17,7 +17,6 @@ vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
     showToast: mocks.showToast,
-    refreshLoadedListings: vi.fn(),
   }),
 }));
 vi.mock('../../src/services/cancellationService', () => ({
