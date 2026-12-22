@@ -305,6 +305,22 @@ test.describe('Push opt-in (#451)', () => {
     ).toBeNull();
   });
 
+  test('sign-out from the menu waits, then lands on Welcome', async ({
+    page,
+  }) => {
+    await signInGuest(page);
+    await page.goto('/discover');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('button', { name: /^Sign Out \(/ }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('button', { name: /^Sign Out/i })).toHaveCount(
+      0,
+    );
+    expect(
+      await page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY),
+    ).toBeNull();
+  });
+
   test('sign-out still finishes when the Worker does not answer', async ({
     page,
   }) => {
@@ -315,6 +331,9 @@ test.describe('Push opt-in (#451)', () => {
 
     await page.route('**/api/push/unsubscribe', () => new Promise(() => {}));
     await page.getByRole('button', { name: /^Sign out/ }).click();
+    await expect(
+      page.getByRole('button', { name: 'Signing out…' }),
+    ).toBeDisabled();
     // The Auth session ends after the 2 second wait, although the Worker never answered
     await expect
       .poll(() => page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY), {
