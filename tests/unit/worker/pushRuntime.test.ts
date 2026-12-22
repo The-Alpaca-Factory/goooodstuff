@@ -1,11 +1,13 @@
 import path from 'node:path';
 import { unstable_startWorker as startWorker } from 'wrangler';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { allowLoopbackSockets } from '../helpers/socketGuard';
 
 // ADR 0016: the push library must work in the Worker runtime (workerd), not only in Node
 let worker: Awaited<ReturnType<typeof startWorker>>;
 
 beforeAll(async () => {
+  allowLoopbackSockets();
   worker = await startWorker({
     config: path.resolve(__dirname, 'runtime/wrangler.jsonc'),
     dev: {
