@@ -3,6 +3,10 @@ import { vi } from 'vitest';
 // A unit test that forgets to stub fetch must fail, not reach a real API such as Slip2Go and spend its tokens.
 globalThis.fetch = (async (input: RequestInfo | URL) => {
   const url = input instanceof Request ? input.url : String(input);
+  // The connectivity store probes this after a failed call; a failed probe would turn the app offline for the rest of the file.
+  if (new URL(url, 'http://localhost').pathname.endsWith('/api/health')) {
+    return new Response('{}', { status: 200 });
+  }
   throw new Error(
     `Unit tests must not make network calls: stub fetch for ${url}`,
   );
