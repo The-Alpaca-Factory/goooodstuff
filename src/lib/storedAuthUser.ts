@@ -9,7 +9,9 @@ export function authStorageKey(supabaseUrl: string): string {
 
 // The ID of the User whose saved session cannot be refreshed without a connection. Null when nothing readable is saved.
 export function readStoredAuthUserId(
-  supabaseUrl: string,
+  supabaseUrl: string = (
+    import.meta.env.VITE_SUPABASE_URL as string | undefined
+  )?.trim() ?? '',
   storage: Pick<Storage, 'getItem'> | null = typeof window === 'undefined'
     ? null
     : window.localStorage,

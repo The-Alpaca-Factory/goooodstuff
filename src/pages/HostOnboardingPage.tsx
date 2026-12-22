@@ -303,7 +303,7 @@ export function HostOnboardingPage() {
 
       {step === 'account' &&
         (authLoading ? (
-          <LoadingScreen message="Checking your session..." />
+          <LoadingScreen message="Just a moment…" />
         ) : needsAuthOnStep1 ? (
           <HostEmailAuthStep
             otpSent={otp.sent}

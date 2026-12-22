@@ -28,13 +28,10 @@ export interface AuthSessionEnv {
 }
 
 // A refresh that cannot reach the server retries for about 30 seconds: the saved Tickets must not wait that long. A late answer still arrives as an auth event.
-const SESSION_WAIT_MS = 3000;
+export const SESSION_WAIT_MS = 3000;
 
 const realEnv: AuthSessionEnv = {
-  storedUserId: () =>
-    readStoredAuthUserId(
-      (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '',
-    ),
+  storedUserId: () => readStoredAuthUserId(),
   onceOnline: (fn) => {
     const off = connectivity.onReconnect(() => {
       off();

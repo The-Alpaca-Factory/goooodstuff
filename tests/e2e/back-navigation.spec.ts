@@ -190,6 +190,64 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
     ).toHaveCount(0);
   });
 
+  for (const { name, delayMs, blocked, expired } of [
+    {
+      name: 'while the session check is slow',
+      delayMs: 1_500,
+      blocked: false,
+      expired: false,
+    },
+    {
+      name: 'when the token refresh stalls',
+      delayMs: 0,
+      blocked: true,
+      expired: true,
+    },
+    {
+      name: 'when the server check of a valid token stalls',
+      delayMs: 0,
+      blocked: true,
+      expired: false,
+    },
+  ]) {
+    test(`a signed-in guest sees a loading screen at the root, never Welcome, ${name}`, async ({
+      page,
+      context,
+    }) => {
+      // An expired token makes auth-js refresh it first, so a stalled refresh leaves only the saved session
+      const session = expired
+        ? { ...(guestSession as object), expires_at: 1, expires_in: 0 }
+        : guestSession;
+      await context.addInitScript(
+        ({ key, serialized }) => {
+          window.localStorage.setItem(key, serialized);
+          const seen = window as unknown as { sawWelcome: boolean };
+          seen.sawWelcome = false;
+          new MutationObserver(() => {
+            if (document.body?.textContent?.includes('GET THE GOOOODSTUFF')) {
+              seen.sawWelcome = true;
+            }
+          }).observe(document, { childList: true, subtree: true });
+        },
+        { key: SUPABASE_STORAGE_KEY, serialized: JSON.stringify(session) },
+      );
+      await page.route('**/auth/v1/**', async (route) => {
+        if (blocked) return;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        await route.continue();
+      });
+
+      await page.goto('/');
+      await expect(page.getByText('Just a moment…')).toBeVisible();
+      await expect(page).toHaveURL(/\/discover$/);
+      expect(
+        await page.evaluate(
+          () => (window as unknown as { sawWelcome: boolean }).sawWelcome,
+        ),
+      ).toBe(false);
+    });
+  }
+
   test('a signed-out visitor who opens the root stays on Welcome', async ({
     page,
   }) => {
