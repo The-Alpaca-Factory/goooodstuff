@@ -222,7 +222,7 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
       });
 
       await page.goto('/');
-      await expect(page.getByText('Checking your session...')).toBeVisible();
+      await expect(page.getByText('Just a moment…')).toBeVisible();
       await expect(page).toHaveURL(/\/discover$/);
       expect(
         await page.evaluate(

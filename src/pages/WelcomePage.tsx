@@ -19,7 +19,7 @@ export function WelcomePage() {
 
   // Only with a saved session, so a new visitor sees Welcome at once
   if (authLoading && (signedIn || readStoredAuthUserId())) {
-    return <LoadingScreen message="Checking your session..." />;
+    return <LoadingScreen message="Just a moment…" />;
   }
 
   return (
