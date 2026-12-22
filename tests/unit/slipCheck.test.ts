@@ -69,20 +69,40 @@ describe('hostSlipBadge', () => {
     ).toEqual({ tone: 'success', label: 'Verified by bank · ref REF9' });
   });
 
-  it('shows Paid to your previous QR on a pending pass, then Verified once confirmed', () => {
-    const check = summary('passed', {
-      reason: 'Paid to your previous QR',
-      providerRef: 'REF9',
-    });
-    expect(hostSlipBadge(check, { confirmed: false, replaced: true })).toEqual({
+  const onPreviousQr = {
+    confirmed: false,
+    replaced: false,
+    previousQr: true,
+  };
+
+  it.each([
+    ['no result', null],
+    ['a pass', summary('passed', { reason: 'Paid to your previous QR' })],
+  ])('shows Paid to your previous QR for %s', (_name, check) => {
+    expect(hostSlipBadge(check, onPreviousQr)).toMatchObject({
       tone: 'warning',
       label: 'Paid to your previous QR',
-      detail: 'Slip replaced',
     });
-    expect(
-      hostSlipBadge(check, { confirmed: true, replaced: true })?.label,
-    ).toBe('Verified by bank · ref REF9');
   });
+
+  it.each([
+    ['unchecked', 'Not auto-checked: review the slip', 'warning'],
+    ['mismatch', 'Paid ฿400, expected ฿500', 'warning'],
+    ['not_found', 'Slip not found at the bank', 'warning'],
+    // The reason a QR with no readable Target gets
+    ['needs_host_review', 'QR could not be read', 'warning'],
+    ['fraud', 'Possible fake slip', 'danger'],
+  ] as const)(
+    'keeps the %s reason and adds the previous QR',
+    (status, label, tone) => {
+      const badge = hostSlipBadge(
+        summary(status, { reason: label }),
+        onPreviousQr,
+      );
+      expect(badge).toMatchObject({ tone, label });
+      expect(badge?.detail).toContain('Paid to your previous QR');
+    },
+  );
 
   it('shows the amounts of a mismatch', () => {
     expect(

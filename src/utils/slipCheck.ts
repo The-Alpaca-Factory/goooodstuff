@@ -69,19 +69,33 @@ export interface SlipBadge {
 // What the Host sees on a Booking row; null means nothing to show
 export function hostSlipBadge(
   slipCheck: SlipCheckSummary | null | undefined,
+  // previousQr: a pending Booking paid to a previous QR, which the Host must know whatever the check found
+  options: { confirmed: boolean; replaced: boolean; previousQr?: boolean },
+): SlipBadge | null {
+  const badge = slipResultBadge(slipCheck, options);
+  if (!options.previousQr) return badge;
+  if (!badge) {
+    return {
+      tone: 'warning',
+      label: PREVIOUS_QR_REASON,
+      detail: options.replaced ? 'Slip replaced' : undefined,
+    };
+  }
+  return {
+    tone: badge.tone === 'danger' ? 'danger' : 'warning',
+    label: badge.label,
+    detail: [PREVIOUS_QR_REASON, badge.detail].filter(Boolean).join(' · '),
+  };
+}
+
+function slipResultBadge(
+  slipCheck: SlipCheckSummary | null | undefined,
   options: { confirmed: boolean; replaced: boolean },
 ): SlipBadge | null {
   if (!slipCheck) return null;
   const { status } = slipCheck;
   if (status === 'passed') {
-    if (!options.confirmed) {
-      if (slipCheck.reason !== PREVIOUS_QR_REASON) return null;
-      return {
-        tone: 'warning',
-        label: PREVIOUS_QR_REASON,
-        detail: options.replaced ? 'Slip replaced' : undefined,
-      };
-    }
+    if (!options.confirmed) return null;
     return {
       tone: 'success',
       label: `Verified by bank${slipCheck.providerRef ? ` · ref ${slipCheck.providerRef}` : ''}`,

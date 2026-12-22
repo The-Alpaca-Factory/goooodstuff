@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PaymentVerifier } from '../../worker/payments/verifier';
+import { fetchListingBookingsForHost } from '../../src/services/hostGuestsService';
+import { deriveGuestStatus } from '../../src/utils/guestStatus';
 import { processSlipCheck } from '../../worker/slipCheck';
 import type { Env } from '../../worker/types';
 import {
@@ -51,7 +53,7 @@ describe('T23 (#609): Static PromptPay QR history', () => {
     expect(error).toBeNull();
   }
 
-  async function newListing(target = OLD) {
+  async function newListing(target: typeof OLD | null = OLD) {
     const { id } = await createListing(host.client, studioId, {
       price: 500,
       max_group_size: 4,
@@ -275,6 +277,23 @@ describe('T23 (#609): Static PromptPay QR history', () => {
 
     expect(booking.paid_to_previous_qr).toBe(true);
     expect(await targetOf(booking.id)).toBe(OLD.target);
+  });
+
+  it('tells the Host about a previous QR with no Target and no check result', async () => {
+    const listingId = await newListing(null);
+    const shown = await currentQrId(listingId);
+    await setQr(listingId, qrUrl(), NEW);
+    const { id } = await book(listingId, shown);
+    expect(await targetOf(id)).toBeNull();
+
+    const { bookings, error } = await fetchListingBookingsForHost(listingId, {
+      client: host.client,
+    });
+
+    expect(error).toBeNull();
+    const row = bookings.find((b) => b.id === id)!;
+    expect(row.slipCheck).toBeNull();
+    expect(deriveGuestStatus(row).slipBadge?.label).toBe(PREVIOUS);
   });
 
   it('treats no ID and the current ID as before, and a later swap marks nothing', async () => {

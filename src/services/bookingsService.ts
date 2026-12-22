@@ -110,6 +110,7 @@ export interface DbBookingRow {
   payment_method: DbBookingPaymentMethod;
   transfer_slip_path: string | null;
   slip_replaced_at?: string | null;
+  paid_to_previous_qr?: boolean;
   payment_verifications?: DbPaymentVerification[] | null;
   rejection_reason: string | null;
   is_walk_in: boolean;
@@ -140,6 +141,8 @@ export interface LiveBooking extends Booking {
   slipCheck?: SlipCheckSummary | null;
   slipReplaced?: boolean;
   slipReplacedAt?: string | null;
+  // Set when the Booking was made against a previous Static PromptPay QR; only the Host's query reads it
+  paidToPreviousQr?: boolean;
   rejectionReason?: string | null;
   cancelledAt?: string | null;
   refundedAt?: string | null;
@@ -355,6 +358,7 @@ type BookingLifecycleFields = Pick<
   | 'slipCheck'
   | 'slipReplaced'
   | 'slipReplacedAt'
+  | 'paidToPreviousQr'
   | 'rejectionReason'
   | 'cancelledAt'
   | 'refundedAt'
@@ -371,6 +375,7 @@ function mapBookingLifecycleFields(row: DbBookingRow): BookingLifecycleFields {
     slipCheck: latestSlipCheck(row.payment_verifications),
     slipReplaced: Boolean(row.slip_replaced_at),
     slipReplacedAt: row.slip_replaced_at ?? null,
+    paidToPreviousQr: row.paid_to_previous_qr ?? false,
     rejectionReason: row.rejection_reason,
     cancelledAt: row.cancelled_at,
     refundedAt: row.refunded_at,

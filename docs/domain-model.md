@@ -214,7 +214,7 @@ stateDiagram-v2
 ```
 
 - A **Guest** can cancel only a **Pending Verification** or **Confirmed** **Booking**, only under **Free Cancellation (24h)** (`free_24h`), and only more than 24 hours before the **Session**. Under **48-hour Reschedule** (`reschedule_48h`), self-cancellation is blocked and the **Guest** is directed to contact the **Host** at least 48 hours ahead. **Non-refundable** (`non_refundable`) allows no Guest cancellation. Cancelling releases the **Seats**.
-- A **Seat Hold** never expires on a timer (ADR 0003). **Slip Check** (ADR 0011) confirms clean slips automatically; any mismatch or error remains **Pending Verification** for the **Host** (and after 12 hours becomes an **Overdue Slip**). A **Booking** paid to a previous **Static PromptPay QR** is never confirmed automatically, neither by the Worker nor by `system_confirm_booking`: a clean pass shows "Paid to your previous QR" and the **Host** decides.
+- A **Seat Hold** never expires on a timer (ADR 0003). **Slip Check** (ADR 0011) confirms clean slips automatically; any mismatch or error remains **Pending Verification** for the **Host** (and after 12 hours becomes an **Overdue Slip**). A **Booking** paid to a previous **Static PromptPay QR** is never confirmed automatically, neither by the Worker nor by `system_confirm_booking`: the **Host** sees "Paid to your previous QR" on it while it is **Pending Verification**, whatever the check found, and decides.
 
 | Glossary term        | Stored value               | My Bookings tab |
 | -------------------- | -------------------------- | --------------- |

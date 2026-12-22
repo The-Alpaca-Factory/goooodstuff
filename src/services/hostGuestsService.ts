@@ -140,6 +140,7 @@ const HOST_BOOKING_SELECT = `
   payment_method,
   transfer_slip_path,
   slip_replaced_at,
+  paid_to_previous_qr,
   payment_verifications (
     status,
     reason,

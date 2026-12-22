@@ -177,7 +177,7 @@ An in-app record of a domain event for one **User** (a **Guest** or a **Host**; 
 _Avoid_: Alert, Message
 
 **Slip Check**:
-An automatic check of a **Transfer Slip** with a third-party verification provider (and a payment gateway in phase 2), run in the background right after a paid **Booking** is created. It checks the amount, receiver, date and duplicate bank references. A clean pass turns the **Booking** **Confirmed** with no **Host** action; a duplicate bank reference already used on another active **Booking** turns it **Rejected**; any other result leaves it **Pending Verification** for the **Host** with a reason badge. A mismatch, not-found or fraud result allows one **Transfer Slip** replacement. A **Booking** paid to a previous **Static PromptPay QR** is never confirmed by **Slip Check**: a clean pass leaves it **Pending Verification** with "Paid to your previous QR".
+An automatic check of a **Transfer Slip** with a third-party verification provider (and a payment gateway in phase 2), run in the background right after a paid **Booking** is created. It checks the amount, receiver, date and duplicate bank references. A clean pass turns the **Booking** **Confirmed** with no **Host** action; a duplicate bank reference already used on another active **Booking** turns it **Rejected**; any other result leaves it **Pending Verification** for the **Host** with a reason badge. A mismatch, not-found or fraud result allows one **Transfer Slip** replacement. A **Booking** paid to a previous **Static PromptPay QR** is never confirmed by **Slip Check**: a clean pass leaves it **Pending Verification**, and the **Host** sees "Paid to your previous QR" on it whatever the check found.
 _Avoid_: Auto-approval, OCR check
 
 **Check-in**:
