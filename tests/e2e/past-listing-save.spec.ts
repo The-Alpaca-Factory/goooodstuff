@@ -210,7 +210,14 @@ test.describe('A Published Listing with only past Sessions', () => {
     await dialog.getByRole('button', { name: 'CONFIRM AND SAVE' }).click();
     await expect(page).toHaveURL(/\/host$/);
     await expect(page.getByText('Workshop changes published')).toBeVisible();
+    await expect(page.getByText(`Past Class ${run}`)).toBeVisible();
     await shot('past-listing-saved.png');
+
+    await page.goto(`/host/${slug}/edit?step=3`);
+    await page.reload();
+    await expect(preview).toHaveAttribute('src', newQrUrl);
+    await page.getByRole('button', { name: 'Back to Host Studio' }).click();
+    await expect(page).toHaveURL(/\/host$/);
 
     const { data: saved } = await admin
       .from('listings')
