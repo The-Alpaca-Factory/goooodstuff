@@ -22,6 +22,7 @@ import {
   updateSessionCapacity,
   uploadListingAsset,
 } from '../../src/services/hostListingsService';
+import { createFreeBooking } from '../../src/services/bookingsService';
 
 // Valid 1x1 transparent PNG
 const TINY_PNG_BASE64 =
@@ -372,6 +373,71 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
       expect(freeRes.listing?.neighborhood).toBe('อารีย์ (Ari)');
       expect(freeRes.listing?.cancellationPolicyCode).toBe('free_24h');
       expect(freeRes.listing?.promptPayQr).toBeUndefined();
+    });
+
+    it('keeps a Full Session Full after Save Changes and still refuses a Booking', async () => {
+      const { approvedHost, coverUrl } = await setupApproved();
+      const { startsAt, endsAt } = futureSessionRange(5, 3, 2);
+      const input = {
+        slug: `t4-${runSuffix}-full-stays-full`,
+        title: 'Full Session Jam',
+        category: 'Craft' as const,
+        neighborhood: 'Ari',
+        meetingPoint: 'BTS Ari Exit 3',
+        price: 0,
+        durationHours: 2,
+        maxGroupSize: 8,
+        cancellationPolicy: 'free_24h' as const,
+        images: [{ url: coverUrl, alt: 'Cover' }],
+        about: { intro: 'Jam.', steps: [], included: [], goodToKnow: [] },
+        status: 'published' as const,
+      };
+      const created = await createListingWithSessions(
+        { ...input, sessions: [{ startsAt, endsAt, capacity: 8 }] },
+        { client: approvedHost.client },
+      );
+      expect(created.error).toBeNull();
+      const listingId = created.listing?.id ?? '';
+      const sessionId = created.listing?.sessions?.[0]?.id ?? '';
+
+      const { error: markError } = await approvedHost.client.rpc(
+        'host_update_session',
+        { p_session_id: sessionId, p_capacity: 8, p_status: 'full' },
+      );
+      expect(markError).toBeNull();
+
+      // The Listing form resends the Session as Open
+      const saved = await updateListingWithSessions(
+        listingId,
+        {
+          ...input,
+          title: 'Full Session Jam (edited)',
+          sessions: [{ startsAt, endsAt, capacity: 8, status: 'open' }],
+        },
+        { client: approvedHost.client },
+      );
+      expect(saved.error).toBeNull();
+      expect(saved.listing?.sessions).toMatchObject([
+        { id: sessionId, status: 'full' },
+      ]);
+
+      const guest = await registry.createUser({
+        label: 't4-full-guest',
+        displayName: 'Guest',
+      });
+      const refused = await createFreeBooking(
+        {
+          sessionId,
+          adults: 1,
+          youths: 0,
+          guestName: 'Full Session Guest',
+          guestContact: '081-555-0100',
+        },
+        guest.client,
+        null,
+      );
+      expect(refused.booking).toBeNull();
+      expect(refused.error).toMatch(/sold out or no longer open/);
     });
 
     it('cannot publish a paid (฿950) listing without a QR', async () => {
