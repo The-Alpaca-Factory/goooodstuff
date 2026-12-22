@@ -91,6 +91,8 @@ export interface Session {
   remainingSeats: number;
   status: SessionStatus;
   cancelReason?: string | null;
+  /** Set only on the owning Host's reads; tells a Host mark apart from sold out */
+  hostMarkedFull?: boolean;
 }
 
 export type PromptPayTargetType =

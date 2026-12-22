@@ -112,7 +112,7 @@ An unpublished **Listing** hidden from **Discover** and closed to new **Bookings
 _Avoid_: Paused (in UI/domain terminology), Archived, Inactive
 
 **Session**:
-A specific scheduled occurrence (date, start time, duration, and **Capacity**) of a **Listing** that **Guests** book into. A **Session** is **Open**, **Full** or **Cancelled**.
+A specific scheduled occurrence (date, start time, duration, and **Capacity**) of a **Listing** that **Guests** book into. A **Session** is **Open**, **Full** or **Cancelled**. It is **Full** because it is sold out (no **Seats** left; it reopens when **Seats** are released or **Capacity** is raised) or because the **Host** marked it Full (it stays **Full** until the **Host** reopens it). **Guests** see "Sold out" for both.
 _Avoid_: Slot, Time slot, Instance
 
 **Capacity**:

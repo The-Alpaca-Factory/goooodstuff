@@ -153,7 +153,10 @@ An aggregate is a cluster of data that changes together and has one entry point 
 - **Rules:**
   - Booked **Seats** never exceed **Capacity**, and **Capacity** is at least 1.
   - It ends after it starts.
-  - It becomes **Full** when booked **Seats** reach **Capacity**, and **Open** again when **Seats** are released.
+  - A **Session** is **Full** for one of two reasons, and **Guests** see "Sold out" for both:
+    - **Sold out:** booked **Seats** reach **Capacity**. It is **Open** again when **Seats** are released or **Capacity** is raised.
+    - **Marked Full:** the **Host** chose to take no more online **Bookings** (`sessions.host_marked_full`). It stays **Full** until the **Host** reopens it, also when **Seats** are released, **Capacity** is raised or the **Listing** is saved. The **Host** can still add a **Walk-in Guest** while **Seats** are left.
+  - A **Host** can mark an **Open** or a sold-out **Session**, and reopen it. A reopened **Session** with no **Seats** left stays **Full** as sold out. A **Cancelled** **Session** cannot be marked or reopened.
   - **Capacity** cannot drop below the booked **Seats**.
   - A **Session** referenced by any **Booking** cannot be deleted (`on delete restrict`); cancel it instead (**Session Cancellation**, reason required).
 
@@ -231,8 +234,9 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
   [*] --> Open
-  Open --> Full: booked Seats reach Capacity
-  Full --> Open: Seats released (cancel, reject, Capacity raised)
+  Open --> Full: booked Seats reach Capacity, or the Host marks it Full
+  Full --> Open: unmarked and Seats released (cancel, reject, Capacity raised)
+  Full --> Open: the Host reopens it and Seats are left
   Open --> Cancelled: Session Cancellation
   Full --> Cancelled: Session Cancellation
 ```
@@ -291,6 +295,7 @@ Events are named in the past tense. No email goes out: the Worker builds one, bu
 | Mark a **Refund** sent                           | `host_mark_booking_refunded` RPC                                                                             |
 | Read **Studio** **Host Contact**                 | `get_booking_host_contact` RPC                                                                               |
 | Edit a **Session**                               | `host_update_session` RPC                                                                                    |
+| Mark a **Session** **Full**, or reopen it        | `host_set_session_full` RPC                                                                                  |
 | Write a **Review**                               | `submit_listing_review` RPC                                                                                  |
 | Publish a **Listing**                            | `enforce_listing_publish_gate` trigger, `validatePublishListing`                                             |
 | Duplicate a **Listing**                          | `duplicateListing` (clones into a **Draft** with 0 **Sessions**)                                             |

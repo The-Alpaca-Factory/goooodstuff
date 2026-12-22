@@ -401,8 +401,8 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
       const sessionId = created.listing?.sessions?.[0]?.id ?? '';
 
       const { error: markError } = await approvedHost.client.rpc(
-        'host_update_session',
-        { p_session_id: sessionId, p_capacity: 8, p_status: 'full' },
+        'host_set_session_full',
+        { p_session_id: sessionId, p_marked_full: true },
       );
       expect(markError).toBeNull();
 
@@ -412,7 +412,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         {
           ...input,
           title: 'Full Session Jam (edited)',
-          sessions: [{ startsAt, endsAt, capacity: 8, status: 'open' }],
+          sessions: [{ startsAt, endsAt, capacity: 8 }],
         },
         { client: approvedHost.client },
       );
