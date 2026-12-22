@@ -17,6 +17,7 @@ import {
   evaluatePasswordRules,
   passwordsMatch,
 } from '../utils/passwordValidation';
+import { EXAMPLE_GUEST_EMAIL } from '../utils/emailContactValidation';
 
 type FlowStep = 'signup' | 'verify' | 'password' | 'name' | 'role';
 
@@ -73,7 +74,7 @@ export function OnboardingPage() {
   } = form;
   const otp = useEmailOtp({
     form,
-    exampleEmail: 'mint@example.com',
+    exampleEmail: EXAMPLE_GUEST_EMAIL,
     sendOtp: (address) => sendEmailOtp(address, redirectPath),
     verifyOtp: verifyEmailOtp,
     trimCode: false,

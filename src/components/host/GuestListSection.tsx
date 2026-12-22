@@ -50,7 +50,7 @@ export function GuestListSection({
           <div className="mt-6 flex flex-col items-center gap-3">
             <button
               type="button"
-              onClick={() => onAddWalkIn()}
+              onClick={onAddWalkIn}
               className="gs-btn w-full max-w-[280px] bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
             >
               ADD WALK-IN GUEST

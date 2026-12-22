@@ -60,6 +60,7 @@ vi.mock('../../src/store/auth', () => ({
 
 import HostListingFormPage from '../../src/pages/host/HostListingFormPage';
 import { AboutListingSheet } from '../../src/components/listing/AboutListingSheet';
+import { makeWorkshop } from './fixtures';
 
 const unverifiedStudio = {
   id: 's1',
@@ -190,8 +191,8 @@ function stepContainer(step: 1 | 2 | 3) {
   return formBody?.children[step - 1] as HTMLElement;
 }
 
-function makeListing(over: Record<string, unknown> = {}): Listing {
-  return {
+function makeListing(over: Partial<Listing> = {}): Listing {
+  return makeWorkshop({
     id: 'l1',
     slug: 'clay-a',
     title: 'Clay A',
@@ -229,7 +230,7 @@ function makeListing(over: Record<string, unknown> = {}): Listing {
     sessions: [],
     promptPayQr: { qrImageUrl: 'https://img.test/qr.png' },
     ...over,
-  } as unknown as Listing;
+  });
 }
 
 async function uploadFiles(files: File[]) {

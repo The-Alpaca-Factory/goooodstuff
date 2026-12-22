@@ -19,7 +19,10 @@ import { useEmailOtp } from '../hooks/useEmailOtp';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useAuthActions } from '../store/useAuthActions';
-import { validateEmailAddress } from '../utils/emailContactValidation';
+import {
+  EXAMPLE_GUEST_EMAIL,
+  validateEmailAddress,
+} from '../utils/emailContactValidation';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
 import {
   evaluatePasswordRules,
@@ -32,8 +35,6 @@ import {
 } from '../checkout/checkout';
 import { parseOAuthCallbackError } from '../utils/oauthCallback';
 import { track } from '../services/analytics';
-
-const EXAMPLE_EMAIL = 'mint@example.com';
 
 export function LoginPage() {
   const location = useLocation();
@@ -87,7 +88,7 @@ export function LoginPage() {
   } = form;
   const otp = useEmailOtp({
     form,
-    exampleEmail: EXAMPLE_EMAIL,
+    exampleEmail: EXAMPLE_GUEST_EMAIL,
     sendOtp: (address) => sendPasswordResetEmail(address, redirectPath),
     verifyOtp: verifyPasswordResetCode,
     trimCode: true,
@@ -153,7 +154,7 @@ export function LoginPage() {
 
   const handleLoginSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const validationError = validateEmailAddress(email, EXAMPLE_EMAIL);
+    const validationError = validateEmailAddress(email, EXAMPLE_GUEST_EMAIL);
     if (validationError) {
       setError(validationError);
       return;
@@ -328,7 +329,7 @@ export function LoginPage() {
                   setEmail(e.target.value);
                   form.clearErrorOnEdit();
                 }}
-                placeholder={EXAMPLE_EMAIL}
+                placeholder={EXAMPLE_GUEST_EMAIL}
                 aria-invalid={Boolean(error)}
                 className={`h-14 w-full rounded-2xl border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
                   error

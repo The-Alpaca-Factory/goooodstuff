@@ -12,6 +12,7 @@ import {
 } from '../../src/utils/hostGuestsBuckets';
 import type { HostGuestBooking } from '../../src/services/hostGuestsService';
 import type { Booking, Listing, Session } from '../../src/types';
+import { makeWorkshop } from './fixtures';
 
 function makeBooking(overrides: Partial<Booking> = {}): Booking {
   return {
@@ -50,12 +51,12 @@ function makeLive(
 }
 
 function makeListing(overrides: Partial<Listing> = {}): Listing {
-  return {
+  return makeWorkshop({
     slots: { '2026-12-11': ['10:00'] },
     sessions: [],
     maxGroupSize: 8,
     ...overrides,
-  } as unknown as Listing;
+  });
 }
 
 function makeSession(overrides: Partial<Session> = {}): Session {

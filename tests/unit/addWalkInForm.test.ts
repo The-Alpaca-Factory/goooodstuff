@@ -29,6 +29,7 @@ vi.mock('../../src/store/appStore', () => ({
 }));
 
 import { AddWalkInModal } from '../../src/components/host/AddWalkInModal';
+import { makeWorkshop } from './fixtures';
 
 function session(
   id: string,
@@ -68,7 +69,7 @@ function makeSessions(): Session[] {
 }
 
 function makeListing(patch: Partial<Listing> = {}): Listing {
-  return {
+  return makeWorkshop({
     title: 'Clay Workshop',
     slug: 'clay',
     price: 500,
@@ -77,7 +78,7 @@ function makeListing(patch: Partial<Listing> = {}): Listing {
     defaultDate: '2026-12-31',
     sessions: makeSessions(),
     ...patch,
-  } as unknown as Listing;
+  });
 }
 
 const NAME = '#walkin-guest-name';
