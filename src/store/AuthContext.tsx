@@ -153,11 +153,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       waitOver = true;
       // A stalled refresh leaves the session saved. Without it auth-js drops the late refresh.
       if (error && removeStoredAuthSession()) {
-        // With nothing saved this sends no request: it only tells the other tabs.
-        // Promise.resolve starts it, because the lazy client runs a call only when it is awaited.
-        void Promise.resolve(supabase.auth.signOut({ scope: 'local' })).catch(
-          () => undefined,
-        );
+        // With nothing saved, signOut sends no request and only tells the other tabs.
+        // Read first: while auth-js still starts, both calls wait for the stalled refresh, and someone may sign in meanwhile.
+        void (async () => {
+          const { data } = await supabase.auth.getSession();
+          if (!data.session) await supabase.auth.signOut({ scope: 'local' });
+        })().catch(() => undefined);
       }
     } finally {
       changeSession(null);

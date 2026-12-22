@@ -50,6 +50,10 @@ let newSignIn: unknown;
 let refreshDown: boolean;
 let userId: string | null;
 let signOut: () => Promise<void>;
+let signIn: (
+  email: string,
+  password: string,
+) => Promise<{ error: string | null }>;
 
 async function settle() {
   await act(async () => {
@@ -60,11 +64,13 @@ async function settle() {
 async function openApp() {
   const { AuthProvider } = await import('../../src/store/AuthContext');
   const { useAuthSession } = await import('../../src/store/auth');
+  const { useAuthActions } = await import('../../src/store/useAuthActions');
   const { createQueryClient } = await import('../../src/lib/queryClient');
   function Probe() {
     const auth = useAuthSession();
     userId = auth.user?.id ?? null;
     signOut = auth.signOutAuth;
+    signIn = useAuthActions().signInWithPassword;
     return null;
   }
   await act(async () =>
@@ -138,6 +144,19 @@ async function openSignedInThenExpire() {
   store('u1', -60);
 }
 
+// Each sign-in gets its own tokens, also for the same User
+async function signInAs(id: string, token: string) {
+  newSignIn = {
+    ...sessionFor(id, 3600),
+    access_token: token,
+    refresh_token: `refresh-${token}`,
+  };
+  await act(async () => {
+    expect(await signIn('new@example.test', 'x')).toEqual({ error: null });
+  });
+  await settle();
+}
+
 describe('sign-out with an expired token and a refresh that stalls', () => {
   it('leaves no saved session, and keeps the other saved data', async () => {
     await openSignedInThenExpire();
@@ -196,22 +215,7 @@ describe('a new sign-in while the refresh of the old sign-out still stalls', () 
   ])('stays when the refresh %s', async (_name, nextId, answer) => {
     await openSignedInThenExpire();
     await signOutAndWait();
-    // Each sign-in gets its own tokens, also for the same User
-    newSignIn = {
-      ...sessionFor(nextId, 3600),
-      access_token: 'new',
-      refresh_token: 'refresh-new',
-    };
-    const { supabase } = await import('../../src/lib/supabase');
-    await act(async () => {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: 'new@example.test',
-        password: 'x',
-      });
-      expect(error).toBeNull();
-    });
-    await settle();
-    expect(userId).toBe(nextId);
+    await signInAs(nextId, 'new');
 
     refreshDown = true;
     refresh.finish(answer());
@@ -222,6 +226,33 @@ describe('a new sign-in while the refresh of the old sign-out still stalls', () 
     expect(userId).toBe(nextId);
     expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').access_token).toBe(
       'new',
+    );
+    expect(requests.filter((r) => r.includes('/logout'))).toEqual([]);
+  });
+});
+
+describe('a refresh that stalls from the start of the app', () => {
+  it('does not end a later sign-in when someone signed in and out before it ends', async () => {
+    store('u1', -60);
+    await openApp();
+    // The app stops waiting for the saved session and shows the signed-out screen
+    await vi.waitFor(async () => {
+      await settle();
+      expect(requests.some((r) => r.includes('/token'))).toBe(true);
+    });
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    await settle();
+    await signInAs('u2', 'second');
+    expect(userId).toBe('u2');
+    await signOutAndWait();
+    expect(savedKeys()).toEqual([]);
+    await signInAs('u3', 'third');
+
+    refresh.finish(json(sessionFor('u1', 3600)));
+    await settle();
+    expect(userId).toBe('u3');
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').access_token).toBe(
+      'third',
     );
     expect(requests.filter((r) => r.includes('/logout'))).toEqual([]);
   });
