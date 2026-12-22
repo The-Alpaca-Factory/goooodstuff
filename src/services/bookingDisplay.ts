@@ -73,7 +73,7 @@ export function getBookingStatusDisplay(
           code: 'refunded',
           label: 'Refunded',
           shortLabel: 'Refunded',
-          tone: 'neutral',
+          tone: 'confirmed',
           isTicketIssued: false,
         };
       case 'cancelled':
