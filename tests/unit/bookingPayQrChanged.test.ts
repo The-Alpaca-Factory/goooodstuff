@@ -32,6 +32,8 @@ vi.mock('../../src/components/booking/useLiveListing', () => ({
   useLiveListing: () => ({
     liveListing: mocks.live,
     refreshListing: mocks.refreshListing,
+    recheckListing: vi.fn(),
+    cancelListingRead: vi.fn(),
     fetchingListing: mocks.fetching,
   }),
 }));

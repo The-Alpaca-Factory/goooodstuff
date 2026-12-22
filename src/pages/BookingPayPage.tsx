@@ -38,7 +38,7 @@ import { PromptPayQrCard } from '../components/booking/PromptPayQrCard';
 import { QrChangedNotice } from '../components/booking/QrChangedNotice';
 import { useShownPromptPayQr } from '../components/booking/useShownPromptPayQr';
 import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
-import type { Session } from '../types';
+import { useHeldSession } from '../components/booking/useHeldSession';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { computeBookingTotal } from '../utils/bookingTotal';
@@ -53,7 +53,6 @@ import { isSafeQrImageUrl } from '../utils/url';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import {
   pickCheckoutDate,
-  pickCheckoutSession,
   pickCheckoutTime,
 } from '../utils/bookingSessionSelection';
 import { resolveInitialContact } from '../utils/bookingContact';
@@ -110,6 +109,8 @@ export default function BookingPayPage() {
   const {
     liveListing: listing,
     refreshListing,
+    recheckListing,
+    cancelListingRead,
     fetchingListing,
   } = useLiveListing(slug);
   const latestQr = isSafeQrImageUrl(listing?.promptPayQr?.qrImageUrl)
@@ -123,15 +124,7 @@ export default function BookingPayPage() {
   } = useShownPromptPayQr(latestQr);
   const hasStaticPromptPay = Boolean(staticPromptPay?.qrImageUrl);
 
-  const sessions = useMemo(
-    () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
-    [listing],
-  );
-
-  const selectedSession = useMemo<Session | null>(
-    () => pickCheckoutSession(sessions, searchParams),
-    [sessions, searchParams],
-  );
+  const selectedSession = useHeldSession(listing?.sessions ?? [], searchParams);
 
   const selectedDate = useMemo(
     () =>
@@ -178,6 +171,8 @@ export default function BookingPayPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const attemptRef = useRef<AttemptState>({ current: null });
+  // Stays set after a Booking is made, so no read can put a notice over it
+  const submittingRef = useRef(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const copyIdTimerRef = useRef<number | null>(null);
@@ -191,6 +186,25 @@ export default function BookingPayPage() {
     );
     if (nextContact) setGuestContact(nextContact);
   }, [dbProfile?.contact_phone_or_line, profile.contact, guestContact]);
+
+  // The Guest comes back from the banking app: the QR or the Seats may have changed
+  useEffect(() => {
+    const recheck = () => {
+      if (document.visibilityState === 'visible' && !submittingRef.current) {
+        recheckListing();
+      }
+    };
+    // Safari can restore a page from the back/forward cache with no visibility change
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) recheck();
+    };
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      document.removeEventListener('visibilitychange', recheck);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [recheckListing]);
 
   useEffect(() => {
     return () => {
@@ -428,6 +442,9 @@ export default function BookingPayPage() {
       return;
     }
 
+    submittingRef.current = true;
+    cancelListingRead();
+
     const outcome = user
       ? await runBookingAttempt(
           attemptRef.current,
@@ -466,8 +483,12 @@ export default function BookingPayPage() {
       : null;
     setIsSubmitting(false);
 
-    if (!outcome) return;
+    if (!outcome) {
+      submittingRef.current = false;
+      return;
+    }
     if (outcome.kind === 'check_failed') {
+      submittingRef.current = false;
       setErrorMsg(outcome.error);
       return;
     }
@@ -477,6 +498,7 @@ export default function BookingPayPage() {
         : outcome.result;
 
     if (result.failedAt === 'upload') {
+      submittingRef.current = false;
       setErrorMsg(
         outcome.kind === 'created' && outcome.lostConnection
           ? LOST_CONNECTION_MESSAGE
@@ -489,6 +511,7 @@ export default function BookingPayPage() {
     if (slug) invalidateListingCache(slug);
 
     if (result.error || !result.booking) {
+      submittingRef.current = false;
       setErrorMsg(
         outcome.kind === 'created' && outcome.lostConnection
           ? LOST_CONNECTION_MESSAGE
