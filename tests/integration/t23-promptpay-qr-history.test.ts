@@ -11,6 +11,7 @@ import {
   futureIsoRange,
   uniqueSuffix,
 } from './helpers/fixtures';
+import { openTransaction } from './helpers/openTransaction';
 import {
   createAdminClient,
   createAnonClient,
@@ -322,6 +323,80 @@ describe('T23 (#609): Static PromptPay QR history', () => {
       .eq('id', sessionId)
       .single();
     expect(data?.booked_seats).toBe(0);
+  });
+
+  // Books the old QR while the swap is written but not committed
+  async function bookDuringSwap(listingId: string, swapSql: string) {
+    const shown = await currentQrId(listingId);
+    const sessionId = await newSession(listingId);
+    const swap = await openTransaction(swapSql);
+    try {
+      let settled = false;
+      const booking = tryBook(sessionId, shown).finally(() => {
+        settled = true;
+      });
+      await vi.waitFor(
+        async () => {
+          expect(settled || (await swap.isBlockingSomeone())).toBe(true);
+        },
+        { timeout: 10_000, interval: 100 },
+      );
+      // Without the row lock the Booking finishes here, on the QR that is being replaced
+      expect(settled).toBe(false);
+      await swap.commit();
+      const { data, error } = await booking;
+      expect(error).toBeNull();
+      return data as { id: string; paid_to_previous_qr: boolean };
+    } finally {
+      await swap.commit();
+    }
+  }
+
+  it('makes a Booking wait for a Listing QR swap in progress', async () => {
+    const listingId = await newListing();
+
+    const booking = await bookDuringSwap(
+      listingId,
+      `update public.listings set promptpay_qr_url = '${qrUrl()}', promptpay_target = '${NEW.target}' where id = '${listingId}'`,
+    );
+
+    expect(booking.paid_to_previous_qr).toBe(true);
+    expect(await targetOf(booking.id)).toBe(OLD.target);
+  });
+
+  it('makes a Booking wait for a Studio default QR swap in progress', async () => {
+    const { error } = await host.client
+      .from('studios')
+      .update({
+        default_promptpay_qr_url: qrUrl(),
+        default_promptpay_target_type: OLD.type,
+        default_promptpay_target: OLD.target,
+      })
+      .eq('id', studioId);
+    expect(error).toBeNull();
+    const { id: listingId } = await createListing(host.client, studioId, {
+      price: 500,
+      max_group_size: 4,
+      promptpay_qr_url: null,
+    });
+
+    const booking = await bookDuringSwap(
+      listingId,
+      `update public.studios set default_promptpay_qr_url = '${qrUrl()}', default_promptpay_target = '${NEW.target}' where id = '${studioId}'`,
+    );
+
+    expect(booking.paid_to_previous_qr).toBe(true);
+    expect(await targetOf(booking.id)).toBe(OLD.target);
+    // Other tests expect a Studio with no default QR
+    const cleared = await host.client
+      .from('studios')
+      .update({
+        default_promptpay_qr_url: null,
+        default_promptpay_target_type: null,
+        default_promptpay_target: null,
+      })
+      .eq('id', studioId);
+    expect(cleared.error).toBeNull();
   });
 
   it('keeps the history private', async () => {

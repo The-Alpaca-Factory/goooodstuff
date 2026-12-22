@@ -169,6 +169,14 @@ describe('receiver mismatch (200401)', () => {
     ).toBe('Paid to a different PromptPay than your QR');
   });
 
+  it('does not say a receiver mismatch was paid to the previous QR', () => {
+    const options = { confirmed: false, replaced: false, previousQr: true };
+    expect(hostSlipBadge(receiver, options)).toMatchObject({
+      label: 'Paid to a different PromptPay than your QR',
+      detail: 'Guest was shown your previous QR',
+    });
+  });
+
   it('is not replaceable and sends the Guest to the Host', () => {
     expect(canReplaceSlip(receiver, false)).toBe(false);
     expect(guestSlipState(receiver, { checking: false, queued: false })).toBe(

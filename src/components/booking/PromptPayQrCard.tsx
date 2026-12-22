@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { AlertCircle, Check, Copy, Download, QrCode } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
 import type { Listing } from '../../types';
@@ -10,6 +11,7 @@ interface PromptPayQrCardProps {
   copiedId: boolean;
   onSaveQr: () => void;
   onCopyId: () => void;
+  ref?: Ref<HTMLElement>;
 }
 
 export function PromptPayQrCard({
@@ -20,9 +22,15 @@ export function PromptPayQrCard({
   copiedId,
   onSaveQr,
   onCopyId,
+  ref,
 }: PromptPayQrCardProps) {
   return (
-    <section aria-label="Payment method" className="space-y-2">
+    <section
+      ref={ref}
+      tabIndex={-1}
+      aria-label="Payment method"
+      className="space-y-2"
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-promptpay/10 text-promptpay">
