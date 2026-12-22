@@ -1158,15 +1158,32 @@ export async function updateListingWithSessions(
   }
 
   const existingSessions = rowsFrom<DbSessionRow>(existingSessionRows);
+  const desiredSessions = normalizeDesiredSessions(input);
+  const hasUpcoming = existingSessions.some((s) =>
+    isUpcomingSession({ status: s.status, startsAt: s.starts_at }),
+  );
+
+  // The form refuses removing the last upcoming Session, so only a form with old data gets here
+  if (
+    input.status === 'published' &&
+    hasUpcoming &&
+    !desiredSessions.some((s) =>
+      isUpcomingSession({ status: 'open', startsAt: s.startsAt }),
+    )
+  ) {
+    return {
+      listing: null,
+      error:
+        'The dates of this workshop were changed elsewhere, so nothing was saved. Open the workshop again to see them.',
+    };
+  }
 
   // A Published Listing with no upcoming Session keeps its past Sessions as they are
   let keepExisting = false;
   if (
     input.status === 'published' &&
-    existingSessions.some((s) => s.status !== 'cancelled') &&
-    !existingSessions.some((s) =>
-      isUpcomingSession({ status: s.status, startsAt: s.starts_at }),
-    )
+    !hasUpcoming &&
+    existingSessions.some((s) => s.status !== 'cancelled')
   ) {
     const { data: current, error: currentError } = await readSavedStatus();
     if (currentError) {
@@ -1180,7 +1197,7 @@ export async function updateListingWithSessions(
 
   const planned = planSessionChanges(
     existingSessions,
-    normalizeDesiredSessions(input),
+    desiredSessions,
     keepExisting,
   );
   if (planned.error !== null) {

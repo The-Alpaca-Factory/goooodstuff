@@ -486,10 +486,11 @@ function ListingFormScreen() {
     [existingListing?.sessions],
   );
 
-  const maxBookedSeats = useMemo(
-    () => getMaxBookedSeats(existingListing?.sessions),
-    [existingListing?.sessions],
-  );
+  const upcomingSessionRequired = needsUpcomingSession(existingListing);
+  // With no upcoming Session a save changes no past one, so their booked Seats set no minimum
+  const maxBookedSeats = upcomingSessionRequired
+    ? getMaxBookedSeats(existingListing?.sessions)
+    : 0;
 
   if (
     !loadingInitial &&
@@ -627,7 +628,7 @@ function ListingFormScreen() {
               form={form}
               bookedCountsBySessionTime={bookedCountsBySessionTime}
               maxBookedSeats={maxBookedSeats}
-              upcomingSessionRequired={needsUpcomingSession(existingListing)}
+              upcomingSessionRequired={upcomingSessionRequired}
             />
             <div className="h-px bg-border/70" />
             <ListingPricingSection

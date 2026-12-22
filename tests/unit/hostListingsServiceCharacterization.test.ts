@@ -701,6 +701,26 @@ describe('updateListingWithSessions with only past Sessions', () => {
     expect(res.error).toMatch(/Cannot lower capacity/);
   });
 
+  it('refuses a stale form that would drop the upcoming Session', async () => {
+    const { res, seq } = await save(published, { images: [] }, [
+      ...past,
+      existingSession({ id: 'ss4', starts_at: '2026-12-25T03:00:00.000Z' }),
+    ]);
+    expect(res).toEqual({
+      listing: null,
+      error: expect.stringMatching(/changed elsewhere/),
+    });
+    expect(seq).toEqual(['from:sessions:select.eq']);
+  });
+
+  it('saves when the last Session started after the form opened', async () => {
+    vi.setSystemTime(new Date('2026-12-21T03:00:00.001Z'));
+    const { res } = await save(published, {
+      slots: { '2026-12-21': ['10:00'] },
+    });
+    expect(res.error).toBeNull();
+  });
+
   it('stops before any write when the status read fails', async () => {
     const { res, seq } = await save(fail('read failed'));
     expect(res).toEqual({ listing: null, error: 'read failed' });

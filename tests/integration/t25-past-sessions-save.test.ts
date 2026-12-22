@@ -145,4 +145,51 @@ describe('T25 (#637): saving a Published Listing with only past Sessions', () =>
     expect(await sessionsOf(listing.id)).toEqual(sessionsBefore);
     expect((await readBooking()).data).toEqual(bookingBefore);
   });
+
+  it.each([
+    ['a past Session', true],
+    ['no Session', false],
+  ])(
+    'refuses a stale form opened with %s once another tab added a date',
+    async (_, withPast) => {
+      const listing = await createListing(host.client, studioId, {
+        google_maps_url: 'https://maps.app.goo.gl/t25',
+        categories: ['Craft'],
+        images: [{ url: 'https://example.com/cover.png', alt: 'Cover' }],
+        about: { intro: 'Old.', steps: [], included: [], goodToKnow: [] },
+      });
+      if (withPast) {
+        await createSession(host.client, listing.id, {
+          ...range(-3),
+          capacity: 5,
+        });
+      }
+      const read = await fetchMyListingBySlug(listing.slug, {
+        client: host.client,
+      });
+      await createSession(host.client, listing.id, range(4));
+      const sessionsBefore = await sessionsOf(listing.id);
+
+      const saved = await updateListingWithSessions(
+        read.listing!.id!,
+        buildWizardSubmissionInput(
+          {
+            ...buildWizardFormValuesFromListing(read.listing!, read.studio),
+            description: 'New description.',
+          },
+          'published',
+          read.studio,
+        ),
+        { client: host.client },
+      );
+      expect(saved.error).toMatch(/changed elsewhere/);
+      expect(await sessionsOf(listing.id)).toEqual(sessionsBefore);
+      const { data } = await admin
+        .from('listings')
+        .select('about')
+        .eq('id', listing.id)
+        .single();
+      expect(data?.about).toMatchObject({ intro: 'Old.' });
+    },
+  );
 });
