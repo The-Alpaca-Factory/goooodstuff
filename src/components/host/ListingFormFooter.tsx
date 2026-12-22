@@ -1,5 +1,12 @@
+import type { RefObject } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, ArrowRight, Clock } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Clock,
+  Loader2,
+} from 'lucide-react';
 import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
 import type { ListingStatus, StudioVerificationStatus } from '../../types';
@@ -15,6 +22,8 @@ interface ListingFormFooterProps {
   isEditMode: boolean;
   listingStatus: ListingStatus | undefined;
   isSubmitting: boolean;
+  isUploading: boolean;
+  saveChangesRef: RefObject<HTMLButtonElement | null>;
   onSubmit: (targetStatus: ListingStatus) => void | Promise<void>;
 }
 
@@ -31,10 +40,13 @@ export function ListingFormFooter({
   isEditMode,
   listingStatus,
   isSubmitting,
+  isUploading,
+  saveChangesRef,
   onSubmit,
 }: ListingFormFooterProps) {
   const offline = !useOnline();
   const isPublished = isEditMode && listingStatus === 'published';
+  const saveBlocked = isSubmitting || isUploading || offline;
 
   return (
     <footer className="shrink-0 border-t border-border bg-background/95 px-5 pb-5 pt-3 backdrop-blur-xs">
@@ -88,6 +100,20 @@ export function ListingFormFooter({
 
       {offline && <OfflineReason action="save or publish" className="mb-2.5" />}
 
+      {isUploading && (
+        <p
+          role="status"
+          className="mb-2.5 flex items-center justify-center gap-1.5 text-center text-[12px] font-semibold text-muted-foreground"
+        >
+          <Loader2
+            size={13}
+            className="shrink-0 animate-spin"
+            aria-hidden="true"
+          />
+          Wait for the upload to finish
+        </p>
+      )}
+
       <div className="flex items-center gap-1.5">
         {activeStep > 1 && (
           <button
@@ -104,8 +130,9 @@ export function ListingFormFooter({
         {isPublished ? (
           <>
             <button
+              ref={saveChangesRef}
               type="button"
-              disabled={isSubmitting || paidPublishBlocked || offline}
+              disabled={saveBlocked || paidPublishBlocked}
               title={
                 paidPublishBlocked
                   ? 'Host Verification approval is required before publishing paid workshops'
@@ -133,7 +160,7 @@ export function ListingFormFooter({
           <>
             <button
               type="button"
-              disabled={isSubmitting || offline}
+              disabled={saveBlocked}
               onClick={() => void onSubmit('paused')}
               className={`${FOOTER_BTN_BASE} shrink-0 border border-border bg-card px-3 text-[11px] tracking-[0.03em] text-foreground hover:bg-secondary`}
             >
@@ -153,7 +180,7 @@ export function ListingFormFooter({
             ) : (
               <button
                 type="button"
-                disabled={isSubmitting || paidPublishBlocked || offline}
+                disabled={saveBlocked || paidPublishBlocked}
                 title={
                   paidPublishBlocked
                     ? 'Host Verification approval is required before publishing paid workshops'

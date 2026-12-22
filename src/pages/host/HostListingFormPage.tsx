@@ -37,6 +37,10 @@ import { ListingPromptPaySection } from '../../components/host/ListingPromptPayS
 import { ListingScheduleSection } from '../../components/host/ListingScheduleSection';
 import { useListingForm } from '../../components/host/useListingForm';
 import {
+  useUploadTracker,
+  type StartUpload,
+} from '../../components/host/useUploadTracker';
+import {
   buildWizardSubmissionInput,
   canPublishWizardListing,
   getBookedCountsBySessionTime,
@@ -105,7 +109,12 @@ function ListingFormScreen() {
     nextQr: PromptPayQrConfig;
   } | null>(null);
 
+  const { isUploading, runningRef, startUpload } = useUploadTracker();
+
   const afterSaveRedirectRef = useRef<string | null>(null);
+  const saveChangesRef = useRef<HTMLButtonElement>(null);
+  const saveRunningRef = useRef(false);
+  const fileRefusedRef = useRef(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -331,12 +340,17 @@ function ListingFormScreen() {
     }
     if (existingListing?.slug) invalidateListingCache(existingListing.slug);
     if (result.listing.slug) invalidateListingCache(result.listing.slug);
-    showToast(
+    const savedMessage =
       targetStatus === 'published'
         ? isEditMode
           ? 'Workshop changes published'
           : 'Workshop published to Discover'
-        : 'Workshop saved as draft',
+        : 'Workshop saved as draft';
+    // The page closes now, so the message under the uploader is gone
+    showToast(
+      fileRefusedRef.current
+        ? `${savedMessage}. The new file was not added.`
+        : savedMessage,
     );
     const redirectPath = afterSaveRedirectRef.current;
     afterSaveRedirectRef.current = null;
@@ -352,19 +366,39 @@ function ListingFormScreen() {
     values: ListingWizardValues,
     targetStatus: ListingStatus,
   ) => {
+    saveRunningRef.current = true;
+    fileRefusedRef.current = false;
     setIsSubmitting(true);
     try {
       await persistListing(values, targetStatus);
     } finally {
+      saveRunningRef.current = false;
       setIsSubmitting(false);
     }
   };
 
-  // Runs after validation: a different QR on a Published Paid Listing waits for the Host to confirm
+  // A file that arrives during a save would be left out of it
+  const startFileUpload: StartUpload = () => {
+    if (saveRunningRef.current) {
+      fileRefusedRef.current = true;
+      return null;
+    }
+    // An open QR dialog holds the values from before this file
+    setPendingQrChange(null);
+    return startUpload();
+  };
+
+  // Every save goes through here. A different QR on a Published Paid Listing waits for the Host to confirm
   const confirmOrSave = (
     values: ListingWizardValues,
     targetStatus: ListingStatus,
+    qrConfirmed = false,
   ) => {
+    // An upload can start during validation or under the dialog: saving now would leave the new file out
+    if (runningRef.current > 0) {
+      afterSaveRedirectRef.current = null;
+      return;
+    }
     const savedQr =
       existingListing?.status === 'published'
         ? existingListing.promptPayQr
@@ -375,6 +409,7 @@ function ListingFormScreen() {
       activeStudio,
     ).promptPayQr;
     if (
+      !qrConfirmed &&
       savedQr?.qrImageUrl &&
       nextQr &&
       nextQr.qrImageUrl !== savedQr.qrImageUrl
@@ -551,7 +586,12 @@ function ListingFormScreen() {
             aria-hidden={activeStep !== 1}
             className="space-y-6"
           >
-            <ListingPhotosSection sectionRef={photosRef} form={form} />
+            <ListingPhotosSection
+              sectionRef={photosRef}
+              form={form}
+              onUploadStart={startFileUpload}
+              isSaving={isSubmitting || formSubmitting}
+            />
             <div className="h-px bg-border/70" />
             <ListingVideoSection sectionRef={videoRef} form={form} />
             <div className="h-px bg-border/70" />
@@ -592,6 +632,7 @@ function ListingFormScreen() {
                 isEditMode && existingListing?.status === 'published'
               }
               isSubmitting={isSubmitting || formSubmitting}
+              isUploading={isUploading}
               onSaveDraftAndVerify={handleSaveDraftAndVerify}
             />
           </div>
@@ -605,6 +646,8 @@ function ListingFormScreen() {
               sectionRef={promptPayRef}
               form={form}
               activeStudio={activeStudio}
+              onUploadStart={startFileUpload}
+              isSaving={isSubmitting || formSubmitting}
             />
           </div>
         </div>
@@ -619,6 +662,8 @@ function ListingFormScreen() {
           isEditMode={isEditMode}
           listingStatus={existingListing?.status}
           isSubmitting={isSubmitting || formSubmitting}
+          isUploading={isUploading}
+          saveChangesRef={saveChangesRef}
           onSubmit={handleSubmit}
         />
       </div>
@@ -626,15 +671,17 @@ function ListingFormScreen() {
         <ConfirmQrChangeModal
           savedQr={pendingQrChange.savedQr}
           nextQr={pendingQrChange.nextQr}
+          returnFocusRef={saveChangesRef}
           onCancel={() => {
             afterSaveRedirectRef.current = null;
             setPendingQrChange(null);
           }}
           onConfirm={() => {
             setPendingQrChange(null);
-            void saveListing(
+            void confirmOrSave(
               pendingQrChange.values,
               pendingQrChange.targetStatus,
+              true,
             );
           }}
         />

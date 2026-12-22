@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { QrCode } from 'lucide-react';
 import type { PromptPayQrConfig } from '../../types';
 import { describePromptPayTarget } from '../../utils/promptpayQr';
@@ -8,7 +8,12 @@ interface ConfirmQrChangeModalProps {
   nextQr: PromptPayQrConfig;
   onCancel: () => void;
   onConfirm: () => void;
+  // The opener is disabled during validation, so the focused element at mount is the page body
+  returnFocusRef: RefObject<HTMLElement | null>;
 }
+
+// Longer than the gap between the taps of a double tap
+const TAP_SHIELD_MS = 400;
 
 function accountText({ promptPayTarget }: PromptPayQrConfig) {
   return promptPayTarget
@@ -21,6 +26,7 @@ export function ConfirmQrChangeModal({
   nextQr,
   onCancel,
   onConfirm,
+  returnFocusRef,
 }: ConfirmQrChangeModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const onCancelRef = useRef(onCancel);
@@ -32,9 +38,15 @@ export function ConfirmQrChangeModal({
     confirmed.current = true;
     onConfirm();
   };
+  // The second tap of a double tap must not cancel or confirm the dialog that the first one opened
+  const [shielded, setShielded] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setShielded(false), TAP_SHIELD_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
+    const returnTo = returnFocusRef.current;
     const buttons = () => [
       ...panelRef.current!.querySelectorAll<HTMLButtonElement>('button'),
     ];
@@ -54,9 +66,9 @@ export function ConfirmQrChangeModal({
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      previous?.focus();
+      returnTo?.focus();
     };
-  }, []);
+  }, [returnFocusRef]);
 
   return (
     <div
@@ -131,6 +143,13 @@ export function ConfirmQrChangeModal({
           </div>
         </div>
       </div>
+      {shielded && (
+        <div
+          data-testid="tap-shield"
+          aria-hidden="true"
+          className="absolute inset-0 z-20"
+        />
+      )}
     </div>
   );
 }

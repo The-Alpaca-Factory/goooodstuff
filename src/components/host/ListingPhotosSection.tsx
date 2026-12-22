@@ -7,15 +7,20 @@ import {
   fieldError,
   type ListingFormApi,
 } from './useListingForm';
+import type { StartUpload } from './useUploadTracker';
 
 interface ListingPhotosSectionProps {
   sectionRef: RefObject<HTMLElement | null>;
   form: ListingFormApi;
+  onUploadStart: StartUpload;
+  isSaving: boolean;
 }
 
 export function ListingPhotosSection({
   sectionRef,
   form,
+  onUploadStart,
+  isSaving,
 }: ListingPhotosSectionProps) {
   const count = useSelector(form.store, (state) => state.values.images.length);
   return (
@@ -34,6 +39,8 @@ export function ListingPhotosSection({
               field.setValue(next, { dontValidate: true });
               if (next.length > 0) clearListingErrors(form, 'images');
             }}
+            onUploadStart={onUploadStart}
+            isSaving={isSaving}
             error={fieldError(field.state.meta.errors)}
           />
         )}
