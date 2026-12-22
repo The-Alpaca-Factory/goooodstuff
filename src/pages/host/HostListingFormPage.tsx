@@ -46,6 +46,7 @@ import {
   getBookedCountsBySessionTime,
   getFirstWizardErrorStep,
   getMaxBookedSeats,
+  getStartedSessionKeys,
   hasStudioDefaultLocation,
   isWizardPaidPublishBlocked,
   needsUpcomingSession,
@@ -174,13 +175,8 @@ function ListingFormScreen() {
     () => ({
       studioVerificationStatus,
       studioDefaultGoogleMapsUrl: activeStudio?.default_google_maps_url,
-      savedListing: existingListing,
     }),
-    [
-      studioVerificationStatus,
-      activeStudio?.default_google_maps_url,
-      existingListing,
-    ],
+    [studioVerificationStatus, activeStudio?.default_google_maps_url],
   );
 
   // Section & field refs for smooth scroll/focus to first validation error
@@ -281,11 +277,13 @@ function ListingFormScreen() {
     values: ListingWizardValues,
     targetStatus: ListingStatus,
   ) => {
-    const dbInput = buildWizardSubmissionInput(
-      values,
-      targetStatus,
-      activeStudio,
-    );
+    const dbInput = {
+      ...buildWizardSubmissionInput(values, targetStatus, activeStudio),
+      loadedSessions: loadedListing?.sessions?.map(({ id, startsAt }) => ({
+        id,
+        startsAt,
+      })),
+    };
 
     const result =
       isEditMode && existingListing?.id
@@ -426,7 +424,7 @@ function ListingFormScreen() {
     return saveListing(values, targetStatus);
   };
 
-  const { form, submitAs } = useListingForm({
+  const { form, submitAs, loadedListing } = useListingForm({
     existingListing,
     isEditMode,
     activeStudio: formStudio,
@@ -435,10 +433,11 @@ function ListingFormScreen() {
     onSubmit: confirmOrSave,
     onSubmitInvalid: (values, targetStatus) => {
       afterSaveRedirectRef.current = null;
+      const context = { ...validationContext, savedListing: loadedListing };
       const errors =
         targetStatus === 'paused'
-          ? validateDraftListing(values, validationContext)
-          : validatePublishListing(values, validationContext);
+          ? validateDraftListing(values, context)
+          : validatePublishListing(values, context);
       scrollToFirstError(errors);
     },
   });
@@ -486,10 +485,12 @@ function ListingFormScreen() {
     [existingListing?.sessions],
   );
 
-  const maxBookedSeats = useMemo(
-    () => getMaxBookedSeats(existingListing?.sessions),
-    [existingListing?.sessions],
+  // Not memoised: a Session can start while the form is open
+  const maxBookedSeats = getMaxBookedSeats(
+    existingListing?.sessions,
+    existingListing?.status,
   );
+  const lockedSessionKeys = getStartedSessionKeys(loadedListing);
 
   if (
     !loadingInitial &&
@@ -627,7 +628,8 @@ function ListingFormScreen() {
               form={form}
               bookedCountsBySessionTime={bookedCountsBySessionTime}
               maxBookedSeats={maxBookedSeats}
-              upcomingSessionRequired={needsUpcomingSession(existingListing)}
+              lockedSessionKeys={lockedSessionKeys}
+              upcomingSessionRequired={needsUpcomingSession(loadedListing)}
             />
             <div className="h-px bg-border/70" />
             <ListingPricingSection
@@ -651,6 +653,7 @@ function ListingFormScreen() {
           >
             <ListingPromptPaySection
               sectionRef={promptPayRef}
+              lockedSessionKeys={lockedSessionKeys}
               form={form}
               activeStudio={activeStudio}
               onUploadStart={startFileUpload}

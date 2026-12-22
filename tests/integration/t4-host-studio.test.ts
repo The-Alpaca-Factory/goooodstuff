@@ -717,6 +717,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
           endsAt: string;
           capacity: number;
         }[];
+        loadedSessions?: { id: string; startsAt: string }[];
       },
     ) {
       return {
@@ -732,6 +733,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         },
         promptPayQr: { qrImageUrl: qrUrl },
         sessions: overrides.sessions,
+        loadedSessions: overrides.loadedSessions,
       };
     }
 
@@ -802,14 +804,24 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     });
 
     it('rejects deleting a booked session via updateListingWithSessions', async () => {
-      const { approvedHost, listingId, coverUrl, qrUrl, secondSess } =
-        await setupBooked();
+      const {
+        approvedHost,
+        listingId,
+        coverUrl,
+        qrUrl,
+        firstSess,
+        secondSess,
+      } = await setupBooked();
 
       const removeBookedRes = await updateListingWithSessions(
         listingId,
         listingUpdate(coverUrl, qrUrl, {
           maxGroupSize: 6,
           intro: 'Hands-on wheel throwing.',
+          loadedSessions: [firstSess, secondSess].map((row) => ({
+            id: row.id,
+            startsAt: row.starts_at,
+          })),
           sessions: [
             {
               id: secondSess.id,
@@ -837,8 +849,14 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     });
 
     it('accepts raising capacity to 5 (>= 3 booked_seats) and deleting the unbooked second session', async () => {
-      const { approvedHost, listingId, coverUrl, qrUrl, firstSess } =
-        await setupBooked();
+      const {
+        approvedHost,
+        listingId,
+        coverUrl,
+        qrUrl,
+        firstSess,
+        secondSess,
+      } = await setupBooked();
 
       const validUpdateRes = await updateListingWithSessions(
         listingId,
@@ -846,6 +864,10 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
           title: 'Bangkok Stoneware Wheel Lab (Updated)',
           maxGroupSize: 5,
           intro: 'Updated intro.',
+          loadedSessions: [firstSess, secondSess].map((row) => ({
+            id: row.id,
+            startsAt: row.starts_at,
+          })),
           sessions: [
             {
               id: firstSess.id,

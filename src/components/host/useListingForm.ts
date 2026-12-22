@@ -54,12 +54,20 @@ export function useListingForm({
     buildNewWizardFormValues(activeStudio),
   );
 
+  // The Listing the form shows. A later read is newer than what the Host sees
+  const [loadedListing, setLoadedListing] = useState<Listing>();
+  const loadedListingRef = useRef(loadedListing);
+  loadedListingRef.current = loadedListing;
+
   const form = useForm({
     defaultValues,
     onSubmitMeta: { targetStatus: 'paused' } as { targetStatus: ListingStatus },
     validators: {
       onSubmit: ({ value }) => {
-        const ctx = validationContextRef.current;
+        const ctx = {
+          ...validationContextRef.current,
+          savedListing: loadedListingRef.current,
+        };
         const errors =
           targetStatusRef.current === 'paused'
             ? validateDraftListing(value, ctx)
@@ -121,11 +129,13 @@ export function useListingForm({
     const listing = existingListingRef.current;
     if (!isEditMode || !listing) {
       filledListingId.current = null;
+      setLoadedListing(undefined);
       return;
     }
     const key = listing.id ?? listing.slug;
     if (filledListingId.current === key) return;
     filledListingId.current = key;
+    setLoadedListing(listing);
     form.reset(
       buildWizardFormValuesFromListing(listing, activeStudioRef.current),
       { keepDefaultValues: true },
@@ -133,7 +143,7 @@ export function useListingForm({
     setSubmitError(null);
   }, [form, isEditMode, existingKey, setSubmitError]);
 
-  return { form, submitAs };
+  return { form, submitAs, loadedListing };
 }
 
 export type ListingFormApi = ReturnType<typeof useListingForm>['form'];

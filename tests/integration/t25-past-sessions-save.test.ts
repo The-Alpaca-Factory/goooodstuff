@@ -8,6 +8,7 @@ import {
   buildWizardSubmissionInput,
   validatePublishListing,
 } from '../../src/utils/listingForm';
+import { extractBangkokDateAndTime } from '../../src/data/listings';
 import {
   createAdminClient,
   TestUserRegistry,
@@ -146,50 +147,145 @@ describe('T25 (#637): saving a Published Listing with only past Sessions', () =>
     expect((await readBooking()).data).toEqual(bookingBefore);
   });
 
+  // What the form page sends: its values and the Sessions it showed
+  const open = async (slug: string) => {
+    const read = await fetchMyListingBySlug(slug, { client: host.client });
+    const listing = read.listing!;
+    const values = buildWizardFormValuesFromListing(listing, read.studio);
+    const save = (over: Partial<typeof values> = {}) => {
+      const next = { ...values, ...over };
+      expect(
+        validatePublishListing(next, {
+          studioVerificationStatus: 'approved',
+          savedListing: listing,
+        }),
+      ).toEqual({});
+      return updateListingWithSessions(
+        listing.id!,
+        {
+          ...buildWizardSubmissionInput(next, 'published', read.studio),
+          loadedSessions: listing.sessions!.map(({ id, startsAt }) => ({
+            id,
+            startsAt,
+          })),
+        },
+        { client: host.client },
+      );
+    };
+    return { listing, values, save };
+  };
+
+  const freeListing = () =>
+    createListing(host.client, studioId, {
+      google_maps_url: 'https://maps.app.goo.gl/t25',
+      categories: ['Craft'],
+      images: [{ url: 'https://example.com/cover.png', alt: 'Cover' }],
+      about: { intro: 'Old.', steps: [], included: [], goodToKnow: [] },
+      max_group_size: 6,
+    });
+
+  const dayKey = (daysFromNow: number) =>
+    extractBangkokDateAndTime(range(daysFromNow).starts_at);
+
+  // Booked while upcoming, then moved into the past
+  async function pastBooked(listingId: string) {
+    const id = await createSession(host.client, listingId, {
+      ...range(3),
+      capacity: 6,
+    });
+    const { data, error } = await guest.client.rpc('create_free_booking', {
+      p_session_id: id,
+      p_adults: 4,
+      p_youths: 0,
+      p_guest_name: 'Guest',
+      p_guest_contact: '081-000-0000',
+    });
+    expect(error).toBeNull();
+    const moved = await admin.from('sessions').update(range(-3)).eq('id', id);
+    expect(moved.error).toBeNull();
+    const booking = () =>
+      admin.from('bookings').select('*').eq('id', data!.id).single();
+    return { id, booking };
+  }
+
+  it('lowers the group size with an upcoming Session, then saves a title (#646)', async () => {
+    const listing = await freeListing();
+    const past = await pastBooked(listing.id);
+    const upcoming = await createSession(host.client, listing.id, {
+      ...range(4),
+      capacity: 6,
+    });
+    const find = async (id: string) =>
+      (await sessionsOf(listing.id)).find((s) => s.id === id)!;
+    const pastBefore = await find(past.id);
+    const bookingBefore = (await past.booking()).data;
+
+    const lowered = await (await open(listing.slug)).save({ maxGroupSize: 3 });
+    expect(lowered.error).toBeNull();
+    expect((await find(upcoming)).capacity).toBe(3);
+
+    const titled = await (
+      await open(listing.slug)
+    ).save({ title: 'New title' });
+    expect(titled.error).toBeNull();
+    expect(titled.listing?.title).toBe('New title');
+    expect(await find(past.id)).toEqual(pastBefore);
+    expect((await past.booking()).data).toEqual(bookingBefore);
+  });
+
+  it('adds a date below past booked Seats, then saves a title (#646)', async () => {
+    const listing = await freeListing();
+    const past = await pastBooked(listing.id);
+    const before = await sessionsOf(listing.id);
+    const { dateIso, time } = dayKey(5);
+
+    const first = await open(listing.slug);
+    const added = await first.save({
+      maxGroupSize: 3,
+      sessionTimes: { ...first.values.sessionTimes, [dateIso]: [time] },
+    });
+    expect(added.error).toBeNull();
+
+    const titled = await (
+      await open(listing.slug)
+    ).save({ title: 'New title' });
+    expect(titled.error).toBeNull();
+    const after = await sessionsOf(listing.id);
+    expect(after).toHaveLength(2);
+    expect(after.find((s) => s.id === past.id)).toEqual(before[0]);
+  });
+
   it.each([
     ['a past Session', true],
     ['no Session', false],
   ])(
-    'refuses a stale form opened with %s once another tab added a date',
+    'keeps both dates when two forms opened with %s each add one',
     async (_, withPast) => {
-      const listing = await createListing(host.client, studioId, {
-        google_maps_url: 'https://maps.app.goo.gl/t25',
-        categories: ['Craft'],
-        images: [{ url: 'https://example.com/cover.png', alt: 'Cover' }],
-        about: { intro: 'Old.', steps: [], included: [], goodToKnow: [] },
-      });
+      const listing = await freeListing();
       if (withPast) {
         await createSession(host.client, listing.id, {
           ...range(-3),
           capacity: 5,
         });
       }
-      const read = await fetchMyListingBySlug(listing.slug, {
-        client: host.client,
+      const [tabA, tabB] = [await open(listing.slug), await open(listing.slug)];
+      const [dateB, dateA] = [dayKey(4), dayKey(5)];
+      const add = (form: typeof tabA, key: typeof dateA) => ({
+        sessionTimes: {
+          ...form.values.sessionTimes,
+          [key.dateIso]: [key.time],
+        },
       });
-      await createSession(host.client, listing.id, range(4));
-      const sessionsBefore = await sessionsOf(listing.id);
 
-      const saved = await updateListingWithSessions(
-        read.listing!.id!,
-        buildWizardSubmissionInput(
-          {
-            ...buildWizardFormValuesFromListing(read.listing!, read.studio),
-            description: 'New description.',
-          },
-          'published',
-          read.studio,
-        ),
-        { client: host.client },
-      );
-      expect(saved.error).toMatch(/changed elsewhere/);
-      expect(await sessionsOf(listing.id)).toEqual(sessionsBefore);
-      const { data } = await admin
-        .from('listings')
-        .select('about')
-        .eq('id', listing.id)
-        .single();
-      expect(data?.about).toMatchObject({ intro: 'Old.' });
+      expect((await tabB.save(add(tabB, dateB))).error).toBeNull();
+      const bSession = (await sessionsOf(listing.id)).at(-1)!;
+      const saved = await tabA.save(add(tabA, dateA));
+      expect(saved.error).toBeNull();
+
+      const after = await sessionsOf(listing.id);
+      expect(after).toHaveLength(withPast ? 3 : 2);
+      expect(after.find((s) => s.id === bSession.id)).toEqual(bSession);
+      expect(saved.listing?.sessions).toHaveLength(after.length);
     },
   );
 });

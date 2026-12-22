@@ -693,30 +693,6 @@ describe('updateListingWithSessions with only past Sessions', () => {
     expect(res.error).toMatch(/Cannot lower capacity/);
   });
 
-  it('keeps the old rules while a Session is upcoming', async () => {
-    const { res } = await save(
-      published,
-      { slots: { '2026-12-20': ['10:00'], '2026-12-25': ['10:00'] } },
-      [
-        ...past,
-        existingSession({ id: 'ss4', starts_at: '2026-12-25T03:00:00.000Z' }),
-      ],
-    );
-    expect(res.error).toMatch(/Cannot lower capacity/);
-  });
-
-  it('refuses a stale form that would drop the upcoming Session', async () => {
-    const { res, seq } = await save(published, { images: [] }, [
-      ...past,
-      existingSession({ id: 'ss4', starts_at: '2026-12-25T03:00:00.000Z' }),
-    ]);
-    expect(res).toEqual({
-      listing: null,
-      error: expect.stringMatching(/changed elsewhere/),
-    });
-    expect(seq).toEqual(['from:sessions:select.eq']);
-  });
-
   it('saves when the last Session started after the form opened', async () => {
     vi.setSystemTime(new Date('2026-12-21T03:00:00.001Z'));
     const { res } = await save(published, {
@@ -752,5 +728,179 @@ describe('updateListingWithSessions with only past Sessions', () => {
     const { res, seq } = await save(fail('read failed'));
     expect(res).toEqual({ listing: null, error: 'read failed' });
     expect(seq).toHaveLength(2);
+  });
+});
+
+describe('updateListingWithSessions on a Published Listing', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-22T04:00:00.000Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const row = (id: string, startsAt: string, over = {}) =>
+    existingSession({ id, starts_at: startsAt, ...over });
+  // 10:00 Bangkok: yesterday, one hour ago (still running) and next week
+  const past = row('past', '2026-12-21T03:00:00.000Z', { booked_seats: 5 });
+  const running = row('running', '2026-12-22T03:00:00.000Z', {
+    booked_seats: 4,
+  });
+  const upcoming = row('upcoming', '2026-12-29T03:00:00.000Z');
+  const other = row('other', '2026-12-30T03:00:00.000Z');
+  const rows = [past, running, upcoming];
+  const loadedOf = (...items: { id: string; starts_at: string }[]) =>
+    items.map((s) => ({ id: s.id, startsAt: s.starts_at }));
+  const slots = (...dates: string[]) =>
+    Object.fromEntries(dates.map((d) => [d, ['10:00']]));
+  const ALL = slots('2026-12-21', '2026-12-22', '2026-12-29');
+
+  const save = async (
+    existing: ReturnType<typeof existingSession>[],
+    over: Partial<HostListingInput>,
+  ) => {
+    const base = updateResponder({ existing: ok(existing) });
+    const { client, calls } = recordingClient((call) =>
+      call.target === 'from:listings' && call.ops[0]?.[1]?.[0] === 'id, status'
+        ? ok({ id: 'l1', status: 'published' })
+        : base(call),
+    );
+    const res = await updateListingWithSessions(
+      'l1',
+      {
+        ...INPUT,
+        status: 'published',
+        sessions: undefined,
+        slots: ALL,
+        loadedSessions: loadedOf(...rows),
+        ...over,
+      },
+      { client },
+    );
+    const writes = (op: string) =>
+      calls
+        .filter((c) => c.target === 'from:sessions')
+        .flatMap((c) => c.ops.filter(([name]) => name === op))
+        .map(([, args]) => args);
+    return {
+      res,
+      updated: calls
+        .filter((c) => c.target === 'rpc:host_update_session')
+        .map((c) => c.ops[0][1][0] as Record<string, unknown>),
+      inserted: writes('insert').flatMap(
+        (args) => args[0] as { starts_at: string }[],
+      ),
+      deleted: calls
+        .filter((c) => c.target === 'from:sessions')
+        .flatMap((c) => c.ops.filter(([name]) => name === 'in'))
+        .flatMap(([, args]) => args[1] as string[]),
+      calls,
+    };
+  };
+
+  it('writes only the upcoming Session for a new duration and Capacity', async () => {
+    const { res, updated, inserted, deleted } = await save(rows, {
+      durationHours: 1,
+      maxGroupSize: 3,
+    });
+    expect(res.error).toBeNull();
+    expect(updated).toEqual([
+      {
+        p_session_id: 'upcoming',
+        p_capacity: 3,
+        p_starts_at: '2026-12-29T03:00:00.000Z',
+        p_ends_at: '2026-12-29T04:00:00.000Z',
+      },
+    ]);
+    expect([inserted, deleted]).toEqual([[], []]);
+  });
+
+  it.each([
+    ['Weekly', 'weekly'],
+    ['Monthly', 'monthly'],
+  ] as const)(
+    'keeps started Sessions after a change to %s without them',
+    async (_, mode) => {
+      const { res, deleted, inserted, updated } = await save(rows, {
+        slots: slots('2027-01-05'),
+        scheduleConfig: { mode },
+      });
+      expect(res.error).toBeNull();
+      expect(deleted).toEqual(['upcoming']);
+      expect(updated).toEqual([]);
+      expect(inserted).toHaveLength(1);
+    },
+  );
+
+  it('keeps and never writes a date the form did not load', async () => {
+    const { res, updated, deleted } = await save([...rows, other], {
+      maxGroupSize: 9,
+    });
+    expect(res.error).toBeNull();
+    expect(updated.map((u) => u.p_session_id)).toEqual(['upcoming']);
+    expect(deleted).toEqual([]);
+  });
+
+  it('adds no second Session for a date another form added', async () => {
+    const { inserted, updated } = await save(
+      [...rows, row('other', '2026-12-30T03:00:00.000Z', { booked_seats: 6 })],
+      {
+        slots: { ...ALL, ...slots('2026-12-30') },
+        maxGroupSize: 2,
+      },
+    );
+    expect(inserted).toEqual([]);
+    expect(updated.map((u) => u.p_session_id)).toEqual(['upcoming']);
+  });
+
+  it('adds no second Session for a past date and time', async () => {
+    const { res, inserted, updated } = await save(rows, {
+      loadedSessions: loadedOf(upcoming),
+      maxGroupSize: 1,
+    });
+    expect(res.error).toBeNull();
+    expect(inserted).toEqual([]);
+    expect(updated.map((u) => u.p_session_id)).toEqual(['upcoming']);
+  });
+
+  it.each([
+    ['deleted', rows],
+    ['cancelled', [...rows, { ...other, status: 'cancelled' }]],
+  ])('does not bring back a date %s elsewhere', async (_, existing) => {
+    const { res, inserted } = await save(existing, {
+      slots: { ...ALL, ...slots('2026-12-30') },
+      loadedSessions: loadedOf(...rows, other),
+    });
+    expect(res.error).toBeNull();
+    expect(inserted).toEqual([]);
+  });
+
+  it('refuses when the only upcoming date left was removed elsewhere', async () => {
+    const { res, calls } = await save(rows, {
+      slots: slots('2026-12-30'),
+      loadedSessions: loadedOf(upcoming, other),
+    });
+    expect(res.error).toMatch(/changed elsewhere/);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('refuses removing a loaded date that has Bookings, before any write', async () => {
+    const booked = { ...upcoming, booked_seats: 2 };
+    const { res, calls } = await save([past, running, booked, other], {
+      slots: slots('2026-12-30'),
+      loadedSessions: loadedOf(past, running, booked, other),
+    });
+    expect(res.error).toBe(
+      'Cannot remove the session on Tue 29 Dec 2026 at 10:00 because 2 guest seat(s) are already booked.',
+    );
+    expect(calls).toHaveLength(2);
+  });
+
+  it('deletes nothing for a caller that does not say what it loaded', async () => {
+    const { res, deleted } = await save([...rows, other], {
+      slots: slots('2026-12-30'),
+      loadedSessions: undefined,
+    });
+    expect(res.error).toBeNull();
+    expect(deleted).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { createQueryClient } from '../../src/lib/queryClient';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioRow } from '../../src/lib/supabase';
-import type { Listing } from '../../src/types';
+import type { Listing, Session } from '../../src/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -542,6 +542,28 @@ describe('Listing form: refetch and switching during a save', () => {
     expect(text()).toContain('HOST HOME');
   });
 
+  it('sends the Sessions the form shows, not those of a later read', async () => {
+    const at = (id: string, day: string) => ({
+      id,
+      startsAt: `${day}T03:00:00.000Z`,
+      dateIso: day,
+      startTime: '10:00',
+      status: 'open',
+      bookedSeats: 0,
+    });
+    const shown = at('ss1', '2099-12-20') as Session;
+    const later = at('ss2', '2099-12-27') as Session;
+    serveListings({ a: makeListing({ sessions: [shown] }) });
+    mocks.updateListing.mockResolvedValue({ listing: null, error: 'stop' });
+    await mount('/host/a/edit');
+    serveListings({ a: makeListing({ sessions: [shown, later] }) });
+    await refreshReads();
+    await press('SAVE CHANGES');
+    expect(mocks.updateListing.mock.calls[0]![1].loadedSessions).toEqual([
+      { id: 'ss1', startsAt: shown.startsAt },
+    ]);
+  });
+
   it('keeps the buttons disabled when another Listing loads during a save', async () => {
     serveListings({
       a: makeListing(),
@@ -824,6 +846,7 @@ describe('Listing form: saving & double-click protection', () => {
         mode: 'fixed',
         capacity: 5,
       },
+      loadedSessions: [],
     });
     expect(mocks.createListing).not.toHaveBeenCalled();
     expect(mocks.track).not.toHaveBeenCalled();

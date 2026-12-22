@@ -22,6 +22,7 @@ interface ListingScheduleSectionProps {
   form: ListingFormApi;
   bookedCountsBySessionTime: Record<string, number>;
   maxBookedSeats: number;
+  lockedSessionKeys: ReadonlySet<string>;
   upcomingSessionRequired: boolean;
 }
 
@@ -30,6 +31,7 @@ export function ListingScheduleSection({
   form,
   bookedCountsBySessionTime,
   maxBookedSeats,
+  lockedSessionKeys,
   upcomingSessionRequired,
 }: ListingScheduleSectionProps) {
   const minAllowedGroupSize = Math.max(MIN_CAPACITY, maxBookedSeats);
@@ -242,6 +244,7 @@ export function ListingScheduleSection({
               sessionTimes={field.state.value}
               scheduleConfig={scheduleConfig}
               bookedCountsBySessionTime={bookedCountsBySessionTime}
+              lockedSessionKeys={lockedSessionKeys}
               onChange={(nextTimes, nextConfig) => {
                 field.setValue(nextTimes, { dontValidate: true });
                 form.setFieldValue('scheduleConfig', nextConfig, {

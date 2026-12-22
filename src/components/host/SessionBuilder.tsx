@@ -21,6 +21,7 @@ import type {
   WeeklyWindowPreset,
 } from '../../types';
 import { formatDateShort } from '../../utils/format';
+import { countSessionKeys } from '../../utils/listingForm';
 import {
   applyFixedDatesTimes,
   daysInMonthUtc,
@@ -198,6 +199,8 @@ function RoundTimePicker({
   );
 }
 
+const NO_LOCKED_SESSIONS: ReadonlySet<string> = new Set();
+
 interface SessionBuilderProps {
   sessionTimes: Record<string, string[]>;
   scheduleConfig: ListingScheduleConfig;
@@ -207,6 +210,8 @@ interface SessionBuilderProps {
   ) => void;
   /** Optional map of `${dateIso}|${time}` -> booked seat count to protect booked sessions */
   bookedCountsBySessionTime?: Record<string, number>;
+  /** `${dateIso}|${time}` of saved Sessions that have started: shown, never changed */
+  lockedSessionKeys?: ReadonlySet<string>;
   error?: string;
 }
 
@@ -215,6 +220,7 @@ export function SessionBuilder({
   scheduleConfig,
   onChange,
   bookedCountsBySessionTime = {},
+  lockedSessionKeys = NO_LOCKED_SESSIONS,
   error,
 }: SessionBuilderProps) {
   const todayIso = useMemo(() => getBangkokDateIso(), []);
@@ -244,18 +250,24 @@ export function SessionBuilder({
 
   const getBookedCount = (dateIso: string, time: string): number =>
     bookedCountsBySessionTime[`${dateIso}|${time}`] ?? 0;
+  const isLocked = (dateIso: string, time: string): boolean =>
+    lockedSessionKeys.has(`${dateIso}|${time}`);
 
   const bookedRoundsCount = useMemo(() => {
     let count = 0;
     for (const [dateIso, times] of Object.entries(sessionTimes)) {
       for (const t of times ?? []) {
-        if ((bookedCountsBySessionTime[`${dateIso}|${t}`] ?? 0) > 0) {
+        const key = `${dateIso}|${t}`;
+        if (
+          (bookedCountsBySessionTime[key] ?? 0) > 0 &&
+          !lockedSessionKeys.has(key)
+        ) {
           count += 1;
         }
       }
     }
     return count;
-  }, [sessionTimes, bookedCountsBySessionTime]);
+  }, [sessionTimes, bookedCountsBySessionTime, lockedSessionKeys]);
 
   const calendarCells = useMemo(() => {
     const { year, month } = calendarMonth;
@@ -283,9 +295,16 @@ export function SessionBuilder({
     [activeDateEntries],
   );
 
+  const pastSessions = countSessionKeys(sessionTimes, lockedSessionKeys);
+  // Dates the Host can still change come first, so past ones do not fill the list
+  const orderedDateEntries = [...activeDateEntries].sort(
+    (a, b) =>
+      Number(a[1].every((t) => isLocked(a[0], t))) -
+      Number(b[1].every((t) => isLocked(b[0], t))),
+  );
   const visibleDateEntries = showAllSessions
-    ? activeDateEntries
-    : activeDateEntries.slice(0, 6);
+    ? orderedDateEntries
+    : orderedDateEntries.slice(0, 6);
 
   const handleModeSwitch = (nextMode: ScheduleMode) => {
     if (nextMode === activeMode) return;
@@ -299,6 +318,7 @@ export function SessionBuilder({
         {},
         sessionTimes,
         bookedCountsBySessionTime,
+        lockedSessionKeys,
       );
       onChange(preserved, nextConfig);
       return;
@@ -308,6 +328,7 @@ export function SessionBuilder({
       generated,
       sessionTimes,
       bookedCountsBySessionTime,
+      lockedSessionKeys,
     );
     onChange(merged, nextConfig);
   };
@@ -356,6 +377,7 @@ export function SessionBuilder({
       generated,
       sessionTimes,
       bookedCountsBySessionTime,
+      lockedSessionKeys,
     );
     onChange(merged, base);
   };
@@ -405,6 +427,7 @@ export function SessionBuilder({
       generated,
       sessionTimes,
       bookedCountsBySessionTime,
+      lockedSessionKeys,
     );
     onChange(merged, base);
   };
@@ -420,6 +443,7 @@ export function SessionBuilder({
   // --- Individual session/date removal ---
   const handleRemoveRound = (dateIso: string, time: string) => {
     setActionError(null);
+    if (isLocked(dateIso, time)) return;
     const bookedCount = getBookedCount(dateIso, time);
     if (bookedCount > 0) {
       setActionError(
@@ -443,7 +467,10 @@ export function SessionBuilder({
   const handleRemoveDate = (dateIso: string) => {
     setActionError(null);
     const times = sessionTimes[dateIso] ?? [];
-    const bookedTimes = times.filter((t) => getBookedCount(dateIso, t) > 0);
+    const lockedTimes = times.filter((t) => isLocked(dateIso, t));
+    const bookedTimes = times.filter(
+      (t) => !isLocked(dateIso, t) && getBookedCount(dateIso, t) > 0,
+    );
     if (bookedTimes.length > 0) {
       setActionError(
         `Cannot clear ${formatDateShort(dateIso)} — ${bookedTimes.join(', ')} already has booked guests.`,
@@ -451,7 +478,11 @@ export function SessionBuilder({
       return;
     }
     const nextSessionTimes = { ...sessionTimes };
-    delete nextSessionTimes[dateIso];
+    if (lockedTimes.length > 0) {
+      nextSessionTimes[dateIso] = lockedTimes;
+    } else {
+      delete nextSessionTimes[dateIso];
+    }
     onChange(nextSessionTimes, normalizedConfig);
   };
 
@@ -546,7 +577,10 @@ export function SessionBuilder({
                   (t) => getBookedCount(iso, t) > 0,
                 );
                 const isSelected = selectedDates.includes(iso);
-                const isPast = iso < todayIso && count === 0;
+                const isPastLocked =
+                  iso < todayIso &&
+                  (sessionTimes[iso] ?? []).some((t) => isLocked(iso, t));
+                const isPast = iso < todayIso && (count === 0 || isPastLocked);
 
                 return (
                   <button
@@ -554,7 +588,11 @@ export function SessionBuilder({
                     type="button"
                     disabled={isPast}
                     onClick={() => toggleDateSelection(iso)}
-                    aria-label={formatDateShort(iso)}
+                    aria-label={
+                      isPastLocked
+                        ? `${formatDateShort(iso)}, past, locked`
+                        : formatDateShort(iso)
+                    }
                     aria-pressed={isSelected}
                     className={`relative flex h-9 flex-col items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 ${
                       isSelected
@@ -938,6 +976,7 @@ export function SessionBuilder({
             {totalSessions} {totalSessions === 1 ? 'session' : 'sessions'}{' '}
             across {activeDateEntries.length}{' '}
             {activeDateEntries.length === 1 ? 'day' : 'days'}
+            {pastSessions > 0 && ` (${pastSessions} past)`}
           </span>
         </div>
 
@@ -952,6 +991,12 @@ export function SessionBuilder({
           </div>
         )}
 
+        {pastSessions > 0 && (
+          <p className="text-[11.5px] font-medium text-muted-foreground">
+            Past sessions are locked. Saving does not change them.
+          </p>
+        )}
+
         {activeDateEntries.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-secondary/40 px-4 py-3 text-center text-[12px] text-muted-foreground">
             {activeMode === 'fixed'
@@ -963,21 +1008,44 @@ export function SessionBuilder({
         ) : (
           <div className="space-y-2">
             {visibleDateEntries.map(([dateIso, times]) => {
-              const hasAnyBooked = times.some(
+              const openTimes = times.filter((t) => !isLocked(dateIso, t));
+              const allLocked = openTimes.length === 0;
+              const hasAnyBooked = openTimes.some(
                 (t) => getBookedCount(dateIso, t) > 0,
               );
               return (
                 <div
                   key={dateIso}
-                  className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5"
+                  className={`flex items-center justify-between gap-2 rounded-2xl border border-border px-3.5 py-2.5 ${
+                    allLocked ? 'bg-secondary/40' : 'bg-card'
+                  }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-bold text-foreground">
+                    <span
+                      className={`block text-[13px] font-bold ${
+                        allLocked ? 'text-muted-foreground' : 'text-foreground'
+                      }`}
+                    >
                       {formatDateShort(dateIso)}
                     </span>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {times.map((t) => {
                         const bookedCount = getBookedCount(dateIso, t);
+                        if (isLocked(dateIso, t)) {
+                          return (
+                            <span
+                              key={`${dateIso}-${t}`}
+                              title="Past session, locked"
+                              className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-[11px] font-bold text-muted-foreground"
+                            >
+                              <Lock size={9} aria-hidden="true" />
+                              <span>{t}</span>
+                              <span className="sr-only">
+                                , past session, locked
+                              </span>
+                            </span>
+                          );
+                        }
                         return (
                           <span
                             key={`${dateIso}-${t}`}
@@ -1008,7 +1076,7 @@ export function SessionBuilder({
                     </div>
                   </div>
 
-                  {!hasAnyBooked && (
+                  {!allLocked && !hasAnyBooked && (
                     <button
                       type="button"
                       onClick={() => handleRemoveDate(dateIso)}

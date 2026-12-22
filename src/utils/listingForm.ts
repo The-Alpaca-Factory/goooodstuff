@@ -196,10 +196,16 @@ export function getBookedCountsBySessionTime(
   return map;
 }
 
-export function getMaxBookedSeats(sessions: Listing['sessions']): number {
+// A save leaves a started Session of a Published Listing alone, so its booked Seats are no limit
+export function getMaxBookedSeats(
+  sessions: Listing['sessions'],
+  status?: ListingStatus,
+  now: Date = new Date(),
+): number {
   let max = 0;
   for (const s of sessions ?? []) {
     if (s.status === 'cancelled') continue;
+    if (status === 'published' && !isUpcomingSession(s, now)) continue;
     if (s.bookedSeats > max) max = s.bookedSeats;
   }
   return max;
@@ -795,6 +801,31 @@ export function isUpcomingSession(
   return (
     session.status !== 'cancelled' &&
     new Date(session.startsAt).getTime() >= now.getTime()
+  );
+}
+
+// The dates the editor locks. A Draft has none
+export function getStartedSessionKeys(
+  savedListing?: Pick<Listing, 'status' | 'sessions'>,
+  now: Date = new Date(),
+): Set<string> {
+  const keys = new Set<string>();
+  if (savedListing?.status !== 'published') return keys;
+  for (const s of savedListing.sessions ?? []) {
+    if (s.status === 'cancelled' || isUpcomingSession(s, now)) continue;
+    keys.add(`${s.dateIso}|${s.startTime}`);
+  }
+  return keys;
+}
+
+export function countSessionKeys(
+  sessionTimes: Record<string, string[]>,
+  keys: ReadonlySet<string>,
+): number {
+  return Object.entries(sessionTimes).reduce(
+    (sum, [dateIso, times]) =>
+      sum + times.filter((time) => keys.has(`${dateIso}|${time}`)).length,
+    0,
   );
 }
 

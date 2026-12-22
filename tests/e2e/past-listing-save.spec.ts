@@ -233,4 +233,92 @@ test.describe('A Published Listing with only past Sessions', () => {
     expect(errors).toEqual([]);
     await context.close();
   });
+
+  test('a past date is locked and stays as it was after a save', async ({
+    browser,
+  }) => {
+    // A past Session with more booked Seats than the new Capacity
+    await admin
+      .from('sessions')
+      .update({ booked_seats: 4, status: 'full' })
+      .eq('listing_id', listingId);
+    const sessions = async () =>
+      (
+        await admin
+          .from('sessions')
+          .select('*')
+          .eq('listing_id', listingId)
+          .order('starts_at')
+      ).data!;
+    const [past] = await sessions();
+
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addInitScript(
+      ({ key, serialized }) => window.localStorage.setItem(key, serialized),
+      { key: STORAGE_KEY, serialized: JSON.stringify(session) },
+    );
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const shot = async (name: string) => {
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(390);
+      if (SCREENSHOT_DIR) {
+        await page
+          .getByText('Scheduled sessions')
+          .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await page.screenshot({ path: path.join(SCREENSHOT_DIR, name) });
+      }
+    };
+    const locked = page.getByText(', past session, locked');
+    const removeDate = page.getByRole('button', {
+      name: /^Clear all sessions on/,
+    });
+
+    await page.goto(`/host/${slug}/edit?step=2`);
+    await expect(locked).toHaveCount(1);
+    await expect(removeDate).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /^Remove 11:00/ }),
+    ).toHaveCount(0);
+    await shot('past-date-locked.png');
+
+    // A new schedule keeps the past date
+    await page.getByRole('tab', { name: 'Weekly' }).click();
+    await expect(locked).toHaveCount(1);
+    await page.getByRole('tab', { name: 'Fixed Dates' }).click();
+    await expect(locked).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Decrease capacity' }).click();
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByLabel('Month calendar').getByRole('button').nth(14).click();
+    await page.getByRole('button', { name: '10:00', exact: true }).click();
+    await page.getByRole('button', { name: /^Apply / }).click();
+    await expect(
+      page.getByText('2 sessions across 2 days (1 past)'),
+    ).toBeVisible();
+    await shot('past-date-with-upcoming.png');
+
+    await page.getByRole('button', { name: 'SAVE CHANGES' }).click();
+    await expect(page).toHaveURL(/\/host$/);
+
+    await page.goto(`/host/${slug}/edit?step=2`);
+    await expect(
+      page.getByText('2 sessions across 2 days (1 past)'),
+    ).toBeVisible();
+    await expect(locked).toHaveCount(1);
+    await expect(removeDate).toHaveCount(1);
+    const after = await sessions();
+    expect(after).toHaveLength(2);
+    expect(after[0]).toEqual(past);
+    expect(after[1].capacity).toBe(3);
+    expect(errors).toEqual([]);
+    await context.close();
+  });
 });
