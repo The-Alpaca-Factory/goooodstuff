@@ -694,10 +694,14 @@ describe('updateListingWithSessions with only past Sessions', () => {
   });
 
   it('keeps the old rules while a Session is upcoming', async () => {
-    const { res } = await save(published, {}, [
-      ...past,
-      existingSession({ id: 'ss4', starts_at: '2026-12-25T03:00:00.000Z' }),
-    ]);
+    const { res } = await save(
+      published,
+      { slots: { '2026-12-20': ['10:00'], '2026-12-25': ['10:00'] } },
+      [
+        ...past,
+        existingSession({ id: 'ss4', starts_at: '2026-12-25T03:00:00.000Z' }),
+      ],
+    );
     expect(res.error).toMatch(/Cannot lower capacity/);
   });
 
