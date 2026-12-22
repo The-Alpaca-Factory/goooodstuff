@@ -306,6 +306,11 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
     await expect(submit(page)).toBeDisabled();
     await expectNoHorizontalScroll(page);
     await screenshot(page, 'notice-on-return.png');
+
+    // Saved data still loads after a reload
+    await page.reload();
+    await expect(qrImage(page)).toHaveAttribute('src', newQr.promptpay_qr_url);
+    await expect(page.getByRole('textbox')).toHaveValue('081-234-5678');
     expect(errors).toEqual([]);
   });
 
