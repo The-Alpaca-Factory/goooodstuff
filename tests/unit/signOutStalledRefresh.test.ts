@@ -46,8 +46,14 @@ let root: Root;
 let requests: string[];
 let refresh: { finish: (response: Response) => void };
 let logout: () => Promise<Response>;
+let newSignIn: unknown;
+let refreshDown: boolean;
 let userId: string | null;
 let signOut: () => Promise<void>;
+let signIn: (
+  email: string,
+  password: string,
+) => Promise<{ error: string | null }>;
 
 async function settle() {
   await act(async () => {
@@ -58,11 +64,13 @@ async function settle() {
 async function openApp() {
   const { AuthProvider } = await import('../../src/store/AuthContext');
   const { useAuthSession } = await import('../../src/store/auth');
+  const { useAuthActions } = await import('../../src/store/useAuthActions');
   const { createQueryClient } = await import('../../src/lib/queryClient');
   function Probe() {
     const auth = useAuthSession();
     userId = auth.user?.id ?? null;
     signOut = auth.signOutAuth;
+    signIn = useAuthActions().signInWithPassword;
     return null;
   }
   await act(async () =>
@@ -97,11 +105,14 @@ beforeEach(() => {
   localStorage.setItem(APP_KEY, '{"savedSlugs":["pottery"]}');
   requests = [];
   refresh = { finish: () => undefined };
+  refreshDown = false;
   logout = async () => new Response(null, { status: 204 });
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const { pathname, search } = new URL(String(input), 'https://app.test');
     requests.push(pathname + search);
+    if (search.includes('grant_type=password')) return json(newSignIn);
     if (pathname.endsWith('/token')) {
+      if (refreshDown) return json({}, 503);
       return new Promise<Response>((finish) => (refresh = { finish }));
     }
     if (pathname.endsWith('/logout')) return logout();
@@ -131,6 +142,19 @@ async function openSignedIn() {
 async function openSignedInThenExpire() {
   await openSignedIn();
   store('u1', -60);
+}
+
+// Each sign-in gets its own tokens, also for the same User
+async function signInAs(id: string, token: string) {
+  newSignIn = {
+    ...sessionFor(id, 3600),
+    access_token: token,
+    refresh_token: `refresh-${token}`,
+  };
+  await act(async () => {
+    expect(await signIn('new@example.test', 'x')).toEqual({ error: null });
+  });
+  await settle();
 }
 
 describe('sign-out with an expired token and a refresh that stalls', () => {
@@ -178,6 +202,72 @@ describe('sign-out with an expired token and a refresh that stalls', () => {
     } finally {
       otherTab.close();
     }
+  });
+});
+
+describe('a new sign-in while the refresh of the old sign-out still stalls', () => {
+  const rejected = { error_code: 'refresh_token_not_found', msg: 'gone' };
+  it.each([
+    ['succeeds', 'u2', () => json(sessionFor('u1', 3600))],
+    ['is rejected', 'u2', () => json(rejected, 400)],
+    ['fails after its retries', 'u2', () => json({}, 503)],
+    ['succeeds, for the same User', 'u1', () => json(sessionFor('u1', 3600))],
+  ])('stays when the refresh %s', async (_name, nextId, answer) => {
+    await openSignedInThenExpire();
+    await signOutAndWait();
+    await signInAs(nextId, 'new');
+
+    refreshDown = true;
+    refresh.finish(answer());
+    await settle();
+    // Longer than all the retries of auth-js
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    await settle();
+    expect(userId).toBe(nextId);
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').access_token).toBe(
+      'new',
+    );
+    expect(requests.filter((r) => r.includes('/logout'))).toEqual([]);
+  });
+});
+
+describe('a refresh that stalls from the start of the app', () => {
+  it('does not end a later sign-in when someone signed in and out before it ends', async () => {
+    store('u1', -60);
+    await openApp();
+    // The app stops waiting for the saved session and shows the signed-out screen
+    await vi.waitFor(async () => {
+      await settle();
+      expect(requests.some((r) => r.includes('/token'))).toBe(true);
+    });
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    await settle();
+    await signInAs('u2', 'second');
+    expect(userId).toBe('u2');
+    await signOutAndWait();
+    expect(savedKeys()).toEqual([]);
+    await signInAs('u3', 'third');
+
+    refresh.finish(json(sessionFor('u1', 3600)));
+    await settle();
+    expect(userId).toBe('u3');
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').access_token).toBe(
+      'third',
+    );
+    expect(requests.filter((r) => r.includes('/logout'))).toEqual([]);
+  });
+});
+
+describe('sign-out with an expired token and a quick refresh', () => {
+  it('asks the server to revoke the session once', async () => {
+    await openSignedInThenExpire();
+    await act(async () => void signOut());
+    await settle();
+    refresh.finish(json(sessionFor('u1', 3600)));
+    await settle();
+    expect(requests.filter((r) => r.includes('/logout'))).toHaveLength(1);
+    expect(savedKeys()).toEqual([]);
+    expect(userId).toBeNull();
   });
 });
 

@@ -138,20 +138,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await import('../pwa/pushClient')
       .then((m) => m.pushClient.cleanupForSignOut())
       .catch(() => undefined);
-    try {
+    let waitOver = false;
+    const endSession = async (): Promise<{ error: unknown }> => {
+      // Refreshes an expired token. signOut must not wait for that: it would then end the session of whoever signed in meanwhile.
+      await supabase.auth.getSession();
+      if (waitOver) return { error: null };
       // 'local' ends the session on this phone first, even offline. The server revoke after it is best-effort.
-      const { error } = await withTimeout<{ error: unknown }>(
-        supabase.auth.signOut({ scope: 'local' }),
-        REVOKE_WAIT_MS,
-        { error: 'Sign-out did not finish' },
-      );
-      // With an expired token auth-js refreshes it before it removes the session, so a stalled refresh leaves the session saved
+      return supabase.auth.signOut({ scope: 'local' });
+    };
+    try {
+      const { error } = await withTimeout(endSession(), REVOKE_WAIT_MS, {
+        error: 'Sign-out did not finish',
+      });
+      waitOver = true;
+      // A stalled refresh leaves the session saved. Without it auth-js drops the late refresh.
       if (error && removeStoredAuthSession()) {
-        // With nothing saved this sends no request: it makes auth-js drop a late refresh and tell the other tabs.
-        // Promise.resolve starts it, because the lazy client runs a call only when it is awaited.
-        void Promise.resolve(supabase.auth.signOut({ scope: 'local' })).catch(
-          () => undefined,
-        );
+        // With nothing saved, signOut sends no request and only tells the other tabs.
+        // Read first: while auth-js still starts, both calls wait for the stalled refresh, and someone may sign in meanwhile.
+        void (async () => {
+          const { data } = await supabase.auth.getSession();
+          if (!data.session) await supabase.auth.signOut({ scope: 'local' });
+        })().catch(() => undefined);
       }
     } finally {
       changeSession(null);

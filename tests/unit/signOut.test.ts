@@ -13,11 +13,14 @@ import type { AuthSessionHandlers } from '../../src/store/authSession';
 const mocks = vi.hoisted(() => ({
   handlers: null as unknown,
   signOut: vi.fn(),
+  getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
   cleanupForSignOut: vi.fn(),
 }));
 
 vi.mock('../../src/lib/supabase', () => ({
-  supabase: { auth: { signOut: mocks.signOut } },
+  supabase: {
+    auth: { signOut: mocks.signOut, getSession: mocks.getSession },
+  },
 }));
 vi.mock('../../src/pwa/pushClient', () => ({
   pushClient: {
