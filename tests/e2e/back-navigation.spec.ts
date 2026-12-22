@@ -190,16 +190,32 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
     ).toHaveCount(0);
   });
 
-  for (const { name, delayMs, blocked } of [
-    { name: 'while the session check is slow', delayMs: 1_500, blocked: false },
-    { name: 'when the session check cannot finish', delayMs: 0, blocked: true },
+  for (const { name, delayMs, blocked, expired } of [
+    {
+      name: 'while the session check is slow',
+      delayMs: 1_500,
+      blocked: false,
+      expired: false,
+    },
+    {
+      name: 'when the token refresh stalls',
+      delayMs: 0,
+      blocked: true,
+      expired: true,
+    },
+    {
+      name: 'when the server check of a valid token stalls',
+      delayMs: 0,
+      blocked: true,
+      expired: false,
+    },
   ]) {
     test(`a signed-in guest sees a loading screen at the root, never Welcome, ${name}`, async ({
       page,
       context,
     }) => {
       // An expired token makes auth-js refresh it first, so a stalled refresh leaves only the saved session
-      const session = blocked
+      const session = expired
         ? { ...(guestSession as object), expires_at: 1, expires_in: 0 }
         : guestSession;
       await context.addInitScript(

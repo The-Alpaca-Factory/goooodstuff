@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { GooodStuffLogo } from '../components/Brand';
 import { CatRunningIllustration } from '../components/BrandIllustrations';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { readStoredAuthUserId } from '../lib/storedAuthUser';
 import { useAuthSession } from '../store/auth';
+import { SESSION_WAIT_MS } from '../store/authSession';
 import { isUserSignedIn } from '../utils/authStatus';
 
 export function WelcomePage() {
@@ -12,13 +14,27 @@ export function WelcomePage() {
     hasSupabaseUser: Boolean(user),
   });
 
+  const checkingSavedSession =
+    authLoading && (signedIn || Boolean(readStoredAuthUserId()));
+  const [waitOver, setWaitOver] = useState(false);
+
+  // The server check has no time limit of its own; Discover works while it finishes
+  useEffect(() => {
+    if (!checkingSavedSession) return;
+    const timer = setTimeout(() => setWaitOver(true), SESSION_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [checkingSavedSession]);
+
   // A saved session that waits for a connection still belongs to a signed-in User
-  if (!authLoading && (signedIn || offlineUserId)) {
+  if (
+    (!authLoading && (signedIn || offlineUserId)) ||
+    (checkingSavedSession && waitOver)
+  ) {
     return <Navigate to="/discover" replace />;
   }
 
   // Only with a saved session, so a new visitor sees Welcome at once
-  if (authLoading && (signedIn || readStoredAuthUserId())) {
+  if (checkingSavedSession) {
     return <LoadingScreen message="Just a moment…" />;
   }
 
