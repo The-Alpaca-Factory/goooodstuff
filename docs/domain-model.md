@@ -159,7 +159,7 @@ An aggregate is a cluster of data that changes together and has one entry point 
   - A **Host** can mark an **Open** or a sold-out **Session**, and reopen it. A reopened **Session** with no **Seats** left stays **Full** as sold out. A **Cancelled** **Session** cannot be marked or reopened.
   - **Capacity** cannot drop below the booked **Seats**.
   - A **Session** referenced by any **Booking** cannot be deleted (`on delete restrict`); cancel it instead (**Session Cancellation**, reason required).
-  - Saving a **Published** **Listing** never changes or deletes a **Session** that has started. It deletes only upcoming **Sessions** that the form loaded and the **Host** then removed.
+  - Saving a **Published** **Listing** never changes or deletes a **Session** that has started. It deletes only upcoming **Sessions** that the form loaded and the **Host** then removed. Publishing or editing a **Published** **Listing** cannot add a **Session** that has already started.
 
 The **Session** owns the seat count, so every **Booking** command that takes or releases **Seats** also updates its **Session** in the same transaction.
 

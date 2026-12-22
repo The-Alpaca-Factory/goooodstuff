@@ -788,6 +788,29 @@ describe('Confirming a different PromptPay QR on a Published Paid Listing', () =
       'img[alt="Uploaded PromptPay QR preview"]',
     ).getAttribute('src');
 
+  it('refuses on the field a new time that passed under the dialog', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2099-01-05T02:00:00.000Z'));
+    try {
+      await edit({
+        slots: { '2099-01-05': ['10:00'], '2099-01-09': ['10:00'] },
+      });
+      await uploadQr(phonePayload('0898765432'));
+      await press('SAVE CHANGES');
+      vi.setSystemTime(new Date('2099-01-05T04:00:00.000Z'));
+      await press('CONFIRM AND SAVE');
+
+      expect(dialog()).toBeNull();
+      expect(mocks.updateListing).not.toHaveBeenCalled();
+      expect(stepContainer(2).textContent).toContain(
+        '10:00 today has already passed. Remove it to save.',
+      );
+      expect(stepContainer(2).hidden).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows both accounts masked and saves nothing until the Host answers', async () => {
     await edit();
     await uploadQr(phonePayload('0898765432'));

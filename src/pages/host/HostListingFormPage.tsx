@@ -279,10 +279,7 @@ function ListingFormScreen() {
   ) => {
     const dbInput = {
       ...buildWizardSubmissionInput(values, targetStatus, activeStudio),
-      loadedSessions: loadedListing?.sessions?.map(({ id, startsAt }) => ({
-        id,
-        startsAt,
-      })),
+      ...getSessionHistory(),
     };
 
     const result =
@@ -292,6 +289,7 @@ function ListingFormScreen() {
 
     if (result.error || !result.listing) {
       afterSaveRedirectRef.current = null;
+      noteNewSessions(result.insertedSessions, result.unconfirmedSessions);
       if (result.listingSaved && existingListing?.slug) {
         invalidateListingCache(existingListing.slug);
       }
@@ -424,7 +422,14 @@ function ListingFormScreen() {
     return saveListing(values, targetStatus);
   };
 
-  const { form, submitAs, loadedListing } = useListingForm({
+  const {
+    form,
+    submitAs,
+    loadedListing,
+    noteRemovedSessionTimes,
+    noteNewSessions,
+    getSessionHistory,
+  } = useListingForm({
     existingListing,
     isEditMode,
     activeStudio: formStudio,
@@ -629,6 +634,8 @@ function ListingFormScreen() {
               bookedCountsBySessionTime={bookedCountsBySessionTime}
               maxBookedSeats={maxBookedSeats}
               lockedSessionKeys={lockedSessionKeys}
+              refusePassedTimes={loadedListing?.status === 'published'}
+              onRemoveTimes={noteRemovedSessionTimes}
               upcomingSessionRequired={needsUpcomingSession(loadedListing)}
             />
             <div className="h-px bg-border/70" />
@@ -687,12 +694,17 @@ function ListingFormScreen() {
             setPendingQrChange(null);
           }}
           onConfirm={() => {
+            const { values, targetStatus } = pendingQrChange;
             setPendingQrChange(null);
-            void confirmOrSave(
-              pendingQrChange.values,
-              pendingQrChange.targetStatus,
-              true,
-            );
+            // A time can pass under the dialog: validating again shows it on the field
+            const passed =
+              targetStatus === 'published' &&
+              validatePublishListing(values, {
+                ...validationContext,
+                savedListing: loadedListing,
+              }).sessionTimes;
+            if (passed) void submitAs(targetStatus);
+            else void confirmOrSave(values, targetStatus, true);
           }}
         />
       )}

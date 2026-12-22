@@ -1,4 +1,9 @@
-import { ALL_CATEGORIES, PRESET_COVER_PHOTOS } from '../data/listings';
+import {
+  ALL_CATEGORIES,
+  getBangkokDateIso,
+  PRESET_COVER_PHOTOS,
+} from '../data/listings';
+import { formatDateShort } from './format';
 import type { StudioRow } from '../lib/supabase';
 import type { HostListingInput } from '../services/hostListingsService';
 import { LISTING_VIDEO_ERROR, listingVideoPageUrl } from './listingVideo';
@@ -818,6 +823,37 @@ export function getStartedSessionKeys(
   return keys;
 }
 
+export function describePassedTime(
+  dateIso: string,
+  time: string,
+  now: Date = new Date(),
+): string {
+  const day =
+    dateIso === getBangkokDateIso(now)
+      ? 'today'
+      : `on ${formatDateShort(dateIso)}`;
+  return `${time} ${day} has already passed.`;
+}
+
+// The first of these times that is in the past and not among `savedKeys`
+export function findPassedSessionTime(
+  sessionTimes: Record<string, string[]>,
+  savedKeys: ReadonlySet<string>,
+  now: Date = new Date(),
+): { dateIso: string; time: string } | undefined {
+  for (const dateIso of Object.keys(sessionTimes).sort()) {
+    for (const time of sessionTimes[dateIso]) {
+      if (
+        !savedKeys.has(`${dateIso}|${time}`) &&
+        Date.parse(`${dateIso}T${time}:00+07:00`) < now.getTime()
+      ) {
+        return { dateIso, time };
+      }
+    }
+  }
+  return undefined;
+}
+
 export function countSessionKeys(
   sessionTimes: Record<string, string[]>,
   keys: ReadonlySet<string>,
@@ -1233,7 +1269,19 @@ export function validatePublishListing(
     errors.maxGroupSize = 'Enter a capacity from 1 to 30 seats.';
   }
 
-  if (
+  const savedKeys = new Set(
+    context?.savedListing?.sessions
+      ?.filter((s) => s.status !== 'cancelled')
+      .map((s) => `${s.dateIso}|${s.startTime}`),
+  );
+  const passed = findPassedSessionTime(
+    values.sessionTimes,
+    savedKeys,
+    context?.now,
+  );
+  if (passed) {
+    errors.sessionTimes = `${describePassedTime(passed.dateIso, passed.time, context?.now)} Remove it to save.`;
+  } else if (
     needsUpcomingSession(context?.savedListing, context?.now) &&
     !hasUpcomingSessionTime(values.sessionTimes, context?.now)
   ) {

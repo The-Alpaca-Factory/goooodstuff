@@ -23,6 +23,8 @@ interface ListingScheduleSectionProps {
   bookedCountsBySessionTime: Record<string, number>;
   maxBookedSeats: number;
   lockedSessionKeys: ReadonlySet<string>;
+  refusePassedTimes: boolean;
+  onRemoveTimes: (keys: string[]) => void;
   upcomingSessionRequired: boolean;
 }
 
@@ -32,6 +34,8 @@ export function ListingScheduleSection({
   bookedCountsBySessionTime,
   maxBookedSeats,
   lockedSessionKeys,
+  refusePassedTimes,
+  onRemoveTimes,
   upcomingSessionRequired,
 }: ListingScheduleSectionProps) {
   const minAllowedGroupSize = Math.max(MIN_CAPACITY, maxBookedSeats);
@@ -245,7 +249,16 @@ export function ListingScheduleSection({
               scheduleConfig={scheduleConfig}
               bookedCountsBySessionTime={bookedCountsBySessionTime}
               lockedSessionKeys={lockedSessionKeys}
+              refusePassedTimes={refusePassedTimes}
               onChange={(nextTimes, nextConfig) => {
+                onRemoveTimes(
+                  Object.entries(field.state.value).flatMap(
+                    ([dateIso, times]) =>
+                      times
+                        .filter((time) => !nextTimes[dateIso]?.includes(time))
+                        .map((time) => `${dateIso}|${time}`),
+                  ),
+                );
                 field.setValue(nextTimes, { dontValidate: true });
                 form.setFieldValue('scheduleConfig', nextConfig, {
                   dontValidate: true,

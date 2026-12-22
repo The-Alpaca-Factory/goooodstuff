@@ -564,6 +564,40 @@ describe('Listing form: refetch and switching during a save', () => {
     ]);
   });
 
+  it.each(['published', 'paused'] as const)(
+    'counts what two failed saves added to a %s Listing as its own',
+    async (status) => {
+      const session = (id: string, day: string) =>
+        ({
+          id,
+          startsAt: `${day}T03:00:00.000Z`,
+          dateIso: day,
+          startTime: '10:00',
+          status: 'open',
+          bookedSeats: 0,
+        }) as Session;
+      const shown = session('ss1', '2099-12-20');
+      const inserted = session('ss2', '2099-12-21');
+      const lost = { id: 'ss3', startsAt: '2099-12-22T03:00:00.000Z' };
+      serveListings({ a: makeListing({ status, sessions: [shown] }) });
+      const failure = { listing: null, error: 'stop', listingSaved: true };
+      mocks.updateListing
+        .mockResolvedValueOnce({ ...failure, insertedSessions: [inserted] })
+        .mockResolvedValueOnce({ ...failure, unconfirmedSessions: [lost] })
+        .mockResolvedValue(failure);
+      await mount('/host/a/edit');
+      const label = status === 'paused' ? 'PUBLISH WORKSHOP' : 'SAVE CHANGES';
+      if (status === 'paused') await goToStep(3);
+      for (let i = 0; i < 3; i += 1) await press(label);
+      const sent = mocks.updateListing.mock.calls.map((call) => call[1]);
+      expect(sent).toHaveLength(3);
+      expect(sent[2].loadedSessions).toEqual(
+        [shown, inserted, lost].map(({ id, startsAt }) => ({ id, startsAt })),
+      );
+      expect(sent[2].removedSessionTimes).toEqual(['2099-12-22|10:00']);
+    },
+  );
+
   it('keeps the buttons disabled when another Listing loads during a save', async () => {
     serveListings({
       a: makeListing(),

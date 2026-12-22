@@ -14,7 +14,9 @@ import {
   type ListingWizardValues,
 } from '../../utils/listingForm';
 import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
-import type { Listing, ListingStatus } from '../../types';
+import type { LoadedSession } from '../../services/hostListingsService';
+import { extractBangkokDateAndTime } from '../../data/listings';
+import type { Listing, ListingStatus, Session } from '../../types';
 
 interface UseListingFormArgs {
   existingListing: Listing | undefined;
@@ -58,6 +60,8 @@ export function useListingForm({
   const [loadedListing, setLoadedListing] = useState<Listing>();
   const loadedListingRef = useRef(loadedListing);
   loadedListingRef.current = loadedListing;
+  const removedTimesRef = useRef(new Set<string>());
+  const unconfirmedRef = useRef<LoadedSession[]>([]);
 
   const form = useForm({
     defaultValues,
@@ -136,6 +140,8 @@ export function useListingForm({
     if (filledListingId.current === key) return;
     filledListingId.current = key;
     setLoadedListing(listing);
+    removedTimesRef.current = new Set();
+    unconfirmedRef.current = [];
     form.reset(
       buildWizardFormValuesFromListing(listing, activeStudioRef.current),
       { keepDefaultValues: true },
@@ -143,7 +149,52 @@ export function useListingForm({
     setSubmitError(null);
   }, [form, isEditMode, existingKey, setSubmitError]);
 
-  return { form, submitAs, loadedListing };
+  const noteRemovedSessionTimes = (keys: string[]) => {
+    for (const key of keys) removedTimesRef.current.add(key);
+  };
+
+  // What a save that failed part way added is this form's own, so a retry can change or remove it
+  const noteNewSessions = (
+    inserted: Session[] = [],
+    unconfirmed: LoadedSession[] = [],
+  ) => {
+    if (inserted.length > 0) {
+      setLoadedListing(
+        (prev) =>
+          prev && {
+            ...prev,
+            sessions: [...(prev.sessions ?? []), ...inserted],
+          },
+      );
+    }
+    unconfirmedRef.current.push(...unconfirmed);
+    // Kept out of loadedListing, which locks: one that was never inserted must stay removable
+    noteRemovedSessionTimes(
+      unconfirmed.map(({ startsAt }) => {
+        const { dateIso, time } = extractBangkokDateAndTime(startsAt);
+        return `${dateIso}|${time}`;
+      }),
+    );
+  };
+
+  const getSessionHistory = () => ({
+    loadedSessions: loadedListing?.sessions && [
+      ...loadedListing.sessions.map(({ id, startsAt }) => ({ id, startsAt })),
+      ...unconfirmedRef.current,
+    ],
+    ...(removedTimesRef.current.size > 0 && {
+      removedSessionTimes: [...removedTimesRef.current],
+    }),
+  });
+
+  return {
+    form,
+    submitAs,
+    loadedListing,
+    noteRemovedSessionTimes,
+    noteNewSessions,
+    getSessionHistory,
+  };
 }
 
 export type ListingFormApi = ReturnType<typeof useListingForm>['form'];

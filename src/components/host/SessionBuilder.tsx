@@ -21,7 +21,11 @@ import type {
   WeeklyWindowPreset,
 } from '../../types';
 import { formatDateShort } from '../../utils/format';
-import { countSessionKeys } from '../../utils/listingForm';
+import {
+  countSessionKeys,
+  describePassedTime,
+  findPassedSessionTime,
+} from '../../utils/listingForm';
 import {
   applyFixedDatesTimes,
   daysInMonthUtc,
@@ -212,6 +216,8 @@ interface SessionBuilderProps {
   bookedCountsBySessionTime?: Record<string, number>;
   /** `${dateIso}|${time}` of saved Sessions that have started: shown, never changed */
   lockedSessionKeys?: ReadonlySet<string>;
+  /** Apply refuses a new time in the past */
+  refusePassedTimes?: boolean;
   error?: string;
 }
 
@@ -221,6 +227,7 @@ export function SessionBuilder({
   onChange,
   bookedCountsBySessionTime = {},
   lockedSessionKeys = NO_LOCKED_SESSIONS,
+  refusePassedTimes = false,
   error,
 }: SessionBuilderProps) {
   const todayIso = useMemo(() => getBangkokDateIso(), []);
@@ -355,6 +362,20 @@ export function SessionBuilder({
   const handleApplyFixedDates = () => {
     setActionError(null);
     if (selectedDates.length === 0 || batchTimes.length === 0) return;
+    if (refusePassedTimes) {
+      const passed = findPassedSessionTime(
+        applyFixedDatesTimes({}, selectedDates, batchTimes),
+        new Set(
+          Object.entries(sessionTimes).flatMap(([dateIso, times]) =>
+            times.map((time) => `${dateIso}|${time}`),
+          ),
+        ),
+      );
+      if (passed) {
+        setActionError(describePassedTime(passed.dateIso, passed.time));
+        return;
+      }
+    }
     const nextSessionTimes = applyFixedDatesTimes(
       sessionTimes,
       selectedDates,

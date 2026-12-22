@@ -1,7 +1,7 @@
 import { getSessionUser } from '../lib/sessionUser';
 import { ALL_CATEGORIES, extractBangkokDateAndTime } from '../data/listings';
 import { formatDateShort } from '../utils/format';
-import { isUpcomingSession } from '../utils/listingForm';
+import { describePassedTime, isUpcomingSession } from '../utils/listingForm';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 import { queryKeys } from '../lib/queryKeys';
 import {
@@ -86,6 +86,8 @@ export interface HostListingInput {
   sessions?: HostSessionInput[];
   // The Sessions the form showed: an edit of a Published Listing deletes no other
   loadedSessions?: LoadedSession[];
+  // `dateIso|HH:mm` times the Host removed in this form: one that is wanted again was added again
+  removedSessionTimes?: string[];
   scheduleConfig?: ListingScheduleConfig | null;
 }
 
@@ -108,6 +110,9 @@ export type HostListingMutationResult = Result<{
   listing: Listing | null;
   // An edit saves the Listing before its Sessions, so a Session error can follow a Listing that changed
   listingSaved?: boolean;
+  // New Sessions of an edit that then failed. Unconfirmed: the insert gave an error, or no answer
+  insertedSessions?: Session[];
+  unconfirmedSessions?: LoadedSession[];
 }>;
 
 export type UpdateSessionCapacityResult = Result<{
@@ -994,6 +999,7 @@ function sessionTimeKey(startsAt: string): string {
 interface PublishedEdit {
   now: Date;
   loadedSessions?: LoadedSession[];
+  removedSessionTimes?: string[];
 }
 
 // Checks booked seats before any write so a rejected edit leaves the Listing untouched
@@ -1008,6 +1014,7 @@ function planSessionChanges(
   const desiredTimes = new Set(
     desiredSessions.map((s) => sessionTimeKey(s.startsAt)),
   );
+  const removedTimes = new Set(published?.removedSessionTimes);
   const hasStarted = (row: DbSessionRow) =>
     published !== null && new Date(row.starts_at) < published.now;
 
@@ -1050,8 +1057,8 @@ function planSessionChanges(
         };
       }
       toUpdate.push({ existing: matched, desired });
-    } else if (!loadedTimes.has(key)) {
-      // A loaded time with no Session left was removed elsewhere, so it stays removed
+    } else if (!loadedTimes.has(key) || removedTimes.has(key)) {
+      // An untouched loaded time with no Session left was removed elsewhere, so it stays removed
       toInsert.push(desired);
     }
   }
@@ -1081,11 +1088,27 @@ function planSessionChanges(
   return { plan: { toUpdate, toInsert, toDelete }, error: null };
 }
 
+// The browser picks the id, so a form knows its Session even when the insert gave no answer
+function newSessionId(): string {
+  return (
+    crypto.randomUUID?.() ??
+    randomShortHex(32).replace(
+      /^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/,
+      '$1-$2-4$3-8$4-$5',
+    )
+  );
+}
+
+type NewSessions = Pick<
+  HostListingMutationResult,
+  'insertedSessions' | 'unconfirmedSessions'
+>;
+
 async function applySessionPlan(
   client: DbClient,
   listingId: string,
   { toUpdate, toInsert, toDelete }: SessionPlan,
-): Promise<string | null> {
+): Promise<NewSessions & { error: string | null }> {
   for (const { existing, desired } of toUpdate) {
     // No p_status: the database works it out from the mark, booked Seats and Capacity
     const { error: rpcError } = await client.rpc('host_update_session', {
@@ -1095,15 +1118,34 @@ async function applySessionPlan(
       p_ends_at: desired.endsAt,
     });
 
-    if (rpcError) return formatHostListingError(rpcError.message);
+    if (rpcError) return { error: formatHostListingError(rpcError.message) };
   }
 
+  let insertedSessions: Session[] = [];
   if (toInsert.length > 0) {
-    const { error: insertError } = await client
-      .from('sessions')
-      .insert(toInsert.map((s) => toSessionInsertRow(listingId, s)));
+    const rows = toInsert.map((s) => ({
+      id: newSessionId(),
+      ...toSessionInsertRow(listingId, s),
+    }));
+    const { error: insertError } = await client.from('sessions').insert(rows);
 
-    if (insertError) return formatHostListingError(insertError.message);
+    if (insertError) {
+      return {
+        error: formatHostListingError(insertError.message),
+        unconfirmedSessions: rows.map((row) => ({
+          id: row.id,
+          startsAt: row.starts_at,
+        })),
+      };
+    }
+    insertedSessions = rows.map((row) =>
+      mapDbSession({
+        ...row,
+        booked_seats: 0,
+        cancel_reason: null,
+        host_marked_full: false,
+      }),
+    );
   }
 
   if (toDelete.length > 0) {
@@ -1115,10 +1157,15 @@ async function applySessionPlan(
         toDelete.map((s) => s.id),
       );
 
-    if (deleteError) return formatHostListingError(deleteError.message);
+    if (deleteError) {
+      return {
+        error: formatHostListingError(deleteError.message),
+        insertedSessions,
+      };
+    }
   }
 
-  return null;
+  return { error: null, insertedSessions };
 }
 
 async function updateListingRow(
@@ -1210,10 +1257,30 @@ export async function updateListingWithSessions(
   const planned = planSessionChanges(
     existingSessions,
     desiredSessions,
-    isPublishedEdit ? { now, loadedSessions: input.loadedSessions } : null,
+    isPublishedEdit
+      ? {
+          now,
+          loadedSessions: input.loadedSessions,
+          removedSessionTimes: input.removedSessionTimes,
+        }
+      : null,
   );
   if (planned.error !== null) {
     return { listing: null, error: planned.error };
+  }
+
+  // A new Session in the past would be locked for good. A first publish would lock it too
+  if (input.status === 'published') {
+    const passed = planned.plan.toInsert.find(
+      (s) => new Date(s.startsAt) < now,
+    );
+    if (passed) {
+      const { dateIso, time } = extractBangkokDateAndTime(passed.startsAt);
+      return {
+        listing: null,
+        error: `${describePassedTime(dateIso, time, now)} Remove it to save.`,
+      };
+    }
   }
 
   const isUpcomingRow = (s: DbSessionRow) =>
@@ -1245,12 +1312,24 @@ export async function updateListingWithSessions(
     return { listing: null, error: listingError };
   }
 
-  const sessionsError = await applySessionPlan(client, listingId, planned.plan);
+  const { error: sessionsError, ...newSessions } = await applySessionPlan(
+    client,
+    listingId,
+    planned.plan,
+  );
   if (sessionsError !== null) {
-    return { listing: null, error: sessionsError, listingSaved: true };
+    return {
+      listing: null,
+      error: sessionsError,
+      listingSaved: true,
+      ...newSessions,
+    };
   }
 
-  return fetchListingById(client, listingId);
+  const fetched = await fetchListingById(client, listingId);
+  return fetched.error === null
+    ? fetched
+    : { ...fetched, listingSaved: true, ...newSessions };
 }
 
 export async function updateSessionCapacity(

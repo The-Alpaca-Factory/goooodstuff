@@ -412,6 +412,7 @@ describe('updateListingWithSessions', () => {
         [
           [
             {
+              id: expect.stringMatching(/^[0-9a-f-]{36}$/),
               listing_id: 'l1',
               starts_at: '2026-12-22T03:00:00.000Z',
               ends_at: '2026-12-22T05:00:00.000Z',
@@ -895,6 +896,34 @@ describe('updateListingWithSessions on a Published Listing', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('adds again a loaded date that the Host removed here, not an untouched one', async () => {
+    const third = row('third', '2026-12-31T03:00:00.000Z');
+    const { inserted } = await save(rows, {
+      slots: { ...ALL, ...slots('2026-12-30', '2026-12-31') },
+      loadedSessions: loadedOf(...rows, other, third),
+      removedSessionTimes: ['2026-12-30|10:00'],
+    });
+    expect(inserted.map((s) => s.starts_at)).toEqual([other.starts_at]);
+  });
+
+  it('refuses a new time that has passed, before any write', async () => {
+    const { res, calls } = await save(rows, {
+      slots: { ...ALL, '2026-12-22': ['09:00', '10:00'] },
+    });
+    expect(res.error).toBe(
+      '09:00 today has already passed. Remove it to save.',
+    );
+    expect(calls).toHaveLength(2);
+  });
+
+  it('does not refuse a loaded date that started since and was deleted elsewhere', async () => {
+    const { res, inserted } = await save([past, upcoming], {
+      loadedSessions: loadedOf(...rows),
+    });
+    expect(res.error).toBeNull();
+    expect(inserted).toEqual([]);
+  });
+
   it('deletes nothing for a caller that does not say what it loaded', async () => {
     const { res, deleted } = await save([...rows, other], {
       slots: slots('2026-12-30'),
@@ -902,5 +931,72 @@ describe('updateListingWithSessions on a Published Listing', () => {
     });
     expect(res.error).toBeNull();
     expect(deleted).toEqual([]);
+  });
+});
+
+describe('updateListingWithSessions that fails part way', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T00:00:00.000Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const input: HostListingInput = {
+    ...INPUT,
+    status: 'published',
+    sessions: undefined,
+    slots: { '2026-12-20': ['10:00'], '2026-12-22': ['10:00'] },
+  };
+  const existing = [
+    existingSession(),
+    existingSession({ id: 'ss2', starts_at: '2026-12-21T03:00:00.000Z' }),
+  ];
+  const save = async (o: Parameters<typeof updateResponder>[0]) => {
+    const { client, calls } = recordingClient(
+      updateResponder({ existing: ok(existing), ...o }),
+    );
+    const res = await updateListingWithSessions(
+      'l1',
+      {
+        ...input,
+        loadedSessions: existing.map((s) => ({
+          id: s.id,
+          startsAt: s.starts_at,
+        })),
+      },
+      { client },
+    );
+    const sent = calls
+      .filter((c) => c.target === 'from:sessions')
+      .flatMap((c) => c.ops.filter(([name]) => name === 'insert'))
+      .flatMap(([, args]) => args[0] as { id: string }[]);
+    return { res, ids: sent.map((s) => s.id) };
+  };
+
+  it('returns nothing new when an update fails', async () => {
+    const { res } = await save({ rpc: fail('no') });
+    expect(res).toEqual({ listing: null, error: 'no', listingSaved: true });
+  });
+
+  it('returns the Sessions it inserted when the delete fails', async () => {
+    const { res, ids } = await save({ sessions: [ok(), fail('fk')] });
+    expect(res.listingSaved).toBe(true);
+    expect(res.insertedSessions).toMatchObject([
+      {
+        id: ids[0],
+        startsAt: '2026-12-22T03:00:00.000Z',
+        dateIso: '2026-12-22',
+        startTime: '10:00',
+      },
+    ]);
+    expect(res.unconfirmedSessions).toBeUndefined();
+  });
+
+  it('returns the Sessions it tried to insert when the insert gives an error', async () => {
+    const { res, ids } = await save({ sessions: [fail('Failed to fetch')] });
+    expect(res.unconfirmedSessions).toEqual([
+      { id: ids[0], startsAt: '2026-12-22T03:00:00.000Z' },
+    ]);
+    expect(res.insertedSessions).toBeUndefined();
   });
 });
