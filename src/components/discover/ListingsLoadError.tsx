@@ -22,7 +22,7 @@ export function ListingsLoadError({
       </p>
       <button
         type="button"
-        onClick={() => onRetry()}
+        onClick={onRetry}
         className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-[var(--ink-foreground)] transition hover:opacity-90 active:scale-95"
       >
         <RefreshCw size={13} />

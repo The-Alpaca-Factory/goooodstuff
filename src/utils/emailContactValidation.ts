@@ -1,3 +1,6 @@
+export const EXAMPLE_HOST_EMAIL = 'ploy@goooodstuff.th';
+export const EXAMPLE_GUEST_EMAIL = 'mint@example.com';
+
 export function validateEmailAddress(
   value: string,
   exampleEmail: string,

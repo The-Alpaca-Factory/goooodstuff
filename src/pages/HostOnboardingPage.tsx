@@ -25,6 +25,7 @@ import { HostStudioNameStep } from '../components/onboarding/HostStudioNameStep'
 import { NameStep } from '../components/onboarding/NameStep';
 import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 import { track } from '../services/analytics';
+import { EXAMPLE_HOST_EMAIL } from '../utils/emailContactValidation';
 
 type HostStep = 'account' | 'studioName' | 'categories' | 'location' | 'done';
 
@@ -63,7 +64,7 @@ export function HostOnboardingPage() {
   const form = useAuthFormState();
   const otp = useEmailOtp({
     form,
-    exampleEmail: 'ploy@goooodstuff.th',
+    exampleEmail: EXAMPLE_HOST_EMAIL,
     sendOtp: (address) => sendEmailOtp(address),
     verifyOtp: verifyEmailOtp,
     trimCode: true,

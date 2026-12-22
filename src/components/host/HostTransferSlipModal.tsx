@@ -116,7 +116,7 @@ export function HostTransferSlipModal({
                   <p className="text-[12px] text-muted-foreground">{error}</p>
                   <button
                     type="button"
-                    onClick={() => onRetry()}
+                    onClick={onRetry}
                     className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-ink-foreground"
                   >
                     <RefreshCw size={12} />
@@ -167,7 +167,7 @@ export function HostTransferSlipModal({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => onConfirmReject()}
+                    onClick={onConfirmReject}
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-destructive px-3.5 py-2 text-[12px] font-bold text-white hover:brightness-95 disabled:opacity-50"
                   >
                     {busy && <Loader2 size={13} className="animate-spin" />}
@@ -191,7 +191,7 @@ export function HostTransferSlipModal({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => onApprove()}
+                onClick={onApprove}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-brand px-4 py-3 text-[13px] font-extrabold text-brand-foreground shadow-2xs transition hover:brightness-[0.97] active:scale-[0.98] disabled:opacity-50"
               >
                 {busy ? (

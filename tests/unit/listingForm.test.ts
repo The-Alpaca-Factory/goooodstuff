@@ -32,6 +32,7 @@ const validValues: ListingFormValues = {
   promptPayQr: { qrImageUrl: 'qr.png' } as ListingFormValues['promptPayQr'],
 };
 
+// Partial on purpose: each test sets only the fields it reads, so no default fills a gap.
 function listing(overrides: Record<string, unknown>): Listing {
   return overrides as unknown as Listing;
 }

@@ -132,7 +132,7 @@ export function HostCancelSessionModal({
             <button
               type="button"
               disabled={cancelling}
-              onClick={() => onConfirm()}
+              onClick={onConfirm}
               className="gs-btn w-full gap-2 bg-destructive text-white hover:brightness-95 disabled:opacity-60"
             >
               {cancelling && (

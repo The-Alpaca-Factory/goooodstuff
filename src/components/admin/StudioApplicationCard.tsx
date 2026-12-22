@@ -61,10 +61,7 @@ export function StudioApplicationCard({
   const verificationNote = studio.verification_note?.trim() ?? '';
 
   return (
-    <article
-      key={studio.id}
-      className="rounded-3xl border border-border bg-white p-4 shadow-xs"
-    >
+    <article className="rounded-3xl border border-border bg-white p-4 shadow-xs">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

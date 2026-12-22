@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
 import { LoginGoogleButton } from '../auth/LoginGoogleButton';
 import { LoginOrDivider } from '../auth/LoginOrDivider';
+import { EXAMPLE_GUEST_EMAIL } from '../../utils/emailContactValidation';
 
 export interface SignUpMethodStepProps {
   email: string;
@@ -82,7 +83,7 @@ export function SignUpMethodStep({
                 autoComplete="email"
                 value={email}
                 onChange={(e) => onChangeEmail(e.target.value)}
-                placeholder="mint@example.com"
+                placeholder={EXAMPLE_GUEST_EMAIL}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? 'signup-email-error' : undefined}
                 className={`h-14 w-full rounded-2xl border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${

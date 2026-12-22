@@ -70,7 +70,7 @@ export function BookingsLoadError({
       <p className="mt-1 text-xs text-muted-foreground">{message}</p>
       <button
         type="button"
-        onClick={() => onRetry()}
+        onClick={onRetry}
         className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-bold text-ink-foreground"
       >
         <RefreshCw size={13} aria-hidden="true" />

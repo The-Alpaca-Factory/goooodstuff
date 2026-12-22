@@ -1,3 +1,4 @@
+import type { HostListingBookingSummary } from '../services/hostGuestsService';
 import type { StudioRow } from '../lib/supabase';
 import type { Listing } from '../types';
 import {
@@ -58,12 +59,7 @@ export interface HostGuestMetrics {
   overdueSlipsCount: number;
 }
 
-export interface HostLiveSummary {
-  bookedSeats?: number;
-  checkedInSeats?: number;
-  pendingSlipsCount?: number;
-  overdueSlipsCount?: number;
-}
+type HostLiveSummary = Partial<HostListingBookingSummary>;
 
 export function getCancellationChipLabel(listing: Listing): string {
   if (

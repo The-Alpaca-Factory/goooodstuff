@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { StudioRow } from '../../src/lib/supabase';
-import type { Listing } from '../../src/types';
 import { toFormErrors } from '../../src/utils/tanstackForm';
 import {
   buildNewWizardFormValues,
@@ -26,6 +25,7 @@ import {
   validatePublishListing,
   type ListingWizardValues,
 } from '../../src/utils/listingForm';
+import { makeWorkshop } from './fixtures';
 
 const NOW = new Date('2026-12-10T00:00:00Z');
 
@@ -409,7 +409,7 @@ describe('Wizard form builders and submission payload', () => {
   });
 
   it('round-trips a 0-photo draft listing without injecting stock images', () => {
-    const draft = {
+    const draft = makeWorkshop({
       id: 'l1',
       slug: 'my-draft',
       title: 'My Draft',
@@ -436,7 +436,7 @@ describe('Wizard form builders and submission payload', () => {
       reviews: [],
       cancellationPolicy: 'Free cancellation up to 24 hours before',
       status: 'paused',
-    } as unknown as Listing;
+    });
 
     const restored = buildWizardFormValuesFromListing(
       draft,
@@ -492,7 +492,7 @@ describe('duration, capacity, and scheduleConfig wizard validation & mapping', (
   });
 
   it('restores and submits weekly and monthly scheduleConfig accurately', () => {
-    const weeklyListing = {
+    const weeklyListing = makeWorkshop({
       id: 'l2',
       slug: 'weekly-clay',
       title: 'Weekly Clay',
@@ -504,6 +504,7 @@ describe('duration, capacity, and scheduleConfig wizard validation & mapping', (
       price: 0,
       youthPrice: 0,
       youthAllowed: false,
+      youthNote: '',
       durationHours: 2,
       maxGroupSize: 6,
       slots: { '2026-12-20': ['10:00'] },
@@ -518,7 +519,7 @@ describe('duration, capacity, and scheduleConfig wizard validation & mapping', (
       reviews: [],
       cancellationPolicy: 'Free',
       status: 'paused',
-    } as unknown as Listing;
+    });
 
     const restored = buildWizardFormValuesFromListing(
       weeklyListing,
@@ -690,7 +691,7 @@ describe('package pricing options, paid gate, and non-refundable policy', () => 
       }),
     ).toEqual({});
 
-    const listingWithPackages = {
+    const listingWithPackages = makeWorkshop({
       id: 'l-pkg',
       slug: 'perfume-lab',
       title: 'Perfume Lab',
@@ -702,6 +703,7 @@ describe('package pricing options, paid gate, and non-refundable policy', () => 
       price: 1290,
       youthPrice: 1290,
       youthAllowed: false,
+      youthNote: '',
       durationHours: 2,
       maxGroupSize: 8,
       slots: { '2026-12-20': ['10:00'] },
@@ -721,7 +723,7 @@ describe('package pricing options, paid gate, and non-refundable policy', () => 
       cancellationPolicy: 'Non-refundable. Reschedule...',
       cancellationPolicyCode: 'reschedule_48h',
       status: 'published',
-    } as unknown as Listing;
+    });
 
     const restored = buildWizardFormValuesFromListing(
       listingWithPackages,
