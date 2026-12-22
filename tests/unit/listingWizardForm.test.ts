@@ -26,6 +26,7 @@ import {
   type ListingWizardValues,
 } from '../../src/utils/listingForm';
 import { makeWorkshop } from './fixtures';
+import type { Session } from '../../src/types';
 
 const NOW = new Date('2026-12-10T00:00:00Z');
 
@@ -331,6 +332,91 @@ describe('validateDraftListing and validatePublishListing', () => {
       false,
     );
     expect(hasUpcomingSessionTime({}, NOW)).toBe(false);
+  });
+});
+
+describe('the upcoming Session rule on a saved Listing', () => {
+  const past = {
+    status: 'open' as const,
+    startsAt: '2026-12-09T11:00:00.000Z',
+  };
+  const upcoming = {
+    status: 'open' as const,
+    startsAt: '2026-12-20T03:00:00.000Z',
+  };
+  const saved = (
+    status: 'published' | 'paused',
+    sessions: Array<{
+      status: 'open' | 'full' | 'cancelled';
+      startsAt: string;
+    }>,
+  ) => ({ status, sessions: sessions as Session[] });
+
+  const sessionError = (
+    savedListing: ReturnType<typeof saved> | undefined,
+    sessionTimes: Record<string, string[]> = {},
+    now = NOW,
+  ) =>
+    validatePublishListing(
+      { ...VALID_WIZARD_VALUES, sessionTimes },
+      {
+        studioVerificationStatus: 'approved',
+        studioDefaultGoogleMapsUrl:
+          STUDIO_WITH_LOCATION.default_google_maps_url,
+        savedListing,
+        now,
+      },
+    ).sessionTimes;
+
+  it.each([
+    ['only past Sessions', [past]],
+    ['no Sessions', []],
+    [
+      'only Cancelled Sessions',
+      [{ ...upcoming, status: 'cancelled' as const }],
+    ],
+  ])('is off for a Published Listing with %s', (_, sessions) => {
+    const listing = saved('published', sessions);
+    expect(sessionError(listing, { '2026-12-09': ['18:00'] })).toBeUndefined();
+    expect(sessionError(listing)).toBeUndefined();
+  });
+
+  it.each(['open', 'full'] as const)(
+    'refuses removing the last upcoming %s Session',
+    (status) => {
+      const listing = saved('published', [past, { ...upcoming, status }]);
+      expect(sessionError(listing)).toBeDefined();
+      expect(
+        sessionError(listing, { '2026-12-20': ['10:00'] }),
+      ).toBeUndefined();
+    },
+  );
+
+  it('still applies to a first publish', () => {
+    expect(sessionError(undefined)).toBeDefined();
+    expect(sessionError(saved('paused', [past]))).toBeDefined();
+    expect(sessionError(saved('paused', []))).toBeDefined();
+  });
+
+  it('is judged at the time of the save', () => {
+    const listing = saved('published', [upcoming]);
+    const start = Date.parse(upcoming.startsAt);
+    expect(sessionError(listing, {}, new Date(start))).toBeDefined();
+    expect(sessionError(listing, {}, new Date(start + 1))).toBeUndefined();
+  });
+
+  it('keeps the other publish checks', () => {
+    const errors = validatePublishListing(
+      { ...VALID_WIZARD_VALUES, title: '', sessionTimes: {} },
+      {
+        studioVerificationStatus: 'approved',
+        studioDefaultGoogleMapsUrl:
+          STUDIO_WITH_LOCATION.default_google_maps_url,
+        savedListing: saved('published', [past]),
+        now: NOW,
+      },
+    );
+    expect(Object.keys(errors)).toEqual(['title']);
   });
 });
 

@@ -788,6 +788,27 @@ export function hasUpcomingSessionTime(
   return false;
 }
 
+export function isUpcomingSession(
+  session: { status: string; startsAt: string },
+  now: Date = new Date(),
+): boolean {
+  return (
+    session.status !== 'cancelled' &&
+    new Date(session.startsAt).getTime() >= now.getTime()
+  );
+}
+
+// A first publish needs one, and so does a save that could remove a Published Listing's last one
+export function needsUpcomingSession(
+  savedListing?: Pick<Listing, 'status' | 'sessions'>,
+  now?: Date,
+): boolean {
+  if (savedListing?.status !== 'published' || !savedListing.sessions) {
+    return true;
+  }
+  return savedListing.sessions.some((s) => isUpcomingSession(s, now));
+}
+
 export function createPricingOptionId(): string {
   if (
     typeof crypto !== 'undefined' &&
@@ -1034,6 +1055,7 @@ export type ListingWizardErrors = Partial<
 export interface ListingValidationContext {
   studioVerificationStatus?: StudioVerificationStatus;
   studioDefaultGoogleMapsUrl?: string | null;
+  savedListing?: Pick<Listing, 'status' | 'sessions'>;
   now?: Date;
 }
 
@@ -1180,7 +1202,10 @@ export function validatePublishListing(
     errors.maxGroupSize = 'Enter a capacity from 1 to 30 seats.';
   }
 
-  if (!hasUpcomingSessionTime(values.sessionTimes, context?.now)) {
+  if (
+    needsUpcomingSession(context?.savedListing, context?.now) &&
+    !hasUpcomingSessionTime(values.sessionTimes, context?.now)
+  ) {
     errors.sessionTimes = 'Add at least 1 upcoming session date and time.';
   }
 

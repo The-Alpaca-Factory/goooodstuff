@@ -22,6 +22,7 @@ interface ListingScheduleSectionProps {
   form: ListingFormApi;
   bookedCountsBySessionTime: Record<string, number>;
   maxBookedSeats: number;
+  upcomingSessionRequired: boolean;
 }
 
 export function ListingScheduleSection({
@@ -29,6 +30,7 @@ export function ListingScheduleSection({
   form,
   bookedCountsBySessionTime,
   maxBookedSeats,
+  upcomingSessionRequired,
 }: ListingScheduleSectionProps) {
   const minAllowedGroupSize = Math.max(MIN_CAPACITY, maxBookedSeats);
   const scheduleConfig = useSelector(
@@ -223,11 +225,16 @@ export function ListingScheduleSection({
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-            Sessions <span className="text-destructive">*</span>
+            Sessions
+            {upcomingSessionRequired && (
+              <span className="text-destructive"> *</span>
+            )}
           </span>
-          <span className="text-[11px] font-medium text-muted-foreground">
-            Required to publish
-          </span>
+          {upcomingSessionRequired && (
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Required to publish
+            </span>
+          )}
         </div>
         <form.Field name="sessionTimes">
           {(field) => (

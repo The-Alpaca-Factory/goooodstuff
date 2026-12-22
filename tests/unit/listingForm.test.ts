@@ -487,3 +487,22 @@ describe('Listing form values', () => {
     expect(values.included).toHaveLength(3);
   });
 });
+
+describe('editable session times of a Listing with no live Session', () => {
+  it('are empty when every Session is Cancelled', () => {
+    const result = extractEditableSessionTimes(
+      listing({
+        slots: {},
+        sessions: [
+          {
+            dateIso: '2026-12-09',
+            startTime: '09:00',
+            status: 'cancelled',
+            bookedSeats: 0,
+          },
+        ],
+      }),
+    );
+    expect(result).toEqual({});
+  });
+});

@@ -48,6 +48,7 @@ import {
   getMaxBookedSeats,
   hasStudioDefaultLocation,
   isWizardPaidPublishBlocked,
+  needsUpcomingSession,
   normalizeListingCategories,
   validateDraftListing,
   validatePublishListing,
@@ -173,8 +174,13 @@ function ListingFormScreen() {
     () => ({
       studioVerificationStatus,
       studioDefaultGoogleMapsUrl: activeStudio?.default_google_maps_url,
+      savedListing: existingListing,
     }),
-    [studioVerificationStatus, activeStudio?.default_google_maps_url],
+    [
+      studioVerificationStatus,
+      activeStudio?.default_google_maps_url,
+      existingListing,
+    ],
   );
 
   // Section & field refs for smooth scroll/focus to first validation error
@@ -621,6 +627,7 @@ function ListingFormScreen() {
               form={form}
               bookedCountsBySessionTime={bookedCountsBySessionTime}
               maxBookedSeats={maxBookedSeats}
+              upcomingSessionRequired={needsUpcomingSession(existingListing)}
             />
             <div className="h-px bg-border/70" />
             <ListingPricingSection

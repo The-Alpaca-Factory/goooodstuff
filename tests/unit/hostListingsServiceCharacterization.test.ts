@@ -333,6 +333,13 @@ function updateResponder(
 }
 
 describe('updateListingWithSessions', () => {
+  // Before the fixture Sessions, so they are upcoming
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T00:00:00.000Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('requires a listing id', async () => {
     const { client, calls } = recordingClient(updateResponder());
     expect(await updateListingWithSessions(' ', INPUT, { client })).toEqual({
@@ -616,5 +623,87 @@ describe('updateListingWithSessions', () => {
       ),
     ).toEqual({ listing: null, error: 'Invalid image data URL.' });
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('updateListingWithSessions with only past Sessions', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-22T00:00:00.000Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const past = [
+    existingSession({ booked_seats: 5 }),
+    existingSession({ id: 'ss2', starts_at: '2026-12-21T03:00:00.000Z' }),
+    existingSession({ id: 'ss3', status: 'cancelled' }),
+  ];
+  // Shorter, and below the booked Seats of ss1; ss2 is gone from the form
+  const input: HostListingInput = {
+    ...INPUT,
+    status: 'published',
+    sessions: undefined,
+    slots: { '2026-12-20': ['10:00'] },
+    durationHours: 1,
+    maxGroupSize: 3,
+  };
+  const save = async (
+    status: Outcome,
+    over: Partial<HostListingInput> = {},
+    existing = past,
+  ) => {
+    const base = updateResponder({ existing: ok(existing) });
+    const { client, calls } = recordingClient((call) =>
+      call.target === 'from:listings' && call.ops[0]?.[1]?.[0] === 'id, status'
+        ? status
+        : base(call),
+    );
+    const res = await updateListingWithSessions(
+      'l1',
+      { ...input, ...over },
+      { client },
+    );
+    return { res, seq: sequence(calls), calls };
+  };
+  const published = ok({ id: 'l1', status: 'published' });
+
+  it('writes the Listing and leaves the Sessions of a Published Listing', async () => {
+    const { res, seq } = await save(published);
+    expect(res.error).toBeNull();
+    expect(seq).toEqual([
+      'from:sessions:select.eq',
+      'from:listings:select.eq.maybeSingle',
+      'from:listings:update.eq.select.maybeSingle',
+      'from:listings:select.eq.maybeSingle',
+    ]);
+  });
+
+  it('still inserts a new date, and leaves the past Sessions', async () => {
+    const { res, seq, calls } = await save(published, {
+      slots: { '2026-12-30': ['10:00'] },
+    });
+    expect(res.error).toBeNull();
+    expect(seq).toContain('from:sessions:insert');
+    expect(seq).not.toContain('from:sessions:delete.in');
+    expect(calls.some((c) => c.target.startsWith('rpc:'))).toBe(false);
+  });
+
+  it('keeps the old rules when a Draft is published', async () => {
+    const { res } = await save(ok({ id: 'l1', status: 'paused' }));
+    expect(res.error).toMatch(/Cannot lower capacity/);
+  });
+
+  it('keeps the old rules while a Session is upcoming', async () => {
+    const { res } = await save(published, {}, [
+      ...past,
+      existingSession({ id: 'ss4', starts_at: '2026-12-25T03:00:00.000Z' }),
+    ]);
+    expect(res.error).toMatch(/Cannot lower capacity/);
+  });
+
+  it('stops before any write when the status read fails', async () => {
+    const { res, seq } = await save(fail('read failed'));
+    expect(res).toEqual({ listing: null, error: 'read failed' });
+    expect(seq).toHaveLength(2);
   });
 });
