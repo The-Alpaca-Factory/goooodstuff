@@ -2,7 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Mail, ShieldCheck, User } from 'lucide-react';
 import { useAuthSession } from '../../store/auth';
-import { validateEmailAddress } from '../../utils/emailContactValidation';
+import {
+  EXAMPLE_GUEST_EMAIL,
+  EXAMPLE_HOST_EMAIL,
+  validateEmailAddress,
+} from '../../utils/emailContactValidation';
 
 export interface AccountStepProps {
   name: string;
@@ -30,7 +34,7 @@ export function AccountStep({
   const [emailError, setEmailError] = useState<string | null>(null);
 
   const isHost = variant === 'host';
-  const exampleEmail = isHost ? 'ploy@goooodstuff.th' : 'mint@example.com';
+  const exampleEmail = isHost ? EXAMPLE_HOST_EMAIL : EXAMPLE_GUEST_EMAIL;
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

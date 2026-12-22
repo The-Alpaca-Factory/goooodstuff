@@ -77,6 +77,11 @@ describe('smokeCheck', () => {
     'https://app.test/': [200, shell, { 'content-type': 'text/html' }],
     'https://app.test/assets/index-abc.js': [200, 'js'],
     'https://app.test/discover': [200, shell],
+    'https://app.test/assets/smoke-check-missing.js': [
+      404,
+      'Not found',
+      { 'cache-control': 'no-store' },
+    ],
     'https://app.test/manifest.webmanifest': [
       200,
       manifest,
@@ -127,6 +132,26 @@ describe('smokeCheck', () => {
       'https://app.test/assets/index-abc.js': [404, ''],
     });
     expect(errors).toEqual(['JS bundle returned 404, expected 200.']);
+  });
+  it('fails when a missing asset returns the app HTML', async () => {
+    const errors = await run({
+      ...ok,
+      'https://app.test/assets/smoke-check-missing.js': [200, shell],
+    });
+    expect(errors).toEqual(['A missing asset returned 200, expected 404.']);
+  });
+  it('fails when the 404 of a missing asset can be cached', async () => {
+    const errors = await run({
+      ...ok,
+      'https://app.test/assets/smoke-check-missing.js': [
+        404,
+        '',
+        { 'cache-control': 'public, max-age=31536000, immutable' },
+      ],
+    });
+    expect(errors).toEqual([
+      'A missing asset has Cache-Control "public, max-age=31536000, immutable", expected no-store.',
+    ]);
   });
   it('fails when the Supabase read is rejected', async () => {
     const errors = await run({ ...ok, [restUrl]: [401, ''] });

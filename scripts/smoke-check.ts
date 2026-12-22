@@ -15,11 +15,13 @@ export function supabaseListingsUrl(supabaseUrl: string): string {
   return `${supabaseUrl.trim().replace(/\/+$/, '')}/rest/v1/listings?select=id&limit=1`;
 }
 
+export const MISSING_ASSET_PATH = '/assets/smoke-check-missing.js';
+
 type Fetch = typeof fetch;
 
 type ManifestIcon = { src?: unknown };
 
-// A missing file on the Worker falls back to the app HTML with status 200, so the status alone proves nothing.
+// A missing file outside the file folders falls back to the app HTML with status 200, so the status alone proves nothing.
 function looksLikeHtml(contentType: string | null, body: string): boolean {
   return (
     /text\/html/i.test(contentType ?? '') ||
@@ -79,6 +81,19 @@ export async function smokeCheck(
     const html = await deep.text();
     if (deep.status !== 200 || !isSpaShell(html)) {
       errors.push(`/discover did not return the app (status ${deep.status}).`);
+    }
+  }
+
+  // A 200 or a cached answer here breaks the app in every browser that opens it during a deploy (#613)
+  const missing = await get(`${base}${MISSING_ASSET_PATH}`);
+  if (missing) {
+    const cache = missing.headers.get('cache-control');
+    if (missing.status !== 404) {
+      errors.push(`A missing asset returned ${missing.status}, expected 404.`);
+    } else if (!/\bno-store\b/i.test(cache ?? '')) {
+      errors.push(
+        `A missing asset has Cache-Control "${cache ?? 'none'}", expected no-store.`,
+      );
     }
   }
 

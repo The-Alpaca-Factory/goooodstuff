@@ -4,7 +4,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
@@ -12,13 +11,23 @@ import {
 } from 'lucide-react';
 import { LoginGoogleButton } from '../components/auth/LoginGoogleButton';
 import { LoginOrDivider } from '../components/auth/LoginOrDivider';
+import { CreatePasswordStep } from '../components/onboarding/CreatePasswordStep';
+import { EmailVerifyStep } from '../components/onboarding/EmailVerifyStep';
 import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 import { useAuthFormState } from '../hooks/useAuthFormState';
+import { useEmailOtp } from '../hooks/useEmailOtp';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useAuthActions } from '../store/useAuthActions';
-import { validateEmailAddress } from '../utils/emailContactValidation';
+import {
+  EXAMPLE_GUEST_EMAIL,
+  validateEmailAddress,
+} from '../utils/emailContactValidation';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
+import {
+  evaluatePasswordRules,
+  passwordsMatch,
+} from '../utils/passwordValidation';
 import {
   getSessionKey,
   readEarlierSignIn,
@@ -27,16 +36,19 @@ import {
 import { parseOAuthCallbackError } from '../utils/oauthCallback';
 import { track } from '../services/analytics';
 
-const EXAMPLE_EMAIL = 'mint@example.com';
-
 export function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { clearToast, showToast } = useAppStore();
   const { authLoading, user, session } = useAuthSession();
   const { dbProfile } = useAccount();
-  const { signInWithPassword, sendPasswordResetEmail, signInWithGoogle } =
-    useAuthActions();
+  const {
+    signInWithPassword,
+    sendPasswordResetEmail,
+    verifyPasswordResetCode,
+    updatePassword,
+    signInWithGoogle,
+  } = useAuthActions();
 
   const redirectPath = resolveAuthRedirect(location.search, location.state);
   const destination = redirectPath ?? '/discover';
@@ -50,7 +62,12 @@ export function LoginPage() {
     clearToast();
   }, [clearToast]);
 
-  const [view, setView] = useState<'login' | 'forgot'>('login');
+  const [view, setView] = useState<
+    'login' | 'forgot' | 'reset-code' | 'new-password'
+  >('login');
+  const [choosingPassword, setChoosingPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -62,13 +79,24 @@ export function LoginPage() {
     setError,
     oauthError,
     setOauthError,
-    statusMessage: resetSentMessage,
-    setStatusMessage: setResetSentMessage,
+    statusMessage,
+    setStatusMessage,
     submitting,
     setSubmitting,
     googleLoading,
     setGoogleLoading,
   } = form;
+  const otp = useEmailOtp({
+    form,
+    exampleEmail: EXAMPLE_GUEST_EMAIL,
+    sendOtp: (address) => sendPasswordResetEmail(address, redirectPath),
+    verifyOtp: verifyPasswordResetCode,
+    trimCode: true,
+    shortCodeMessage: 'Enter the 6-digit code sent to your email.',
+    resendInfo: (address) =>
+      `A new 6-digit code was sent to ${address.trim().toLowerCase()}.`,
+    clearInfoOnResend: true,
+  });
 
   useEffect(() => {
     const callbackError = parseOAuthCallbackError(
@@ -81,7 +109,7 @@ export function LoginPage() {
   }, [location.search, location.hash, navigate, redirectPath, setOauthError]);
 
   useEffect(() => {
-    if (authLoading || !user) return;
+    if (authLoading || !user || choosingPassword) return;
     const arrival = resumeAfterSignIn({
       redirectPath,
       sessionKey,
@@ -116,6 +144,7 @@ export function LoginPage() {
     destination,
     earlierReturn,
     sessionKey,
+    choosingPassword,
   ]);
 
   const canSubmitLogin = Boolean(
@@ -125,7 +154,7 @@ export function LoginPage() {
 
   const handleLoginSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const validationError = validateEmailAddress(email, EXAMPLE_EMAIL);
+    const validationError = validateEmailAddress(email, EXAMPLE_GUEST_EMAIL);
     if (validationError) {
       setError(validationError);
       return;
@@ -151,29 +180,43 @@ export function LoginPage() {
 
   const handleForgotSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const validationError = validateEmailAddress(email, EXAMPLE_EMAIL);
-    if (validationError) {
-      setError(validationError);
+    if (await otp.send(email)) setView('reset-code');
+  };
+
+  const handleResetCodeSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    // Set first: a correct code signs the User in, and that must not leave this screen
+    setChoosingPassword(true);
+    if (await otp.verify(email)) {
+      setStatusMessage(null);
+      setView('new-password');
+      return;
+    }
+    setChoosingPassword(false);
+  };
+
+  const handleNewPasswordSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!evaluatePasswordRules(newPassword).isValid) {
+      setError('Please meet all password requirements.');
+      return;
+    }
+    if (!passwordsMatch(newPassword, confirmPassword)) {
+      setError('Passwords do not match.');
       return;
     }
 
     setError(null);
-    setResetSentMessage(null);
-
     setSubmitting(true);
-    const { error: resetError } = await sendPasswordResetEmail(
-      email,
-      redirectPath,
-    );
+    const { error: passwordError } = await updatePassword(newPassword);
     setSubmitting(false);
-    if (resetError) {
-      setError(resetError);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
-
-    setResetSentMessage(
-      `Password reset instructions have been sent to ${email.trim().toLowerCase()}.`,
-    );
+    showToast('Password changed. You are signed in.');
+    // The sign-in effect takes over and goes to the destination
+    setChoosingPassword(false);
   };
 
   const handleGoogleSignIn = async () => {
@@ -190,6 +233,59 @@ export function LoginPage() {
 
   const isFinishingAuth = authLoading || Boolean(user);
 
+  if (view === 'new-password' && choosingPassword) {
+    return (
+      <main className="flex min-h-0 flex-1 flex-col bg-background">
+        {/* The code already signed the User in, so leaving goes on to the app */}
+        <OnboardingHeader
+          onBack={() => setChoosingPassword(false)}
+          backLabel="Skip and keep the old password"
+        />
+        <CreatePasswordStep
+          password={newPassword}
+          confirmPassword={confirmPassword}
+          submitting={submitting}
+          error={error}
+          onChangePassword={(value) => {
+            setNewPassword(value);
+            form.clearErrorOnEdit();
+          }}
+          onChangeConfirmPassword={(value) => {
+            setConfirmPassword(value);
+            form.clearErrorOnEdit();
+          }}
+          onSubmit={(e) => void handleNewPasswordSubmit(e)}
+        />
+      </main>
+    );
+  }
+
+  if (view === 'reset-code') {
+    return (
+      <main className="flex min-h-0 flex-1 flex-col bg-background">
+        <OnboardingHeader
+          onBack={() => {
+            otp.restart();
+            setStatusMessage(null);
+            setView('forgot');
+          }}
+          backLabel="Back to reset password"
+        />
+        <EmailVerifyStep
+          title="Check your email"
+          email={email.trim()}
+          otpCode={otp.code}
+          submitting={submitting}
+          error={error}
+          statusMessage={statusMessage}
+          onChangeOtp={otp.changeCode}
+          onResend={() => void otp.resend(email)}
+          onSubmit={(e) => void handleResetCodeSubmit(e)}
+        />
+      </main>
+    );
+  }
+
   if (view === 'forgot') {
     return (
       <main className="flex min-h-0 flex-1 flex-col bg-background">
@@ -197,7 +293,6 @@ export function LoginPage() {
           onBack={() => {
             setView('login');
             setError(null);
-            setResetSentMessage(null);
           }}
           backLabel="Back to log in"
         />
@@ -212,8 +307,8 @@ export function LoginPage() {
               Reset password
             </h1>
             <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-              Enter your email and we&apos;ll send you a link to reset your
-              password.
+              Enter your email and we&apos;ll send you a 6-digit code to reset
+              your password.
             </p>
 
             <div className="mt-6">
@@ -233,9 +328,8 @@ export function LoginPage() {
                 onChange={(e) => {
                   setEmail(e.target.value);
                   form.clearErrorOnEdit();
-                  if (resetSentMessage) setResetSentMessage(null);
                 }}
-                placeholder={EXAMPLE_EMAIL}
+                placeholder={EXAMPLE_GUEST_EMAIL}
                 aria-invalid={Boolean(error)}
                 className={`h-14 w-full rounded-2xl border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
                   error
@@ -257,20 +351,6 @@ export function LoginPage() {
                 />
                 <span>{error}</span>
               </p>
-            )}
-
-            {resetSentMessage && (
-              <div
-                role="status"
-                className="mt-4 flex items-start gap-2 rounded-2xl border border-success/30 bg-success/10 px-3.5 py-3 text-[13px] font-medium text-success-foreground"
-              >
-                <CheckCircle2
-                  size={16}
-                  className="mt-0.5 shrink-0 text-success"
-                  aria-hidden="true"
-                />
-                <span>{resetSentMessage}</span>
-              </div>
             )}
           </div>
 
@@ -295,7 +375,7 @@ export function LoginPage() {
                 </>
               ) : (
                 <>
-                  <span>SEND RESET LINK</span>
+                  <span>SEND CODE</span>
                   <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
                 </>
               )}
@@ -480,7 +560,6 @@ export function LoginPage() {
                 type="button"
                 onClick={() => {
                   setError(null);
-                  setResetSentMessage(null);
                   setView('forgot');
                 }}
                 className="cursor-pointer text-[16px] font-bold text-foreground transition hover:opacity-75"

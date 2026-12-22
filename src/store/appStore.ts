@@ -18,7 +18,7 @@ export interface AppActions {
     input: NormalizedStudioProfileInput,
   ) => Promise<{ studio: StudioRow | null; error: string | null }>;
   completeSignUpOnboarding: (input: SignUpOnboardingInput) => void;
-  signOut: () => void;
+  signOut: () => Promise<void>;
   setAnalyticsChoice: (accepted: boolean) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;

@@ -48,6 +48,7 @@ vi.mock('../../src/store/auth', () => ({
 }));
 
 import HostListingFormPage from '../../src/pages/host/HostListingFormPage';
+import { makeWorkshop } from './fixtures';
 
 const approvedStudio = {
   id: 's1',
@@ -136,8 +137,8 @@ async function type(selector: string, value: string) {
   await settle();
 }
 
-function makeListing(over: Record<string, unknown> = {}): Listing {
-  return {
+function makeListing(over: Partial<Listing> = {}): Listing {
+  return makeWorkshop({
     id: 'l1',
     slug: 'clay-a',
     title: 'Clay A',
@@ -154,6 +155,7 @@ function makeListing(over: Record<string, unknown> = {}): Listing {
     price: 0,
     youthPrice: 0,
     youthAllowed: false,
+    youthNote: '',
     durationHours: 2,
     maxGroupSize: 8,
     images: [{ url: 'https://img.test/a.jpg', alt: 'A' }],
@@ -167,7 +169,7 @@ function makeListing(over: Record<string, unknown> = {}): Listing {
     slots: {},
     sessions: [],
     ...over,
-  } as unknown as Listing;
+  });
 }
 
 beforeEach(() => {

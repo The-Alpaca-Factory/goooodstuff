@@ -57,7 +57,7 @@ exports[`booking display helpers > pins the status display for live and local bo
       "isTicketIssued": false,
       "label": "Refunded",
       "shortLabel": "Refunded",
-      "tone": "neutral",
+      "tone": "confirmed",
     },
     "rejected": {
       "code": "rejected",

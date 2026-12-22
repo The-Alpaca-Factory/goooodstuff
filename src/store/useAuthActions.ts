@@ -22,6 +22,7 @@ export interface AuthActions {
     email: string,
     redirectPath?: string | null,
   ) => AuthResult;
+  verifyPasswordResetCode: (email: string, token: string) => AuthResult;
   signInWithGoogle: (redirectPath?: string | null) => AuthResult;
 }
 
@@ -118,6 +119,17 @@ export function useAuthActions(): AuthActions {
           { redirectTo: getOAuthCallbackUrl(redirectPath) },
         );
         return { error: error ? error.message : null };
+      },
+
+      async verifyPasswordResetCode(email, token) {
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: email.trim().toLowerCase(),
+          token: token.trim().replace(/\s+/g, ''),
+          type: 'recovery',
+        });
+        if (error) return { error: error.message };
+        if (data.session?.user) await applySignedInSession(data.session);
+        return { error: null };
       },
 
       async signInWithGoogle(redirectPath) {

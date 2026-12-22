@@ -2,6 +2,7 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, KeyRound, Loader2, Mail } from 'lucide-react';
 import { GoogleLogo } from '../auth/GoogleLogo';
+import { EXAMPLE_HOST_EMAIL } from '../../utils/emailContactValidation';
 
 interface HostEmailAuthStepProps {
   otpSent: boolean;
@@ -69,7 +70,7 @@ export function HostEmailAuthStep({
                   type="email"
                   value={authEmail}
                   onChange={(e) => onAuthEmailChange(e.target.value)}
-                  placeholder="ploy@goooodstuff.th"
+                  placeholder={EXAMPLE_HOST_EMAIL}
                   autoComplete="email"
                   autoFocus
                   aria-invalid={Boolean(authError)}

@@ -134,7 +134,7 @@ export function ActionErrorNotice({
         </div>
         <button
           type="button"
-          onClick={() => onDismiss()}
+          onClick={onDismiss}
           aria-label="Dismiss error"
           className="shrink-0 rounded-full p-0.5 hover:bg-destructive/10"
         >

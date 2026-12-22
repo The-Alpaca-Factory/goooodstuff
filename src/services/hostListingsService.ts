@@ -1049,12 +1049,15 @@ async function applySessionPlan(
   { toUpdate, toInsert, toDelete }: SessionPlan,
 ): Promise<string | null> {
   for (const { existing, desired } of toUpdate) {
+    const requested = desired.status ?? 'open';
+    // The form sends every Session as Open, so only an explicit reopen (#495) may clear Full
     const nextStatus: SessionStatus =
       existing.status === 'cancelled'
         ? 'cancelled'
-        : existing.booked_seats >= desired.capacity
+        : existing.booked_seats >= desired.capacity ||
+            (existing.status === 'full' && requested === 'open')
           ? 'full'
-          : (desired.status ?? 'open');
+          : requested;
 
     const { error: rpcError } = await client.rpc('host_update_session', {
       p_session_id: existing.id,

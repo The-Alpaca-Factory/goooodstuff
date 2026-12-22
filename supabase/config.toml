@@ -242,6 +242,10 @@ content_path = "./supabase/templates/magic_link.html"
 subject = "Your Goooodstuff sign-in code"
 content_path = "./supabase/templates/confirmation.html"
 
+[auth.email.template.recovery]
+subject = "Your Goooodstuff password reset code"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true

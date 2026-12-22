@@ -21,6 +21,23 @@ const profile: UserProfile = {
 };
 
 describe('getSoonestKey', () => {
+  it('prefers the next session over the slot dates', () => {
+    const l = makeWorkshop({
+      slots: { '2026-09-01': ['11:00'] },
+      nextSession: {
+        id: 's1',
+        dateIso: '2026-09-05',
+        startTime: '13:00',
+        endTime: '15:00',
+        startsAt: '2026-09-05T06:00:00.000Z',
+        capacity: 8,
+        remainingSeats: 8,
+        status: 'open',
+      },
+    });
+    expect(getSoonestKey(l, null)).toBe('2026-09-05 13:00');
+  });
+
   it('uses the selected date slot first', () => {
     const l = makeWorkshop({ slots: { '2026-08-21': ['09:00'] } });
     expect(getSoonestKey(l, '2026-08-21')).toBe('2026-08-21 09:00');
@@ -94,6 +111,24 @@ describe('filterDiscoverListings', () => {
     expect(res.map((l) => l.slug)).toEqual(['walk']);
   });
 
+  it.each([
+    ['time of day', { timeOfDay: ['Morning' as const] }],
+    ['budget', { budgetTiers: ['฿' as const] }],
+    ['duration', { durationBuckets: ['2+ hr' as const] }],
+  ])('filters by %s', (_name, filters) => {
+    const match = makeWorkshop({
+      slug: 'match',
+      timeOfDay: 'Morning',
+      budgetTier: '฿',
+      durationBucket: '2+ hr',
+    });
+    const res = filterDiscoverListings([clay, match], '', null, {
+      ...EMPTY_SHEET_FILTERS,
+      ...filters,
+    });
+    expect(res.map((l) => l.slug)).toEqual(['match']);
+  });
+
   it('matches any selected category in multi-select categories and searches customCategories', () => {
     const multi = makeWorkshop({
       slug: 'multi',
@@ -122,6 +157,42 @@ describe('sortDiscoverListings', () => {
   const a = makeWorkshop({ slug: 'a', rating: 4, reviewCount: 5, price: 900 });
   const b = makeWorkshop({ slug: 'b', rating: 5, reviewCount: 2, price: 300 });
   const c = makeWorkshop({ slug: 'c', rating: 5, reviewCount: 9, price: 600 });
+
+  // Each pair ties above the level under test, and every level below it favours the loser
+  it.each([
+    [
+      'personalization score',
+      { neighborhood: 'Ari', rating: 4, isHostCreated: false, reviewCount: 1 },
+      {
+        neighborhood: 'Sathorn',
+        rating: 5,
+        isHostCreated: true,
+        reviewCount: 9,
+      },
+    ],
+    [
+      'rating',
+      { rating: 5, isHostCreated: false, reviewCount: 1 },
+      { rating: 4, isHostCreated: true, reviewCount: 9 },
+    ],
+    [
+      'host-created',
+      { isHostCreated: true, reviewCount: 1 },
+      { isHostCreated: false, reviewCount: 9 },
+    ],
+    ['review count', { reviewCount: 9 }, { reviewCount: 1 }],
+  ])('sorts for-you by %s', (_level, winner, loser) => {
+    const res = sortDiscoverListings(
+      [
+        makeWorkshop({ slug: 'loser', ...loser }),
+        makeWorkshop({ slug: 'winner', ...winner }),
+      ],
+      'for-you',
+      null,
+      { ...profile, savedAreas: ['Ari'] },
+    );
+    expect(res.map((l) => l.slug)).toEqual(['winner', 'loser']);
+  });
 
   it('sorts top-rated by rating then review count', () => {
     const res = sortDiscoverListings([a, b, c], 'top-rated', null, profile);

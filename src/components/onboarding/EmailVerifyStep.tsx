@@ -9,6 +9,7 @@ import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 const OTP_LENGTH = 6;
 
 export interface EmailVerifyStepProps {
+  title?: string;
   email: string;
   otpCode: string;
   submitting: boolean;
@@ -20,6 +21,7 @@ export interface EmailVerifyStepProps {
 }
 
 export function EmailVerifyStep({
+  title = 'Verify your email',
   email,
   otpCode,
   submitting,
@@ -91,7 +93,7 @@ export function EmailVerifyStep({
     >
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          Verify your email
+          {title}
         </h1>
         <p className="mt-2 text-[14px] leading-[1.45] text-muted-foreground">
           A 6 digit code has been sent to

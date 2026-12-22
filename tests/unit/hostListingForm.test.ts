@@ -58,6 +58,7 @@ vi.mock('../../src/store/auth', () => ({
 }));
 
 import HostListingFormPage from '../../src/pages/host/HostListingFormPage';
+import { makeWorkshop } from './fixtures';
 
 const unverified = {
   id: 's1',
@@ -267,8 +268,8 @@ function pressed(label: string) {
   return buttonIncluding(label).getAttribute('aria-pressed');
 }
 
-function makeListing(over: Record<string, unknown> = {}): Listing {
-  return {
+function makeListing(over: Partial<Listing> = {}): Listing {
+  return makeWorkshop({
     id: 'l1',
     slug: 'a',
     title: 'Clay A',
@@ -307,7 +308,7 @@ function makeListing(over: Record<string, unknown> = {}): Listing {
     sessions: [],
     promptPayQr: { qrImageUrl: 'qr.png' },
     ...over,
-  } as unknown as Listing;
+  });
 }
 
 function serveListings(

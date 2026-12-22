@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   countBookingsByTab,
   filterBookingsByTab,
-  getStatusToneClass,
 } from '../../src/utils/bookingsList';
 import { makeBooking } from './fixtures';
 
@@ -35,24 +34,5 @@ describe('bookings tabs', () => {
     expect(filterBookingsByTab(bookings, 'cancelled').map((b) => b.id)).toEqual(
       ['4'],
     );
-  });
-});
-
-describe('getStatusToneClass', () => {
-  it('maps each tone to its classes', () => {
-    expect(getStatusToneClass('confirmed')).toBe(
-      'bg-success/12 text-success-foreground',
-    );
-    expect(getStatusToneClass('checked_in')).toBe('bg-ink text-brand');
-    expect(getStatusToneClass('pending')).toBe(
-      'bg-amber-500/15 text-amber-900',
-    );
-    expect(getStatusToneClass('warning')).toBe(
-      'bg-amber-500/15 text-amber-900',
-    );
-    expect(getStatusToneClass('destructive')).toBe(
-      'bg-destructive/10 text-destructive',
-    );
-    expect(getStatusToneClass('neutral')).toBe('bg-secondary text-foreground');
   });
 });

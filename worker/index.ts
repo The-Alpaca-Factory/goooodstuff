@@ -1,4 +1,5 @@
 import { app } from './api';
+import { fetchAppShell, isFilePath, missingFileResponse } from './appShell';
 import { INGEST_PREFIX, handleIngestRequest } from './ingest';
 import { DISCOVER_PATH, handleDiscoverRequest } from './discover';
 import { reportError } from './errorTracking';
@@ -6,6 +7,8 @@ import { LISTINGS_PREFIX, handleListingRequest } from './listing';
 import { requestIdFor, runWithRequestId } from './requestId';
 import { handleSlipCheckBatch, type SlipCheckMessage } from './slipCheck';
 import type { Env } from './types';
+
+const API_PREFIX = '/api/';
 
 function route(req: Request, env: Env, ctx: ExecutionContext) {
   const { pathname } = new URL(req.url);
@@ -18,8 +21,11 @@ function route(req: Request, env: Env, ctx: ExecutionContext) {
   if (pathname.startsWith(LISTINGS_PREFIX)) {
     return handleListingRequest(req, env, ctx);
   }
-  // Only /api/*, /discover, /listings/* and /ingest/* reach the Worker (run_worker_first), so this is the API.
-  return app.fetch(req, env, ctx);
+  if (pathname.startsWith(API_PREFIX)) {
+    return app.fetch(req, env, ctx);
+  }
+  // Everything else reached the Worker because no static asset matched: a missing file or a client route.
+  return isFilePath(pathname) ? missingFileResponse() : fetchAppShell(req, env);
 }
 
 export default {
