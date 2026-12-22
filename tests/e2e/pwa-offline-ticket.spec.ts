@@ -354,7 +354,7 @@ test.describe('Offline Tickets (#447)', () => {
     await openTicketOnline(page, booking.id);
     await page.goto('/bookings');
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await page.getByRole('link', { name: /^Sign Out/ }).click();
+    await page.getByRole('button', { name: /^Sign Out/ }).click();
     await expect.poll(() => readCopy(page)).toBeNull();
     await context.close();
   });
