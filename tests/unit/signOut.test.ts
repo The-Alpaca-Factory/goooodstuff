@@ -106,6 +106,8 @@ beforeEach(async () => {
 afterEach(() => {
   act(() => root.unmount());
   vi.useRealTimers();
+  vi.unstubAllEnvs();
+  localStorage.clear();
 });
 
 const SIGNED_OUT = { path: '/', userId: null, profile: null };
@@ -159,6 +161,24 @@ describe('useSignOut', () => {
     await act(async () => hook.signOut());
     expect(screen).toEqual(SIGNED_OUT);
   });
+
+  it.each([
+    ['returns an error', () => Promise.resolve({ error: new Error('no') })],
+    ['throws', () => Promise.reject(new Error('no'))],
+  ])(
+    'removes a session that is still saved when Supabase %s',
+    async (_name, answer) => {
+      vi.stubEnv('VITE_SUPABASE_URL', 'https://ref.supabase.co');
+      localStorage.setItem('sb-ref-auth-token', '{}');
+      localStorage.setItem('sb-ref-auth-token-user', '{}');
+      localStorage.setItem('sb-ref-auth-token-code-verifier', 'v');
+      localStorage.setItem('sb-other-auth-token', '{}');
+      mocks.signOut.mockImplementation(answer);
+      await act(async () => hook.signOut());
+      expect(Object.keys(localStorage)).toEqual(['sb-other-auth-token']);
+      expect(screen).toEqual(SIGNED_OUT);
+    },
+  );
 
   it('does not wait forever for the server to revoke the token', async () => {
     vi.useFakeTimers();
