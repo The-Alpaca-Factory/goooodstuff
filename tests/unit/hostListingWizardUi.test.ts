@@ -908,7 +908,7 @@ describe('Confirming a different PromptPay QR on a Published Paid Listing', () =
   });
 });
 
-describe('the capacity minimum and the booked Seats of past Sessions', () => {
+describe('the capacity minimum follows the booked Seats of past Sessions', () => {
   const past = {
     id: 'ss1',
     startsAt: '2020-01-10T03:00:00.000Z',
@@ -934,15 +934,13 @@ describe('the capacity minimum and the booked Seats of past Sessions', () => {
   const decrease = () =>
     el<HTMLButtonElement>('button[aria-label="Decrease capacity"]');
 
-  it('are ignored on a Published Listing with no upcoming Session', async () => {
-    await openWith('published');
-    expect(decrease().disabled).toBe(false);
-    expect(text()).not.toContain('(booked seats)');
-  });
-
-  it('still apply to a Draft', async () => {
-    await openWith('paused');
-    expect(decrease().disabled).toBe(true);
-    expect(text()).toContain('Min 4 (booked seats)');
-  });
+  // Lower it, add a date, and every later save is refused until #646
+  it.each(['published', 'paused'] as const)(
+    'holds on a %s Listing with only past Sessions',
+    async (status) => {
+      await openWith(status);
+      expect(decrease().disabled).toBe(true);
+      expect(text()).toContain('Min 4 (booked seats)');
+    },
+  );
 });

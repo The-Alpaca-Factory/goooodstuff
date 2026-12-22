@@ -1159,8 +1159,10 @@ export async function updateListingWithSessions(
 
   const existingSessions = rowsFrom<DbSessionRow>(existingSessionRows);
   const desiredSessions = normalizeDesiredSessions(input);
+  // One moment for both checks, so a Session cannot start between them
+  const now = new Date();
   const hasUpcoming = existingSessions.some((s) =>
-    isUpcomingSession({ status: s.status, startsAt: s.starts_at }),
+    isUpcomingSession({ status: s.status, startsAt: s.starts_at }, now),
   );
 
   // The form refuses removing the last upcoming Session, so only a form with old data gets here
@@ -1168,7 +1170,7 @@ export async function updateListingWithSessions(
     input.status === 'published' &&
     hasUpcoming &&
     !desiredSessions.some((s) =>
-      isUpcomingSession({ status: 'open', startsAt: s.startsAt }),
+      isUpcomingSession({ status: 'open', startsAt: s.startsAt }, now),
     )
   ) {
     return {

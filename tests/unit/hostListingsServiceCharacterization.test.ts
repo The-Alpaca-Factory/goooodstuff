@@ -725,6 +725,29 @@ describe('updateListingWithSessions with only past Sessions', () => {
     expect(res.error).toBeNull();
   });
 
+  it('judges the database and the form at one moment', async () => {
+    const start = Date.parse('2026-12-25T03:00:00.000Z');
+    let clock = start - 5;
+    const RealDate = Date;
+    // Every reading of the clock is later than the one before, across the start
+    vi.stubGlobal(
+      'Date',
+      class extends RealDate {
+        constructor(...args: [] | [string | number]) {
+          if (args.length === 0) super((clock += 10) - 10);
+          else super(args[0]!);
+        }
+      },
+    );
+    const { res } = await save(
+      published,
+      { slots: { '2026-12-25': ['10:00'] }, maxGroupSize: 6 },
+      [existingSession({ starts_at: '2026-12-25T03:00:00.000Z' })],
+    );
+    vi.unstubAllGlobals();
+    expect(res.error).toBeNull();
+  });
+
   it('stops before any write when the status read fails', async () => {
     const { res, seq } = await save(fail('read failed'));
     expect(res).toEqual({ listing: null, error: 'read failed' });
