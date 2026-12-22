@@ -138,7 +138,7 @@ export function PromptPayQrCard({
                     {copiedId ? (
                       <Check
                         size={13}
-                        className="text-positive"
+                        className="text-success"
                         aria-hidden="true"
                       />
                     ) : (

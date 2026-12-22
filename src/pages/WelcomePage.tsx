@@ -35,7 +35,7 @@ export function WelcomePage() {
         </Link>
         <Link
           to="/login"
-          className="gs-btn w-full border-[1.5px] border-[var(--brand)] bg-card text-success hover:bg-[var(--brand)]/5"
+          className="gs-btn w-full border-[1.5px] border-[var(--brand)] bg-card text-success-foreground hover:bg-[var(--brand)]/5"
         >
           LOG IN
         </Link>

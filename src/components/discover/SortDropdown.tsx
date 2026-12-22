@@ -110,7 +110,7 @@ export function SortDropdown({
                   <Check
                     size={15}
                     strokeWidth={2.4}
-                    className="text-available"
+                    className="text-success"
                     aria-hidden="true"
                   />
                 )}

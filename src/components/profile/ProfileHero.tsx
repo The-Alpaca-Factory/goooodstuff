@@ -34,14 +34,14 @@ export function ProfileHero({
           <Store
             size={12}
             strokeWidth={2.2}
-            className="text-positive"
+            className="text-success"
             aria-hidden="true"
           />
         ) : (
           <Compass
             size={12}
             strokeWidth={2.2}
-            className="text-positive"
+            className="text-success"
             aria-hidden="true"
           />
         )}
@@ -62,7 +62,7 @@ export function ProfileHero({
             strokeWidth={2.2}
             className={
               profile.studioVerificationStatus === 'approved'
-                ? 'text-positive'
+                ? 'text-success'
                 : 'text-amber-600'
             }
             aria-hidden="true"

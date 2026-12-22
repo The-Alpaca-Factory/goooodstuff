@@ -572,7 +572,7 @@ export function SessionBuilder({
                             ? 'bg-[var(--brand)]'
                             : hasBookedOnDate
                               ? 'bg-amber-500'
-                              : 'bg-available'
+                              : 'bg-success'
                         }`}
                       />
                     )}
