@@ -2,6 +2,17 @@ import { useState } from 'react';
 import type { Session } from '../../types';
 import { pickCheckoutSession } from '../../utils/bookingSessionSelection';
 
+// The same Session in a later read. Guests cannot read a cancelled one, so one that is gone was cancelled
+export function findHeldSession(
+  held: Session,
+  sessions: Session[] | null | undefined,
+): Session {
+  const found = (sessions ?? []).find(
+    (s) => s.id === held.id && s.status !== 'cancelled',
+  );
+  return found ?? { ...held, status: 'cancelled' };
+}
+
 // The Guest may have paid for this Session, so a later Listing read must never swap in another one
 export function useHeldSession(
   // Undefined until the Listing has loaded
@@ -19,14 +30,16 @@ export function useHeldSession(
   const picked = state?.key === key;
   const held = picked ? state.session : null;
   const open = (sessions ?? []).filter((s) => s.status !== 'cancelled');
+  const wanted = params.get('sessionId');
   let found: Session | null | undefined = null;
-  if (!picked) found = pickCheckoutSession(open, params);
-  else if (held) found = open.find((s) => s.id === held.id);
+  if (held) found = open.find((s) => s.id === held.id);
+  // A Session named in the URL is never replaced by another one, also when it is not there
+  else if (wanted) found = open.find((s) => s.id === wanted);
+  else if (!picked) found = pickCheckoutSession(open, params);
 
   if (sessions && (!picked || (found && found !== held))) {
     setState({ key, session: found ?? null });
   }
 
-  // Guests cannot read a cancelled Session, so one that is gone was cancelled
-  return found ?? (held ? { ...held, status: 'cancelled' } : null);
+  return found ?? (held ? findHeldSession(held, sessions) : null);
 }

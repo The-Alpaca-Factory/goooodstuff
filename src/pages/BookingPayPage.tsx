@@ -39,8 +39,17 @@ import { QrChangedNotice } from '../components/booking/QrChangedNotice';
 import { useShownPromptPayQr } from '../components/booking/useShownPromptPayQr';
 import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
 import { PayPriceNotice } from '../components/booking/PayPriceNotice';
-import { useHeldOrder } from '../components/booking/useHeldOrder';
-import { useHeldSession } from '../components/booking/useHeldSession';
+import {
+  orderProblem as findOrderProblem,
+  useHeldOrder,
+} from '../components/booking/useHeldOrder';
+import {
+  findHeldSession,
+  useHeldSession,
+} from '../components/booking/useHeldSession';
+import { UnavailableNotice } from '../components/booking/UnavailableNotice';
+import { useQrActions } from '../components/booking/useQrActions';
+import { useRenderAt } from '../components/booking/useRenderAt';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { computeBookingTotal } from '../utils/bookingTotal';
@@ -57,7 +66,13 @@ import {
   pickCheckoutTime,
 } from '../utils/bookingSessionSelection';
 import { resolveInitialContact } from '../utils/bookingContact';
-import { copyTextToClipboard } from '../utils/browserActions';
+import {
+  CHECK_BEFORE_PAY_MS,
+  findUnavailableReason,
+  refusalReason,
+  resolveWithin,
+  type UnavailableReason,
+} from '../utils/checkoutAvailability';
 import {
   beginSignIn,
   beginSignInWithHandoff,
@@ -66,7 +81,7 @@ import {
   saveCheckoutInHistory,
   updateCheckout,
 } from '../checkout/checkout';
-import { savePromptPayQr } from '../utils/promptpayQrDownload';
+import type { Listing } from '../types';
 import type { PreparedSlip } from '../utils/transferSlip';
 import { compressSlipImage } from '../utils/transferSlipImage';
 import {
@@ -75,6 +90,12 @@ import {
   runSlipGate,
   SLIP_GATE_MAX_TRIES,
 } from '../services/slipCheckService';
+function safeQr(listing: Listing | null) {
+  return isSafeQrImageUrl(listing?.promptPayQr?.qrImageUrl)
+    ? listing?.promptPayQr
+    : undefined;
+}
+
 export default function BookingPayPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
@@ -113,14 +134,15 @@ export default function BookingPayPage() {
     refreshListing,
     recheckListing,
     cancelListingRead,
+    readListing,
+    readAt,
     fetchingListing,
   } = useLiveListing(slug);
-  const latestQr = isSafeQrImageUrl(listing?.promptPayQr?.qrImageUrl)
-    ? listing?.promptPayQr
-    : undefined;
+  const latestQr = safeQr(listing);
   const {
     shownQr: staticPromptPay,
     qrChanged,
+    wouldChange,
     keepShownQr,
     showLatestQr,
   } = useShownPromptPayQr(latestQr);
@@ -151,7 +173,6 @@ export default function BookingPayPage() {
       guestFromState.contact ||
       resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact),
   );
-  const [copiedId, setCopiedId] = useState(false);
   const [preparedSlip, setPreparedSlip] = useState<PreparedSlip | null>(null);
   const [processingSlip, setProcessingSlip] = useState(false);
   const [slipError, setSlipError] = useState<string | null>(null);
@@ -166,9 +187,18 @@ export default function BookingPayPage() {
   // Stays set after a Booking is made, so no read can put a notice over it
   const submittingRef = useRef(false);
 
+  // What the server said when it refused, until a newer read tells more
+  const [refusal, setRefusal] = useState<{
+    reason: UnavailableReason;
+    readAt: number;
+    startsAt: string;
+  } | null>(null);
+  const [qrNoticeFocus, setQrNoticeFocus] = useState(0);
+  const wasUnavailableRef = useRef(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const copyIdTimerRef = useRef<number | null>(null);
   const qrCardRef = useRef<HTMLElement>(null);
+  const renderAgain = useRenderAt(selectedSession?.startsAt);
 
   useEffect(() => {
     if (guestContact.trim()) return;
@@ -203,13 +233,87 @@ export default function BookingPayPage() {
     };
   }, [recheckListing]);
 
+  const seats =
+    order &&
+    computeBookingTotal({
+      listing: order.listing,
+      session: null,
+      adults: order.adults,
+      youths: order.youths,
+      selectedOptions: optionQuantitiesToInputs(
+        order.quantities,
+        order.listing.pricingOptions ?? [],
+      ),
+    }).seats;
+
+  const unavailableNow = (): UnavailableReason | null => {
+    // A submit must run its course first, and an unresolved one may have made the Booking
+    if (!order || isSubmitting || unresolved) return null;
+    const stillRefused =
+      refusal &&
+      (refusal.reason === 'started'
+        ? refusal.startsAt === selectedSession?.startsAt
+        : refusal.readAt === readAt);
+    return (
+      findUnavailableReason({
+        session: selectedSession,
+        seats: seats ?? 0,
+        orderProblem,
+      }) ?? (stillRefused ? refusal.reason : null)
+    );
+  };
+  // False when a fresh read says the Guest must not pay this QR now; a slow or failed check says nothing
+  const checkBeforePaying = async (): Promise<boolean> => {
+    const pending = () =>
+      submittingRef.current || Boolean(attemptRef.current.current);
+    if (pending()) return true;
+    // The Session may have started since the last render, also with no connection to check
+    if (unavailableNow()) {
+      renderAgain();
+      return false;
+    }
+    const fresh = await resolveWithin(readListing(), CHECK_BEFORE_PAY_MS);
+    if (!fresh || pending() || !order) return true;
+    const reason = findUnavailableReason({
+      session:
+        selectedSession && findHeldSession(selectedSession, fresh.sessions),
+      seats: seats ?? 0,
+      orderProblem: findOrderProblem(order, fresh),
+    });
+    if (reason) return false;
+    if (!wouldChange(safeQr(fresh))) return true;
+    setQrNoticeFocus((count) => count + 1);
+    return false;
+  };
+
+  const {
+    busy: qrBusy,
+    copiedId,
+    resetCopied,
+    saveQr,
+    copyId,
+  } = useQrActions({
+    qr: staticPromptPay,
+    slug: slug ?? '',
+    check: checkBeforePaying,
+    showToast,
+  });
+
+  const unavailable = listing ? unavailableNow() : null;
+  // The message replaces the error, which must not come back with the QR
+  if (unavailable && errorMsg) setErrorMsg(null);
+
+  // Focus was on the message that has just gone
   useEffect(() => {
-    return () => {
-      if (copyIdTimerRef.current !== null) {
-        window.clearTimeout(copyIdTimerRef.current);
-      }
-    };
-  }, []);
+    if (
+      wasUnavailableRef.current &&
+      !unavailable &&
+      document.activeElement === document.body
+    ) {
+      qrCardRef.current?.focus();
+    }
+    wasUnavailableRef.current = Boolean(unavailable);
+  }, [unavailable]);
 
   if (fetchingListing && !listing) {
     return <LoadingScreen message="Loading PromptPay checkout…" />;
@@ -241,7 +345,6 @@ export default function BookingPayPage() {
   const effectiveYouths = isPackageOrder ? 0 : order.youths;
   const isFreeCheckout = bookingTotal.total <= 0;
   const { total: totalPrice } = bookingTotal;
-  const isSessionSoldOut = Boolean(selectedSession && !bookingTotal.seatsFit);
   const requiresSignIn = requiresUserSignIn({
     authLoading,
     hasSupabaseUser: Boolean(user),
@@ -253,6 +356,16 @@ export default function BookingPayPage() {
   const encodedOptions = isPackageOrder
     ? encodeSelectedOptionsParam(order.quantities, pricingOptions)
     : null;
+
+  // With no Session to show, the URL still says which one the Guest chose
+  const urlDate = searchParams.get('date') ?? '';
+  const shownDate =
+    !selectedSession && /^\d{4}-\d{2}-\d{2}$/.test(urlDate)
+      ? urlDate
+      : selectedDate;
+  const shownTime = selectedSession
+    ? selectedTime
+    : (searchParams.get('time') ?? selectedTime);
 
   const reviewParams = new URLSearchParams({
     date: selectedDate,
@@ -286,47 +399,24 @@ export default function BookingPayPage() {
     updateCheckout(guestFromState, guestContact),
   );
 
+  // No Session or time in it, so the date step opens on one that can be booked
+  const chooseParams = new URLSearchParams({
+    adults: String(effectiveAdults),
+    youth: String(effectiveYouths),
+  });
+  if (encodedOptions) {
+    chooseParams.set('options', encodedOptions);
+  }
+
   const canSubmit =
     !isSubmitting &&
     !processingSlip &&
-    (unresolved || (!isFreeCheckout && !isSessionSoldOut && !orderProblem)) &&
+    (unresolved || !isFreeCheckout) &&
     hasStaticPromptPay &&
     !qrChanged &&
     Boolean(preparedSlip) &&
     slipGate === null &&
     (requiresSignIn || guestContact.trim().length > 0);
-
-  const handleSaveQr = async () => {
-    if (!staticPromptPay?.qrImageUrl) return;
-    const saved = await savePromptPayQr(
-      staticPromptPay.qrImageUrl,
-      listing.slug,
-    );
-    showToast(
-      saved
-        ? 'PromptPay QR saved'
-        : 'Could not save the PromptPay QR. Take a screenshot instead.',
-    );
-  };
-
-  const handleCopyPromptPayId = async () => {
-    if (!staticPromptPay?.promptPayId) return;
-    const copied = await copyTextToClipboard(staticPromptPay.promptPayId);
-    if (copyIdTimerRef.current !== null) {
-      window.clearTimeout(copyIdTimerRef.current);
-      copyIdTimerRef.current = null;
-    }
-    if (!copied) {
-      setCopiedId(false);
-      showToast('Could not copy the PromptPay ID');
-      return;
-    }
-    setCopiedId(true);
-    copyIdTimerRef.current = window.setTimeout(() => {
-      setCopiedId(false);
-    }, 1800);
-    showToast('PromptPay ID copied');
-  };
 
   const handleSlipFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -382,7 +472,7 @@ export default function BookingPayPage() {
   const handleShowNewQr = () => {
     showLatestQr();
     handleRemoveSlip();
-    setCopiedId(false);
+    resetCopied();
     qrCardRef.current?.focus();
   };
 
@@ -390,12 +480,16 @@ export default function BookingPayPage() {
     e.preventDefault();
     if (isSubmitting || processingSlip || qrChanged) return;
 
+    // Asked again here: the Session may have started since the last render
+    if (unavailableNow()) {
+      renderAgain();
+      return;
+    }
+
     if (requiresSignIn) {
       startSignIn();
       return;
     }
-
-    if (orderProblem && !unresolved) return;
 
     if (isFreeCheckout && !unresolved) {
       navigate(`/listings/${listing.slug}/review?${reviewParams.toString()}`, {
@@ -484,17 +578,18 @@ export default function BookingPayPage() {
           },
         )
       : null;
-    setIsSubmitting(false);
     // A found Booking leads to the ticket, so the page stays as it is until then
     if (outcome?.kind !== 'existing') {
       setUnresolved(attemptRef.current.current !== null);
     }
 
     if (!outcome) {
+      setIsSubmitting(false);
       submittingRef.current = false;
       return;
     }
     if (outcome.kind === 'check_failed') {
+      setIsSubmitting(false);
       submittingRef.current = false;
       setErrorMsg(outcome.error);
       return;
@@ -505,6 +600,7 @@ export default function BookingPayPage() {
         : outcome.result;
 
     if (result.failedAt === 'upload') {
+      setIsSubmitting(false);
       submittingRef.current = false;
       setErrorMsg(
         outcome.kind === 'created' && outcome.lostConnection
@@ -519,13 +615,20 @@ export default function BookingPayPage() {
 
     if (result.error || !result.booking) {
       submittingRef.current = false;
+      const lost = outcome.kind === 'created' && outcome.lostConnection;
+      const reason = lost ? null : refusalReason(result.error);
+      if (reason) {
+        setRefusal({ reason, readAt, startsAt: selectedSession.startsAt });
+      }
+      // Still submitting, so the raw error never shows ahead of what the read says
+      if (slug) await resolveWithin(refreshListing(), CHECK_BEFORE_PAY_MS);
       setErrorMsg(
-        outcome.kind === 'created' && outcome.lostConnection
+        lost
           ? LOST_CONNECTION_MESSAGE
           : (result.error ??
               'Unable to submit your Transfer Slip right now. Please try again.'),
       );
-      if (slug) await refreshListing();
+      setIsSubmitting(false);
       return;
     }
 
@@ -576,114 +679,135 @@ export default function BookingPayPage() {
       </header>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-1.5">
-        <PaySummaryBar
-          title={listing.title}
-          date={selectedDate}
-          time={selectedTime}
-          adults={effectiveAdults}
-          youths={effectiveYouths}
-          selectedOptions={resolvedSelectedOptions}
-          totalPrice={totalPrice}
-        />
-
-        {isFreeCheckout && (
-          <FreeListingNotice
-            reviewUrl={`/listings/${listing.slug}/review?${reviewParams.toString()}`}
-            navState={reviewNavState}
-          />
-        )}
-
-        {!isFreeCheckout && totalPrice !== order.firstTotal && (
-          <PayPriceNotice from={order.firstTotal} to={totalPrice} />
-        )}
-
-        {qrChanged && (
-          <QrChangedNotice
-            hasNewQr={Boolean(latestQr)}
-            disabled={isSubmitting || processingSlip}
-            onPaidOldQr={handlePaidOldQr}
-            onShowNewQr={handleShowNewQr}
-          />
-        )}
-
-        {/* Single PromptPay-only payment header (ADR 0001) */}
-        <PromptPayQrCard
-          ref={qrCardRef}
-          hostName={listing.hostName}
-          staticPromptPay={staticPromptPay}
-          hasStaticPromptPay={hasStaticPromptPay}
-          totalPrice={totalPrice}
-          copiedId={copiedId}
-          onSaveQr={() => void handleSaveQr()}
-          onCopyId={() => void handleCopyPromptPayId()}
-        />
-
-        <PayCancellationNotice
-          isNonRefundable={isNonRefundable}
-          cancellationPolicyCode={listing.cancellationPolicyCode}
-        />
-
-        {!guestFromState.contact && (
-          <PayContactField
-            value={guestContact}
-            onChange={(value) => {
-              setGuestContact(value);
-              setErrorMsg(null);
-            }}
-          />
-        )}
-
-        <TransferSlipUpload
-          adults={effectiveAdults}
-          youths={effectiveYouths}
-          selectedOptions={resolvedSelectedOptions}
-          hostName={listing.hostName}
-          preparedSlip={preparedSlip}
-          processingSlip={processingSlip}
-          slipError={slipError}
-          isSubmitting={isSubmitting}
-          fileInputRef={fileInputRef}
-          onFileChange={(e) => void handleSlipFileChange(e)}
-          onRemove={handleRemoveSlip}
-          gateNotice={
-            slipGate
-              ? {
-                  reason: slipGate,
-                  canTryAnother: gateFailures < SLIP_GATE_MAX_TRIES,
-                  onTryAnother: () => fileInputRef.current?.click(),
-                  onSendAnyway: () => setSlipGate(null),
-                }
-              : null
-          }
-        />
-
-        {orderProblem && !unresolved && <PayAlert>{orderProblem}</PayAlert>}
-
-        {isSessionSoldOut && !unresolved && (
-          <PayAlert>
-            This session is no longer available for{' '}
-            {formatPartySummary({
+        {unavailable && (
+          <UnavailableNotice
+            reason={unavailable}
+            party={formatPartySummary({
               adults: effectiveAdults,
               youths: effectiveYouths,
               selectedOptions: resolvedSelectedOptions,
             })}
-            . Go back to choose another session.
-          </PayAlert>
+            orderProblem={orderProblem}
+            paidTo={
+              order.firstTotal > 0 && staticPromptPay?.qrImageUrl
+                ? {
+                    name: staticPromptPay.accountName || listing.hostName,
+                    promptPayId: staticPromptPay.promptPayId,
+                    amount: totalPrice,
+                  }
+                : undefined
+            }
+            onChoose={() =>
+              navigate(
+                `/listings/${listing.slug}/book?${chooseParams.toString()}`,
+                { replace: true, state: reviewNavState },
+              )
+            }
+          />
         )}
 
-        {errorMsg && errorMsg !== orderProblem && (
-          <PayAlert>{errorMsg}</PayAlert>
+        <PaySummaryBar
+          title={listing.title}
+          date={shownDate}
+          time={shownTime}
+          adults={effectiveAdults}
+          youths={effectiveYouths}
+          selectedOptions={resolvedSelectedOptions}
+          totalPrice={totalPrice}
+        />
+
+        {!unavailable && (
+          <>
+            {isFreeCheckout && (
+              <FreeListingNotice
+                reviewUrl={`/listings/${listing.slug}/review?${reviewParams.toString()}`}
+                navState={reviewNavState}
+              />
+            )}
+
+            {!isFreeCheckout && totalPrice !== order.firstTotal && (
+              <PayPriceNotice from={order.firstTotal} to={totalPrice} />
+            )}
+
+            {qrChanged && (
+              <QrChangedNotice
+                hasNewQr={Boolean(latestQr)}
+                disabled={isSubmitting || processingSlip}
+                focusKey={qrNoticeFocus}
+                onPaidOldQr={handlePaidOldQr}
+                onShowNewQr={handleShowNewQr}
+              />
+            )}
+
+            {/* Single PromptPay-only payment header (ADR 0001) */}
+            <PromptPayQrCard
+              ref={qrCardRef}
+              hostName={listing.hostName}
+              staticPromptPay={staticPromptPay}
+              hasStaticPromptPay={hasStaticPromptPay}
+              totalPrice={totalPrice}
+              copiedId={copiedId}
+              busy={qrBusy}
+              onSaveQr={saveQr}
+              onCopyId={copyId}
+            />
+
+            <PayCancellationNotice
+              isNonRefundable={isNonRefundable}
+              cancellationPolicyCode={listing.cancellationPolicyCode}
+            />
+
+            {!guestFromState.contact && (
+              <PayContactField
+                value={guestContact}
+                onChange={(value) => {
+                  setGuestContact(value);
+                  setErrorMsg(null);
+                }}
+              />
+            )}
+
+            <TransferSlipUpload
+              adults={effectiveAdults}
+              youths={effectiveYouths}
+              selectedOptions={resolvedSelectedOptions}
+              hostName={listing.hostName}
+              preparedSlip={preparedSlip}
+              processingSlip={processingSlip}
+              slipError={slipError}
+              isSubmitting={isSubmitting}
+              fileInputRef={fileInputRef}
+              onFileChange={(e) => void handleSlipFileChange(e)}
+              onRemove={handleRemoveSlip}
+              gateNotice={
+                slipGate
+                  ? {
+                      reason: slipGate,
+                      canTryAnother: gateFailures < SLIP_GATE_MAX_TRIES,
+                      onTryAnother: () => fileInputRef.current?.click(),
+                      onSendAnyway: () => setSlipGate(null),
+                    }
+                  : null
+              }
+            />
+
+            {errorMsg && errorMsg !== orderProblem && (
+              <PayAlert>{errorMsg}</PayAlert>
+            )}
+          </>
         )}
       </div>
 
-      <PayFooter
-        totalPrice={totalPrice}
-        requiresSignIn={requiresSignIn}
-        loginRedirectUrl={loginRedirectUrl}
-        onSignIn={startSignIn}
-        canSubmit={canSubmit}
-        isSubmitting={isSubmitting}
-      />
+      {!unavailable && (
+        <PayFooter
+          totalPrice={totalPrice}
+          requiresSignIn={requiresSignIn}
+          loginRedirectUrl={loginRedirectUrl}
+          onSignIn={startSignIn}
+          canSubmit={canSubmit}
+          isSubmitting={isSubmitting}
+        />
+      )}
     </form>
   );
 }

@@ -34,6 +34,31 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
+// Safari refuses a clipboard write that starts after a wait, so the write starts now and takes the text later
+export async function copyTextAfter(
+  text: string,
+  allowed: Promise<boolean>,
+): Promise<'copied' | 'failed' | 'blocked'> {
+  if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+    const data = allowed.then((ok) => {
+      if (!ok) throw new Error('blocked');
+      return new Blob([text], { type: 'text/plain' });
+    });
+    // The write may fail before it reads the data
+    data.catch(() => {});
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'text/plain': data }),
+      ]);
+      return 'copied';
+    } catch {
+      // Blocked, or a browser that cannot write this way
+    }
+  }
+  if (!(await allowed)) return 'blocked';
+  return (await copyTextToClipboard(text)) ? 'copied' : 'failed';
+}
+
 export function triggerDownload(href: string, filename: string): void {
   const link = document.createElement('a');
   link.href = href;

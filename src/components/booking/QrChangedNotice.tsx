@@ -4,6 +4,8 @@ import { AlertCircle } from 'lucide-react';
 interface QrChangedNoticeProps {
   hasNewQr: boolean;
   disabled: boolean;
+  // A new value moves focus here again
+  focusKey: number;
   onPaidOldQr: () => void;
   onShowNewQr: () => void;
 }
@@ -11,12 +13,13 @@ interface QrChangedNoticeProps {
 export function QrChangedNotice({
   hasNewQr,
   disabled,
+  focusKey,
   onPaidOldQr,
   onShowNewQr,
 }: QrChangedNoticeProps) {
   const ref = useRef<HTMLDivElement>(null);
   // It can appear off screen after a failed submit: focus scrolls to it and has it read out
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => ref.current?.focus(), [focusKey]);
 
   const buttonClass =
     'rounded-xl border border-border bg-background px-3 py-2.5 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50';

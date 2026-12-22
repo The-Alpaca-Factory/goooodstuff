@@ -721,14 +721,22 @@ describe('Pay step: a failed Transfer Slip submit', () => {
     await submit();
     expect(m.createPaid).toHaveBeenCalledTimes(1);
     expect(m.fetchListing).toHaveBeenCalledTimes(3);
-    expect(text()).toMatch(/no longer available/);
+    expect(text()).toContain('Not enough seats left');
+    expect(text()).not.toContain('Seats gone');
+    expect(
+      queryClient.getQueryState(queryKeys.listing('pottery'))?.isInvalidated,
+    ).toBe(true);
+
+    // The Seats come back, with the slip and contact the Guest had entered
+    m.fetchListing.mockResolvedValueOnce(paid(8));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await flush();
     expect(text()).toContain('slip-466.jpg');
     expect(
       (container.querySelector('#pay-guest-contact') as HTMLInputElement).value,
     ).toBe('0812345678');
-    expect(
-      queryClient.getQueryState(queryKeys.listing('pottery'))?.isInvalidated,
-    ).toBe(true);
   });
 });
 

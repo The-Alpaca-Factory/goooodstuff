@@ -33,6 +33,8 @@ vi.mock('../../src/components/booking/useLiveListing', () => ({
     liveListing: mocks.live,
     refreshListing: mocks.refreshListing,
     recheckListing: vi.fn(),
+    readListing: async () => null,
+    readAt: 0,
     cancelListingRead: vi.fn(),
     fetchingListing: mocks.fetching,
   }),
@@ -192,7 +194,7 @@ beforeEach(() => {
   mocks.findExisting
     .mockReset()
     .mockResolvedValue({ booking: null, error: null });
-  mocks.refreshListing.mockReset();
+  mocks.refreshListing.mockReset().mockResolvedValue(undefined);
   mocks.save.mockReset().mockResolvedValue(true);
   setStore();
 });

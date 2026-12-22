@@ -20,6 +20,7 @@ const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL || 'http://x').hostname.split('.')[0]}-auth-token`;
 const SCREENSHOT_DIR = process.env.E2E_SCREENSHOT_DIR?.trim() ?? '';
 const NOTICE = 'The Host changed their QR. Have you already paid?';
+const NO_BOOKING = 'You do not have a Booking.';
 
 const CLIENT_OPTIONS = {
   auth: {
@@ -173,6 +174,12 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
     page.locator('img[alt="Uploaded Transfer Slip preview"]');
   const submit = (page: Page) =>
     page.getByRole('button', { name: /SUBMIT TRANSFER SLIP/ });
+
+  const summaryBar = (page: Page) =>
+    page
+      .locator('div.bg-secondary')
+      .filter({ hasText: 'Pay Return Class' })
+      .first();
 
   async function openPayWithSlip(
     page: Page,
@@ -332,7 +339,7 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
       await addSession(day + 10);
       const page = await openAs(browser, guest);
       await openPayWithSlip(page, sessionId);
-      const summary = await page.locator('form > div').first().innerText();
+      const summary = await summaryBar(page).innerText();
 
       const { error } = await admin
         .from('sessions')
@@ -341,14 +348,10 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
       expect(error).toBeNull();
       await leaveAndReturn(page);
 
-      const soldOut = page.getByText('This session is no longer available for');
-      await expect(soldOut).toBeVisible();
-      await expect(submit(page)).toBeDisabled();
-      await expect(slipPreview(page)).toBeVisible();
-      expect(await page.locator('form > div').first().innerText()).toContain(
-        summary.split('\n\n')[0],
-      );
-      await soldOut.scrollIntoViewIfNeeded();
+      await expect(page.getByText(NO_BOOKING)).toBeInViewport();
+      await expect(qrImage(page)).toHaveCount(0);
+      await expect(submit(page)).toHaveCount(0);
+      expect(await summaryBar(page).innerText()).toBe(summary);
       await expectNoHorizontalScroll(page);
       await screenshot(page, `session-${name.slice(3).toLowerCase()}.png`);
       expect(errors).toEqual([]);
@@ -409,11 +412,12 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
       await leaveAndReturn(page);
 
       const message = page.getByText('The Host changed the Package Options');
-      await expect(message).toBeVisible();
-      await expect(submit(page)).toBeDisabled();
-      await expect(submit(page)).toContainText('1,200');
-      await expect(slipPreview(page)).toBeVisible();
-      await message.scrollIntoViewIfNeeded();
+      await expect(message).toBeInViewport();
+      await expect(submit(page)).toHaveCount(0);
+      await expect(summaryBar(page)).toContainText('1,200');
+      await expect(
+        page.getByRole('button', { name: 'Change your order' }),
+      ).toBeInViewport();
       await expectNoHorizontalScroll(page);
       await screenshot(page, 'package-removed.png');
       expect(errors).toEqual([]);
@@ -447,9 +451,7 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
     await expect(lost).toBeVisible();
     await switchAwayAndBack(page);
 
-    await expect(
-      page.getByText('This session is no longer available for'),
-    ).toHaveCount(0);
+    await expect(page.getByText(NO_BOOKING)).toHaveCount(0);
     await expect(submit(page)).toBeEnabled();
     await lost.scrollIntoViewIfNeeded();
     await screenshot(page, 'lost-answer.png');

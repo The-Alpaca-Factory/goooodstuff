@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState } from 'react';
+import type { PromptPayQrConfig } from '../../types';
+import { copyTextAfter } from '../../utils/browserActions';
+import { savePromptPayQr } from '../../utils/promptpayQrDownload';
+
+// A second tap this soon after an action is the same double tap
+const REPEAT_TAP_MS = 500;
+
+export type QrAction = 'save' | 'copy';
+
+interface QrActionsInput {
+  qr: PromptPayQrConfig | undefined;
+  slug: string;
+  // False when the check found that the Guest must not pay this QR now
+  check: () => Promise<boolean>;
+  showToast: (message: string) => void;
+}
+
+export function useQrActions({ qr, slug, check, showToast }: QrActionsInput) {
+  const [busy, setBusy] = useState<QrAction | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
+  const busyRef = useRef(false);
+  const doneRef = useRef({ save: 0, copy: 0 });
+  const timerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+
+  const run = async (action: QrAction, work: () => Promise<void>) => {
+    if (busyRef.current) return;
+    if (Date.now() - doneRef.current[action] < REPEAT_TAP_MS) return;
+    busyRef.current = true;
+    setBusy(action);
+    try {
+      await work();
+    } finally {
+      doneRef.current[action] = Date.now();
+      busyRef.current = false;
+      setBusy(null);
+    }
+  };
+
+  const saveQr = () =>
+    run('save', async () => {
+      if (!qr?.qrImageUrl || !(await check())) return;
+      const saved = await savePromptPayQr(qr.qrImageUrl, slug);
+      showToast(
+        saved
+          ? 'PromptPay QR saved'
+          : 'Could not save the PromptPay QR. Take a screenshot instead.',
+      );
+    });
+
+  const copyId = () =>
+    run('copy', async () => {
+      if (!qr?.promptPayId) return;
+      // Not awaited first: Safari lets only the tap itself start a clipboard write
+      const result = await copyTextAfter(qr.promptPayId, check());
+      if (result === 'blocked') return;
+      window.clearTimeout(timerRef.current);
+      setCopiedId(result === 'copied');
+      if (result === 'failed') {
+        showToast('Could not copy the PromptPay ID');
+        return;
+      }
+      timerRef.current = window.setTimeout(() => setCopiedId(false), 1800);
+      showToast('PromptPay ID copied');
+    });
+
+  return {
+    busy,
+    copiedId,
+    resetCopied: () => setCopiedId(false),
+    saveQr: () => void saveQr(),
+    copyId: () => void copyId(),
+  };
+}

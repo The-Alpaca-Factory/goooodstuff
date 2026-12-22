@@ -44,6 +44,12 @@ export function useLiveListing(slug: string | undefined) {
     if (!hasListing || !connectivity.getSnapshot().online) return;
     void refetch();
   }, [hasListing, refetch]);
+  // A fresh read to decide on; null when there is none to be had
+  const readListing = useCallback(async () => {
+    if (!hasListing || !connectivity.getSnapshot().online) return null;
+    const { data, isError } = await refetch();
+    return isError ? null : (data ?? null);
+  }, [hasListing, refetch]);
   const cancelListingRead = useCallback(() => {
     void queryClient.cancelQueries({
       queryKey: queryKeys.checkoutListing(slug ?? '', readId),
@@ -55,6 +61,9 @@ export function useLiveListing(slug: string | undefined) {
     liveListing: query.data ?? null,
     refreshListing,
     recheckListing,
+    readListing,
+    // Changes with each read that succeeds
+    readAt: query.dataUpdatedAt,
     cancelListingRead,
     // Only before the first read has finished: a later refresh keeps the form mounted
     fetchingListing: Boolean(slug) && query.isPending,
