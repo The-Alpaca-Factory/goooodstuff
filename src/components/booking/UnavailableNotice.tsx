@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { formatPrice } from '../../utils/format';
 import type { UnavailableReason } from '../../utils/checkoutAvailability';
 
 const TITLES: Record<UnavailableReason, string> = {
+  removed: 'This listing is no longer open for bookings',
   gone: 'This session is no longer open',
   started: 'This session has already started',
   cancelled: 'This session was cancelled',
@@ -16,8 +18,15 @@ interface UnavailableNoticeProps {
   reason: UnavailableReason;
   party: string;
   orderProblem: string | null;
+  // False for a Free Listing, which takes no Transfer Slip
+  paid: boolean;
   // Undefined when the Guest was never shown a QR to pay
-  paidTo?: { name: string; promptPayId?: string; amount: number };
+  paidTo?: {
+    name: string;
+    promptPayId?: string;
+    firstAmount: number;
+    amount: number;
+  };
   onChoose: () => void;
 }
 
@@ -25,6 +34,7 @@ export function UnavailableNotice({
   reason,
   party,
   orderProblem,
+  paid,
   paidTo,
   onChoose,
 }: UnavailableNoticeProps) {
@@ -58,8 +68,17 @@ export function UnavailableNotice({
       </h2>
       <div id="unavailable-help" className="mt-1 space-y-1 text-amber-900/85">
         {detail && <p>{detail}</p>}
+        {/* A Booking may exist (a lost answer, or an earlier one), so this never says there is none */}
         <p>
-          You do not have a Booking.
+          This order cannot be booked now.{' '}
+          {paid
+            ? 'If you already sent a Transfer Slip'
+            : 'If you already booked'}
+          , check{' '}
+          <Link to="/bookings" className="font-bold underline">
+            My Bookings
+          </Link>
+          {paid && ' first'}.
           {paidTo && ' If you have not paid yet, please do not pay.'}
         </p>
       </div>
@@ -70,7 +89,11 @@ export function UnavailableNotice({
           onClick={onChoose}
           className="gs-btn w-full bg-brand px-4 text-brand-foreground"
         >
-          {reason === 'order' ? 'Change your order' : 'Choose another session'}
+          {reason === 'removed'
+            ? 'Back to Discover'
+            : reason === 'order'
+              ? 'Change your order'
+              : 'Choose another session'}
         </button>
         {paidTo && (
           <button
@@ -87,12 +110,23 @@ export function UnavailableNotice({
       <div aria-live="polite">
         {paidTo && showAccount && (
           <dl className="mt-2.5 space-y-1.5 rounded-xl bg-background px-3 py-2.5 text-foreground">
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">Amount</dt>
-              <dd className="font-bold tabular-nums">
-                {formatPrice(paidTo.amount)}
-              </dd>
-            </div>
+            {(paidTo.firstAmount === paidTo.amount
+              ? [['Amount', paidTo.amount] as const]
+              : [
+                  ['Amount first shown', paidTo.firstAmount] as const,
+                  ['Amount now', paidTo.amount] as const,
+                ]
+            ).map(([label, amount]) => (
+              <div
+                key={label}
+                className="flex items-center justify-between gap-3"
+              >
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="font-bold tabular-nums">
+                  {formatPrice(amount)}
+                </dd>
+              </div>
+            ))}
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Recipient</dt>
               <dd className="min-w-0 text-right font-semibold wrap-anywhere">

@@ -76,7 +76,7 @@ const qr = (name: string): PromptPayQrConfig => ({
 const OLD = qr('old');
 const NEW = qr('new');
 const NOTICE = 'The Host changed their QR. Have you already paid?';
-const SOLD_OUT = 'You do not have a Booking';
+const SOLD_OUT = 'This order cannot be booked now.';
 
 const listing = (overrides: Partial<Listing> = {}) =>
   makeWorkshop({

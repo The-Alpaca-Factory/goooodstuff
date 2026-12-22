@@ -3,6 +3,7 @@ import type { Session } from '../types';
 export const CHECK_BEFORE_PAY_MS = 2000;
 
 export type UnavailableReason =
+  | 'removed'
   | 'gone'
   | 'started'
   | 'cancelled'
@@ -15,13 +16,16 @@ export function findUnavailableReason({
   session,
   seats,
   orderProblem,
+  listingGone = false,
   now = new Date(),
 }: {
   session: Pick<Session, 'status' | 'startsAt' | 'remainingSeats'> | null;
   seats: number;
   orderProblem: string | null;
+  listingGone?: boolean;
   now?: Date;
 }): UnavailableReason | null {
+  if (listingGone) return 'removed';
   if (!session) return 'gone';
   // Before the status: a started Session also drops out of the Listing and then looks cancelled
   if (Date.parse(session.startsAt) <= now.getTime()) return 'started';
@@ -34,6 +38,10 @@ export function findUnavailableReason({
 // The reasons create_paid_booking gives for refusing an order
 export function refusalReason(error: string | null): UnavailableReason | null {
   if (!error) return null;
+  if (/not currently open for bookings|not verified for public/.test(error)) {
+    return 'removed';
+  }
+  if (error.includes('Session not found')) return 'gone';
   if (error.includes('sold out or no longer open')) return 'full';
   if (error.includes('already started')) return 'started';
   if (error.includes('Not enough seats left')) return 'short';

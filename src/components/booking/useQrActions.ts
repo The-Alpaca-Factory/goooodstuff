@@ -22,8 +22,19 @@ export function useQrActions({ qr, slug, check, showToast }: QrActionsInput) {
   const busyRef = useRef(false);
   const doneRef = useRef({ save: 0, copy: 0 });
   const timerRef = useRef<number | undefined>(undefined);
+  const onPageRef = useRef(true);
 
-  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+  useEffect(() => {
+    onPageRef.current = true;
+    return () => {
+      onPageRef.current = false;
+      window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const onPage = () => onPageRef.current;
+  // Also false when the Guest left while the check ran
+  const allowed = async () => (await check()) && onPage();
 
   const run = async (action: QrAction, work: () => Promise<void>) => {
     if (busyRef.current) return;
@@ -41,8 +52,9 @@ export function useQrActions({ qr, slug, check, showToast }: QrActionsInput) {
 
   const saveQr = () =>
     run('save', async () => {
-      if (!qr?.qrImageUrl || !(await check())) return;
-      const saved = await savePromptPayQr(qr.qrImageUrl, slug);
+      if (!qr?.qrImageUrl || !(await allowed())) return;
+      const saved = await savePromptPayQr(qr.qrImageUrl, slug, onPage);
+      if (!onPage()) return;
       showToast(
         saved
           ? 'PromptPay QR saved'
@@ -54,8 +66,8 @@ export function useQrActions({ qr, slug, check, showToast }: QrActionsInput) {
     run('copy', async () => {
       if (!qr?.promptPayId) return;
       // Not awaited first: Safari lets only the tap itself start a clipboard write
-      const result = await copyTextAfter(qr.promptPayId, check());
-      if (result === 'blocked') return;
+      const result = await copyTextAfter(qr.promptPayId, allowed());
+      if (result === 'blocked' || !onPage()) return;
       window.clearTimeout(timerRef.current);
       setCopiedId(result === 'copied');
       if (result === 'failed') {

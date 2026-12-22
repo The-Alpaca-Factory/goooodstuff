@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeWorkshop } from './fixtures';
@@ -93,7 +93,8 @@ const qr = (name: string): PromptPayQrConfig => ({
 const OLD = qr('old');
 const NEW = qr('new');
 const NOTICE = 'The Host changed their QR. Have you already paid?';
-const NO_BOOKING = 'You do not have a Booking';
+const CANNOT = 'This order cannot be booked now.';
+const WHOLE_MESSAGE = `${CANNOT} If you already sent a Transfer Slip, check My Bookings first. If you have not paid yet, please do not pay.`;
 const DO_NOT_PAY = 'please do not pay';
 
 const listing = (overrides: Partial<Listing> = {}) =>
@@ -129,6 +130,12 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
+// Stands in for every other screen and says where the Guest went
+function Elsewhere() {
+  const location = useLocation();
+  return createElement('p', null, location.pathname + location.search);
+}
+
 async function render(path = '/listings/clay-ari/pay?sessionId=s1&adults=2') {
   await act(async () =>
     root.render(
@@ -145,7 +152,10 @@ async function render(path = '/listings/clay-ari/pay?sessionId=s1&adults=2') {
               path: '/listings/:slug/pay',
               element: createElement(BookingPayPage),
             }),
-            createElement(Route, { path: '*', element: createElement('p') }),
+            createElement(Route, {
+              path: '*',
+              element: createElement(Elsewhere),
+            }),
           ),
         ),
       ),
@@ -348,8 +358,11 @@ describe('Pay page: an order that cannot be booked (#648)', () => {
       await comeBack();
 
       expect(title()).toBe(says);
-      expect(text()).toContain(NO_BOOKING);
-      expect(text()).toContain(DO_NOT_PAY);
+      expect(text()).toContain(WHOLE_MESSAGE);
+      expect(text()).not.toContain('You do not have a Booking');
+      expect(message()!.querySelector('a[href="/bookings"]')?.textContent).toBe(
+        'My Bookings',
+      );
       expect(container.querySelector('form > div')!.firstElementChild).toBe(
         message(),
       );
@@ -436,7 +449,7 @@ describe('Pay page: an order that cannot be booked (#648)', () => {
     );
     await render();
 
-    expect(text()).toContain(NO_BOOKING);
+    expect(text()).toContain(CANNOT);
     expect(text()).not.toContain(DO_NOT_PAY);
     expect(button(/I already paid/)).toBeUndefined();
   });
@@ -456,7 +469,7 @@ describe('Pay page: an order that cannot be booked (#648)', () => {
     );
     await render();
 
-    expect(text()).toContain(NO_BOOKING);
+    expect(text()).toContain(CANNOT);
     expect(text()).not.toContain(DO_NOT_PAY);
     expect(text()).not.toContain('GO TO FREE CONFIRMATION');
   });
@@ -511,13 +524,157 @@ describe('Pay page: a refused submit (#648)', () => {
     await startSlip();
     const booking = deferred<typeof refused>();
     mocks.createPaid.mockReturnValue(booking.promise);
-    const startsAt = Date.parse(session.startsAt);
     await submit();
-    vi.spyOn(Date, 'now').mockReturnValue(startsAt + 1);
+    // Only the clock moves on; React and React Query keep their real timers
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse(session.startsAt) + 1);
     await setVisibility('visible');
 
     expect(title()).toBeNull();
     expect(qrSrc()).toBe(OLD.qrImageUrl);
+  });
+});
+
+describe('Pay page: review of the order that cannot be booked (#648)', () => {
+  const unpublished = { listing: null, error: null };
+  const where = () => container.textContent!;
+
+  it('keeps the Session in the link to change an order', async () => {
+    await render(
+      '/listings/clay-ari/pay?sessionId=s2&date=2099-08-27&time=18%3A00&adults=1&youth=1',
+    );
+    mocks.read.mockResolvedValue(found(listing({ youthAllowed: false })));
+    await comeBack();
+    await tap(/Change your order/);
+
+    expect(where()).toContain('/listings/clay-ari/book?');
+    expect(where()).toContain('sessionId=s2');
+    expect(where()).toContain('date=2099-08-27');
+    expect(where()).toContain('time=18%3A00');
+  });
+
+  it('drops the Session from the link to choose another one', async () => {
+    mocks.read.mockResolvedValue(listingWithFull());
+    await render(
+      '/listings/clay-ari/pay?sessionId=s1&date=2099-08-20&time=18%3A00&adults=1',
+    );
+    await tap(/Choose another session/);
+
+    expect(where()).toContain('/listings/clay-ari/book?adults=1');
+    expect(where()).not.toContain('sessionId');
+    expect(where()).not.toContain('date=');
+  });
+
+  it('hides the QR when the Listing is not there any more', async () => {
+    await render();
+    await startSlip();
+    mocks.read.mockResolvedValue(unpublished);
+    await comeBack();
+
+    expect(title()).toBe('This listing is no longer open for bookings');
+    expectHidden();
+    expect(button(/Choose another session/)).toBeUndefined();
+    await tap(/Back to Discover/);
+    expect(where()).toBe('/discover');
+  });
+
+  it('brings the QR back when the Listing is found again', async () => {
+    await render();
+    mocks.read.mockResolvedValue(unpublished);
+    await comeBack();
+    expect(title()).not.toBeNull();
+    mocks.read.mockResolvedValue(found(listing()));
+    await comeBack();
+
+    expect(title()).toBeNull();
+    expect(qrSrc()).toBe(OLD.qrImageUrl);
+  });
+
+  it('does not save the QR of a Listing that is not there any more', async () => {
+    await render();
+    mocks.read.mockResolvedValue(unpublished);
+    await tap(/Save QR/);
+
+    expect(title()).toBe('This listing is no longer open for bookings');
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['aborted', 'AbortError: signal is aborted without reason'],
+    ['offline', 'TypeError: Failed to fetch'],
+  ])('keeps the QR after an %s read', async (_, error) => {
+    await render();
+    mocks.read.mockResolvedValue({ listing: null, error });
+    await comeBack();
+
+    expect(title()).toBeNull();
+    expect(qrSrc()).toBe(OLD.qrImageUrl);
+  });
+
+  it.each([
+    ['Session not found', 'This session is no longer open'],
+    [
+      'This listing is not currently open for bookings',
+      'This listing is no longer open for bookings',
+    ],
+    [
+      'This studio is not verified for public bookings',
+      'This listing is no longer open for bookings',
+    ],
+  ])('puts the refusal "%s" at the top', async (error, says) => {
+    await render();
+    await startSlip();
+    mocks.createPaid.mockResolvedValue({ ...refused, error });
+    mocks.read.mockResolvedValue(failed);
+    await submit();
+
+    expect(title()).toBe(says);
+    expect(text()).not.toContain(error);
+    expectHidden();
+  });
+
+  it.each([/Save QR/, /Copy ID/])(
+    'stops %s when the Guest has left the page',
+    async (name) => {
+      mocks.read.mockResolvedValue(found(listing({ promptPayQr: withId })));
+      await render();
+      const read = deferred<ReturnType<typeof found>>();
+      mocks.read.mockReturnValue(read.promise);
+      await act(async () => button(name).click());
+      await act(async () =>
+        container
+          .querySelector<HTMLButtonElement>('[aria-label="Back to review"]')!
+          .click(),
+      );
+      await act(async () =>
+        read.resolve(found(listing({ promptPayQr: withId }))),
+      );
+      await settle();
+
+      expect(mocks.save).not.toHaveBeenCalled();
+      expect(writeText).not.toHaveBeenCalled();
+    },
+  );
+
+  it('shows both amounts when the total changed', async () => {
+    await render();
+    mocks.read.mockResolvedValue(
+      found(listing({ sessions: [full], price: 1000 })),
+    );
+    await comeBack();
+    await tap(/I already paid/);
+
+    expect(message()!.textContent).toContain('Amount first shown฿1,800');
+    expect(message()!.textContent).toContain('Amount now฿2,000');
+  });
+
+  it('shows one amount when the total did not change', async () => {
+    mocks.read.mockResolvedValue(listingWithFull());
+    await render();
+    await tap(/I already paid/);
+
+    expect(message()!.textContent).toContain('Amount฿1,800');
+    expect(message()!.textContent).not.toContain('Amount now');
   });
 });
 

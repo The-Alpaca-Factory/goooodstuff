@@ -271,7 +271,11 @@ describe('Pay page: the Host changes the QR', () => {
     });
     expect(mocks.createPaid).not.toHaveBeenCalled();
     await click('Save QR');
-    expect(mocks.save).toHaveBeenCalledWith(OLD.qrImageUrl, 'clay-ari');
+    expect(mocks.save).toHaveBeenCalledWith(
+      OLD.qrImageUrl,
+      'clay-ari',
+      expect.any(Function),
+    );
   });
 
   it('Yes keeps the old QR, its ID and the slip', async () => {

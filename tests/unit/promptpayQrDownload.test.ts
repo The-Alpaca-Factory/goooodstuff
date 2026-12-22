@@ -66,6 +66,19 @@ describe('savePromptPayQr', () => {
     expect(downloads[0].name).toBe('promptpay-a.jpg');
   });
 
+  it('downloads nothing once it is no longer wanted', async () => {
+    let wanted = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        wanted = false;
+        return { ok: true, blob: async () => new Blob(['x']) };
+      }),
+    );
+    await savePromptPayQr('https://x.test/qr', 'a', () => wanted);
+    expect(downloads).toEqual([]);
+  });
+
   it('returns false for a failed response without downloading', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
     expect(await savePromptPayQr('https://x.test/qr', 'a')).toBe(false);

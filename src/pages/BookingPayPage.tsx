@@ -131,6 +131,7 @@ export default function BookingPayPage() {
 
   const {
     liveListing: listing,
+    listingGone,
     refreshListing,
     recheckListing,
     cancelListingRead,
@@ -259,6 +260,7 @@ export default function BookingPayPage() {
         session: selectedSession,
         seats: seats ?? 0,
         orderProblem,
+        listingGone,
       }) ?? (stillRefused ? refusal.reason : null)
     );
   };
@@ -276,12 +278,14 @@ export default function BookingPayPage() {
     if (!fresh || pending() || !order) return true;
     const reason = findUnavailableReason({
       session:
-        selectedSession && findHeldSession(selectedSession, fresh.sessions),
+        selectedSession &&
+        findHeldSession(selectedSession, fresh.listing.sessions),
       seats: seats ?? 0,
-      orderProblem: findOrderProblem(order, fresh),
+      orderProblem: findOrderProblem(order, fresh.listing),
+      listingGone: fresh.gone,
     });
     if (reason) return false;
-    if (!wouldChange(safeQr(fresh))) return true;
+    if (!wouldChange(safeQr(fresh.listing))) return true;
     setQrNoticeFocus((count) => count + 1);
     return false;
   };
@@ -688,21 +692,30 @@ export default function BookingPayPage() {
               selectedOptions: resolvedSelectedOptions,
             })}
             orderProblem={orderProblem}
+            paid={order.firstTotal > 0}
             paidTo={
               order.firstTotal > 0 && staticPromptPay?.qrImageUrl
                 ? {
                     name: staticPromptPay.accountName || listing.hostName,
                     promptPayId: staticPromptPay.promptPayId,
+                    firstAmount: order.firstTotal,
                     amount: totalPrice,
                   }
                 : undefined
             }
-            onChoose={() =>
-              navigate(
-                `/listings/${listing.slug}/book?${chooseParams.toString()}`,
-                { replace: true, state: reviewNavState },
-              )
-            }
+            onChoose={() => {
+              if (unavailable === 'removed') {
+                navigate('/discover', { replace: true });
+                return;
+              }
+              // A changed order keeps its Session, or the date step would pick another day
+              const params =
+                unavailable === 'order' ? reviewParams : chooseParams;
+              navigate(`/listings/${listing.slug}/book?${params.toString()}`, {
+                replace: true,
+                state: reviewNavState,
+              });
+            }}
           />
         )}
 

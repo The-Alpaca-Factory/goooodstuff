@@ -20,7 +20,7 @@ const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL || 'http://x').hostname.split('.')[0]}-auth-token`;
 const SCREENSHOT_DIR = process.env.E2E_SCREENSHOT_DIR?.trim() ?? '';
 const NOTICE = 'The Host changed their QR. Have you already paid?';
-const NO_BOOKING = 'You do not have a Booking.';
+const CANNOT_BOOK = 'This order cannot be booked now.';
 
 const CLIENT_OPTIONS = {
   auth: {
@@ -348,7 +348,7 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
       expect(error).toBeNull();
       await leaveAndReturn(page);
 
-      await expect(page.getByText(NO_BOOKING)).toBeInViewport();
+      await expect(page.getByText(CANNOT_BOOK)).toBeInViewport();
       await expect(qrImage(page)).toHaveCount(0);
       await expect(submit(page)).toHaveCount(0);
       expect(await summaryBar(page).innerText()).toBe(summary);
@@ -451,7 +451,7 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
     await expect(lost).toBeVisible();
     await switchAwayAndBack(page);
 
-    await expect(page.getByText(NO_BOOKING)).toHaveCount(0);
+    await expect(page.getByText(CANNOT_BOOK)).toHaveCount(0);
     await expect(submit(page)).toBeEnabled();
     await lost.scrollIntoViewIfNeeded();
     await screenshot(page, 'lost-answer.png');

@@ -24,7 +24,7 @@ const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL || 'http://x').hostname.split('.')[0]}-auth-token`;
 const SCREENSHOT_DIR = process.env.E2E_SCREENSHOT_DIR?.trim() ?? '';
-const NO_BOOKING = 'You do not have a Booking.';
+const CANNOT_BOOK = 'This order cannot be booked now.';
 
 const CLIENT_OPTIONS = {
   auth: {
@@ -303,7 +303,7 @@ test.describe('The order can no longer be booked (#648)', () => {
   async function expectUnavailable(page: Page) {
     await expect(title(page)).toBeFocused();
     await expect(title(page)).toBeInViewport({ ratio: 1 });
-    await expect(title(page)).toContainText(NO_BOOKING);
+    await expect(title(page)).toContainText(CANNOT_BOOK);
     await expect(qrImage(page)).toHaveCount(0);
     await expect(saveQr(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Copy ID' })).toHaveCount(0);
@@ -330,8 +330,8 @@ test.describe('The order can no longer be booked (#648)', () => {
     await expectUnavailable(page);
     await expectNoHorizontalScroll(page);
     await screenshot(page, 'sold-out.png');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
+    // My Bookings, Choose another session, then I already paid
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await expect(title(page)).toContainText('0811111111');
     await expect(title(page)).toContainText('Clay Studio 1111');
@@ -352,6 +352,86 @@ test.describe('The order can no longer be booked (#648)', () => {
     await page.getByRole('button', { name: 'Back to listing details' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slug}$`));
     expect(errors).toEqual([]);
+  });
+
+  test('changes the order for the same day', async ({ browser }) => {
+    // An earlier open Session, which the date step would pick on its own
+    await addSession(3);
+    const sessionId = await addSession(20);
+    const pack = (id: string) => ({
+      id,
+      name: `Pack ${id.toUpperCase()}`,
+      price: 500,
+      seatsPerUnit: 1,
+    });
+    const sells = async (packs: unknown[]) => {
+      const { error } = await admin
+        .from('listings')
+        .update({ pricing_options: packs })
+        .eq('id', listingId);
+      expect(error).toBeNull();
+    };
+    await sells([pack('a'), pack('b')]);
+    try {
+      const page = await openAs(browser, guest);
+      const options = encodeURIComponent(
+        JSON.stringify([
+          { id: 'a', quantity: 1 },
+          { id: 'b', quantity: 1 },
+        ]),
+      );
+      const start = new Date(Date.now() + 20 * 86_400_000);
+      const date = start.toLocaleDateString('en-CA', {
+        timeZone: 'Asia/Bangkok',
+      });
+      await page.goto(
+        `/listings/${slug}/pay?sessionId=${sessionId}&date=${date}&options=${options}`,
+      );
+      await expect(qrImage(page)).toBeVisible();
+      await sells([pack('a')]);
+      await leaveAndReturn(page);
+
+      await page.getByRole('button', { name: 'Change your order' }).click();
+      await expect(page).toHaveURL(new RegExp(`sessionId=${sessionId}`));
+      await page.getByRole('button', { name: 'CONTINUE' }).click();
+      await expect(page).toHaveURL(/\/review\?/);
+      expect(new URL(page.url()).searchParams.get('sessionId')).toBe(sessionId);
+      expect(new URL(page.url()).searchParams.get('date')).toBe(date);
+      expect(errors).toEqual([]);
+    } finally {
+      await sells([]);
+    }
+  });
+
+  test('hides the QR when the Listing is no longer public', async ({
+    browser,
+  }) => {
+    const sessionId = await addSession(4);
+    const page = await openAs(browser, guest);
+    await openPayWithSlip(page, sessionId);
+    const studio = async (status: string) => {
+      const { error } = await admin
+        .from('studios')
+        .update({ verification_status: status })
+        .eq('id', studioId);
+      expect(error).toBeNull();
+    };
+    await studio('rejected');
+    try {
+      await leaveAndReturn(page);
+      await expect(
+        page.getByRole('group', {
+          name: 'This listing is no longer open for bookings',
+        }),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(qrImage(page)).toHaveCount(0);
+      await screenshot(page, 'listing-gone.png');
+      await page.getByRole('button', { name: 'Back to Discover' }).click();
+      await expect(page).toHaveURL(/\/discover$/);
+      expect(errors).toEqual([]);
+    } finally {
+      await studio('approved');
+    }
   });
 
   test('keeps the slip when the Session opens again', async ({ browser }) => {
