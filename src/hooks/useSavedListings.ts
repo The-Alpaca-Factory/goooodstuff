@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import {
   useQuery,
   useQueryClient,
@@ -54,8 +54,15 @@ export function useSavedListings(savedSlugs: string[]): Listing[] {
   });
   const discoverListings = discover.data?.listings;
   // An invalidated list waits for Discover to open, so its cards may be old and are read by slug here
-  const discoverOutdated =
-    client.getQueryState(queryKeys.discoverListings())?.isInvalidated ?? false;
+  const discoverOutdated = useSyncExternalStore(
+    useCallback(
+      (onChange: () => void) => client.getQueryCache().subscribe(onChange),
+      [client],
+    ),
+    () =>
+      client.getQueryState(queryKeys.discoverListings())?.isInvalidated ??
+      false,
+  );
 
   const missing = useMemo(() => {
     const known = new Set(
@@ -78,7 +85,13 @@ export function useSavedListings(savedSlugs: string[]): Listing[] {
     },
     placeholderData: () => pickCached(client, missing),
   });
-  const savedListings = saved.data?.listings;
+  // A failed first read of a new set has no data and no placeholder, so the cards of earlier reads stay
+  const savedListings = useMemo(
+    () =>
+      (saved.data ?? (saved.isError ? pickCached(client, missing) : undefined))
+        ?.listings,
+    [client, missing, saved.data, saved.isError],
+  );
   const answered = saved.isSuccess && !saved.isPlaceholderData;
 
   return useMemo(() => {

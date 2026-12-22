@@ -167,6 +167,41 @@ describe('useSavedListings', () => {
     expect(titles).toEqual(['c new']);
   });
 
+  it('keeps the loaded cards when the read for a newly saved one fails', async () => {
+    await show('c');
+    await close();
+    m.fetchBySlugs.mockResolvedValueOnce(failed);
+    await show('c', 'd');
+    expect(m.fetchBySlugs).toHaveBeenLastCalledWith(['c', 'd']);
+    expect(titles).toEqual(['c']);
+  });
+
+  it('keeps the loaded cards when the read after a Seat change fails', async () => {
+    await loadDiscover();
+    await show('a', 'c');
+    await close();
+    act(() => invalidateListingCache('a'));
+    m.fetchBySlugs.mockResolvedValueOnce(failed);
+    await show('a', 'c');
+    expect(m.fetchBySlugs).toHaveBeenLastCalledWith(['a', 'c']);
+    expect(titles).toEqual(['a', 'c']);
+  });
+
+  it('reads by slug at once when the Discover list becomes outdated while open', async () => {
+    await loadDiscover();
+    await show('a');
+    expect(m.fetchBySlugs).not.toHaveBeenCalled();
+    m.fetchBySlugs.mockResolvedValue({
+      listings: [card('a', 'a new')],
+      error: null,
+    });
+    act(() => void queryClient.invalidateQueries());
+    await settle();
+    expect(m.fetchBySlugs.mock.calls).toEqual([[['a']]]);
+    expect(titles).toEqual(['a new']);
+    expect(m.fetchPublished).toHaveBeenCalledTimes(1);
+  });
+
   it('does not show an outdated Discover card as current', async () => {
     await loadDiscover();
     act(() => invalidateListingCache('a'));

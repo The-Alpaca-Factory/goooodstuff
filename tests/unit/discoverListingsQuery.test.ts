@@ -178,6 +178,20 @@ describe('Discover: first load', () => {
     expect(m.fetchPublished).not.toHaveBeenCalled();
   });
 
+  it('shows the early rows without waiting for a timer', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      m.takeEarly.mockReturnValueOnce(Promise.resolve([oldCard]));
+      render('/discover');
+      await act(async () => {
+        for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      });
+      expect(text()).toContain('Old Card');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     ['answers nothing', () => Promise.resolve(null)],
     ['returns rows that cannot be read', () => Promise.reject(new Error('x'))],
