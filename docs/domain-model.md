@@ -144,6 +144,7 @@ An aggregate is a cluster of data that changes together and has one entry point 
   - **1-tap Duplicate:** Clones an existing **Listing** (photos, `"<Title> (Copy)"`, categories, skill level, caption/`about`, highlights, kids option, location/Google Maps link, duration, capacity, pricing, **Cancellation Policy**, and per-**Listing** **Static PromptPay QR**) into a new **Draft** with 0 **Sessions**.
   - **Publish gate:** Publishing requires ≥ 1 photo, title, ≥ 1 **Category**, non-empty `about.intro`, effective location with an `https://` Google Maps link, valid price ≥ 0, ≥ 1 upcoming **Session**, and—for a **Paid Listing** (base price above ฿0 or at least one paid **Package Option**)—an **Approved** **Studio** with a per-**Listing** **Static PromptPay QR**. A **Free Listing** can be **Published** by any **Studio**.
   - The rating summary is computed from **Reviews**. Nobody edits it by hand.
+  - The database adds an entry to `listing_promptpay_qrs` when the effective **Static PromptPay QR** (including the old **Studio** default fallback) or its **PromptPay Target** changes. A change of account name adds none. The history is private; only the opaque ID of the current QR is public.
 
 ### Session
 
@@ -170,6 +171,7 @@ The **Session** owns the seat count, so every **Booking** command that takes or 
   - One **Pending Verification** **Booking** per **Guest** per **Session**.
   - Price, **Booking Total**, selected **Package Options**, and **Cancellation Policy** are copied when the **Booking** is made. Later edits to the **Listing** do not change existing **Bookings**.
   - The server computes the **Booking Total** when the **Booking** is made.
+  - A paid **Booking** may name a previous **Static PromptPay QR** of its **Listing**, with no time limit. It copies that QR's **PromptPay Target** and is marked `paid_to_previous_qr`, as decided when the **Booking** is made. A later swap marks nothing.
   - A **Checkout** is not part of the aggregate: it holds no **Seats** and the server never sees it until it becomes a **Booking**.
   - Each **Ticket** code is unique.
   - A **Guest** can replace a **Transfer Slip** at most once, and only while **Pending Verification** after a failed **Slip Check** (`mismatch`, `not_found`, or `fraud`).
@@ -212,7 +214,7 @@ stateDiagram-v2
 ```
 
 - A **Guest** can cancel only a **Pending Verification** or **Confirmed** **Booking**, only under **Free Cancellation (24h)** (`free_24h`), and only more than 24 hours before the **Session**. Under **48-hour Reschedule** (`reschedule_48h`), self-cancellation is blocked and the **Guest** is directed to contact the **Host** at least 48 hours ahead. **Non-refundable** (`non_refundable`) allows no Guest cancellation. Cancelling releases the **Seats**.
-- A **Seat Hold** never expires on a timer (ADR 0003). **Slip Check** (ADR 0011) confirms clean slips automatically; any mismatch or error remains **Pending Verification** for the **Host** (and after 12 hours becomes an **Overdue Slip**).
+- A **Seat Hold** never expires on a timer (ADR 0003). **Slip Check** (ADR 0011) confirms clean slips automatically; any mismatch or error remains **Pending Verification** for the **Host** (and after 12 hours becomes an **Overdue Slip**). A **Booking** paid to a previous **Static PromptPay QR** is never confirmed automatically, neither by the Worker nor by `system_confirm_booking`: the **Host** sees "Paid to your previous QR" on it while it is **Pending Verification**, whatever the check found, and decides.
 
 | Glossary term        | Stored value               | My Bookings tab |
 | -------------------- | -------------------------- | --------------- |

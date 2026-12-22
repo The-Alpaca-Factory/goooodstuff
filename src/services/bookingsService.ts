@@ -110,6 +110,7 @@ export interface DbBookingRow {
   payment_method: DbBookingPaymentMethod;
   transfer_slip_path: string | null;
   slip_replaced_at?: string | null;
+  paid_to_previous_qr?: boolean;
   payment_verifications?: DbPaymentVerification[] | null;
   rejection_reason: string | null;
   is_walk_in: boolean;
@@ -140,6 +141,8 @@ export interface LiveBooking extends Booking {
   slipCheck?: SlipCheckSummary | null;
   slipReplaced?: boolean;
   slipReplacedAt?: string | null;
+  // Set when the Booking was made against a previous Static PromptPay QR; only the Host's query reads it
+  paidToPreviousQr?: boolean;
   rejectionReason?: string | null;
   cancelledAt?: string | null;
   refundedAt?: string | null;
@@ -166,6 +169,8 @@ export interface CreatePaidBookingParams {
   transferSlipRefHint?: string | null;
   guestNote?: string | null;
   selectedOptions?: SelectedBookingOptionInput[];
+  // ID of the Static PromptPay QR the Guest was shown; left out, the current one is assumed
+  promptPayQrId?: string | null;
 }
 
 export interface CreatePaidBookingOptions {
@@ -353,6 +358,7 @@ type BookingLifecycleFields = Pick<
   | 'slipCheck'
   | 'slipReplaced'
   | 'slipReplacedAt'
+  | 'paidToPreviousQr'
   | 'rejectionReason'
   | 'cancelledAt'
   | 'refundedAt'
@@ -369,6 +375,7 @@ function mapBookingLifecycleFields(row: DbBookingRow): BookingLifecycleFields {
     slipCheck: latestSlipCheck(row.payment_verifications),
     slipReplaced: Boolean(row.slip_replaced_at),
     slipReplacedAt: row.slip_replaced_at ?? null,
+    ...(row.paid_to_previous_qr ? { paidToPreviousQr: true } : {}),
     rejectionReason: row.rejection_reason,
     cancelledAt: row.cancelled_at,
     refundedAt: row.refunded_at,
@@ -693,6 +700,9 @@ export async function createPaidBooking(
     p_transfer_slip_path: params.transferSlipPath.trim(),
     ...(params.transferSlipRefHint
       ? { p_transfer_slip_ref_hint: params.transferSlipRefHint }
+      : {}),
+    ...(params.promptPayQrId
+      ? { p_promptpay_qr_id: params.promptPayQrId }
       : {}),
     p_guest_note: nullableArg(params.guestNote?.trim() || null),
     ...(params.selectedOptions && params.selectedOptions.length > 0

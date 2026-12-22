@@ -207,3 +207,15 @@ describe('guestDisplayName', () => {
     expect(guestDisplayName({ guestName })).toBe(expected);
   });
 });
+
+describe('deriveGuestStatus on a previous-QR Booking', () => {
+  it('warns the Host only while it is pending verification', () => {
+    const badge = (status: DbBookingStatus) =>
+      deriveGuestStatus(live(status, { paidToPreviousQr: true })).slipBadge;
+    expect(badge('pending_verification')?.label).toBe(
+      'Paid to your previous QR',
+    );
+    expect(badge('confirmed')).toBeNull();
+    expect(badge('rejected')).toBeNull();
+  });
+});

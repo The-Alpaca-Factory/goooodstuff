@@ -37,6 +37,8 @@ export function deriveGuestStatus(
       ? hostSlipBadge(live.slipCheck, {
           confirmed: status === 'confirmed' || status === 'checked_in',
           replaced: Boolean(live.slipReplaced),
+          previousQr:
+            status === 'pending_verification' && Boolean(live.paidToPreviousQr),
         })
       : null,
   };
