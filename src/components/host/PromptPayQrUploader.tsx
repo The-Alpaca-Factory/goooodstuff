@@ -13,6 +13,7 @@ import {
   resizeImageToCanvas,
 } from '../../utils/imageResize';
 import { decodeSlipQrText } from '../../utils/slipQr';
+import type { StartUpload } from './useUploadTracker';
 
 const MAX_QR_DIMENSION = 640;
 const MAX_PNG_DATA_URL_LENGTH = 180_000;
@@ -21,6 +22,7 @@ const QR_JPEG_QUALITY = 0.92;
 interface PromptPayQrUploaderProps {
   value: PromptPayQrConfig | null;
   onChange: (next: PromptPayQrConfig | null) => void;
+  onUploadStart: StartUpload;
   badgeText?: string;
   accountNamePlaceholder?: string;
   idPrefix?: string;
@@ -75,6 +77,7 @@ export async function optimizeQrImageToDataUrl(file: File): Promise<string> {
 export function PromptPayQrUploader({
   value,
   onChange,
+  onUploadStart,
   badgeText,
   accountNamePlaceholder = 'Panisara Studio',
   idPrefix = 'promptpay-qr',
@@ -112,6 +115,7 @@ export function PromptPayQrUploader({
     }
 
     setIsProcessing(true);
+    const finishUpload = onUploadStart();
     try {
       const optimizedDataUrl = await optimizeQrImageToDataUrl(file);
       const text = await readQrText(file, optimizedDataUrl);
@@ -154,6 +158,7 @@ export function PromptPayQrUploader({
       );
     } finally {
       setIsProcessing(false);
+      finishUpload();
     }
   };
 

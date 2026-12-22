@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { useSelector } from '@tanstack/react-form';
 import {
   Calendar,
@@ -27,18 +27,30 @@ import {
   fieldError,
   type ListingFormApi,
 } from './useListingForm';
+import type { StartUpload } from './useUploadTracker';
 
 interface ListingPromptPaySectionProps {
   sectionRef: RefObject<HTMLElement | null>;
   form: ListingFormApi;
   activeStudio: StudioRow | null | undefined;
+  onUploadStart: StartUpload;
 }
 
 export function ListingPromptPaySection({
   sectionRef,
   form,
   activeStudio,
+  onUploadStart,
 }: ListingPromptPaySectionProps) {
+  const [isQrUploading, setIsQrUploading] = useState(false);
+  const startQrUpload: StartUpload = () => {
+    const finishUpload = onUploadStart();
+    setIsQrUploading(true);
+    return () => {
+      setIsQrUploading(false);
+      finishUpload();
+    };
+  };
   const values = useSelector(form.store, (state) => state.values);
   const pricingSummary = deriveWizardPricingSummary(values);
   const { isPaidListing, basePrice, minPrice, maxPrice, optionCount } =
@@ -156,7 +168,29 @@ export function ListingPromptPaySection({
           )}
         </div>
 
-        {!isPaidListing ? (
+        {/* Stays mounted through an upload: a price retyped mid-upload must not lose the new QR */}
+        {(isPaidListing || isQrUploading) && (
+          <div hidden={!isPaidListing}>
+            <form.Field name="promptPayQr">
+              {(field) => (
+                <PromptPayQrUploader
+                  value={field.state.value}
+                  onChange={(next) => {
+                    field.setValue(next, { dontValidate: true });
+                    if (next?.qrImageUrl)
+                      clearListingErrors(form, 'promptPayQr');
+                  }}
+                  onUploadStart={startQrUpload}
+                  accountNamePlaceholder={studioName}
+                  idPrefix="workshop-promptpay-qr"
+                  error={fieldError(field.state.meta.errors)}
+                  hintText="Shown as a Static PromptPay QR on checkout — guests scan and transfer directly to your account."
+                />
+              )}
+            </form.Field>
+          </div>
+        )}
+        {!isPaidListing && (
           <div className="flex items-start gap-3 rounded-3xl border border-emerald-200 bg-emerald-50/75 p-4 text-emerald-950">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
               <ShieldCheck size={18} aria-hidden="true" />
@@ -171,22 +205,6 @@ export function ListingPromptPaySection({
               </p>
             </div>
           </div>
-        ) : (
-          <form.Field name="promptPayQr">
-            {(field) => (
-              <PromptPayQrUploader
-                value={field.state.value}
-                onChange={(next) => {
-                  field.setValue(next, { dontValidate: true });
-                  if (next?.qrImageUrl) clearListingErrors(form, 'promptPayQr');
-                }}
-                accountNamePlaceholder={studioName}
-                idPrefix="workshop-promptpay-qr"
-                error={fieldError(field.state.meta.errors)}
-                hintText="Shown as a Static PromptPay QR on checkout — guests scan and transfer directly to your account."
-              />
-            )}
-          </form.Field>
         )}
       </div>
 

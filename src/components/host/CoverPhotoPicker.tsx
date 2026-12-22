@@ -6,16 +6,19 @@ import {
   compressListingPhotoToDataUrl,
   MAX_LISTING_PHOTOS,
 } from '../../utils/imageResize';
+import type { StartUpload } from './useUploadTracker';
 
 interface CoverPhotoPickerProps {
   images: ListingImage[];
   onChange: (images: ListingImage[]) => void;
+  onUploadStart: StartUpload;
   error?: string;
 }
 
 export function CoverPhotoPicker({
   images,
   onChange,
+  onUploadStart,
   error,
 }: CoverPhotoPickerProps) {
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -77,6 +80,7 @@ export function CoverPhotoPicker({
     }
 
     setUploadingCount(imageFiles.length);
+    const finishUpload = onUploadStart();
     const uploadedImages: ListingImage[] = [];
     let firstFailure: string | null = null;
 
@@ -123,6 +127,7 @@ export function CoverPhotoPicker({
       }
     } finally {
       setUploadingCount(0);
+      finishUpload();
     }
   };
 
