@@ -46,6 +46,8 @@ let root: Root;
 let requests: string[];
 let refresh: { finish: (response: Response) => void };
 let logout: () => Promise<Response>;
+let newSignIn: unknown;
+let refreshDown: boolean;
 let userId: string | null;
 let signOut: () => Promise<void>;
 
@@ -97,11 +99,14 @@ beforeEach(() => {
   localStorage.setItem(APP_KEY, '{"savedSlugs":["pottery"]}');
   requests = [];
   refresh = { finish: () => undefined };
+  refreshDown = false;
   logout = async () => new Response(null, { status: 204 });
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const { pathname, search } = new URL(String(input), 'https://app.test');
     requests.push(pathname + search);
+    if (search.includes('grant_type=password')) return json(newSignIn);
     if (pathname.endsWith('/token')) {
+      if (refreshDown) return json({}, 503);
       return new Promise<Response>((finish) => (refresh = { finish }));
     }
     if (pathname.endsWith('/logout')) return logout();
@@ -178,6 +183,60 @@ describe('sign-out with an expired token and a refresh that stalls', () => {
     } finally {
       otherTab.close();
     }
+  });
+});
+
+describe('a new sign-in while the refresh of the old sign-out still stalls', () => {
+  const rejected = { error_code: 'refresh_token_not_found', msg: 'gone' };
+  it.each([
+    ['succeeds', 'u2', () => json(sessionFor('u1', 3600))],
+    ['is rejected', 'u2', () => json(rejected, 400)],
+    ['fails after its retries', 'u2', () => json({}, 503)],
+    ['succeeds, for the same User', 'u1', () => json(sessionFor('u1', 3600))],
+  ])('stays when the refresh %s', async (_name, nextId, answer) => {
+    await openSignedInThenExpire();
+    await signOutAndWait();
+    // Each sign-in gets its own tokens, also for the same User
+    newSignIn = {
+      ...sessionFor(nextId, 3600),
+      access_token: 'new',
+      refresh_token: 'refresh-new',
+    };
+    const { supabase } = await import('../../src/lib/supabase');
+    await act(async () => {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: 'new@example.test',
+        password: 'x',
+      });
+      expect(error).toBeNull();
+    });
+    await settle();
+    expect(userId).toBe(nextId);
+
+    refreshDown = true;
+    refresh.finish(answer());
+    await settle();
+    // Longer than all the retries of auth-js
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    await settle();
+    expect(userId).toBe(nextId);
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').access_token).toBe(
+      'new',
+    );
+    expect(requests.filter((r) => r.includes('/logout'))).toEqual([]);
+  });
+});
+
+describe('sign-out with an expired token and a quick refresh', () => {
+  it('asks the server to revoke the session once', async () => {
+    await openSignedInThenExpire();
+    await act(async () => void signOut());
+    await settle();
+    refresh.finish(json(sessionFor('u1', 3600)));
+    await settle();
+    expect(requests.filter((r) => r.includes('/logout'))).toHaveLength(1);
+    expect(savedKeys()).toEqual([]);
+    expect(userId).toBeNull();
   });
 });
 
