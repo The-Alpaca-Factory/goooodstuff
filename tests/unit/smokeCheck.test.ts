@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   findBundlePath,
   iconUrls,
+  retryUntilHealthy,
   revalidatesEveryVisit,
   isSpaShell,
   smokeCheck,
@@ -225,5 +226,56 @@ describe('smokeCheck', () => {
     expect(errors).toEqual([
       '/sw.js has Cache-Control "public, max-age=31536000, immutable", expected no-cache.',
     ]);
+  });
+});
+
+describe('retryUntilHealthy', () => {
+  const app = (bundle: string) =>
+    `<div id="root"></div><script type="module" src="/assets/${bundle}"></script>`;
+  function clock() {
+    let time = 0;
+    return {
+      now: () => time,
+      sleep: async (ms: number) => {
+        time += ms;
+      },
+      log: () => {},
+      elapsed: () => time,
+    };
+  }
+
+  it('passes when the failure goes away, and reads the page again each time', async () => {
+    const time = clock();
+    const homes = [app('index-new.js'), app('index-new2.js')];
+    const asked: string[] = [];
+    const errors = await retryUntilHealthy(async () => {
+      const all = await smokeCheck('https://app.test', {}, async (input) => {
+        const url = String(input);
+        if (url === 'https://app.test/') return new Response(homes.shift());
+        if (url.includes('/assets/index-')) asked.push(url);
+        return new Response('', {
+          status: url.endsWith('index-new2.js') ? 200 : 404,
+        });
+      });
+      return all.filter((error) => error.startsWith('JS bundle'));
+    }, time);
+    expect(errors).toEqual([]);
+    expect(asked).toEqual([
+      'https://app.test/assets/index-new.js',
+      'https://app.test/assets/index-new2.js',
+    ]);
+    expect(time.elapsed()).toBe(5_000);
+  });
+
+  it('fails with the last errors when the failure stays for a minute', async () => {
+    const time = clock();
+    let tries = 0;
+    const errors = await retryUntilHealthy(async () => {
+      tries += 1;
+      return ['JS bundle returned 404, expected 200.'];
+    }, time);
+    expect(errors).toEqual(['JS bundle returned 404, expected 200.']);
+    expect(tries).toBe(13);
+    expect(time.elapsed()).toBe(60_000);
   });
 });
