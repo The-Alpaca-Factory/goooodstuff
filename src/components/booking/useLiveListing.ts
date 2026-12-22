@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { connectivity } from '../../lib/connectivity';
 import { queryKeys } from '../../lib/queryKeys';
 import { fetchPublishedListingBySlug } from '../../services/listingsService';
 
@@ -9,11 +10,23 @@ let nextReadId = 0;
 // Each opened step has its own read key: a read that another screen started cannot be joined, and an old answer cannot be shown.
 export function useLiveListing(slug: string | undefined) {
   const [readId] = useState(() => (nextReadId += 1));
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.checkoutListing(slug ?? '', readId),
     // A missing Listing and a failed read are the same to the step; a refresh that fails keeps the Listing on screen
-    queryFn: async () => {
-      const { listing, error } = await fetchPublishedListingBySlug(slug ?? '');
+    queryFn: async (context) => {
+      // Only a later read is abortable: taking the signal on the first one would restart it on a remount
+      let abort: AbortController | undefined;
+      if (queryClient.getQueryData(context.queryKey) !== undefined) {
+        // Its own controller: the request then fails with an AbortError, which is not counted as a lost connection
+        abort = new AbortController();
+        context.signal.addEventListener('abort', () => abort?.abort());
+      }
+      const { listing, error } = await fetchPublishedListingBySlug(
+        slug ?? '',
+        undefined,
+        abort?.signal,
+      );
       if (!listing) throw new Error(error ?? 'Listing not found');
       return listing;
     },
@@ -25,10 +38,24 @@ export function useLiveListing(slug: string | undefined) {
   const refreshListing = useCallback(async () => {
     await refetch();
   }, [refetch]);
+  const hasListing = Boolean(query.data);
+  // A quiet read: only over a Listing on screen, so no loader shows. It replaces a running read, which may hang or be old.
+  const recheckListing = useCallback(() => {
+    if (!hasListing || !connectivity.getSnapshot().online) return;
+    void refetch();
+  }, [hasListing, refetch]);
+  const cancelListingRead = useCallback(() => {
+    void queryClient.cancelQueries({
+      queryKey: queryKeys.checkoutListing(slug ?? '', readId),
+      exact: true,
+    });
+  }, [queryClient, slug, readId]);
 
   return {
     liveListing: query.data ?? null,
     refreshListing,
+    recheckListing,
+    cancelListingRead,
     // Only before the first read has finished: a later refresh keeps the form mounted
     fetchingListing: Boolean(slug) && query.isPending,
   };

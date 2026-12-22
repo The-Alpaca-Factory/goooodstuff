@@ -74,18 +74,21 @@ export function mapPublicListingRow(row: unknown): Listing | null {
 export async function fetchPublishedListingBySlug(
   slug: string,
   client: DbClient = supabase,
+  signal?: AbortSignal,
 ): Promise<{ listing: Listing | null; error: string | null }> {
   const cleanSlug = slug.trim();
   if (!cleanSlug) {
     return { listing: null, error: null };
   }
 
-  const { data, error } = await client
+  const query = client
     .from('listings')
     .select(LISTING_PUBLIC_SELECT)
     .eq('slug', cleanSlug)
-    .eq('status', 'published')
-    .maybeSingle();
+    .eq('status', 'published');
+  const { data, error } = await (
+    signal ? query.abortSignal(signal) : query
+  ).maybeSingle();
 
   if (error) {
     return { listing: null, error: error.message };
