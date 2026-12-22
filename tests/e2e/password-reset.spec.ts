@@ -58,6 +58,16 @@ test.describe('Password reset with a code (#449)', () => {
   test('the code signs the User in only after a new password is chosen', async ({
     page,
   }) => {
+    // CI runs Supabase without a mail server, so only the send is faked; the code and the password change are real
+    let sends = 0;
+    await page.route('**/auth/v1/recover**', (route) => {
+      sends += 1;
+      return route.fulfill({
+        status: 200,
+        headers: { 'access-control-allow-origin': '*' },
+        json: {},
+      });
+    });
     await page.goto('/login');
     await page.getByRole('button', { name: 'Forgot password?' }).click();
     await page.getByLabel('Email').fill(email);
@@ -66,7 +76,9 @@ test.describe('Password reset with a code (#449)', () => {
       page.getByRole('heading', { name: 'Check your email' }),
     ).toBeVisible();
 
-    // A new admin code replaces the emailed one, so the test needs no inbox
+    expect(sends).toBe(1);
+
+    // The admin API gives the code that the email would hold
     const { data, error } = await admin.auth.admin.generateLink({
       type: 'recovery',
       email,
