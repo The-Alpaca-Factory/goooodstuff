@@ -33,6 +33,8 @@ vi.mock('../../src/components/booking/useLiveListing', () => ({
     liveListing: mocks.live,
     refreshListing: mocks.refreshListing,
     recheckListing: vi.fn(),
+    readListing: async () => null,
+    readAt: 0,
     cancelListingRead: vi.fn(),
     fetchingListing: mocks.fetching,
   }),
@@ -192,7 +194,7 @@ beforeEach(() => {
   mocks.findExisting
     .mockReset()
     .mockResolvedValue({ booking: null, error: null });
-  mocks.refreshListing.mockReset();
+  mocks.refreshListing.mockReset().mockResolvedValue(undefined);
   mocks.save.mockReset().mockResolvedValue(true);
   setStore();
 });
@@ -269,7 +271,11 @@ describe('Pay page: the Host changes the QR', () => {
     });
     expect(mocks.createPaid).not.toHaveBeenCalled();
     await click('Save QR');
-    expect(mocks.save).toHaveBeenCalledWith(OLD.qrImageUrl, 'clay-ari');
+    expect(mocks.save).toHaveBeenCalledWith(
+      OLD.qrImageUrl,
+      'clay-ari',
+      expect.any(Function),
+    );
   });
 
   it('Yes keeps the old QR, its ID and the slip', async () => {

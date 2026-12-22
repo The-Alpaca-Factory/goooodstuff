@@ -1,5 +1,12 @@
 import type { Ref } from 'react';
-import { AlertCircle, Check, Copy, Download, QrCode } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  Download,
+  Loader2,
+  QrCode,
+} from 'lucide-react';
 import { formatPrice } from '../../utils/format';
 import type { Listing } from '../../types';
 
@@ -9,6 +16,8 @@ interface PromptPayQrCardProps {
   hasStaticPromptPay: boolean;
   totalPrice: number;
   copiedId: boolean;
+  // The action that waits for its check
+  busy: 'save' | 'copy' | null;
   onSaveQr: () => void;
   onCopyId: () => void;
   ref?: Ref<HTMLElement>;
@@ -20,6 +29,7 @@ export function PromptPayQrCard({
   hasStaticPromptPay,
   totalPrice,
   copiedId,
+  busy,
   onSaveQr,
   onCopyId,
   ref,
@@ -132,18 +142,34 @@ export function PromptPayQrCard({
                 <button
                   type="button"
                   onClick={onSaveQr}
+                  aria-busy={busy === 'save'}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
                 >
-                  <Download size={13} aria-hidden="true" />
+                  {busy === 'save' ? (
+                    <Loader2
+                      size={13}
+                      className="animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Download size={13} aria-hidden="true" />
+                  )}
                   Save QR
                 </button>
                 {staticPromptPay.promptPayId && (
                   <button
                     type="button"
                     onClick={onCopyId}
+                    aria-busy={busy === 'copy'}
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
                   >
-                    {copiedId ? (
+                    {busy === 'copy' ? (
+                      <Loader2
+                        size={13}
+                        className="animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : copiedId ? (
                       <Check
                         size={13}
                         className="text-success"

@@ -52,17 +52,20 @@ function readOrder(
   return { key, listing, adults, youths, quantities, firstTotal: total };
 }
 
-function orderProblem(order: HeldOrder, listing: Listing): string | null {
+export function orderProblem(
+  order: HeldOrder,
+  listing: Listing,
+): string | null {
   const ids = Object.keys(order.quantities);
   if (ids.length > 0) {
     const seats = (from: Listing, id: string) =>
       from.pricingOptions?.find((option) => option.id === id)?.seatsPerUnit;
     return ids.some((id) => seats(listing, id) !== seats(order.listing, id))
-      ? 'The Host changed the Package Options in your order, so you cannot send it. Go back to review your booking.'
+      ? 'The Host changed the Package Options in your order.'
       : null;
   }
   return order.youths > 0 && !listing.youthAllowed
-    ? 'The Host no longer takes Youth Seats, so you cannot send this order. Go back to review your booking.'
+    ? 'The Host no longer takes Youth Seats.'
     : null;
 }
 

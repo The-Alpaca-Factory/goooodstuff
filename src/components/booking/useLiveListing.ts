@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { connectivity } from '../../lib/connectivity';
 import { queryKeys } from '../../lib/queryKeys';
 import { fetchPublishedListingBySlug } from '../../services/listingsService';
+import type { Listing } from '../../types';
 
 let nextReadId = 0;
 
@@ -27,8 +28,13 @@ export function useLiveListing(slug: string | undefined) {
         undefined,
         abort?.signal,
       );
-      if (!listing) throw new Error(error ?? 'Listing not found');
-      return listing;
+      if (listing) return { listing, gone: false };
+      // Deleted or no longer public, as against a failed read: the Listing on screen stays, marked as gone
+      const shown = queryClient.getQueryData<{ listing: Listing }>(
+        context.queryKey,
+      );
+      if (!error && shown) return { listing: shown.listing, gone: true };
+      throw new Error(error ?? 'Listing not found');
     },
     enabled: Boolean(slug),
     staleTime: 0,
@@ -44,6 +50,12 @@ export function useLiveListing(slug: string | undefined) {
     if (!hasListing || !connectivity.getSnapshot().online) return;
     void refetch();
   }, [hasListing, refetch]);
+  // A fresh read to decide on; null when there is none to be had
+  const readListing = useCallback(async () => {
+    if (!hasListing || !connectivity.getSnapshot().online) return null;
+    const { data, isError } = await refetch();
+    return isError ? null : (data ?? null);
+  }, [hasListing, refetch]);
   const cancelListingRead = useCallback(() => {
     void queryClient.cancelQueries({
       queryKey: queryKeys.checkoutListing(slug ?? '', readId),
@@ -52,9 +64,14 @@ export function useLiveListing(slug: string | undefined) {
   }, [queryClient, slug, readId]);
 
   return {
-    liveListing: query.data ?? null,
+    liveListing: query.data?.listing ?? null,
+    // The last read found no public Listing
+    listingGone: query.data?.gone ?? false,
     refreshListing,
     recheckListing,
+    readListing,
+    // Changes with each read that succeeds
+    readAt: query.dataUpdatedAt,
     cancelListingRead,
     // Only before the first read has finished: a later refresh keeps the form mounted
     fetchingListing: Boolean(slug) && query.isPending,

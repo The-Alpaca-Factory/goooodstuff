@@ -16,6 +16,9 @@ export function useShownPromptPayQr(latest: PromptPayQrConfig | undefined) {
   return {
     shownQr: next.shown,
     qrChanged: hasQrChanged(next, latest),
+    // For a read that is not on screen yet
+    wouldChange: (read: PromptPayQrConfig | undefined) =>
+      hasQrChanged(observeQr(next, read), read),
     keepShownQr: () => setState({ shown: next.shown, keptOver: { latest } }),
     showLatestQr: () => setState({ shown: latest, keptOver: null }),
   };

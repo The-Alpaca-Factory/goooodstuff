@@ -76,7 +76,7 @@ const qr = (name: string): PromptPayQrConfig => ({
 const OLD = qr('old');
 const NEW = qr('new');
 const NOTICE = 'The Host changed their QR. Have you already paid?';
-const SOLD_OUT = 'This session is no longer available for';
+const SOLD_OUT = 'This order cannot be booked now.';
 
 const listing = (overrides: Partial<Listing> = {}) =>
   makeWorkshop({
@@ -162,6 +162,13 @@ const qrSrc = () =>
     ?.getAttribute('src');
 const contact = () =>
   container.querySelector('input:not([type="file"])') as HTMLInputElement;
+
+// Nothing to pay with or send while the message is up
+function expectHidden() {
+  expect(qrSrc()).toBeUndefined();
+  expect(slipPreview()).toBeNull();
+  expect(submitButton()).toBeUndefined();
+}
 
 async function startSlip() {
   const input = container.querySelector(
@@ -403,9 +410,15 @@ describe('Pay page: the Session on return (#638)', () => {
     );
     await comeBack();
 
-    expect(container.textContent).toContain(SOLD_OUT);
-    expect(submitButton().disabled).toBe(true);
+    expect(container.textContent).toContain('This session is sold out');
+    expectHidden();
+
+    mocks.read.mockResolvedValue(found(listing()));
+    await comeBack();
+    expect(container.textContent).not.toContain(SOLD_OUT);
+    expect(qrSrc()).toBe(OLD.qrImageUrl);
     expect(slipPreview()).not.toBeNull();
+    expect(submitButton().disabled).toBe(false);
   });
 
   it.each([
@@ -420,8 +433,8 @@ describe('Pay page: the Session on return (#638)', () => {
       await comeBack();
       await comeBack();
 
-      expect(container.textContent).toContain(SOLD_OUT);
-      expect(submitButton().disabled).toBe(true);
+      expect(container.textContent).toContain('This session was cancelled');
+      expectHidden();
       expect(container.textContent).not.toContain('27 Aug');
     },
   );
@@ -433,7 +446,7 @@ describe('Pay page: the Session on return (#638)', () => {
     await comeBack();
 
     expect(container.textContent).toContain(SOLD_OUT);
-    expect(submitButton().disabled).toBe(true);
+    expectHidden();
   });
 });
 
@@ -499,7 +512,7 @@ describe('Pay page: a return after a lost answer (#638)', () => {
     expect(mocks.createPaid).toHaveBeenCalledTimes(1);
     expect(container.textContent).not.toContain(LOST);
     expect(container.textContent).toContain('Youth Seats');
-    expect(submitButton().disabled).toBe(true);
+    expectHidden();
   });
 });
 
@@ -526,9 +539,8 @@ describe('Pay page: the order on return (#638)', () => {
 
   async function expectBlocked(message: string, total: string) {
     expect(container.textContent).toContain(message);
-    expect(submitButton().disabled).toBe(true);
-    expect(submitButton().textContent).toContain(total);
-    expect(slipPreview()).not.toBeNull();
+    expect(container.textContent).toContain(total);
+    expectHidden();
     await act(async () => {
       container.querySelector('form')!.requestSubmit();
     });
@@ -580,8 +592,8 @@ describe('Pay page: the order on return (#638)', () => {
     await submit();
 
     expect(container.textContent).toContain(PACKAGES);
-    expect(submitButton().disabled).toBe(true);
-    expect(submitButton().textContent).toContain('1,200');
+    expect(container.textContent).toContain('1,200');
+    expectHidden();
   });
 
   it('shows the old and new price, and keeps submit on', async () => {
@@ -603,14 +615,14 @@ describe('Pay page: the order on return (#638)', () => {
   it('does not pick a Session that appears after the page opened', async () => {
     mocks.read.mockResolvedValue(found(listing({ sessions: [] })));
     await render('/listings/clay-ari/pay?adults=1');
-    await startSlip();
     mocks.read.mockResolvedValue(found(listing()));
     await comeBack();
-    await submit();
+    await act(async () => {
+      container.querySelector('form')!.requestSubmit();
+    });
 
     expect(mocks.createPaid).not.toHaveBeenCalled();
-    expect(container.textContent).toContain(
-      'Please select an upcoming session',
-    );
+    expect(container.textContent).toContain('This session is no longer open');
+    expectHidden();
   });
 });
