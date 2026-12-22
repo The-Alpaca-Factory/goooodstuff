@@ -6,7 +6,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../src/lib/queryClient';
 import type { StudioRow } from '../../src/lib/supabase';
-import type { Listing } from '../../src/types';
+import type { Session, Listing } from '../../src/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -906,4 +906,41 @@ describe('Confirming a different PromptPay QR on a Published Paid Listing', () =
     expect(dialog()).toBeNull();
     expect(mocks.updateListing).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('the capacity minimum follows the booked Seats of past Sessions', () => {
+  const past = {
+    id: 'ss1',
+    startsAt: '2020-01-10T03:00:00.000Z',
+    dateIso: '2020-01-10',
+    startTime: '10:00',
+    status: 'open',
+    bookedSeats: 4,
+  } as Session;
+
+  const openWith = async (status: 'published' | 'paused') => {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeListing({
+        status,
+        maxGroupSize: 4,
+        slots: {},
+        sessions: [past],
+      }),
+      studio: approvedStudio,
+      error: null,
+    });
+    await mount('/host/clay-a/edit?step=2');
+  };
+  const decrease = () =>
+    el<HTMLButtonElement>('button[aria-label="Decrease capacity"]');
+
+  // Lower it, add a date, and every later save is refused until #646
+  it.each(['published', 'paused'] as const)(
+    'holds on a %s Listing with only past Sessions',
+    async (status) => {
+      await openWith(status);
+      expect(decrease().disabled).toBe(true);
+      expect(text()).toContain('Min 4 (booked seats)');
+    },
+  );
 });

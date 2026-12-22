@@ -1,6 +1,7 @@
 import { getSessionUser } from '../lib/sessionUser';
 import { ALL_CATEGORIES, extractBangkokDateAndTime } from '../data/listings';
 import { formatDateShort } from '../utils/format';
+import { isUpcomingSession } from '../utils/listingForm';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 import { queryKeys } from '../lib/queryKeys';
 import {
@@ -985,6 +986,7 @@ type SessionPlanResult =
 function planSessionChanges(
   existingSessions: DbSessionRow[],
   desiredSessions: HostSessionInput[],
+  keepExisting: boolean,
 ): SessionPlanResult {
   const existingById = new Map<string, DbSessionRow>();
   const existingBySessionTimeKey = new Map<string, DbSessionRow>();
@@ -1014,6 +1016,7 @@ function planSessionChanges(
 
     if (matched) {
       matchedIds.add(matched.id);
+      if (keepExisting) continue;
       if (desired.capacity < matched.booked_seats) {
         const { dateIso, time } = extractBangkokDateAndTime(matched.starts_at);
         return {
@@ -1029,7 +1032,7 @@ function planSessionChanges(
 
   const toDelete: DbSessionRow[] = [];
   for (const row of existingSessions) {
-    if (row.status === 'cancelled') continue;
+    if (keepExisting || row.status === 'cancelled') continue;
     if (!matchedIds.has(row.id)) {
       if (row.booked_seats > 0) {
         const { dateIso, time } = extractBangkokDateAndTime(row.starts_at);
@@ -1117,12 +1120,15 @@ export async function updateListingWithSessions(
     return { listing: null, error: 'Listing ID is required.' };
   }
 
-  if (input.status === 'paused') {
-    const { data: current, error: currentError } = await client
+  const readSavedStatus = () =>
+    client
       .from('listings')
       .select('id, status')
       .eq('id', listingId)
       .maybeSingle<{ id: string; status: ListingStatus }>();
+
+  if (input.status === 'paused') {
+    const { data: current, error: currentError } = await readSavedStatus();
 
     if (currentError) {
       return {
@@ -1151,9 +1157,50 @@ export async function updateListingWithSessions(
     };
   }
 
+  const existingSessions = rowsFrom<DbSessionRow>(existingSessionRows);
+  const desiredSessions = normalizeDesiredSessions(input);
+  // One moment for both checks, so a Session cannot start between them
+  const now = new Date();
+  const hasUpcoming = existingSessions.some((s) =>
+    isUpcomingSession({ status: s.status, startsAt: s.starts_at }, now),
+  );
+
+  // The form refuses removing the last upcoming Session, so only a form with old data gets here
+  if (
+    input.status === 'published' &&
+    hasUpcoming &&
+    !desiredSessions.some((s) =>
+      isUpcomingSession({ status: 'open', startsAt: s.startsAt }, now),
+    )
+  ) {
+    return {
+      listing: null,
+      error:
+        'The dates of this workshop were changed elsewhere, so nothing was saved. Open the workshop again to see them.',
+    };
+  }
+
+  // A Published Listing with no upcoming Session keeps its past Sessions as they are
+  let keepExisting = false;
+  if (
+    input.status === 'published' &&
+    !hasUpcoming &&
+    existingSessions.some((s) => s.status !== 'cancelled')
+  ) {
+    const { data: current, error: currentError } = await readSavedStatus();
+    if (currentError) {
+      return {
+        listing: null,
+        error: formatHostListingError(currentError.message),
+      };
+    }
+    keepExisting = current?.status === 'published';
+  }
+
   const planned = planSessionChanges(
-    rowsFrom<DbSessionRow>(existingSessionRows),
-    normalizeDesiredSessions(input),
+    existingSessions,
+    desiredSessions,
+    keepExisting,
   );
   if (planned.error !== null) {
     return { listing: null, error: planned.error };
