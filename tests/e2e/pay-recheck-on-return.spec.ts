@@ -174,8 +174,12 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
   const submit = (page: Page) =>
     page.getByRole('button', { name: /SUBMIT TRANSFER SLIP/ });
 
-  async function openPayWithSlip(page: Page, sessionId: string) {
-    await page.goto(`/listings/${slug}/pay?sessionId=${sessionId}&adults=1`);
+  async function openPayWithSlip(
+    page: Page,
+    sessionId: string,
+    order = 'adults=1',
+  ) {
+    await page.goto(`/listings/${slug}/pay?sessionId=${sessionId}&${order}`);
     await expect(qrImage(page)).toHaveAttribute('src', oldQr.promptpay_qr_url);
     await page
       .locator('input[aria-label="Choose Transfer Slip image"]')
@@ -262,11 +266,8 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
   });
 
   // Headless Chromium keeps every page visible, so the app switch is played by hand
-  async function leaveAndReturn(page: Page) {
-    const read = page.waitForResponse((r) =>
-      r.url().includes('/rest/v1/listings?'),
-    );
-    await page.evaluate(() => {
+  const switchAwayAndBack = (page: Page) =>
+    page.evaluate(() => {
       for (const state of ['hidden', 'visible']) {
         Object.defineProperty(document, 'visibilityState', {
           configurable: true,
@@ -275,6 +276,12 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
         document.dispatchEvent(new Event('visibilitychange'));
       }
     });
+
+  async function leaveAndReturn(page: Page) {
+    const read = page.waitForResponse((r) =>
+      r.url().includes('/rest/v1/listings?'),
+    );
+    await switchAwayAndBack(page);
     await read;
   }
 
@@ -347,4 +354,112 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  const hostChanges = async (columns: Record<string, unknown>) => {
+    const { error } = await admin
+      .from('listings')
+      .update(columns)
+      .eq('id', listingId);
+    expect(error).toBeNull();
+  };
+
+  test('sees the old and new price', async ({ browser }) => {
+    const sessionId = await addSession(8);
+    const page = await openAs(browser, guest);
+    await openPayWithSlip(page, sessionId);
+
+    await hostChanges({ price: 650 });
+    try {
+      await leaveAndReturn(page);
+      await expect(
+        page.getByText('The price changed from ฿500 to ฿650.'),
+      ).toBeVisible();
+      await expect(submit(page)).toBeEnabled();
+      await expect(slipPreview(page)).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      await screenshot(page, 'price-changed.png');
+      expect(errors).toEqual([]);
+    } finally {
+      await hostChanges({ price: 500 });
+    }
+  });
+
+  test('cannot send an order the Listing no longer sells', async ({
+    browser,
+  }) => {
+    const sessionId = await addSession(9);
+    const pack = (id: string, price: number) => ({
+      id,
+      name: `Pack ${id.toUpperCase()}`,
+      price,
+      seatsPerUnit: 1,
+    });
+    await hostChanges({ pricing_options: [pack('a', 500), pack('b', 700)] });
+    try {
+      const page = await openAs(browser, guest);
+      const options = encodeURIComponent(
+        JSON.stringify([
+          { id: 'a', quantity: 1 },
+          { id: 'b', quantity: 1 },
+        ]),
+      );
+      await openPayWithSlip(page, sessionId, `options=${options}`);
+
+      await hostChanges({ pricing_options: [pack('a', 500)] });
+      await leaveAndReturn(page);
+
+      const message = page.getByText('The Host changed the Package Options');
+      await expect(message).toBeVisible();
+      await expect(submit(page)).toBeDisabled();
+      await expect(submit(page)).toContainText('1,200');
+      await expect(slipPreview(page)).toBeVisible();
+      await message.scrollIntoViewIfNeeded();
+      await expectNoHorizontalScroll(page);
+      await screenshot(page, 'package-removed.png');
+      expect(errors).toEqual([]);
+    } finally {
+      await hostChanges({ pricing_options: [] });
+    }
+  });
+
+  test('recovers the Booking for the last Seat after a lost answer', async ({
+    browser,
+  }) => {
+    const sessionId = await addSession(11);
+    const { error } = await admin
+      .from('sessions')
+      .update({ capacity: 1 })
+      .eq('id', sessionId);
+    expect(error).toBeNull();
+    const page = await openAs(browser, guest);
+    await page.route(
+      '**/rest/v1/rpc/create_paid_booking*',
+      async (route) => {
+        await route.fetch();
+        await route.abort('failed');
+      },
+      { times: 1 },
+    );
+    await openPayWithSlip(page, sessionId);
+
+    await submit(page).click();
+    const lost = page.getByText('Tap the button again');
+    await expect(lost).toBeVisible();
+    await switchAwayAndBack(page);
+
+    await expect(
+      page.getByText('This session is no longer available for'),
+    ).toHaveCount(0);
+    await expect(submit(page)).toBeEnabled();
+    await lost.scrollIntoViewIfNeeded();
+    await screenshot(page, 'lost-answer.png');
+    await submit(page).click();
+
+    await expect(page).toHaveURL(/\/booking\/[^/]+\/ticket$/);
+    const { count } = await admin
+      .from('bookings')
+      .select('id', { count: 'exact', head: true })
+      .eq('session_id', sessionId);
+    expect(count).toBe(1);
+  });
 });

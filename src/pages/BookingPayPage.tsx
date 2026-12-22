@@ -38,6 +38,8 @@ import { PromptPayQrCard } from '../components/booking/PromptPayQrCard';
 import { QrChangedNotice } from '../components/booking/QrChangedNotice';
 import { useShownPromptPayQr } from '../components/booking/useShownPromptPayQr';
 import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
+import { PayPriceNotice } from '../components/booking/PayPriceNotice';
+import { useHeldOrder } from '../components/booking/useHeldOrder';
 import { useHeldSession } from '../components/booking/useHeldSession';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { requiresUserSignIn } from '../utils/authStatus';
@@ -45,7 +47,6 @@ import { computeBookingTotal } from '../utils/bookingTotal';
 import {
   encodeSelectedOptionsParam,
   optionQuantitiesToInputs,
-  parseSelectedOptionsParam,
   resolveSelectedBookingOptions,
 } from '../utils/bookingOptions';
 import { formatPartySummary } from '../utils/format';
@@ -124,7 +125,11 @@ export default function BookingPayPage() {
   } = useShownPromptPayQr(latestQr);
   const hasStaticPromptPay = Boolean(staticPromptPay?.qrImageUrl);
 
-  const selectedSession = useHeldSession(listing?.sessions ?? [], searchParams);
+  const selectedSession = useHeldSession(
+    listing && (listing.sessions ?? []),
+    searchParams,
+  );
+  const { order, orderProblem } = useHeldOrder(listing, searchParams);
 
   const selectedDate = useMemo(
     () =>
@@ -139,22 +144,6 @@ export default function BookingPayPage() {
         : '',
     [selectedSession, listing, searchParams, selectedDate],
   );
-
-  const adults = useMemo(() => {
-    const parsed = Number.parseInt(searchParams.get('adults') ?? '1', 10);
-    if (Number.isNaN(parsed)) return 1;
-    return Math.max(0, parsed);
-  }, [searchParams]);
-
-  const youths = useMemo(() => {
-    if (listing && !listing.youthAllowed) return 0;
-    const raw = searchParams.get('youth') ?? searchParams.get('youths') ?? '0';
-    const parsed = Number.parseInt(raw, 10);
-    if (Number.isNaN(parsed)) return 0;
-    return Math.max(0, parsed);
-  }, [listing, searchParams]);
-
-  const safeAdults = adults + youths === 0 ? 1 : adults;
 
   const [guestContact, setGuestContact] = useState(
     () =>
@@ -171,6 +160,8 @@ export default function BookingPayPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const attemptRef = useRef<AttemptState>({ current: null });
+  // A Booking may exist for this order: only the next tap can tell, so nothing on screen may stop it
+  const [unresolved, setUnresolved] = useState(false);
   // Stays set after a Booking is made, so no read can put a notice over it
   const submittingRef = useRef(false);
 
@@ -190,7 +181,12 @@ export default function BookingPayPage() {
   // The Guest comes back from the banking app: the QR or the Seats may have changed
   useEffect(() => {
     const recheck = () => {
-      if (document.visibilityState === 'visible' && !submittingRef.current) {
+      // With an attempt unresolved, a read would count the Guest's own Seats as taken
+      if (
+        document.visibilityState === 'visible' &&
+        !submittingRef.current &&
+        !attemptRef.current.current
+      ) {
         recheckListing();
       }
     };
@@ -218,34 +214,30 @@ export default function BookingPayPage() {
     return <LoadingScreen message="Loading PromptPay checkout…" />;
   }
 
-  if (!listing) {
+  if (!listing || !order) {
     return <CheckoutListingNotFound onRetry={() => void refreshListing()} />;
   }
 
-  const pricingOptions = listing.pricingOptions ?? [];
-  const hasPricingOptions = pricingOptions.length > 0;
-  const parsedOptionQuantities = parseSelectedOptionsParam(
-    searchParams.get('options'),
-    pricingOptions,
-  );
-  const selectedOptionInputs = hasPricingOptions
-    ? optionQuantitiesToInputs(parsedOptionQuantities, pricingOptions)
+  const pricingOptions = order.listing.pricingOptions ?? [];
+  const isPackageOrder = Object.keys(order.quantities).length > 0;
+  const selectedOptionInputs = isPackageOrder
+    ? optionQuantitiesToInputs(order.quantities, pricingOptions)
     : undefined;
-  const resolvedSelectedOptions = hasPricingOptions
-    ? resolveSelectedBookingOptions(parsedOptionQuantities, pricingOptions)
+  const resolvedSelectedOptions = isPackageOrder
+    ? resolveSelectedBookingOptions(order.quantities, pricingOptions)
     : undefined;
   const bookingTotal = computeBookingTotal({
-    listing,
+    listing: order.listing,
     session: selectedSession,
-    adults: safeAdults,
-    youths,
+    adults: order.adults,
+    youths: order.youths,
     selectedOptions: selectedOptionInputs,
   });
   const effectiveAdults =
-    hasPricingOptions && bookingTotal.seats > 0
+    isPackageOrder && bookingTotal.seats > 0
       ? bookingTotal.seats
-      : safeAdults;
-  const effectiveYouths = hasPricingOptions ? 0 : youths;
+      : order.adults;
+  const effectiveYouths = isPackageOrder ? 0 : order.youths;
   const isFreeCheckout = bookingTotal.total <= 0;
   const { total: totalPrice } = bookingTotal;
   const isSessionSoldOut = Boolean(selectedSession && !bookingTotal.seatsFit);
@@ -257,8 +249,8 @@ export default function BookingPayPage() {
   const loginRedirectUrl = beginSignIn(currentUrl).to;
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
-  const encodedOptions = hasPricingOptions
-    ? encodeSelectedOptionsParam(parsedOptionQuantities, pricingOptions)
+  const encodedOptions = isPackageOrder
+    ? encodeSelectedOptionsParam(order.quantities, pricingOptions)
     : null;
 
   const reviewParams = new URLSearchParams({
@@ -296,9 +288,7 @@ export default function BookingPayPage() {
   const canSubmit =
     !isSubmitting &&
     !processingSlip &&
-    !isFreeCheckout &&
-    !isSessionSoldOut &&
-    (!hasPricingOptions || bookingTotal.seats > 0) &&
+    (unresolved || (!isFreeCheckout && !isSessionSoldOut && !orderProblem)) &&
     hasStaticPromptPay &&
     !qrChanged &&
     Boolean(preparedSlip) &&
@@ -404,7 +394,9 @@ export default function BookingPayPage() {
       return;
     }
 
-    if (isFreeCheckout) {
+    if (orderProblem && !unresolved) return;
+
+    if (isFreeCheckout && !unresolved) {
       navigate(`/listings/${listing.slug}/review?${reviewParams.toString()}`, {
         replace: true,
         state: reviewNavState,
@@ -454,8 +446,17 @@ export default function BookingPayPage() {
             youths: effectiveYouths,
           },
           user.id,
-          () =>
-            bookingActions.createPaid({
+          async () => {
+            // The check found no Booking, and the order on screen can no longer be sent
+            if (orderProblem) {
+              return {
+                booking: null,
+                error: orderProblem,
+                failedAt: 'create' as const,
+                slipCheckQueued: false,
+              };
+            }
+            return bookingActions.createPaid({
               slip: {
                 blob: preparedSlip.blob,
                 filename: preparedSlip.filename,
@@ -473,7 +474,8 @@ export default function BookingPayPage() {
               ...(selectedOptionInputs && selectedOptionInputs.length > 0
                 ? { selectedOptions: selectedOptionInputs }
                 : {}),
-            }),
+            });
+          },
           {
             findExisting: (userId, attempt) =>
               bookingActions.findExisting(userId, attempt),
@@ -482,6 +484,10 @@ export default function BookingPayPage() {
         )
       : null;
     setIsSubmitting(false);
+    // A found Booking leads to the ticket, so the page stays as it is until then
+    if (outcome?.kind !== 'existing') {
+      setUnresolved(attemptRef.current.current !== null);
+    }
 
     if (!outcome) {
       submittingRef.current = false;
@@ -586,6 +592,10 @@ export default function BookingPayPage() {
           />
         )}
 
+        {!isFreeCheckout && totalPrice !== order.firstTotal && (
+          <PayPriceNotice from={order.firstTotal} to={totalPrice} />
+        )}
+
         {qrChanged && (
           <QrChangedNotice
             hasNewQr={Boolean(latestQr)}
@@ -646,7 +656,9 @@ export default function BookingPayPage() {
           }
         />
 
-        {isSessionSoldOut && (
+        {orderProblem && !unresolved && <PayAlert>{orderProblem}</PayAlert>}
+
+        {isSessionSoldOut && !unresolved && (
           <PayAlert>
             This session is no longer available for{' '}
             {formatPartySummary({
@@ -658,7 +670,9 @@ export default function BookingPayPage() {
           </PayAlert>
         )}
 
-        {errorMsg && <PayAlert>{errorMsg}</PayAlert>}
+        {errorMsg && errorMsg !== orderProblem && (
+          <PayAlert>{errorMsg}</PayAlert>
+        )}
       </div>
 
       <PayFooter

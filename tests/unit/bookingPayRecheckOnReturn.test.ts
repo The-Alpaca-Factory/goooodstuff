@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   store: {} as Record<string, unknown>,
   read: vi.fn(),
   createPaid: vi.fn(),
+  findExisting: vi.fn(),
   compress: vi.fn(),
 }));
 
@@ -210,11 +211,19 @@ beforeEach(() => {
   mocks.read.mockReset().mockResolvedValue(found(listing()));
   mocks.createPaid.mockReset().mockResolvedValue(refused);
   mocks.compress.mockReset().mockResolvedValue(prepared);
+  mocks.findExisting
+    .mockReset()
+    .mockResolvedValue({ booking: null, error: null });
+  // The health probe after a lost answer: the server is reachable
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response()),
+  );
   mocks.store = {
     profile: { name: 'Guest', contact: '081-000-0000' },
     bookingActions: {
       createPaid: mocks.createPaid,
-      findExisting: vi.fn(async () => ({ booking: null, error: null })),
+      findExisting: mocks.findExisting,
     },
     updateProfile: vi.fn(),
     showToast: vi.fn(),
@@ -225,6 +234,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('Pay page: the Guest returns to it (#638)', () => {
@@ -283,14 +293,47 @@ describe('Pay page: the Guest returns to it (#638)', () => {
     expect(mocks.read).toHaveBeenCalledTimes(1);
   });
 
-  it('runs one read at a time', async () => {
+  const signalOf = (call: number) =>
+    mocks.read.mock.calls[call][2] as AbortSignal;
+
+  it('replaces a read that never answers', async () => {
     await render();
-    const read = deferred<ReturnType<typeof found>>();
-    mocks.read.mockReturnValue(read.promise);
+    mocks.read.mockReturnValueOnce(new Promise(() => {}));
     await comeBack();
+    mocks.read.mockResolvedValue(found(listing({ promptPayQr: NEW })));
     await comeBack();
-    expect(mocks.read).toHaveBeenCalledTimes(2);
-    await act(async () => read.resolve(found(listing())));
+
+    expect(mocks.read).toHaveBeenCalledTimes(3);
+    expect(signalOf(1).aborted).toBe(true);
+    expect(container.textContent).toContain(NOTICE);
+  });
+
+  it('ignores an old answer that arrives after a newer one', async () => {
+    await render();
+    const old = deferred<ReturnType<typeof found>>();
+    mocks.read.mockReturnValueOnce(old.promise);
+    await comeBack();
+    mocks.read.mockResolvedValue(found(listing({ promptPayQr: NEW })));
+    await comeBack();
+    await act(async () => old.resolve(found(listing())));
+    await settle();
+
+    expect(container.textContent).toContain(NOTICE);
+  });
+
+  it('keeps one active read when a return fires two events', async () => {
+    await render();
+    mocks.read.mockReturnValue(new Promise(() => {}));
+    await comeBack();
+    const event = new Event('pageshow');
+    Object.defineProperty(event, 'persisted', { value: true });
+    await act(async () => {
+      window.dispatchEvent(event);
+    });
+    await settle();
+
+    expect(mocks.read).toHaveBeenCalledTimes(3);
+    expect([signalOf(1).aborted, signalOf(2).aborted]).toEqual([true, false]);
   });
 
   it('reads when Safari restores the page from the back/forward cache', async () => {
@@ -391,5 +434,183 @@ describe('Pay page: the Session on return (#638)', () => {
 
     expect(container.textContent).toContain(SOLD_OUT);
     expect(submitButton().disabled).toBe(true);
+  });
+});
+
+describe('Pay page: a return after a lost answer (#638)', () => {
+  const full = { ...session, bookedSeats: 8, remainingSeats: 0 };
+  const soldOut = () =>
+    found(listing({ sessions: [{ ...full, status: 'full' }, later] }));
+  const LOST = 'Tap the button again';
+  const lost = async () => {
+    connectivity.reportNetworkFailure();
+    return { ...refused, error: 'TypeError: Failed to fetch' };
+  };
+
+  async function retryFindsTheBooking() {
+    expect(container.textContent).toContain(LOST);
+    expect(container.textContent).not.toContain(SOLD_OUT);
+    expect(submitButton().disabled).toBe(false);
+    mocks.findExisting.mockResolvedValue({
+      booking: { id: 'b1' },
+      error: null,
+    });
+    await submit();
+    expect(mocks.findExisting).toHaveBeenCalledTimes(1);
+    expect(mocks.createPaid).toHaveBeenCalledTimes(1);
+  }
+
+  it('does not read on return, so the Guest can still recover the Booking', async () => {
+    await render();
+    await startSlip();
+    mocks.createPaid.mockImplementation(lost);
+    await submit();
+    const reads = mocks.read.mock.calls.length;
+    mocks.read.mockResolvedValue(soldOut());
+    await comeBack();
+
+    expect(mocks.read).toHaveBeenCalledTimes(reads);
+    await retryFindsTheBooking();
+  });
+
+  it('keeps submit on when the read after the failed submit shows no Seats', async () => {
+    await render();
+    await startSlip();
+    mocks.createPaid.mockImplementation(lost);
+    mocks.read.mockResolvedValue(soldOut());
+    await submit();
+
+    await retryFindsTheBooking();
+  });
+
+  it('checks for the Booking but never creates a changed order', async () => {
+    mocks.read.mockResolvedValue(found(listing()));
+    await render('/listings/clay-ari/pay?sessionId=s1&adults=1&youth=1');
+    await startSlip();
+    mocks.createPaid.mockImplementation(lost);
+    mocks.read.mockResolvedValue(found(listing({ youthAllowed: false })));
+    await submit();
+    expect(container.textContent).not.toContain('Youth Seats');
+    expect(submitButton().disabled).toBe(false);
+
+    await submit();
+
+    expect(mocks.findExisting).toHaveBeenCalledTimes(1);
+    expect(mocks.createPaid).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toContain(LOST);
+    expect(container.textContent).toContain('Youth Seats');
+    expect(submitButton().disabled).toBe(true);
+  });
+});
+
+describe('Pay page: the order on return (#638)', () => {
+  const packageA = { id: 'a', name: 'Pack A', price: 500, seatsPerUnit: 1 };
+  const packageB = { id: 'b', name: 'Pack B', price: 700, seatsPerUnit: 1 };
+  const options = encodeURIComponent(
+    JSON.stringify([
+      { id: 'a', quantity: 1 },
+      { id: 'b', quantity: 1 },
+    ]),
+  );
+  const PACKAGES = 'The Host changed the Package Options';
+  const YOUTH = 'The Host no longer takes Youth Seats';
+
+  async function openPackages() {
+    mocks.read.mockResolvedValue(
+      found(listing({ pricingOptions: [packageA, packageB] })),
+    );
+    await render(`/listings/clay-ari/pay?sessionId=s1&options=${options}`);
+    await startSlip();
+    expect(submitButton().textContent).toContain('1,200');
+  }
+
+  async function expectBlocked(message: string, total: string) {
+    expect(container.textContent).toContain(message);
+    expect(submitButton().disabled).toBe(true);
+    expect(submitButton().textContent).toContain(total);
+    expect(slipPreview()).not.toBeNull();
+    await act(async () => {
+      container.querySelector('form')!.requestSubmit();
+    });
+    expect(mocks.createPaid).not.toHaveBeenCalled();
+  }
+
+  it.each([
+    ['one package is removed', [packageA]],
+    ['all packages are replaced', [{ ...packageA, id: 'c' }]],
+    ['all packages are removed', []],
+    [
+      'the Seats per unit of a package change',
+      [packageA, { ...packageB, seatsPerUnit: 2 }],
+    ],
+  ])('turns submit off when %s', async (_, pricingOptions) => {
+    await openPackages();
+    mocks.read.mockResolvedValue(found(listing({ pricingOptions })));
+    await comeBack();
+
+    await expectBlocked(PACKAGES, '1,200');
+  });
+
+  it('turns submit on again when the Host puts the package back', async () => {
+    await openPackages();
+    mocks.read.mockResolvedValueOnce(
+      found(listing({ pricingOptions: [packageA] })),
+    );
+    await comeBack();
+    await comeBack();
+
+    expect(container.textContent).not.toContain(PACKAGES);
+    expect(submitButton().disabled).toBe(false);
+  });
+
+  it('turns submit off when youth Seats are turned off', async () => {
+    await render('/listings/clay-ari/pay?sessionId=s1&adults=1&youth=1');
+    await startSlip();
+    mocks.read.mockResolvedValue(found(listing({ youthAllowed: false })));
+    await comeBack();
+
+    await expectBlocked(YOUTH, '1,350');
+  });
+
+  it('holds the order after a refused Booking too', async () => {
+    await openPackages();
+    mocks.read.mockResolvedValue(
+      found(listing({ pricingOptions: [packageA] })),
+    );
+    await submit();
+
+    expect(container.textContent).toContain(PACKAGES);
+    expect(submitButton().disabled).toBe(true);
+    expect(submitButton().textContent).toContain('1,200');
+  });
+
+  it('shows the old and new price, and keeps submit on', async () => {
+    await render();
+    await startSlip();
+    contact().focus();
+    expect(container.textContent).not.toContain('The price changed');
+    mocks.read.mockResolvedValue(found(listing({ price: 1000 })));
+    await comeBack();
+
+    expect(container.textContent).toContain(
+      'The price changed from ฿1,800 to ฿2,000.',
+    );
+    expect(submitButton().disabled).toBe(false);
+    expect(slipPreview()).not.toBeNull();
+    expect(document.activeElement).toBe(contact());
+  });
+
+  it('does not pick a Session that appears after the page opened', async () => {
+    mocks.read.mockResolvedValue(found(listing({ sessions: [] })));
+    await render('/listings/clay-ari/pay?adults=1');
+    await startSlip();
+    mocks.read.mockResolvedValue(found(listing()));
+    await comeBack();
+    await submit();
+
+    expect(mocks.createPaid).not.toHaveBeenCalled();
+    expect(container.textContent).toContain(
+      'Please select an upcoming session',
+    );
   });
 });

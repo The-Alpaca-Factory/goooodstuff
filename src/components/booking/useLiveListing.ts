@@ -14,8 +14,19 @@ export function useLiveListing(slug: string | undefined) {
   const query = useQuery({
     queryKey: queryKeys.checkoutListing(slug ?? '', readId),
     // A missing Listing and a failed read are the same to the step; a refresh that fails keeps the Listing on screen
-    queryFn: async () => {
-      const { listing, error } = await fetchPublishedListingBySlug(slug ?? '');
+    queryFn: async (context) => {
+      // Only a later read is abortable: taking the signal on the first one would restart it on a remount
+      let abort: AbortController | undefined;
+      if (queryClient.getQueryData(context.queryKey) !== undefined) {
+        // Its own controller: the request then fails with an AbortError, which is not counted as a lost connection
+        abort = new AbortController();
+        context.signal.addEventListener('abort', () => abort?.abort());
+      }
+      const { listing, error } = await fetchPublishedListingBySlug(
+        slug ?? '',
+        undefined,
+        abort?.signal,
+      );
       if (!listing) throw new Error(error ?? 'Listing not found');
       return listing;
     },
@@ -28,10 +39,10 @@ export function useLiveListing(slug: string | undefined) {
     await refetch();
   }, [refetch]);
   const hasListing = Boolean(query.data);
-  // A quiet read: only over a Listing on screen, so no loader shows, and it joins a read that is running
+  // A quiet read: only over a Listing on screen, so no loader shows. It replaces a running read, which may hang or be old.
   const recheckListing = useCallback(() => {
     if (!hasListing || !connectivity.getSnapshot().online) return;
-    void refetch({ cancelRefetch: false });
+    void refetch();
   }, [hasListing, refetch]);
   const cancelListingRead = useCallback(() => {
     void queryClient.cancelQueries({
