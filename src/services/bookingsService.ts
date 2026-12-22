@@ -375,7 +375,7 @@ function mapBookingLifecycleFields(row: DbBookingRow): BookingLifecycleFields {
     slipCheck: latestSlipCheck(row.payment_verifications),
     slipReplaced: Boolean(row.slip_replaced_at),
     slipReplacedAt: row.slip_replaced_at ?? null,
-    paidToPreviousQr: row.paid_to_previous_qr ?? false,
+    ...(row.paid_to_previous_qr ? { paidToPreviousQr: true } : {}),
     rejectionReason: row.rejection_reason,
     cancelledAt: row.cancelled_at,
     refundedAt: row.refunded_at,
