@@ -1,5 +1,9 @@
+import { DEFAULT_LANGUAGE, type Language } from '../src/i18n/language';
 import type { NotificationKind } from '../src/pwa/notificationKinds';
-import { sendPush, type PushMessage } from './push';
+import { formatClockTime, formatDayMonth } from '../src/utils/format';
+import { isPushEnabled, sendPush, type PushMessage } from './push';
+import { readPushLanguages, type PushLanguages } from './pushLanguage';
+import { PUSH_TEXTS } from './pushTexts';
 import { errorFields, log } from './log';
 import type { BookingLifecycleEvent } from './routes/bookingLifecycle';
 import type { RouteContext } from './types';
@@ -44,11 +48,20 @@ export function formatBangkok(iso: string): string {
   }).format(new Date(iso));
 }
 
+// Emails share formatBangkok, so Thai has its own path and English stays as it was
+function formatSessionTime(iso: string, language: Language): string {
+  if (language === 'en') return formatBangkok(iso);
+  const bangkokDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Bangkok',
+  }).format(new Date(iso));
+  return `${formatDayMonth(bangkokDate, language)}, ${formatClockTime(iso)}`;
+}
+
 // Only the Listing title and the Session time: a lock screen is public, so no Guest name, contact, amount or reason
-function summary(rows: BookingPushRows): string {
-  const title = rows.listing?.title ?? 'your listing';
+function summary(rows: BookingPushRows, language: Language): string {
+  const title = rows.listing?.title ?? PUSH_TEXTS[language].unnamedListing;
   return rows.session
-    ? `${title} · ${formatBangkok(rows.session.starts_at)}`
+    ? `${title} · ${formatSessionTime(rows.session.starts_at, language)}`
     : title;
 }
 
@@ -57,64 +70,62 @@ const ticketPath = (bookingId: string) => `/booking/${bookingId}/ticket`;
 const guestListPath = (rows: BookingPushRows) =>
   rows.listing?.slug ? `/host/${rows.listing.slug}/guests` : '/host';
 
+type TextKey = Exclude<keyof (typeof PUSH_TEXTS)['en'], 'unnamedListing'>;
+
 export function buildBookingPushes(
   event: BookingLifecycleEvent,
   rows: BookingPushRows,
   source: PushSource = 'route',
+  languages: PushLanguages = new Map(),
 ): BookingPush[] {
   const { booking, studio } = rows;
-  const body = summary(rows);
   const tag = `${event}:${booking.id}`;
-  const toGuest = (title: string, kind: PushKind): BookingPush[] =>
-    booking.guest_user_id
-      ? [
-          {
-            userId: booking.guest_user_id,
-            message: { title, body, kind, path: ticketPath(booking.id), tag },
-          },
-        ]
-      : [];
-  const toHost = (
-    title: string,
-    kind: PushKind,
-    hostTag = tag,
-  ): BookingPush[] => [
-    {
-      userId: studio.owner_id,
+  const build = (
+    userId: string,
+    text: TextKey,
+    path: string,
+    messageTag: string,
+  ): BookingPush => {
+    const language = languages.get(userId) ?? DEFAULT_LANGUAGE;
+    return {
+      userId,
       message: {
-        title,
-        body,
-        kind,
-        path: guestListPath(rows),
-        tag: hostTag,
+        title: PUSH_TEXTS[language][text],
+        body: summary(rows, language),
+        kind: PUSH_KINDS[text],
+        path,
+        tag: messageTag,
       },
-    },
+    };
+  };
+  const toGuest = (text: TextKey): BookingPush[] =>
+    booking.guest_user_id
+      ? [build(booking.guest_user_id, text, ticketPath(booking.id), tag)]
+      : [];
+  const toHost = (text: TextKey, hostTag = tag): BookingPush[] => [
+    build(studio.owner_id, text, guestListPath(rows), hostTag),
   ];
 
   switch (event) {
     case 'slip_uploaded':
-      return toHost('Transfer Slip to review', PUSH_KINDS.slipToReview);
+      return toHost('slipToReview');
     case 'free_booking_confirmed':
-      return toHost('New booking confirmed', PUSH_KINDS.newBookingHost);
+      return toHost('newBookingHost');
     case 'guest_cancelled':
-      return toHost('A Guest cancelled', PUSH_KINDS.guestCancelledHost);
+      return toHost('guestCancelledHost');
     case 'booking_approved':
       return [
-        ...toGuest('Booking confirmed', PUSH_KINDS.bookingConfirmed),
+        ...toGuest('bookingConfirmed'),
         ...(source === 'slip_check'
-          ? toHost(
-              'New booking confirmed',
-              PUSH_KINDS.newBookingHost,
-              `booking_confirmed_host:${booking.id}`,
-            )
+          ? toHost('newBookingHost', `booking_confirmed_host:${booking.id}`)
           : []),
       ];
     case 'booking_rejected':
-      return toGuest('Transfer Slip rejected', PUSH_KINDS.slipRejected);
+      return toGuest('slipRejected');
     case 'session_cancelled':
-      return toGuest('Session cancelled', PUSH_KINDS.sessionCancelled);
+      return toGuest('sessionCancelled');
     case 'booking_refunded':
-      return toGuest('Refund sent', PUSH_KINDS.refundSent);
+      return toGuest('refundSent');
     case 'slip_overdue':
       return [];
   }
@@ -125,6 +136,31 @@ type PushContext = Pick<
   'env' | 'fetch' | 'createServiceClient' | 'waitUntil'
 >;
 
+async function deliverBookingPushes(
+  ctx: PushContext,
+  event: BookingLifecycleEvent,
+  rows: BookingPushRows,
+  source: PushSource,
+): Promise<void> {
+  try {
+    const recipients = buildBookingPushes(event, rows, source).map(
+      (push) => push.userId,
+    );
+    if (recipients.length === 0) return;
+    const languages = await readPushLanguages(ctx, recipients);
+    for (const { userId, message } of buildBookingPushes(
+      event,
+      rows,
+      source,
+      languages,
+    )) {
+      sendPush(ctx, userId, message);
+    }
+  } catch (err) {
+    log('error', 'booking push failed', { event, ...errorFields(err) });
+  }
+}
+
 // Never throws and never waits: a push problem must not change the email or the response
 export function sendBookingPushes(
   ctx: PushContext,
@@ -132,11 +168,6 @@ export function sendBookingPushes(
   rows: BookingPushRows,
   source: PushSource = 'route',
 ): void {
-  try {
-    for (const { userId, message } of buildBookingPushes(event, rows, source)) {
-      sendPush(ctx, userId, message);
-    }
-  } catch (err) {
-    log('error', 'booking push failed', { event, ...errorFields(err) });
-  }
+  if (!isPushEnabled(ctx.env)) return;
+  ctx.waitUntil(deliverBookingPushes(ctx, event, rows, source));
 }

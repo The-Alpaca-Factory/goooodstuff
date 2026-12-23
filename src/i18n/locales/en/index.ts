@@ -1,4 +1,5 @@
 // Types only: each file is imported where it is used, so a route's text stays in the route's chunk.
+import type admin from './admin';
 import type common from './common';
 import type push from './push';
 import type install from './install';
@@ -12,6 +13,7 @@ import type profile from './profile';
 
 // One namespace per screen area: add it here.
 export interface EnglishMessages {
+  admin: typeof admin;
   common: typeof common;
   push: typeof push;
   install: typeof install;

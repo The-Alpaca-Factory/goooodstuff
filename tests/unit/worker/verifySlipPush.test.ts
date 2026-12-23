@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendPush = vi.hoisted(() => vi.fn());
-vi.mock('../../../worker/push', () => ({ sendPush }));
+vi.mock('../../../worker/push', () => ({
+  sendPush,
+  isPushEnabled: () => true,
+}));
+// The pushes go out after the response, once the language is read
+const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 import { handleVerifySlip } from '../../../worker/routes/verifySlip';
 import type { RouteContext } from '../../../worker/types';
@@ -54,6 +59,7 @@ describe('handleVerifySlip push', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = await handleVerifySlip('b1', null, route(true));
     expect(res.status).toBe(503);
+    await settle();
     expect(sendPush).toHaveBeenCalledTimes(1);
     expect(sendPush.mock.calls[0][1]).toBe('host1');
     expect(sendPush.mock.calls[0][2]).toMatchObject({
@@ -67,6 +73,7 @@ describe('handleVerifySlip push', () => {
   it('sends nothing when the check is queued', async () => {
     const res = await handleVerifySlip('b1', null, route(false));
     expect(res.status).toBe(202);
+    await settle();
     expect(sendPush).not.toHaveBeenCalled();
   });
 });
