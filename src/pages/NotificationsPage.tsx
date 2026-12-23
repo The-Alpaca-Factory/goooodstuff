@@ -19,15 +19,22 @@ import {
   formatRelativeTime,
   type NotificationItem,
 } from '../utils/notificationText';
+import { useNotificationsTranslation } from '../i18n/useNotificationsTranslation';
+import english from '../i18n/locales/en/notifications';
 
 export default function NotificationsPage() {
   const language = useLanguage();
+  const { t } = useNotificationsTranslation();
   const location = useLocation();
   const { authLoading, user } = useAuthSession();
   const navigate = useNavigate();
   const { showToast } = useAppStore();
   const query = useNotificationsQuery();
-  const { markOne, markAll } = useMarkNotificationsRead(showToast);
+  const { markOne, markAll } = useMarkNotificationsRead((message) =>
+    showToast(
+      t(message === english.markOneFailed ? 'markOneFailed' : 'markAllFailed'),
+    ),
+  );
   const origin = getNotificationsOrigin(location.state);
 
   if (requiresUserSignIn({ authLoading, hasSupabaseUser: Boolean(user) })) {
@@ -41,7 +48,7 @@ export default function NotificationsPage() {
     if (item.readAt === null) markOne.mutate(item.id);
     const path = getNotificationPath(item);
     if (!path) {
-      showToast('This item is no longer available.');
+      showToast(t('missing'));
       return;
     }
     navigate(path, { state: createNotificationTapState(origin) });
@@ -53,12 +60,14 @@ export default function NotificationsPage() {
         <Link
           to={origin}
           replace
-          aria-label="Back"
+          aria-label={t('common:back')}
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={18} />
         </Link>
-        <h1 className="gs-title text-[26px] text-foreground">Notifications</h1>
+        <h1 className="gs-title text-[26px] text-foreground">
+          {t('common:notifications')}
+        </h1>
         <span className="h-10 w-10" aria-hidden="true" />
       </header>
 
@@ -70,29 +79,25 @@ export default function NotificationsPage() {
             disabled={markAll.isPending}
             className="rounded-full px-3 py-1.5 text-[13px] font-bold text-foreground underline underline-offset-2 active:scale-95 disabled:opacity-50"
           >
-            Mark all as read
+            {t('markAllRead')}
           </button>
         </div>
       )}
 
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
-        {query.isPending && (
-          <LoadingScreen message="Loading notifications..." />
-        )}
+        {query.isPending && <LoadingScreen message={t('loading')} />}
         {query.isError && (
           <div
             role="alert"
             className="rounded-2xl border border-border bg-card p-5 text-center"
           >
-            <p className="text-sm text-foreground">
-              We could not load your notifications.
-            </p>
+            <p className="text-sm text-foreground">{t('loadFailed')}</p>
             <button
               type="button"
               onClick={() => void query.refetch()}
               className="mt-3 rounded-full bg-ink px-4 py-2 text-[13px] font-bold text-ink-foreground active:scale-95"
             >
-              Try again
+              {t('common:tryAgain')}
             </button>
           </div>
         )}
@@ -104,17 +109,20 @@ export default function NotificationsPage() {
               aria-hidden="true"
             />
             <p className="text-sm font-bold text-foreground">
-              No notifications yet
+              {t('emptyTitle')}
             </p>
-            <p className="text-sm text-muted-foreground">
-              New Bookings and Studio updates show up here.
-            </p>
+            <p className="text-sm text-muted-foreground">{t('emptyBody')}</p>
           </div>
         )}
         {query.isSuccess && items.length > 0 && (
           <ul className="flex flex-col gap-2.5">
             {items.map((item) => {
               const text = buildNotificationText(item, language);
+              const title = Object.hasOwn(english.events, item.event)
+                ? t(`events.${item.event as keyof typeof english.events}`)
+                : t('fallback');
+              const detail =
+                text.detail === english.missing ? t('missing') : text.detail;
               const unread = item.readAt === null;
               return (
                 <li
@@ -130,13 +138,13 @@ export default function NotificationsPage() {
                     <p
                       className={`text-[14px] text-foreground ${unread ? 'font-extrabold' : 'font-medium'}`}
                     >
-                      {text.title}
+                      {title}
                     </p>
-                    {text.detail && (
+                    {detail && (
                       <p
                         className={`mt-0.5 break-words text-[13px] ${unread ? 'font-bold text-foreground' : 'text-muted-foreground'}`}
                       >
-                        {text.detail}
+                        {detail}
                       </p>
                     )}
                     <p className="mt-1 text-[12px] text-muted-foreground">

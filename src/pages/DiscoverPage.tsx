@@ -1,6 +1,13 @@
 import { useLanguage } from '../i18n/useLanguage';
 import { useCategoryLabel } from '../i18n/useLabels';
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  type ComponentProps,
+  useCallback,
+  useMemo,
+  useState,
+} from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useDiscoverViewed } from '../hooks/useDiscoverViewed';
@@ -20,8 +27,11 @@ import {
   sortDiscoverListings,
 } from '../utils/discoverListingQuery';
 import type { Listing, ListingCategory, SortOption } from '../types';
+import { lazyPage } from '../i18n/lazyPage';
 
-const NavDrawer = lazy(() =>
+const NavDrawer = lazyPage<
+  ComponentProps<typeof import('../components/NavDrawer').NavDrawer>
+>(() =>
   import('../components/NavDrawer').then((m) => ({ default: m.NavDrawer })),
 );
 const DateStrip = lazy(() =>

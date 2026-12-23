@@ -10,8 +10,10 @@ import { TriangleAlert } from 'lucide-react';
 import { captureException } from '../services/analytics';
 import { useOnline } from '../hooks/useConnectivity';
 import { OfflineScreen } from './OfflineScreen';
+import { useTranslation } from 'react-i18next';
 
 function PageErrorFallback() {
+  const { t } = useTranslation('common');
   const online = useOnline();
   const shownOffline = useRef(false);
   if (!online) shownOffline.current = true;
@@ -29,7 +31,7 @@ function PageErrorFallback() {
     >
       <TriangleAlert className="h-10 w-10 text-muted-foreground" aria-hidden />
       <h1 className="font-display text-xl font-semibold text-foreground">
-        Something went wrong loading this page
+        {t('pageError.title')}
       </h1>
       <div className="flex w-full max-w-xs flex-col gap-3">
         <button
@@ -37,13 +39,13 @@ function PageErrorFallback() {
           onClick={() => window.location.reload()}
           className="cursor-pointer rounded-full bg-ink px-5 py-3 text-sm font-semibold text-ink-foreground"
         >
-          Reload
+          {t('update.reload')}
         </button>
         <Link
           to="/discover"
           className="rounded-full border border-border px-5 py-3 text-sm font-semibold text-foreground"
         >
-          Go to Discover
+          {t('pageError.discover')}
         </Link>
       </div>
     </div>

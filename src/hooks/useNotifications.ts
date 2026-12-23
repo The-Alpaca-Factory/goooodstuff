@@ -9,6 +9,7 @@ import {
   markNotificationRead,
 } from '../services/notificationsService';
 import type { NotificationItem } from '../utils/notificationText';
+import english from '../i18n/locales/en/notifications';
 
 export const UNREAD_COUNT_POLL_MS = 60_000;
 
@@ -104,7 +105,7 @@ export function useMarkNotificationsRead(onFailure: (message: string) => void) {
     },
     onError: (_error, _id, snapshot) => {
       rollback(snapshot);
-      onFailure('Could not mark the notification as read. Please try again.');
+      onFailure(english.markOneFailed);
     },
     onSettled: settle,
   });
@@ -123,7 +124,7 @@ export function useMarkNotificationsRead(onFailure: (message: string) => void) {
     },
     onError: (_error, _vars, snapshot) => {
       rollback(snapshot);
-      onFailure('Could not mark all notifications as read. Please try again.');
+      onFailure(english.markAllFailed);
     },
     onSettled: settle,
   });

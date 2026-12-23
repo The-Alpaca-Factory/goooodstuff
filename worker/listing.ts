@@ -5,11 +5,26 @@ import {
 } from '../src/utils/responsiveImage';
 import { INJECTED_LISTING_HERO_ELEMENT_ID } from '../src/services/listingCardQuery';
 import { fetchAppShell } from './appShell';
-import { peekRows, plainRequest, serializeForScript } from './discover';
+import {
+  fetchLocalizedShell,
+  pageLanguage,
+  peekRows,
+  plainRequest,
+  serializeForScript,
+  withLanguage,
+} from './discover';
 import { errorFields, log } from './log';
 import type { Env } from './types';
 
-type ListingEnv = Pick<Env, 'ASSETS' | 'SUPABASE_URL' | 'SUPABASE_ANON_KEY'>;
+type ListingEnv = Pick<
+  Env,
+  | 'ASSETS'
+  | 'SUPABASE_URL'
+  | 'SUPABASE_ANON_KEY'
+  | 'POSTHOG_KEY'
+  | 'ENVIRONMENT'
+  | 'FLAG_OVERRIDES'
+>;
 
 export const LISTINGS_PREFIX = '/listings/';
 
@@ -63,25 +78,21 @@ export async function handleListingRequest(
   ctx: Pick<ExecutionContext, 'waitUntil'>,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
+  if (req.method !== 'GET') return fetchAppShell(req, env);
+  const language = await pageLanguage(req, env, ctx, fetcher);
+  const shell = () => fetchLocalizedShell(req, env, language);
   const slug = matchListingSlug(new URL(req.url).pathname);
-  if (
-    !slug ||
-    req.method !== 'GET' ||
-    !env.SUPABASE_URL ||
-    !env.SUPABASE_ANON_KEY
-  ) {
-    return fetchAppShell(req, env);
-  }
+  if (!slug || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return shell();
 
   try {
     const rows = peekRows(env, ctx, fetcher);
-    if (!rows) return fetchAppShell(req, env);
+    if (!rows) return shell();
     const row = rows.find(
       (r) => (r as { slug?: unknown } | null)?.slug === slug,
     );
-    if (!row) return fetchAppShell(req, env);
+    if (!row) return shell();
     const hero = mapPublishedListingRows([row], new Date())[0]?.images[0];
-    if (!hero) return fetchAppShell(req, env);
+    if (!hero) return shell();
 
     const page = await env.ASSETS.fetch(plainRequest(req));
     if (!page.ok || !page.headers.get('content-type')?.includes('text/html')) {
@@ -101,12 +112,12 @@ export async function handleListingRequest(
           el.after(buildHeroData(slug, hero.url, hero.alt), { html: true });
         },
       })
-      .transform(page);
+      .transform(withLanguage(page, language));
     const headers = new Headers(rewritten.headers);
     headers.delete('etag');
     return new Response(rewritten.body, { status: rewritten.status, headers });
   } catch (error) {
     log('error', 'listing hero preload skipped', errorFields(error));
-    return fetchAppShell(req, env);
+    return shell();
   }
 }

@@ -217,7 +217,7 @@ export function plainRequest(req: Request): Request {
 
 // The flag is read only for a Thai reader. A page request has no User, so it asks as anonymous.
 // Off or slow means English, and a slow answer still fills the flag cache for the next visit.
-async function pageLanguage(
+export async function pageLanguage(
   req: Request,
   env: DiscoverEnv,
   ctx: Pick<ExecutionContext, 'waitUntil'>,
@@ -254,7 +254,7 @@ function varied(page: Response): Response {
 }
 
 // index.html says "en", so only Thai needs a change.
-function withLanguage(page: Response, language: Language): Response {
+export function withLanguage(page: Response, language: Language): Response {
   if (language === 'en') return varied(page);
   const rewritten = new HTMLRewriter()
     .on('html', {
@@ -267,6 +267,33 @@ function withLanguage(page: Response, language: Language): Response {
   headers.delete('etag');
   return varied(
     new Response(rewritten.body, { status: rewritten.status, headers }),
+  );
+}
+
+// The app shell for a page with no first screen of its own, with `<html lang>` set for the reader.
+export async function fetchLocalizedShell(
+  req: Request,
+  env: Pick<Env, 'ASSETS'>,
+  language: Language,
+): Promise<Response> {
+  if (language === 'en') return varied(await fetchAppShell(req, env));
+  const page = await env.ASSETS.fetch(plainRequest(req));
+  return page.ok && page.headers.get('content-type')?.includes('text/html')
+    ? withLanguage(page, language)
+    : page;
+}
+
+export async function handleWelcomeRequest(
+  req: Request,
+  env: DiscoverEnv,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
+  fetcher: typeof fetch = fetch,
+): Promise<Response> {
+  if (req.method !== 'GET') return fetchAppShell(req, env);
+  return fetchLocalizedShell(
+    req,
+    env,
+    await pageLanguage(req, env, ctx, fetcher),
   );
 }
 

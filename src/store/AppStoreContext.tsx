@@ -31,6 +31,7 @@ import {
   type BookingActions,
 } from '../services/bookingActions';
 import { createFunnelEvents, withFunnelEvents } from '../services/funnelEvents';
+import i18n from '../i18n/i18n';
 
 const supabaseBookingActions = withFunnelEvents(
   createSupabaseBookingActions(),
@@ -62,7 +63,7 @@ export function AppStoreProvider({
 
   useEffect(() => {
     if (forcedSignOutCount > 0) {
-      showToast("You've been signed out. Please sign in again.");
+      showToast(i18n.t('common:signedOutExpired'));
     }
   }, [forcedSignOutCount, showToast]);
 
@@ -153,7 +154,7 @@ export function AppStoreProvider({
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
     } catch {
       if (!isFirstPersistRef.current) {
-        showToast('Storage full — try smaller or fewer photos to save changes');
+        showToast(i18n.t('common:storageFull'));
       }
     }
     isFirstPersistRef.current = false;
