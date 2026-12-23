@@ -235,7 +235,7 @@ test.describe('Tapping a Notification marks it read and opens its screen', () =>
     );
     await expect(
       page.locator('button[aria-pressed="true"]').filter({
-        hasText: formatDateShort(targetDate),
+        hasText: formatDateShort(targetDate, 'en'),
       }),
     ).toHaveCount(1);
     await expect.poll(() => readAt(hostId)).not.toBeNull();

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import type { SelectedBookingOption } from '../../types';
 import {
   formatDateShort,
@@ -28,22 +29,25 @@ export function DateFooter({
   canContinue,
   onContinue,
 }: DateFooterProps) {
+  const language = useLanguage();
   const hasPackages = Boolean(selectedOptions && selectedOptions.length > 0);
   const summaryLabel = hasPackages
-    ? formatPartySummary({ adults, youths, selectedOptions })
+    ? formatPartySummary({ adults, youths, selectedOptions }, language)
     : selectedOptions !== undefined
       ? 'Select package'
-      : formatPartySummary({ adults, youths });
+      : formatPartySummary({ adults, youths }, language);
 
   return (
     <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
           <p className="text-[20px] font-bold leading-tight text-foreground">
-            {formatPrice(total)}
+            {formatPrice(total, language)}
           </p>
           <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
-            {selectedDate ? formatDateShort(selectedDate) : 'Select date'}
+            {selectedDate
+              ? formatDateShort(selectedDate, language)
+              : 'Select date'}
             {selectedTime ? ` · ${selectedTime}` : ''} · {summaryLabel}
           </p>
         </div>

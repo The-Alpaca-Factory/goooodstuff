@@ -1,6 +1,7 @@
 import { QrCode } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
 import { useOnline } from '../../hooks/useConnectivity';
+import { useLanguage } from '../../i18n/useLanguage';
 
 interface SignInQrCardProps {
   totalPrice: number;
@@ -8,6 +9,7 @@ interface SignInQrCardProps {
 }
 
 export function SignInQrCard({ totalPrice, onSignIn }: SignInQrCardProps) {
+  const language = useLanguage();
   const offline = !useOnline();
   return (
     <section
@@ -21,7 +23,7 @@ export function SignInQrCard({ totalPrice, onSignIn }: SignInQrCardProps) {
         Booking Total
       </p>
       <p className="text-[22px] font-bold tabular-nums text-foreground">
-        {formatPrice(totalPrice)}
+        {formatPrice(totalPrice, language)}
       </p>
       <button
         type="button"

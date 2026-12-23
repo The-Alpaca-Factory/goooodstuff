@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { useState } from 'react';
 import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
@@ -75,6 +76,7 @@ export function GuestRowCard({
   onMarkRefunded,
   onViewSlip,
 }: GuestRowCardProps) {
+  const language = useLanguage();
   const offline = !useOnline();
   const [rejectFormOpen, setRejectFormOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
@@ -105,7 +107,7 @@ export function GuestRowCard({
     (sum, opt) => sum + opt.quantity * opt.seatsPerUnit,
     0,
   );
-  const partySummary = formatPartySummary(booking);
+  const partySummary = formatPartySummary(booking, language);
 
   const { status, isOverdueSlip, overdueWindow, slipBadge } =
     deriveGuestStatus(booking);
@@ -262,7 +264,7 @@ export function GuestRowCard({
               className="shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
-            {formatDateShort(booking.date)}
+            {formatDateShort(booking.date, language)}
           </span>
           <span className="text-muted-foreground" aria-hidden="true">
             ·
@@ -298,7 +300,7 @@ export function GuestRowCard({
               : 'text-foreground'
           }`}
         >
-          {formatPrice(booking.totalPrice)}
+          {formatPrice(booking.totalPrice, language)}
         </span>
       </div>
 
@@ -364,8 +366,8 @@ export function GuestRowCard({
       {isRefundPending && (
         <div className="mt-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-950">
           <p className="font-bold">
-            Transfer {formatPrice(booking.totalPrice)} PromptPay refund to
-            Guest:
+            Transfer {formatPrice(booking.totalPrice, language)} PromptPay
+            refund to Guest:
           </p>
           <p className="mt-1 font-mono text-[13px] font-bold text-foreground">
             {contact || 'Check guest details'}

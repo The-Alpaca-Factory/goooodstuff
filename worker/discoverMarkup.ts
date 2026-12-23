@@ -4,7 +4,7 @@ import enCommon from '../src/i18n/locales/en/common';
 import thCommon from '../src/i18n/locales/th/common';
 import type { Listing, ListingCategory } from '../src/types';
 import { getListingCategoryLabel } from '../src/utils/category';
-import { formatPrice } from '../src/utils/format';
+import { formatListingPriceLabel } from '../src/utils/format';
 import {
   getRemainingSeatsLabel,
   getSessionLabelForDate,
@@ -119,8 +119,8 @@ function isSafeImageUrl(url: string): boolean {
   return /^\/(?!\/)/.test(url) || url.startsWith('https://');
 }
 
-function card(listing: Listing, index: number): string {
-  const label = getSessionLabelForDate(listing, null);
+function card(listing: Listing, index: number, language: Language): string {
+  const label = getSessionLabelForDate(listing, null, language);
   const seats = getRemainingSeatsLabel(listing, null);
   const hero = listing.images[0];
   const srcSet = hero?.url ? getActivityImageSrcSet(hero.url) : undefined;
@@ -141,7 +141,7 @@ function card(listing: Listing, index: number): string {
     `<h3 class="gs-title line-clamp-2 text-[18px] text-foreground">${escapeHtml(listing.title)}</h3>` +
     `<p class="mt-0.5 truncate text-[11.5px] font-medium text-muted-foreground">${escapeHtml(listing.neighborhood)} · ${escapeHtml(label)}</p>` +
     `${seatsHtml}</div>` +
-    `<div class="mt-2.5 flex items-center justify-between gap-1"><span class="text-[13.5px] font-bold text-foreground">${escapeHtml(formatPrice(listing.price))}</span>` +
+    `<div class="mt-2.5 flex items-center justify-between gap-1"><span class="text-[13.5px] font-bold text-foreground">${escapeHtml(formatListingPriceLabel(listing, language))}</span>` +
     `<span class="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-slate-600">${icon('Star', 11, 2, 'fill-slate-500 text-slate-500')}${escapeHtml(rating)}</span></div>` +
     `</div></a>`
   );
@@ -171,7 +171,7 @@ export function renderDiscoverFirstScreen(
   const count = allListings.length;
   const grid =
     cards.length > 0
-      ? `<div class="grid grid-cols-2 gap-3.5">${cards.map(card).join('')}</div>`
+      ? `<div class="grid grid-cols-2 gap-3.5">${cards.map((listing, index) => card(listing, index, language)).join('')}</div>`
       : '';
   return (
     `<div class="min-h-[var(--app-height,100dvh)] w-full bg-neutral-100/90 sm:flex sm:items-center sm:justify-center"><div class="relative mx-auto flex h-[var(--app-height,100dvh)] w-full max-w-md flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-foreground sm:border-x sm:border-border sm:shadow-[0_24px_64px_-24px_rgba(15,23,42,0.18)]">` +

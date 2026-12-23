@@ -1,3 +1,4 @@
+import { currentLanguage } from '../i18n/i18n';
 import {
   ALL_CATEGORIES,
   getBangkokDateIso,
@@ -831,7 +832,7 @@ export function describePassedTime(
   const day =
     dateIso === getBangkokDateIso(now)
       ? 'today'
-      : `on ${formatDateShort(dateIso)}`;
+      : `on ${formatDateShort(dateIso, currentLanguage())}`;
   return `${time} ${day} has already passed.`;
 }
 

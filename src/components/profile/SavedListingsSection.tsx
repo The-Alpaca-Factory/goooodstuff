@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { ChevronRight, Compass, Heart, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -14,6 +15,7 @@ export function SavedListingsSection({
   savedListings,
   onRemove,
 }: SavedListingsSectionProps) {
+  const language = useLanguage();
   const { t } = useProfileTranslation();
   return (
     <section aria-label={t('saved.title')}>
@@ -84,7 +86,7 @@ export function SavedListingsSection({
                   <span>{listing.durationLabel}</span>
                 </p>
                 <p className="mt-1 text-[13px] font-bold text-foreground">
-                  {formatPrice(listing.price)}{' '}
+                  {formatPrice(listing.price, language)}{' '}
                   <span className="text-[11px] font-medium text-muted-foreground">
                     {t('saved.perPerson')}
                   </span>

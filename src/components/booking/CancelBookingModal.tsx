@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { useEffect } from 'react';
 import { AlertCircle, AlertTriangle, Loader2, X } from 'lucide-react';
 import type { Booking } from '../../types';
@@ -21,6 +22,7 @@ export function CancelBookingModal({
   onClose,
   onConfirm,
 }: CancelBookingModalProps) {
+  const language = useLanguage();
   const offline = !useOnline();
   useEffect(() => {
     if (!booking) return;
@@ -78,8 +80,8 @@ export function CancelBookingModal({
             <span className="font-semibold text-foreground">
               {booking.activityTitle}
             </span>{' '}
-            on {formatDateShort(booking.date)} at {booking.time} will be
-            cancelled and your seats released.
+            on {formatDateShort(booking.date, language)} at {booking.time} will
+            be cancelled and your seats released.
           </p>
 
           <div className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-[13px] leading-relaxed text-foreground/85">
@@ -88,7 +90,7 @@ export function CancelBookingModal({
                 Free cancellation applies — the Host will be notified to
                 transfer your{' '}
                 <span className="font-bold">
-                  {formatPrice(booking.totalPrice)}
+                  {formatPrice(booking.totalPrice, language)}
                 </span>{' '}
                 PromptPay refund directly.
               </>

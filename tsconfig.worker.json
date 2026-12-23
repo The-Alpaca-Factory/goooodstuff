@@ -27,6 +27,8 @@
     "src/i18n/locales/shape.ts",
     "src/i18n/locales/en/common.ts",
     "src/i18n/locales/th/common.ts",
+    "src/i18n/locales/en/format.ts",
+    "src/i18n/locales/th/format.ts",
     "src/pwa/notificationKinds.ts",
     "src/services/listingCardMapper.ts",
     "src/services/listingCardQuery.ts",

@@ -1,14 +1,27 @@
-import { formatSessionBadge } from './format';
+import type { Language } from '../i18n/language';
+import { formatDatesTba, formatSessionBadge } from './format';
 import type { Listing } from '../types';
+
+export function getNextSlotLabel(
+  listing: Pick<Listing, 'nextSlot'>,
+  language: Language,
+): string {
+  const next = listing.nextSlot;
+  return next
+    ? formatSessionBadge(next.dateIso, next.time, language)
+    : formatDatesTba(language);
+}
 
 export function getSessionLabelForDate(
   listing: Listing,
   selectedDate: string | null,
+  language: Language,
 ): string {
-  if (!selectedDate) return listing.nextSlotLabel;
-  const times = listing.slots[selectedDate];
-  if (!times || times.length === 0) return listing.nextSlotLabel;
-  return formatSessionBadge(selectedDate, times[0]);
+  const times = selectedDate ? listing.slots[selectedDate] : undefined;
+  if (!selectedDate || !times || times.length === 0) {
+    return getNextSlotLabel(listing, language);
+  }
+  return formatSessionBadge(selectedDate, times[0], language);
 }
 
 export function getRemainingSeatsLabel(

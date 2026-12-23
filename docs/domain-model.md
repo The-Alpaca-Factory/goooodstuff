@@ -310,7 +310,7 @@ These names predate the glossary. Use the glossary word in new code, and rename 
 | In the code                                                          | Glossary word                                                   |
 | -------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `Booking.activitySlug`, `activityTitle`, `activityImage`; "activity" | **Listing**                                                     |
-| `Listing.slots`, `nextSlotLabel`, "slot"                             | **Session**                                                     |
+| `Listing.slots`, `nextSlot`, "slot"                                  | **Session**                                                     |
 | `Booking.status` holding `upcoming`/`completed`/`cancelled`          | My Bookings tab (`BookingTab`), not a **Booking Status**        |
 | "Explorer" in onboarding and profile copy                            | **Guest**                                                       |
 | "Workshop Host" in profile copy                                      | **Host** (marketing copy may still say "workshop")              |

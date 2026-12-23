@@ -1,6 +1,6 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import { DEFAULT_LANGUAGE, type Language } from './language';
+import { DEFAULT_LANGUAGE, isLanguage, type Language } from './language';
 import type { EnglishMessages } from './locales/en';
 import common from './locales/en/common';
 import menu from './locales/en/menu';
@@ -31,6 +31,11 @@ i18n.on('languageChanged', (language) => {
     document.documentElement.lang = language;
   }
 });
+
+// For text built outside a component; a component uses useLanguage instead.
+export function currentLanguage(): Language {
+  return isLanguage(i18n.language) ? i18n.language : DEFAULT_LANGUAGE;
+}
 
 type Namespace = keyof EnglishMessages;
 

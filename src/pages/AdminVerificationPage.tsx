@@ -29,11 +29,14 @@ import {
   countApplicationsByStatus,
   filterAdminQueueApplications,
 } from '../utils/studioApplicationDisplay';
-
-const HOST_EMAIL_FAILED_MESSAGE =
-  'Saved, but the email to the Host was not sent.';
+import {
+  adminErrorKey,
+  type AdminErrorKey,
+} from '../components/admin/adminErrorKey';
+import { useAdminTranslation } from '../i18n/useAdminTranslation';
 
 export function AdminVerificationPage() {
+  const { t } = useAdminTranslation();
   const { authLoading, user } = useAuthSession();
   const { dbProfile } = useAccount();
   const { showToast } = useAppStore();
@@ -46,7 +49,9 @@ export function AdminVerificationPage() {
     null,
   );
   const [rejectionDraft, setRejectionDraft] = useState('');
-  const [rejectionError, setRejectionError] = useState<string | null>(null);
+  const [rejectionError, setRejectionError] = useState<AdminErrorKey | null>(
+    null,
+  );
 
   const queryClient = useQueryClient();
   const queueKey = queryKeys.adminStudioQueue(user?.id ?? '');
@@ -61,7 +66,10 @@ export function AdminVerificationPage() {
   });
   const applications = useMemo(() => queue.data ?? [], [queue.data]);
   const loading = queue.isFetching;
-  const loadError = loading ? null : (queue.error?.message ?? null);
+  const loadError =
+    loading || !queue.error
+      ? null
+      : adminErrorKey(queue.error.message, 'error.loadFailed');
 
   useEffect(() => {
     if (!authLoading && !isAdmin) {
@@ -85,6 +93,9 @@ export function AdminVerificationPage() {
     [applications],
   );
 
+  // The tabs never select unverified
+  const emptyKey = filter === 'unverified' ? 'pending' : filter;
+
   const filteredApplications = useMemo(
     () => applications.filter((app) => app.verification_status === filter),
     [applications, filter],
@@ -101,7 +112,7 @@ export function AdminVerificationPage() {
     setBusyStudioId(null);
 
     if (error || !updated) {
-      showToast(error ?? 'Could not approve Studio');
+      showToast(t(adminErrorKey(error, 'error.approveFailed')));
       return;
     }
 
@@ -113,8 +124,8 @@ export function AdminVerificationPage() {
     }
     showToast(
       notification.error
-        ? HOST_EMAIL_FAILED_MESSAGE
-        : `Approved "${updated.name}"`,
+        ? t('toast.emailFailed')
+        : t('toast.approved', { name: updated.name }),
     );
   };
 
@@ -134,9 +145,7 @@ export function AdminVerificationPage() {
     if (busyStudioId) return;
     const cleanNote = rejectionDraft.trim();
     if (!cleanNote) {
-      setRejectionError(
-        'Please enter a short note explaining what the Host should update.',
-      );
+      setRejectionError('error.noteRequired');
       return;
     }
 
@@ -150,7 +159,7 @@ export function AdminVerificationPage() {
     setBusyStudioId(null);
 
     if (error || !updated) {
-      setRejectionError(error ?? 'Could not reject Studio.');
+      setRejectionError(adminErrorKey(error, 'error.rejectFailed'));
       return;
     }
 
@@ -160,8 +169,8 @@ export function AdminVerificationPage() {
     setRejectionError(null);
     showToast(
       notification.error
-        ? HOST_EMAIL_FAILED_MESSAGE
-        : `Rejected "${updated.name}" with note`,
+        ? t('toast.emailFailed')
+        : t('toast.rejected', { name: updated.name }),
     );
   };
 
@@ -170,9 +179,9 @@ export function AdminVerificationPage() {
     label: string;
     count: number;
   }> = [
-    { id: 'pending', label: 'Pending', count: counts.pending },
-    { id: 'approved', label: 'Approved', count: counts.approved },
-    { id: 'rejected', label: 'Rejected', count: counts.rejected },
+    { id: 'pending', label: t('status.pending'), count: counts.pending },
+    { id: 'approved', label: t('status.approved'), count: counts.approved },
+    { id: 'rejected', label: t('status.rejected'), count: counts.rejected },
   ];
 
   return (
@@ -180,15 +189,13 @@ export function AdminVerificationPage() {
       <header className="relative flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
         <Link
           to="/discover"
-          aria-label="Back to Discover"
+          aria-label={t('back')}
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={19} strokeWidth={2.2} aria-hidden="true" />
         </Link>
 
-        <h1 className="gs-title text-[26px] text-foreground">
-          Host Verification
-        </h1>
+        <h1 className="gs-title text-[26px] text-foreground">{t('title')}</h1>
 
         {isAdmin ? (
           <button
@@ -197,7 +204,7 @@ export function AdminVerificationPage() {
               void queue.refetch();
             }}
             disabled={loading}
-            aria-label="Refresh applications"
+            aria-label={t('refresh')}
             className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-50"
           >
             <RefreshCw
@@ -213,7 +220,7 @@ export function AdminVerificationPage() {
       </header>
 
       {authLoading ? (
-        <LoadingScreen message="Checking admin permissions..." />
+        <LoadingScreen message={t('checkingPermissions')} />
       ) : !isAdmin ? (
         <AdminAccessRestricted hasUser={Boolean(user)} />
       ) : (
@@ -235,7 +242,7 @@ export function AdminVerificationPage() {
                   className="mt-0.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{loadError}</span>
+                <span>{t(loadError)}</span>
               </div>
             )}
 
@@ -247,7 +254,7 @@ export function AdminVerificationPage() {
                   aria-hidden="true"
                 />
                 <p className="mt-3 text-[13.5px] font-medium text-muted-foreground">
-                  Loading Studio applications...
+                  {t('loading')}
                 </p>
               </div>
             ) : filteredApplications.length === 0 ? (
@@ -262,14 +269,10 @@ export function AdminVerificationPage() {
                   )}
                 </div>
                 <p className="gs-title mt-4 text-[24px] text-foreground">
-                  No {filter} studios
+                  {t(`empty.${emptyKey}Title`)}
                 </p>
                 <p className="mt-1.5 text-[13px] text-muted-foreground">
-                  {filter === 'pending'
-                    ? 'You are all caught up — no Studios are waiting for Host Verification.'
-                    : filter === 'approved'
-                      ? 'Approved Studios will appear here once verified.'
-                      : 'Rejected Studio applications with feedback notes will appear here.'}
+                  {t(`empty.${emptyKey}Body`)}
                 </p>
               </div>
             ) : (
@@ -281,7 +284,7 @@ export function AdminVerificationPage() {
                     isBusy={busyStudioId === studio.id}
                     isRejectOpen={rejectingStudioId === studio.id}
                     rejectionDraft={rejectionDraft}
-                    rejectionError={rejectionError}
+                    rejectionError={rejectionError && t(rejectionError)}
                     onApprove={() => {
                       void handleApprove(studio);
                     }}

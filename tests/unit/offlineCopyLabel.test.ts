@@ -8,14 +8,14 @@ import {
 describe('formatSavedCopyLabel', () => {
   const now = Date.parse('2026-12-20T08:00:00Z');
   it('shows the time on the same day in Bangkok', () => {
-    expect(formatSavedCopyLabel(Date.parse('2026-12-20T07:32:00Z'), now)).toBe(
-      'Saved copy, updated 14:32',
-    );
+    expect(
+      formatSavedCopyLabel(Date.parse('2026-12-20T07:32:00Z'), 'en', now),
+    ).toBe('Saved copy, updated 14:32');
   });
   it('adds the day otherwise', () => {
-    expect(formatSavedCopyLabel(Date.parse('2026-12-18T07:32:00Z'), now)).toBe(
-      'Saved copy, updated 18 Dec, 14:32',
-    );
+    expect(
+      formatSavedCopyLabel(Date.parse('2026-12-18T07:32:00Z'), 'en', now),
+    ).toBe('Saved copy, updated 18 Dec, 14:32');
   });
 });
 

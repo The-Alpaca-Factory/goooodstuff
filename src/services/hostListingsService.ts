@@ -1,3 +1,4 @@
+import { currentLanguage } from '../i18n/i18n';
 import { getSessionUser } from '../lib/sessionUser';
 import { ALL_CATEGORIES, extractBangkokDateAndTime } from '../data/listings';
 import { formatDateShort } from '../utils/format';
@@ -1086,7 +1087,7 @@ function planSessionChanges(
         const { dateIso, time } = extractBangkokDateAndTime(matched.starts_at);
         return {
           plan: null,
-          error: `Cannot lower capacity to ${desired.capacity} for ${formatDateShort(dateIso)} at ${time} because ${matched.booked_seats} guest seat(s) are already booked.`,
+          error: `Cannot lower capacity to ${desired.capacity} for ${formatDateShort(dateIso, currentLanguage())} at ${time} because ${matched.booked_seats} guest seat(s) are already booked.`,
         };
       }
       toUpdate.push({ existing: matched, desired });
@@ -1112,7 +1113,7 @@ function planSessionChanges(
       const { dateIso, time } = extractBangkokDateAndTime(row.starts_at);
       return {
         plan: null,
-        error: `Cannot remove the session on ${formatDateShort(dateIso)} at ${time} because ${row.booked_seats} guest seat(s) are already booked.`,
+        error: `Cannot remove the session on ${formatDateShort(dateIso, currentLanguage())} at ${time} because ${row.booked_seats} guest seat(s) are already booked.`,
       };
     }
     toDelete.push(row);

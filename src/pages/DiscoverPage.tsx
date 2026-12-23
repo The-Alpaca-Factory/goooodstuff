@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/useLanguage';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '../components/notifications/NotificationBell';
@@ -37,6 +38,7 @@ const FiltersSheet = lazy(() =>
 const NO_LISTINGS: Listing[] = [];
 
 export function DiscoverPage() {
+  const language = useLanguage();
   const discover = useQuery(discoverListingsQueryOptions());
   const allListings = discover.data?.listings ?? NO_LISTINGS;
 
@@ -140,7 +142,9 @@ export function DiscoverPage() {
     setSheetFilters(EMPTY_SHEET_FILTERS);
   };
 
-  const dateHeading = selectedDate ? formatDateShort(selectedDate) : 'Any date';
+  const dateHeading = selectedDate
+    ? formatDateShort(selectedDate, language)
+    : 'Any date';
   const categorySummary = summarizeCategories(sheetFilters.categories);
 
   return (

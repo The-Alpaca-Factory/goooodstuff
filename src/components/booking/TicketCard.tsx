@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { useMemo } from 'react';
 import {
   AlertCircle,
@@ -100,6 +101,7 @@ function buildQrMatrix(seedStr: string): boolean[][] {
 }
 
 export function TicketCard({ booking, offline = false }: TicketCardProps) {
+  const language = useLanguage();
   const qrMatrix = useMemo(
     () => buildQrMatrix(`${booking.ticketCode}:${booking.id}`),
     [booking.ticketCode, booking.id],
@@ -210,7 +212,7 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
                 Date
               </p>
               <p className="mt-1 text-[14px] font-bold text-ink">
-                {formatDateShort(booking.date)}
+                {formatDateShort(booking.date, language)}
               </p>
             </div>
 
@@ -245,7 +247,7 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
                 Guests
               </p>
               <p className="mt-1 text-[13px] font-bold text-ink">
-                {formatPartySummary(booking)}
+                {formatPartySummary(booking, language)}
               </p>
               {totalPackageSeats > 0 && (
                 <p className="mt-0.5 text-[11px] font-semibold text-ink/70">
@@ -266,7 +268,7 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
                   {booking.totalPrice <= 0 ? 'Price' : 'Total paid'}
                 </p>
                 <p className="mt-1 text-[15px] font-bold text-ink">
-                  {formatPrice(booking.totalPrice)}
+                  {formatPrice(booking.totalPrice, language)}
                 </p>
                 <p className="mt-0.5 text-[11px] font-medium text-ink/65">
                   {paymentLabel}

@@ -1,6 +1,8 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { Link } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import {
+  formatAdultUnit,
   formatDateShort,
   formatListingPriceLabel,
   getListingPriceSubtext,
@@ -29,6 +31,7 @@ export function ReviewSummaryCard({
   editUrl,
   navState,
 }: ReviewSummaryCardProps) {
+  const language = useLanguage();
   return (
     <section className="rounded-3xl border border-border bg-card p-4">
       <div className="flex items-center gap-3.5">
@@ -47,12 +50,12 @@ export function ReviewSummaryCard({
             {listing.hostName} · {listing.meetingPoint}
           </p>
           <p className="mt-1 text-[14px] font-bold text-foreground">
-            {formatListingPriceLabel(listing)}{' '}
+            {formatListingPriceLabel(listing, language)}{' '}
             {!isFreeListing && (
               <span className="text-xs font-medium text-muted-foreground">
                 {listing.pricingOptions && listing.pricingOptions.length > 0
-                  ? getListingPriceSubtext(listing)
-                  : '/ adult'}
+                  ? getListingPriceSubtext(listing, language)
+                  : formatAdultUnit(language)}
               </span>
             )}
           </p>
@@ -64,7 +67,7 @@ export function ReviewSummaryCard({
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[14px] font-bold text-foreground">
-            {formatDateShort(selectedDate)} · {selectedTime}
+            {formatDateShort(selectedDate, language)} · {selectedTime}
           </p>
           {selectedSession && (
             <p

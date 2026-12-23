@@ -1,3 +1,5 @@
+import { useAdminTranslation } from '../../i18n/useAdminTranslation';
+import { useLanguage } from '../../i18n/useLanguage';
 import {
   Check,
   CheckCircle2,
@@ -22,7 +24,7 @@ import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
 import { formatStudioTimestamp } from '../../utils/format';
 import { getSafeExternalHttpUrl } from '../../utils/studioVerification';
 import { CategoryIcon } from '../CategoryIcon';
-import { OfflineReason } from '../OfflineReason';
+import { AdminOfflineReason } from './AdminOfflineReason';
 import { useOnline } from '../../hooks/useConnectivity';
 
 const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
@@ -52,6 +54,8 @@ export function StudioApplicationCard({
   onConfirmReject,
   onRejectionDraftChange,
 }: StudioApplicationCardProps) {
+  const { t } = useAdminTranslation();
+  const language = useLanguage();
   const offline = !useOnline();
   const statusBadge = getStatusBadgeConfig(studio.verification_status);
   const contact = studio.owner.contact_phone_or_line?.trim();
@@ -81,14 +85,13 @@ export function StudioApplicationCard({
 
             <span className="inline-flex items-center gap-1">
               <Clock size={11} strokeWidth={2.2} aria-hidden="true" />
-              {formatStudioTimestamp(studio.created_at)}
+              {formatStudioTimestamp(studio.created_at, language)}
             </span>
 
             {studio.draftListingCount > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-foreground">
                 <FileText size={11} strokeWidth={2.2} aria-hidden="true" />
-                {studio.draftListingCount}{' '}
-                {studio.draftListingCount === 1 ? 'draft' : 'drafts'}
+                {t('card.drafts', { count: studio.draftListingCount })}
               </span>
             )}
           </div>
@@ -97,7 +100,7 @@ export function StudioApplicationCard({
         <span
           className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider ${statusBadge.className}`}
         >
-          {statusBadge.label}
+          {t(`status.${studio.verification_status}`)}
         </span>
       </div>
 
@@ -110,7 +113,7 @@ export function StudioApplicationCard({
             aria-hidden="true"
           />
           <span className="font-bold">
-            {studio.owner.display_name.trim() || 'Unnamed Host'}
+            {studio.owner.display_name.trim() || t('card.unnamedHost')}
           </span>
         </div>
 
@@ -122,7 +125,7 @@ export function StudioApplicationCard({
             aria-hidden="true"
           />
           <span className="truncate">
-            {studio.owner.email || 'No email on profile'}
+            {studio.owner.email || t('card.noEmail')}
           </span>
         </div>
 
@@ -142,9 +145,7 @@ export function StudioApplicationCard({
               aria-hidden="true"
             />
           )}
-          <span className="truncate">
-            {contact || 'No Thai phone or LINE ID'}
-          </span>
+          <span className="truncate">{contact || t('card.noContact')}</span>
         </div>
       </div>
 
@@ -163,7 +164,11 @@ export function StudioApplicationCard({
                   strokeWidth={2.3}
                 />
               )}
-              <span>{cat}</span>
+              <span>
+                {VALID_CATEGORIES.has(cat)
+                  ? t(`common:category.${cat as ListingCategory}`)
+                  : cat}
+              </span>
             </span>
           ))}
 
@@ -185,7 +190,7 @@ export function StudioApplicationCard({
       )}
 
       <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
-        {studio.bio.trim() || 'No studio bio provided yet.'}
+        {studio.bio.trim() || t('card.noBio')}
       </p>
 
       {(safeVerificationLink ||
@@ -218,14 +223,14 @@ export function StudioApplicationCard({
           ) : studio.verification_link ? (
             <div className="flex items-center gap-2 text-muted-foreground">
               <Globe size={13} strokeWidth={2.2} aria-hidden="true" />
-              <span>Invalid or unsafe Studio link</span>
+              <span>{t('card.invalidLink')}</span>
             </div>
           ) : null}
 
           {verificationNote && (
             <div className="text-[12.5px] leading-snug text-foreground">
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Host note
+                {t('card.hostNote')}
               </p>
               <p className="mt-0.5 text-foreground/90">{verificationNote}</p>
             </div>
@@ -235,7 +240,9 @@ export function StudioApplicationCard({
 
       {studio.verification_status === 'rejected' && studio.rejection_note && (
         <div className="mt-3 rounded-2xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-[12.5px] leading-snug">
-          <p className="font-bold text-destructive">Rejection note</p>
+          <p className="font-bold text-destructive">
+            {t('card.rejectionNote')}
+          </p>
           <p className="mt-0.5 text-foreground">{studio.rejection_note}</p>
         </div>
       )}
@@ -243,15 +250,17 @@ export function StudioApplicationCard({
       {studio.verification_status === 'approved' && studio.verified_at && (
         <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-success-foreground">
           <CheckCircle2 size={14} className="text-success" aria-hidden="true" />
-          <span>Verified {formatStudioTimestamp(studio.verified_at)}</span>
+          <span>
+            {t('card.verified', {
+              date: formatStudioTimestamp(studio.verified_at, language),
+            })}
+          </span>
         </div>
       )}
 
       {studio.verification_status === 'pending' && (
         <div className="mt-4">
-          {offline && (
-            <OfflineReason action="approve or reject" className="mb-2" />
-          )}
+          {offline && <AdminOfflineReason />}
           {!isRejectOpen ? (
             <div className="grid grid-cols-2 gap-2.5">
               <button
@@ -269,7 +278,7 @@ export function StudioApplicationCard({
                 ) : (
                   <Check size={15} strokeWidth={2.8} aria-hidden="true" />
                 )}
-                <span>Approve</span>
+                <span>{t('card.approve')}</span>
               </button>
 
               <button
@@ -279,7 +288,7 @@ export function StudioApplicationCard({
                 className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-border bg-white px-4 text-[13px] font-extrabold uppercase tracking-wider text-foreground transition hover:border-destructive/50 hover:text-destructive active:scale-[0.98] disabled:opacity-50"
               >
                 <XCircle size={15} strokeWidth={2.2} aria-hidden="true" />
-                <span>Reject</span>
+                <span>{t('card.reject')}</span>
               </button>
             </div>
           ) : (
@@ -288,14 +297,15 @@ export function StudioApplicationCard({
                 htmlFor={`reject-note-${studio.id}`}
                 className="block text-[12px] font-bold text-foreground"
               >
-                Rejection note <span className="text-destructive">*</span>
+                {t('card.rejectionNote')}{' '}
+                <span className="text-destructive">*</span>
               </label>
               <textarea
                 id={`reject-note-${studio.id}`}
                 rows={3}
                 value={rejectionDraft}
                 onChange={(e) => onRejectionDraftChange(e.target.value)}
-                placeholder="Explain what the Host should update (e.g. add studio bio or Bangkok neighborhood details)..."
+                placeholder={t('card.rejectionPlaceholder')}
                 autoFocus
                 className="w-full resize-none rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13.5px] leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
               />
@@ -314,7 +324,7 @@ export function StudioApplicationCard({
                   onClick={onCancelReject}
                   className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-white px-3 text-[12.5px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
                 >
-                  Cancel
+                  {t('card.cancel')}
                 </button>
                 <button
                   type="button"
@@ -329,7 +339,7 @@ export function StudioApplicationCard({
                       aria-hidden="true"
                     />
                   ) : (
-                    <span>Confirm Reject</span>
+                    <span>{t('card.confirmReject')}</span>
                   )}
                 </button>
               </div>
@@ -351,7 +361,7 @@ export function StudioApplicationCard({
             ) : (
               <Check size={15} strokeWidth={2.8} aria-hidden="true" />
             )}
-            <span>Approve</span>
+            <span>{t('card.approve')}</span>
           </button>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/useLanguage';
 import { ArrowLeft, Bell } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { LoadingScreen } from '../components/LoadingScreen';
@@ -20,6 +21,7 @@ import {
 } from '../utils/notificationText';
 
 export default function NotificationsPage() {
+  const language = useLanguage();
   const location = useLocation();
   const { authLoading, user } = useAuthSession();
   const navigate = useNavigate();
@@ -112,7 +114,7 @@ export default function NotificationsPage() {
         {query.isSuccess && items.length > 0 && (
           <ul className="flex flex-col gap-2.5">
             {items.map((item) => {
-              const text = buildNotificationText(item);
+              const text = buildNotificationText(item, language);
               const unread = item.readAt === null;
               return (
                 <li
@@ -138,7 +140,7 @@ export default function NotificationsPage() {
                       </p>
                     )}
                     <p className="mt-1 text-[12px] text-muted-foreground">
-                      {formatRelativeTime(item.createdAt)}
+                      {formatRelativeTime(item.createdAt, language)}
                     </p>
                   </button>
                 </li>

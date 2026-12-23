@@ -17,21 +17,27 @@ function session(overrides: Partial<Session>): Session {
 
 describe('getSessionLabelForDate', () => {
   const listing = makeWorkshop({
-    nextSlotLabel: 'Thu 20 Aug',
+    nextSlot: { dateIso: '2026-08-20', time: '18:00' },
     slots: { '2026-08-22': ['10:00', '15:00'], '2026-08-23': [] },
   });
 
   it('falls back to the next slot label with no selected date', () => {
-    expect(getSessionLabelForDate(listing, null)).toBe('Thu 20 Aug');
+    expect(getSessionLabelForDate(listing, null, 'en')).toBe('Thu 18:00');
   });
 
   it('falls back when the date has no slots or an empty slot list', () => {
-    expect(getSessionLabelForDate(listing, '2026-09-01')).toBe('Thu 20 Aug');
-    expect(getSessionLabelForDate(listing, '2026-08-23')).toBe('Thu 20 Aug');
+    expect(getSessionLabelForDate(listing, '2026-09-01', 'en')).toBe(
+      'Thu 18:00',
+    );
+    expect(getSessionLabelForDate(listing, '2026-08-23', 'en')).toBe(
+      'Thu 18:00',
+    );
   });
 
   it('badges the first time of the selected date', () => {
-    expect(getSessionLabelForDate(listing, '2026-08-22')).toBe('Sat 10:00');
+    expect(getSessionLabelForDate(listing, '2026-08-22', 'en')).toBe(
+      'Sat 10:00',
+    );
   });
 });
 

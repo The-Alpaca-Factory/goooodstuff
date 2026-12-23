@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { useState, type RefObject } from 'react';
 import { useSelector } from '@tanstack/react-form';
 import {
@@ -11,7 +12,12 @@ import {
   Users,
 } from 'lucide-react';
 import type { StudioRow } from '../../lib/supabase';
-import { formatPrice } from '../../utils/format';
+import {
+  formatFreeWithZero,
+  formatFromFree,
+  formatFromPrice,
+  formatPrice,
+} from '../../utils/format';
 import {
   countSessionKeys,
   deriveWizardPricingSummary,
@@ -47,6 +53,7 @@ export function ListingPromptPaySection({
   isSaving,
   lockedSessionKeys,
 }: ListingPromptPaySectionProps) {
+  const language = useLanguage();
   const [isQrUploading, setIsQrUploading] = useState(false);
   const startQrUpload: StartUpload = () => {
     const finishUpload = onUploadStart();
@@ -85,12 +92,12 @@ export function ListingPromptPaySection({
   const coverPhoto = values.images[0];
 
   const summaryPriceLabel = !isPaidListing
-    ? 'Free (฿0)'
+    ? formatFreeWithZero(language)
     : values.pricingMode === 'packages' && minPrice !== maxPrice
       ? minPrice === 0
-        ? 'From Free (฿0)'
-        : `From ${formatPrice(minPrice)}`
-      : formatPrice(basePrice);
+        ? formatFromFree(language)
+        : formatFromPrice(minPrice, language)
+      : formatPrice(basePrice, language);
 
   return (
     <section

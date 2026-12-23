@@ -71,7 +71,15 @@ const ROWS: DbListingCardRow[] = [
     { booked_seats: 8, status: 'full' },
   ),
   row('d', { title: 'Tom & "Jerry" <b>bold</b>', category: 'Other' }),
-  row('e', { images: [], category: 'Wellness', rating_avg: 4.9 }),
+  row('e', {
+    images: [],
+    category: 'Wellness',
+    rating_avg: 4.9,
+    pricing_options: [
+      { id: 'one', name: 'One', price: 900, seatsPerUnit: 1 },
+      { id: 'two', name: 'Two', price: 1500, seatsPerUnit: 2 },
+    ],
+  }),
   row('f', { category: 'Outdoor', custom_category_label: 'Kayak' }),
   row('g', { category: 'Social', rating_avg: 3.1 }),
   row('h', { category: 'Culture', rating_avg: 2 }),
@@ -164,6 +172,8 @@ describe('renderDiscoverFirstScreen', () => {
     try {
       const html = renderDiscoverFirstScreen(listings, 'th');
       expect(html).toContain('aria-label="เปิดเมนู"');
+      expect(html).toContain('เริ่มต้น ฿900');
+      expect(html).toContain('อา. 14:00');
       expect(canonical(html)).toBe(canonical(reactFirstScreen(listings)));
     } finally {
       await changeAppLanguage('en');

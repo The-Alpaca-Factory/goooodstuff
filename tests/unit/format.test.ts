@@ -18,40 +18,42 @@ describe('formatPrice', () => {
     [499.6, '฿500'],
     [1234567, '฿1,234,567'],
   ])('formats %s as %s', (amount, expected) => {
-    expect(formatPrice(amount)).toBe(expected);
+    expect(formatPrice(amount, 'en')).toBe(expected);
   });
 });
 
 describe('date formatters', () => {
   it('formats a date as weekday, day, month and year', () => {
-    expect(formatDateShort('2026-12-14')).toBe('Mon 14 Dec 2026');
-    expect(formatDateShort('2026-12-12')).toBe('Sat 12 Dec 2026');
-    expect(formatDateShort('2026-01-01')).toBe('Thu 1 Jan 2026');
-    expect(formatDateShort('2026-09-05')).toBe('Sat 5 Sep 2026');
+    expect(formatDateShort('2026-12-14', 'en')).toBe('Mon 14 Dec 2026');
+    expect(formatDateShort('2026-12-12', 'en')).toBe('Sat 12 Dec 2026');
+    expect(formatDateShort('2026-01-01', 'en')).toBe('Thu 1 Jan 2026');
+    expect(formatDateShort('2026-09-05', 'en')).toBe('Sat 5 Sep 2026');
   });
 
   it('returns the input when the date is invalid', () => {
-    expect(formatDateShort('nope')).toBe('nope');
-    expect(formatDateShort('2026-08')).toBe('2026-08');
+    expect(formatDateShort('nope', 'en')).toBe('nope');
+    expect(formatDateShort('2026-08', 'en')).toBe('2026-08');
   });
 
   it('formats a session badge and falls back to the time', () => {
-    expect(formatSessionBadge('2026-08-20', '14:00')).toBe('Thu 14:00');
-    expect(formatSessionBadge('bad', '14:00')).toBe('14:00');
+    expect(formatSessionBadge('2026-08-20', '14:00', 'en')).toBe('Thu 14:00');
+    expect(formatSessionBadge('bad', '14:00', 'en')).toBe('14:00');
   });
 
   it('formats a review date in Bangkok time', () => {
-    expect(formatReviewDate('2026-03-05T20:00:00Z')).toBe('Fri 6 Mar 2026');
-    expect(formatReviewDate('nope')).toBe('');
+    expect(formatReviewDate('2026-03-05T20:00:00Z', 'en')).toBe(
+      'Fri 6 Mar 2026',
+    );
+    expect(formatReviewDate('nope', 'en')).toBe('');
   });
 
   it('formats a studio timestamp in Bangkok time, 24-hour', () => {
-    expect(formatStudioTimestamp(null)).toBe('—');
-    expect(formatStudioTimestamp('nope')).toBe('—');
-    expect(formatStudioTimestamp('2026-03-05T10:30:00Z')).toBe(
+    expect(formatStudioTimestamp(null, 'en')).toBe('—');
+    expect(formatStudioTimestamp('nope', 'en')).toBe('—');
+    expect(formatStudioTimestamp('2026-03-05T10:30:00Z', 'en')).toBe(
       'Thu 5 Mar 2026, 17:30',
     );
-    expect(formatStudioTimestamp('2026-12-14T23:05:00Z')).toBe(
+    expect(formatStudioTimestamp('2026-12-14T23:05:00Z', 'en')).toBe(
       'Tue 15 Dec 2026, 06:05',
     );
   });
@@ -65,7 +67,7 @@ describe('party summary', () => {
     [1, 2, '1 Adult, 2 Youths'],
     [0, 0, '1 Adult'],
   ])('%s adults, %s youths', (adults, youths, expected) => {
-    expect(formatPartySummary({ adults, youths })).toBe(expected);
+    expect(formatPartySummary({ adults, youths }, 'en')).toBe(expected);
   });
 
   it('shows Package Options as quantity × name', () => {
@@ -76,18 +78,24 @@ describe('party summary', () => {
       seatsPerUnit: 4,
     };
     expect(
-      formatPartySummary({
-        adults: 4,
-        youths: 0,
-        selectedOptions: [{ ...option, quantity: 1 }],
-      }),
+      formatPartySummary(
+        {
+          adults: 4,
+          youths: 0,
+          selectedOptions: [{ ...option, quantity: 1 }],
+        },
+        'en',
+      ),
     ).toBe('1 × Group pass');
     expect(
-      formatPartySummary({
-        adults: 8,
-        youths: 0,
-        selectedOptions: [{ ...option, quantity: 2 }],
-      }),
+      formatPartySummary(
+        {
+          adults: 8,
+          youths: 0,
+          selectedOptions: [{ ...option, quantity: 2 }],
+        },
+        'en',
+      ),
     ).toBe('2 × Group pass');
   });
 });
@@ -125,9 +133,9 @@ describe('locale independence', () => {
     const iso = '2026-12-14T07:00:00Z';
     const out = [
       formatClockTime(iso),
-      formatReviewDate(iso),
-      formatStudioTimestamp(iso),
-      formatDateShort('2026-12-14'),
+      formatReviewDate(iso, 'en'),
+      formatStudioTimestamp(iso, 'en'),
+      formatDateShort('2026-12-14', 'en'),
     ];
     expect(out).toEqual([
       '14:00',
