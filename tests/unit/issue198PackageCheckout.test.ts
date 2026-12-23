@@ -46,6 +46,10 @@ vi.mock('../../src/services/listingsService', async (orig) => ({
     error: null,
   }),
 }));
+vi.mock('../../src/services/paymentQrService', async (orig) => ({
+  ...(await orig<typeof import('../../src/services/paymentQrService')>()),
+  fetchPayerQr: async () => ({ qr: mocks.listing?.promptPayQr, error: null }),
+}));
 vi.mock('../../src/store/auth', () => ({
   useAuthSession: () => ({ authLoading: false, user: mocks.user }),
   useAccount: () => ({

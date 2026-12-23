@@ -7,6 +7,7 @@ import {
   type Session as SupabaseSession,
 } from '@supabase/supabase-js';
 import { test, expect } from './fixtures';
+import { referenceOf, signedLinkTo } from './qrLinks';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -194,12 +195,12 @@ test.describe('A Published Listing with only past Sessions', () => {
 
     await page.goto(`/host/${slug}/edit?step=3`);
     const preview = page.getByAltText('Uploaded PromptPay QR preview');
-    await expect(preview).toHaveAttribute('src', oldQrUrl);
+    await expect(preview).toHaveAttribute('src', signedLinkTo(oldQrUrl));
     await page
       .locator('input[aria-label="Upload PromptPay QR image"]')
       .setInputFiles(NEW_QR);
-    await expect(preview).not.toHaveAttribute('src', oldQrUrl);
-    const newQrUrl = (await preview.getAttribute('src'))!;
+    await expect(preview).not.toHaveAttribute('src', signedLinkTo(oldQrUrl));
+    const newQrUrl = referenceOf((await preview.getAttribute('src'))!);
 
     await page.getByRole('button', { name: 'SAVE CHANGES' }).click();
     const dialog = page.getByRole('dialog', {
@@ -215,7 +216,7 @@ test.describe('A Published Listing with only past Sessions', () => {
 
     await page.goto(`/host/${slug}/edit?step=3`);
     await page.reload();
-    await expect(preview).toHaveAttribute('src', newQrUrl);
+    await expect(preview).toHaveAttribute('src', signedLinkTo(newQrUrl));
     await page.getByRole('button', { name: 'Back to Host Studio' }).click();
     await expect(page).toHaveURL(/\/host$/);
 

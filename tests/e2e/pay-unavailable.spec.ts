@@ -15,6 +15,7 @@ import {
   type SupabaseClient,
 } from '@supabase/supabase-js';
 import { test, expect } from './fixtures';
+import { signedLinkTo } from './qrLinks';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -176,7 +177,10 @@ test.describe('The order can no longer be booked (#648)', () => {
     order = 'adults=1',
   ) {
     await page.goto(`/listings/${slug}/pay?sessionId=${sessionId}&${order}`);
-    await expect(qrImage(page)).toHaveAttribute('src', oldQr.promptpay_qr_url);
+    await expect(qrImage(page)).toHaveAttribute(
+      'src',
+      signedLinkTo(oldQr.promptpay_qr_url),
+    );
     await page
       .locator('input[aria-label="Choose Transfer Slip image"]')
       .setInputFiles({

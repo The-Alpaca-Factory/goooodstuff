@@ -37,6 +37,9 @@ export const queryKeys = {
     [...user(userId), 'host', 'guests'] as const,
   adminStudioQueue: (userId: string) =>
     [...user(userId), 'admin', 'studioQueue'] as const,
+  // A signed link to a Static PromptPay QR image: never persisted or logged
+  qrLink: (userId: string, reference: string) =>
+    [...user(userId), 'qrLink', reference] as const,
   reviewEligibility: (userId: string, listingId: string) =>
     [...user(userId), 'reviewEligibility', listingId] as const,
   // Prefix of the list and the unread count: #562 invalidates it after a read.
@@ -63,6 +66,6 @@ export const queryKeys = {
   listingDetails: () => ['listings', 'detail'] as const,
   allListingReviews: () => ['listings', 'reviews'] as const,
   // One read per opened Checkout step: no other read can be joined, so the first answer is always fresh
-  checkoutListing: (slug: string, readId: number) =>
-    ['listings', 'checkout', slug.trim(), readId] as const,
+  checkoutListing: (slug: string, readId: number, payerId = '') =>
+    ['listings', 'checkout', slug.trim(), readId, payerId] as const,
 };

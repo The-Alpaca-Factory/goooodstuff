@@ -45,6 +45,13 @@ vi.mock('../../src/services/listingsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/listingsService')>()),
   fetchPublishedListingBySlug: m.fetchListing,
 }));
+vi.mock('../../src/services/paymentQrService', async (orig) => ({
+  ...(await orig<typeof import('../../src/services/paymentQrService')>()),
+  fetchPayerQr: async () => ({
+    qr: { qrImageUrl: 'https://x.test/qr.png', promptPayId: '0812345678' },
+    error: null,
+  }),
+}));
 vi.mock('../../src/services/reviewsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/reviewsService')>()),
   fetchListingReviewsBySlug: m.fetchReviews,

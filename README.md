@@ -12,7 +12,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 - **Local state**: the `goooodstuff_poc_v1` `localStorage` key will keep only Saved Listings and the analytics consent (#385); everything else is in Supabase
 - **Frontend**: React 19 + TypeScript + Vite + TanStack Form + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
-- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-covers`, `promptpay-qrs`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
+- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-covers`, `promptpay-qrs-private`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
 - **Notifications**: in-app **Notification** rows, and Web Push for **Booking** events (`docs/adr/0016-web-push-direct-from-the-worker.md`). Push is on in dev and off in production, which has no `VAPID_*` Worker secrets yet. The app sends no transactional email: no `RESEND_API_KEY` is set, so the Worker email path only logs a dry run (#595). Supabase Auth sends its own emails (sign-in codes, magic links, password resets) through Brevo SMTP
 - **Testing**: Vitest unit tests (`bun run test`) + Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
@@ -62,11 +62,17 @@ bun run test:e2e
 
 ### 1. Supabase Database Migrations & Storage Buckets
 
-Link your Supabase project and push every migration in `supabase/migrations/`, which provision tables, RLS policies, atomic RPCs, and the three Storage buckets (`listing-covers`, `promptpay-qrs`, and private `transfer-slips`):
+Link your Supabase project and push every migration in `supabase/migrations/`, which provision tables, RLS policies, atomic RPCs, and the Storage buckets (`listing-covers`, private `promptpay-qrs-private` and `transfer-slips`, and the old public `promptpay-qrs` until #512 is done):
 
 ```bash
 supabase link --project-ref <YOUR_PROJECT_REF>
 supabase db push
+```
+
+Static PromptPay QRs are private (#512, `docs/adr/0021-private-promptpay-qrs.md`). After the deploy that adds the private bucket, copy the older QR images into it once per environment. The app shows each QR before and after the copy. It is a dry run unless you pass `--apply`, and it is safe to run again:
+
+```bash
+SUPABASE_URL=<url> SUPABASE_SERVICE_ROLE_KEY=<key> bun scripts/copy-promptpay-qrs.ts --apply
 ```
 
 After the migration that adds the PromptPay target columns (#331), run the one-off backfill once per environment. It decodes each stored Static PromptPay QR and writes its PromptPay Target. It is a dry run unless you pass `--apply`, and it never changes a QR it cannot decode:
