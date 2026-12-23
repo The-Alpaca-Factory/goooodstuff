@@ -205,6 +205,37 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
     expect(data.promptpay_id_masked).toBe(false);
   });
 
+  it.each([
+    ['biller', '010555612345601'],
+    ['phone', PHONE],
+  ])(
+    'masks a Studio national ID shown beside a %s QR',
+    async (type, target) => {
+      const guest = await users.createUser({ label: `t26-default-${type}` });
+      const { studioId, listingId, objectPath } = await separateStudio(
+        `t26-host-${type}`,
+      );
+      const studio = await admin
+        .from('studios')
+        .update({ default_promptpay_id: NATIONAL_ID })
+        .eq('id', studioId);
+      expect(studio.error).toBeNull();
+      const own = await admin
+        .from('listings')
+        .update({
+          ...qrColumns(reference(objectPath), type, target),
+          promptpay_id: null,
+        })
+        .eq('id', listingId);
+      expect(own.error).toBeNull();
+
+      const { data } = await details(guest, listingId);
+      expect(data.promptpay_id).toBe('x-xxxx-xxxxx-12-3');
+      expect(data.promptpay_id_masked).toBe(true);
+      expect(JSON.stringify(data)).not.toContain(NATIONAL_ID);
+    },
+  );
+
   it('gives nothing for a Draft or a Free Listing', async () => {
     const guest = await users.createUser({ label: 't26-none' });
     for (const overrides of [{ status: 'paused' }, { price: 0 }]) {

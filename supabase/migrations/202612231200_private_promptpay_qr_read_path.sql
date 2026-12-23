@@ -117,15 +117,24 @@ begin
   end if;
 
   v_promptpay_id := v_dest->>'promptpay_id';
-  -- A typed ID from before the QR was decoded can also be a national ID
+  -- The ID can fall back to the Studio's while the type describes another QR, so 13 digits
+  -- is treated as a national ID unless it is the same phone number as a phone Target
   v_digits := regexp_replace(coalesce(v_promptpay_id, ''), '[^0-9]', '', 'g');
-  if v_dest->>'target_type' = 'national_id'
-     or (v_dest->>'target_type' is null and length(v_digits) = 13) then
-    if v_dest->>'target_type' = 'national_id' then
-      v_digits := v_dest->>'target';
-    end if;
-    v_promptpay_id := 'x-xxxx-xxxxx-' || substr(v_digits, 11, 2) || '-' || substr(v_digits, 13, 1);
+  if v_dest->>'target_type' = 'national_id' then
+    v_digits := coalesce(v_dest->>'target', '');
     v_masked := true;
+  elsif length(v_digits) = 13 then
+    v_masked := not (
+      coalesce(v_dest->>'target_type', '') = 'phone'
+      and regexp_replace(v_digits, '^0066', '0') =
+        regexp_replace(regexp_replace(coalesce(v_dest->>'target', ''), '[^0-9]', '', 'g'), '^0066', '0')
+    );
+  end if;
+  if v_masked then
+    v_promptpay_id := case when v_digits ~ '^[0-9]{13}$'
+      then 'x-xxxx-xxxxx-' || substr(v_digits, 11, 2) || '-' || substr(v_digits, 13, 1)
+      else 'x-xxxx-xxxxx-xx-x'
+    end;
   end if;
 
   return jsonb_build_object(
