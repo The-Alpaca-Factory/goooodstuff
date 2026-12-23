@@ -8,6 +8,7 @@ import {
   type ListingOrigin,
 } from '../../utils/navigation';
 import type { Listing } from '../../types';
+import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface UpcomingSessionsProps {
   sessions: NonNullable<Listing['sessions']>;
@@ -22,10 +23,11 @@ export function UpcomingSessions({
   origin,
   requiresSignIn = false,
 }: UpcomingSessionsProps) {
+  const { t } = useListingTranslation();
   const language = useLanguage();
   return (
     <section
-      aria-label="Upcoming sessions"
+      aria-label={t('sessions.title')}
       className="rounded-2xl border border-border bg-card p-4"
     >
       <div className="flex items-center justify-between gap-2">
@@ -36,11 +38,11 @@ export function UpcomingSessions({
             aria-hidden="true"
           />
           <h2 className="text-[14px] font-bold text-foreground">
-            Upcoming sessions
+            {t('sessions.title')}
           </h2>
         </div>
         <span className="text-[11px] font-semibold text-muted-foreground">
-          Bangkok time (ICT)
+          {t('sessions.timezone')}
         </span>
       </div>
 
@@ -66,7 +68,7 @@ export function UpcomingSessions({
                 </p>
               </div>
               <span className="rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
-                Sold out
+                {t('sessions.soldOut')}
               </span>
             </div>
           ) : (
@@ -92,8 +94,11 @@ export function UpcomingSessions({
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/20 px-2.5 py-1 text-[11px] font-bold text-foreground">
                 <span>
-                  {session.remainingSeats} of {session.capacity}{' '}
-                  {session.remainingSeats === 1 ? 'seat' : 'seats'} left
+                  {t('sessions.seatsLeft', {
+                    count: session.remainingSeats,
+                    remaining: session.remainingSeats,
+                    capacity: session.capacity,
+                  })}
                 </span>
                 <ChevronRight size={13} />
               </span>

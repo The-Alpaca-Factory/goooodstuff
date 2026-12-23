@@ -122,13 +122,13 @@ export function useProfileActions({ setState, stateRef }: Params) {
         }
         void saveProfileToDb(dbPatch).then(({ error }) => {
           if (error) {
-            showToast('Could not save onboarding profile to Supabase');
+            showToast(i18n.t('common:onboardingSaveFailed'));
           }
         });
       }
 
       const firstName = cleanName.split(/\s+/)[0] || cleanName;
-      showToast(`Welcome to GOOOODSTUFF, ${firstName}!`);
+      showToast(i18n.t('common:welcomeName', { name: firstName }));
     },
     [user, saveProfileToDb, showToast, setState, stateRef],
   );

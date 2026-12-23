@@ -163,6 +163,25 @@ export function formatDatesTba(language: Language): string {
   return TEXT[language].datesTba;
 }
 
+export function formatDuration(hours: number, language: Language): string {
+  const text = TEXT[language];
+  if (hours < 1) {
+    return fill(text.durationMinutes, {
+      count: Math.max(15, Math.round(hours * 60)),
+    });
+  }
+  if (hours === 1) return fill(text.durationHour, { count: 1 });
+  return fill(text.durationHours, {
+    count: Number.isInteger(hours) ? hours : Number(hours.toFixed(1)),
+  });
+}
+
+export function formatSeatsLeft(count: number, language: Language): string {
+  if (count <= 0) return TEXT[language].soldOut;
+  const text = TEXT[language];
+  return fill(count === 1 ? text.seatLeft : text.seatsLeft, { count });
+}
+
 export function formatPartySummary(
   party: {
     adults: number;

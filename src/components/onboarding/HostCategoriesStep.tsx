@@ -4,6 +4,8 @@ import { ALL_CATEGORIES } from '../../data/listings';
 import { parseCustomCategories } from '../../utils/personalization';
 import { CategoryIcon } from '../CategoryIcon';
 import type { ListingCategory } from '../../types';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
+import { useCategoryLabel } from '../../i18n/useLabels';
 
 export interface HostCategoriesStepProps {
   selectedCategories: ListingCategory[];
@@ -15,16 +17,6 @@ export interface HostCategoriesStepProps {
   onContinue: () => void;
 }
 
-const HOST_CATEGORY_DESCRIPTIONS: Record<ListingCategory, string> = {
-  Craft: 'Pottery & making',
-  Food: 'Cooking & tastings',
-  Culture: 'Heritage & walks',
-  Wellness: 'Yoga & movement',
-  Outdoor: 'Kayaks & nature',
-  Social: 'Wine & meetups',
-  Other: 'Custom workshop category',
-};
-
 export function HostCategoriesStep({
   selectedCategories,
   otherSelected,
@@ -34,7 +26,9 @@ export function HostCategoriesStep({
   onChangeCustomCategoryText,
   onContinue,
 }: HostCategoriesStepProps) {
-  const [customError, setCustomError] = useState<string | null>(null);
+  const { t } = useAccountTranslation();
+  const categoryLabel = useCategoryLabel();
+  const [customError, setCustomError] = useState(false);
   const customInputRef = useRef<HTMLInputElement>(null);
   const shouldFocusRef = useRef(false);
 
@@ -57,21 +51,19 @@ export function HostCategoriesStep({
     if (!otherSelected) {
       shouldFocusRef.current = true;
     } else {
-      setCustomError(null);
+      setCustomError(false);
     }
     onToggleOther();
   };
 
   const handleContinueClick = () => {
     if (otherSelected && !customCategoryText.trim()) {
-      setCustomError(
-        'Please describe your workshop type, or tap Other again to deselect.',
-      );
+      setCustomError(true);
       customInputRef.current?.focus();
       return;
     }
     if (!hasSelection) return;
-    setCustomError(null);
+    setCustomError(false);
     onContinue();
   };
 
@@ -79,10 +71,10 @@ export function HostCategoriesStep({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          What type of workshop do you offer?
+          {t('host.categoriesTitle')}
         </h1>
         <p className="mt-2 text-[14px] leading-[1.4] text-muted-foreground">
-          You can edit this later in your studio settings.
+          {t('host.categoriesSubtitle')}
         </p>
 
         <div className="mt-6 grid grid-cols-2 gap-2.5">
@@ -129,14 +121,16 @@ export function HostCategoriesStep({
 
                 <div className="mt-1.5">
                   <p className="text-[13px] font-bold leading-[1.4]">
-                    {category}
+                    {categoryLabel(category)}
                   </p>
                   <p
                     className={`text-[11px] leading-[1.4] ${
                       selected ? 'text-white/70' : 'text-muted-foreground'
                     }`}
                   >
-                    {HOST_CATEGORY_DESCRIPTIONS[category]}
+                    {category === 'Other'
+                      ? t('host.customCategoryHint')
+                      : t(`categoryHints.${category}`)}
                   </p>
                 </div>
               </button>
@@ -165,13 +159,15 @@ export function HostCategoriesStep({
               </div>
 
               <div>
-                <p className="text-[13px] font-bold leading-[1.4]">Other</p>
+                <p className="text-[13px] font-bold leading-[1.4]">
+                  {t('interests.other')}
+                </p>
                 <p
                   className={`text-[11px] leading-[1.4] ${
                     otherSelected ? 'text-white/70' : 'text-muted-foreground'
                   }`}
                 >
-                  Something else you&apos;d love to try
+                  {t('interests.otherHint')}
                 </p>
               </div>
             </div>
@@ -195,7 +191,7 @@ export function HostCategoriesStep({
               htmlFor="host-onboarding-custom-category"
               className="mb-1.5 block text-[13px] font-bold text-foreground"
             >
-              Your workshop type <span className="text-destructive">*</span>
+              {t('host.typeLabel')} <span className="text-destructive">*</span>
             </label>
             <input
               ref={customInputRef}
@@ -205,10 +201,10 @@ export function HostCategoriesStep({
               onChange={(e) => {
                 const next = e.target.value;
                 onChangeCustomCategoryText(next);
-                if (customError && next.trim()) setCustomError(null);
+                if (customError && next.trim()) setCustomError(false);
               }}
-              placeholder="e.g. Perfume making, Film photography, Floral design"
-              aria-invalid={Boolean(customError)}
+              placeholder={t('interests.placeholder')}
+              aria-invalid={customError}
               aria-describedby={
                 customError
                   ? 'host-onboarding-custom-category-error'
@@ -226,7 +222,7 @@ export function HostCategoriesStep({
                 role="alert"
                 className="mt-1.5 text-[12.5px] font-medium text-destructive"
               >
-                {customError}
+                {t('host.typeError')}
               </p>
             )}
           </div>
@@ -244,7 +240,7 @@ export function HostCategoriesStep({
               : 'bg-border text-muted-foreground opacity-100!'
           }`}
         >
-          <span>CONTINUE</span>
+          <span>{t('role.continue')}</span>
           <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
       </div>

@@ -40,6 +40,7 @@ import {
   hostPolicyHelper,
   hostPolicyLabel,
 } from '../../i18n/hostText';
+import { useCategoryLabel, useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface ListingPromptPaySectionProps {
   sectionRef: RefObject<HTMLElement | null>;
@@ -60,6 +61,8 @@ export function ListingPromptPaySection({
 }: ListingPromptPaySectionProps) {
   const language = useLanguage();
   const { t } = useHostListingTranslation();
+  const categoryName = useCategoryLabel();
+  const neighborhoodName = useNeighborhoodLabel();
   const [isQrUploading, setIsQrUploading] = useState(false);
   const startQrUpload: StartUpload = () => {
     const finishUpload = onUploadStart();
@@ -93,7 +96,10 @@ export function ListingPromptPaySection({
 
   const selectedCategories = normalizeListingCategories(values.categories);
   const customCategories = parseCustomCategories(values.customCategoriesText);
-  const allCategoryLabels = [...selectedCategories, ...customCategories];
+  const allCategoryLabels = [
+    ...selectedCategories.map(categoryName),
+    ...customCategories,
+  ];
   const policyMeta = getCancellationPolicyMeta(values.cancellationPolicy);
   const coverPhoto = values.images[0];
 
@@ -294,9 +300,9 @@ export function ListingPromptPaySection({
               <span className="truncate">
                 {values.useStudioLocation && studioHasDefault
                   ? t('summary.atStudio', {
-                      neighborhood:
-                        activeStudio?.primary_neighborhood ||
-                        t('summary.bangkok'),
+                      neighborhood: activeStudio?.primary_neighborhood
+                        ? neighborhoodName(activeStudio.primary_neighborhood)
+                        : t('summary.bangkok'),
                     })
                   : hasValidMapsUrl
                     ? t('summary.mapsAdded')

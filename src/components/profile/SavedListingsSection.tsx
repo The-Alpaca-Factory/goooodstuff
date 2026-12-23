@@ -2,9 +2,10 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { ChevronRight, Compass, Heart, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatPrice } from '../../utils/format';
+import { formatDuration, formatPrice } from '../../utils/format';
 import { createListingNavState } from '../../utils/navigation';
 import type { Listing } from '../../types';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface SavedListingsSectionProps {
   savedListings: Listing[];
@@ -17,6 +18,7 @@ export function SavedListingsSection({
 }: SavedListingsSectionProps) {
   const language = useLanguage();
   const { t } = useProfileTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
   return (
     <section aria-label={t('saved.title')}>
       <div className="flex items-baseline justify-between">
@@ -81,9 +83,11 @@ export function SavedListingsSection({
                     {listing.rating.toFixed(1)}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="truncate">{listing.neighborhood}</span>
+                  <span className="truncate">
+                    {neighborhoodName(listing.neighborhood)}
+                  </span>
                   <span aria-hidden="true">·</span>
-                  <span>{listing.durationLabel}</span>
+                  <span>{formatDuration(listing.durationHours, language)}</span>
                 </p>
                 <p className="mt-1 text-[13px] font-bold text-foreground">
                   {formatPrice(listing.price, language)}{' '}

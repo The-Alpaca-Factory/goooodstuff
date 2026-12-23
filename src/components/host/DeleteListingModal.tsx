@@ -5,6 +5,7 @@ import { Trans } from 'react-i18next';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import type { Listing } from '../../types';
 import { formatPrice } from '../../utils/format';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface DeleteListingModalProps {
   listing: Listing | null;
@@ -21,6 +22,7 @@ export function DeleteListingModal({
 }: DeleteListingModalProps) {
   const language = useLanguage();
   const { t } = useHostDashboardTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
   useEffect(() => {
     if (!listing) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -74,7 +76,7 @@ export function DeleteListingModal({
               }
               values={{
                 title: listing.title,
-                neighborhood: listing.neighborhood,
+                neighborhood: neighborhoodName(listing.neighborhood),
                 price: formatPrice(listing.price, language),
               }}
               components={{

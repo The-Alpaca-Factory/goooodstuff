@@ -16,7 +16,6 @@ import {
 import { Link } from 'react-router-dom';
 import { formatPrice } from '../../utils/format';
 import { createListingNavState } from '../../utils/navigation';
-import { getListingCategoryLabel } from '../../utils/category';
 import {
   getCancellationChipLabel,
   type HostGuestMetrics,
@@ -24,6 +23,10 @@ import {
 import { CategoryIcon } from '../CategoryIcon';
 import type { Listing } from '../../types';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
+import {
+  useListingCategoryLabel,
+  useNeighborhoodLabel,
+} from '../../i18n/useLabels';
 
 interface HostListingCardProps {
   listing: Listing;
@@ -48,6 +51,8 @@ export function HostListingCard({
 }: HostListingCardProps) {
   const language = useLanguage();
   const { t } = useHostDashboardTranslation();
+  const categoryName = useListingCategoryLabel();
+  const neighborhoodName = useNeighborhoodLabel();
   const isDraft = listing.status === 'paused';
   const isFree = listing.price === 0;
   const {
@@ -90,7 +95,7 @@ export function HostListingCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold text-foreground">
               <CategoryIcon category={listing.category} size={11} />
-              {getListingCategoryLabel(listing)}
+              {categoryName(listing)}
             </span>
 
             {isDraft ? (
@@ -148,7 +153,8 @@ export function HostListingCard({
           </h2>
 
           <p className="mt-1 truncate text-[12px] font-medium text-muted-foreground">
-            {listing.neighborhood} · {getNextSlotLabel(listing, language)} ·{' '}
+            {neighborhoodName(listing.neighborhood)} ·{' '}
+            {getNextSlotLabel(listing, language)} ·{' '}
             <span className="font-bold text-foreground">
               {formatPrice(listing.price, language)}
             </span>

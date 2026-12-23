@@ -1,7 +1,7 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { useState } from 'react';
 import { useOnline } from '../../hooks/useConnectivity';
-import { HostOfflineReason } from './HostOfflineReason';
+import { OfflineReason } from '../OfflineReason';
 import {
   AlertTriangle,
   Calendar,
@@ -393,7 +393,10 @@ export function GuestRowCard({
       <div className="mt-3.5">
         {offline &&
           (isPendingVerification || isConfirmed || isRefundPending) && (
-            <HostOfflineReason action="guests" className="mb-2" />
+            <OfflineReason
+              action="check in, approve or reject"
+              className="mb-2"
+            />
           )}
         {isPendingVerification && liveBooking && (
           <div className="space-y-2.5">

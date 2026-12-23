@@ -35,8 +35,12 @@ import {
 } from '../checkout/checkout';
 import { parseOAuthCallbackError } from '../utils/oauthCallback';
 import { track } from '../services/analytics';
+import { useAccountTranslation } from '../i18n/useAccountTranslation';
+import { useAuthMessage } from '../i18n/useAuthMessage';
 
 export function LoginPage() {
+  const { t } = useAccountTranslation();
+  const authMessage = useAuthMessage();
   const location = useLocation();
   const navigate = useNavigate();
   const { clearToast, showToast } = useAppStore();
@@ -94,7 +98,7 @@ export function LoginPage() {
     trimCode: true,
     shortCodeMessage: 'Enter the 6-digit code sent to your email.',
     resendInfo: (address) =>
-      `A new 6-digit code was sent to ${address.trim().toLowerCase()}.`,
+      t('resendInfo', { email: address.trim().toLowerCase() }),
     clearInfoOnResend: true,
   });
 
@@ -174,7 +178,7 @@ export function LoginPage() {
       return;
     }
     track('login_completed', { method: 'password' });
-    showToast('Signed in to Goooodstuff!');
+    showToast(t('signedInToast'));
     navigate(destination, { replace: true });
   };
 
@@ -214,7 +218,7 @@ export function LoginPage() {
       setError(passwordError);
       return;
     }
-    showToast('Password changed. You are signed in.');
+    showToast(t('passwordChangedToast'));
     // The sign-in effect takes over and goes to the destination
     setChoosingPassword(false);
   };
@@ -239,7 +243,7 @@ export function LoginPage() {
         {/* The code already signed the User in, so leaving goes on to the app */}
         <OnboardingHeader
           onBack={() => setChoosingPassword(false)}
-          backLabel="Skip and keep the old password"
+          backLabel={t('login.skipPassword')}
         />
         <CreatePasswordStep
           password={newPassword}
@@ -269,10 +273,10 @@ export function LoginPage() {
             setStatusMessage(null);
             setView('forgot');
           }}
-          backLabel="Back to reset password"
+          backLabel={t('login.backToReset')}
         />
         <EmailVerifyStep
-          title="Check your email"
+          title={t('login.checkEmail')}
           email={email.trim()}
           otpCode={otp.code}
           submitting={submitting}
@@ -294,7 +298,7 @@ export function LoginPage() {
             setView('login');
             setError(null);
           }}
-          backLabel="Back to log in"
+          backLabel={t('login.backToLogin')}
         />
 
         <form
@@ -304,11 +308,10 @@ export function LoginPage() {
         >
           <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
             <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-              Reset password
+              {t('login.resetTitle')}
             </h1>
             <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-              Enter your email and we&apos;ll send you a 6-digit code to reset
-              your password.
+              {t('login.resetBody')}
             </p>
 
             <div className="mt-6">
@@ -316,7 +319,7 @@ export function LoginPage() {
                 htmlFor="forgot-email"
                 className="mb-2 block text-[14px] font-bold text-foreground"
               >
-                Email
+                {t('login.email')}
               </label>
               <input
                 id="forgot-email"
@@ -349,7 +352,7 @@ export function LoginPage() {
                   className="mt-0.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{error}</span>
+                <span>{authMessage(error)}</span>
               </p>
             )}
           </div>
@@ -371,11 +374,11 @@ export function LoginPage() {
                     className="animate-spin"
                     aria-hidden="true"
                   />
-                  <span>SENDING...</span>
+                  <span>{t('login.sending')}</span>
                 </>
               ) : (
                 <>
-                  <span>SEND CODE</span>
+                  <span>{t('login.sendCode')}</span>
                   <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
                 </>
               )}
@@ -390,11 +393,13 @@ export function LoginPage() {
     <main className="flex min-h-0 flex-1 flex-col bg-background">
       <OnboardingHeader
         onBack={() => navigate(isBookingRedirect ? '/discover' : '/')}
-        backLabel={isBookingRedirect ? 'Back to Discover' : 'Back to welcome'}
+        backLabel={t(
+          isBookingRedirect ? 'login.backToDiscover' : 'login.backToWelcome',
+        )}
       />
 
       {isFinishingAuth ? (
-        <LoadingScreen message="Signing you in…" />
+        <LoadingScreen message={t('login.signingIn')} />
       ) : (
         <form
           onSubmit={(e) => void handleLoginSubmit(e)}
@@ -403,7 +408,7 @@ export function LoginPage() {
         >
           <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
             <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-              {isBookingRedirect ? 'Sign in to book' : 'Log in'}
+              {t(isBookingRedirect ? 'login.signInToBook' : 'login.logIn')}
             </h1>
 
             {isBookingRedirect && (
@@ -414,10 +419,7 @@ export function LoginPage() {
                   className="shrink-0 text-success"
                   aria-hidden="true"
                 />
-                <span>
-                  You&apos;ll return right to your workshop booking after
-                  signing in.
-                </span>
+                <span>{t('login.returnNote')}</span>
               </div>
             )}
 
@@ -425,7 +427,7 @@ export function LoginPage() {
               <div>
                 <LoginGoogleButton
                   loading={googleLoading}
-                  label="Log in with Google"
+                  label={t('login.google')}
                   onClick={() => void handleGoogleSignIn()}
                 />
                 {oauthError && (
@@ -438,7 +440,7 @@ export function LoginPage() {
                       className="mt-0.5 shrink-0"
                       aria-hidden="true"
                     />
-                    <span>{oauthError}</span>
+                    <span>{authMessage(oauthError)}</span>
                   </div>
                 )}
               </div>
@@ -450,7 +452,7 @@ export function LoginPage() {
                   htmlFor="login-email"
                   className="mb-2 block text-[14px] font-bold text-foreground"
                 >
-                  Email
+                  {t('login.email')}
                 </label>
                 <input
                   id="login-email"
@@ -476,7 +478,7 @@ export function LoginPage() {
                   htmlFor="login-password"
                   className="mb-2 block text-[14px] font-bold text-foreground"
                 >
-                  Password
+                  {t('login.password')}
                 </label>
                 <div className="relative">
                   <input
@@ -498,9 +500,11 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={
-                      showPassword ? 'Hide password' : 'Show password'
-                    }
+                    aria-label={t(
+                      showPassword
+                        ? 'login.hidePassword'
+                        : 'login.showPassword',
+                    )}
                     className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
                   >
                     {showPassword ? (
@@ -522,7 +526,7 @@ export function LoginPage() {
                     className="mt-0.5 shrink-0"
                     aria-hidden="true"
                   />
-                  <span>{error}</span>
+                  <span>{authMessage(error)}</span>
                 </p>
               )}
             </div>
@@ -545,11 +549,11 @@ export function LoginPage() {
                     className="animate-spin"
                     aria-hidden="true"
                   />
-                  <span>Logging in...</span>
+                  <span>{t('login.loggingIn')}</span>
                 </>
               ) : (
                 <>
-                  <span>Log in</span>
+                  <span>{t('login.logIn')}</span>
                   <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
                 </>
               )}
@@ -564,16 +568,16 @@ export function LoginPage() {
                 }}
                 className="cursor-pointer text-[16px] font-bold text-foreground transition hover:opacity-75"
               >
-                Forgot password?
+                {t('login.forgot')}
               </button>
 
               <p className="flex items-center gap-2 text-[14px] text-muted-foreground">
-                <span>Don&apos;t have an account yet?</span>
+                <span>{t('login.noAccount')}</span>
                 <Link
                   to={signUpHref}
                   className="text-[16px] font-bold text-foreground transition hover:opacity-75"
                 >
-                  Sign up
+                  {t('login.signUp')}
                 </Link>
               </p>
             </div>

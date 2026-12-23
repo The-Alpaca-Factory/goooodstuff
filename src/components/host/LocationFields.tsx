@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 import { Link2, MapPin, Repeat } from 'lucide-react';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface LocationFieldsProps {
   googleMapsInputRef?: RefObject<HTMLInputElement | null>;
@@ -40,6 +41,7 @@ export function LocationFields({
   onToggleSaveAsStudioDefault,
 }: LocationFieldsProps) {
   const { t } = useHostListingTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
   const showingStudioCard = studioHasDefault && useStudioLocation;
 
   if (showingStudioCard) {
@@ -54,7 +56,9 @@ export function LocationFields({
               </div>
               <p className="mt-2 text-[14px] font-bold text-foreground">
                 {studioName || t('location.yourStudio')}
-                {studioNeighborhood ? ` · ${studioNeighborhood}` : ''}
+                {studioNeighborhood
+                  ? ` · ${neighborhoodName(studioNeighborhood)}`
+                  : ''}
               </p>
               {studioMeetingPoint && (
                 <p className="mt-0.5 text-[13px] text-foreground/85">

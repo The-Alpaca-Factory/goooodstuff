@@ -11,6 +11,7 @@ import type {
   HostStatusFilter,
 } from '../../utils/hostGuestsBuckets';
 import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface GuestSummaryPanelProps {
   listing: Listing;
@@ -29,6 +30,7 @@ export function GuestSummaryPanel({
 }: GuestSummaryPanelProps) {
   const language = useLanguage();
   const { t } = useHostGuestsTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
   const isPaused = listing.status === 'paused';
 
   return (
@@ -141,8 +143,8 @@ export function GuestSummaryPanel({
               </span>
             </div>
             <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-              {listing.neighborhood} · {formatPrice(listing.price, language)}{' '}
-              {formatAdultUnit(language)}
+              {neighborhoodName(listing.neighborhood)} ·{' '}
+              {formatPrice(listing.price, language)} {formatAdultUnit(language)}
               {selectedDate !== 'all'
                 ? ` · ${formatDateShort(selectedDate, language)}`
                 : ''}

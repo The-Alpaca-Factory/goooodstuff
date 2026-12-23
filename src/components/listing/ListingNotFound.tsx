@@ -2,8 +2,10 @@ import { Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { OfflineScreen } from '../OfflineScreen';
 import { useOnline } from '../../hooks/useConnectivity';
+import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 export function ListingNotFound({ onRetry }: { onRetry?: () => void }) {
+  const { t } = useListingTranslation();
   const online = useOnline();
   if (!online && onRetry) {
     return <OfflineScreen onRetry={onRetry} what="this listing" />;
@@ -14,17 +16,14 @@ export function ListingNotFound({ onRetry }: { onRetry?: () => void }) {
         <Sparkles size={26} />
       </div>
       <h1 className="gs-title mt-5 text-3xl text-foreground">
-        Listing not found
+        {t('notFound.title')}
       </h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        This listing may be paused, moved, or no longer available. Explore
-        what&apos;s on in Bangkok right now.
-      </p>
+      <p className="mt-2 text-sm text-muted-foreground">{t('notFound.body')}</p>
       <Link
         to="/discover"
         className="gs-btn mt-6 w-full max-w-[260px] bg-brand px-6 text-brand-foreground"
       >
-        Back to Discover
+        {t('notFound.back')}
       </Link>
     </div>
   );

@@ -1,7 +1,7 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { Clock, Loader2, Lock, LockOpen } from 'lucide-react';
 import { useOnline } from '../../hooks/useConnectivity';
-import { HostOfflineReason } from './HostOfflineReason';
+import { OfflineReason } from '../OfflineReason';
 import { formatDateShort } from '../../utils/format';
 import type { Session } from '../../types';
 import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
@@ -169,7 +169,7 @@ export function GuestDateFilter({
               </div>
             );
           })}
-          {offline && <HostOfflineReason action="session" />}
+          {offline && <OfflineReason action="change a Session" />}
         </div>
       )}
     </section>

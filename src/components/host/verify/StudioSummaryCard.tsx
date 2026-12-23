@@ -5,11 +5,17 @@ import type { ListingCategory } from '../../../types';
 import type { StudioSummaryView } from '../../../utils/studioApplicationDisplay';
 import { CategoryIcon } from '../../CategoryIcon';
 import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
+import {
+  useCategoryLabel,
+  useNeighborhoodLabel,
+} from '../../../i18n/useLabels';
 
 const VALID_CATEGORIES = new Set<string>(ALL_CATEGORIES);
 
 export function StudioSummaryCard({ summary }: { summary: StudioSummaryView }) {
   const { t } = useHostStudioTranslation();
+  const categoryName = useCategoryLabel();
+  const neighborhoodName = useNeighborhoodLabel();
   return (
     <section
       aria-label={t('verify.summaryLabel')}
@@ -26,7 +32,11 @@ export function StudioSummaryCard({ summary }: { summary: StudioSummaryView }) {
             </h2>
             <p className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-semibold text-muted-foreground">
               <MapPin size={11} strokeWidth={2.3} aria-hidden="true" />
-              <span className="truncate">{summary.neighborhood}</span>
+              <span className="truncate">
+                {summary.neighborhood === 'Bangkok'
+                  ? t('verify.bangkok')
+                  : neighborhoodName(summary.neighborhood)}
+              </span>
             </p>
           </div>
         </div>
@@ -59,7 +69,11 @@ export function StudioSummaryCard({ summary }: { summary: StudioSummaryView }) {
                   strokeWidth={2.3}
                 />
               )}
-              <span>{cat}</span>
+              <span>
+                {VALID_CATEGORIES.has(cat)
+                  ? categoryName(cat as ListingCategory)
+                  : cat}
+              </span>
             </span>
           ))}
 

@@ -1,6 +1,7 @@
 import { ArrowLeft, X } from 'lucide-react';
 import type { ListingVideo } from '../../types';
 import { ListingVideoPlayer } from './ListingVideoPlayer';
+import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface ListingVideoHeroProps {
   video: ListingVideo;
@@ -13,6 +14,7 @@ export function ListingVideoHero({
   onBack,
   onClose,
 }: ListingVideoHeroProps) {
+  const { t } = useListingTranslation();
   return (
     <div className="relative aspect-[9/16] max-h-[calc(100dvh-96px)] w-full shrink-0 overflow-hidden bg-black">
       <ListingVideoPlayer video={video} />
@@ -20,7 +22,7 @@ export function ListingVideoHero({
         <button
           type="button"
           onClick={onBack}
-          aria-label="Go back"
+          aria-label={t('goBack')}
           className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
         >
           <ArrowLeft size={19} />
@@ -28,7 +30,7 @@ export function ListingVideoHero({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close video"
+          aria-label={t('closeVideo')}
           className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
         >
           <X size={19} />

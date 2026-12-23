@@ -5,6 +5,8 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
+import { useAuthMessage } from '../../i18n/useAuthMessage';
 
 const OTP_LENGTH = 6;
 
@@ -21,7 +23,7 @@ export interface EmailVerifyStepProps {
 }
 
 export function EmailVerifyStep({
-  title = 'Verify your email',
+  title,
   email,
   otpCode,
   submitting,
@@ -31,6 +33,8 @@ export function EmailVerifyStep({
   onResend,
   onSubmit,
 }: EmailVerifyStepProps) {
+  const { t } = useAccountTranslation();
+  const authMessage = useAuthMessage();
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const digits = Array.from({ length: OTP_LENGTH }, (_, i) => otpCode[i] ?? '');
   const canVerify = otpCode.length === OTP_LENGTH && !submitting;
@@ -93,10 +97,10 @@ export function EmailVerifyStep({
     >
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          {title}
+          {title ?? t('verify.title')}
         </h1>
         <p className="mt-2 text-[14px] leading-[1.45] text-muted-foreground">
-          A 6 digit code has been sent to
+          {t('verify.sentTo')}
           <br />
           <span className="break-all">{email}</span>
         </p>
@@ -106,7 +110,7 @@ export function EmailVerifyStep({
             id="otp-label"
             className="mb-2 block text-[14px] font-bold text-foreground"
           >
-            OTP
+            {t('verify.otp')}
           </span>
 
           <div
@@ -126,7 +130,10 @@ export function EmailVerifyStep({
                 autoFocus={index === 0}
                 maxLength={OTP_LENGTH}
                 value={digit}
-                aria-label={`Digit ${index + 1} of ${OTP_LENGTH}`}
+                aria-label={t('verify.digit', {
+                  number: index + 1,
+                  total: OTP_LENGTH,
+                })}
                 aria-invalid={Boolean(error)}
                 onChange={(e) => updateDigit(index, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(index, e)}
@@ -141,14 +148,14 @@ export function EmailVerifyStep({
           </div>
 
           <div className="mt-4 flex items-center gap-2 text-[14px] text-muted-foreground">
-            <span>Didn&apos;t get the code?</span>
+            <span>{t('verify.noCode')}</span>
             <button
               type="button"
               disabled={submitting}
               onClick={onResend}
               className="cursor-pointer text-[16px] font-bold text-foreground transition hover:opacity-75 disabled:opacity-50"
             >
-              Resend
+              {t('verify.resend')}
             </button>
           </div>
 
@@ -176,7 +183,7 @@ export function EmailVerifyStep({
                 className="mt-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span>{error}</span>
+              <span>{authMessage(error)}</span>
             </p>
           )}
         </div>
@@ -195,10 +202,10 @@ export function EmailVerifyStep({
           {submitting ? (
             <>
               <Loader2 size={17} className="animate-spin" aria-hidden="true" />
-              <span>Verifying...</span>
+              <span>{t('verify.verifying')}</span>
             </>
           ) : (
-            <span>Verify</span>
+            <span>{t('verify.verify')}</span>
           )}
         </button>
       </div>

@@ -32,12 +32,17 @@ describe('T16 (#331): PromptPay target columns', () => {
   });
 
   it('still saves a Listing from the live frontend, which writes only promptpay_id', async () => {
-    const { data, error } = await host.client
+    const { data: inserted, error } = await host.client
       .from('listings')
       .insert(listing({ promptpay_id: '0812345678' }))
-      .select('promptpay_id, promptpay_target_type, promptpay_target')
+      .select('id')
       .single();
     expect(error).toBeNull();
+    const { data } = await admin
+      .from('listings')
+      .select('promptpay_id, promptpay_target_type, promptpay_target')
+      .eq('id', inserted!.id)
+      .single();
     expect(data).toEqual({
       promptpay_id: '0812345678',
       promptpay_target_type: null,

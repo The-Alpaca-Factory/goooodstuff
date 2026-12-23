@@ -111,6 +111,7 @@ export default {
     submitting: 'SUBMITTING...',
     resubmit: 'RESUBMIT FOR VERIFICATION',
     submit: 'SUBMIT FOR VERIFICATION',
+    bangkok: 'Bangkok',
   },
   verified: {
     label: 'Verified Studio status',

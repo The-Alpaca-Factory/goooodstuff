@@ -45,6 +45,7 @@ import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
 import type { Listing } from '../../types';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import { hostErrorText } from '../../i18n/hostText';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface DashboardErrorState {
   message: string;
@@ -64,6 +65,7 @@ interface BusyListingAction {
 export default function HostDashboardPage() {
   const { showToast } = useAppStore();
   const { t } = useHostDashboardTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
   const location = useLocation();
@@ -317,7 +319,9 @@ export default function HostDashboardPage() {
                 <p className="truncate text-[11.5px] font-medium text-muted-foreground">
                   {hasStudio
                     ? t('studioLine', {
-                        neighborhood: studioNeighborhood || t('bangkok'),
+                        neighborhood: studioNeighborhood
+                          ? neighborhoodName(studioNeighborhood)
+                          : t('bangkok'),
                       })
                     : t('setUpStudio')}
                 </p>

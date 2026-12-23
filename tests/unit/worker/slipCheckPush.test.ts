@@ -2,7 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendPush = vi.hoisted(() => vi.fn());
-vi.mock('../../../worker/push', () => ({ sendPush }));
+vi.mock('../../../worker/push', () => ({
+  sendPush,
+  isPushEnabled: () => true,
+}));
+// The pushes go out after the response, once the language is read
+const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 import type {
   PaymentVerifier,
@@ -174,12 +179,14 @@ describe('Slip Check pushes', () => {
   it('tells the Guest and the Host on a pass, and not to review', async () => {
     const db = setup();
     await processSlipCheck(message(), deps(db, result('passed', '200000')));
+    await settle();
     expect(pushed()).toEqual([GUEST_CONFIRMED, HOST_CONFIRMED]);
   });
 
   it('tells the Guest of a duplicate reject, and not the Host', async () => {
     const db = setup('active');
     await processSlipCheck(message(), deps(db, result('passed', '200000')));
+    await settle();
     expect(pushed()).toEqual([
       {
         userId: 'u1',
@@ -204,6 +211,7 @@ describe('Slip Check pushes', () => {
       notFoundRetried: true,
     } as never;
     await processSlipCheck(msg, d);
+    await settle();
     expect(pushed()).toEqual([HOST_REVIEW]);
   });
 
@@ -211,6 +219,7 @@ describe('Slip Check pushes', () => {
     const db = setup();
     db.rpcResults.system_confirm_booking = { error: { code: '22023' } };
     await processSlipCheck(message(), deps(db, result('passed', '200000')));
+    await settle();
     expect(pushed()).toEqual([HOST_REVIEW]);
   });
 
@@ -227,6 +236,7 @@ describe('Slip Check pushes', () => {
       return rpc(name, args);
     };
     await processSlipCheck(message(), d);
+    await settle();
     expect(pushed()).toEqual([]);
   });
 
@@ -234,6 +244,7 @@ describe('Slip Check pushes', () => {
     const db = setup();
     const d = deps(db, { kind: 'retry', rawCode: '200502', reason: 'down' });
     await processSlipCheck(message(SLIP_CHECK_MAX_ATTEMPTS), d);
+    await settle();
     expect(pushed()).toEqual([HOST_REVIEW]);
   });
 
@@ -241,18 +252,21 @@ describe('Slip Check pushes', () => {
     const db = setup();
     const d = deps(db, result('passed', '200000'));
     await handleJobError(message(SLIP_CHECK_MAX_ATTEMPTS), d, new Error('x'));
+    await settle();
     expect(pushed()).toEqual([HOST_REVIEW]);
   });
 
   it('sends no second push when a job is redelivered', async () => {
     const left = setup();
     await processSlipCheck(message(), deps(left, result('mismatch', '200402')));
+    await settle();
     expect(pushed()).toEqual([HOST_REVIEW]);
     sendPush.mockClear();
     // Still pending, with its result already recorded
     const again = message(2);
     const d = deps(left, result('mismatch', '200402'));
     await processSlipCheck(again, d);
+    await settle();
     expect(d.verifier.verify).not.toHaveBeenCalled();
     expect(again.ack).toHaveBeenCalled();
     expect(pushed()).toEqual([]);
@@ -262,6 +276,7 @@ describe('Slip Check pushes', () => {
     confirmed.tables.bookings[0].status = 'confirmed';
     const redo = message(2);
     await processSlipCheck(redo, deps(confirmed, result('passed', '200000')));
+    await settle();
     expect(redo.ack).toHaveBeenCalled();
     expect(pushed()).toEqual([]);
   });
@@ -271,6 +286,7 @@ describe('Slip Check pushes', () => {
     const d = deps(db, { kind: 'retry', rawCode: '200502', reason: 'down' });
     const msg = message(1);
     await processSlipCheck(msg, d);
+    await settle();
     expect(msg.retry).toHaveBeenCalled();
     expect(pushed()).toEqual([]);
   });
@@ -288,6 +304,7 @@ describe('Slip Check pushes', () => {
     };
     const msg = message();
     await processSlipCheck(msg, d);
+    await settle();
     expect(msg.ack).toHaveBeenCalled();
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     error.mockRestore();
@@ -302,6 +319,7 @@ describe('Slip Check pushes', () => {
       fetchImpl: (async () => new Response('no', { status: 500 })) as never,
     };
     await processSlipCheck(message(), d);
+    await settle();
     expect(pushed()).toEqual([GUEST_CONFIRMED, HOST_CONFIRMED]);
     warn.mockRestore();
     error.mockRestore();
@@ -310,6 +328,7 @@ describe('Slip Check pushes', () => {
   it('puts none of the private details in a text', async () => {
     const db = setup();
     await processSlipCheck(message(), deps(db, result('passed', '200000')));
+    await settle();
     const text = JSON.stringify(sendPush.mock.calls.map((c) => c[2]));
     for (const secret of ['Somchai', '500', 'GS-1', 'REF1']) {
       expect(text).not.toContain(secret);

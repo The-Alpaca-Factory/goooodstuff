@@ -8,7 +8,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useOnline } from '../../hooks/useConnectivity';
-import { HostOfflineReason } from './HostOfflineReason';
+import { OfflineReason } from '../OfflineReason';
 import type { ListingStatus, StudioVerificationStatus } from '../../types';
 import type { WizardStep } from '../../utils/listingForm';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
@@ -100,7 +100,7 @@ export function ListingFormFooter({
         </p>
       )}
 
-      {offline && <HostOfflineReason action="save" className="mb-2.5" />}
+      {offline && <OfflineReason action="save or publish" className="mb-2.5" />}
 
       {isUploading && (
         <p

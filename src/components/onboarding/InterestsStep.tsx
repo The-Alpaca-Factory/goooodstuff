@@ -4,6 +4,8 @@ import { ALL_CATEGORIES } from '../../data/listings';
 import { parseCustomCategories } from '../../utils/personalization';
 import { CategoryIcon } from '../CategoryIcon';
 import type { ListingCategory } from '../../types';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
+import { useCategoryLabel } from '../../i18n/useLabels';
 
 export interface InterestsStepProps {
   selectedInterests: ListingCategory[];
@@ -15,16 +17,6 @@ export interface InterestsStepProps {
   onContinue: () => void;
 }
 
-const CATEGORY_VIBE_HINTS: Record<ListingCategory, string> = {
-  Craft: 'Pottery & making',
-  Food: 'Cooking & tastings',
-  Culture: 'Heritage & walks',
-  Wellness: 'Yoga & movement',
-  Outdoor: 'Kayaks & nature',
-  Social: 'Wine & meetups',
-  Other: 'Something unique',
-};
-
 export function InterestsStep({
   selectedInterests,
   otherSelected,
@@ -34,7 +26,9 @@ export function InterestsStep({
   onChangeCustomInterestText,
   onContinue,
 }: InterestsStepProps) {
-  const [customError, setCustomError] = useState<string | null>(null);
+  const { t } = useAccountTranslation();
+  const categoryLabel = useCategoryLabel();
+  const [customError, setCustomError] = useState(false);
   const customInputRef = useRef<HTMLInputElement>(null);
   const shouldFocusRef = useRef(false);
 
@@ -57,21 +51,19 @@ export function InterestsStep({
     if (!otherSelected) {
       shouldFocusRef.current = true;
     } else {
-      setCustomError(null);
+      setCustomError(false);
     }
     onToggleOther();
   };
 
   const handleContinueClick = () => {
     if (otherSelected && !customInterestText.trim()) {
-      setCustomError(
-        'Please tell us what sparks your curiosity, or tap Other again to deselect.',
-      );
+      setCustomError(true);
       customInputRef.current?.focus();
       return;
     }
     if (!hasSelection) return;
-    setCustomError(null);
+    setCustomError(false);
     onContinue();
   };
 
@@ -79,10 +71,10 @@ export function InterestsStep({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          What sparks your curiosity?
+          {t('interests.title')}
         </h1>
         <p className="mt-2 text-[14px] leading-[1.4] text-muted-foreground">
-          Pick as many as you like — we&apos;ll tailor Discover for you.
+          {t('interests.subtitle')}
         </p>
 
         <div className="mt-6 grid grid-cols-2 gap-2.5">
@@ -129,14 +121,14 @@ export function InterestsStep({
 
                 <div className="mt-1.5">
                   <p className="text-[13px] font-bold leading-[1.4]">
-                    {category}
+                    {categoryLabel(category)}
                   </p>
                   <p
                     className={`text-[11px] leading-[1.4] ${
                       selected ? 'text-white/70' : 'text-muted-foreground'
                     }`}
                   >
-                    {CATEGORY_VIBE_HINTS[category]}
+                    {t(`categoryHints.${category}`)}
                   </p>
                 </div>
               </button>
@@ -165,13 +157,15 @@ export function InterestsStep({
               </div>
 
               <div>
-                <p className="text-[13px] font-bold leading-[1.4]">Other</p>
+                <p className="text-[13px] font-bold leading-[1.4]">
+                  {t('interests.other')}
+                </p>
                 <p
                   className={`text-[11px] leading-[1.4] ${
                     otherSelected ? 'text-white/70' : 'text-muted-foreground'
                   }`}
                 >
-                  Something else you&apos;d love to try
+                  {t('interests.otherHint')}
                 </p>
               </div>
             </div>
@@ -195,7 +189,7 @@ export function InterestsStep({
               htmlFor="guest-onboarding-custom-interest"
               className="mb-1.5 block text-[13px] font-bold text-foreground"
             >
-              Custom workshop interest{' '}
+              {t('interests.customLabel')}{' '}
               <span className="text-destructive">*</span>
             </label>
             <input
@@ -206,10 +200,10 @@ export function InterestsStep({
               onChange={(e) => {
                 const next = e.target.value;
                 onChangeCustomInterestText(next);
-                if (customError && next.trim()) setCustomError(null);
+                if (customError && next.trim()) setCustomError(false);
               }}
-              placeholder="e.g. Perfume making, Film photography, Floral design"
-              aria-invalid={Boolean(customError)}
+              placeholder={t('interests.placeholder')}
+              aria-invalid={customError}
               aria-describedby={
                 customError
                   ? 'guest-onboarding-custom-interest-error'
@@ -227,7 +221,7 @@ export function InterestsStep({
                 role="alert"
                 className="mt-1.5 text-[12.5px] font-medium text-destructive"
               >
-                {customError}
+                {t('interests.error')}
               </p>
             )}
           </div>
@@ -245,7 +239,7 @@ export function InterestsStep({
               : 'bg-border text-muted-foreground opacity-100!'
           }`}
         >
-          <span>CONTINUE</span>
+          <span>{t('role.continue')}</span>
           <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
       </div>

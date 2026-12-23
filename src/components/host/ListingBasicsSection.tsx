@@ -17,6 +17,7 @@ import {
   type ListingFormApi,
 } from './useListingForm';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import { useCategoryLabel } from '../../i18n/useLabels';
 
 const SKILL_KEYS = {
   'Beginner friendly': 'skill.beginner',
@@ -48,6 +49,7 @@ export function ListingBasicsSection({
   activeStudio,
 }: ListingBasicsSectionProps) {
   const { t } = useHostListingTranslation();
+  const categoryName = useCategoryLabel();
   const youthNoteText = (note: string): string => {
     if (note === 'Adults only (18+)') return t('kids.adultsOnly');
     if (note === 'Kids welcome') return t('kids.welcome');
@@ -194,12 +196,15 @@ export function ListingBasicsSection({
                                 : 'shrink-0 text-muted-foreground'
                             }
                           />
-                          <span className="truncate">{category}</span>
-                          {isStudioCategory && !active && (
-                            <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-muted-foreground">
-                              {t('basics.studioTag')}
-                            </span>
-                          )}
+                          {/* A long Thai name wraps, and the Studio tag moves under it */}
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span>{categoryName(category)}</span>
+                            {isStudioCategory && !active && (
+                              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-muted-foreground">
+                                {t('basics.studioTag')}
+                              </span>
+                            )}
+                          </span>
                         </span>
                         <span
                           aria-hidden="true"

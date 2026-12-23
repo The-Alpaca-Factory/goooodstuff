@@ -4,6 +4,8 @@ import {
   FAVORITE_NEIGHBORHOODS,
   parseCustomCategories,
 } from '../../utils/personalization';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 export interface NeighborhoodsStepProps {
   selectedAreas: string[];
@@ -16,17 +18,6 @@ export interface NeighborhoodsStepProps {
   onFinish: () => void;
 }
 
-const NEIGHBORHOOD_VIBE_HINTS: Record<string, string> = {
-  Ari: 'Cafes & indie craft',
-  'Phrom Phong': 'Food & home kitchens',
-  Thonglor: 'Wine bars & socials',
-  Sathorn: 'Skyline & wellness',
-  'Talad Noi': 'Historic alleys & art',
-  'Bang Krachao': "Bangkok's green lung",
-  'Saphan Khwai': 'Local studios',
-  'Phra Nakhon': 'Old town culture',
-};
-
 export function NeighborhoodsStep({
   selectedAreas,
   otherSelected,
@@ -37,7 +28,9 @@ export function NeighborhoodsStep({
   onChangeCustomAreaText,
   onFinish,
 }: NeighborhoodsStepProps) {
-  const [customError, setCustomError] = useState<string | null>(null);
+  const { t } = useAccountTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
+  const [customError, setCustomError] = useState(false);
   const customInputRef = useRef<HTMLInputElement>(null);
   const shouldFocusRef = useRef(false);
 
@@ -63,21 +56,19 @@ export function NeighborhoodsStep({
     if (!otherSelected) {
       shouldFocusRef.current = true;
     } else {
-      setCustomError(null);
+      setCustomError(false);
     }
     onToggleOther();
   };
 
   const handleFinishClick = () => {
     if (otherSelected && !customAreaText.trim()) {
-      setCustomError(
-        'Please enter your preferred Bangkok area, or tap Other again to deselect.',
-      );
+      setCustomError(true);
       customInputRef.current?.focus();
       return;
     }
     if (totalPicked === 0) return;
-    setCustomError(null);
+    setCustomError(false);
     onFinish();
   };
 
@@ -85,10 +76,10 @@ export function NeighborhoodsStep({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          Where do you like to hang out?
+          {t('areas.title')}
         </h1>
         <p className="mt-2 text-[14px] leading-[1.4] text-muted-foreground">
-          We&apos;ll boost workshops in your favorite areas
+          {t('areas.subtitle')}
         </p>
 
         <div className="mt-6 flex items-center justify-between gap-2">
@@ -117,14 +108,14 @@ export function NeighborhoodsStep({
                 aria-hidden="true"
               />
             )}
-            <span>Anywhere in Bangkok</span>
+            <span>{t('areas.anywhere')}</span>
           </button>
 
           {totalPicked > 0 && (
             <span className="text-[11px] font-medium text-muted-foreground">
               {allSelected && customCount === 0
-                ? 'All 8 areas'
-                : `${totalPicked} picked`}
+                ? t('areas.all', { count: FAVORITE_NEIGHBORHOODS.length })
+                : t('areas.picked', { count: totalPicked })}
             </span>
           )}
         </div>
@@ -166,13 +157,17 @@ export function NeighborhoodsStep({
                 </div>
 
                 <div className="mt-2">
-                  <p className="text-[13px] font-bold leading-[1.4]">{area}</p>
+                  <p className="text-[13px] font-bold leading-[1.4]">
+                    {neighborhoodName(area)}
+                  </p>
                   <p
                     className={`text-[10.5px] leading-[1.4] ${
                       selected ? 'text-white/70' : 'text-muted-foreground'
                     }`}
                   >
-                    {NEIGHBORHOOD_VIBE_HINTS[area] ?? 'Bangkok neighborhood'}
+                    {t(`areaHints.${area}` as 'areaHints.Ari', {
+                      defaultValue: t('areas.fallbackHint'),
+                    })}
                   </p>
                 </div>
               </button>
@@ -201,13 +196,15 @@ export function NeighborhoodsStep({
               </div>
 
               <div>
-                <p className="text-[13px] font-bold leading-[1.4]">Other</p>
+                <p className="text-[13px] font-bold leading-[1.4]">
+                  {t('interests.other')}
+                </p>
                 <p
                   className={`text-[11px] leading-[1.4] ${
                     otherSelected ? 'text-white/70' : 'text-muted-foreground'
                   }`}
                 >
-                  Something else you&apos;d love to try
+                  {t('areas.otherHint')}
                 </p>
               </div>
             </div>
@@ -231,7 +228,7 @@ export function NeighborhoodsStep({
               htmlFor="guest-onboarding-custom-area"
               className="mb-1.5 block text-[13px] font-bold text-foreground"
             >
-              Preferred neighborhood <span className="text-destructive">*</span>
+              {t('areas.preferred')} <span className="text-destructive">*</span>
             </label>
             <input
               ref={customInputRef}
@@ -241,10 +238,10 @@ export function NeighborhoodsStep({
               onChange={(e) => {
                 const next = e.target.value;
                 onChangeCustomAreaText(next);
-                if (customError && next.trim()) setCustomError(null);
+                if (customError && next.trim()) setCustomError(false);
               }}
-              placeholder="e.g. Ekkamai, Silom, Charoen Krung"
-              aria-invalid={Boolean(customError)}
+              placeholder={t('areas.placeholder')}
+              aria-invalid={customError}
               aria-describedby={
                 customError ? 'guest-onboarding-custom-area-error' : undefined
               }
@@ -260,7 +257,7 @@ export function NeighborhoodsStep({
                 role="alert"
                 className="mt-1.5 text-[12.5px] font-medium text-destructive"
               >
-                {customError}
+                {t('areas.error')}
               </p>
             )}
           </div>
@@ -278,7 +275,7 @@ export function NeighborhoodsStep({
               : 'bg-border text-muted-foreground opacity-100!'
           }`}
         >
-          <span>FINISH SETUP</span>
+          <span>{t('areas.finish')}</span>
           <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
       </div>

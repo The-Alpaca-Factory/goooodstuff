@@ -108,6 +108,7 @@ const th: SameKeys<typeof hostStudio> = {
     submitting: 'กำลังส่ง...',
     resubmit: 'ส่งตรวจสอบอีกครั้ง',
     submit: 'ส่งตรวจสอบ',
+    bangkok: 'กรุงเทพฯ',
   },
   verified: {
     label: 'สถานะสตูดิโอที่ผ่านการตรวจสอบ',

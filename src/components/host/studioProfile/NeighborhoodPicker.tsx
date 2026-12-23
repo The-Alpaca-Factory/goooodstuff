@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { Check, MapPin, Plus } from 'lucide-react';
 import { BANGKOK_NEIGHBORHOODS } from '../../../utils/neighborhoods';
 import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
+import { useNeighborhoodLabel } from '../../../i18n/useLabels';
 
 export function NeighborhoodPicker({
   sectionRef,
@@ -25,6 +26,7 @@ export function NeighborhoodPicker({
   onCustomChange: (value: string) => void;
 }) {
   const { t } = useHostStudioTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
   return (
     <div ref={sectionRef}>
       <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
@@ -69,7 +71,7 @@ export function NeighborhoodPicker({
                   aria-hidden="true"
                 />
               )}
-              <span>{preset.name}</span>
+              <span>{neighborhoodName(preset.name)}</span>
             </button>
           );
         })}

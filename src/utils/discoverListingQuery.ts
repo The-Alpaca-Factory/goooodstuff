@@ -134,11 +134,3 @@ export function countActiveFilters(filters: SheetFilters): number {
     filters.durationBuckets.length
   );
 }
-
-export function summarizeCategories(categories: string[]): string {
-  return categories.length === 0
-    ? 'All listings'
-    : categories.length === 1
-      ? categories[0]
-      : categories.join(', ');
-}

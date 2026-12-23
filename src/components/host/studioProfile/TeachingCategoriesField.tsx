@@ -3,6 +3,7 @@ import { ALL_CATEGORIES } from '../../../data/listings';
 import type { ListingCategory } from '../../../types';
 import { CategoryIcon } from '../../CategoryIcon';
 import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
+import { useCategoryLabel } from '../../../i18n/useLabels';
 
 export function TeachingCategoriesField({
   selectedCategories,
@@ -12,6 +13,7 @@ export function TeachingCategoriesField({
   onToggle: (category: ListingCategory) => void;
 }) {
   const { t } = useHostStudioTranslation();
+  const categoryName = useCategoryLabel();
   return (
     <div>
       <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
@@ -41,7 +43,7 @@ export function TeachingCategoriesField({
                     selected ? 'text-[var(--brand)]' : 'text-muted-foreground'
                   }
                 />
-                <span>{category}</span>
+                <span>{categoryName(category)}</span>
               </span>
               <span
                 aria-hidden="true"

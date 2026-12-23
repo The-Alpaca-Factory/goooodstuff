@@ -13,11 +13,6 @@ export default {
   retry: 'Retry',
   cancel: 'Cancel',
   workshopNotFound: 'Workshop not found',
-  offline: {
-    save: "You're offline. Reconnect to save or publish.",
-    guests: "You're offline. Reconnect to check in, approve or reject.",
-    session: "You're offline. Reconnect to change a Session.",
-  },
   notice: {
     optional:
       'Hosting paid workshops? Verify your Studio to unlock paid listings — free (฿0) workshops can be published anytime.',

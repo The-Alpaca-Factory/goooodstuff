@@ -3,6 +3,8 @@ import { GooodStuffLogo } from '../Brand';
 import { CatOnHillIllustration } from '../BrandIllustrations';
 import { CategoryIcon } from '../CategoryIcon';
 import type { ListingCategory, UserRole } from '../../types';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
+import { useCategoryLabel, useNeighborhoodLabel } from '../../i18n/useLabels';
 
 export interface CelebrationStepProps {
   name: string;
@@ -34,9 +36,13 @@ export function CelebrationStep({
   onSecondaryAction,
   onExploreDiscover,
 }: CelebrationStepProps) {
-  const firstName = name.trim().split(/\s+/)[0] || 'Explorer';
+  const { t } = useAccountTranslation();
+  const categoryLabel = useCategoryLabel();
+  const neighborhoodName = useNeighborhoodLabel();
+  const firstName = name.trim().split(/\s+/)[0] || t('celebration.explorer');
   const isHost = role === 'host';
-  const displayStudio = studioName?.trim() || `${firstName}'s Studio`;
+  const displayStudio =
+    studioName?.trim() || t('celebration.studioOf', { name: firstName });
   const cleanCustomCategories = customCategories
     .map((item) => item.trim())
     .filter(Boolean);
@@ -72,28 +78,28 @@ export function CelebrationStep({
         <CatOnHillIllustration className="h-auto w-[210px] max-w-full" />
 
         <h1 className="gs-title mt-3 text-center text-[40px] leading-[1.05] text-[var(--brand-foreground)]">
-          You&apos;re in, {firstName}!
+          {t('celebration.title', { name: firstName })}
         </h1>
 
         {isHost ? (
           <p className="mt-3 max-w-[310px] text-center text-[14px] font-bold leading-[1.45] text-[var(--brand-foreground)]">
             {displayStudio}
             <br />
-            is up and running on Goooodstuff
+            {t('celebration.hostLive')}
           </p>
         ) : (
           <p className="mt-3 text-center text-[14px] font-bold leading-[1.45] text-[var(--brand-foreground)]">
-            Follow your curiosity.
+            {t('celebration.curiosity')}
             <br />
-            See where it takes you.
+            {t('celebration.seeWhere')}
           </p>
         )}
 
         {visiblePills.length > 0 && (
           <div
-            aria-label={
-              isHost ? 'Your studio summary' : 'Your selected preferences'
-            }
+            aria-label={t(
+              isHost ? 'celebration.studioSummary' : 'celebration.preferences',
+            )}
             className="mt-3.5 flex max-w-[340px] flex-wrap items-center justify-center gap-2"
           >
             {visiblePills.map((pill) => (
@@ -112,13 +118,19 @@ export function CelebrationStep({
                 ) : (
                   <MapPin size={11} strokeWidth={2.4} aria-hidden="true" />
                 )}
-                <span>{pill.label}</span>
+                <span>
+                  {pill.kind === 'interest'
+                    ? categoryLabel(pill.label)
+                    : pill.kind === 'area'
+                      ? neighborhoodName(pill.label)
+                      : pill.label}
+                </span>
               </span>
             ))}
 
             {remainingCount > 0 && (
               <span className="inline-flex items-center rounded-full bg-[var(--ink)]/16 px-2.5 py-1 text-[11px] font-semibold text-success-foreground">
-                +{remainingCount} more
+                {t('celebration.more', { count: remainingCount })}
               </span>
             )}
           </div>
@@ -133,7 +145,11 @@ export function CelebrationStep({
         >
           <span>
             {primaryActionLabel ??
-              (isHost ? 'CREATE MY WORKSHOP' : 'START EXPLORING')}
+              t(
+                isHost
+                  ? 'celebration.createWorkshop'
+                  : 'celebration.startExploring',
+              )}
           </span>
           <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
@@ -144,7 +160,7 @@ export function CelebrationStep({
             onClick={secondaryHandler}
             className="cursor-pointer py-1 text-[13.5px] font-bold text-[var(--brand-foreground)] underline decoration-[var(--brand-foreground)]/60 decoration-2 underline-offset-4 transition hover:opacity-80"
           >
-            Go to Host Studio
+            {t('celebration.goToStudio')}
           </button>
         )}
       </div>

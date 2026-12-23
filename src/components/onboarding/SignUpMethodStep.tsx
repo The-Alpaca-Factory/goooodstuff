@@ -4,6 +4,8 @@ import { AlertCircle, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
 import { LoginGoogleButton } from '../auth/LoginGoogleButton';
 import { LoginOrDivider } from '../auth/LoginOrDivider';
 import { EXAMPLE_GUEST_EMAIL } from '../../utils/emailContactValidation';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
+import { useAuthMessage } from '../../i18n/useAuthMessage';
 
 export interface SignUpMethodStepProps {
   email: string;
@@ -28,6 +30,8 @@ export function SignUpMethodStep({
   onGoogleSignUp,
   onSubmitEmail,
 }: SignUpMethodStepProps) {
+  const { t } = useAccountTranslation();
+  const authMessage = useAuthMessage();
   const canContinue = Boolean(email.trim() && !submitting);
 
   return (
@@ -38,17 +42,17 @@ export function SignUpMethodStep({
     >
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          GET THE GOOOODSTUFF
+          {t('signup.title')}
         </h1>
         <p className="mt-2 text-[14px] leading-[1.45] text-muted-foreground">
-          Choose how you want to sign up
+          {t('signup.subtitle')}
         </p>
 
         <div className="mt-6 flex flex-col gap-4">
           <div>
             <LoginGoogleButton
               loading={googleLoading}
-              label="Sign up with Google"
+              label={t('signup.google')}
               onClick={onGoogleSignUp}
             />
             {oauthError && (
@@ -61,7 +65,7 @@ export function SignUpMethodStep({
                   className="mt-0.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{oauthError}</span>
+                <span>{authMessage(oauthError)}</span>
               </div>
             )}
           </div>
@@ -74,7 +78,7 @@ export function SignUpMethodStep({
                 htmlFor="signup-email"
                 className="mb-2 block text-[14px] font-bold text-foreground"
               >
-                Email
+                {t('login.email')}
               </label>
               <input
                 id="signup-email"
@@ -103,7 +107,7 @@ export function SignUpMethodStep({
                     className="mt-0.5 shrink-0"
                     aria-hidden="true"
                   />
-                  <span>{error}</span>
+                  <span>{authMessage(error)}</span>
                 </p>
               )}
             </div>
@@ -115,7 +119,7 @@ export function SignUpMethodStep({
                 className="shrink-0 text-success"
                 aria-hidden="true"
               />
-              <span>Used for booking confirmations and your e-tickets</span>
+              <span>{t('signup.emailUse')}</span>
             </div>
           </div>
         </div>
@@ -134,23 +138,23 @@ export function SignUpMethodStep({
           {submitting ? (
             <>
               <Loader2 size={17} className="animate-spin" aria-hidden="true" />
-              <span>SENDING CODE...</span>
+              <span>{t('signup.sendingCode')}</span>
             </>
           ) : (
             <>
-              <span>CONTINUE</span>
+              <span>{t('role.continue')}</span>
               <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
             </>
           )}
         </button>
 
         <p className="mt-3 flex items-center justify-center gap-2 text-center text-[14px] text-muted-foreground">
-          <span>Already have an account?</span>
+          <span>{t('role.haveAccount')}</span>
           <Link
             to={loginHref}
             className="text-[16px] font-bold text-foreground transition hover:opacity-75"
           >
-            Log in
+            {t('login.logIn')}
           </Link>
         </p>
       </div>

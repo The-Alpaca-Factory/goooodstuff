@@ -1,4 +1,5 @@
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
 import { MapPin } from 'lucide-react';
 import { FAVORITE_NEIGHBORHOODS } from '../../utils/personalization';
 import type { UserProfile } from '../../types';
@@ -15,6 +16,7 @@ export function NeighborhoodsSection({
   onToggleArea,
 }: NeighborhoodsSectionProps) {
   const { t } = useProfileTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
   return (
     <section aria-label={t('areas.title')}>
       <div className="flex items-baseline justify-between">
@@ -49,11 +51,7 @@ export function NeighborhoodsSection({
                 }
                 aria-hidden="true"
               />
-              <span>
-                {t(`areas.names.${area}` as 'areas.names.Ari', {
-                  defaultValue: area,
-                })}
-              </span>
+              <span>{neighborhoodName(area)}</span>
             </button>
           );
         })}

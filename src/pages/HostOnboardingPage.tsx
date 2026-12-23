@@ -26,10 +26,14 @@ import { NameStep } from '../components/onboarding/NameStep';
 import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 import { track } from '../services/analytics';
 import { EXAMPLE_HOST_EMAIL } from '../utils/emailContactValidation';
+import { useAccountTranslation } from '../i18n/useAccountTranslation';
+import { useAuthMessage } from '../i18n/useAuthMessage';
 
 type HostStep = 'account' | 'studioName' | 'categories' | 'location' | 'done';
 
 export function HostOnboardingPage() {
+  const { t } = useAccountTranslation();
+  const authMessage = useAuthMessage();
   const location = useLocation();
   const navigate = useNavigate();
   const { clearToast, showToast } = useAppStore();
@@ -70,9 +74,9 @@ export function HostOnboardingPage() {
     trimCode: true,
     shortCodeMessage: 'Enter the 6-digit code from your email.',
     sendInfo: (address) =>
-      `We sent a 6-digit verification code to ${address.trim().toLowerCase()}.`,
+      t('hostSendInfo', { email: address.trim().toLowerCase() }),
     resendInfo: (address) =>
-      `New code sent to ${address.trim().toLowerCase()}.`,
+      t('hostResendInfo', { email: address.trim().toLowerCase() }),
     clearInfoOnResend: false,
   });
 
@@ -133,7 +137,7 @@ export function HostOnboardingPage() {
     if (!email.trim()) {
       setEmail(verifiedEmail);
     }
-    showToast('Email verified — continue setting up your Studio!');
+    showToast(t('host.verifiedToast'));
     if (name.trim()) {
       setStep('studioName');
     }
@@ -215,10 +219,11 @@ export function HostOnboardingPage() {
 
   if (step === 'done') {
     const firstName = getHostFirstName(name);
-    const cleanStudio = studioName.trim() || `${firstName}'s Studio`;
+    const cleanStudio =
+      studioName.trim() || t('celebration.studioOf', { name: firstName });
     const primaryArea = derivePrimaryAreaFromAddress(studioAddress);
 
-    const readyMessage = `${cleanStudio} Studio Profile created — publish free workshops now or verify later for paid workshops.`;
+    const readyMessage = t('host.readyToast', { studio: cleanStudio });
 
     return (
       <CelebrationStep
@@ -228,7 +233,7 @@ export function HostOnboardingPage() {
         interests={teachingCategories}
         customCategories={parsedCustomCategories}
         savedAreas={[primaryArea]}
-        primaryActionLabel="CREATE MY WORKSHOP"
+        primaryActionLabel={t('celebration.createWorkshop')}
         onPrimaryAction={() => {
           showToast(readyMessage);
           navigate('/host/new', {
@@ -258,13 +263,13 @@ export function HostOnboardingPage() {
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <OnboardingHeader
         onBack={handleBack}
-        backLabel={
+        backLabel={t(
           step === 'studioName' && !includeAccountStep
-            ? 'Back to choose your path'
-            : 'Previous step'
-        }
+            ? 'back.choosePath'
+            : 'back.previous',
+        )}
         progressPercent={progressPercent}
-        progressLabel="Host sign up progress"
+        progressLabel={t('header.hostProgress')}
       />
 
       {step === 'studioName' &&
@@ -277,9 +282,7 @@ export function HostOnboardingPage() {
               aria-hidden="true"
             />
             <div>
-              <p className="font-bold text-destructive">
-                Host Verification feedback
-              </p>
+              <p className="font-bold text-destructive">{t('host.feedback')}</p>
               <p className="mt-0.5 text-muted-foreground">
                 {dbStudio.rejection_note}
               </p>
@@ -297,13 +300,13 @@ export function HostOnboardingPage() {
             className="mt-0.5 shrink-0"
             aria-hidden="true"
           />
-          <span>{submitError}</span>
+          <span>{authMessage(submitError)}</span>
         </div>
       )}
 
       {step === 'account' &&
         (authLoading ? (
-          <LoadingScreen message="Just a moment…" />
+          <LoadingScreen message={t('common:justAMoment')} />
         ) : needsAuthOnStep1 ? (
           <HostEmailAuthStep
             otpSent={otp.sent}
