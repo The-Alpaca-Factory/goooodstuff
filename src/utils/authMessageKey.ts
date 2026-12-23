@@ -28,6 +28,31 @@ const PATTERNS = [
   ],
 ] as const;
 
+// Supabase rewords its messages; the code stays.
+const CODES: Record<string, keyof typeof errors.errors> = {
+  invalid_credentials: 'invalidCredentials',
+  email_not_confirmed: 'emailNotConfirmed',
+  otp_expired: 'codeExpired',
+  user_already_exists: 'alreadyRegistered',
+  over_email_send_rate_limit: 'emailRateLimit',
+  over_request_rate_limit: 'requestRateLimit',
+  same_password: 'samePassword',
+  signup_disabled: 'signupsOff',
+  weak_password: 'weakPassword',
+  email_address_invalid: 'invalidEmailFormat',
+};
+
+// The text kept for a provider error: its own when it is known, else the known text for its code.
+export function authErrorText(error: {
+  message: string;
+  code?: string;
+}): string {
+  const { key } = authMessageKey(error.message);
+  if (key !== 'common:errors.generic') return error.message;
+  const name = error.code ? CODES[error.code] : undefined;
+  return name ? errors.errors[name] : error.message;
+}
+
 export function authMessageKey(message: string): AuthMessage {
   const known = Object.entries(errors.errors).find(
     ([, text]) => text.toLowerCase() === message.toLowerCase(),

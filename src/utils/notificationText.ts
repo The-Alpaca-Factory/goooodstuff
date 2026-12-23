@@ -5,6 +5,7 @@ import {
   formatStudioTimestamp,
   formatTimeAgo,
 } from './format';
+export { formatUnreadBadge } from './unreadBadge';
 
 export interface NotificationItem {
   id: string;
@@ -74,9 +75,4 @@ export function formatRelativeTime(
   const days = Math.floor(hours / 24);
   if (days < 7) return formatTimeAgo('days', days, language);
   return formatReviewDate(iso, language);
-}
-
-export function formatUnreadBadge(count: number): string | null {
-  if (!Number.isFinite(count) || count <= 0) return null;
-  return count > 9 ? '9+' : String(Math.floor(count));
 }

@@ -6,7 +6,7 @@ import {
   createNotificationsNavState,
   type NotificationsOrigin,
 } from '../../utils/navigation';
-import { formatUnreadBadge } from '../../utils/notificationText';
+import { formatUnreadBadge } from '../../utils/unreadBadge';
 import { useTranslation } from 'react-i18next';
 
 export function NotificationBell({ from }: { from: NotificationsOrigin }) {

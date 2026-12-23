@@ -2,7 +2,7 @@ import type en from '../en/notifications';
 import type { SameKeys } from '../shape';
 
 const notifications: SameKeys<typeof en> = {
-  markAllRead: 'อ่านทั้งหมดแล้ว',
+  markAllRead: 'ทำเครื่องหมายว่าอ่านทั้งหมด',
   loading: 'กำลังโหลดการแจ้งเตือน...',
   loadFailed: 'โหลดการแจ้งเตือนไม่สำเร็จ',
   emptyTitle: 'ยังไม่มีการแจ้งเตือน',

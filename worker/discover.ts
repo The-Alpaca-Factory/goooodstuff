@@ -289,12 +289,18 @@ export async function handleWelcomeRequest(
   ctx: Pick<ExecutionContext, 'waitUntil'>,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
-  if (req.method !== 'GET') return fetchAppShell(req, env);
-  return fetchLocalizedShell(
+  // The service worker saves this address as its offline shell, which must stay plain: its fetch asks for */*, a page load for text/html.
+  // Accept rather than Sec-Fetch-Mode, which older Safari does not send.
+  const isPageLoad = req.headers.get('accept')?.includes('text/html');
+  if (req.method !== 'GET' || !isPageLoad) return fetchAppShell(req, env);
+  const page = await fetchLocalizedShell(
     req,
     env,
     await pageLanguage(req, env, ctx, fetcher),
   );
+  const res = new Response(page.body, page);
+  res.headers.append('Vary', 'Accept');
+  return res;
 }
 
 export async function handleDiscoverRequest(

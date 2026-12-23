@@ -30,10 +30,8 @@ export default function NotificationsPage() {
   const navigate = useNavigate();
   const { showToast } = useAppStore();
   const query = useNotificationsQuery();
-  const { markOne, markAll } = useMarkNotificationsRead((message) =>
-    showToast(
-      t(message === english.markOneFailed ? 'markOneFailed' : 'markAllFailed'),
-    ),
+  const { markOne, markAll } = useMarkNotificationsRead((failure) =>
+    showToast(t(failure)),
   );
   const origin = getNotificationsOrigin(location.state);
 
