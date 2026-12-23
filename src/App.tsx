@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   BrowserRouter,
   Navigate,
@@ -63,6 +64,7 @@ const HostGuestsPage = lazyPage(() => import('./pages/host/HostGuestsPage'));
 
 function PageFallback() {
   const { pathname } = useLocation();
+  const { t } = useTranslation();
   const slug = matchPath('/listings/:slug', pathname)?.params.slug;
   const hero = readInjectedListingHero(slug);
   if (hero) return <ListingHeroPlaceholder image={hero} />;
@@ -72,7 +74,7 @@ function PageFallback() {
       aria-live="polite"
       className="flex flex-1 items-center justify-center text-sm text-muted-foreground"
     >
-      Loading...
+      {t('loading')}
     </div>
   );
 }

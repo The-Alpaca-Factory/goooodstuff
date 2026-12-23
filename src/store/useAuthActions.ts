@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { parseSafeRedirectPath } from '../utils/navigation';
 import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
 import { beginGoogleSignIn } from '../checkout/checkout';
+import { authErrorText } from '../utils/authErrorText';
 
 type AuthResult = Promise<{ error: string | null }>;
 
@@ -80,7 +81,7 @@ export function useAuthActions(): AuthActions {
             emailRedirectTo: getRedirectUrl(redirectPath),
           },
         });
-        return { error: error ? error.message : null };
+        return { error: error ? authErrorText(error) : null };
       },
 
       async verifyEmailOtp(email, token) {
@@ -91,7 +92,7 @@ export function useAuthActions(): AuthActions {
           token: trimmedToken,
           type: 'email',
         });
-        if (error) return { error: error.message };
+        if (error) return { error: authErrorText(error) };
         if (data.session?.user) await applySignedInSession(data.session);
         return { error: null };
       },
@@ -102,14 +103,14 @@ export function useAuthActions(): AuthActions {
           email: trimmedEmail,
           password,
         });
-        if (error) return { error: error.message };
+        if (error) return { error: authErrorText(error) };
         if (data.session?.user) await applySignedInSession(data.session);
         return { error: null };
       },
 
       async updatePassword(password) {
         const { error } = await supabase.auth.updateUser({ password });
-        return { error: error ? error.message : null };
+        return { error: error ? authErrorText(error) : null };
       },
 
       async sendPasswordResetEmail(email, redirectPath) {
@@ -118,7 +119,7 @@ export function useAuthActions(): AuthActions {
           trimmedEmail,
           { redirectTo: getOAuthCallbackUrl(redirectPath) },
         );
-        return { error: error ? error.message : null };
+        return { error: error ? authErrorText(error) : null };
       },
 
       async verifyPasswordResetCode(email, token) {
@@ -127,7 +128,7 @@ export function useAuthActions(): AuthActions {
           token: token.trim().replace(/\s+/g, ''),
           type: 'recovery',
         });
-        if (error) return { error: error.message };
+        if (error) return { error: authErrorText(error) };
         if (data.session?.user) await applySignedInSession(data.session);
         return { error: null };
       },
@@ -141,7 +142,7 @@ export function useAuthActions(): AuthActions {
             queryParams: { prompt: 'select_account' },
           },
         });
-        return { error: error ? error.message : null };
+        return { error: error ? authErrorText(error) : null };
       },
     }),
     [applySignedInSession],

@@ -1,8 +1,11 @@
+import { useDiscoverTranslation } from '../../i18n/useDiscoverTranslation';
+
 export function ListingGridSkeleton() {
+  const { t } = useDiscoverTranslation();
   return (
     <div
       className="grid grid-cols-2 gap-3.5"
-      aria-label="Loading listings"
+      aria-label={t('loadingListings')}
       aria-busy="true"
     >
       {Array.from({ length: 4 }).map((_, idx) => (

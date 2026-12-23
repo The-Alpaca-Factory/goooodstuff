@@ -11,6 +11,7 @@ import {
   type ListingOrigin,
 } from '../../utils/navigation';
 import type { Listing } from '../../types';
+import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface ListingBookBarProps {
   price: number;
@@ -27,6 +28,7 @@ export function ListingBookBar({
   origin,
   requiresSignIn = false,
 }: ListingBookBarProps) {
+  const { t } = useListingTranslation();
   const language = useLanguage();
   const signIn = beginSignIn(bookPath);
   const targetUrl = requiresSignIn ? signIn.to : bookPath;
@@ -58,10 +60,10 @@ export function ListingBookBar({
           {requiresSignIn ? (
             <>
               <Lock size={15} strokeWidth={2.3} aria-hidden="true" />
-              <span>SIGN IN TO BOOK</span>
+              <span>{t('bookBar.signInToBook')}</span>
             </>
           ) : (
-            'BOOK NOW'
+            t('bookBar.bookNow')
           )}
         </Link>
       </div>

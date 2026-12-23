@@ -54,17 +54,6 @@ const profile = {
     hint: 'Boosts For You picks',
     added: 'Added {{name}} to favorite areas',
     removed: 'Removed {{name}} from favorite areas',
-    // Keys are the stored neighborhood values.
-    names: {
-      Ari: 'Ari',
-      'Phrom Phong': 'Phrom Phong',
-      Thonglor: 'Thonglor',
-      Sathorn: 'Sathorn',
-      'Talad Noi': 'Talad Noi',
-      'Bang Krachao': 'Bang Krachao',
-      'Saphan Khwai': 'Saphan Khwai',
-      'Phra Nakhon': 'Phra Nakhon',
-    },
   },
   saved: {
     title: 'Saved Activities',

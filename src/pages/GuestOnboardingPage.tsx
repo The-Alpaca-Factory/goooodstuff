@@ -16,10 +16,12 @@ import { InterestsStep } from '../components/onboarding/InterestsStep';
 import { NeighborhoodsStep } from '../components/onboarding/NeighborhoodsStep';
 import { CelebrationStep } from '../components/onboarding/CelebrationStep';
 import { track } from '../services/analytics';
+import { useAccountTranslation } from '../i18n/useAccountTranslation';
 
 type GuestStep = 'name' | 'interests' | 'neighborhoods' | 'celebration';
 
 export function GuestOnboardingPage() {
+  const { t } = useAccountTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const { completeSignUpOnboarding, clearToast, showToast } = useAppStore();
@@ -169,7 +171,7 @@ export function GuestOnboardingPage() {
   };
 
   if (step === 'celebration') {
-    const firstName = name.trim().split(/\s+/)[0] || 'Explorer';
+    const firstName = name.trim().split(/\s+/)[0] || t('celebration.explorer');
     const nextPath = redirectPath ?? '/discover';
     const isBookingRedirect = Boolean(redirectPath?.startsWith('/listings/'));
 
@@ -181,10 +183,10 @@ export function GuestOnboardingPage() {
         customCategories={parsedCustomInterests}
         savedAreas={combinedAreas}
         primaryActionLabel={
-          isBookingRedirect ? 'Continue to Booking' : undefined
+          isBookingRedirect ? t('celebration.continueBooking') : undefined
         }
         onPrimaryAction={() => {
-          showToast(`Welcome to GOOOODSTUFF, ${firstName}!`);
+          showToast(t('celebration.welcomeToast', { name: firstName }));
           navigate(nextPath, { replace: true });
         }}
       />
@@ -199,13 +201,13 @@ export function GuestOnboardingPage() {
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <OnboardingHeader
         onBack={handleBack}
-        backLabel={
+        backLabel={t(
           step === 'interests' && !includeNameStep
-            ? 'Back to choose your path'
-            : 'Previous step'
-        }
+            ? 'back.choosePath'
+            : 'back.previous',
+        )}
         progressPercent={progressPercent}
-        progressLabel="Explorer sign up progress"
+        progressLabel={t('header.explorerProgress')}
       />
 
       {step === 'name' && (

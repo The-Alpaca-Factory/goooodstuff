@@ -3,6 +3,7 @@ import { formatReviewDate } from '../../utils/format';
 import { useState, type FormEvent } from 'react';
 import { CheckCircle2, MessageSquare, Star } from 'lucide-react';
 import type { ListingReview } from '../../types/index';
+import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 const RATING_LABELS: Record<number, string> = {
   1: 'Needs work',
@@ -34,6 +35,7 @@ export function ReviewsList({
   hasReviewed = false,
   onSubmitReview,
 }: ReviewsListProps) {
+  const { t } = useListingTranslation();
   const [selectedRating, setSelectedRating] = useState<number>(0);
   const [hoveredRating, setHoveredRating] = useState<number>(0);
   const [comment, setComment] = useState<string>('');
@@ -77,17 +79,17 @@ export function ReviewsList({
           <Star size={17} className="fill-star text-star" aria-hidden="true" />
           <span className="text-[15px] font-bold text-foreground">
             {reviewCount > 0
-              ? `${rating.toFixed(1)} · ${reviewCount} ${
-                  reviewCount === 1 ? 'review' : 'reviews'
-                }`
-              : 'New · 0 reviews'}
+              ? `${rating.toFixed(1)} · ${t('reviewCount', {
+                  count: reviewCount,
+                })}`
+              : t('reviews.none')}
           </span>
         </div>
 
         {hasReviewed && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
             <CheckCircle2 size={13} aria-hidden="true" />
-            You reviewed this listing
+            {t('reviews.youReviewed')}
           </span>
         )}
       </div>
@@ -182,7 +184,7 @@ export function ReviewsList({
       )}
 
       {loading ? (
-        <div className="space-y-3.5" aria-label="Loading reviews">
+        <div className="space-y-3.5" aria-label={t('reviews.loading')}>
           {[1, 2].map((idx) => (
             <div
               key={idx}
@@ -206,8 +208,7 @@ export function ReviewsList({
             <MessageSquare size={18} aria-hidden="true" />
           </div>
           <p className="mt-3 text-[14px] font-semibold leading-relaxed text-foreground">
-            No reviews yet — Be the first verified guest to share your
-            experience
+            {t('reviews.empty')}
           </p>
         </div>
       ) : (
@@ -227,11 +228,15 @@ export function ReviewsList({
                     </div>
                     <div>
                       <p className="text-[15px] font-bold leading-tight text-foreground">
-                        {review.author}
+                        {review.author === 'Guest'
+                          ? t('reviews.guestAuthor')
+                          : review.author}
                       </p>
                       <div
                         className="mt-1 flex items-center gap-0.5"
-                        aria-label={`Rated ${review.rating} out of 5`}
+                        aria-label={t('reviews.rated', {
+                          rating: review.rating,
+                        })}
                       >
                         {[1, 2, 3, 4, 5].map((starNum) => (
                           <Star

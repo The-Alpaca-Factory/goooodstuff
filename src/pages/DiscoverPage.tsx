@@ -1,5 +1,13 @@
 import { useLanguage } from '../i18n/useLanguage';
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { useCategoryLabel } from '../i18n/useLabels';
+import {
+  lazy,
+  Suspense,
+  type ComponentProps,
+  useCallback,
+  useMemo,
+  useState,
+} from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useDiscoverViewed } from '../hooks/useDiscoverViewed';
@@ -17,11 +25,13 @@ import {
   countActiveFilters,
   filterDiscoverListings,
   sortDiscoverListings,
-  summarizeCategories,
 } from '../utils/discoverListingQuery';
 import type { Listing, ListingCategory, SortOption } from '../types';
+import { lazyPage } from '../i18n/lazyPage';
 
-const NavDrawer = lazy(() =>
+const NavDrawer = lazyPage<
+  ComponentProps<typeof import('../components/NavDrawer').NavDrawer>
+>(() =>
   import('../components/NavDrawer').then((m) => ({ default: m.NavDrawer })),
 );
 const DateStrip = lazy(() =>
@@ -39,6 +49,7 @@ const NO_LISTINGS: Listing[] = [];
 
 export function DiscoverPage() {
   const language = useLanguage();
+  const categoryLabel = useCategoryLabel();
   const discover = useQuery(discoverListingsQueryOptions());
   const allListings = discover.data?.listings ?? NO_LISTINGS;
 
@@ -103,7 +114,7 @@ export function DiscoverPage() {
   const showForYouContext =
     sortBy === 'for-you' && hasPersonalizationPrefs && matchedSlugs.size > 0;
 
-  const firstName = profile.name.trim().split(/\s+/)[0] || 'you';
+  const firstName = profile.name.trim().split(/\s+/)[0] ?? '';
 
   const getMatchCountForDraft = useCallback(
     (draft: SheetFilters) =>
@@ -144,8 +155,9 @@ export function DiscoverPage() {
 
   const dateHeading = selectedDate
     ? formatDateShort(selectedDate, language)
-    : 'Any date';
-  const categorySummary = summarizeCategories(sheetFilters.categories);
+    : null;
+  const categorySummary =
+    sheetFilters.categories.map(categoryLabel).join(', ') || null;
 
   return (
     <DiscoverScreen

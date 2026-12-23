@@ -183,6 +183,56 @@ test.describe('Service worker (#444)', () => {
     await context.setOffline(false);
   });
 
+  // An installed app answers `/` from the saved shell, so the browser alone must find the language.
+  for (const [source, locale] of [
+    ['browser language', 'th-TH'],
+    ['saved cookie', 'en-US'],
+  ]) {
+    test(`a Thai reader gets Thai offline from the ${source}`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const context = await browser.newContext({ locale });
+      if (source === 'saved cookie') {
+        await context.addCookies([
+          { name: 'goooodstuff_lang', value: 'th', url: baseURL! },
+        ]);
+      }
+      const page = await context.newPage();
+      const first = await page.goto('/');
+      expect(await first?.text()).toContain('<html lang="th">');
+      await waitForControl(page);
+
+      const saved = await page.evaluate(async () => {
+        for (const name of await caches.keys()) {
+          const cache = await caches.open(name);
+          for (const req of await cache.keys()) {
+            if (new URL(req.url).pathname !== '/index.html') continue;
+            const res = await cache.match(req);
+            return { vary: res!.headers.get('vary'), html: await res!.text() };
+          }
+        }
+        return null;
+      });
+      expect(saved?.html).toContain('<html lang="en">');
+      expect(saved?.vary).toBeNull();
+      await expect
+        .poll(() =>
+          page.evaluate(() => localStorage.getItem('goooodstuff_language')),
+        )
+        .toContain('"on":true');
+
+      await context.setOffline(true);
+      const offline = await page.goto('/');
+      expect(await offline?.text()).toContain('<html lang="en">');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'th');
+      await expect(
+        page.getByRole('link', { name: 'เข้าสู่ระบบ', exact: true }),
+      ).toBeVisible();
+      await context.close();
+    });
+  }
+
   test('online, /discover still gets its first cards from the Worker', async ({
     page,
   }) => {

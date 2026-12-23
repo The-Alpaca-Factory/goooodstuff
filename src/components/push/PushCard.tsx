@@ -13,6 +13,7 @@ import {
   pushClient,
   shouldShowPushCard,
 } from '../../pwa/pushClient';
+import { usePushTranslation } from '../../i18n/usePushTranslation';
 
 export function PushCard({
   surface,
@@ -23,6 +24,7 @@ export function PushCard({
   flag: 'justBooked' | 'justOnboarded';
   copy: { title: string; text: string };
 }) {
+  const { t } = usePushTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuthSession();
@@ -76,7 +78,7 @@ export function PushCard({
 
   return (
     <section
-      aria-label="Notifications"
+      aria-label={t('common:notifications')}
       className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-card p-4"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/25 text-foreground">
@@ -91,18 +93,18 @@ export function PushCard({
           disabled={busy}
           className="mt-2.5 inline-flex items-center rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-ink-foreground transition active:scale-95 disabled:opacity-60"
         >
-          Turn on notifications
+          {t('turnOn')}
         </button>
         {error && (
           <p role="alert" className="mt-2 text-[12px] text-destructive">
-            Could not turn notifications on. Try again from your Profile.
+            {t('failed')}
           </p>
         )}
       </div>
       <button
         type="button"
         onClick={() => closePushCard(surface)}
-        aria-label="Close notifications invite"
+        aria-label={t('closeInvite')}
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition active:scale-95"
       >
         <X size={15} aria-hidden="true" />

@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 
 export interface HostStudioNameStepProps {
   studioName: string;
@@ -12,6 +13,7 @@ export function HostStudioNameStep({
   onChangeStudioName,
   onContinue,
 }: HostStudioNameStepProps) {
+  const { t } = useAccountTranslation();
   const canContinue = studioName.trim().length > 0;
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -28,7 +30,7 @@ export function HostStudioNameStep({
     >
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          What&apos;s your studio called?
+          {t('host.studioNameTitle')}
         </h1>
 
         <div className="mt-6">
@@ -36,7 +38,7 @@ export function HostStudioNameStep({
             htmlFor="host-onboarding-studio-name"
             className="mb-2 block text-[14px] font-bold text-foreground"
           >
-            Studio name
+            {t('host.studioName')}
           </label>
           <input
             id="host-onboarding-studio-name"
@@ -44,7 +46,7 @@ export function HostStudioNameStep({
             autoFocus
             value={studioName}
             onChange={(e) => onChangeStudioName(e.target.value)}
-            placeholder="e.g. Happy crafting studio"
+            placeholder={t('host.studioPlaceholder')}
             className="h-14 w-full rounded-2xl border border-border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
           />
         </div>
@@ -60,7 +62,7 @@ export function HostStudioNameStep({
               : 'bg-border text-muted-foreground opacity-100!'
           }`}
         >
-          <span>CONTINUE</span>
+          <span>{t('role.continue')}</span>
           <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
       </div>

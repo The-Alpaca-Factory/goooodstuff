@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 interface IllustrationProps {
   className?: string;
 }
@@ -6,6 +7,7 @@ interface IllustrationProps {
 export function CatRunningIllustration({
   className = 'w-64 h-auto',
 }: IllustrationProps) {
+  const { t } = useTranslation('common');
   return (
     <svg
       viewBox="0 0 320 200"
@@ -13,7 +15,7 @@ export function CatRunningIllustration({
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       role="img"
-      aria-label="Adventurous cat running with a backpack and red bandana"
+      aria-label={t('illustration.catRunning')}
     >
       <line
         x1="46"
@@ -219,6 +221,7 @@ export function CatRunningIllustration({
 export function CatOnHillIllustration({
   className = 'w-72 h-auto',
 }: IllustrationProps) {
+  const { t } = useTranslation('common');
   return (
     <svg
       viewBox="0 0 320 260"
@@ -226,7 +229,7 @@ export function CatOnHillIllustration({
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       role="img"
-      aria-label="Adventurous cat standing on a hill waving a flag"
+      aria-label={t('illustration.catOnHill')}
     >
       <g>
         <path

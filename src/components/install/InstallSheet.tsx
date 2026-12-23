@@ -10,35 +10,20 @@ import {
 } from 'lucide-react';
 import { isIosSafari } from '../../pwa/installPlatform';
 import { copyTextToClipboard } from '../../utils/browserActions';
+import { useInstallTranslation } from '../../i18n/useInstallTranslation';
 
 type SheetKind = 'ios' | 'in-app';
 
 const SHARE_STEP = {
-  safari: {
-    icon: Share,
-    title: 'Tap Share',
-    text: 'Tap the Share button at the bottom of Safari. It is a square with an arrow pointing up.',
-  },
-  other: {
-    icon: Share,
-    title: 'Tap Share',
-    text: 'Tap the Share button in the address bar or the menu of your browser. It is a square with an arrow pointing up.',
-  },
-};
+  safari: { icon: Share, title: 'shareTitle', text: 'shareSafari' },
+  other: { icon: Share, title: 'shareTitle', text: 'shareOther' },
+} as const;
 
 const IOS_STEPS = [
   null,
-  {
-    icon: SquarePlus,
-    title: 'Tap Add to Home Screen',
-    text: 'Scroll down the list and tap Add to Home Screen.',
-  },
-  {
-    icon: Check,
-    title: 'Tap Add',
-    text: 'Tap Add at the top right. Goooodstuff now sits on your home screen.',
-  },
-];
+  { icon: SquarePlus, title: 'addHomeTitle', text: 'addHomeText' },
+  { icon: Check, title: 'addTitle', text: 'addText' },
+] as const;
 
 const FOCUSABLE = 'button, a[href], input, [tabindex]:not([tabindex="-1"])';
 
@@ -49,6 +34,7 @@ export function InstallSheet({
   kind: SheetKind;
   onClose: () => void;
 }) {
+  const { t } = useInstallTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   const safari = isIosSafari({
@@ -110,7 +96,7 @@ export function InstallSheet({
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Close"
+          aria-label={t('common:close')}
           onClick={onClose}
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         />
@@ -121,7 +107,7 @@ export function InstallSheet({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close install guide"
+            aria-label={t('closeGuide')}
             className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition active:scale-95"
           >
             <X size={17} aria-hidden="true" />
@@ -132,7 +118,7 @@ export function InstallSheet({
                 id="install-sheet-title"
                 className="gs-title pr-10 text-[26px] text-foreground"
               >
-                Add Goooodstuff to your home screen
+                {t('guideTitle')}
               </h2>
               <ol className="mt-4 space-y-3">
                 {iosSteps.map(({ icon: Icon, title, text }, i) => (
@@ -145,10 +131,10 @@ export function InstallSheet({
                     </span>
                     <span>
                       <span className="block text-[14px] font-bold text-foreground">
-                        {i + 1}. {title}
+                        {i + 1}. {t(title)}
                       </span>
                       <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
-                        {text}
+                        {t(text)}
                       </span>
                     </span>
                   </li>
@@ -156,9 +142,7 @@ export function InstallSheet({
               </ol>
               <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground">
                 <MoreHorizontal size={14} aria-hidden="true" />
-                {safari
-                  ? 'Not there? Look under the ... menu, or open this page in Safari.'
-                  : 'Not there? Look under the ... menu.'}
+                {t(safari ? 'notThereSafari' : 'notThere')}
               </p>
             </>
           ) : (
@@ -167,13 +151,10 @@ export function InstallSheet({
                 id="install-sheet-title"
                 className="gs-title pr-10 text-[26px] text-foreground"
               >
-                Open in your browser to install
+                {t('inAppTitle')}
               </h2>
               <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-                This browser is inside another app, so it cannot add Goooodstuff
-                to your home screen. Open the menu of this page and choose Open
-                in Safari or Open in Chrome. Or copy the link and paste it in
-                your browser.
+                {t('inAppBody')}
               </p>
               <button
                 type="button"
@@ -185,7 +166,7 @@ export function InstallSheet({
                 ) : (
                   <Copy size={16} aria-hidden="true" />
                 )}
-                <span>{copied ? 'LINK COPIED' : 'COPY LINK'}</span>
+                <span>{t(copied ? 'copied' : 'copy')}</span>
               </button>
             </>
           )}

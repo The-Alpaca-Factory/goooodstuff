@@ -1,5 +1,5 @@
 import type { Language } from '../i18n/language';
-import { formatDatesTba, formatSessionBadge } from './format';
+import { formatDatesTba, formatSeatsLeft, formatSessionBadge } from './format';
 import type { Listing } from '../types';
 
 export function getNextSlotLabel(
@@ -24,10 +24,11 @@ export function getSessionLabelForDate(
   return formatSessionBadge(selectedDate, times[0], language);
 }
 
-export function getRemainingSeatsLabel(
+// 0 means sold out; null means the Listing has no seat count
+export function getRemainingSeats(
   listing: Listing,
   selectedDate: string | null,
-): string | null {
+): number | null {
   if (listing.sessions && listing.sessions.length > 0) {
     const matchingSessions = selectedDate
       ? listing.sessions.filter((s) => s.dateIso === selectedDate)
@@ -37,18 +38,18 @@ export function getRemainingSeatsLabel(
         (s) => s.status === 'open' && s.remainingSeats > 0,
       ) ?? matchingSessions[0];
     if (!target) return null;
-    if (target.status === 'full' || target.remainingSeats <= 0) {
-      return 'Sold out';
-    }
-    return `${target.remainingSeats} ${
-      target.remainingSeats === 1 ? 'seat' : 'seats'
-    } left`;
+    return target.status === 'full' ? 0 : Math.max(0, target.remainingSeats);
   }
-  if (typeof listing.remainingSeats === 'number') {
-    if (listing.remainingSeats <= 0) return 'Sold out';
-    return `${listing.remainingSeats} ${
-      listing.remainingSeats === 1 ? 'seat' : 'seats'
-    } left`;
-  }
-  return null;
+  return typeof listing.remainingSeats === 'number'
+    ? Math.max(0, listing.remainingSeats)
+    : null;
+}
+
+export function getRemainingSeatsLabel(
+  listing: Listing,
+  selectedDate: string | null,
+  language: Language = 'en',
+): string | null {
+  const seats = getRemainingSeats(listing, selectedDate);
+  return seats === null ? null : formatSeatsLeft(seats, language);
 }

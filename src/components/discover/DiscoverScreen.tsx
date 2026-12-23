@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useDiscoverTranslation } from '../../i18n/useDiscoverTranslation';
+import { useCategoryLabel } from '../../i18n/useLabels';
 import { Calendar, Menu, Search, SlidersHorizontal, X } from 'lucide-react';
 import { CategoryIcon } from '../CategoryIcon';
 import { ListingCardGrid } from './ListingCardGrid';
@@ -17,11 +18,13 @@ export interface DiscoverScreenProps {
   search: string;
   selectedDate: string | null;
   dateOpen: boolean;
-  dateHeading: string;
+  // null shows the default heading
+  dateHeading: string | null;
   activeFilterCount: number;
   categories: ListingCategory[];
   selectedCategories: ListingCategory[];
-  categorySummary: string;
+  // null shows "All listings"
+  categorySummary: string | null;
   showForYouContext: boolean;
   firstName: string;
   sortBy: SortOption;
@@ -75,7 +78,8 @@ export function DiscoverScreen({
 }: DiscoverScreenProps) {
   const allCategoriesActive = selectedCategories.length === 0;
   const online = useOnline();
-  const { t } = useTranslation();
+  const { t } = useDiscoverTranslation();
+  const categoryLabel = useCategoryLabel();
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden bg-background">
@@ -83,13 +87,13 @@ export function DiscoverScreen({
         <button
           type="button"
           onClick={onOpenMenu}
-          aria-label={t('openMenu')}
+          aria-label={t('common:openMenu')}
           className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
         >
           <Menu size={22} strokeWidth={2} />
         </button>
 
-        <h1 className="gs-title text-[27px] text-foreground">Discover</h1>
+        <h1 className="gs-title text-[27px] text-foreground">{t('title')}</h1>
 
         <div className="flex items-center gap-2">
           {headerAction}
@@ -98,8 +102,8 @@ export function DiscoverScreen({
             onClick={onOpenFilters}
             aria-label={
               activeFilterCount > 0
-                ? `Open filters (${activeFilterCount} active)`
-                : 'Open filters'
+                ? t('openFiltersActive', { count: activeFilterCount })
+                : t('openFilters')
             }
             className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 ${
               activeFilterCount > 0
@@ -131,15 +135,15 @@ export function DiscoverScreen({
             name="search"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search workshops, studios, areas..."
-            aria-label="Search workshops, studios, areas"
+            placeholder={t('searchPlaceholder')}
+            aria-label={t('searchLabel')}
             className="h-11 w-full rounded-full border border-border bg-white pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/35 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
           />
           {search.length > 0 && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
-              aria-label="Clear search"
+              aria-label={t('clearSearch')}
               className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-muted-foreground transition hover:bg-border hover:text-foreground"
             >
               <X size={13} strokeWidth={2.4} />
@@ -150,7 +154,7 @@ export function DiscoverScreen({
         <button
           type="button"
           onClick={onToggleDate}
-          aria-label="Choose a date"
+          aria-label={t('chooseDate')}
           aria-expanded={dateOpen}
           className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition active:scale-95 ${
             selectedDate
@@ -174,7 +178,7 @@ export function DiscoverScreen({
 
       <div
         role="region"
-        aria-label="Filter by category"
+        aria-label={t('filterByCategory')}
         className="shrink-0 border-b border-border/60 pb-3"
       >
         <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4">
@@ -188,7 +192,7 @@ export function DiscoverScreen({
                 : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
             }`}
           >
-            All
+            {t('allCategories')}
           </button>
 
           {categories.map((category) => {
@@ -213,7 +217,7 @@ export function DiscoverScreen({
                     active ? 'text-[var(--brand)]' : 'text-muted-foreground'
                   }
                 />
-                <span>{category}</span>
+                <span>{categoryLabel(category)}</span>
               </button>
             );
           })}
@@ -224,14 +228,17 @@ export function DiscoverScreen({
         <div className="mb-3.5 flex items-end justify-between gap-3">
           <div className="min-w-0">
             <h2 className="gs-title text-[22px] leading-tight text-foreground">
-              {dateHeading}
+              {dateHeading ?? t('anyDate')}
             </h2>
             <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
               {listingsLoading
-                ? 'Loading live Bangkok listings...'
-                : `${categorySummary} · ${listingCount} ${
-                    listingCount === 1 ? 'listing' : 'listings'
-                  }`}
+                ? t('loadingLive')
+                : `${categorySummary ?? t('allListings')} · ${t(
+                    'listingCount',
+                    {
+                      count: listingCount,
+                    },
+                  )}`}
             </p>
             {showForYouContext && !listingsLoading && (
               <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-foreground/80">
@@ -239,7 +246,11 @@ export function DiscoverScreen({
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand)]"
                   aria-hidden="true"
                 />
-                <span className="truncate">Picked for {firstName}</span>
+                <span className="truncate">
+                  {firstName
+                    ? t('pickedFor', { name: firstName })
+                    : t('pickedForYou')}
+                </span>
               </p>
             )}
           </div>

@@ -5,7 +5,6 @@ import {
   filterDiscoverListings,
   getSoonestKey,
   sortDiscoverListings,
-  summarizeCategories,
 } from '../../src/utils/discoverListingQuery';
 import type { UserProfile } from '../../src/types';
 import { makeWorkshop } from './fixtures';
@@ -230,11 +229,5 @@ describe('filter summaries', () => {
         where: 'near-me',
       }),
     ).toBe(3);
-  });
-
-  it('summarizes categories', () => {
-    expect(summarizeCategories([])).toBe('All listings');
-    expect(summarizeCategories(['Craft'])).toBe('Craft');
-    expect(summarizeCategories(['Craft', 'Outdoors'])).toBe('Craft, Outdoors');
   });
 });

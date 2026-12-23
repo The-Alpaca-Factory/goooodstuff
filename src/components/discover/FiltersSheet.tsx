@@ -12,6 +12,8 @@ import {
   EMPTY_SHEET_FILTERS,
   type SheetFilters,
 } from '../../utils/discoverFilters';
+import { useDiscoverTranslation } from '../../i18n/useDiscoverTranslation';
+import { useCategoryLabel } from '../../i18n/useLabels';
 
 const TIME_OPTIONS: TimeOfDay[] = ['Morning', 'Afternoon', 'Evening'];
 const BUDGET_OPTIONS: BudgetTier[] = ['฿', '฿฿', '฿฿฿'];
@@ -39,6 +41,8 @@ export function FiltersSheet({
   onClose,
 }: FiltersSheetProps) {
   const [draft, setDraft] = useState<SheetFilters>(filters);
+  const { t } = useDiscoverTranslation();
+  const categoryLabel = useCategoryLabel();
 
   useEffect(() => {
     if (open) {
@@ -74,23 +78,25 @@ export function FiltersSheet({
       className="fixed inset-0 z-50 flex justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label="Filters"
+      aria-label={t('filters.title')}
     >
       <div className="relative flex h-full w-full max-w-md flex-col justify-end overflow-hidden">
         <button
           type="button"
-          aria-label="Close filters"
+          aria-label={t('filters.close')}
           onClick={onClose}
           className="absolute inset-0 bg-ink/45 backdrop-blur-[1.5px] transition-opacity"
         />
 
         <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl">
           <div className="flex items-center justify-between px-5 pb-3 pt-5">
-            <h2 className="gs-title text-[26px] text-foreground">Filters</h2>
+            <h2 className="gs-title text-[26px] text-foreground">
+              {t('filters.title')}
+            </h2>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close filters"
+              aria-label={t('filters.close')}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
             >
               <X size={18} strokeWidth={2.2} />
@@ -100,10 +106,10 @@ export function FiltersSheet({
           <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-5 pt-1">
             <section>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                Activity type
+                {t('filters.activityType')}
               </h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Pick as many as you like
+                {t('filters.pickMany')}
               </p>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {categories.map((category) => {
@@ -131,7 +137,7 @@ export function FiltersSheet({
                             : 'text-muted-foreground'
                         }
                       />
-                      <span>{category}</span>
+                      <span>{categoryLabel(category)}</span>
                     </button>
                   );
                 })}
@@ -140,7 +146,7 @@ export function FiltersSheet({
 
             <section>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                Where
+                {t('filters.where')}
               </h3>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 <button
@@ -151,7 +157,7 @@ export function FiltersSheet({
                   }
                   className={pillClass(draft.where === 'near-me')}
                 >
-                  Near me
+                  {t('filters.nearMe')}
                 </button>
                 <button
                   type="button"
@@ -161,14 +167,14 @@ export function FiltersSheet({
                   }
                   className={pillClass(draft.where === 'all')}
                 >
-                  All areas
+                  {t('filters.allAreas')}
                 </button>
               </div>
             </section>
 
             <section>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                When
+                {t('filters.when')}
               </h3>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {TIME_OPTIONS.map((sessionTime) => {
@@ -186,7 +192,7 @@ export function FiltersSheet({
                       }
                       className={pillClass(active)}
                     >
-                      {sessionTime}
+                      {t(`common:timeOfDay.${sessionTime}`)}
                     </button>
                   );
                 })}
@@ -195,7 +201,7 @@ export function FiltersSheet({
 
             <section>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                Budget
+                {t('filters.budget')}
               </h3>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {BUDGET_OPTIONS.map((tier) => {
@@ -222,7 +228,7 @@ export function FiltersSheet({
 
             <section>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                Duration
+                {t('filters.duration')}
               </h3>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {DURATION_OPTIONS.map((bucket) => {
@@ -243,7 +249,7 @@ export function FiltersSheet({
                       }
                       className={pillClass(active)}
                     >
-                      {bucket}
+                      {t(`filters.durations.${bucket}`)}
                     </button>
                   );
                 })}
@@ -257,7 +263,7 @@ export function FiltersSheet({
               onClick={() => setDraft(EMPTY_SHEET_FILTERS)}
               className="gs-btn min-h-[50px] flex-1 border border-border bg-white text-[13px] text-foreground hover:bg-secondary/70"
             >
-              Reset
+              {t('filters.reset')}
             </button>
             <button
               type="button"
@@ -267,7 +273,7 @@ export function FiltersSheet({
               }}
               className="gs-btn min-h-[50px] flex-[1.25] bg-[var(--ink)] text-[13px] text-[var(--ink-foreground)] hover:opacity-95"
             >
-              Show results ({matchCount})
+              {t('filters.showResults', { count: matchCount })}
             </button>
           </div>
         </div>

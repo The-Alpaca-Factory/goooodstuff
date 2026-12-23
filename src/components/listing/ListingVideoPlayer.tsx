@@ -3,6 +3,7 @@ import {
   listingVideoEmbedUrl,
   listingVideoPlatformName,
 } from '../../utils/listingVideo';
+import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface ListingVideoPlayerProps {
   video: ListingVideo;
@@ -14,11 +15,14 @@ export function ListingVideoPlayer({
   video,
   className = '',
 }: ListingVideoPlayerProps) {
+  const { t } = useListingTranslation();
   return (
     <iframe
       key={`${video.platform}:${video.id}`}
       src={listingVideoEmbedUrl(video)}
-      title={`${listingVideoPlatformName(video.platform)} video`}
+      title={t('videoTitle', {
+        platform: listingVideoPlatformName(video.platform),
+      })}
       allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
       referrerPolicy="strict-origin-when-cross-origin"
       sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"

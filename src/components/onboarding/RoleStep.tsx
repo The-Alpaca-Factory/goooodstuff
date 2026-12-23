@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Compass, Store } from 'lucide-react';
 import type { UserRole } from '../../types';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 
 export interface RoleStepProps {
   role: UserRole | null;
@@ -10,32 +11,22 @@ export interface RoleStepProps {
   loginHref?: string;
 }
 
-interface RoleOption {
-  value: UserRole;
-  title: string;
-  description: string;
-  highlights: string[];
-  icon: typeof Compass;
-}
-
-const ROLE_OPTIONS: RoleOption[] = [
+const ROLE_OPTIONS = [
   {
     value: 'guest',
-    title: "I'm here to explore",
-    description:
-      'Discover hands-on workshops, socials, and local Bangkok experiences.',
-    highlights: ['Tailored For You feed', 'Instant e-tickets'],
+    title: 'role.guestTitle',
+    description: 'role.guestBody',
+    highlights: ['role.guestTagFeed', 'role.guestTagTickets'],
     icon: Compass,
   },
   {
     value: 'host',
-    title: 'I want to host workshops',
-    description:
-      'List workshops on Discover, accept PromptPay, and manage guest lists.',
-    highlights: ['Host Studio', 'PromptPay QR & check-ins'],
+    title: 'role.hostTitle',
+    description: 'role.hostBody',
+    highlights: ['role.hostTagStudio', 'role.hostTagPay'],
     icon: Store,
   },
-];
+] as const;
 
 export function RoleStep({
   role,
@@ -44,21 +35,22 @@ export function RoleStep({
   showLoginLink = true,
   loginHref = '/login',
 }: RoleStepProps) {
+  const { t } = useAccountTranslation();
   const canContinue = role !== null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          How will you use Goooodstuff?
+          {t('role.title')}
         </h1>
         <p className="mt-2 text-[14px] leading-[1.45] text-muted-foreground">
-          Choose your path to get a tailored setup.
+          {t('role.subtitle')}
         </p>
 
         <div
           role="radiogroup"
-          aria-label="Choose your path"
+          aria-label={t('role.choosePath')}
           className="mt-6 space-y-6"
         >
           {ROLE_OPTIONS.map((option) => {
@@ -102,14 +94,14 @@ export function RoleStep({
                 </div>
 
                 <h2 className="mt-4 text-[16px] font-bold leading-[1.45]">
-                  {option.title}
+                  {t(option.title)}
                 </h2>
                 <p
                   className={`mt-2 text-[13px] leading-[1.45] ${
                     active ? 'text-white/75' : 'text-muted-foreground'
                   }`}
                 >
-                  {option.description}
+                  {t(option.description)}
                 </p>
 
                 <div className="mt-3.5 flex flex-wrap gap-2">
@@ -122,7 +114,7 @@ export function RoleStep({
                           : 'border border-border bg-secondary text-foreground/80'
                       }`}
                     >
-                      {tag}
+                      {t(tag)}
                     </span>
                   ))}
                 </div>
@@ -143,18 +135,18 @@ export function RoleStep({
               : 'bg-border text-muted-foreground opacity-100!'
           }`}
         >
-          <span>CONTINUE</span>
+          <span>{t('role.continue')}</span>
           <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
 
         {showLoginLink && (
           <p className="mt-3 flex items-center justify-center gap-2 text-center text-[14px] text-muted-foreground">
-            <span>Already have an account?</span>
+            <span>{t('role.haveAccount')}</span>
             <Link
               to={loginHref}
               className="text-[16px] font-bold text-foreground transition hover:opacity-75"
             >
-              Log in
+              {t('login.logIn')}
             </Link>
           </p>
         )}
