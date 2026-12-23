@@ -9,6 +9,7 @@ import {
   fieldError,
   type ListingFormApi,
 } from './useListingForm';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 
 interface ListingLocationSectionProps {
   sectionRef: RefObject<HTMLElement | null>;
@@ -23,6 +24,7 @@ export function ListingLocationSection({
   form,
   activeStudio,
 }: ListingLocationSectionProps) {
+  const { t } = useHostListingTranslation();
   const useStudioLocation = useSelector(
     form.store,
     (state) => state.values.useStudioLocation,
@@ -40,7 +42,9 @@ export function ListingLocationSection({
 
   return (
     <section ref={sectionRef} className="space-y-3.5">
-      <h2 className="gs-title text-[24px] text-foreground">Location</h2>
+      <h2 className="gs-title text-[24px] text-foreground">
+        {t('location.title')}
+      </h2>
       <form.Field name="googleMapsUrl">
         {(mapsField) => (
           <LocationFields

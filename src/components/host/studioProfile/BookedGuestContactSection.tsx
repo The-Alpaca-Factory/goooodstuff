@@ -1,4 +1,5 @@
 import { Lock, MessageCircle } from 'lucide-react';
+import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
 
 export function BookedGuestContactSection({
   value,
@@ -7,18 +8,19 @@ export function BookedGuestContactSection({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const { t } = useHostStudioTranslation();
   return (
     <section
-      aria-label="Booked-Guest Contact"
+      aria-label={t('contact.title')}
       className="space-y-2.5 rounded-3xl border border-border bg-secondary/30 p-4"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
           <Lock size={14} aria-hidden="true" />
-          <span>Booked-Guest Contact</span>
+          <span>{t('contact.title')}</span>
         </h2>
         <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
-          Tickets only
+          {t('contact.badge')}
         </span>
       </div>
 
@@ -27,7 +29,7 @@ export function BookedGuestContactSection({
           htmlFor="studio-profile-host-contact"
           className="mb-1.5 block text-[13px] font-semibold text-foreground"
         >
-          LINE OA, Instagram, or Thai phone
+          {t('contact.label')}
         </label>
         <div className="relative">
           <MessageCircle
@@ -40,7 +42,7 @@ export function BookedGuestContactSection({
             type="text"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="e.g. @studio, instagram.com/studio, or 081-234-5678"
+            placeholder={t('contact.placeholder')}
             aria-describedby="studio-profile-host-contact-hint"
             className="h-13 w-full rounded-2xl border border-border bg-card pl-10 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
           />
@@ -49,9 +51,7 @@ export function BookedGuestContactSection({
           id="studio-profile-host-contact-hint"
           className="mt-2 text-[12px] leading-relaxed text-muted-foreground"
         >
-          Only revealed to Guests on booked Tickets (for arrival help or ≥48h
-          reschedule requests) — never shown on public Discover or Listing
-          pages.
+          {t('contact.hint')}
         </p>
       </div>
     </section>

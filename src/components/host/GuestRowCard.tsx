@@ -31,6 +31,8 @@ import type { HostGuestBooking } from '../../services/hostGuestsService';
 import { guestDisplayName } from '../../utils/guestName';
 import { deriveGuestStatus } from '../../utils/guestStatus';
 import { SlipCheckBadge } from './SlipCheckBadge';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 interface GuestRowCardProps {
   booking: Booking | HostGuestBooking;
@@ -46,10 +48,10 @@ interface GuestRowCardProps {
 }
 
 const QUICK_REJECT_REASONS = [
-  "Amount doesn't match",
-  'Unclear slip image',
-  'Transfer not received yet',
-];
+  'reason.amount',
+  'reason.unclear',
+  'reason.notReceived',
+] as const;
 
 function getInitials(name: string): string {
   const cleaned = name.trim();
@@ -77,6 +79,7 @@ export function GuestRowCard({
   onViewSlip,
 }: GuestRowCardProps) {
   const language = useLanguage();
+  const { t } = useHostGuestsTranslation();
   const offline = !useOnline();
   const [rejectFormOpen, setRejectFormOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
@@ -85,7 +88,7 @@ export function GuestRowCard({
   >(null);
 
   const liveBooking = isHostGuestBooking(booking) ? booking : null;
-  const guestName = guestDisplayName(booking);
+  const guestName = guestDisplayName(booking, t('guestFallback'));
   const initials = getInitials(guestName);
   const contact =
     booking.guestContact?.trim() ||
@@ -187,7 +190,7 @@ export function GuestRowCard({
                     : 'bg-secondary text-muted-foreground'
                 }`}
               >
-                {booking.isWalkIn ? 'Walk-in Guest' : 'Online'}
+                {booking.isWalkIn ? t('row.walkIn') : t('row.online')}
               </span>
             </div>
 
@@ -204,14 +207,13 @@ export function GuestRowCard({
           {isPendingVerification && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/80 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
               <Hourglass size={11} aria-hidden="true" />
-              Pending Slip
+              {t('row.pendingSlip')}
             </span>
           )}
           {isOverdueSlip && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-orange-300 bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-orange-900">
               <AlertTriangle size={10} aria-hidden="true" />
-              Overdue (&gt;
-              {overdueWindow})
+              {t('row.overdue', { window: overdueWindow })}
             </span>
           )}
           {isConfirmed && (
@@ -220,37 +222,37 @@ export function GuestRowCard({
                 className="h-1.5 w-1.5 rounded-full bg-emerald-500"
                 aria-hidden="true"
               />
-              Confirmed
+              {t('row.confirmed')}
             </span>
           )}
           {isCheckedIn && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand/25 px-2.5 py-1 text-[11px] font-bold text-brand-foreground">
               <CheckCircle2 size={12} aria-hidden="true" />
-              Checked In
+              {t('row.checkedIn')}
             </span>
           )}
           {isRejected && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
               <XCircle size={12} aria-hidden="true" />
-              Rejected
+              {t('row.rejected')}
             </span>
           )}
           {isRefundPending && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/80 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
               <RefreshCw size={11} aria-hidden="true" />
-              Refund Pending
+              {t('row.refundPending')}
             </span>
           )}
           {isRefunded && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200/90 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
               <CheckCircle2 size={12} aria-hidden="true" />
-              Refunded
+              {t('row.refunded')}
             </span>
           )}
           {isPlainCancelled && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
               <XCircle size={12} aria-hidden="true" />
-              Cancelled
+              {t('row.cancelled')}
             </span>
           )}
         </div>
@@ -288,7 +290,7 @@ export function GuestRowCard({
             />
             {partySummary}
             {totalPackageSeats && totalPackageSeats > 0
-              ? ` (${totalPackageSeats} ${totalPackageSeats === 1 ? 'seat' : 'seats'})`
+              ? ` ${t('row.seats', { count: totalPackageSeats })}`
               : ''}
           </span>
         </div>
@@ -358,7 +360,14 @@ export function GuestRowCard({
         <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-destructive/20 bg-destructive/6 px-3 py-2 text-[12px] leading-relaxed text-destructive">
           <XCircle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p className="min-w-0 break-words font-medium">
-            Rejected: {liveBooking.rejectionReason}
+            {t('row.rejectedReason', {
+              // The system writes one reason itself; a Host's own words show as written
+              reason:
+                liveBooking.rejectionReason ===
+                'This Transfer Slip was already used for another booking'
+                  ? hostErrorText(liveBooking.rejectionReason)
+                  : liveBooking.rejectionReason,
+            })}
           </p>
         </div>
       )}
@@ -366,11 +375,12 @@ export function GuestRowCard({
       {isRefundPending && (
         <div className="mt-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-950">
           <p className="font-bold">
-            Transfer {formatPrice(booking.totalPrice, language)} PromptPay
-            refund to Guest:
+            {t('row.refundTo', {
+              price: formatPrice(booking.totalPrice, language),
+            })}
           </p>
           <p className="mt-1 font-mono text-[13px] font-bold text-foreground">
-            {contact || 'Check guest details'}
+            {contact || t('row.checkDetails')}
           </p>
           {secondaryEmail && (
             <p className="mt-0.5 text-[11px] text-amber-900/80">
@@ -398,7 +408,7 @@ export function GuestRowCard({
                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[13px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
               >
                 <Eye size={15} aria-hidden="true" />
-                View Slip
+                {t('row.viewSlip')}
               </button>
             )}
 
@@ -418,7 +428,7 @@ export function GuestRowCard({
                 ) : (
                   <Check size={15} strokeWidth={2.75} aria-hidden="true" />
                 )}
-                Approve
+                {t('row.approve')}
               </button>
 
               <button
@@ -432,7 +442,7 @@ export function GuestRowCard({
                 className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-background px-4 py-2.5 text-[13px] font-bold text-foreground transition hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive active:scale-[0.98] disabled:opacity-50"
               >
                 <XCircle size={14} aria-hidden="true" />
-                Reject
+                {t('row.reject')}
               </button>
             </div>
 
@@ -442,11 +452,12 @@ export function GuestRowCard({
                   htmlFor={`reject-reason-${booking.id}`}
                   className="block text-[12px] font-bold text-foreground"
                 >
-                  Rejection reason <span className="text-destructive">*</span>
+                  {t('reason.label')}{' '}
+                  <span className="text-destructive">*</span>
                 </label>
 
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {QUICK_REJECT_REASONS.map((preset) => (
+                  {QUICK_REJECT_REASONS.map((key) => t(key)).map((preset) => (
                     <button
                       key={preset}
                       type="button"
@@ -471,13 +482,13 @@ export function GuestRowCard({
                     setRejectReason(e.target.value);
                     if (rejectValidationError) setRejectValidationError(null);
                   }}
-                  placeholder="Tell the guest why the slip could not be verified…"
+                  placeholder={t('reason.placeholder')}
                   className="mt-2 w-full resize-none rounded-xl border border-border bg-white px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary"
                 />
 
                 {rejectValidationError && (
                   <p className="mt-1 text-[11px] font-semibold text-destructive">
-                    {rejectValidationError}
+                    {hostErrorText(rejectValidationError)}
                   </p>
                 )}
 
@@ -495,7 +506,7 @@ export function GuestRowCard({
                         aria-hidden="true"
                       />
                     )}
-                    Confirm Reject
+                    {t('reason.confirm')}
                   </button>
                   <button
                     type="button"
@@ -506,7 +517,7 @@ export function GuestRowCard({
                     }}
                     className="inline-flex items-center justify-center rounded-xl border border-border bg-white px-3 py-2 text-[12px] font-semibold text-foreground transition hover:bg-secondary"
                   >
-                    Cancel
+                    {t('host:cancel')}
                   </button>
                 </div>
               </div>
@@ -531,7 +542,7 @@ export function GuestRowCard({
               ) : (
                 <CheckCircle2 size={15} aria-hidden="true" />
               )}
-              Check In
+              {t('row.checkIn')}
             </button>
           </div>
         )}
@@ -540,7 +551,7 @@ export function GuestRowCard({
           <div className="inline-flex w-full items-center justify-between rounded-2xl bg-brand/15 px-3.5 py-2 text-[12px] font-bold text-brand-foreground">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 size={14} aria-hidden="true" />
-              Checked In
+              {t('row.checkedIn')}
             </span>
             {checkedInTime && (
               <span className="font-mono text-[11px] font-semibold opacity-80">
@@ -553,7 +564,7 @@ export function GuestRowCard({
         {isRejected && (
           <div className="inline-flex w-full items-center gap-1.5 rounded-2xl bg-secondary px-3.5 py-2 text-[12px] font-semibold text-muted-foreground">
             <XCircle size={14} aria-hidden="true" />
-            Transfer Slip Rejected · Seats Released
+            {t('row.rejectedReleased')}
           </div>
         )}
 
@@ -569,7 +580,7 @@ export function GuestRowCard({
             ) : (
               <CheckCircle2 size={15} strokeWidth={2.5} aria-hidden="true" />
             )}
-            Mark Refunded
+            {t('row.markRefunded')}
           </button>
         )}
 
@@ -577,7 +588,7 @@ export function GuestRowCard({
           <div className="inline-flex w-full items-center justify-between rounded-2xl bg-emerald-50 px-3.5 py-2 text-[12px] font-bold text-emerald-800">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 size={14} aria-hidden="true" />
-              Refunded · Guest Notified
+              {t('row.refundedNotified')}
             </span>
             {refundedTime && (
               <span className="font-mono text-[11px] font-semibold opacity-80">
@@ -590,7 +601,7 @@ export function GuestRowCard({
         {isPlainCancelled && (
           <div className="inline-flex w-full items-center gap-1.5 rounded-2xl bg-secondary px-3.5 py-2 text-[12px] font-semibold text-muted-foreground">
             <XCircle size={14} aria-hidden="true" />
-            Cancelled · Seats Released
+            {t('row.cancelledReleased')}
           </div>
         )}
       </div>

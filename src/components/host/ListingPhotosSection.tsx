@@ -8,6 +8,7 @@ import {
   type ListingFormApi,
 } from './useListingForm';
 import type { StartUpload } from './useUploadTracker';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 
 interface ListingPhotosSectionProps {
   sectionRef: RefObject<HTMLElement | null>;
@@ -22,13 +23,16 @@ export function ListingPhotosSection({
   onUploadStart,
   isSaving,
 }: ListingPhotosSectionProps) {
+  const { t } = useHostListingTranslation();
   const count = useSelector(form.store, (state) => state.values.images.length);
   return (
     <section ref={sectionRef} className="space-y-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="gs-title text-[24px] text-foreground">Photos</h2>
+        <h2 className="gs-title text-[24px] text-foreground">
+          {t('photos.title')}
+        </h2>
         <span className="text-[11px] font-semibold text-muted-foreground">
-          {count}/{MAX_LISTING_PHOTOS} · Required to publish
+          {t('photos.count', { count, max: MAX_LISTING_PHOTOS })}
         </span>
       </div>
       <form.Field name="images">

@@ -1,5 +1,7 @@
 import type { RefObject } from 'react';
 import { Link2, MapPin, Repeat } from 'lucide-react';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface LocationFieldsProps {
   googleMapsInputRef?: RefObject<HTMLInputElement | null>;
@@ -38,6 +40,8 @@ export function LocationFields({
   onChangeMeetingNote,
   onToggleSaveAsStudioDefault,
 }: LocationFieldsProps) {
+  const { t } = useHostListingTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
   const showingStudioCard = studioHasDefault && useStudioLocation;
 
   if (showingStudioCard) {
@@ -48,11 +52,13 @@ export function LocationFields({
             <div className="min-w-0">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-brand/20 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-foreground">
                 <MapPin size={12} aria-hidden="true" />
-                <span>At Studio</span>
+                <span>{t('location.atStudio')}</span>
               </div>
               <p className="mt-2 text-[14px] font-bold text-foreground">
-                {studioName || 'Your Studio'}
-                {studioNeighborhood ? ` · ${studioNeighborhood}` : ''}
+                {studioName || t('location.yourStudio')}
+                {studioNeighborhood
+                  ? ` · ${neighborhoodName(studioNeighborhood)}`
+                  : ''}
               </p>
               {studioMeetingPoint && (
                 <p className="mt-0.5 text-[13px] text-foreground/85">
@@ -72,7 +78,7 @@ export function LocationFields({
               className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-[11.5px] font-bold text-foreground transition hover:border-[var(--ink)]/40 active:scale-95"
             >
               <Repeat size={12} aria-hidden="true" />
-              <span>Pop-up / different venue</span>
+              <span>{t('location.different')}</span>
             </button>
           </div>
         </div>
@@ -82,7 +88,7 @@ export function LocationFields({
             htmlFor="host-arrival-directions"
             className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
           >
-            Arrival directions (optional)
+            {t('location.arrival')}
           </label>
           <input
             id="host-arrival-directions"
@@ -91,10 +97,10 @@ export function LocationFields({
             onChange={(e) => onChangeMeetingNote(e.target.value)}
             placeholder={
               studioMeetingNote?.trim()
-                ? `Studio default: ${studioMeetingNote}`
-                : 'e.g. 2nd floor above the matcha cafe, ring green gate'
+                ? t('location.studioDefault', { note: studioMeetingNote })
+                : t('location.arrivalPlaceholder')
             }
-            aria-label="Arrival directions"
+            aria-label={t('location.arrivalLabel')}
             className="h-12 w-full rounded-2xl border border-border bg-card px-4 text-[13.5px] text-foreground placeholder:text-muted-foreground/70 focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
           />
         </div>
@@ -107,14 +113,14 @@ export function LocationFields({
       {studioHasDefault && (
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-secondary/45 px-3.5 py-2.5">
           <span className="text-[12.5px] font-semibold text-foreground">
-            Pop-up / different venue
+            {t('location.different')}
           </span>
           <button
             type="button"
             onClick={() => onToggleUseStudioLocation(true)}
             className="rounded-full border border-border bg-card px-3 py-1 text-[11.5px] font-bold text-foreground transition hover:border-[var(--ink)]/40 active:scale-95"
           >
-            Use Studio location
+            {t('location.useStudio')}
           </button>
         </div>
       )}
@@ -125,10 +131,10 @@ export function LocationFields({
             htmlFor="host-google-maps-url"
             className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
           >
-            Google Maps link <span className="text-destructive">*</span>
+            {t('location.mapsLink')} <span className="text-destructive">*</span>
           </label>
           <span className="text-[11px] font-medium text-muted-foreground">
-            Required to publish
+            {t('requiredToPublish')}
           </span>
         </div>
         <div className="relative mt-1.5">
@@ -171,7 +177,7 @@ export function LocationFields({
             id="host-google-maps-url-hint"
             className="mt-1.5 text-[12px] text-muted-foreground"
           >
-            Must be an https:// Google Maps link.
+            {t('location.mapsHint')}
           </p>
         )}
       </div>
@@ -181,15 +187,15 @@ export function LocationFields({
           htmlFor="host-arrival-directions"
           className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
         >
-          Arrival directions (optional)
+          {t('location.arrival')}
         </label>
         <input
           id="host-arrival-directions"
           type="text"
           value={meetingNote}
           onChange={(e) => onChangeMeetingNote(e.target.value)}
-          placeholder="e.g. 2nd floor above the matcha cafe, ring green gate"
-          aria-label="Arrival directions"
+          placeholder={t('location.arrivalPlaceholder')}
+          aria-label={t('location.arrivalLabel')}
           className="h-12 w-full rounded-2xl border border-border bg-card px-4 text-[13.5px] text-foreground placeholder:text-muted-foreground/70 focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
         />
       </div>
@@ -206,7 +212,7 @@ export function LocationFields({
             onChange={(e) => onToggleSaveAsStudioDefault(e.target.checked)}
             className="h-4 w-4 rounded border-border accent-[var(--ink)]"
           />
-          <span>Save as my Studio&apos;s default location</span>
+          <span>{t('location.saveDefault')}</span>
         </label>
       )}
     </div>

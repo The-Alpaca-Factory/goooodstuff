@@ -30,6 +30,7 @@ import {
   fieldError,
   type ListingFormApi,
 } from './useListingForm';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 
 interface ListingPricingSectionProps {
   sectionRef: RefObject<HTMLElement | null>;
@@ -42,14 +43,10 @@ interface ListingPricingSectionProps {
   onSaveDraftAndVerify: () => void | Promise<void>;
 }
 
-function getUnverifiedGuidance(status: StudioVerificationStatus): string {
-  if (status === 'pending') {
-    return 'Host Verification is pending review — ticket price is locked at Free (฿0) until approved.';
-  }
-  if (status === 'rejected') {
-    return 'Host Verification needs updates — ticket price is locked at Free (฿0) until approved.';
-  }
-  return 'Your Studio is not verified yet — ticket price is locked at Free (฿0). Verify once to charge for workshops.';
+function guidanceKey(status: StudioVerificationStatus) {
+  if (status === 'pending') return 'price.pendingGuidance';
+  if (status === 'rejected') return 'price.rejectedGuidance';
+  return 'price.unverifiedGuidance';
 }
 
 export function ListingPricingSection({
@@ -63,6 +60,7 @@ export function ListingPricingSection({
   onSaveDraftAndVerify,
 }: ListingPricingSectionProps) {
   const language = useLanguage();
+  const { t } = useHostListingTranslation();
   const pricingMode = useSelector(
     form.store,
     (state) => state.values.pricingMode,
@@ -104,7 +102,9 @@ export function ListingPricingSection({
   return (
     <section ref={sectionRef} className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="gs-title text-[24px] text-foreground">Price</h2>
+        <h2 className="gs-title text-[24px] text-foreground">
+          {t('price.title')}
+        </h2>
         {pricingMode === 'packages' && (
           <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground">
             {summary.isPaidListing
@@ -120,13 +120,13 @@ export function ListingPricingSection({
         {(modeField) => (
           <div
             role="radiogroup"
-            aria-label="Pricing mode"
+            aria-label={t('price.mode')}
             className="grid grid-cols-2 gap-1.5 rounded-2xl bg-secondary p-1"
           >
             {(
               [
-                { value: 'single', label: 'Single price' },
-                { value: 'packages', label: 'Package options' },
+                { value: 'single', label: 'price.single' },
+                { value: 'packages', label: 'price.packages' },
               ] as const
             ).map((option) => {
               const active = modeField.state.value === option.value;
@@ -143,7 +143,7 @@ export function ListingPricingSection({
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {option.label}
+                  {t(option.label)}
                 </button>
               );
             })}
@@ -166,7 +166,7 @@ export function ListingPricingSection({
                     htmlFor="host-price"
                     className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
                   >
-                    Price per guest (THB){' '}
+                    {t('price.perGuest')}{' '}
                     <span className="text-destructive">*</span>
                   </label>
                   {isStudioApproved ? (
@@ -182,7 +182,7 @@ export function ListingPricingSection({
                           : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
                       }`}
                     >
-                      Set Free (฿0)
+                      {t('price.setFree')}
                     </button>
                   ) : isPaidListing ? (
                     <button
@@ -193,12 +193,12 @@ export function ListingPricingSection({
                       }}
                       className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-bold text-foreground transition hover:border-[var(--ink)]/40 active:scale-95"
                     >
-                      Switch to Free (฿0)
+                      {t('price.switchFree')}
                     </button>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
                       <Lock size={11} aria-hidden="true" />
-                      <span>Locked at ฿0</span>
+                      <span>{t('price.locked')}</span>
                     </span>
                   )}
                 </div>
@@ -229,7 +229,7 @@ export function ListingPricingSection({
                         );
                       }
                     }}
-                    placeholder="0 for free, or 850"
+                    placeholder={t('price.placeholder')}
                     aria-invalid={Boolean(error)}
                     className={`h-13 w-full rounded-2xl border bg-card pl-9 pr-4 text-[16px] font-bold text-foreground focus:outline-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                       error
@@ -242,7 +242,7 @@ export function ListingPricingSection({
                 {isFreeListing && isStudioApproved && (
                   <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[12px] font-bold text-emerald-700">
                     <ShieldCheck size={13} aria-hidden="true" />
-                    <span>Free · auto-confirms without PromptPay</span>
+                    <span>{t('price.freeAuto')}</span>
                   </p>
                 )}
 
@@ -314,8 +314,10 @@ export function ListingPricingSection({
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                    Package / ticket options ({options.length}/
-                    {MAX_PRICING_OPTIONS})
+                    {t('price.optionsCount', {
+                      count: options.length,
+                      max: MAX_PRICING_OPTIONS,
+                    })}
                   </span>
                   {!isStudioApproved && hasAnyPaidOption ? (
                     <button
@@ -327,12 +329,12 @@ export function ListingPricingSection({
                       }
                       className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-bold text-foreground transition hover:border-[var(--ink)]/40 active:scale-95"
                     >
-                      Set all Free (฿0)
+                      {t('price.setAllFree')}
                     </button>
                   ) : !isStudioApproved ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
                       <Lock size={11} aria-hidden="true" />
-                      <span>Locked at ฿0</span>
+                      <span>{t('price.locked')}</span>
                     </span>
                   ) : null}
                 </div>
@@ -348,7 +350,7 @@ export function ListingPricingSection({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                            Option {idx + 1}
+                            {t('price.option', { number: idx + 1 })}
                           </span>
                           <div className="flex items-center gap-1.5">
                             {!isStudioApproved && rowPaid && (
@@ -359,14 +361,16 @@ export function ListingPricingSection({
                                 }
                                 className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[10.5px] font-bold text-foreground transition hover:bg-border/60"
                               >
-                                Switch to ฿0
+                                {t('price.switchZero')}
                               </button>
                             )}
                             {options.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => removeOption(idx)}
-                                aria-label={`Remove option ${idx + 1}`}
+                                aria-label={t('price.removeOption', {
+                                  number: idx + 1,
+                                })}
                                 className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
                               >
                                 <Trash2 size={14} />
@@ -380,7 +384,7 @@ export function ListingPricingSection({
                             htmlFor={`host-package-name-${idx}`}
                             className="sr-only"
                           >
-                            Option {idx + 1} name
+                            {t('price.optionName', { number: idx + 1 })}
                           </label>
                           <input
                             id={`host-package-name-${idx}`}
@@ -389,7 +393,7 @@ export function ListingPricingSection({
                             onChange={(e) =>
                               updateOption(idx, { name: e.target.value })
                             }
-                            placeholder="e.g. 30 ml Perfume, Buddy Pack (2 people)"
+                            placeholder={t('price.optionNamePlaceholder')}
                             className="h-11 w-full rounded-2xl border border-border bg-background px-3.5 text-[14px] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground/70 focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
                           />
                         </div>
@@ -400,7 +404,7 @@ export function ListingPricingSection({
                               htmlFor={`host-package-price-${idx}`}
                               className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-muted-foreground"
                             >
-                              Price (THB)
+                              {t('price.optionPrice')}
                             </label>
                             <div className="relative mt-1">
                               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] font-extrabold text-foreground">
@@ -427,7 +431,7 @@ export function ListingPricingSection({
 
                           <div>
                             <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                              Seats / unit
+                              {t('price.seatsPerUnit')}
                             </span>
                             <div className="mt-1 flex h-11 items-center justify-between rounded-2xl border border-border bg-background px-2">
                               <button
@@ -441,7 +445,9 @@ export function ListingPricingSection({
                                   })
                                 }
                                 disabled={opt.seatsPerUnit <= MIN_OPTION_SEATS}
-                                aria-label={`Decrease seats for option ${idx + 1}`}
+                                aria-label={t('price.lessSeats', {
+                                  number: idx + 1,
+                                })}
                                 className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-40"
                               >
                                 <Minus size={13} />
@@ -460,7 +466,9 @@ export function ListingPricingSection({
                                   })
                                 }
                                 disabled={opt.seatsPerUnit >= MAX_OPTION_SEATS}
-                                aria-label={`Increase seats for option ${idx + 1}`}
+                                aria-label={t('price.moreSeats', {
+                                  number: idx + 1,
+                                })}
                                 className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--ink-foreground)] transition hover:opacity-90 active:scale-95 disabled:opacity-40"
                               >
                                 <Plus size={13} />
@@ -474,7 +482,7 @@ export function ListingPricingSection({
                             htmlFor={`host-package-description-${idx}`}
                             className="sr-only"
                           >
-                            Option {idx + 1} note
+                            {t('price.optionNote', { number: idx + 1 })}
                           </label>
                           <input
                             id={`host-package-description-${idx}`}
@@ -483,7 +491,7 @@ export function ListingPricingSection({
                             onChange={(e) =>
                               updateOption(idx, { description: e.target.value })
                             }
-                            placeholder="Optional note (e.g. 2 ceramic cups)"
+                            placeholder={t('price.optionNotePlaceholder')}
                             className="h-10 w-full rounded-2xl border border-border bg-background px-3.5 text-[12.5px] text-foreground placeholder:text-muted-foreground/70 focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
                           />
                         </div>
@@ -499,14 +507,14 @@ export function ListingPricingSection({
                     className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border bg-card px-4 py-3 text-[12.5px] font-bold text-foreground transition hover:border-[var(--ink)]/40 hover:bg-secondary/50 active:scale-[0.99]"
                   >
                     <Plus size={15} aria-hidden="true" />
-                    <span>Add package option</span>
+                    <span>{t('price.addOption')}</span>
                   </button>
                 )}
 
                 {summary.isFreeListing && isStudioApproved && (
                   <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[12px] font-bold text-emerald-700">
                     <ShieldCheck size={13} aria-hidden="true" />
-                    <span>Free · auto-confirms without PromptPay</span>
+                    <span>{t('price.freeAuto')}</span>
                   </p>
                 )}
 
@@ -532,7 +540,7 @@ export function ListingPricingSection({
               className="mt-0.5 shrink-0 text-amber-700"
               aria-hidden="true"
             />
-            <span>{getUnverifiedGuidance(studioVerificationStatus)}</span>
+            <span>{t(guidanceKey(studioVerificationStatus))}</span>
           </div>
           <button
             type="button"
@@ -540,9 +548,7 @@ export function ListingPricingSection({
             onClick={() => void onSaveDraftAndVerify()}
             className="inline-flex w-full items-center justify-center rounded-2xl border border-[var(--ink)] bg-[var(--ink)] px-4 py-2.5 text-[12px] font-bold text-[var(--ink-foreground)] transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
           >
-            {isPublished
-              ? 'Save & verify Studio'
-              : 'Save draft & verify Studio'}
+            {isPublished ? t('price.saveVerify') : t('price.saveDraftVerify')}
           </button>
         </div>
       )}

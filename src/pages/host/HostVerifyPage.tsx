@@ -28,6 +28,8 @@ import {
   type VerificationFormValues,
 } from '../../components/host/verify/VerificationForm';
 import { VerifiedStatusCard } from '../../components/host/verify/VerifiedStatusCard';
+import { useHostStudioTranslation } from '../../i18n/useHostStudioTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 // One form per User: typed text, errors and the loaded Studio never carry over to the next User
 export function HostVerifyPage() {
@@ -40,6 +42,7 @@ function HostVerifyForm() {
   const { authLoading, user } = useAuthSession();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
   const queryClient = useQueryClient();
+  const { t } = useHostStudioTranslation();
 
   const {
     studio: activeStudio,
@@ -73,16 +76,13 @@ function HostVerifyForm() {
       });
 
       if (res.error || !res.studio) {
-        setSubmitError(
-          res.error ??
-            'Could not submit verification request. Please try again.',
-        );
+        setSubmitError(res.error ?? t('verify.submitFailed'));
         return;
       }
 
       if (user) await storeSavedStudio(queryClient, user.id, res.studio);
       await refreshProfileAndStudio();
-      showToast('Studio submitted for Host Verification');
+      showToast(t('verify.submitted'));
     },
   });
   const submitting = useSelector(form.store, (state) => state.isSubmitting);
@@ -142,24 +142,24 @@ function HostVerifyForm() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      <header className="flex shrink-0 items-center justify-between border-b border-border/70 bg-background px-5 pb-3 pt-5">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background px-5 pb-3 pt-5">
         <Link
           to="/host"
-          aria-label="Back to Host Studio"
+          aria-label={t('backToStudio')}
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={18} />
         </Link>
 
-        <h1 className="gs-title text-[26px] text-foreground">
-          Host Verification
+        <h1 className="gs-title text-[26px] text-foreground [&:lang(th)]:text-[22px]">
+          {t('verification.title')}
         </h1>
 
         {statusBadge ? (
           <span
             className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold uppercase tracking-wider ${statusBadge.className}`}
           >
-            {statusBadge.label}
+            {t(`host:status.${summary!.status}`)}
           </span>
         ) : (
           <div className="h-10 w-10 shrink-0" aria-hidden="true" />
@@ -167,22 +167,21 @@ function HostVerifyForm() {
       </header>
 
       {authLoading || studioLoading ? (
-        <LoadingScreen message="Loading your Studio..." />
+        <LoadingScreen message={t('verify.loading')} />
       ) : needsAuth ? (
         <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
           <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
             <h2 className="gs-title text-[30px] leading-[1.06] text-foreground">
-              Sign in to verify your Studio
+              {t('verify.signInTitle')}
             </h2>
             <p className="mx-auto mt-3 max-w-[280px] text-[14px] leading-relaxed text-muted-foreground">
-              Sign in to submit your Studio link for one-time Host Verification
-              and unlock paid workshops.
+              {t('verify.signInBody')}
             </p>
             <Link
               to={buildLoginRedirectUrl('/host/verify')}
               className="gs-btn mt-7 w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
             >
-              SIGN IN
+              {t('host:signIn')}
             </Link>
           </div>
         </div>
@@ -197,13 +196,15 @@ function HostVerifyForm() {
               className="mx-auto mb-2.5"
               aria-hidden="true"
             />
-            <p className="text-[14px] font-bold">Could not load your Studio</p>
-            <p className="mt-1 text-[13px]">{loadError}</p>
+            <p className="text-[14px] font-bold">
+              {t('verify.loadFailedTitle')}
+            </p>
+            <p className="mt-1 text-[13px]">{hostErrorText(loadError)}</p>
             <Link
               to="/host"
               className="mt-4 inline-flex items-center justify-center rounded-full bg-[var(--ink)] px-5 py-2.5 text-[12px] font-bold text-[var(--ink-foreground)] transition hover:opacity-90"
             >
-              Back to Host Studio
+              {t('backToStudio')}
             </Link>
           </div>
         </div>
@@ -212,20 +213,19 @@ function HostVerifyForm() {
           <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-foreground">
               <Sparkles size={12} aria-hidden="true" />
-              HOST ONBOARDING
+              {t('host:prompt.onboardingBadge')}
             </span>
             <h2 className="gs-title mt-5 text-[30px] leading-[1.06] text-foreground">
-              Set up your Studio first
+              {t('host:prompt.onboardingTitle')}
             </h2>
             <p className="mx-auto mt-3 max-w-[285px] text-[14px] leading-relaxed text-muted-foreground">
-              Create your Studio profile before submitting a link for Host
-              Verification.
+              {t('verify.onboardingBody')}
             </p>
             <Link
               to="/onboarding/host"
               className="gs-btn mt-7 w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
             >
-              START HOST ONBOARDING
+              {t('host:prompt.onboardingCta')}
             </Link>
           </div>
         </div>
@@ -241,7 +241,7 @@ function HostVerifyForm() {
                 className="mt-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span>{loadError}</span>
+              <span>{hostErrorText(loadError)}</span>
             </div>
           )}
 
@@ -268,7 +268,11 @@ function HostVerifyForm() {
               isResubmission={isResubmission}
               rejectionNote={summary.rejectionNote}
               form={form}
-              submitError={submitError}
+              submitError={
+                submitError
+                  ? hostErrorText(submitError, t('verify.submitFailed'))
+                  : null
+              }
               submitting={submitting}
               onLinkChange={() => setSubmitError(null)}
               onSubmit={(e) => {

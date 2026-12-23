@@ -1,6 +1,8 @@
 import type { RefObject } from 'react';
 import { Check, MapPin, Plus } from 'lucide-react';
 import { BANGKOK_NEIGHBORHOODS } from '../../../utils/neighborhoods';
+import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
+import { useNeighborhoodLabel } from '../../../i18n/useLabels';
 
 export function NeighborhoodPicker({
   sectionRef,
@@ -23,15 +25,17 @@ export function NeighborhoodPicker({
   onSelectOther: () => void;
   onCustomChange: (value: string) => void;
 }) {
+  const { t } = useHostStudioTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
   return (
     <div ref={sectionRef}>
       <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-        Primary neighborhood <span className="text-destructive">*</span>
+        {t('area.label')} <span className="text-destructive">*</span>
       </span>
 
       <div
         role="radiogroup"
-        aria-label="Primary Bangkok neighborhood"
+        aria-label={t('area.group')}
         className="mt-2 flex flex-wrap gap-2"
       >
         {BANGKOK_NEIGHBORHOODS.map((preset) => {
@@ -67,7 +71,7 @@ export function NeighborhoodPicker({
                   aria-hidden="true"
                 />
               )}
-              <span>{preset.name}</span>
+              <span>{neighborhoodName(preset.name)}</span>
             </button>
           );
         })}
@@ -98,7 +102,7 @@ export function NeighborhoodPicker({
               aria-hidden="true"
             />
           )}
-          <span>Other</span>
+          <span>{t('area.other')}</span>
         </button>
       </div>
 
@@ -108,7 +112,7 @@ export function NeighborhoodPicker({
             htmlFor="studio-profile-custom-neighborhood"
             className="sr-only"
           >
-            Custom Bangkok neighborhood
+            {t('area.custom')}
           </label>
           <div className="relative">
             <MapPin
@@ -122,7 +126,7 @@ export function NeighborhoodPicker({
               type="text"
               value={customNeighborhood}
               onChange={(e) => onCustomChange(e.target.value)}
-              placeholder="Enter neighborhood (e.g. Ekkamai, Silom)"
+              placeholder={t('area.customPlaceholder')}
               aria-invalid={Boolean(error)}
               className={`h-13 w-full rounded-2xl border bg-card pl-10 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:outline-none ${
                 error

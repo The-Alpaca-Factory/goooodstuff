@@ -903,10 +903,10 @@ describe('Listing form: saving & double-click protection', () => {
     await mount('/host/new');
     await type(TITLE, 'Lab');
     await press('SAVE DRAFT');
-    expect(text()).toContain('Server said no');
+    expect(text()).toContain('Unable to save workshop. Please try again.');
     expect(field(TITLE).value).toBe('Lab');
     await press('SAVE DRAFT');
-    expect(text()).not.toContain('Server said no');
+    expect(text()).not.toContain('Unable to save workshop. Please try again.');
     expect(mocks.createListing).toHaveBeenCalledTimes(2);
   });
 
@@ -920,7 +920,7 @@ describe('Listing form: saving & double-click protection', () => {
     await mount('/host/a/edit');
     await press('SAVE CHANGES');
     expect(mocks.invalidateListing).toHaveBeenCalledExactlyOnceWith('a');
-    expect(text()).toContain('Session step failed');
+    expect(text()).toContain('Unable to save workshop. Please try again.');
     expect(text()).not.toContain('HOST HOME');
   });
 

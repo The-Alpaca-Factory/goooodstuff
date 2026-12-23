@@ -44,6 +44,8 @@ import type {
   GuestBooking,
   HostStatusFilter,
 } from '../../utils/hostGuestsBuckets';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 export default function HostGuestsPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -54,6 +56,7 @@ export default function HostGuestsPage() {
   const notificationsReturn = getNotificationsReturn(location.state);
   const preselectedFor = useRef<string | null>(null);
   const { bookingActions, showToast } = useAppStore();
+  const { t } = useHostGuestsTranslation();
   const { user, authLoading } = useAuthSession();
 
   const { busyBookingId, runHostAction } = useHostAction();
@@ -141,10 +144,14 @@ export default function HostGuestsPage() {
     await runHostAction(
       booking.id,
       () => approveHostBooking(booking.id),
-      'Could not approve booking',
+      t('approveFailed'),
       async (updated) => {
         closeSlipFor(booking.id);
-        showToast(`Approved ${guestDisplayName(booking)} · Ticket unlocked`);
+        showToast(
+          t('approved', {
+            name: guestDisplayName(booking, t('guestFallback')),
+          }),
+        );
         track('slip_approved');
         await applyBookingUpdate(updated);
         void loadLiveGuestList({ silent: true });
@@ -156,10 +163,14 @@ export default function HostGuestsPage() {
     runHostAction(
       booking.id,
       () => rejectHostBooking(booking.id, reason),
-      'Could not reject booking',
+      t('rejectFailed'),
       async (updated) => {
         closeSlipFor(booking.id);
-        showToast(`Rejected ${guestDisplayName(booking)} · Seats released`);
+        showToast(
+          t('rejected', {
+            name: guestDisplayName(booking, t('guestFallback')),
+          }),
+        );
         refreshSeats();
         await applyBookingUpdate(updated);
         void loadLiveGuestList({ silent: true });
@@ -171,10 +182,14 @@ export default function HostGuestsPage() {
     await runHostAction(
       booking.id,
       () => bookingActions.checkIn(booking.id),
-      'Could not check in guest',
+      t('checkInFailed'),
       async () => {
         track('guest_checked_in');
-        showToast(`Checked in ${guestDisplayName(booking)}`);
+        showToast(
+          t('checkedIn', {
+            name: guestDisplayName(booking, t('guestFallback')),
+          }),
+        );
         await loadLiveGuestList({ silent: true });
       },
     );
@@ -184,10 +199,12 @@ export default function HostGuestsPage() {
     await runHostAction(
       booking.id,
       () => hostMarkBookingRefunded(booking.id),
-      'Could not mark booking refunded',
+      t('refundFailed'),
       async () => {
         showToast(
-          `Marked ${guestDisplayName(booking)} refunded · Guest notified`,
+          t('refunded', {
+            name: guestDisplayName(booking, t('guestFallback')),
+          }),
         );
         await loadLiveGuestList({ silent: true });
       },
@@ -198,7 +215,7 @@ export default function HostGuestsPage() {
     return <GuestsSignInRequired />;
   }
   if (authLoading || loadingLive) {
-    return <LoadingScreen message="Loading Guest List…" />;
+    return <LoadingScreen message={t('loading')} />;
   }
   if (!listing) return <GuestsListingNotFound loadError={loadError} />;
 
@@ -206,26 +223,24 @@ export default function HostGuestsPage() {
 
   const handleCopyCsv = async () => {
     if (!hasFilteredGuests) {
-      showToast('No matching guests to copy');
+      showToast(t('csv.noneToCopy'));
       return;
     }
     const csv = buildGuestListCsv(filteredBookings);
     const copied = await copyTextToClipboard(csv);
-    showToast(
-      copied ? 'Guest list CSV copied' : 'Could not copy CSV to clipboard',
-    );
+    showToast(copied ? t('csv.copied') : t('csv.copyFailed'));
   };
 
   const handleExportCsv = () => {
     if (!hasFilteredGuests) {
-      showToast('No matching guests to export');
+      showToast(t('csv.noneToExport'));
       return;
     }
     downloadCsvFile(
       buildGuestListCsv(filteredBookings),
       `${listing.slug}-guests.csv`,
     );
-    showToast('Exported guest list CSV');
+    showToast(t('csv.exported'));
   };
 
   const handleResetFilters = () => {
@@ -263,7 +278,7 @@ export default function HostGuestsPage() {
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <GuestsPageHeader
         title={listing.title}
-        backLabel={notificationsReturn ? 'Back to Notifications' : undefined}
+        backLabel={notificationsReturn ? t('backToNotifications') : undefined}
         onBack={() =>
           notificationsReturn
             ? navigate('/notifications', {
@@ -278,7 +293,7 @@ export default function HostGuestsPage() {
       <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-8 pt-1">
         {loadError && (
           <GuestsLoadErrorBanner
-            message={loadError}
+            message={hostErrorText(loadError, t('loadFailed'))}
             onRetry={() => void loadLiveGuestList()}
           />
         )}

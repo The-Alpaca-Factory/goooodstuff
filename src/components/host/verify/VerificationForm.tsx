@@ -5,6 +5,7 @@ import type {
   ReactFormExtendedApi,
 } from '@tanstack/react-form';
 import { AlertCircle, Loader2, ShieldAlert } from 'lucide-react';
+import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
 
 export interface VerificationFormValues {
   contact: string;
@@ -46,8 +47,9 @@ export function VerificationForm({
   onLinkChange: () => void;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
 }) {
+  const { t } = useHostStudioTranslation();
   return (
-    <section aria-label="Studio verification form" className="space-y-4">
+    <section aria-label={t('verify.formLabel')} className="space-y-4">
       {isResubmission && (
         <div
           role="alert"
@@ -61,11 +63,10 @@ export function VerificationForm({
             />
             <div className="min-w-0 flex-1">
               <p className="font-bold text-destructive">
-                Verification needs updates
+                {t('verify.needsUpdates')}
               </p>
               <p className="mt-1 text-foreground/90">
-                {rejectionNote?.trim() ||
-                  'Please review your Studio link and details, then submit again.'}
+                {rejectionNote?.trim() || t('verify.needsUpdatesBody')}
               </p>
             </div>
           </div>
@@ -75,13 +76,11 @@ export function VerificationForm({
       <div className="rounded-3xl border border-border bg-secondary/45 p-4">
         <h2 className="gs-title text-[25px] leading-tight text-foreground">
           {isResubmission
-            ? 'Update & resubmit for verification'
-            : 'Get verified to host paid workshops'}
+            ? t('verify.resubmitTitle')
+            : t('verify.getVerifiedTitle')}
         </h2>
         <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-          Free (฿0) workshops are already unlocked. Share your active Studio
-          social page, website, or Google Maps link for one-time approval to
-          publish paid workshops.
+          {t('verify.intro')}
         </p>
 
         <form onSubmit={onSubmit} noValidate className="mt-4 space-y-4">
@@ -90,7 +89,7 @@ export function VerificationForm({
               htmlFor="verify-contact"
               className="block text-[12.5px] font-bold text-foreground"
             >
-              Phone number or LINE ID
+              {t('verify.contact')}
             </label>
             <form.Field name="contact">
               {(field) => (
@@ -99,15 +98,14 @@ export function VerificationForm({
                   type="text"
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value)}
-                  placeholder="e.g. 081-234-5678 or @yourstudio"
+                  placeholder={t('verify.contactPlaceholder')}
                   autoComplete="tel"
                   className="mt-1.5 h-12 w-full rounded-2xl border border-border bg-white px-4 text-[14px] text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
                 />
               )}
             </form.Field>
             <p className="mt-1 text-[11.5px] text-muted-foreground">
-              Optional if already on your profile. Used only if our team needs
-              to confirm Studio details.
+              {t('verify.contactHint')}
             </p>
           </div>
 
@@ -116,7 +114,7 @@ export function VerificationForm({
               htmlFor="verify-link"
               className="block text-[12.5px] font-bold text-foreground"
             >
-              Studio link <span className="text-destructive">*</span>
+              {t('verify.link')} <span className="text-destructive">*</span>
             </label>
             <form.Field name="verificationLink">
               {(field) => (
@@ -136,8 +134,7 @@ export function VerificationForm({
               )}
             </form.Field>
             <p className="mt-1 text-[11.5px] text-muted-foreground">
-              Instagram, Facebook, website, or Google Maps URL starting with
-              http:// or https://
+              {t('verify.linkHint')}
             </p>
           </div>
 
@@ -146,7 +143,7 @@ export function VerificationForm({
               htmlFor="verify-note"
               className="block text-[12.5px] font-bold text-foreground"
             >
-              Note for reviewers (optional)
+              {t('verify.note')}
             </label>
             <form.Field name="verificationNote">
               {(field) => (
@@ -155,7 +152,7 @@ export function VerificationForm({
                   rows={3}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value)}
-                  placeholder="Share anything helpful, such as your teaching background, studio landmark, or website details..."
+                  placeholder={t('verify.notePlaceholder')}
                   className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
                 />
               )}
@@ -188,13 +185,11 @@ export function VerificationForm({
                   className="animate-spin"
                   aria-hidden="true"
                 />
-                <span>SUBMITTING...</span>
+                <span>{t('verify.submitting')}</span>
               </>
             ) : (
               <span>
-                {isResubmission
-                  ? 'RESUBMIT FOR VERIFICATION'
-                  : 'SUBMIT FOR VERIFICATION'}
+                {isResubmission ? t('verify.resubmit') : t('verify.submit')}
               </span>
             )}
           </button>

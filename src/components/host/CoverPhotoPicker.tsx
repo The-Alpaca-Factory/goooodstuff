@@ -7,6 +7,8 @@ import {
   MAX_LISTING_PHOTOS,
 } from '../../utils/imageResize';
 import { FILE_REFUSED_MESSAGE, type StartUpload } from './useUploadTracker';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 interface CoverPhotoPickerProps {
   images: ListingImage[];
@@ -26,7 +28,9 @@ export function CoverPhotoPicker({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
   const [uploadingCount, setUploadingCount] = useState(0);
+  const [skippedCount, setSkippedCount] = useState(0);
 
+  const { t } = useHostListingTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const remainingSlots = Math.max(0, MAX_LISTING_PHOTOS - images.length);
@@ -51,12 +55,11 @@ export function CoverPhotoPicker({
     if (selectedFiles.length === 0) return;
 
     setUploadError(null);
+    setSkippedCount(0);
     setSelectionNotice(null);
 
     if (remainingSlots <= 0) {
-      setSelectionNotice(
-        `Maximum ${MAX_LISTING_PHOTOS} photos reached. Remove one to add another.`,
-      );
+      setSelectionNotice(t('photos.max', { max: MAX_LISTING_PHOTOS }));
       return;
     }
 
@@ -64,10 +67,12 @@ export function CoverPhotoPicker({
     if (selectedFiles.length > remainingSlots) {
       setSelectionNotice(
         images.length === 0
-          ? `You can upload up to ${MAX_LISTING_PHOTOS} photos. Added the first ${MAX_LISTING_PHOTOS}.`
-          : `You selected ${selectedFiles.length} photos, but only ${remainingSlots} more ${
-              remainingSlots === 1 ? 'slot is' : 'slots are'
-            } available (max ${MAX_LISTING_PHOTOS}). Added the first ${remainingSlots}.`,
+          ? t('photos.firstOnly', { max: MAX_LISTING_PHOTOS })
+          : t('photos.someOnly', {
+              selected: selectedFiles.length,
+              count: remainingSlots,
+              max: MAX_LISTING_PHOTOS,
+            }),
       );
       filesToProcess = selectedFiles.slice(0, remainingSlots);
     }
@@ -125,11 +130,7 @@ export function CoverPhotoPicker({
       if (firstFailure) {
         setUploadError(firstFailure);
       } else if (skippedNonImages > 0) {
-        setUploadError(
-          `Skipped ${skippedNonImages} non-image ${
-            skippedNonImages === 1 ? 'file' : 'files'
-          }.`,
-        );
+        setSkippedCount(skippedNonImages);
       }
     } finally {
       setUploadingCount(0);
@@ -144,7 +145,7 @@ export function CoverPhotoPicker({
         type="file"
         accept="image/*"
         multiple
-        aria-label="Upload workshop photos"
+        aria-label={t('photos.input')}
         onChange={(e) => void handleFileChange(e)}
         className="hidden"
       />
@@ -166,7 +167,7 @@ export function CoverPhotoPicker({
                 type="button"
                 disabled={isSaving}
                 onClick={() => handleRemove(idx)}
-                aria-label={`Remove photo ${idx + 1}`}
+                aria-label={t('photos.remove', { number: idx + 1 })}
                 className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/80 text-white shadow-xs transition hover:bg-destructive active:scale-95 disabled:opacity-50"
               >
                 <X size={13} strokeWidth={2.5} />
@@ -175,7 +176,7 @@ export function CoverPhotoPicker({
               {idx === 0 ? (
                 <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-foreground shadow-xs">
                   <Star size={10} fill="currentColor" />
-                  Cover
+                  {t('photos.cover')}
                 </span>
               ) : (
                 <button
@@ -184,7 +185,7 @@ export function CoverPhotoPicker({
                   onClick={() => handleMakeCover(idx)}
                   className="absolute bottom-1.5 left-1.5 rounded-full bg-ink/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs transition hover:bg-ink active:scale-95 disabled:opacity-50"
                 >
-                  Make cover
+                  {t('photos.makeCover')}
                 </button>
               )}
             </div>
@@ -195,7 +196,7 @@ export function CoverPhotoPicker({
               type="button"
               disabled={isUploading || isSaving}
               onClick={() => fileInputRef.current?.click()}
-              aria-label="Add more photos"
+              aria-label={t('photos.addMoreLabel')}
               className="flex aspect-[4/5] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-border bg-secondary/40 px-2 text-center transition hover:border-ink/40 hover:bg-secondary/70 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isUploading ? (
@@ -204,7 +205,7 @@ export function CoverPhotoPicker({
                 <ImagePlus size={20} className="text-muted-foreground" />
               )}
               <span className="text-[11px] font-bold text-foreground">
-                {isUploading ? 'Uploading...' : 'Add more'}
+                {isUploading ? t('photos.uploading') : t('photos.addMore')}
               </span>
             </button>
           )}
@@ -227,14 +228,11 @@ export function CoverPhotoPicker({
           </div>
           <p className="mt-3 text-[14px] font-bold text-foreground">
             {isUploading
-              ? `Uploading ${uploadingCount} ${
-                  uploadingCount === 1 ? 'photo' : 'photos'
-                }...`
-              : 'Add photos from camera roll'}
+              ? t('photos.uploadingCount', { count: uploadingCount })
+              : t('photos.addFromRoll')}
           </p>
           <p className="mt-1 text-[12px] text-muted-foreground">
-            1–{MAX_LISTING_PHOTOS} portrait (4:5) photos · First photo is your
-            Cover
+            {t('photos.rollHint', { max: MAX_LISTING_PHOTOS })}
           </p>
         </button>
       )}
@@ -249,9 +247,11 @@ export function CoverPhotoPicker({
         </div>
       )}
 
-      {uploadError && (
+      {(uploadError || skippedCount > 0) && (
         <p role="alert" className="text-[12px] font-semibold text-destructive">
-          {uploadError}
+          {uploadError
+            ? hostErrorText(uploadError)
+            : t('photos.skipped', { count: skippedCount })}
         </p>
       )}
 

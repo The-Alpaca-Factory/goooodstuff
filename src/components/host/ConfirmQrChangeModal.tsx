@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { QrCode } from 'lucide-react';
 import type { PromptPayQrConfig } from '../../types';
 import { describePromptPayTarget } from '../../utils/promptpayQr';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 interface ConfirmQrChangeModalProps {
   savedQr: PromptPayQrConfig;
@@ -28,6 +30,7 @@ export function ConfirmQrChangeModal({
   onConfirm,
   returnFocusRef,
 }: ConfirmQrChangeModalProps) {
+  const { t } = useHostListingTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCancelRef = useRef(onCancel);
   onCancelRef.current = onCancel;
@@ -97,31 +100,30 @@ export function ConfirmQrChangeModal({
             id="confirm-qr-change-title"
             className="gs-title mt-4 text-[28px] text-foreground"
           >
-            Change your PromptPay QR?
+            {t('qrChange.title')}
           </h2>
 
           <div id="confirm-qr-change-details">
             <dl className="mt-4 space-y-3 rounded-2xl bg-secondary px-4 py-3 text-[13px]">
               <div>
                 <dt className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  Old QR
+                  {t('qrChange.old')}
                 </dt>
                 <dd className="mt-0.5 font-semibold text-foreground">
-                  {accountText(savedQr)}
+                  {hostErrorText(accountText(savedQr))}
                 </dd>
               </div>
               <div>
                 <dt className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  New QR
+                  {t('qrChange.new')}
                 </dt>
                 <dd className="mt-0.5 font-semibold text-foreground">
-                  {accountText(nextQr)}
+                  {hostErrorText(accountText(nextQr))}
                 </dd>
               </div>
             </dl>
             <p className="mt-4 text-[14px] leading-relaxed text-muted-foreground">
-              New Guests will pay this account. Existing Bookings don&apos;t
-              change.
+              {t('qrChange.body')}
             </p>
           </div>
 
@@ -131,14 +133,14 @@ export function ConfirmQrChangeModal({
               onClick={confirmOnce}
               className="gs-btn w-full bg-brand text-brand-foreground hover:brightness-[0.98]"
             >
-              CONFIRM AND SAVE
+              {t('qrChange.confirm')}
             </button>
             <button
               type="button"
               onClick={onCancel}
               className="gs-btn w-full border border-border bg-background text-foreground hover:bg-secondary"
             >
-              CANCEL
+              {t('qrChange.cancel')}
             </button>
           </div>
         </div>

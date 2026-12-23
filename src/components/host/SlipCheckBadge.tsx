@@ -5,6 +5,8 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import type { SlipBadge } from '../../utils/slipCheck';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 const TONE_CLASSES: Record<SlipBadge['tone'], string> = {
   success: 'border-emerald-200/90 bg-emerald-50 text-emerald-900',
@@ -22,6 +24,9 @@ const TONE_ICONS = {
 
 export function SlipCheckBadge({ badge }: { badge: SlipBadge }) {
   const Icon = TONE_ICONS[badge.tone];
+  // Draws again on a language change
+  useHostGuestsTranslation();
+  const review = hostErrorText('Slip needs your review');
   return (
     <div
       role="status"
@@ -30,8 +35,15 @@ export function SlipCheckBadge({ badge }: { badge: SlipBadge }) {
     >
       <Icon size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="min-w-0 break-words">
-        <p className="font-bold">{badge.label}</p>
-        {badge.detail && <p className="mt-0.5 text-[11px]">{badge.detail}</p>}
+        <p className="font-bold">{hostErrorText(badge.label, review)}</p>
+        {badge.detail && (
+          <p className="mt-0.5 text-[11px]">
+            {badge.detail
+              .split(' · ')
+              .map((part) => hostErrorText(part, review))
+              .join(' · ')}
+          </p>
+        )}
       </div>
     </div>
   );

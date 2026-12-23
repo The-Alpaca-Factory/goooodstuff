@@ -249,7 +249,7 @@ test.describe('Saving Sessions again in the same form', () => {
 
   const failed = async (page: Page) => {
     await save(page);
-    await expect(page.getByText(/bookings_session_id_fkey/)).toBeVisible();
+    await expect(page.getByText(/past or cancelled bookings/)).toBeVisible();
   };
 
   test('the Host can change or remove a date that a failed save added', async ({
@@ -296,7 +296,9 @@ test.describe('Saving Sessions again in the same form', () => {
 
     await add(page, c);
     await save(page);
-    await expect(page.getByText(/Failed to fetch/)).toBeVisible();
+    await expect(
+      page.getByText('Could not connect. Check your connection and try again.'),
+    ).toBeVisible();
     expect(await listing.saved()).toHaveLength(2);
     await remove(page, c);
     await saved(page);

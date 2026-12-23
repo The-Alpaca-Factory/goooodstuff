@@ -27,6 +27,7 @@ import {
   resolveSelectedSession,
   type WalkInFormValues,
 } from '../../utils/walkIn';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 
 export interface UseWalkInFormOptions {
   open: boolean;
@@ -50,6 +51,7 @@ export function useWalkInForm({
   onAdded,
 }: UseWalkInFormOptions) {
   const { bookingActions, showToast } = useAppStore();
+  const { t } = useHostGuestsTranslation();
   const refreshSeats = useRefreshSeats(listing.slug);
 
   const liveSessions = useMemo<Session[]>(
@@ -150,8 +152,8 @@ export function useWalkInForm({
       refreshSeats();
       showToast(
         value.checkInNow
-          ? `Added & checked in ${guestName}`
-          : `Added Walk-in Guest ${guestName}`,
+          ? t('walkIn.addedCheckedIn', { name: guestName })
+          : t('walkIn.added', { name: guestName }),
       );
       onAdded?.({ date: session.dateIso, checkedIn: value.checkInNow });
       onClose();

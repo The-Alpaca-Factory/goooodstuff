@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { formatStudioTimestamp } from '../../../utils/format';
+import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
 
 export function VerifiedStatusCard({
   verifiedAt,
@@ -17,9 +18,10 @@ export function VerifiedStatusCard({
   safeSubmittedLink: string | null;
 }) {
   const language = useLanguage();
+  const { t } = useHostStudioTranslation();
   return (
     <section
-      aria-label="Verified Studio status"
+      aria-label={t('verified.label')}
       className="rounded-3xl border border-success/30 bg-brand/12 p-5"
     >
       <div className="flex items-start gap-3">
@@ -29,18 +31,19 @@ export function VerifiedStatusCard({
         <div className="min-w-0 flex-1">
           <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-success-foreground ring-1 ring-success/25">
             <CheckCircle2 size={12} aria-hidden="true" />
-            <span>Verified Studio</span>
+            <span>{t('verified.badge')}</span>
           </span>
           <h2 className="gs-title mt-2 text-[26px] leading-tight text-foreground">
-            Paid & free workshops unlocked
+            {t('verified.title')}
           </h2>
           <p className="mt-1.5 text-[13.5px] leading-relaxed text-foreground/85">
-            Your Studio has passed one-time Host Verification. You can publish
-            both paid and free workshops live on Discover.
+            {t('verified.body')}
           </p>
           {verifiedAt && (
             <p className="mt-2 text-[12px] font-semibold text-success-foreground">
-              Verified {formatStudioTimestamp(verifiedAt, language)}
+              {t('verified.on', {
+                date: formatStudioTimestamp(verifiedAt, language),
+              })}
             </p>
           )}
         </div>
@@ -69,7 +72,7 @@ export function VerifiedStatusCard({
         to="/host/new"
         className="gs-btn mt-5 w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
       >
-        <span>CREATE A WORKSHOP</span>
+        <span>{t('verified.create')}</span>
         <ArrowRight size={16} aria-hidden="true" />
       </Link>
     </section>

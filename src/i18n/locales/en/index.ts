@@ -9,6 +9,12 @@ import type notifications from './notifications';
 import type account from './account';
 import type listing from './listing';
 import type discover from './discover';
+import type host from './host';
+import type hostErrors from './hostErrors';
+import type hostDashboard from './hostDashboard';
+import type hostListing from './hostListing';
+import type hostGuests from './hostGuests';
+import type hostStudio from './hostStudio';
 import type menu from './menu';
 import type profile from './profile';
 import type review from './review';
@@ -27,5 +33,11 @@ export interface EnglishMessages {
   discover: typeof discover;
   menu: typeof menu;
   profile: typeof profile;
+  host: typeof host;
+  hostErrors: typeof hostErrors;
+  hostDashboard: typeof hostDashboard;
+  hostListing: typeof hostListing;
+  hostGuests: typeof hostGuests;
+  hostStudio: typeof hostStudio;
   review: typeof review;
 }

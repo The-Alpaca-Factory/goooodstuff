@@ -5,6 +5,7 @@ import type { Listing } from '../../types';
 import type { OptionQuantities } from '../../utils/bookingOptions';
 import { PackageOptionsSteppers } from '../booking/PackageOptionsSteppers';
 import type { WalkInFormApi } from './useWalkInForm';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 
 export function WalkInParticipants({
   form,
@@ -36,6 +37,7 @@ export function WalkInParticipants({
   onEdit: () => void;
 }) {
   const language = useLanguage();
+  const { t } = useHostGuestsTranslation();
   const pricingOptions = listing.pricingOptions ?? [];
   const hasPackages =
     pricingOptions.length > 0 && Boolean(onChangeOptionQuantity);
@@ -44,14 +46,14 @@ export function WalkInParticipants({
     <div>
       <div className="flex items-baseline justify-between">
         <p className="text-[13px] font-bold text-foreground">
-          {hasPackages ? 'Package options' : 'Participants'}
+          {hasPackages ? t('walkIn.packages') : t('walkIn.participants')}
         </p>
         <span className="text-[12px] font-medium text-muted-foreground">
           {needsSession
             ? null
             : sessionHasNoCapacity
-              ? 'Session is full'
-              : `${totalGuests} / ${maxGuests} left`}
+              ? t('walkIn.isFull')
+              : t('walkIn.ofLeft', { total: totalGuests, max: maxGuests })}
         </span>
       </div>
 
@@ -67,7 +69,7 @@ export function WalkInParticipants({
           />
           <div className="flex items-center justify-between px-1">
             <span className="text-[13px] font-semibold text-muted-foreground">
-              Estimated total
+              {t('walkIn.total')}
             </span>
             <span className="text-[17px] font-bold tabular-nums text-foreground">
               {formatPrice(liveTotal, language)}
@@ -79,7 +81,7 @@ export function WalkInParticipants({
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[14px] font-bold text-foreground">
-                Adult (18+)
+                {t('walkIn.adult')}
               </p>
               <p className="text-[12px] text-muted-foreground">
                 {formatPriceEach(listing.price, language)}
@@ -95,7 +97,7 @@ export function WalkInParticipants({
                   );
                 }}
                 disabled={submitting || adults <= 0 || totalGuests <= 1}
-                aria-label="Decrease adults"
+                aria-label={t('walkIn.lessAdults')}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
               >
                 <Minus size={14} />
@@ -115,7 +117,7 @@ export function WalkInParticipants({
                   );
                 }}
                 disabled={submitting || totalGuests >= maxGuests}
-                aria-label="Increase adults"
+                aria-label={t('walkIn.moreAdults')}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
               >
                 <Plus size={14} />
@@ -127,7 +129,7 @@ export function WalkInParticipants({
             <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
               <div>
                 <p className="text-[14px] font-bold text-foreground">
-                  Youth (8–17)
+                  {t('walkIn.youth')}
                 </p>
                 <p className="text-[12px] text-muted-foreground">
                   {formatPriceEach(listing.youthPrice, language)}
@@ -143,7 +145,7 @@ export function WalkInParticipants({
                     );
                   }}
                   disabled={submitting || youth <= 0 || totalGuests <= 1}
-                  aria-label="Decrease youth"
+                  aria-label={t('walkIn.lessYouth')}
                   className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
                 >
                   <Minus size={14} />
@@ -163,7 +165,7 @@ export function WalkInParticipants({
                     );
                   }}
                   disabled={submitting || totalGuests >= maxGuests}
-                  aria-label="Increase youth"
+                  aria-label={t('walkIn.moreYouth')}
                   className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35"
                 >
                   <Plus size={14} />
@@ -174,7 +176,7 @@ export function WalkInParticipants({
 
           <div className="flex items-center justify-between border-t border-border/70 pt-3">
             <span className="text-[13px] font-semibold text-muted-foreground">
-              Estimated total
+              {t('walkIn.total')}
             </span>
             <span className="text-[17px] font-bold tabular-nums text-foreground">
               {formatPrice(liveTotal, language)}

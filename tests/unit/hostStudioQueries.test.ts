@@ -360,7 +360,7 @@ describe('Host Studio: Studio Profile on queries', () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
     await refresh();
     expect(container.querySelector('form')).not.toBeNull();
-    expect(text()).toContain('boom');
+    expect(text()).toContain('Something went wrong. Please try again.');
     expect(value(NAME)).toBe('Typed name');
   });
 
@@ -504,7 +504,9 @@ describe('Host Studio: Dashboard on queries', () => {
       error: 'listings down',
     });
     await mount('/host');
-    expect(text()).toContain('listings down');
+    expect(text()).toContain(
+      'Could not load your workshops. Please try again.',
+    );
     expect(mocks.fetchSummaries).not.toHaveBeenCalled();
   });
 });

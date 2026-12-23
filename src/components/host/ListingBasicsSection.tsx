@@ -16,6 +16,22 @@ import {
   fieldError,
   type ListingFormApi,
 } from './useListingForm';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import { useCategoryLabel } from '../../i18n/useLabels';
+
+const SKILL_KEYS = {
+  'Beginner friendly': 'skill.beginner',
+  'All levels': 'skill.all',
+  Intermediate: 'skill.intermediate',
+} as const;
+
+// The preset itself is what gets stored; only its chip is translated
+const HIGHLIGHT_KEYS = {
+  'All materials included': 'highlights.materials',
+  'Drinks & snacks': 'highlights.drinks',
+  'Thai & English': 'highlights.languages',
+  'Private / 1-on-1': 'highlights.private',
+} as const;
 
 interface ListingBasicsSectionProps {
   sectionRef: RefObject<HTMLElement | null>;
@@ -32,6 +48,17 @@ export function ListingBasicsSection({
   form,
   activeStudio,
 }: ListingBasicsSectionProps) {
+  const { t } = useHostListingTranslation();
+  const categoryName = useCategoryLabel();
+  const youthNoteText = (note: string): string => {
+    if (note === 'Adults only (18+)') return t('kids.adultsOnly');
+    if (note === 'Kids welcome') return t('kids.welcome');
+    const ages = /^Ages (\d+)(?:–(\d+)|\+)$/.exec(note);
+    if (!ages) return note;
+    return ages[2]
+      ? t('kids.range', { min: ages[1], max: ages[2] })
+      : t('kids.from', { min: ages[1] });
+  };
   const customCategoriesText = useSelector(
     form.store,
     (state) => state.values.customCategoriesText,
@@ -69,7 +96,9 @@ export function ListingBasicsSection({
 
   return (
     <section ref={sectionRef} className="space-y-5">
-      <h2 className="gs-title text-[24px] text-foreground">Workshop details</h2>
+      <h2 className="gs-title text-[24px] text-foreground">
+        {t('basics.heading')}
+      </h2>
 
       <form.Field name="title">
         {(field) => {
@@ -80,7 +109,7 @@ export function ListingBasicsSection({
                 htmlFor="host-workshop-title"
                 className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
               >
-                Title <span className="text-destructive">*</span>
+                {t('basics.title')} <span className="text-destructive">*</span>
               </label>
               <input
                 ref={titleInputRef}
@@ -91,7 +120,7 @@ export function ListingBasicsSection({
                   field.setValue(e.target.value, { dontValidate: true });
                   if (e.target.value.trim()) clearListingErrors(form, 'title');
                 }}
-                placeholder="e.g. Matcha Whisking Lab"
+                placeholder={t('basics.titlePlaceholder')}
                 aria-invalid={Boolean(error)}
                 aria-describedby={
                   error ? 'host-workshop-title-error' : undefined
@@ -125,10 +154,11 @@ export function ListingBasicsSection({
               <div>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                    Categories <span className="text-destructive">*</span>
+                    {t('basics.categories')}{' '}
+                    <span className="text-destructive">*</span>
                   </span>
                   <span className="text-[11px] font-medium text-muted-foreground">
-                    Select one or more
+                    {t('basics.selectOneOrMore')}
                   </span>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
@@ -166,12 +196,15 @@ export function ListingBasicsSection({
                                 : 'shrink-0 text-muted-foreground'
                             }
                           />
-                          <span className="truncate">{category}</span>
-                          {isStudioCategory && !active && (
-                            <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-muted-foreground">
-                              Studio
-                            </span>
-                          )}
+                          {/* A long Thai name wraps, and the Studio tag moves under it */}
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span>{categoryName(category)}</span>
+                            {isStudioCategory && !active && (
+                              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9.5px] font-bold text-muted-foreground">
+                                {t('basics.studioTag')}
+                              </span>
+                            )}
+                          </span>
                         </span>
                         <span
                           aria-hidden="true"
@@ -196,7 +229,7 @@ export function ListingBasicsSection({
                       htmlFor="host-custom-categories"
                       className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
                     >
-                      Custom specialties
+                      {t('basics.specialties')}
                     </label>
                     <input
                       id="host-custom-categories"
@@ -212,17 +245,17 @@ export function ListingBasicsSection({
                           clearListingErrors(form, 'categories');
                         }
                       }}
-                      placeholder="e.g. Wheel Throwing, Glazing, Matcha"
+                      placeholder={t('basics.specialtiesPlaceholder')}
                       className="h-13 w-full rounded-2xl border border-border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/75 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
                     />
                     <p className="mt-1.5 text-[12px] text-muted-foreground">
-                      Separate multiple specialties with commas.
+                      {t('basics.specialtiesHint')}
                     </p>
 
                     {studioCustomChips.length > 0 && (
                       <div className="mt-2.5">
                         <span className="block text-[11px] font-semibold text-muted-foreground">
-                          Quick-tap from your Studio
+                          {t('basics.quickTap')}
                         </span>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           {studioCustomChips.map((chip) => {
@@ -298,7 +331,7 @@ export function ListingBasicsSection({
         {(field) => (
           <div>
             <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-              Skill level
+              {t('basics.skill')}
             </span>
             <div className="mt-2 flex flex-wrap gap-2">
               {SKILL_LEVELS.map((opt) => {
@@ -315,7 +348,7 @@ export function ListingBasicsSection({
                         : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
                     }`}
                   >
-                    {opt}
+                    {t(SKILL_KEYS[opt])}
                   </button>
                 );
               })}
@@ -334,10 +367,11 @@ export function ListingBasicsSection({
                   htmlFor="host-description"
                   className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
                 >
-                  Description <span className="text-destructive">*</span>
+                  {t('basics.description')}{' '}
+                  <span className="text-destructive">*</span>
                 </label>
                 <span className="text-[11px] font-medium text-muted-foreground">
-                  Required to publish
+                  {t('requiredToPublish')}
                 </span>
               </div>
               <textarea
@@ -351,7 +385,7 @@ export function ListingBasicsSection({
                     clearListingErrors(form, 'description');
                   }
                 }}
-                placeholder="Paste your IG or Facebook caption — tell guests what you'll make, who it's for, and the vibe ✨"
+                placeholder={t('basics.descriptionPlaceholder')}
                 aria-invalid={Boolean(error)}
                 aria-describedby={
                   error ? 'host-description-error' : 'host-description-hint'
@@ -375,8 +409,7 @@ export function ListingBasicsSection({
                   id="host-description-hint"
                   className="mt-1.5 text-[12px] text-muted-foreground"
                 >
-                  Line breaks &amp; emojis are preserved. The first 140
-                  characters become your card tagline.
+                  {t('basics.descriptionHint')}
                 </p>
               )}
             </div>
@@ -392,10 +425,10 @@ export function ListingBasicsSection({
                 htmlFor="host-take-home"
                 className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
               >
-                What will you take home?
+                {t('basics.takeHome')}
               </label>
               <span className="text-[11px] font-medium text-muted-foreground">
-                Optional
+                {t('optional')}
               </span>
             </div>
             <input
@@ -405,7 +438,7 @@ export function ListingBasicsSection({
               onChange={(e) =>
                 field.setValue(e.target.value, { dontValidate: true })
               }
-              placeholder="e.g. Two handmade bowls or printed recipe cards"
+              placeholder={t('basics.takeHomePlaceholder')}
               className="mt-1.5 h-13 w-full rounded-2xl border border-border bg-card px-4 text-[14px] text-foreground placeholder:text-muted-foreground/70 focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
             />
           </div>
@@ -420,19 +453,27 @@ export function ListingBasicsSection({
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[13px] font-bold text-foreground">
-                    Kids workshop
+                    {t('kids.title')}
                   </p>
                   <p className="mt-0.5 text-[12px] text-muted-foreground">
                     {allowed
-                      ? `${formatYouthNote(true, youthMinAgeStr, youthMaxAgeStr)} · Same ticket price as adults`
-                      : 'Intended for adults · 18+'}
+                      ? t('kids.note', {
+                          note: youthNoteText(
+                            formatYouthNote(
+                              true,
+                              youthMinAgeStr,
+                              youthMaxAgeStr,
+                            ),
+                          ),
+                        })
+                      : t('kids.adultsIntended')}
                   </p>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={allowed}
-                  aria-label="Kids workshop"
+                  aria-label={t('kids.title')}
                   onClick={() => {
                     const next = !allowed;
                     field.setValue(next, { dontValidate: true });
@@ -467,7 +508,8 @@ export function ListingBasicsSection({
                             htmlFor="host-youth-min-age"
                             className="block text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground"
                           >
-                            Min age <span className="text-destructive">*</span>
+                            {t('kids.minAge')}{' '}
+                            <span className="text-destructive">*</span>
                           </label>
                           <input
                             id="host-youth-min-age"
@@ -486,7 +528,7 @@ export function ListingBasicsSection({
                                 'youthMaxAgeStr',
                               );
                             }}
-                            placeholder="e.g. 6"
+                            placeholder={t('kids.minPlaceholder')}
                             aria-invalid={Boolean(error)}
                             className={`mt-1 h-11 w-full rounded-2xl border bg-card px-3 text-[14px] font-semibold text-foreground focus:outline-none ${
                               error
@@ -516,7 +558,7 @@ export function ListingBasicsSection({
                             htmlFor="host-youth-max-age"
                             className="block text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground"
                           >
-                            Max age (opt.)
+                            {t('kids.maxAge')}
                           </label>
                           <input
                             id="host-youth-max-age"
@@ -531,7 +573,7 @@ export function ListingBasicsSection({
                               });
                               clearListingErrors(form, 'youthMaxAgeStr');
                             }}
-                            placeholder="e.g. 12"
+                            placeholder={t('kids.maxPlaceholder')}
                             aria-invalid={Boolean(error)}
                             className={`mt-1 h-11 w-full rounded-2xl border bg-card px-3 text-[14px] font-semibold text-foreground focus:outline-none ${
                               error
@@ -565,10 +607,10 @@ export function ListingBasicsSection({
             <div>
               <div className="flex items-baseline justify-between gap-2">
                 <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  Highlights
+                  {t('highlights.title')}
                 </span>
                 <span className="text-[11px] font-medium text-muted-foreground">
-                  Optional
+                  {t('optional')}
                 </span>
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -599,7 +641,7 @@ export function ListingBasicsSection({
                           aria-hidden="true"
                         />
                       )}
-                      <span>{preset}</span>
+                      <span>{t(HIGHLIGHT_KEYS[preset])}</span>
                     </button>
                   );
                 })}

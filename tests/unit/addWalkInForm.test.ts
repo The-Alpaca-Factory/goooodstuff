@@ -563,14 +563,14 @@ describe('Walk-in Guest form: resetting', () => {
     await render();
     await type(NAME, 'Somchai');
     await submit();
-    expect(alertText()).toBe('Network down');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     expect(mocks.invalidateListing).not.toHaveBeenCalled();
     await render({ listing: makeListing() });
-    expect(alertText()).toBe('Network down');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     await render({ listing: makeListing({ sessions: [] }) });
-    expect(alertText()).toBe('Network down');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     await render();
-    expect(alertText()).toBe('Network down');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     await type(NOTE, 'x');
     expect(alertText()).toBeNull();
   });
@@ -584,7 +584,10 @@ describe('Walk-in Guest form: resetting', () => {
     const alerts = [...container.querySelectorAll('[role="alert"]')].map((a) =>
       a.textContent?.trim(),
     );
-    expect(alerts).toEqual([NO_SESSION, 'Network down']);
+    expect(alerts).toEqual([
+      NO_SESSION,
+      'Unable to add walk-in guest. Please try again.',
+    ]);
   });
 
   it('clears a server error when a Session is picked or a stepper is used', async () => {
@@ -592,16 +595,16 @@ describe('Walk-in Guest form: resetting', () => {
     await render();
     await type(NAME, 'Somchai');
     await submit();
-    expect(alertText()).toBe('Network down');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     await click('Increase adults');
     expect(alertText()).toBeNull();
     await submit();
-    expect(alertText()).toBe('Network down');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     await pickSession('09:00');
     expect(alertText()).toBeNull();
     await pickSession('13:00');
     await submit();
-    expect(alertText()).toBe('Network down');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     await click('Increase youth');
     expect(alertText()).toBeNull();
   });
@@ -613,9 +616,9 @@ describe('Walk-in Guest form: resetting', () => {
     await render();
     await type(NAME, 'Somchai');
     await submit();
-    expect(alertText()).toBe('Network down');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     await submit();
-    expect(alertText()).toBe('Still down');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
   });
 
   it('keeps the name error and clears the Seat error when its Sessions change', async () => {
@@ -800,7 +803,7 @@ describe('Walk-in Guest form: adding', () => {
     await render();
     await type(NAME, 'Somchai');
     await submit();
-    expect(alertText()).toBe('Server says no');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     expect(onClose).not.toHaveBeenCalled();
     expect(mocks.showToast).not.toHaveBeenCalled();
     await type(NAME, 'Somchai K');
@@ -832,7 +835,7 @@ describe('Walk-in Guest form: adding', () => {
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => finish({ booking: null, error: 'late' }));
     expect(field(NAME).disabled).toBe(false);
-    expect(alertText()).toBe('late');
+    expect(alertText()).toBe('Unable to add walk-in guest. Please try again.');
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, ExternalLink } from 'lucide-react';
+import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
 
 export function PendingStatusCard({
   safeSubmittedLink,
@@ -10,9 +11,10 @@ export function PendingStatusCard({
   verificationLink: string | null;
   verificationNote: string | null;
 }) {
+  const { t } = useHostStudioTranslation();
   return (
     <section
-      aria-label="Verification review in progress"
+      aria-label={t('verify.reviewLabel')}
       className="rounded-3xl border border-amber-300/80 bg-amber-50 p-5 text-amber-950"
     >
       <div className="flex items-start gap-3">
@@ -21,11 +23,10 @@ export function PendingStatusCard({
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="gs-title text-[26px] leading-tight text-amber-950">
-            Review in progress
+            {t('verify.reviewTitle')}
           </h2>
           <p className="mt-1.5 text-[13.5px] leading-relaxed text-amber-900">
-            Our team is reviewing your Studio submission. You can still draft
-            workshops and publish free (฿0) workshops while you wait.
+            {t('verify.reviewBody')}
           </p>
         </div>
       </div>
@@ -33,7 +34,7 @@ export function PendingStatusCard({
       <div className="mt-4 space-y-2.5 rounded-2xl border border-amber-200 bg-white px-3.5 py-3 text-[12.5px] text-foreground">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Submitted Studio link
+            {t('verify.submittedLink')}
           </p>
           {safeSubmittedLink ? (
             <a
@@ -47,7 +48,7 @@ export function PendingStatusCard({
             </a>
           ) : (
             <p className="mt-1 text-muted-foreground">
-              {verificationLink || 'Submitted'}
+              {verificationLink || t('verify.submittedFallback')}
             </p>
           )}
         </div>
@@ -55,7 +56,7 @@ export function PendingStatusCard({
         {verificationNote && (
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Your note for reviewers
+              {t('verify.yourNote')}
             </p>
             <p className="mt-1 whitespace-pre-line text-foreground/90">
               {verificationNote}
@@ -68,7 +69,7 @@ export function PendingStatusCard({
         to="/host"
         className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-[13px] font-extrabold uppercase tracking-wider text-ink-foreground transition hover:opacity-90"
       >
-        <span>Back to Host Studio</span>
+        <span>{t('backToStudio')}</span>
         <ArrowRight size={15} aria-hidden="true" />
       </Link>
     </section>

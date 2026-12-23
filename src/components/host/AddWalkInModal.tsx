@@ -3,6 +3,8 @@ import type { Booking, Listing } from '../../types';
 import { useWalkInForm } from './useWalkInForm';
 import { WalkInParticipants } from './WalkInParticipants';
 import { WalkInSessionPicker } from './WalkInSessionPicker';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 interface AddWalkInModalProps {
   open: boolean;
@@ -45,6 +47,8 @@ export function AddWalkInModal({
     handleSubmit,
   } = useWalkInForm({ open, listing, defaultDate, onClose, onAdded });
 
+  const { t } = useHostGuestsTranslation();
+
   if (!open) return null;
 
   const noSession = !selectedLiveSession;
@@ -56,12 +60,12 @@ export function AddWalkInModal({
       className="fixed inset-0 z-50 flex justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label="Add walk-in guest"
+      aria-label={t('addWalkIn')}
     >
       <div className="relative flex h-full w-full max-w-md items-end justify-center">
         <button
           type="button"
-          aria-label="Close modal"
+          aria-label={t('host:closeModal')}
           disabled={submitting}
           onClick={onClose}
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
@@ -77,7 +81,7 @@ export function AddWalkInModal({
                     <UserPlus size={15} aria-hidden="true" />
                   </span>
                   <h2 className="gs-title text-[28px] leading-none text-foreground">
-                    Add Walk-in Guest
+                    {t('walkIn.title')}
                   </h2>
                 </div>
                 <p className="mt-1 truncate text-[13px] text-muted-foreground">
@@ -88,7 +92,7 @@ export function AddWalkInModal({
                 type="button"
                 disabled={submitting}
                 onClick={onClose}
-                aria-label="Close"
+                aria-label={t('host:close')}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-50"
               >
                 <X size={17} />
@@ -115,7 +119,7 @@ export function AddWalkInModal({
                       className="flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/6 px-3.5 py-2.5 text-[12px] font-semibold text-destructive"
                     >
                       <AlertCircle size={15} className="mt-0.5 shrink-0" />
-                      <span>{message}</span>
+                      <span>{hostErrorText(message, t('walkIn.failed'))}</span>
                     </div>
                   ),
               )}
@@ -125,7 +129,7 @@ export function AddWalkInModal({
                   htmlFor="walkin-guest-name"
                   className="block text-[13px] font-bold text-foreground"
                 >
-                  Guest Name <span className="text-destructive">*</span>
+                  {t('walkIn.name')} <span className="text-destructive">*</span>
                 </label>
                 <form.Field name="guestName">
                   {(field) => {
@@ -141,7 +145,7 @@ export function AddWalkInModal({
                           disabled={submitting}
                           value={field.state.value}
                           onChange={(e) => field.handleChange(e.target.value)}
-                          placeholder="e.g. Somchai K."
+                          placeholder={t('walkIn.namePlaceholder')}
                           className={`mt-1.5 w-full rounded-2xl border bg-white px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                             nameError
                               ? 'border-destructive focus:ring-destructive/20'
@@ -150,7 +154,7 @@ export function AddWalkInModal({
                         />
                         {nameError && (
                           <p className="mt-1 text-[12px] font-medium text-destructive">
-                            {nameError}
+                            {hostErrorText(nameError)}
                           </p>
                         )}
                       </>
@@ -164,9 +168,9 @@ export function AddWalkInModal({
                   htmlFor="walkin-guest-contact"
                   className="block text-[13px] font-bold text-foreground"
                 >
-                  Phone or LINE ID{' '}
+                  {t('walkIn.contact')}{' '}
                   <span className="font-normal text-muted-foreground">
-                    (optional)
+                    {t('walkIn.optional')}
                   </span>
                 </label>
                 <form.Field name="guestContact">
@@ -177,7 +181,7 @@ export function AddWalkInModal({
                       disabled={submitting}
                       value={field.state.value}
                       onChange={(e) => field.handleChange(e.target.value)}
-                      placeholder="081-234-5678 or @somchai"
+                      placeholder={t('walkIn.contactPlaceholder')}
                       className="mt-1.5 w-full rounded-2xl border border-border bg-white px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                     />
                   )}
@@ -215,9 +219,9 @@ export function AddWalkInModal({
                   htmlFor="walkin-guest-note"
                   className="block text-[13px] font-bold text-foreground"
                 >
-                  Notes{' '}
+                  {t('walkIn.notes')}{' '}
                   <span className="font-normal text-muted-foreground">
-                    (optional)
+                    {t('walkIn.optional')}
                   </span>
                 </label>
                 <form.Field name="guestNote">
@@ -228,7 +232,7 @@ export function AddWalkInModal({
                       disabled={submitting}
                       value={field.state.value}
                       onChange={(e) => field.handleChange(e.target.value)}
-                      placeholder="Paid cash at door · vegetarian"
+                      placeholder={t('walkIn.notesPlaceholder')}
                       className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-2.5 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
                     />
                   )}
@@ -252,10 +256,10 @@ export function AddWalkInModal({
                         />
                         <div>
                           <p className="text-[14px] font-bold text-foreground">
-                            Check in immediately
+                            {t('walkIn.checkInNow')}
                           </p>
                           <p className="text-[12px] text-muted-foreground">
-                            Mark guest as Checked In upon adding
+                            {t('walkIn.checkInNowBody')}
                           </p>
                         </div>
                       </div>
@@ -265,7 +269,7 @@ export function AddWalkInModal({
                         role="switch"
                         disabled={submitting}
                         aria-checked={checkInNow}
-                        aria-label="Check in immediately"
+                        aria-label={t('walkIn.checkInNow')}
                         onClick={() => field.setValue((v) => !v)}
                         className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
                           checkInNow ? 'bg-brand' : 'bg-border'
@@ -297,14 +301,14 @@ export function AddWalkInModal({
                 {submitting ? (
                   <span className="inline-flex items-center gap-2">
                     <Loader2 size={16} className="animate-spin" />
-                    ADDING WALK-IN GUEST…
+                    {t('walkIn.adding')}
                   </span>
                 ) : needsSession ? (
-                  'SELECT A SESSION'
+                  t('walkIn.selectSession')
                 ) : sessionHasNoCapacity ? (
-                  'SESSION FULL'
+                  t('walkIn.sessionFull')
                 ) : (
-                  'ADD WALK-IN GUEST'
+                  t('walkIn.submit')
                 )}
               </button>
             </div>

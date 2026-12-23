@@ -17,6 +17,7 @@ import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
 import type { LoadedSession } from '../../services/hostListingsService';
 import { extractBangkokDateAndTime } from '../../data/listings';
 import type { Listing, ListingStatus, Session } from '../../types';
+import { hostErrorText } from '../../i18n/hostText';
 
 interface UseListingFormArgs {
   existingListing: Listing | undefined;
@@ -214,5 +215,5 @@ export function clearListingErrors(
 
 export function fieldError(errors: unknown[]): string | undefined {
   const first = errors[0];
-  return typeof first === 'string' ? first : undefined;
+  return typeof first === 'string' ? hostErrorText(first) : undefined;
 }

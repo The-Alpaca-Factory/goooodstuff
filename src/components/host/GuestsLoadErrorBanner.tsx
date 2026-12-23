@@ -1,4 +1,5 @@
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 
 interface GuestsLoadErrorBannerProps {
   message: string;
@@ -9,6 +10,7 @@ export function GuestsLoadErrorBanner({
   message,
   onRetry,
 }: GuestsLoadErrorBannerProps) {
+  const { t } = useHostGuestsTranslation();
   return (
     <div
       role="alert"
@@ -24,7 +26,7 @@ export function GuestsLoadErrorBanner({
         className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive hover:bg-destructive/15"
       >
         <RefreshCw size={11} />
-        Retry
+        {t('host:retry')}
       </button>
     </div>
   );

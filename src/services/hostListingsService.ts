@@ -1192,8 +1192,11 @@ async function applySessionPlan(
       );
 
     if (deleteError) {
+      // Sessions are deleted last, so the rest of the edit is saved by now
       return {
-        error: formatHostListingError(deleteError.message),
+        error: deleteError.message.includes('bookings_session_id_fkey')
+          ? 'Cannot remove a session that has past or cancelled bookings. Your other changes are saved. Add the session back before you save again.'
+          : formatHostListingError(deleteError.message),
         insertedSessions,
       };
     }

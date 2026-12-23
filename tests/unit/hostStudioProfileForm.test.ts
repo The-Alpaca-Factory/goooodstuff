@@ -247,10 +247,14 @@ describe('Studio Profile form: saving', () => {
     await render();
     await type(NAME, 'Typed name');
     await submit();
-    expect(container.textContent).toContain('Server said no');
+    expect(container.textContent).toContain(
+      'Could not update your Studio profile.',
+    );
     expect(field(NAME).value).toBe('Typed name');
     await submit();
-    expect(container.textContent).not.toContain('Server said no');
+    expect(container.textContent).not.toContain(
+      'Could not update your Studio profile.',
+    );
     expect(mocks.updateStudioProfile).toHaveBeenCalledTimes(2);
   });
 
