@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { AlertTriangle, QrCode, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { uploadListingAsset } from '../../services/hostListingsService';
+import { PRIVATE_QR_BUCKET } from '../../services/paymentQrService';
+import { useQrImageLink } from '../../hooks/useQrImageLink';
+import { QrImage } from '../QrImage';
 import type { PromptPayQrConfig } from '../../types';
 import {
   describePromptPayTarget,
@@ -103,6 +106,7 @@ export function PromptPayQrUploader({
   }, [value?.qrImageUrl, value?.accountName]);
 
   const hasQr = Boolean(value?.qrImageUrl);
+  const preview = useQrImageLink(value?.qrImageUrl);
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -135,7 +139,7 @@ export function PromptPayQrUploader({
       const target = parsed && 'type' in parsed ? parsed : undefined;
       if (!target) setWarning(UNREADABLE_WARNING);
       const uploaded = await uploadListingAsset(
-        'promptpay-qrs',
+        PRIVATE_QR_BUCKET,
         optimizedDataUrl,
         file.name,
       );
@@ -223,12 +227,13 @@ export function PromptPayQrUploader({
           <div className="p-4">
             <div className="flex flex-col items-center">
               <div className="rounded-2xl border border-border bg-white p-2.5 shadow-2xs">
-                <img
-                  src={value.qrImageUrl}
+                <QrImage
+                  src={preview.src}
+                  failed={preview.failed}
+                  onError={preview.reload}
                   alt="Uploaded PromptPay QR preview"
-                  width={176}
-                  height={176}
-                  className="h-44 w-44 rounded-xl bg-white object-contain"
+                  size={176}
+                  className="h-44 w-44"
                 />
               </div>
 

@@ -45,7 +45,7 @@ const DEV_PROMPTPAY_QR_FILE = path.resolve(
 async function uploadDevPromptPayQr(hostUserId: string): Promise<string> {
   const objectPath = `${hostUserId}/dev-promptpay-qr.png`;
   const { error } = await admin.storage
-    .from('promptpay-qrs')
+    .from('promptpay-qrs-private')
     .upload(objectPath, await readFile(DEV_PROMPTPAY_QR_FILE), {
       contentType: 'image/png',
       upsert: true,
@@ -53,8 +53,11 @@ async function uploadDevPromptPayQr(hostUserId: string): Promise<string> {
   if (error) {
     throw new Error(`Failed to upload dev PromptPay QR: ${error.message}`);
   }
-  return admin.storage.from('promptpay-qrs').getPublicUrl(objectPath).data
-    .publicUrl;
+  // A private object is stored as a reference (#512)
+  return admin.storage
+    .from('promptpay-qrs-private')
+    .getPublicUrl(objectPath)
+    .data.publicUrl.replace('/object/public/', '/object/authenticated/');
 }
 
 function getBangkokDateOffsetIso(daysFromToday: number): string {

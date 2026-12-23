@@ -114,6 +114,8 @@ export interface PromptPayQrConfig {
   promptPayId?: string;
   // Decoded from the QR at upload; absent when the QR was unreadable
   promptPayTarget?: PromptPayTarget;
+  // A national ID comes masked to a payer: shown, never copied
+  promptPayIdMasked?: boolean;
 }
 
 export interface ListingImage {

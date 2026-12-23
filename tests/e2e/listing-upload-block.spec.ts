@@ -9,6 +9,7 @@ import {
   type SupabaseClient,
 } from '@supabase/supabase-js';
 import { test, expect } from './fixtures';
+import { referenceOf, signedLinkTo } from './qrLinks';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -204,7 +205,7 @@ test.describe('Saving a Listing while a new PromptPay QR uploads', () => {
 
     await page.goto(`/host/${slug}/edit?step=3`);
     const preview = page.getByAltText('Uploaded PromptPay QR preview');
-    await expect(preview).toHaveAttribute('src', oldQrUrl);
+    await expect(preview).toHaveAttribute('src', signedLinkTo(oldQrUrl));
     await page
       .locator('input[aria-label="Upload PromptPay QR image"]')
       .setInputFiles(NEW_QR);
@@ -226,8 +227,8 @@ test.describe('Saving a Listing while a new PromptPay QR uploads', () => {
     await expect(wait).toBeHidden();
     await expect(save).toBeEnabled();
     await page.getByRole('button', { name: '3. Policy & Payment' }).click();
-    await expect(preview).not.toHaveAttribute('src', oldQrUrl);
-    const newQrUrl = (await preview.getAttribute('src'))!;
+    await expect(preview).not.toHaveAttribute('src', signedLinkTo(oldQrUrl));
+    const newQrUrl = referenceOf((await preview.getAttribute('src'))!);
 
     // A fast double tap: two real taps at the same point
     const box = (await save.boundingBox())!;

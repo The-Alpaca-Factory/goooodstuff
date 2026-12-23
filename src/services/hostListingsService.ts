@@ -41,10 +41,11 @@ import { materializeHostSessions } from '../utils/scheduleGenerator';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { QueryClient } from '@tanstack/react-query';
 import type { Database } from '../lib/database.types';
+import { fetchHostPaymentDetails, PRIVATE_QR_BUCKET } from './paymentQrService';
 import type { DbClient } from '../lib/supabase';
 import { asJson, rowFrom, rowsFrom, type Result } from './typedSupabase';
 
-export type ListingAssetBucket = 'listing-covers' | 'promptpay-qrs';
+export type ListingAssetBucket = 'listing-covers' | typeof PRIVATE_QR_BUCKET;
 
 export interface HostListingServiceOptions {
   client?: SupabaseClient;
@@ -147,7 +148,6 @@ const HOST_LISTING_SELECT = `
   images,
   video,
   about,
-  payment_destination:listing_payment_destination,
   status,
   rating_avg,
   review_count,
@@ -304,9 +304,17 @@ export async function uploadListingAsset(
   const { data: publicUrlData } = realClient.storage
     .from(bucket)
     .getPublicUrl(objectPath);
+  // A private object is stored as a reference that only an authorised request can open
+  const url =
+    bucket === PRIVATE_QR_BUCKET
+      ? publicUrlData.publicUrl.replace(
+          '/object/public/',
+          '/object/authenticated/',
+        )
+      : publicUrlData.publicUrl;
 
   return {
-    url: publicUrlData.publicUrl,
+    url,
     path: objectPath,
     error: null,
   };
@@ -420,7 +428,7 @@ async function resolvePromptPayQrForStorage(
   let finalUrl = rawUrl;
   if (rawUrl.startsWith('data:')) {
     const upload = await uploadListingAsset(
-      'promptpay-qrs',
+      PRIVATE_QR_BUCKET,
       rawUrl,
       'promptpay-qr.png',
       options,
@@ -659,6 +667,29 @@ function buildListingDbPayload(
   };
 }
 
+// The owning Host's QR and PromptPay Target come from the database, not from the table columns
+async function mapHostListingRows(
+  client: DbClient,
+  rows: DbListingRow[],
+): Promise<{ listings: Listing[]; error: string | null }> {
+  const { details, error } = await fetchHostPaymentDetails(
+    client,
+    rows.map((row) => row.id),
+  );
+  // Never map without them: a save would then remove the QR
+  if (error) return { listings: [], error };
+  const byListing = new Map(details.map((d) => [d.listing_id, d.destination]));
+  return {
+    listings: rows.map((row) =>
+      mapHostDbListing({
+        ...row,
+        payment_destination: byListing.get(row.id) ?? null,
+      }),
+    ),
+    error: null,
+  };
+}
+
 async function fetchListingById(
   client: DbClient,
   listingId: string,
@@ -675,10 +706,10 @@ async function fetchListingById(
   if (!data) {
     return { listing: null, error: 'Listing not found.' };
   }
-  return {
-    listing: mapHostDbListing(rowFrom<DbListingRow>(data)),
-    error: null,
-  };
+  const mapped = await mapHostListingRows(client, [
+    rowFrom<DbListingRow>(data),
+  ]);
+  return { listing: mapped.listings[0] ?? null, error: mapped.error };
 }
 
 export async function fetchMyStudioListings(
@@ -727,12 +758,11 @@ export async function fetchMyStudioListings(
     return { studio, listings: [], error: listingsError.message };
   }
 
-  const rows = rowsFrom<DbListingRow>(listingRows);
-  return {
-    studio,
-    listings: rows.map(mapHostDbListing),
-    error: null,
-  };
+  const mapped = await mapHostListingRows(
+    client,
+    rowsFrom<DbListingRow>(listingRows),
+  );
+  return { studio, listings: mapped.listings, error: mapped.error };
 }
 
 export async function fetchMyListingBySlug(
@@ -787,10 +817,13 @@ export async function fetchMyListingBySlug(
     return { studio, listing: null, error: null };
   }
 
+  const mapped = await mapHostListingRows(client, [
+    rowFrom<DbListingRow>(data),
+  ]);
   return {
     studio,
-    listing: mapHostDbListing(rowFrom<DbListingRow>(data)),
-    error: null,
+    listing: mapped.listings[0] ?? null,
+    error: mapped.error,
   };
 }
 
@@ -1469,11 +1502,6 @@ interface RawCloneSourceRow {
   cancellation_policy: CancellationPolicy;
   images: unknown;
   about: unknown;
-  promptpay_qr_url: string | null;
-  promptpay_account_name: string | null;
-  promptpay_id: string | null;
-  promptpay_target_type: string | null;
-  promptpay_target: string | null;
 }
 
 const CLONE_SOURCE_SELECT = `
@@ -1500,12 +1528,7 @@ const CLONE_SOURCE_SELECT = `
   max_group_size,
   cancellation_policy,
   images,
-  about,
-  promptpay_qr_url,
-  promptpay_account_name,
-  promptpay_id,
-  promptpay_target_type,
-  promptpay_target
+  about
 `;
 
 export async function duplicateListing(
@@ -1541,6 +1564,14 @@ export async function duplicateListing(
   }
 
   const source = rowFrom<RawCloneSourceRow>(rawSource);
+  const payment = await fetchHostPaymentDetails(client, [source.id]);
+  const sourceQr = payment.details[0]?.own;
+  if (payment.error || !sourceQr) {
+    return {
+      listing: null,
+      error: formatHostListingError(payment.error),
+    };
+  }
   const baseTitle = (source.title ?? '').trim() || 'Workshop';
   const copyTitle = `${baseTitle} (Copy)`;
   const baseSlug = slugifyListingTitle(copyTitle);
@@ -1583,11 +1614,11 @@ export async function duplicateListing(
     about: asJson(
       source.about && typeof source.about === 'object' ? source.about : {},
     ),
-    promptpay_qr_url: source.promptpay_qr_url ?? null,
-    promptpay_account_name: source.promptpay_account_name ?? null,
-    promptpay_id: source.promptpay_id ?? null,
-    promptpay_target_type: source.promptpay_target_type ?? null,
-    promptpay_target: source.promptpay_target ?? null,
+    promptpay_qr_url: sourceQr.promptpay_qr_url,
+    promptpay_account_name: sourceQr.promptpay_account_name,
+    promptpay_id: sourceQr.promptpay_id,
+    promptpay_target_type: sourceQr.promptpay_target_type,
+    promptpay_target: sourceQr.promptpay_target,
     status: 'paused' as const,
   };
 

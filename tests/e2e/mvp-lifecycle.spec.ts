@@ -738,7 +738,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await expect(uploadedQrPreview).toBeVisible();
     await expect(uploadedQrPreview).toHaveAttribute(
       'src',
-      /\/storage\/v1\/object\/public\/promptpay-qrs\//,
+      /\/storage\/v1\/object\/sign\/promptpay-qrs-private\//,
     );
 
     await hostPage

@@ -35,6 +35,8 @@ import { PayContactField } from '../components/booking/PayContactField';
 import { PayFooter } from '../components/booking/PayFooter';
 import { PaySummaryBar } from '../components/booking/PaySummaryBar';
 import { PromptPayQrCard } from '../components/booking/PromptPayQrCard';
+import { SignInQrCard } from '../components/booking/SignInQrCard';
+import { useQrImageLink } from '../hooks/useQrImageLink';
 import { QrChangedNotice } from '../components/booking/QrChangedNotice';
 import { useShownPromptPayQr } from '../components/booking/useShownPromptPayQr';
 import { TransferSlipUpload } from '../components/booking/TransferSlipUpload';
@@ -138,7 +140,8 @@ export default function BookingPayPage() {
     readListing,
     readAt,
     fetchingListing,
-  } = useLiveListing(slug);
+    paymentError,
+  } = useLiveListing(slug, { withPayment: true });
   const latestQr = safeQr(listing);
   const {
     shownQr: staticPromptPay,
@@ -148,6 +151,7 @@ export default function BookingPayPage() {
     showLatestQr,
   } = useShownPromptPayQr(latestQr);
   const hasStaticPromptPay = Boolean(staticPromptPay?.qrImageUrl);
+  const qrImage = useQrImageLink(staticPromptPay?.qrImageUrl);
 
   const selectedSession = useHeldSession(
     listing && (listing.sessions ?? []),
@@ -298,6 +302,7 @@ export default function BookingPayPage() {
     copyId,
   } = useQrActions({
     qr: staticPromptPay,
+    imageLink: qrImage.freshLink,
     slug: slug ?? '',
     check: checkBeforePaying,
     showToast,
@@ -742,7 +747,7 @@ export default function BookingPayPage() {
               <PayPriceNotice from={order.firstTotal} to={totalPrice} />
             )}
 
-            {qrChanged && (
+            {qrChanged && !requiresSignIn && (
               <QrChangedNotice
                 hasNewQr={Boolean(latestQr)}
                 disabled={isSubmitting || processingSlip}
@@ -753,17 +758,26 @@ export default function BookingPayPage() {
             )}
 
             {/* Single PromptPay-only payment header (ADR 0001) */}
-            <PromptPayQrCard
-              ref={qrCardRef}
-              hostName={listing.hostName}
-              staticPromptPay={staticPromptPay}
-              hasStaticPromptPay={hasStaticPromptPay}
-              totalPrice={totalPrice}
-              copiedId={copiedId}
-              busy={qrBusy}
-              onSaveQr={saveQr}
-              onCopyId={copyId}
-            />
+            {requiresSignIn && !isFreeCheckout ? (
+              <SignInQrCard totalPrice={totalPrice} onSignIn={startSignIn} />
+            ) : (
+              <PromptPayQrCard
+                ref={qrCardRef}
+                hostName={listing.hostName}
+                staticPromptPay={staticPromptPay}
+                hasStaticPromptPay={hasStaticPromptPay}
+                imageSrc={qrImage.src}
+                imageFailed={qrImage.failed}
+                onImageError={qrImage.reload}
+                paymentError={paymentError}
+                onRetry={() => void refreshListing()}
+                totalPrice={totalPrice}
+                copiedId={copiedId}
+                busy={qrBusy}
+                onSaveQr={saveQr}
+                onCopyId={copyId}
+              />
+            )}
 
             <PayCancellationNotice
               isNonRefundable={isNonRefundable}

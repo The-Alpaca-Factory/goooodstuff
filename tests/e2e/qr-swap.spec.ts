@@ -9,6 +9,7 @@ import {
   type SupabaseClient,
 } from '@supabase/supabase-js';
 import { test, expect } from './fixtures';
+import { referenceOf, signedLinkTo } from './qrLinks';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -199,12 +200,12 @@ test.describe('Replacing the PromptPay QR of a Published Paid Listing', () => {
 
     await page.goto(`/host/${slug}/edit?step=3`);
     const preview = page.getByAltText('Uploaded PromptPay QR preview');
-    await expect(preview).toHaveAttribute('src', oldQrUrl);
+    await expect(preview).toHaveAttribute('src', signedLinkTo(oldQrUrl));
     await page
       .locator('input[aria-label="Upload PromptPay QR image"]')
       .setInputFiles(NEW_QR);
-    await expect(preview).not.toHaveAttribute('src', oldQrUrl);
-    const newQrUrl = (await preview.getAttribute('src'))!;
+    await expect(preview).not.toHaveAttribute('src', signedLinkTo(oldQrUrl));
+    const newQrUrl = referenceOf((await preview.getAttribute('src'))!);
 
     await page.getByRole('button', { name: 'SAVE CHANGES' }).click();
     const dialog = page.getByRole('dialog', {
@@ -232,7 +233,7 @@ test.describe('Replacing the PromptPay QR of a Published Paid Listing', () => {
 
     await dialog.getByRole('button', { name: 'CANCEL' }).click();
     await expect(dialog).toBeHidden();
-    await expect(preview).toHaveAttribute('src', newQrUrl);
+    await expect(preview).toHaveAttribute('src', signedLinkTo(newQrUrl));
     expect(await savedQr()).toEqual({
       promptpay_qr_url: oldQrUrl,
       promptpay_target: '0812345678',
@@ -253,11 +254,8 @@ test.describe('Replacing the PromptPay QR of a Published Paid Listing', () => {
     );
     await expect(guestView.page.getByText('0898765432')).toBeVisible();
     await expect(
-      guestView.page.locator(`img[src="${newQrUrl}"]`),
-    ).toBeVisible();
-    await expect(guestView.page.locator(`img[src="${oldQrUrl}"]`)).toHaveCount(
-      0,
-    );
+      guestView.page.locator('img[alt^="Static PromptPay QR"]'),
+    ).toHaveAttribute('src', signedLinkTo(newQrUrl));
     if (SCREENSHOT_DIR) {
       await guestView.page.screenshot({
         path: path.join(SCREENSHOT_DIR, 'qr-change-guest-pay.png'),

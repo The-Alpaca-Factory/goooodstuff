@@ -10,6 +10,7 @@ import {
   type SupabaseClient,
 } from '@supabase/supabase-js';
 import { test, expect } from './fixtures';
+import { signedLinkTo } from './qrLinks';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -187,7 +188,10 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
     order = 'adults=1',
   ) {
     await page.goto(`/listings/${slug}/pay?sessionId=${sessionId}&${order}`);
-    await expect(qrImage(page)).toHaveAttribute('src', oldQr.promptpay_qr_url);
+    await expect(qrImage(page)).toHaveAttribute(
+      'src',
+      signedLinkTo(oldQr.promptpay_qr_url),
+    );
     await page
       .locator('input[aria-label="Choose Transfer Slip image"]')
       .setInputFiles({
@@ -315,7 +319,10 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
 
     const notice = page.getByRole('group', { name: NOTICE });
     await expect(notice).toBeFocused();
-    await expect(qrImage(page)).toHaveAttribute('src', oldQr.promptpay_qr_url);
+    await expect(qrImage(page)).toHaveAttribute(
+      'src',
+      signedLinkTo(oldQr.promptpay_qr_url),
+    );
     await expect(slipPreview(page)).toBeVisible();
     await expect(submit(page)).toBeDisabled();
     await expectNoHorizontalScroll(page);
@@ -323,7 +330,10 @@ test.describe('The Guest returns to the Pay page (#638)', () => {
 
     // Saved data still loads after a reload
     await page.reload();
-    await expect(qrImage(page)).toHaveAttribute('src', newQr.promptpay_qr_url);
+    await expect(qrImage(page)).toHaveAttribute(
+      'src',
+      signedLinkTo(newQr.promptpay_qr_url),
+    );
     await expect(page.getByRole('textbox')).toHaveValue('081-234-5678');
     expect(errors).toEqual([]);
   });
