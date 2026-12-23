@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { useProfileTranslation } from '../i18n/useProfileTranslation';
 import { LogIn, LogOut, Menu } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
@@ -43,7 +43,7 @@ export default function ProfilePage() {
   const { profileStatus, retryProfile } = useAccount();
   const { signOut, signingOut } = useSignOut();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { t } = useTranslation(['profile', 'common']);
+  const { t } = useProfileTranslation();
   const areaName = (area: string) =>
     t(`areas.names.${area}` as 'areas.names.Ari', { defaultValue: area });
 

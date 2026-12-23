@@ -5,8 +5,6 @@ import {
   resolveLanguage,
   serializeLanguageCookie,
 } from '../../src/i18n/language';
-import { en } from '../../src/i18n/locales/en';
-import { th } from '../../src/i18n/locales/thai-messages';
 
 describe('resolveLanguage', () => {
   it('takes the cookie before the device', () => {
@@ -59,6 +57,21 @@ describe('parseAcceptLanguage', () => {
 
 // The types already force the same keys; only a test can compare the placeholders.
 describe('Thai messages', () => {
+  type Messages = { default: object };
+  const files = (language: string) =>
+    Object.fromEntries(
+      Object.entries(
+        language === 'en'
+          ? import.meta.glob<Messages>('../../src/i18n/locales/en/*.ts', {
+              eager: true,
+            })
+          : import.meta.glob<Messages>('../../src/i18n/locales/th/*.ts', {
+              eager: true,
+            }),
+      )
+        .filter(([path]) => !path.endsWith('/index.ts'))
+        .map(([path, file]) => [path.split('/').pop()!, file.default]),
+    );
   const placeholders = (messages: object, path = ''): string[] =>
     Object.entries(messages).flatMap(([key, value]) =>
       typeof value === 'string'
@@ -66,7 +79,18 @@ describe('Thai messages', () => {
         : placeholders(value as object, `${path}${key}.`),
     );
 
-  it('has the keys and placeholders of the English messages', () => {
-    expect(placeholders(th).sort()).toEqual(placeholders(en).sort());
+  it('has the files, keys and placeholders of the English messages', () => {
+    expect(placeholders(files('th')).sort()).toEqual(
+      placeholders(files('en')).sort(),
+    );
+  });
+
+  // GLOSSARY.md, Thai terms
+  it('calls the Platform Admin by the agreed term', async () => {
+    const { th } = await import('../../src/i18n/locales/thai-messages');
+    expect([th.menu.adminNav, th.menu.adminBadge]).toEqual([
+      'ผู้ดูแลระบบ',
+      'ผู้ดูแลระบบ',
+    ]);
   });
 });

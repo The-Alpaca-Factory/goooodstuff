@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { Sparkles } from 'lucide-react';
 import { ALL_CATEGORIES } from '../../data/listings';
 import { CategoryIcon } from '../CategoryIcon';
@@ -15,7 +15,7 @@ export function InterestsSection({
   onToggleInterest,
   onRemoveCustomCategory,
 }: InterestsSectionProps) {
-  const { t } = useTranslation(['profile', 'common']);
+  const { t } = useProfileTranslation();
   return (
     <section aria-label={t('interests.title')}>
       <div className="flex items-baseline justify-between">

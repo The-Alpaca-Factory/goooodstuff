@@ -61,7 +61,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
         if (Object.keys(dbPatch).length > 0) {
           void saveProfileToDb(dbPatch).then(({ error }) => {
             if (error) {
-              showToast(i18n.t('profile:syncFailed'));
+              showToast(i18n.t('common:syncFailed'));
             }
           });
         }

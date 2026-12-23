@@ -9,6 +9,7 @@ const common: SameKeys<typeof en> = {
   signingOut: 'กำลังออกจากระบบ…',
   signedOut: 'ออกจากระบบแล้ว',
   retry: 'ลองอีกครั้ง',
+  syncFailed: 'ซิงค์โปรไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง',
   category: {
     Craft: 'งานฝีมือ',
     Food: 'อาหาร',

@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { ChevronRight, Compass, Heart, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatPrice } from '../../utils/format';
@@ -14,7 +14,7 @@ export function SavedListingsSection({
   savedListings,
   onRemove,
 }: SavedListingsSectionProps) {
-  const { t } = useTranslation('profile');
+  const { t } = useProfileTranslation();
   return (
     <section aria-label={t('saved.title')}>
       <div className="flex items-baseline justify-between">

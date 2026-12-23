@@ -96,7 +96,18 @@ test.describe('App Language (#660)', () => {
       page.getByRole('heading', { name: 'My Profile' }),
     ).toBeVisible();
 
+    const renewedAs: string[] = [];
+    page.on('response', async (response) => {
+      if (!response.url().endsWith('/api/language')) return;
+      renewedAs.push((await response.headerValue('set-cookie')) ?? '');
+    });
     await choice(page, 'ไทย').click();
+    // Only the built app has the Worker that renews the cookie
+    if (process.env.E2E_TARGET === 'worker') {
+      await expect
+        .poll(() => renewedAs.at(-1))
+        .toContain('goooodstuff_lang=th; Path=/; Max-Age=31536000');
+    }
     await page.getByRole('button', { name: 'เปิดเมนู' }).click();
     await expect(
       page

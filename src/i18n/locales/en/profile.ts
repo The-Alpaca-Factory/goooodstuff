@@ -3,7 +3,6 @@ const profile = {
   loadFailed: 'We could not load your profile.',
   signOutButton: 'Sign out · Try Sign Up / Log In',
   version: 'Version',
-  syncFailed: 'Could not sync profile changes — please retry',
   language: {
     title: 'Language',
     saveFailed: 'Could not save your language. It changed on this device only.',

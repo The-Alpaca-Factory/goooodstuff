@@ -163,6 +163,15 @@ describe('handleDiscoverRequest', () => {
       expect(html).toContain('aria-label="เปิดเมนู"');
     });
 
+    it('says that the page depends on the cookie and Accept-Language', async () => {
+      for (const e of [env(), flagOn()]) {
+        resetDiscoverCache();
+        const res = await handleDiscoverRequest(thaiRequest(), e, ctx, rows);
+        expect(res.headers.get('vary')).toBe('Cookie, Accept-Language');
+        expect(res.headers.get('set-cookie')).toBeNull();
+      }
+    });
+
     it('takes the cookie before Accept-Language', async () => {
       const html = await page(thaiRequest({ cookie: 'goooodstuff_lang=en' }));
       expect(html).not.toContain('lang="th"');

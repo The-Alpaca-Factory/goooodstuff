@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { Compass, ShieldCheck, Store, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { UserProfile } from '../../types';
@@ -18,7 +18,7 @@ export function ProfileHero({
   savedCount,
   completedCount,
 }: ProfileHeroProps) {
-  const { t } = useTranslation('profile');
+  const { t } = useProfileTranslation();
   const isHost = !isGuest && profile.role === 'host';
   const roleLabel = t(
     isGuest ? 'hero.roleGuest' : isHost ? 'hero.roleHost' : 'hero.roleExplorer',

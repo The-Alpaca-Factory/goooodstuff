@@ -1,32 +1,36 @@
 import {
+  isLanguage,
   readLanguageCookie,
   resolveLanguage,
-  serializeLanguageCookie,
   type Language,
 } from './language';
 
-// Not in goooodstuff_poc_v1: this only remembers the last flag answer and a choice the database missed.
+// Not in goooodstuff_poc_v1: this only remembers the last flag answer and choices the database missed.
 export const LANGUAGE_STORAGE_KEY = 'goooodstuff_language';
 
 interface StoredLanguageState {
-  // User whose choice could not be saved to the profile; it must not be replaced by the older one there
-  unsavedUserId?: string;
+  on?: boolean;
+  // By User ID: a choice that could not be saved, which an older one on the profile must not replace
+  unsaved?: Record<string, Language>;
 }
 
-function read(): StoredLanguageState | null {
+function read(): StoredLanguageState {
   try {
     const raw = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
-    return typeof parsed === 'object' ? parsed : null;
+    return typeof parsed === 'object' && parsed ? parsed : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
-function write(state: StoredLanguageState | null): void {
+function write({ on, unsaved }: StoredLanguageState): void {
   try {
-    if (state) {
-      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, JSON.stringify(state));
+    if (on || (unsaved && Object.keys(unsaved).length > 0)) {
+      window.localStorage.setItem(
+        LANGUAGE_STORAGE_KEY,
+        JSON.stringify({ on, unsaved }),
+      );
     } else {
       window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
     }
@@ -36,30 +40,32 @@ function write(state: StoredLanguageState | null): void {
 }
 
 export function wasLanguageSettingOn(): boolean {
-  return read() !== null;
+  return read().on === true;
 }
 
 export function rememberLanguageSettingOn(): void {
-  if (!read()) write({});
+  write({ ...read(), on: true });
 }
 
+// Keeps the unsaved choices: a PostHog failure also reads as "off"
 export function forgetLanguageSetting(): void {
-  write(null);
+  write({ ...read(), on: false });
 }
 
-export function unsavedLanguageUserId(): string | null {
-  return read()?.unsavedUserId ?? null;
+export function unsavedLanguage(userId: string): Language | null {
+  const language = read().unsaved?.[userId];
+  return isLanguage(language) ? language : null;
 }
 
-export function setUnsavedLanguageUserId(userId: string | null): void {
-  write(userId ? { unsavedUserId: userId } : {});
-}
-
-export function writeLanguageChoice(language: Language): void {
-  document.cookie = serializeLanguageCookie(
-    language,
-    window.location.protocol === 'https:',
-  );
+export function setUnsavedLanguage(
+  userId: string,
+  language: Language | null,
+): void {
+  const state = read();
+  const unsaved = { ...state.unsaved };
+  if (language) unsaved[userId] = language;
+  else delete unsaved[userId];
+  write({ ...state, unsaved });
 }
 
 export function deviceLanguage(): Language {

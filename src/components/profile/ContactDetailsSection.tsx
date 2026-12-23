@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useForm } from '@tanstack/react-form';
 import { Link } from 'react-router-dom';
@@ -19,7 +19,7 @@ export function ContactDetailsSection({
   updateProfile,
   showToast,
 }: ContactDetailsSectionProps) {
-  const { t } = useTranslation(['profile', 'common']);
+  const { t } = useProfileTranslation();
   const profileRef = useRef(profile);
   profileRef.current = profile;
   const [contactSaved, setContactSaved] = useState(false);

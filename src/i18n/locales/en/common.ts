@@ -7,6 +7,7 @@ const common = {
   signingOut: 'Signing out…',
   signedOut: 'Signed out',
   retry: 'Retry',
+  syncFailed: 'Could not sync profile changes — please retry',
   category: {
     Craft: 'Craft',
     Food: 'Food',

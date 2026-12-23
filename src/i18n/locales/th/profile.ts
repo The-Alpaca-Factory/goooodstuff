@@ -3,10 +3,9 @@ import type { SameKeys } from '../shape';
 
 const profile: SameKeys<typeof en> = {
   loading: 'กำลังโหลดโปรไฟล์ของคุณ…',
-  loadFailed: 'โหลดโปรไฟล์ของคุณไม่ได้',
+  loadFailed: 'โหลดโปรไฟล์ของคุณไม่สำเร็จ',
   signOutButton: 'ออกจากระบบ · ลองสมัครหรือเข้าสู่ระบบ',
   version: 'เวอร์ชัน',
-  syncFailed: 'ซิงค์โปรไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง',
   language: {
     title: 'ภาษา',
     saveFailed: 'บันทึกภาษาไม่สำเร็จ เปลี่ยนเฉพาะในเครื่องนี้',
@@ -70,13 +69,13 @@ const profile: SameKeys<typeof en> = {
   },
   saved: {
     title: 'กิจกรรมที่บันทึกไว้',
-    count: 'บันทึกไว้ {{count}} รายการ',
+    count: 'บันทึกไว้ {{count}} กิจกรรม',
     emptyTitle: 'ยังไม่มีกิจกรรมที่บันทึกไว้',
     emptyBody: 'แตะรูปหัวใจที่กิจกรรมไหนก็ได้ เก็บไว้ดูสำหรับวันหยุด',
     explore: 'ไปสำรวจกิจกรรม',
     perPerson: '/ คน',
-    remove: 'ลบ {{title}} ออกจากรายการที่บันทึกไว้',
-    removedToast: 'ลบออกจากรายการที่บันทึกไว้แล้ว',
+    remove: 'ลบ {{title}} ออกจากกิจกรรมที่บันทึกไว้',
+    removedToast: 'ลบออกจากกิจกรรมที่บันทึกไว้แล้ว',
   },
   notifications: {
     title: 'การแจ้งเตือน',

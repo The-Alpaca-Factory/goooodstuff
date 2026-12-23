@@ -1,4 +1,4 @@
-import { changeAppLanguage, serverLanguage } from './i18n';
+import i18n, { changeAppLanguage, serverLanguage, waitForThai } from './i18n';
 import { deviceLanguage, wasLanguageSettingOn } from './languageStorage';
 
 // The flag answer comes after the first render, so this trusts the Worker's page or the last answer.
@@ -9,7 +9,7 @@ export function prepareLanguage(): Promise<void> | null {
     document.documentElement.lang = 'en';
     return null;
   }
-  return changeAppLanguage('th').catch(() => {
-    document.documentElement.lang = 'en';
+  return waitForThai(changeAppLanguage('th')).then(() => {
+    document.documentElement.lang = i18n.language;
   });
 }

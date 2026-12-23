@@ -1,8 +1,10 @@
-// Loaded only when the app shows Thai; the file name is the chunk name.
-import type { en } from './en';
+// The Thai text of the shell, loaded only to show Thai; the file name is the chunk name.
+import type { EnglishMessages } from './en';
 import type { SameKeys } from './shape';
 import common from './th/common';
 import menu from './th/menu';
-import profile from './th/profile';
 
-export const th: SameKeys<typeof en> = { common, menu, profile };
+export const th: SameKeys<Pick<EnglishMessages, 'common' | 'menu'>> = {
+  common,
+  menu,
+};

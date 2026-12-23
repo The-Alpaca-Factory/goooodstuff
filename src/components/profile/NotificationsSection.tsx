@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { useState } from 'react';
 import { disablePush, enablePush, pushClient } from '../../pwa/pushClient';
 import { useAuthSession } from '../../store/auth';
@@ -9,7 +9,7 @@ import { InstallSheet } from '../install/InstallSheet';
 const SURFACE = 'profile';
 
 export function NotificationsSection() {
-  const { t } = useTranslation('profile');
+  const { t } = useProfileTranslation();
   const { user } = useAuthSession();
   const { state } = usePush();
   const [busy, setBusy] = useState(false);

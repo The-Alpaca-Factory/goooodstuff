@@ -246,9 +246,16 @@ async function pageLanguage(
   }
 }
 
+// Both languages can answer this address, so a cache must not give one reader the other's page.
+function varied(page: Response): Response {
+  const res = new Response(page.body, page);
+  res.headers.append('Vary', 'Cookie, Accept-Language');
+  return res;
+}
+
 // index.html says "en", so only Thai needs a change.
 function withLanguage(page: Response, language: Language): Response {
-  if (language === 'en') return page;
+  if (language === 'en') return varied(page);
   const rewritten = new HTMLRewriter()
     .on('html', {
       element(el) {
@@ -258,7 +265,9 @@ function withLanguage(page: Response, language: Language): Response {
     .transform(page);
   const headers = new Headers(rewritten.headers);
   headers.delete('etag');
-  return new Response(rewritten.body, { status: rewritten.status, headers });
+  return varied(
+    new Response(rewritten.body, { status: rewritten.status, headers }),
+  );
 }
 
 export async function handleDiscoverRequest(

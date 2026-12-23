@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { isAnalyticsEnabled } from '../../services/analytics';
 import { hasAnalyticsConsent } from '../../utils/analyticsConsent';
 import type { AnalyticsConsent } from '../../types';
@@ -9,7 +9,7 @@ interface AnalyticsSectionProps {
 }
 
 export function AnalyticsSection({ consent, onChange }: AnalyticsSectionProps) {
-  const { t } = useTranslation('profile');
+  const { t } = useProfileTranslation();
   if (!isAnalyticsEnabled()) return null;
   const accepted = hasAnalyticsConsent(consent);
 

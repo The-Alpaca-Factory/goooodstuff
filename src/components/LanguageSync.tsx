@@ -3,13 +3,16 @@ import { useFeatureFlagAnswer } from '../hooks/useFeatureFlag';
 import { changeAppLanguage } from '../i18n/i18n';
 import { isLanguage } from '../i18n/language';
 import {
+  recordLanguageChoice,
+  renewLanguageCookie,
+} from '../i18n/languageCookie';
+import {
   deviceLanguage,
   forgetLanguageSetting,
   rememberLanguageSettingOn,
-  setUnsavedLanguageUserId,
-  unsavedLanguageUserId,
-  writeLanguageChoice,
+  unsavedLanguage,
 } from '../i18n/languageStorage';
+import { saveLanguage } from '../i18n/saveLanguage';
 import { useAccount, useAuthSession } from '../store/auth';
 
 // A failed load of the Thai messages leaves the current language; the next start tries again.
@@ -29,13 +32,14 @@ export function LanguageSync() {
     if (enabled) {
       rememberLanguageSettingOn();
       show(deviceLanguage());
+      void renewLanguageCookie();
     } else {
       forgetLanguageSetting();
       show('en');
     }
   }, [enabled]);
 
-  // Once per sign-in (and app start): the profile wins, or takes the language in use.
+  // Once per sign-in (and app start): the profile wins, or takes the choice it missed or the language in use.
   useEffect(() => {
     if (!userId) {
       syncedUserId.current = null;
@@ -44,14 +48,16 @@ export function LanguageSync() {
     if (!enabled || !profile || syncedUserId.current === userId) return;
     syncedUserId.current = userId;
     const saved = isLanguage(profile.language) ? profile.language : null;
-    if (saved && unsavedLanguageUserId() !== userId) {
-      writeLanguageChoice(saved);
-      show(saved);
-      return;
+    // A choice the database missed is newer than what the profile holds
+    const unsaved = unsavedLanguage(userId);
+    const wanted = unsaved ?? saved;
+    if (wanted) {
+      recordLanguageChoice(wanted);
+      show(wanted);
     }
-    void saveProfileToDb({ language: deviceLanguage() }).then(({ error }) => {
-      if (!error) setUnsavedLanguageUserId(null);
-    });
+    if (unsaved || !saved) {
+      void saveLanguage(userId, saveProfileToDb, deviceLanguage());
+    }
   }, [enabled, userId, profile, saveProfileToDb]);
 
   return null;

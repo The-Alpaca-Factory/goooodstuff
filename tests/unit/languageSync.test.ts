@@ -117,14 +117,14 @@ describe('language setting (#660)', () => {
 
   it('keeps a choice the database missed, and saves it at the next start', async () => {
     await render('th');
-    saveProfileToDb.mockResolvedValueOnce({ error: 'offline' });
+    saveProfileToDb.mockResolvedValue({ error: 'offline' });
     await tap('English');
     expect(document.documentElement.lang).toBe('en');
     expect(showToast).toHaveBeenCalledOnce();
 
     act(() => root.unmount());
     root = createRoot(container);
-    saveProfileToDb.mockClear();
+    saveProfileToDb.mockClear().mockResolvedValue({ error: null });
     await render('th');
     expect(document.documentElement.lang).toBe('en');
     expect(saveProfileToDb).toHaveBeenCalledWith({ language: 'en' });

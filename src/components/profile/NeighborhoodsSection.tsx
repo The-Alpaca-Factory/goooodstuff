@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { MapPin } from 'lucide-react';
 import { FAVORITE_NEIGHBORHOODS } from '../../utils/personalization';
 import type { UserProfile } from '../../types';
@@ -14,7 +14,7 @@ export function NeighborhoodsSection({
   customSavedAreas,
   onToggleArea,
 }: NeighborhoodsSectionProps) {
-  const { t } = useTranslation('profile');
+  const { t } = useProfileTranslation();
   return (
     <section aria-label={t('areas.title')}>
       <div className="flex items-baseline justify-between">

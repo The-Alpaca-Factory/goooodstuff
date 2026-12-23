@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { useState } from 'react';
 import { OfflineScreen } from '../OfflineScreen';
 import { useOnline } from '../../hooks/useConnectivity';
@@ -8,7 +8,7 @@ export function ProfileLoadError({
 }: {
   onRetry: () => Promise<void>;
 }) {
-  const { t } = useTranslation(['profile', 'common']);
+  const { t } = useProfileTranslation();
   const [retrying, setRetrying] = useState(false);
   const online = useOnline();
 

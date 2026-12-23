@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { LANGUAGES, type Language } from '../../i18n/language';
 import { useLanguageChoice } from '../../i18n/useLanguageChoice';
 import { useLanguageSettingEnabled } from '../../i18n/useLanguageSettingEnabled';
@@ -7,7 +7,7 @@ import { useLanguageSettingEnabled } from '../../i18n/useLanguageSettingEnabled'
 const NAMES: Record<Language, string> = { en: 'English', th: 'ไทย' };
 
 function LanguageSwitch() {
-  const { t } = useTranslation('profile');
+  const { t } = useProfileTranslation();
   const { language, choose } = useLanguageChoice();
 
   return (

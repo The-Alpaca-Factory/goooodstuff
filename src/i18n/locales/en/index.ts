@@ -1,6 +1,11 @@
-import common from './common';
-import menu from './menu';
-import profile from './profile';
+// Types only: each file is imported where it is used, so a route's text stays in the route's chunk.
+import type common from './common';
+import type menu from './menu';
+import type profile from './profile';
 
-// One namespace per screen area: add the file here and to ../thai-messages.ts.
-export const en = { common, menu, profile };
+// One namespace per screen area: add it here.
+export interface EnglishMessages {
+  common: typeof common;
+  menu: typeof menu;
+  profile: typeof profile;
+}
