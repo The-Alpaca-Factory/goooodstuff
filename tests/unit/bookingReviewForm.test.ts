@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { changeAppLanguage } from '../../src/i18n/i18n';
-import { createElement, act } from 'react';
+import { createElement, act, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +41,7 @@ vi.mock('../../src/services/listingPrefetch', () => ({
 }));
 vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
 
+import BookingDatePage from '../../src/pages/BookingDatePage';
 import BookingReviewPage from '../../src/pages/BookingReviewPage';
 
 const session: Session = {
@@ -113,6 +114,15 @@ function ui(state?: unknown) {
       createElement(Route, {
         path: '/listings/:slug/review',
         element: createElement(BookingReviewPage),
+      }),
+      createElement(Route, {
+        path: '/listings/:slug/book',
+        element: createElement(
+          Fragment,
+          null,
+          createElement(Probe),
+          createElement(BookingDatePage),
+        ),
       }),
       createElement(Route, { path: '*', element: createElement(Probe) }),
     ),
@@ -525,6 +535,34 @@ describe('Review Booking: paid Booking', () => {
     await type(CONTACT, '081');
     await clickCta();
     expect(new URLSearchParams(lastPath!.search).get('adults')).toBe('2');
+  });
+});
+
+describe('Review Booking: change the date and come back (#690)', () => {
+  const guest = { name: 'Ann', contact: '081', note: 'Vegan' };
+
+  it.each([
+    ['the back button', '[aria-label="Back to date selection"]'],
+    ['the Edit link', 'a[href*="/book?"]'],
+  ])('%s keeps the name, contact and note', async (_, selector) => {
+    await render({ from: '/bookings' });
+    await type(NAME, guest.name);
+    await type(CONTACT, guest.contact);
+    await type(NOTE, guest.note);
+    await act(async () =>
+      container.querySelector<HTMLElement>(selector)!.click(),
+    );
+    expect(lastPath?.pathname).toBe('/listings/clay-ari/book');
+    expect(lastPath?.state).toEqual({ from: '/bookings', guest });
+    expect(lastPath?.search).not.toMatch(/Ann|081|Vegan/);
+
+    const next = [...container.querySelectorAll('button')].find((b) =>
+      /continue/i.test(b.textContent ?? ''),
+    )!;
+    await act(async () => next.click());
+    expect(field(NAME).value).toBe(guest.name);
+    expect(field(CONTACT).value).toBe(guest.contact);
+    expect(field(NOTE).value).toBe(guest.note);
   });
 });
 

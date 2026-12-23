@@ -30,7 +30,7 @@ import { SessionTimePicker } from '../components/booking/SessionTimePicker';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
 import { requiresUserSignIn } from '../utils/authStatus';
-import { beginSignIn } from '../checkout/checkout';
+import { beginSignIn, readCheckout } from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import {
   isSessionOpen,
@@ -359,7 +359,7 @@ export default function BookingDatePage() {
 
     track('slot_chosen', { listing_slug: listing.slug });
     navigate(`/listings/${listing.slug}/review?${qs.toString()}`, {
-      state: createListingNavState(origin),
+      state: createListingNavState(origin, readCheckout(location)),
     });
   };
 

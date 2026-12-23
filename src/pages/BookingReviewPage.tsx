@@ -322,8 +322,13 @@ export default function BookingReviewPage() {
   }
 
   // Saves the Checkout, as Pay does; the email link opens a new tab that continues from the saved copy
+  const typedDetails = (values: GuestDetailsValues) => ({
+    name: values.name.trim() || undefined,
+    contact: values.contact.trim() || undefined,
+    note: values.note.trim() || undefined,
+  });
+
   const startSignIn = () => {
-    const values = form.state.values;
     const signInParams = new URLSearchParams({
       ...Object.fromEntries(searchParams),
       adults: String(effectiveAdults),
@@ -338,11 +343,7 @@ export default function BookingReviewPage() {
       search: `?${signInParams.toString()}`,
       state: location.state,
     };
-    const guest = {
-      name: values.name.trim() || undefined,
-      contact: values.contact.trim() || undefined,
-      note: values.note.trim() || undefined,
-    };
+    const guest = typedDetails(form.state.values);
     const signIn = beginSignInWithHandoff(checkoutLocation, guest);
     const current = saveCheckoutInHistory(checkoutLocation, guest);
     navigate(current.to, { replace: true, state: current.state });
@@ -517,7 +518,10 @@ export default function BookingReviewPage() {
               `/listings/${listing.slug}/book?${editParams.toString()}`,
               {
                 replace: true,
-                state: createListingNavState(origin),
+                state: createListingNavState(
+                  origin,
+                  typedDetails(form.state.values),
+                ),
               },
             )
           }
@@ -539,16 +543,20 @@ export default function BookingReviewPage() {
           />
         )}
 
-        <ReviewSummaryCard
-          listing={listing}
-          selectedDate={selectedDate}
-          selectedTime={selectedTime}
-          selectedSession={selectedSession}
-          isSessionSoldOut={isSessionSoldOut}
-          isFreeListing={isFreeCheckout}
-          editUrl={`/listings/${listing.slug}/book?${editParams.toString()}`}
-          navState={createListingNavState(origin)}
-        />
+        <form.Subscribe selector={(state) => state.values}>
+          {(values) => (
+            <ReviewSummaryCard
+              listing={listing}
+              selectedDate={selectedDate}
+              selectedTime={selectedTime}
+              selectedSession={selectedSession}
+              isSessionSoldOut={isSessionSoldOut}
+              isFreeListing={isFreeCheckout}
+              editUrl={`/listings/${listing.slug}/book?${editParams.toString()}`}
+              navState={createListingNavState(origin, typedDetails(values))}
+            />
+          )}
+        </form.Subscribe>
 
         <ReviewGuestsSection
           listing={listing}
