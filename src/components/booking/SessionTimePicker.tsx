@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { formatDateShort } from '../../utils/format';
 import type { Session } from '../../types';
 import { isSessionOpen } from '../../utils/bookingSessionSelection';
@@ -23,6 +24,7 @@ export function SessionTimePicker({
   selectedTime,
   onSelectTime,
 }: SessionTimePickerProps) {
+  const language = useLanguage();
   return (
     <section aria-label="Available times">
       <div className="flex items-baseline justify-between">
@@ -31,7 +33,7 @@ export function SessionTimePicker({
         </h2>
         {selectedDate && (
           <span className="text-xs font-medium text-muted-foreground">
-            {formatDateShort(selectedDate)} · ICT
+            {formatDateShort(selectedDate, language)} · ICT
           </span>
         )}
       </div>

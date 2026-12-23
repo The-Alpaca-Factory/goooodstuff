@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { Clock, Loader2, Lock, LockOpen } from 'lucide-react';
 import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
@@ -27,6 +28,7 @@ export function GuestDateFilter({
   onSelectDate,
   onToggleSessionFull,
 }: GuestDateFilterProps) {
+  const language = useLanguage();
   const offline = !useOnline();
 
   return (
@@ -69,7 +71,7 @@ export function GuestDateFilter({
                   : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
               }`}
             >
-              <span>{formatDateShort(dateIso)}</span>
+              <span>{formatDateShort(dateIso, language)}</span>
               <span
                 className={`inline-flex min-w-[1.15rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                   active
@@ -114,7 +116,8 @@ export function GuestDateFilter({
                       aria-hidden="true"
                     />
                     <span>
-                      {formatDateShort(sess.dateIso)} · {sess.startTime}
+                      {formatDateShort(sess.dateIso, language)} ·{' '}
+                      {sess.startTime}
                     </span>
                     <span className="text-[11px] font-semibold text-muted-foreground">
                       ({sess.bookedSeats}/{sess.capacity} seats)

@@ -1,4 +1,9 @@
-import { formatStudioTimestamp } from './format';
+import type { Language } from '../i18n/language';
+import {
+  formatReviewDate,
+  formatStudioTimestamp,
+  formatTimeAgo,
+} from './format';
 
 export interface NotificationItem {
   id: string;
@@ -39,6 +44,7 @@ const MISSING_DETAIL = 'This item is no longer available.';
 
 export function buildNotificationText(
   item: NotificationItem,
+  language: Language,
 ): NotificationText {
   const title = EVENT_TITLES[item.event];
   if (!title) return { title: FALLBACK_TITLE, detail: null };
@@ -53,7 +59,9 @@ export function buildNotificationText(
 
   const parts = [
     item.listingTitle?.trim() || null,
-    item.sessionStartsAt ? formatStudioTimestamp(item.sessionStartsAt) : null,
+    item.sessionStartsAt
+      ? formatStudioTimestamp(item.sessionStartsAt, language)
+      : null,
   ].filter((part): part is string => Boolean(part) && part !== '—');
   if (parts.length === 0) {
     return { title, detail: item.hasBookingLink ? null : MISSING_DETAIL };
@@ -63,19 +71,20 @@ export function buildNotificationText(
 
 export function formatRelativeTime(
   iso: string,
+  language: Language,
   now: Date = new Date(),
 ): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return '';
   const seconds = Math.max(0, Math.floor((now.getTime() - then) / 1000));
-  if (seconds < 60) return 'Just now';
+  if (seconds < 60) return formatTimeAgo('now', 0, language);
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return formatTimeAgo('minutes', minutes, language);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return formatTimeAgo('hours', hours, language);
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} d ago`;
-  return formatStudioTimestamp(iso).split(',')[0];
+  if (days < 7) return formatTimeAgo('days', days, language);
+  return formatReviewDate(iso, language);
 }
 
 export function formatUnreadBadge(count: number): string | null {

@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/useLanguage';
 import {
   useEffect,
   useMemo,
@@ -99,6 +100,7 @@ function safeQr(listing: Listing | null) {
 }
 
 export default function BookingPayPage() {
+  const language = useLanguage();
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -691,11 +693,14 @@ export default function BookingPayPage() {
         {unavailable && (
           <UnavailableNotice
             reason={unavailable}
-            party={formatPartySummary({
-              adults: effectiveAdults,
-              youths: effectiveYouths,
-              selectedOptions: resolvedSelectedOptions,
-            })}
+            party={formatPartySummary(
+              {
+                adults: effectiveAdults,
+                youths: effectiveYouths,
+                selectedOptions: resolvedSelectedOptions,
+              },
+              language,
+            )}
             orderProblem={orderProblem}
             paid={order.firstTotal > 0}
             paidTo={

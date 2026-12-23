@@ -9,7 +9,6 @@ import {
   formatCancellationPolicyLabel,
   getPresetPhotoForCategory,
 } from '../data/listings';
-import { formatSessionBadge } from '../utils/format';
 import { parseStoredListingVideo } from '../utils/listingVideo';
 import type {
   ListingAbout,
@@ -457,12 +456,8 @@ export function mapDbListingToListing(
     (s) => s.status === 'open' && s.remainingSeats > 0,
   );
   const nextSession = nextOpenSession ?? upcomingSessions[0];
-  const defaultDate =
-    nextSession?.dateIso ?? DISCOVER_DATES[0]?.iso ?? '2026-12-07';
+  const defaultDate = nextSession?.dateIso ?? DISCOVER_DATES[0] ?? '2026-12-07';
   const defaultTime = nextSession?.startTime ?? '14:00';
-  const nextSessionLabel = nextSession
-    ? formatSessionBadge(nextSession.dateIso, nextSession.startTime)
-    : 'Dates TBA';
 
   const remainingSeats = nextOpenSession
     ? nextOpenSession.remainingSeats
@@ -579,7 +574,9 @@ export function mapDbListingToListing(
     reviewCount,
     distanceKm,
     timeOfDay: computeTimeOfDay(defaultTime),
-    nextSlotLabel: nextSessionLabel,
+    nextSlot: nextSession
+      ? { dateIso: nextSession.dateIso, time: nextSession.startTime }
+      : null,
     defaultDate,
     defaultTime,
     slots: sessionTimes,

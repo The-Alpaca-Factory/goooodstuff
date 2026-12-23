@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import {
   AlertCircle,
   CheckCircle2,
@@ -35,6 +36,7 @@ export function BookingListCard({
   booking,
   onRequestCancel,
 }: BookingListCardProps) {
+  const language = useLanguage();
   const live = isLiveBooking(booking) ? booking : null;
   const isSupabaseBooking = Boolean(live && live.source === 'supabase');
   const statusDisplay = getBookingStatusDisplay(booking);
@@ -85,8 +87,8 @@ export function BookingListCard({
           </Link>
 
           <p className="mt-1 text-[13px] font-semibold text-foreground/85">
-            {formatDateShort(booking.date)} · {booking.time} ·{' '}
-            {formatPartySummary(booking)}
+            {formatDateShort(booking.date, language)} · {booking.time} ·{' '}
+            {formatPartySummary(booking, language)}
           </p>
 
           {isSupabaseBooking && (
@@ -113,7 +115,7 @@ export function BookingListCard({
         </span>
         <div className="shrink-0 text-right">
           <span className="block text-[13px] font-bold tabular-nums text-foreground">
-            {formatPrice(booking.totalPrice)}
+            {formatPrice(booking.totalPrice, language)}
           </span>
           <span className="block text-[10px] font-semibold text-muted-foreground">
             {formatBookingPaymentLabel(booking)}

@@ -142,7 +142,7 @@ export interface ListingReview {
   author: string;
   initials: string;
   rating: number;
-  date: string;
+  createdAt: string;
   text: string;
 }
 
@@ -195,7 +195,7 @@ export interface Listing {
   distanceKm: number;
   featuredSpan?: boolean;
   timeOfDay: TimeOfDay;
-  nextSlotLabel: string;
+  nextSlot: { dateIso: string; time: string } | null;
   defaultDate: string;
   defaultTime: string;
   /** Map of ISO date (YYYY-MM-DD) -> list of start times (HH:mm) derived from open Sessions */
@@ -360,14 +360,6 @@ export interface UserProfile {
   customCategories?: string[];
   savedAreas: string[];
   onboardingCompleted: boolean;
-}
-
-export interface DiscoverDateItem {
-  iso: string;
-  dayShort: string;
-  dayNum: string;
-  monthShort: string;
-  label: string;
 }
 
 export interface AnalyticsConsent {

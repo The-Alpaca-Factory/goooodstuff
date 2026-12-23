@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { CancellationPolicy, SelectedBookingOption } from '../../types';
 import { formatPrice } from '../../utils/format';
@@ -21,6 +22,7 @@ export function ReviewPriceSummary({
   isFreeListing,
   selectedOptions,
 }: ReviewPriceSummaryProps) {
+  const language = useLanguage();
   const options = selectedOptions?.filter((o) => o.quantity > 0) ?? [];
 
   return (
@@ -36,7 +38,7 @@ export function ReviewPriceSummary({
                   {opt.name} × {opt.quantity}
                 </span>
                 <span className="shrink-0 font-medium tabular-nums">
-                  {formatPrice(opt.unitPrice * opt.quantity)}
+                  {formatPrice(opt.unitPrice * opt.quantity, language)}
                 </span>
               </div>
             ))
@@ -46,21 +48,23 @@ export function ReviewPriceSummary({
                   <div className="flex items-center justify-between text-muted-foreground">
                     <span>Adult × {safeAdults}</span>
                     <span className="font-medium tabular-nums">
-                      {formatPrice(adultTotal)}
+                      {formatPrice(adultTotal, language)}
                     </span>
                   </div>
                 )}
                 <div className="flex items-center justify-between text-muted-foreground">
                   <span>Youth × {youths}</span>
                   <span className="font-medium tabular-nums">
-                    {formatPrice(youthTotal)}
+                    {formatPrice(youthTotal, language)}
                   </span>
                 </div>
               </>
             )}
         <div className="flex items-center justify-between text-muted-foreground">
           <span>Subtotal</span>
-          <span className="font-medium tabular-nums">{formatPrice(total)}</span>
+          <span className="font-medium tabular-nums">
+            {formatPrice(total, language)}
+          </span>
         </div>
       </div>
 
@@ -69,7 +73,7 @@ export function ReviewPriceSummary({
       <div className="flex items-center justify-between">
         <span className="text-[16px] font-bold text-foreground">Total</span>
         <span className="text-[19px] font-bold tabular-nums text-foreground">
-          {formatPrice(total)}
+          {formatPrice(total, language)}
         </span>
       </div>
 

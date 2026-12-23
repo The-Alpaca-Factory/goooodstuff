@@ -25,12 +25,12 @@ const base: NotificationItem = {
 
 describe('buildNotificationText', () => {
   it('names the Listing and the Bangkok Session time for a Booking event', () => {
-    expect(buildNotificationText(base)).toEqual({
+    expect(buildNotificationText(base, 'en')).toEqual({
       title: 'New Transfer Slip to check',
       detail: 'Pottery Basics · Sun 20 Dec 2026, 10:00',
     });
     expect(
-      buildNotificationText({ ...base, event: 'guest_cancelled' }).title,
+      buildNotificationText({ ...base, event: 'guest_cancelled' }, 'en').title,
     ).toBe('A Guest cancelled a Booking');
   });
 
@@ -40,25 +40,30 @@ describe('buildNotificationText', () => {
     ['session_cancelled', 'The Host cancelled a Session you booked'],
     ['booking_refunded', 'Your Booking was refunded'],
   ])('writes the Guest text for %s', (event, title) => {
-    expect(buildNotificationText({ ...base, event })).toEqual({
+    expect(buildNotificationText({ ...base, event }, 'en')).toEqual({
       title,
       detail: 'Pottery Basics · Sun 20 Dec 2026, 10:00',
     });
   });
 
   it('shows no Host contact or reason text for a rejected Booking', () => {
-    const text = buildNotificationText({ ...base, event: 'booking_rejected' });
+    const text = buildNotificationText(
+      { ...base, event: 'booking_rejected' },
+      'en',
+    );
     expect(JSON.stringify(text)).not.toMatch(/reason|phone|line|@/i);
   });
 
   it('names the Studio for Host Verification events', () => {
     const item = { ...base, hasBookingLink: false, hasStudioLink: true };
-    expect(buildNotificationText({ ...item, event: 'host_approved' })).toEqual({
+    expect(
+      buildNotificationText({ ...item, event: 'host_approved' }, 'en'),
+    ).toEqual({
       title: 'Your Studio was approved',
       detail: 'Clay Studio',
     });
     expect(
-      buildNotificationText({ ...item, event: 'host_rejected' }).title,
+      buildNotificationText({ ...item, event: 'host_rejected' }, 'en').title,
     ).toBe('Your Studio was not approved');
   });
 
@@ -69,22 +74,25 @@ describe('buildNotificationText', () => {
       sessionStartsAt: null,
       hasBookingLink: false,
     };
-    expect(buildNotificationText(gone).detail).toBe(
+    expect(buildNotificationText(gone, 'en').detail).toBe(
       'This item is no longer available.',
     );
     expect(
-      buildNotificationText({
-        ...gone,
-        event: 'host_approved',
-        studioName: null,
-        hasStudioLink: false,
-      }).detail,
+      buildNotificationText(
+        {
+          ...gone,
+          event: 'host_approved',
+          studioName: null,
+          hasStudioLink: false,
+        },
+        'en',
+      ).detail,
     ).toBe('This item is no longer available.');
   });
 
   it('uses a plain fallback for other events', () => {
     expect(
-      buildNotificationText({ ...base, event: 'booking_confirmed' }),
+      buildNotificationText({ ...base, event: 'booking_confirmed' }, 'en'),
     ).toEqual({
       title: 'You have a new notification',
       detail: null,
@@ -93,7 +101,7 @@ describe('buildNotificationText', () => {
 
   it('does not crash with a null join and a kept link', () => {
     const item = { ...base, listingTitle: null, sessionStartsAt: null };
-    expect(buildNotificationText(item).detail).toBeNull();
+    expect(buildNotificationText(item, 'en').detail).toBeNull();
   });
 });
 
@@ -109,11 +117,19 @@ describe('formatUnreadBadge', () => {
 describe('formatRelativeTime', () => {
   const now = new Date('2026-12-19T10:00:00Z');
   it('words recent times', () => {
-    expect(formatRelativeTime('2026-12-19T09:59:40Z', now)).toBe('Just now');
-    expect(formatRelativeTime('2026-12-19T09:30:00Z', now)).toBe('30 min ago');
-    expect(formatRelativeTime('2026-12-19T07:00:00Z', now)).toBe('3 h ago');
-    expect(formatRelativeTime('2026-12-17T10:00:00Z', now)).toBe('2 d ago');
-    expect(formatRelativeTime('nope', now)).toBe('');
+    expect(formatRelativeTime('2026-12-19T09:59:40Z', 'en', now)).toBe(
+      'Just now',
+    );
+    expect(formatRelativeTime('2026-12-19T09:30:00Z', 'en', now)).toBe(
+      '30 min ago',
+    );
+    expect(formatRelativeTime('2026-12-19T07:00:00Z', 'en', now)).toBe(
+      '3 h ago',
+    );
+    expect(formatRelativeTime('2026-12-17T10:00:00Z', 'en', now)).toBe(
+      '2 d ago',
+    );
+    expect(formatRelativeTime('nope', 'en', now)).toBe('');
   });
 });
 

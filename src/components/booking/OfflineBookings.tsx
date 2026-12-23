@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { Link } from 'react-router-dom';
 import { CloudOff, MapPin, Phone, Ticket } from 'lucide-react';
 import type { OfflineBooking } from '../../lib/offlineBookings';
@@ -8,6 +9,7 @@ import { getBookingStatusDisplay } from '../../services/bookingDisplay';
 import { fromOfflineBooking } from '../../services/offlineBookingsSync';
 
 export function OfflineCopyNotice({ savedAt }: { savedAt: number }) {
+  const language = useLanguage();
   return (
     <p
       data-testid="offline-copy-notice"
@@ -15,7 +17,7 @@ export function OfflineCopyNotice({ savedAt }: { savedAt: number }) {
       className="mb-3 flex items-center gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5 text-[12px] font-semibold text-foreground"
     >
       <CloudOff size={14} className="shrink-0" aria-hidden="true" />
-      <span>{formatSavedCopyLabel(savedAt)}</span>
+      <span>{formatSavedCopyLabel(savedAt, language)}</span>
     </p>
   );
 }
@@ -63,6 +65,7 @@ export function OfflineTicketInfo({ booking }: { booking: OfflineBooking }) {
 }
 
 export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
+  const language = useLanguage();
   const live = fromOfflineBooking(booking);
   const status = getBookingStatusDisplay(live);
   const start = extractBangkokDateAndTime(booking.startsAt);
@@ -80,8 +83,8 @@ export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
         {status.shortLabel}
       </p>
       <p className="mt-2 text-[13px] font-medium text-foreground">
-        {formatDateShort(start.dateIso)} · {start.time} ·{' '}
-        {formatPartySummary(live)}
+        {formatDateShort(start.dateIso, language)} · {start.time} ·{' '}
+        {formatPartySummary(live, language)}
       </p>
       <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
         <MapPin size={12} aria-hidden="true" />

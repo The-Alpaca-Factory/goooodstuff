@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../i18n/useLanguage';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -15,6 +16,7 @@ export function VerifiedStatusCard({
   verifiedAt: string | null;
   safeSubmittedLink: string | null;
 }) {
+  const language = useLanguage();
   return (
     <section
       aria-label="Verified Studio status"
@@ -38,7 +40,7 @@ export function VerifiedStatusCard({
           </p>
           {verifiedAt && (
             <p className="mt-2 text-[12px] font-semibold text-success-foreground">
-              Verified {formatStudioTimestamp(verifiedAt)}
+              Verified {formatStudioTimestamp(verifiedAt, language)}
             </p>
           )}
         </div>

@@ -1,3 +1,5 @@
+import { useLanguage } from '../../i18n/useLanguage';
+import { formatReviewDate } from '../../utils/format';
 import { useState, type FormEvent } from 'react';
 import { CheckCircle2, MessageSquare, Star } from 'lucide-react';
 import type { ListingReview } from '../../types/index';
@@ -37,6 +39,8 @@ export function ReviewsList({
   const [comment, setComment] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const language = useLanguage();
 
   const activeStarValue = hoveredRating || selectedRating;
 
@@ -259,9 +263,9 @@ export function ReviewsList({
                     {review.text}
                   </p>
                 )}
-                {review.date && (
+                {review.createdAt && (
                   <p className="mt-3 text-xs font-medium text-muted-foreground">
-                    {review.date}
+                    {formatReviewDate(review.createdAt, language)}
                   </p>
                 )}
               </article>

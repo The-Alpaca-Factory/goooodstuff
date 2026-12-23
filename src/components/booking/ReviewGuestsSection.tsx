@@ -1,5 +1,6 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { Minus, Plus } from 'lucide-react';
-import { formatPrice } from '../../utils/format';
+import { formatPrice, formatPriceEach } from '../../utils/format';
 import type { Listing } from '../../types';
 import type { OptionQuantities } from '../../utils/bookingOptions';
 import { PackageOptionsSteppers } from './PackageOptionsSteppers';
@@ -35,6 +36,7 @@ export function ReviewGuestsSection({
   onDecreaseYouths,
   onIncreaseYouths,
 }: ReviewGuestsSectionProps) {
+  const language = useLanguage();
   const pricingOptions = listing.pricingOptions ?? [];
   const hasPackages =
     pricingOptions.length > 0 && Boolean(onChangeOptionQuantity);
@@ -78,7 +80,9 @@ export function ReviewGuestsSection({
           <div>
             <p className="text-[15px] font-bold text-foreground">Adult (18+)</p>
             <p className="text-[13px] text-muted-foreground">
-              {isFreeListing ? 'Free' : `${formatPrice(listing.price)} each`}
+              {isFreeListing
+                ? formatPrice(0, language)
+                : formatPriceEach(listing.price, language)}
             </p>
           </div>
 
@@ -118,8 +122,8 @@ export function ReviewGuestsSection({
             <p className="text-[13px] text-muted-foreground">
               {listing.youthAllowed
                 ? isFreeListing
-                  ? 'Free'
-                  : `${formatPrice(listing.youthPrice)} each`
+                  ? formatPrice(0, language)
+                  : formatPriceEach(listing.youthPrice, language)
                 : (listing.youthNote ?? 'Adults only')}
             </p>
           </div>

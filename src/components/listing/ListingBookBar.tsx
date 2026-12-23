@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import {
@@ -26,13 +27,17 @@ export function ListingBookBar({
   origin,
   requiresSignIn = false,
 }: ListingBookBarProps) {
+  const language = useLanguage();
   const signIn = beginSignIn(bookPath);
   const targetUrl = requiresSignIn ? signIn.to : bookPath;
   const linkState = requiresSignIn
     ? signIn.state
     : createListingNavState(origin);
-  const priceLabel = formatListingPriceLabel({ price, pricingOptions });
-  const priceSubtext = getListingPriceSubtext({ pricingOptions });
+  const priceLabel = formatListingPriceLabel(
+    { price, pricingOptions },
+    language,
+  );
+  const priceSubtext = getListingPriceSubtext({ pricingOptions }, language);
 
   return (
     <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">

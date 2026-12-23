@@ -51,7 +51,7 @@ export function makeWorkshop(overrides: Partial<Listing> = {}): Listing {
     reviewCount: 0,
     distanceKm: 0.8,
     timeOfDay: 'Evening',
-    nextSlotLabel: 'Thu 20 Aug',
+    nextSlot: { dateIso: '2026-08-20', time: '18:00' },
     defaultDate: '2026-08-20',
     defaultTime: '18:00',
     slots: { '2026-08-20': ['18:00'] },

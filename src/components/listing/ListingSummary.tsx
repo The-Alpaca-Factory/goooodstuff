@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import {
   Baby,
   Clock,
@@ -38,6 +39,7 @@ export function ListingSummary({
   displayedRating,
   displayedReviewCount,
 }: ListingSummaryProps) {
+  const language = useLanguage();
   const trimmedTagline = listing.tagline.trim();
   const trimmedIntro = listing.about.intro.trim();
   const showTaglineAndIntro =
@@ -84,10 +86,10 @@ export function ListingSummary({
 
         <div className="shrink-0 text-right">
           <p className="text-[22px] font-bold leading-tight text-foreground">
-            {formatListingPriceLabel(listing)}
+            {formatListingPriceLabel(listing, language)}
           </p>
           <p className="text-xs font-medium text-muted-foreground">
-            {getListingPriceSubtext(listing)}
+            {getListingPriceSubtext(listing, language)}
           </p>
         </div>
       </div>
@@ -192,7 +194,7 @@ export function ListingSummary({
                   )}
                 </div>
                 <span className="shrink-0 text-[14px] font-bold tabular-nums text-foreground">
-                  {formatPrice(option.price)}
+                  {formatPrice(option.price, language)}
                 </span>
               </li>
             ))}

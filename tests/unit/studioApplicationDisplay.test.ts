@@ -10,12 +10,12 @@ describe('formatStudioTimestamp', () => {
   it.each([null, undefined, '', 'not a date'])(
     'returns a dash for %s',
     (value) => {
-      expect(formatStudioTimestamp(value)).toBe('—');
+      expect(formatStudioTimestamp(value, 'en')).toBe('—');
     },
   );
 
   it('formats a valid ISO date in Bangkok time', () => {
-    expect(formatStudioTimestamp('2026-03-05T10:30:00Z')).toBe(
+    expect(formatStudioTimestamp('2026-03-05T10:30:00Z', 'en')).toBe(
       'Thu 5 Mar 2026, 17:30',
     );
   });

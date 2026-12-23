@@ -1,3 +1,5 @@
+import { getNextSlotLabel } from '../../utils/listingCardLabels';
+import { useLanguage } from '../../i18n/useLanguage';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -43,6 +45,7 @@ export function HostListingCard({
   onDuplicate,
   onDelete,
 }: HostListingCardProps) {
+  const language = useLanguage();
   const isDraft = listing.status === 'paused';
   const isFree = listing.price === 0;
   const {
@@ -98,7 +101,7 @@ export function HostListingCard({
 
             {isFree && (
               <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700">
-                Free
+                {formatPrice(0, language)}
               </span>
             )}
 
@@ -140,9 +143,9 @@ export function HostListingCard({
           </h2>
 
           <p className="mt-1 truncate text-[12px] font-medium text-muted-foreground">
-            {listing.neighborhood} · {listing.nextSlotLabel} ·{' '}
+            {listing.neighborhood} · {getNextSlotLabel(listing, language)} ·{' '}
             <span className="font-bold text-foreground">
-              {formatPrice(listing.price)}
+              {formatPrice(listing.price, language)}
             </span>
           </p>
         </div>

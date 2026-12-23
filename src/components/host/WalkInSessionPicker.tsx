@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import type { Session } from '../../types';
 import { formatDateShort } from '../../utils/format';
 
@@ -18,6 +19,7 @@ export function WalkInSessionPicker({
   onSelectDate: (dateIso: string) => void;
   onSelectSession: (session: Session) => void;
 }) {
+  const language = useLanguage();
   return (
     <>
       <div>
@@ -44,7 +46,7 @@ export function WalkInSessionPicker({
                       : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                   }`}
                 >
-                  {formatDateShort(dateIso)}
+                  {formatDateShort(dateIso, language)}
                 </button>
               );
             })}

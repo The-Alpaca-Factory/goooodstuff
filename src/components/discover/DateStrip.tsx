@@ -1,6 +1,12 @@
 import { useMemo } from 'react';
-import { DISCOVER_DATES, createDiscoverDateItem } from '../../data/listings';
+import { DISCOVER_DATES } from '../../data/listings';
+import { useLanguage } from '../../i18n/useLanguage';
 import type { Listing } from '../../types';
+import {
+  formatDayMonth,
+  formatWeekday,
+  parseIsoDate,
+} from '../../utils/format';
 
 interface DateStripProps {
   listings: Listing[];
@@ -15,18 +21,15 @@ export function DateStrip({
   onSelectDate,
   onDone,
 }: DateStripProps) {
+  const language = useLanguage();
   const dateItems = useMemo(() => {
-    const byIso = new Map(DISCOVER_DATES.map((item) => [item.iso, item]));
+    const isos = new Set(DISCOVER_DATES);
     for (const listing of listings) {
       for (const dateIso of Object.keys(listing.slots)) {
-        if ((listing.slots[dateIso]?.length ?? 0) > 0 && !byIso.has(dateIso)) {
-          byIso.set(dateIso, createDiscoverDateItem(dateIso));
-        }
+        if ((listing.slots[dateIso]?.length ?? 0) > 0) isos.add(dateIso);
       }
     }
-    return Array.from(byIso.values())
-      .sort((a, b) => a.iso.localeCompare(b.iso))
-      .slice(0, 14);
+    return Array.from(isos).sort().slice(0, 14);
   }, [listings]);
 
   return (
@@ -36,19 +39,20 @@ export function DateStrip({
       aria-label="Date picker"
     >
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
-        {dateItems.map((item) => {
-          const isSelected = selectedDate === item.iso;
+        {dateItems.map((iso) => {
+          const date = parseIsoDate(iso);
+          const isSelected = selectedDate === iso;
           const count = listings.filter(
-            (a) => (a.slots[item.iso]?.length ?? 0) > 0,
+            (a) => (a.slots[iso]?.length ?? 0) > 0,
           ).length;
 
           return (
             <button
-              key={item.iso}
+              key={iso}
               type="button"
-              onClick={() => onSelectDate(isSelected ? null : item.iso)}
+              onClick={() => onSelectDate(isSelected ? null : iso)}
               aria-pressed={isSelected}
-              aria-label={`${item.label}, ${count} listings`}
+              aria-label={`${formatDayMonth(iso, language)}, ${count} listings`}
               className={`flex min-w-[54px] flex-1 flex-col items-center justify-center rounded-xl border px-2 py-2 transition active:scale-95 ${
                 isSelected
                   ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
@@ -60,10 +64,10 @@ export function DateStrip({
                   isSelected ? 'text-white/75' : 'text-muted-foreground'
                 }`}
               >
-                {item.dayShort}
+                {date ? formatWeekday(date.getDay(), language) : ''}
               </span>
               <span className="mt-0.5 text-[15px] font-bold leading-none">
-                {item.dayNum}
+                {date ? date.getDate() : iso}
               </span>
               <span
                 className={`mt-1.5 h-1 w-1 rounded-full ${
