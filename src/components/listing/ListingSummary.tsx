@@ -11,12 +11,17 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  formatDuration,
   formatListingPriceLabel,
   formatPrice,
   getListingPriceSubtext,
 } from '../../utils/format';
+import { isSkillLevel } from '../../utils/skillLevel';
 import { getSafeGoogleMapsUrl } from '../../utils/studioProfile';
 import type { Listing } from '../../types';
+import { useListingTranslation } from '../../i18n/useListingTranslation';
+import { useListingDefaults } from '../../i18n/useListingDefaults';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface ListingSummaryProps {
   listing: Listing;
@@ -39,9 +44,12 @@ export function ListingSummary({
   displayedRating,
   displayedReviewCount,
 }: ListingSummaryProps) {
+  const { t } = useListingTranslation();
+  const neighborhoodName = useNeighborhoodLabel();
+  const { intro } = useListingDefaults(listing);
   const language = useLanguage();
   const trimmedTagline = listing.tagline.trim();
-  const trimmedIntro = listing.about.intro.trim();
+  const trimmedIntro = intro.trim();
   const showTaglineAndIntro =
     Boolean(trimmedTagline) &&
     Boolean(trimmedIntro) &&
@@ -57,6 +65,7 @@ export function ListingSummary({
   const safeMapsUrl = getSafeGoogleMapsUrl(listing.googleMapsUrl);
   const meetingNote = listing.meetingNote?.trim();
 
+  const level = listing.level ?? 'All levels';
   return (
     <>
       <div className="flex items-start justify-between gap-4">
@@ -73,14 +82,16 @@ export function ListingSummary({
               />
               {displayedRating > 0 && displayedReviewCount > 0
                 ? displayedRating.toFixed(1)
-                : 'New'}
+                : t('newRating')}
             </span>
             <span aria-hidden="true">·</span>
-            <span>{listing.neighborhood}</span>
+            <span>{neighborhoodName(listing.neighborhood)}</span>
             <span aria-hidden="true">·</span>
-            <span>{listing.durationLabel}</span>
+            <span>{formatDuration(listing.durationHours, language)}</span>
             <span aria-hidden="true">·</span>
-            <span>{listing.level ?? 'All levels'}</span>
+            <span>
+              {isSkillLevel(level) ? t(`common:skillLevel.${level}`) : level}
+            </span>
           </div>
         </div>
 
@@ -112,7 +123,7 @@ export function ListingSummary({
       )}
 
       {highlights.length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-label="Workshop highlights">
+        <div className="flex flex-wrap gap-2" aria-label={t('highlights')}>
           {highlights.map((chip) => (
             <span
               key={chip}
@@ -139,7 +150,9 @@ export function ListingSummary({
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <span className="font-bold text-foreground">Take home: </span>
+                <span className="font-bold text-foreground">
+                  {t('takeHomeLabel')}{' '}
+                </span>
                 <span className="text-foreground/85">{takeHome}</span>
               </div>
             </div>
@@ -152,7 +165,9 @@ export function ListingSummary({
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <span className="font-bold text-foreground">Age range: </span>
+                <span className="font-bold text-foreground">
+                  {t('ageRange')}{' '}
+                </span>
                 <span className="text-foreground/85">{youthNote}</span>
               </div>
             </div>
@@ -162,13 +177,13 @@ export function ListingSummary({
 
       {pricingOptions.length > 0 && (
         <section
-          aria-label="Package options"
+          aria-label={t('packageOptions')}
           className="rounded-2xl border border-border bg-card p-4"
         >
           <div className="flex items-center gap-1.5">
             <Tag size={14} className="text-foreground" aria-hidden="true" />
             <h2 className="text-[14px] font-bold text-foreground">
-              Package options
+              {t('packageOptions')}
             </h2>
           </div>
           <ul className="mt-3 divide-y divide-border/70">
@@ -183,8 +198,7 @@ export function ListingSummary({
                       {option.name}
                     </span>
                     <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                      {option.seatsPerUnit}{' '}
-                      {option.seatsPerUnit === 1 ? 'seat' : 'seats'}
+                      {t('seatCount', { count: option.seatsPerUnit })}
                     </span>
                   </div>
                   {option.description?.trim() && (
@@ -206,7 +220,7 @@ export function ListingSummary({
         <div className="rounded-2xl bg-secondary px-3 py-3">
           <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <MapPin size={12} aria-hidden="true" />
-            <span>Meet at</span>
+            <span>{t('meetAt')}</span>
           </div>
           <p className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug text-foreground">
             {listing.meetingPoint}
@@ -216,26 +230,26 @@ export function ListingSummary({
         <div className="rounded-2xl bg-secondary px-3 py-3">
           <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <Clock size={12} aria-hidden="true" />
-            <span>Duration</span>
+            <span>{t('duration')}</span>
           </div>
           <p className="mt-1.5 text-[13px] font-semibold leading-snug text-foreground">
-            {listing.durationLabel}
+            {formatDuration(listing.durationHours, language)}
           </p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            {listing.timeOfDay}
+            {t(`common:timeOfDay.${listing.timeOfDay}`)}
           </p>
         </div>
 
         <div className="rounded-2xl bg-secondary px-3 py-3">
           <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <Users size={12} aria-hidden="true" />
-            <span>Group</span>
+            <span>{t('group')}</span>
           </div>
           <p className="mt-1.5 text-[13px] font-semibold leading-snug text-foreground">
-            {listing.groupSizeLabel}
+            {t('maxGroup', { count: listing.maxGroupSize })}
           </p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            Small group
+            {t('smallGroup')}
           </p>
         </div>
       </div>
@@ -244,7 +258,7 @@ export function ListingSummary({
         <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-border bg-card px-4 py-3">
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-bold text-foreground">
-              {listing.meetingPoint} · {listing.neighborhood}
+              {listing.meetingPoint} · {neighborhoodName(listing.neighborhood)}
             </p>
             {meetingNote && (
               <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
@@ -260,7 +274,7 @@ export function ListingSummary({
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-secondary px-3.5 py-2 text-[12px] font-bold text-foreground transition hover:bg-border/60 active:scale-95"
             >
               <MapPin size={13} aria-hidden="true" />
-              <span>Open in Google Maps</span>
+              <span>{t('openMaps')}</span>
               <ExternalLink size={12} aria-hidden="true" />
             </a>
           )}

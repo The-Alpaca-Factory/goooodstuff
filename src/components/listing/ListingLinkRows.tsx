@@ -1,5 +1,6 @@
 import { ChevronRight, Star } from 'lucide-react';
 import type { ListingAbout } from '../../types';
+import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface ListingLinkRowsProps {
   about: ListingAbout;
@@ -10,17 +11,15 @@ interface ListingLinkRowsProps {
   onOpenReviews: () => void;
 }
 
-function buildAboutSubtitle(about: ListingAbout): string {
+function buildAboutSubtitle(
+  about: ListingAbout,
+  t: ReturnType<typeof useListingTranslation>['t'],
+): string {
   const parts: string[] = [];
-  if (about.steps.length > 0) parts.push("What you'll do");
-  if (about.included.length > 0) parts.push("what's included");
-  if (about.goodToKnow.length > 0) parts.push('good to know');
-  if (parts.length === 0) return '';
-  return parts
-    .map((part, idx) =>
-      idx === 0 ? part : part.charAt(0).toLowerCase() + part.slice(1),
-    )
-    .join(', ');
+  if (about.steps.length > 0) parts.push(t('rows.whatYouDo'));
+  if (about.included.length > 0) parts.push(t('rows.included'));
+  if (about.goodToKnow.length > 0) parts.push(t('rows.goodToKnow'));
+  return parts.join(', ');
 }
 
 export function ListingLinkRows({
@@ -31,7 +30,8 @@ export function ListingLinkRows({
   onOpenAbout,
   onOpenReviews,
 }: ListingLinkRowsProps) {
-  const aboutSubtitle = buildAboutSubtitle(about);
+  const { t } = useListingTranslation();
+  const aboutSubtitle = buildAboutSubtitle(about, t);
   const showAboutRow = Boolean(aboutSubtitle);
 
   return (
@@ -44,7 +44,7 @@ export function ListingLinkRows({
         >
           <div>
             <p className="text-[15px] font-bold text-foreground">
-              About this listing
+              {t('rows.aboutTitle')}
             </p>
             <p className="mt-0.5 text-[13px] text-muted-foreground">
               {aboutSubtitle}
@@ -66,15 +66,13 @@ export function ListingLinkRows({
           <div>
             <p className="text-[15px] font-bold text-foreground">
               {displayedReviewCount > 0
-                ? `${displayedRating.toFixed(1)} · ${displayedReviewCount} ${
-                    displayedReviewCount === 1 ? 'review' : 'reviews'
-                  }`
-                : 'No reviews yet'}
+                ? `${displayedRating.toFixed(1)} · ${t('reviewCount', {
+                    count: displayedReviewCount,
+                  })}`
+                : t('rows.noReviews')}
             </p>
             <p className="text-[12px] text-muted-foreground">
-              {canSubmitReview
-                ? 'Tap to write your verified review'
-                : 'Verified guests from Bangkok & beyond'}
+              {canSubmitReview ? t('rows.writeHint') : t('rows.verifiedHint')}
             </p>
           </div>
         </div>

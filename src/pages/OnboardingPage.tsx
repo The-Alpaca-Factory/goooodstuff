@@ -18,10 +18,12 @@ import {
   passwordsMatch,
 } from '../utils/passwordValidation';
 import { EXAMPLE_GUEST_EMAIL } from '../utils/emailContactValidation';
+import { useAccountTranslation } from '../i18n/useAccountTranslation';
 
 type FlowStep = 'signup' | 'verify' | 'password' | 'name' | 'role';
 
 export function OnboardingPage() {
+  const { t } = useAccountTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuthSession();
@@ -80,7 +82,7 @@ export function OnboardingPage() {
     trimCode: false,
     shortCodeMessage: 'Enter the 6-digit code sent to your email.',
     resendInfo: (address) =>
-      `A new 6-digit code was sent to ${address.trim().toLowerCase()}.`,
+      t('resendInfo', { email: address.trim().toLowerCase() }),
     clearInfoOnResend: true,
   });
 
@@ -191,16 +193,17 @@ export function OnboardingPage() {
   const progressPercent =
     step === 'name' ? 33 : step === 'role' ? 59 : undefined;
 
-  const backLabel =
+  const backLabel = t(
     step === 'signup'
-      ? 'Back to welcome'
+      ? 'back.welcome'
       : step === 'verify'
-        ? 'Back to sign up'
+        ? 'back.signUp'
         : step === 'password'
-          ? 'Back to email verification'
+          ? 'back.verification'
           : step === 'name'
-            ? 'Back to previous step'
-            : 'Back to your name';
+            ? 'back.previousStep'
+            : 'back.name',
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">

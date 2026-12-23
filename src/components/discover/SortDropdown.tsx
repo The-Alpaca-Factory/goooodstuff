@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import type { SortOption } from '../../types';
 import { SORT_OPTIONS } from '../../utils/discoverFilters';
+import { useDiscoverTranslation } from '../../i18n/useDiscoverTranslation';
 
 interface SortDropdownProps {
   value: SortOption;
@@ -17,8 +18,8 @@ export function SortDropdown({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const currentLabel =
-    SORT_OPTIONS.find((opt) => opt.value === value)?.label ?? 'Top rated';
+  const { t } = useDiscoverTranslation();
+  const currentLabel = t(`sort.${value}`);
 
   useEffect(() => {
     if (!open) return;
@@ -51,7 +52,7 @@ export function SortDropdown({
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Sort activities: ${currentLabel}`}
+        aria-label={t('sortActivities', { sort: currentLabel })}
         className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-secondary/60 active:scale-[0.98]"
       >
         {value === 'for-you' && (
@@ -74,21 +75,21 @@ export function SortDropdown({
       {open && (
         <div
           role="listbox"
-          aria-label="Sort by"
+          aria-label={t('sortBy')}
           className={`absolute top-full z-30 mt-1.5 min-w-[196px] rounded-2xl border border-border bg-white p-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)] ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
           {SORT_OPTIONS.map((option) => {
-            const selected = option.value === value;
+            const selected = option === value;
             return (
               <button
-                key={option.value}
+                key={option}
                 type="button"
                 role="option"
                 aria-selected={selected}
                 onClick={() => {
-                  onChange(option.value);
+                  onChange(option);
                   setOpen(false);
                 }}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] transition ${
@@ -98,13 +99,13 @@ export function SortDropdown({
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  {option.value === 'for-you' && (
+                  {option === 'for-you' && (
                     <span
                       className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]"
                       aria-hidden="true"
                     />
                   )}
-                  <span>{option.label}</span>
+                  <span>{t(`sort.${option}`)}</span>
                 </span>
                 {selected && (
                   <Check

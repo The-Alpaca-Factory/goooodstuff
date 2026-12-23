@@ -1,14 +1,18 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { Link } from 'react-router-dom';
 import { SearchX, Sparkles, Star } from 'lucide-react';
-import { formatListingPriceLabel } from '../../utils/format';
+import { formatListingPriceLabel, formatSeatsLeft } from '../../utils/format';
 import { CategoryIcon } from '../CategoryIcon';
-import { getListingCategoryLabel } from '../../utils/category';
+import { useDiscoverTranslation } from '../../i18n/useDiscoverTranslation';
+import {
+  useListingCategoryLabel,
+  useNeighborhoodLabel,
+} from '../../i18n/useLabels';
 import type { Listing } from '../../types';
 import { getActivityImageSrcSet } from '../../utils/responsiveImage';
 import { createListingNavState, getListingPath } from '../../utils/navigation';
 import {
-  getRemainingSeatsLabel,
+  getRemainingSeats,
   getSessionLabelForDate,
 } from '../../utils/listingCardLabels';
 
@@ -35,6 +39,9 @@ export function ListingCardGrid({
   onResetFilters,
 }: ListingCardGridProps) {
   const language = useLanguage();
+  const { t } = useDiscoverTranslation();
+  const listingCategoryLabel = useListingCategoryLabel();
+  const neighborhoodName = useNeighborhoodLabel();
   if (listings.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-3xl bg-secondary/70 px-6 py-12 text-center">
@@ -46,12 +53,10 @@ export function ListingCardGrid({
           )}
         </div>
         <h3 className="gs-title mt-3.5 text-2xl text-foreground">
-          {hasActiveFilters ? 'No listings found' : 'No published listings yet'}
+          {t(hasActiveFilters ? 'noResultsTitle' : 'noListingsTitle')}
         </h3>
         <p className="mt-1 max-w-[250px] text-xs leading-relaxed text-muted-foreground">
-          {hasActiveFilters
-            ? 'Try clearing a filter, picking another date, or broadening your search.'
-            : 'Verified Bangkok hosts are preparing upcoming sessions. Check back soon!'}
+          {t(hasActiveFilters ? 'noResultsBody' : 'noListingsBody')}
         </p>
         {hasActiveFilters && (
           <button
@@ -59,7 +64,7 @@ export function ListingCardGrid({
             onClick={onResetFilters}
             className="mt-4 rounded-full bg-[var(--ink)] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-[var(--ink-foreground)] transition hover:opacity-90 active:scale-95"
           >
-            Reset filters
+            {t('resetFilters')}
           </button>
         )}
       </div>
@@ -74,7 +79,7 @@ export function ListingCardGrid({
           selectedDate,
           language,
         );
-        const seatsLabel = getRemainingSeatsLabel(listing, selectedDate);
+        const seats = getRemainingSeats(listing, selectedDate);
         const heroImage = listing.images[0];
         const listingUrl = getListingPath(listing.slug);
 
@@ -104,7 +109,7 @@ export function ListingCardGrid({
               )}
               <span
                 className="absolute left-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-foreground shadow-xs"
-                title={getListingCategoryLabel(listing)}
+                title={listingCategoryLabel(listing)}
               >
                 <CategoryIcon
                   category={listing.category}
@@ -118,7 +123,7 @@ export function ListingCardGrid({
                     className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]"
                     aria-hidden="true"
                   />
-                  For you
+                  {t('forYouBadge')}
                 </span>
               )}
             </div>
@@ -129,17 +134,15 @@ export function ListingCardGrid({
                   {listing.title}
                 </h3>
                 <p className="mt-0.5 truncate text-[11.5px] font-medium text-muted-foreground">
-                  {listing.neighborhood} · {sessionTimeLabel}
+                  {neighborhoodName(listing.neighborhood)} · {sessionTimeLabel}
                 </p>
-                {seatsLabel && (
+                {seats !== null && (
                   <p
                     className={`mt-0.5 truncate text-[11px] font-semibold ${
-                      seatsLabel === 'Sold out'
-                        ? 'text-destructive'
-                        : 'text-foreground/75'
+                      seats === 0 ? 'text-destructive' : 'text-foreground/75'
                     }`}
                   >
-                    {seatsLabel}
+                    {formatSeatsLeft(seats, language)}
                   </p>
                 )}
               </div>
@@ -155,7 +158,9 @@ export function ListingCardGrid({
                     className="fill-slate-500 text-slate-500"
                     aria-hidden="true"
                   />
-                  {listing.rating > 0 ? listing.rating.toFixed(1) : 'New'}
+                  {listing.rating > 0
+                    ? listing.rating.toFixed(1)
+                    : t('newRating')}
                 </span>
               </div>
             </div>

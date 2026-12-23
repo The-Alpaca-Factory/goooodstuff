@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, KeyRound, Loader2, Mail } from 'lucide-react';
 import { GoogleLogo } from '../auth/GoogleLogo';
 import { EXAMPLE_HOST_EMAIL } from '../../utils/emailContactValidation';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
+import { useAuthMessage } from '../../i18n/useAuthMessage';
 
 interface HostEmailAuthStepProps {
   otpSent: boolean;
@@ -37,16 +39,16 @@ export function HostEmailAuthStep({
   onGoogleSignIn,
   onChangeEmail,
 }: HostEmailAuthStepProps) {
+  const { t } = useAccountTranslation();
+  const authMessage = useAuthMessage();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-3">
         <h1 className="gs-title text-[36px] leading-[1.03] text-foreground">
-          {otpSent ? 'Verify your email' : 'Sign in to apply as a Host'}
+          {t(otpSent ? 'verify.title' : 'host.signInTitle')}
         </h1>
         <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">
-          {otpSent
-            ? 'Enter the 6-digit code we emailed you so we can link your Studio application to your Goooodstuff account.'
-            : 'We use one Goooodstuff login for hosting and booking. Verify your email to submit your Studio for one-time Host Verification.'}
+          {t(otpSent ? 'host.codeBody' : 'host.loginBody')}
         </p>
 
         {!otpSent ? (
@@ -56,7 +58,7 @@ export function HostEmailAuthStep({
                 htmlFor="host-auth-email"
                 className="mb-2 block text-[13px] font-bold tracking-tight text-foreground"
               >
-                Email address
+                {t('host.emailAddress')}
               </label>
               <div className="relative">
                 <Mail
@@ -88,7 +90,7 @@ export function HostEmailAuthStep({
                 role="alert"
                 className="text-[12.5px] font-medium text-destructive"
               >
-                {authError}
+                {authMessage(authError)}
               </p>
             )}
 
@@ -100,11 +102,11 @@ export function HostEmailAuthStep({
               {authSubmitting ? (
                 <>
                   <Loader2 size={17} className="animate-spin" />
-                  <span>Sending code...</span>
+                  <span>{t('host.sendingCode')}</span>
                 </>
               ) : (
                 <>
-                  <span>Send 6-Digit Code</span>
+                  <span>{t('host.sendCode')}</span>
                   <ArrowRight size={17} strokeWidth={2.4} />
                 </>
               )}
@@ -119,7 +121,7 @@ export function HostEmailAuthStep({
               </div>
               <div className="relative flex justify-center">
                 <span className="bg-background px-3 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  or
+                  {t('login.or')}
                 </span>
               </div>
             </div>
@@ -135,7 +137,7 @@ export function HostEmailAuthStep({
               ) : (
                 <GoogleLogo />
               )}
-              <span>Continue with Google</span>
+              <span>{t('host.google')}</span>
             </button>
           </form>
         ) : (
@@ -151,7 +153,7 @@ export function HostEmailAuthStep({
                 htmlFor="host-auth-otp"
                 className="mb-2 block text-[13px] font-bold tracking-tight text-foreground"
               >
-                6-Digit Email Code
+                {t('host.codeLabel')}
               </label>
               <div className="relative">
                 <KeyRound
@@ -184,7 +186,7 @@ export function HostEmailAuthStep({
                 role="alert"
                 className="text-[12.5px] font-medium text-destructive"
               >
-                {authError}
+                {authMessage(authError)}
               </p>
             )}
 
@@ -196,11 +198,11 @@ export function HostEmailAuthStep({
               {authSubmitting ? (
                 <>
                   <Loader2 size={17} className="animate-spin" />
-                  <span>Verifying...</span>
+                  <span>{t('verify.verifying')}</span>
                 </>
               ) : (
                 <>
-                  <span>Verify & Continue</span>
+                  <span>{t('host.verifyContinue')}</span>
                   <ArrowRight size={17} strokeWidth={2.4} />
                 </>
               )}
@@ -212,7 +214,7 @@ export function HostEmailAuthStep({
                 onClick={onChangeEmail}
                 className="font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground"
               >
-                Change email
+                {t('host.changeEmail')}
               </button>
               <button
                 type="button"
@@ -220,19 +222,19 @@ export function HostEmailAuthStep({
                 onClick={onResendOtp}
                 className="font-bold text-foreground underline decoration-[var(--brand)] decoration-2 underline-offset-4 hover:opacity-80"
               >
-                Resend code
+                {t('host.resendCode')}
               </button>
             </div>
           </form>
         )}
 
         <p className="mt-6 text-center text-[13px] text-muted-foreground">
-          Prefer the full sign-in screen?{' '}
+          {t('host.preferLogin')}{' '}
           <Link
             to="/login"
             className="font-bold text-foreground underline decoration-[var(--brand)] decoration-2 underline-offset-4 hover:opacity-80"
           >
-            Open Login
+            {t('host.openLogin')}
           </Link>
         </p>
       </div>

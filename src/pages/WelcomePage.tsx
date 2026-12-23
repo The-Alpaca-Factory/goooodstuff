@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
 import { GooodStuffLogo } from '../components/Brand';
 import { CatRunningIllustration } from '../components/BrandIllustrations';
@@ -10,6 +11,7 @@ import { isUserSignedIn } from '../utils/authStatus';
 
 export function WelcomePage() {
   const { authLoading, user, offlineUserId } = useAuthSession();
+  const { t } = useTranslation();
   const signedIn = isUserSignedIn({
     hasSupabaseUser: Boolean(user),
   });
@@ -35,7 +37,7 @@ export function WelcomePage() {
 
   // Only with a saved session, so a new visitor sees Welcome at once
   if (checkingSavedSession) {
-    return <LoadingScreen message="Just a moment…" />;
+    return <LoadingScreen message={t('justAMoment')} />;
   }
 
   return (
@@ -55,19 +57,19 @@ export function WelcomePage() {
           to="/onboarding"
           className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-[0_7px_14px_rgba(0,220,60,0.18)] hover:opacity-95"
         >
-          GET THE GOOOODSTUFF
+          {t('welcome.start')}
         </Link>
         <Link
           to="/login"
           className="gs-btn w-full border-[1.5px] border-[var(--brand)] bg-card text-success-foreground hover:bg-[var(--brand)]/5"
         >
-          LOG IN
+          {t('welcome.logIn')}
         </Link>
         <Link
           to="/discover"
           className="py-1 text-[16px] font-bold text-foreground transition hover:opacity-75"
         >
-          Continue as guest
+          {t('welcome.continueAsGuest')}
         </Link>
       </div>
     </main>

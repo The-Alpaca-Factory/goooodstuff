@@ -1,5 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { GooodStuffLogo } from '../Brand';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 
 export interface OnboardingHeaderProps {
   onBack: () => void;
@@ -12,8 +13,9 @@ export function OnboardingHeader({
   onBack,
   backLabel,
   progressPercent,
-  progressLabel = 'Sign up progress',
+  progressLabel,
 }: OnboardingHeaderProps) {
+  const { t } = useAccountTranslation();
   const hasProgress = typeof progressPercent === 'number';
   const clamped = hasProgress
     ? Math.max(0, Math.min(100, Math.round(progressPercent)))
@@ -45,7 +47,7 @@ export function OnboardingHeader({
       {hasProgress && (
         <div
           role="progressbar"
-          aria-label={progressLabel}
+          aria-label={progressLabel ?? t('header.progress')}
           aria-valuenow={clamped}
           aria-valuemin={0}
           aria-valuemax={100}

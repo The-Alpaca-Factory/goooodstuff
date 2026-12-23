@@ -4,6 +4,8 @@ import {
   evaluatePasswordRules,
   passwordsMatch,
 } from '../../utils/passwordValidation';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
+import { useAuthMessage } from '../../i18n/useAuthMessage';
 
 export interface CreatePasswordStepProps {
   password: string;
@@ -24,6 +26,8 @@ export function CreatePasswordStep({
   onChangeConfirmPassword,
   onSubmit,
 }: CreatePasswordStepProps) {
+  const { t } = useAccountTranslation();
+  const authMessage = useAuthMessage();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -34,9 +38,9 @@ export function CreatePasswordStep({
   const canContinue = rules.isValid && isMatching && !submitting;
 
   const ruleItems = [
-    { label: 'At least 8 characters', met: rules.minLength },
-    { label: 'Upper & lower case', met: rules.hasUpperAndLower },
-    { label: 'A number', met: rules.hasNumber },
+    { label: t('password.ruleLength'), met: rules.minLength },
+    { label: t('password.ruleCase'), met: rules.hasUpperAndLower },
+    { label: t('password.ruleNumber'), met: rules.hasNumber },
   ];
 
   return (
@@ -47,7 +51,7 @@ export function CreatePasswordStep({
     >
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          Create password
+          {t('password.title')}
         </h1>
 
         <div className="mt-6 flex flex-col gap-6">
@@ -56,7 +60,7 @@ export function CreatePasswordStep({
               htmlFor="create-password-new"
               className="mb-2 block text-[14px] font-bold text-foreground"
             >
-              New password
+              {t('password.new')}
             </label>
             <div className="relative">
               <input
@@ -71,7 +75,9 @@ export function CreatePasswordStep({
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={t(
+                  showPassword ? 'login.hidePassword' : 'login.showPassword',
+                )}
                 className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
               >
                 {showPassword ? (
@@ -84,7 +90,7 @@ export function CreatePasswordStep({
           </div>
 
           <ul
-            aria-label="Password requirements"
+            aria-label={t('password.requirements')}
             className="flex flex-col gap-1.5"
           >
             {ruleItems.map((item) => (
@@ -115,7 +121,7 @@ export function CreatePasswordStep({
               htmlFor="create-password-confirm"
               className="mb-2 block text-[14px] font-bold text-foreground"
             >
-              Confirm password
+              {t('password.confirm')}
             </label>
             <div className="relative">
               <input
@@ -134,11 +140,9 @@ export function CreatePasswordStep({
               <button
                 type="button"
                 onClick={() => setShowConfirm((prev) => !prev)}
-                aria-label={
-                  showConfirm
-                    ? 'Hide confirm password'
-                    : 'Show confirm password'
-                }
+                aria-label={t(
+                  showConfirm ? 'password.hideConfirm' : 'password.showConfirm',
+                )}
                 className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
               >
                 {showConfirm ? (
@@ -153,7 +157,7 @@ export function CreatePasswordStep({
                 role="alert"
                 className="mt-1.5 text-[12.5px] font-medium text-destructive"
               >
-                Passwords do not match.
+                {t('errors.passwordMismatch')}
               </p>
             )}
           </div>
@@ -168,7 +172,7 @@ export function CreatePasswordStep({
                 className="mt-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span>{error}</span>
+              <span>{authMessage(error)}</span>
             </p>
           )}
         </div>
@@ -187,10 +191,10 @@ export function CreatePasswordStep({
           {submitting ? (
             <>
               <Loader2 size={17} className="animate-spin" aria-hidden="true" />
-              <span>Saving...</span>
+              <span>{t('password.saving')}</span>
             </>
           ) : (
-            <span>Continue</span>
+            <span>{t('password.continue')}</span>
           )}
         </button>
       </div>
