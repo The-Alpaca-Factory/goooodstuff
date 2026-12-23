@@ -214,3 +214,122 @@ _Avoid_: Receipt, Payment proof
 **Refund**:
 Money the **Host** sends back to a **Guest** outside Goooodstuff, then marks as done. Goooodstuff never holds or moves **Guest** money.
 _Avoid_: Chargeback, Platform refund
+
+## Thai terms
+
+The Thai word for each term that people see in the app. Use these words in every Thai message, so one thing has one name on every screen. Terms that people never see, such as **PromptPay Target**, have no Thai word. Stored values stay in English.
+
+### Core terms
+
+| English  | Thai    | Do not use |
+| -------- | ------- | ---------- |
+| Host     | โฮสต์    | ผู้จัด        |
+| Guest    | ผู้เข้าร่วม | แขก        |
+| Listing  | กิจกรรม  | เวิร์กช็อป    |
+| Session  | รอบ     | รอบเวลา    |
+| Discover | สำรวจ   | ค้นพบ       |
+
+### People and places
+
+| English           | Thai           |
+| ----------------- | -------------- |
+| Platform Admin    | ผู้ดูแลระบบ       |
+| Walk-in Guest     | ผู้เข้าร่วมหน้างาน  |
+| Studio            | สตูดิโอ          |
+| Host Studio       | โฮสต์สตูดิโอ      |
+| Host Contact      | ช่องทางติดต่อโฮสต์ |
+| Host Verification | การตรวจสอบโฮสต์ |
+| My Profile        | โปรไฟล์ของฉัน    |
+
+Verification Status: Unverified = ยังไม่ได้ตรวจสอบ, Pending = รอตรวจสอบ, Approved = ผ่านการตรวจสอบ, Rejected = ไม่ผ่านการตรวจสอบ.
+
+### Finding and listing
+
+| English               | Thai              |
+| --------------------- | ----------------- |
+| Interests             | ความสนใจ          |
+| Favorite Neighborhood | ย่านโปรด           |
+| For You               | สำหรับคุณ           |
+| Saved Listing         | กิจกรรมที่บันทึกไว้     |
+| Category              | หมวดหมู่            |
+| Free Listing          | กิจกรรมฟรี          |
+| Paid Listing          | กิจกรรมแบบมีค่าใช้จ่าย |
+| Package Option        | แพ็กเกจ            |
+| Draft                 | ฉบับร่าง            |
+| Published             | เผยแพร่แล้ว         |
+| Review                | รีวิว               |
+
+Categories: Craft = งานฝีมือ, Food = อาหาร, Culture = วัฒนธรรม, Wellness = สุขภาพและการผ่อนคลาย, Outdoor = กลางแจ้ง, Social = พบปะสังสรรค์, Other = อื่น ๆ.
+
+### Sessions and Seats
+
+| English           | Thai           |
+| ----------------- | -------------- |
+| Seat              | ที่ ("เหลือ 3 ที่") |
+| Adult Seat        | ผู้ใหญ่           |
+| Youth Seat        | เด็ก            |
+| Capacity          | จำนวนที่รับ       |
+| Sold out / Full   | เต็มแล้ว         |
+| Session cancelled | รอบนี้ถูกยกเลิก    |
+
+### Booking and payment
+
+| English             | Thai             |
+| ------------------- | ---------------- |
+| Booking (noun)      | การจอง           |
+| Book (button)       | จอง              |
+| My Bookings         | การจองของฉัน      |
+| Checkout            | ทำรายการจอง      |
+| Booking Total       | ยอดรวม           |
+| Ticket              | ตั๋ว               |
+| Check-in            | เช็กอิน            |
+| Guest List          | รายชื่อผู้เข้าร่วม     |
+| Static PromptPay QR | QR พร้อมเพย์       |
+| Transfer Slip       | สลิปโอนเงิน        |
+| Slip Check          | การตรวจสลิปอัตโนมัติ |
+| Refund              | การคืนเงิน         |
+| Notification        | การแจ้งเตือน       |
+
+| Booking Status       | Thai               |
+| -------------------- | ------------------ |
+| Pending Verification | รอตรวจสอบสลิป       |
+| Confirmed            | ยืนยันแล้ว            |
+| Checked In           | เช็กอินแล้ว           |
+| Rejected             | สลิปไม่ผ่านการตรวจสอบ |
+| Refund Pending       | รอคืนเงิน            |
+| Refunded             | คืนเงินแล้ว           |
+| Cancelled            | ยกเลิกแล้ว           |
+
+My Bookings tabs: Upcoming = กำลังจะถึง, Completed = เสร็จสิ้น, Cancelled = ยกเลิกแล้ว.
+
+| Cancellation Policy     | Thai                                       |
+| ----------------------- | ------------------------------------------ |
+| Free Cancellation (24h) | ยกเลิกฟรีก่อนเริ่มมากกว่า 24 ชั่วโมง               |
+| 48-hour Reschedule      | ติดต่อโฮสต์เพื่อขอเลื่อนรอบล่วงหน้าอย่างน้อย 48 ชั่วโมง |
+| Non-refundable          | ไม่สามารถยกเลิกหรือขอคืนเงินได้                  |
+
+### Stays in English
+
+Goooodstuff, the slogan "Go Out. Find Out.", QR, LINE, Instagram, TikTok and Google Maps.
+
+### Tone rules
+
+1. Friendly and polite. Call the reader คุณ, and leave it out when the sentence is clear without it.
+2. No ครับ/ค่ะ on any app text.
+3. Buttons start with a verb and stay short: จอง, บันทึก, ลองอีกครั้ง.
+4. Errors say what happened, then what to do. Do not blame the reader.
+5. Payment and cancellation text is plain and exact, with no jokes or slang.
+6. Use Western digits, ฿ before the amount, and a space between Thai and Latin text.
+
+### Example phrases
+
+| Use         | English                                              | Thai                                        |
+| ----------- | ---------------------------------------------------- | ------------------------------------------- |
+| Button      | Book now                                             | จองเลย                                      |
+| Button      | Sign In / Create Account                             | เข้าสู่ระบบ / สร้างบัญชี                          |
+| Empty state | No upcoming bookings yet                             | ยังไม่มีการจองที่กำลังจะถึง                        |
+| Error       | Could not load. Check your connection and try again. | โหลดไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง |
+| Payment     | Transfer ฿1,200, then upload your slip               | โอนเงิน ฿1,200 แล้วอัปโหลดสลิป                  |
+| Waiting     | We are checking your slip. Your seats are held.      | กำลังตรวจสอบสลิป เรากันที่ไว้ให้คุณแล้ว              |
+| Success     | Booking confirmed. Your ticket is ready.             | ยืนยันการจองแล้ว ตั๋วของคุณพร้อมใช้งาน              |
+| Cancel      | Cancel this booking?                                 | ต้องการยกเลิกการจองนี้ไหม                       |
