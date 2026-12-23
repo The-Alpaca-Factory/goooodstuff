@@ -181,4 +181,52 @@ export const paymentDestinationCases: {
       target: '1234567890123',
     },
   },
+  {
+    name: 'Listing QR with no ID: the Studio ID is not shown beside it (#512)',
+    listing: {
+      qr_url: 'https://cdn.example.com/listing.png',
+      account_name: null,
+      id: null,
+      target_type: null,
+      target: null,
+    },
+    studio: {
+      qr_url: 'https://cdn.example.com/studio.png',
+      account_name: 'Studio Name',
+      id: '0822222222',
+      target_type: null,
+      target: null,
+    },
+    expected: {
+      qr_url: 'https://cdn.example.com/listing.png',
+      account_name: 'Studio Name',
+      promptpay_id: null,
+      target_type: null,
+      target: null,
+    },
+  },
+  {
+    name: 'Studio QR with no ID: the Listing ID is not shown beside it (#512)',
+    listing: {
+      qr_url: null,
+      account_name: null,
+      id: '0811111111',
+      target_type: null,
+      target: null,
+    },
+    studio: {
+      qr_url: 'https://cdn.example.com/studio.png',
+      account_name: 'Studio Name',
+      id: null,
+      target_type: null,
+      target: null,
+    },
+    expected: {
+      qr_url: 'https://cdn.example.com/studio.png',
+      account_name: 'Studio Name',
+      promptpay_id: null,
+      target_type: null,
+      target: null,
+    },
+  },
 ];

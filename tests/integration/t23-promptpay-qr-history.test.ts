@@ -71,7 +71,7 @@ describe('T23 (#609): Static PromptPay QR history', () => {
   }
 
   async function currentQrId(listingId: string): Promise<string> {
-    const { data, error } = await createAnonClient()
+    const { data, error } = await admin
       .from('listings')
       .select('promptpay_qr_id:listing_promptpay_qr_id')
       .eq('id', listingId)

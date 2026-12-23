@@ -62,18 +62,25 @@ bun run test:e2e
 
 ### 1. Supabase Database Migrations & Storage Buckets
 
-Link your Supabase project and push every migration in `supabase/migrations/`, which provision tables, RLS policies, atomic RPCs, and the Storage buckets (`listing-covers`, private `promptpay-qrs-private` and `transfer-slips`, and the old public `promptpay-qrs` until #512 is done):
+Link your Supabase project and push every migration in `supabase/migrations/`, which provision tables, RLS policies, atomic RPCs, and the Storage buckets (`listing-covers`, private `promptpay-qrs-private` and `transfer-slips`, and the closed `promptpay-qrs` that holds older QR images):
 
 ```bash
 supabase link --project-ref <YOUR_PROJECT_REF>
 supabase db push
 ```
 
-Static PromptPay QRs are private (#512, `docs/adr/0021-private-promptpay-qrs.md`). After the deploy that adds the private bucket, copy the older QR images into it once per environment. The app shows each QR before and after the copy. It is a dry run unless you pass `--apply`, and it is safe to run again:
+Static PromptPay QRs are private (#512, `docs/adr/0021-private-promptpay-qrs.md`). An environment that holds QR images from before the private bucket needs them copied, once, between two deploys:
+
+1. Deploy a release with the private bucket (#675) and without `202612231400_revoke_public_payment_qr_reads.sql`.
+2. Run the copy. It is a dry run unless you pass `--apply`, and it is safe to run again. In a dry run, `To copy` is the number of objects not copied yet:
 
 ```bash
 SUPABASE_URL=<url> SUPABASE_SERVICE_ROLE_KEY=<key> bun scripts/copy-promptpay-qrs.ts --apply
 ```
+
+3. Deploy the release that closes the public reads.
+
+If step 2 is skipped, that migration stops with `PromptPay QR image(s) are not in the private bucket yet`, so the deploy fails and the frontend that is live stays. Run the copy, then run the deploy again. An environment with no QR images needs none of this.
 
 After the migration that adds the PromptPay target columns (#331), run the one-off backfill once per environment. It decodes each stored Static PromptPay QR and writes its PromptPay Target. It is a dry run unless you pass `--apply`, and it never changes a QR it cannot decode:
 

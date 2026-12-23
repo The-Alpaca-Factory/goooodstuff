@@ -62,12 +62,10 @@ describe('T17 (#359): listing_payment_destination parity', () => {
     expect(asAdmin.error).toBeNull();
     expect(asAdmin.data?.payment_destination).toEqual(c.expected);
 
-    const asHost = await host.client
-      .from('listings')
-      .select('payment_destination:listing_payment_destination')
-      .eq('id', inserted.data?.id ?? '')
-      .single();
+    const asHost = await host.client.rpc('get_host_payment_details', {
+      p_listing_ids: [inserted.data?.id ?? ''],
+    });
     expect(asHost.error).toBeNull();
-    expect(asHost.data?.payment_destination).toEqual(c.expected);
+    expect(asHost.data?.[0]?.destination).toEqual(c.expected);
   });
 });

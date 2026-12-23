@@ -38,14 +38,12 @@ function decodeImage(bytes: Uint8Array): string | null {
   );
 }
 
-// A private reference (#512) needs the service role; any other URL is fetched as it is
+// A Storage reference (#512) needs the service role: both QR buckets are closed to the public
 async function readImage(
   db: SupabaseClient,
   url: string,
 ): Promise<Blob | null> {
-  const path = url.includes('/promptpay-qrs-private/')
-    ? qrObjectPath(url)
-    : null;
+  const path = qrObjectPath(url);
   if (path) {
     const { data } = await db.storage.from(PRIVATE_QR_BUCKET).download(path);
     return data;
