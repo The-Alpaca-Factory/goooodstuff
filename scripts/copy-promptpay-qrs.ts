@@ -6,13 +6,25 @@ const FROM = 'promptpay-qrs';
 const TO = 'promptpay-qrs-private';
 const PAGE = 1000;
 
+interface StoredObject {
+  id: string;
+  path: string;
+}
+
+// A path holds the Host's user ID and filename, so a failure names only the object's ID
+export interface CopyResult {
+  copied: number;
+  present: number;
+  failed: { id: string; error: string }[];
+}
+
 // Folders have no id; every QR sits under its Host's folder
-async function listPaths(
+async function listObjects(
   db: SupabaseClient,
   bucket: string,
   folder = '',
-): Promise<string[]> {
-  const paths: string[] = [];
+): Promise<StoredObject[]> {
+  const objects: StoredObject[] = [];
   for (let offset = 0; ; offset += PAGE) {
     const { data, error } = await db.storage
       .from(bucket)
@@ -20,20 +32,33 @@ async function listPaths(
     if (error) throw new Error(`list ${bucket}: ${error.message}`);
     for (const entry of data) {
       const path = folder ? `${folder}/${entry.name}` : entry.name;
-      if (entry.id) paths.push(path);
-      else paths.push(...(await listPaths(db, bucket, path)));
+      if (entry.id) objects.push({ id: entry.id, path });
+      else objects.push(...(await listObjects(db, bucket, path)));
     }
-    if (data.length < PAGE) return paths;
+    if (data.length < PAGE) return objects;
   }
+}
+
+// Storage can repeat the path, or a part of it, in its message
+function withoutPath(message: string, path: string): string {
+  const parts = path.split('/').flatMap((part) => {
+    const stem = part.replace(/\.[^.]*$/, '');
+    return [part, stem, encodeURIComponent(part), encodeURIComponent(stem)];
+  });
+  return [path, encodeURI(path), ...parts]
+    .filter(Boolean)
+    .reduce((text, part) => text.replaceAll(part, '<path>'), message);
 }
 
 export async function copyPromptPayQrs(
   db: SupabaseClient,
   { apply }: { apply: boolean },
-): Promise<{ copied: number; present: number; failed: string[] }> {
-  const present = new Set(await listPaths(db, TO));
-  const result = { copied: 0, present: 0, failed: [] as string[] };
-  for (const path of await listPaths(db, FROM)) {
+): Promise<CopyResult> {
+  const present = new Set(
+    (await listObjects(db, TO)).map((object) => object.path),
+  );
+  const result: CopyResult = { copied: 0, present: 0, failed: [] };
+  for (const { id, path } of await listObjects(db, FROM)) {
     if (present.has(path)) {
       result.present += 1;
       continue;
@@ -43,13 +68,33 @@ export async function copyPromptPayQrs(
         .from(FROM)
         .copy(path, path, { destinationBucket: TO });
       if (error) {
-        result.failed.push(`${path}: ${error.message}`);
+        result.failed.push({ id, error: withoutPath(error.message, path) });
         continue;
       }
     }
     result.copied += 1;
   }
   return result;
+}
+
+export function reportLines(
+  { copied, present, failed }: CopyResult,
+  apply: boolean,
+): string[] {
+  const lines = [
+    `${apply ? 'Copied' : 'To copy'}: ${copied}`,
+    `Already in ${TO}: ${present}`,
+  ];
+  if (failed.length > 0) {
+    lines.push(
+      `Failed: ${failed.length}`,
+      ...failed.map(({ id, error }) => `  object ${id}: ${error}`),
+      `To find one: select name from storage.objects where id = '<object>';`,
+    );
+  } else if (!apply) {
+    lines.push('Dry run: nothing was written. Use --apply.');
+  }
+  return lines;
 }
 
 async function main() {
@@ -61,12 +106,9 @@ async function main() {
   }
   const db = createClient(url, key, { auth: { persistSession: false } });
   console.log(`${apply ? 'APPLY' : 'DRY RUN'} against ${new URL(url).host}`);
-  const { copied, present, failed } = await copyPromptPayQrs(db, { apply });
-  console.log(`${apply ? 'Copied' : 'To copy'}: ${copied}`);
-  console.log(`Already in ${TO}: ${present}`);
-  for (const line of failed) console.log(`Failed ${line}`);
-  if (failed.length > 0) process.exit(1);
-  if (!apply) console.log('Dry run: nothing was written. Use --apply.');
+  const result = await copyPromptPayQrs(db, { apply });
+  for (const line of reportLines(result, apply)) console.log(line);
+  if (result.failed.length > 0) process.exit(1);
 }
 
 // Importing this file runs nothing

@@ -231,6 +231,7 @@ export function PromptPayQrUploader({
                   src={preview.src}
                   failed={preview.failed}
                   onError={preview.reload}
+                  onRetry={preview.retry}
                   alt="Uploaded PromptPay QR preview"
                   size={176}
                   className="h-44 w-44"

@@ -193,6 +193,18 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
     }
   });
 
+  it('does not mask a 13-digit phone number', async () => {
+    const guest = await users.createUser({ label: 't26-phone' });
+    const { id } = await listing({
+      promptpay_id: '0066812345678',
+      promptpay_target_type: 'phone',
+      promptpay_target: '0812345678',
+    });
+    const { data } = await details(guest, id);
+    expect(data.promptpay_id).toBe('0066812345678');
+    expect(data.promptpay_id_masked).toBe(false);
+  });
+
   it('gives nothing for a Draft or a Free Listing', async () => {
     const guest = await users.createUser({ label: 't26-none' });
     for (const overrides of [{ status: 'paused' }, { price: 0 }]) {
@@ -416,12 +428,15 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
     const dry = await copyPromptPayQrs(admin, { apply: false });
     expect(dry.copied).toBeGreaterThan(0);
     expect(await canSign(guest, old)).toBe(false);
+    const [folder, name] = old.split('/');
+    const { data: listed } = await admin.storage.from(PUBLIC).list(folder);
+    const oldId = listed!.find((entry) => entry.name === name)!.id;
     // Other test files upload and remove QRs in parallel: judge only this test's object
     for (let run = 0; run < 2; run += 1) {
       const { failed, present } = await copyPromptPayQrs(admin, {
         apply: true,
       });
-      expect(failed.filter((line) => line.startsWith(old))).toEqual([]);
+      expect(failed.filter((entry) => entry.id === oldId)).toEqual([]);
       if (run === 1) expect(present).toBeGreaterThan(0);
     }
 

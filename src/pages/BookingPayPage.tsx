@@ -769,6 +769,7 @@ export default function BookingPayPage() {
                 imageSrc={qrImage.src}
                 imageFailed={qrImage.failed}
                 onImageError={qrImage.reload}
+                onImageRetry={qrImage.retry}
                 paymentError={paymentError}
                 onRetry={() => void refreshListing()}
                 totalPrice={totalPrice}

@@ -50,6 +50,7 @@ export function useQrImageLink(reference: string | undefined) {
     reload: useCallback(() => {
       if (stored && Date.now() - dataUpdatedAt > RELOAD_GAP_MS) void refetch();
     }, [dataUpdatedAt, refetch, stored]),
+    retry: useCallback(() => void refetch(), [refetch]),
     freshLink,
   };
 }

@@ -44,6 +44,7 @@ vi.mock('../../src/hooks/useQrImageLink', () => ({
     src: reference,
     failed: false,
     reload: vi.fn(),
+    retry: vi.fn(),
     freshLink: async () => reference ?? null,
   }),
 }));

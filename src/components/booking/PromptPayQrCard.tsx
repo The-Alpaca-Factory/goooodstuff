@@ -19,6 +19,7 @@ interface PromptPayQrCardProps {
   imageSrc: string | undefined;
   imageFailed: boolean;
   onImageError: () => void;
+  onImageRetry: () => void;
   // Why the payment details could not be read
   paymentError: string | null;
   onRetry: () => void;
@@ -38,6 +39,7 @@ export function PromptPayQrCard({
   imageSrc,
   imageFailed,
   onImageError,
+  onImageRetry,
   paymentError,
   onRetry,
   totalPrice,
@@ -103,6 +105,7 @@ export function PromptPayQrCard({
                     src={imageSrc}
                     failed={imageFailed}
                     onError={onImageError}
+                    onRetry={onImageRetry}
                     alt={`Static PromptPay QR for ${staticPromptPay.accountName || hostName}`}
                     size={208}
                     className="h-52 w-52"

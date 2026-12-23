@@ -119,7 +119,8 @@ begin
   v_promptpay_id := v_dest->>'promptpay_id';
   -- A typed ID from before the QR was decoded can also be a national ID
   v_digits := regexp_replace(coalesce(v_promptpay_id, ''), '[^0-9]', '', 'g');
-  if v_dest->>'target_type' = 'national_id' or length(v_digits) = 13 then
+  if v_dest->>'target_type' = 'national_id'
+     or (v_dest->>'target_type' is null and length(v_digits) = 13) then
     if v_dest->>'target_type' = 'national_id' then
       v_digits := v_dest->>'target';
     end if;
