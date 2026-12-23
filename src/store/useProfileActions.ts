@@ -191,7 +191,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
           normalized,
         ),
       }));
-      showToast('Studio profile saved');
+      showToast(i18n.t('host:studioProfileSaved', 'Studio profile saved'));
       return { studio: res.studio, error: null };
     },
     [user, refreshProfileAndStudio, setState, showToast],

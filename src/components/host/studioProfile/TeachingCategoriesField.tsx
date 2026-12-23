@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { ALL_CATEGORIES } from '../../../data/listings';
 import type { ListingCategory } from '../../../types';
 import { CategoryIcon } from '../../CategoryIcon';
+import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
 
 export function TeachingCategoriesField({
   selectedCategories,
@@ -10,10 +11,11 @@ export function TeachingCategoriesField({
   selectedCategories: ListingCategory[];
   onToggle: (category: ListingCategory) => void;
 }) {
+  const { t } = useHostStudioTranslation();
   return (
     <div>
       <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-        Teaching categories
+        {t('categories')}
       </span>
       <div className="mt-2 grid grid-cols-2 gap-2">
         {ALL_CATEGORIES.map((category) => {

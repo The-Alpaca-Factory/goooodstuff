@@ -3,6 +3,8 @@ import { useAppStore } from '../../store/appStore';
 import { setSessionMarkedFull } from '../../services/hostListingsService';
 import type { Session } from '../../types';
 import { useRefreshSeats } from './useRefreshSeats';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 interface SessionFullOptions {
   listingSlug: string | undefined;
@@ -10,11 +12,9 @@ interface SessionFullOptions {
   reload: () => Promise<void>;
 }
 
-function changedMessage(session: Session): string {
-  if (session.hostMarkedFull) return 'Session marked Full';
-  return session.status === 'full'
-    ? 'Reopened · still Full until Seats are released'
-    : 'Session reopened';
+function changedKey(session: Session) {
+  if (session.hostMarkedFull) return 'session.marked';
+  return session.status === 'full' ? 'session.stillFull' : 'session.reopened';
 }
 
 export function useSessionFull({
@@ -23,6 +23,7 @@ export function useSessionFull({
   reload,
 }: SessionFullOptions) {
   const { showToast } = useAppStore();
+  const { t } = useHostGuestsTranslation();
   const refreshSeats = useRefreshSeats(listingSlug);
   // The ref blocks a second tap that lands before React has disabled the button
   const inFlight = useRef(new Set<string>());
@@ -37,9 +38,13 @@ export function useSessionFull({
     if (res.session) {
       refreshSeats();
       await applySessionUpdate(res.session);
-      showToast(changedMessage(res.session));
+      showToast(t(changedKey(res.session)));
     } else {
-      showToast(res.error ?? 'Could not update the Session.');
+      showToast(
+        res.error
+          ? hostErrorText(res.error, t('session.updateFailed'))
+          : t('session.updateFailed'),
+      );
     }
 
     inFlight.current.delete(session.id);

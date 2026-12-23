@@ -37,6 +37,8 @@ import {
   type StudioProfileFormValues,
 } from '../../utils/studioProfile';
 import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
+import { useHostStudioTranslation } from '../../i18n/useHostStudioTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 interface StudioProfilePageValues extends StudioProfileFormValues {
   isOtherNeighborhood: boolean;
@@ -66,6 +68,7 @@ function StudioProfileForm() {
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
   const queryClient = useQueryClient();
+  const { t } = useHostStudioTranslation();
 
   const profileRef = useRef(profile);
   profileRef.current = profile;
@@ -147,7 +150,10 @@ function StudioProfileForm() {
     activeStudio?.verification_status ?? 'unverified';
   const rejectionNote = activeStudio?.rejection_note;
 
-  const statusBadge = getStatusBadgeConfig(verificationStatus);
+  const statusBadge = {
+    ...getStatusBadgeConfig(verificationStatus),
+    label: t(`host:status.${verificationStatus}`),
+  };
   const verificationNotice = getStudioVerificationNotice(
     verificationStatus,
     rejectionNote,
@@ -191,21 +197,23 @@ function StudioProfileForm() {
           replace={Boolean(notificationsReturn)}
           aria-label={
             notificationsReturn
-              ? 'Back to Notifications'
-              : 'Back to Host Studio'
+              ? t('profile.backToNotifications')
+              : t('backToStudio')
           }
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={18} />
         </Link>
 
-        <h1 className="gs-title text-[26px] text-foreground">Studio Profile</h1>
+        <h1 className="gs-title text-[26px] text-foreground">
+          {t('profile.title')}
+        </h1>
 
         <span className="h-10 w-10 shrink-0" aria-hidden="true" />
       </header>
 
       {loading || authLoading ? (
-        <LoadingScreen message="Loading your Host Studio..." />
+        <LoadingScreen message={t('profile.loading')} />
       ) : needsAuth ? (
         <HostSignInPrompt />
       ) : loadError && !hasStudio ? (
@@ -220,14 +228,14 @@ function StudioProfileForm() {
               aria-hidden="true"
             />
             <p className="text-[14px] font-bold">
-              Could not load your Studio Profile
+              {t('profile.loadFailedTitle')}
             </p>
-            <p className="mt-1 text-[13px]">{loadError}</p>
+            <p className="mt-1 text-[13px]">{hostErrorText(loadError)}</p>
             <Link
               to="/host"
               className="mt-4 inline-flex items-center justify-center rounded-full bg-[var(--ink)] px-5 py-2.5 text-[12px] font-bold text-[var(--ink-foreground)] transition hover:opacity-90"
             >
-              Back to Host Studio
+              {t('backToStudio')}
             </Link>
           </div>
         </div>
@@ -254,11 +262,13 @@ function StudioProfileForm() {
                   className="mt-0.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{loadError}</span>
+                <span>{hostErrorText(loadError)}</span>
               </div>
             )}
 
             <VerificationStatusSection
+              status={verificationStatus}
+              rejectionNote={rejectionNote}
               statusBadge={statusBadge}
               verificationNotice={verificationNotice}
             />
@@ -273,7 +283,9 @@ function StudioProfileForm() {
                   className="mt-0.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{submitError}</span>
+                <span>
+                  {hostErrorText(submitError, t('profile.saveFailed'))}
+                </span>
               </div>
             )}
 
@@ -286,7 +298,8 @@ function StudioProfileForm() {
                       htmlFor="studio-profile-name"
                       className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
                     >
-                      Studio name <span className="text-destructive">*</span>
+                      {t('profile.name')}{' '}
+                      <span className="text-destructive">*</span>
                     </label>
                     <input
                       ref={nameInputRef}
@@ -298,7 +311,7 @@ function StudioProfileForm() {
                         // Blank text keeps the required error on screen
                         field.setValue(next, { dontValidate: !next.trim() });
                       }}
-                      placeholder="e.g. Ari Clay Collective"
+                      placeholder={t('profile.namePlaceholder')}
                       aria-invalid={Boolean(error)}
                       aria-describedby={
                         error ? 'studio-profile-name-error' : undefined
@@ -315,7 +328,7 @@ function StudioProfileForm() {
                         role="alert"
                         className="mt-1.5 text-[12.5px] font-medium text-destructive"
                       >
-                        {error}
+                        {hostErrorText(error)}
                       </p>
                     )}
                   </div>
@@ -330,14 +343,14 @@ function StudioProfileForm() {
                     htmlFor="studio-profile-bio"
                     className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
                   >
-                    Studio bio
+                    {t('profile.bio')}
                   </label>
                   <textarea
                     id="studio-profile-bio"
                     rows={4}
                     value={field.state.value}
                     onChange={(e) => field.handleChange(e.target.value)}
-                    placeholder="Share your Bangkok studio story, teaching approach, and neighborhood landmarks."
+                    placeholder={t('profile.bioPlaceholder')}
                     className="w-full rounded-2xl border border-border bg-card px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
                   />
                 </div>
@@ -345,17 +358,16 @@ function StudioProfileForm() {
             </form.Field>
 
             <section
-              aria-label="Default Workshop Location"
+              aria-label={t('profile.location')}
               className="space-y-4 rounded-3xl border border-border bg-secondary/30 p-4"
             >
               <div>
                 <h2 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
                   <MapPin size={14} aria-hidden="true" />
-                  <span>Default Workshop Location</span>
+                  <span>{t('profile.location')}</span>
                 </h2>
                 <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
-                  Pre-fills new workshops so you do not have to re-enter your
-                  venue every time.
+                  {t('profile.locationHint')}
                 </p>
               </div>
 
@@ -367,7 +379,11 @@ function StudioProfileForm() {
                     primaryNeighborhood={field.state.value}
                     isOtherNeighborhood={isOtherNeighborhood}
                     customNeighborhood={customNeighborhood}
-                    error={field.state.meta.errors[0]}
+                    error={
+                      field.state.meta.errors[0]
+                        ? hostErrorText(field.state.meta.errors[0])
+                        : undefined
+                    }
                     onSelectPreset={(presetName) => {
                       form.setFieldValue('isOtherNeighborhood', false);
                       field.handleChange(presetName);
@@ -395,14 +411,14 @@ function StudioProfileForm() {
                       htmlFor="studio-profile-meeting-point"
                       className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
                     >
-                      Default venue / meeting point
+                      {t('profile.venue')}
                     </label>
                     <input
                       id="studio-profile-meeting-point"
                       type="text"
                       value={field.state.value}
                       onChange={(e) => field.handleChange(e.target.value)}
-                      placeholder="Ari Clay Studio, Soi Ari 4 (2 min from BTS Ari)"
+                      placeholder={t('profile.venuePlaceholder')}
                       className="h-13 w-full rounded-2xl border border-border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
                     />
                   </div>
@@ -418,7 +434,7 @@ function StudioProfileForm() {
                         htmlFor="studio-profile-google-maps-url"
                         className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
                       >
-                        Default Google Maps link
+                        {t('profile.mapsLink')}
                       </label>
                       <div className="relative">
                         <Link2
@@ -453,14 +469,14 @@ function StudioProfileForm() {
                           role="alert"
                           className="mt-1.5 text-[12.5px] font-medium text-destructive"
                         >
-                          {error}
+                          {hostErrorText(error)}
                         </p>
                       ) : (
                         <p
                           id="studio-profile-google-maps-hint"
                           className="mt-1.5 text-[12px] text-muted-foreground"
                         >
-                          Optional · Must be a valid https:// link.
+                          {t('profile.mapsHint')}
                         </p>
                       )}
                     </div>
@@ -475,14 +491,14 @@ function StudioProfileForm() {
                       htmlFor="studio-profile-meeting-note"
                       className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
                     >
-                      Default arrival directions / note
+                      {t('profile.note')}
                     </label>
                     <textarea
                       id="studio-profile-meeting-note"
                       rows={3}
                       value={field.state.value}
                       onChange={(e) => field.handleChange(e.target.value)}
-                      placeholder="2nd floor above the matcha cafe, ring green gate"
+                      placeholder={t('profile.notePlaceholder')}
                       className="w-full rounded-2xl border border-border bg-card px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
                     />
                   </div>
@@ -523,18 +539,18 @@ function StudioProfileForm() {
                       htmlFor="studio-profile-custom-categories"
                       className="mb-1.5 block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
                     >
-                      Custom specialties
+                      {t('profile.specialties')}
                     </label>
                     <input
                       id="studio-profile-custom-categories"
                       type="text"
                       value={field.state.value}
                       onChange={(e) => field.handleChange(e.target.value)}
-                      placeholder="e.g. Wheel Throwing, Glazing, Matcha"
+                      placeholder={t('profile.specialtiesPlaceholder')}
                       className="h-13 w-full rounded-2xl border border-border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
                     />
                     <p className="mt-1.5 text-[12px] text-muted-foreground">
-                      Separate multiple specialties with commas.
+                      {t('profile.specialtiesHint')}
                     </p>
 
                     {customPreview.length > 0 && (
@@ -573,10 +589,10 @@ function StudioProfileForm() {
                     className="animate-spin"
                     aria-hidden="true"
                   />
-                  <span>SAVING...</span>
+                  <span>{t('profile.saving')}</span>
                 </>
               ) : (
-                <span>SAVE STUDIO PROFILE</span>
+                <span>{t('profile.save')}</span>
               )}
             </button>
           </div>

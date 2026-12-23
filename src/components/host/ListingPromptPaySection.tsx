@@ -26,7 +26,6 @@ import {
   normalizeListingCategories,
 } from '../../utils/listingForm';
 import { parseCustomCategories } from '../../utils/personalization';
-import { formatDurationHoursLabel } from '../../utils/scheduleGenerator';
 import { getSafeGoogleMapsUrl } from '../../utils/studioProfile';
 import { PromptPayQrUploader } from './PromptPayQrUploader';
 import {
@@ -35,6 +34,12 @@ import {
   type ListingFormApi,
 } from './useListingForm';
 import type { StartUpload } from './useUploadTracker';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import {
+  hostDurationLabel,
+  hostPolicyHelper,
+  hostPolicyLabel,
+} from '../../i18n/hostText';
 
 interface ListingPromptPaySectionProps {
   sectionRef: RefObject<HTMLElement | null>;
@@ -54,6 +59,7 @@ export function ListingPromptPaySection({
   lockedSessionKeys,
 }: ListingPromptPaySectionProps) {
   const language = useLanguage();
+  const { t } = useHostListingTranslation();
   const [isQrUploading, setIsQrUploading] = useState(false);
   const startQrUpload: StartUpload = () => {
     const finishUpload = onUploadStart();
@@ -69,7 +75,7 @@ export function ListingPromptPaySection({
   const { isPaidListing, basePrice, minPrice, maxPrice, optionCount } =
     pricingSummary;
 
-  const studioName = activeStudio?.name?.trim() || 'Your Studio';
+  const studioName = activeStudio?.name?.trim() || t('location.yourStudio');
   const studioHasDefault = hasStudioDefaultLocation(activeStudio);
   const hasValidMapsUrl =
     (values.useStudioLocation && studioHasDefault) ||
@@ -103,11 +109,11 @@ export function ListingPromptPaySection({
     <section
       ref={sectionRef}
       className="space-y-6"
-      aria-label="Policy and Payment"
+      aria-label={t('payment.section')}
     >
       <div className="space-y-3">
         <h2 className="gs-title text-[24px] text-foreground">
-          Policy &amp; payment
+          {t('payment.heading')}
         </h2>
 
         <form.Field name="cancellationPolicy">
@@ -119,7 +125,7 @@ export function ListingPromptPaySection({
             return (
               <div>
                 <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  Cancellation Policy
+                  {t('payment.policy')}
                 </span>
 
                 {isLegacyPolicy ? (
@@ -127,14 +133,14 @@ export function ListingPromptPaySection({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-[14px] font-bold text-foreground">
-                          {activePolicyMeta.label}
+                          {hostPolicyLabel(activePolicyMeta.value)}
                         </p>
                         <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
-                          {activePolicyMeta.helper}
+                          {hostPolicyHelper(activePolicyMeta.value)}
                         </p>
                       </div>
                       <span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 text-[10.5px] font-bold text-muted-foreground">
-                        Legacy
+                        {t('payment.legacy')}
                       </span>
                     </div>
                     <button
@@ -144,7 +150,7 @@ export function ListingPromptPaySection({
                       }
                       className="rounded-full border border-border bg-secondary px-3 py-1.5 text-[11.5px] font-bold text-foreground transition hover:bg-border/70 active:scale-95"
                     >
-                      Switch to Non-refundable
+                      {t('payment.switchNonRefundable')}
                     </button>
                   </div>
                 ) : (
@@ -154,13 +160,10 @@ export function ListingPromptPaySection({
                     </div>
                     <div>
                       <p className="text-[14px] font-bold text-foreground">
-                        Non-refundable
+                        {t('payment.nonRefundable')}
                       </p>
                       <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
-                        Bookings are non-refundable once confirmed. Any
-                        cancellation or reschedule must be arranged directly
-                        between you and your guest via social media or your Host
-                        Contact.
+                        {t('payment.nonRefundableBody')}
                       </p>
                     </div>
                   </div>
@@ -174,11 +177,11 @@ export function ListingPromptPaySection({
       <div className="space-y-3">
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-            Checkout payment
+            {t('payment.checkout')}
           </h3>
           {isPaidListing && (
             <span className="text-[11px] font-semibold text-foreground">
-              Required to publish
+              {t('requiredToPublish')}
             </span>
           )}
         </div>
@@ -200,7 +203,7 @@ export function ListingPromptPaySection({
                   accountNamePlaceholder={studioName}
                   idPrefix="workshop-promptpay-qr"
                   error={fieldError(field.state.meta.errors)}
-                  hintText="Shown as a Static PromptPay QR on checkout — guests scan and transfer directly to your account."
+                  hintText={t('payment.qrHint')}
                 />
               )}
             </form.Field>
@@ -212,12 +215,9 @@ export function ListingPromptPaySection({
               <ShieldCheck size={18} aria-hidden="true" />
             </div>
             <div>
-              <p className="text-[14px] font-bold">
-                Free · auto-confirms without PromptPay
-              </p>
+              <p className="text-[14px] font-bold">{t('price.freeAuto')}</p>
               <p className="mt-0.5 text-[12.5px] leading-relaxed text-emerald-900/80">
-                Guests confirm their seat right away with no bank transfer or
-                PromptPay QR upload required.
+                {t('payment.freeBody')}
               </p>
             </div>
           </div>
@@ -225,12 +225,12 @@ export function ListingPromptPaySection({
       </div>
 
       <div
-        aria-label="Workshop summary"
+        aria-label={t('summary.section')}
         className="space-y-3 rounded-3xl border border-border bg-secondary/35 p-4"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-            Summary
+            {t('summary.title')}
           </span>
           <span className="text-[13px] font-extrabold text-foreground">
             {summaryPriceLabel}
@@ -256,7 +256,7 @@ export function ListingPromptPaySection({
 
           <div className="min-w-0 flex-1 space-y-1.5">
             <p className="truncate text-[15px] font-bold text-foreground">
-              {values.title.trim() || 'Untitled workshop'}
+              {values.title.trim() || t('summary.untitled')}
             </p>
             {allCategoryLabels.length > 0 && (
               <p className="truncate text-[12px] font-medium text-muted-foreground">
@@ -267,24 +267,24 @@ export function ListingPromptPaySection({
             <div className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-[12px] text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <Clock size={12} aria-hidden="true" />
-                {formatDurationHoursLabel(values.durationHours)}
+                {hostDurationLabel(values.durationHours)}
               </span>
               <span className="inline-flex items-center gap-1">
                 <Users size={12} aria-hidden="true" />
-                Max {values.maxGroupSize}
+                {t('summary.max', { count: values.maxGroupSize })}
               </span>
               <span className="inline-flex items-center gap-1">
                 <Calendar size={12} aria-hidden="true" />
                 {totalSessions === 0
-                  ? 'No sessions yet'
-                  : `${totalSessions} ${totalSessions === 1 ? 'session' : 'sessions'}`}
-                {pastSessions > 0 && ` (${pastSessions} past)`}
+                  ? t('summary.noSessions')
+                  : t('summary.sessions', { count: totalSessions })}
+                {pastSessions > 0 &&
+                  ` ${t('summary.past', { count: pastSessions })}`}
               </span>
               {values.pricingMode === 'packages' && optionCount > 0 && (
                 <span className="inline-flex items-center gap-1">
                   <Tag size={12} aria-hidden="true" />
-                  {optionCount}{' '}
-                  {optionCount === 1 ? 'package option' : 'package options'}
+                  {t('summary.packages', { count: optionCount })}
                 </span>
               )}
             </div>
@@ -293,17 +293,23 @@ export function ListingPromptPaySection({
               <MapPin size={12} className="shrink-0" aria-hidden="true" />
               <span className="truncate">
                 {values.useStudioLocation && studioHasDefault
-                  ? `At Studio · ${activeStudio?.primary_neighborhood || 'Bangkok'}`
+                  ? t('summary.atStudio', {
+                      neighborhood:
+                        activeStudio?.primary_neighborhood ||
+                        t('summary.bangkok'),
+                    })
                   : hasValidMapsUrl
-                    ? 'Google Maps link added'
-                    : 'Location needed to publish'}
+                    ? t('summary.mapsAdded')
+                    : t('summary.locationNeeded')}
               </span>
             </div>
           </div>
         </div>
 
         <p className="border-t border-border/70 pt-2.5 text-[11.5px] font-medium text-muted-foreground">
-          Policy: {policyMeta.label}
+          {t('summary.policy', {
+            policy: hostPolicyLabel(policyMeta.value),
+          })}
         </p>
       </div>
     </section>

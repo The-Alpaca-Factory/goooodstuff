@@ -50,12 +50,15 @@ import {
   WEEKDAY_ORDER,
   WEEKLY_WINDOW_OPTIONS,
 } from '../../utils/scheduleGenerator';
+import { hostErrorText } from '../../i18n/hostText';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 
-const MODE_TABS: Array<{ id: ScheduleMode; label: string }> = [
-  { id: 'fixed', label: 'Fixed Dates' },
-  { id: 'weekly', label: 'Weekly' },
-  { id: 'monthly', label: 'Monthly' },
-];
+const MODE_TABS: ScheduleMode[] = ['fixed', 'weekly', 'monthly'];
+
+const MONTHLY_KINDS = [
+  { id: 'day_of_month', label: 'sb.dayOfMonthKind' },
+  { id: 'nth_weekday', label: 'sb.nthKind' },
+] as const satisfies ReadonlyArray<{ id: MonthlyKind; label: string }>;
 
 function parseYearMonth(iso: string): { year: number; month: number } {
   const parsed = parseYmd(iso);
@@ -79,13 +82,17 @@ function RoundTimePicker({
   onAddCustomTime,
   badgeText,
 }: RoundTimePickerProps) {
+  const { t } = useHostListingTranslation();
   const [customTime, setCustomTime] = useState('11:00');
-  const [timeError, setTimeError] = useState<string | null>(null);
+  const [timeError, setTimeError] = useState<{
+    key: 'sb.badTime' | 'sb.timeSelected';
+    time: string;
+  } | null>(null);
 
   const customAddedTimes = useMemo(
     () =>
       selectedTimes.filter(
-        (t) => !(SCHEDULE_PRESET_TIMES as readonly string[]).includes(t),
+        (time) => !(SCHEDULE_PRESET_TIMES as readonly string[]).includes(time),
       ),
     [selectedTimes],
   );
@@ -94,11 +101,11 @@ function RoundTimePicker({
     setTimeError(null);
     const valid = normalizeTimeHHmm(customTime);
     if (!valid) {
-      setTimeError('Use HH:MM format (e.g. 11:30).');
+      setTimeError({ key: 'sb.badTime', time: '' });
       return;
     }
     if (selectedTimes.includes(valid)) {
-      setTimeError(`${valid} is already selected.`);
+      setTimeError({ key: 'sb.timeSelected', time: valid });
       return;
     }
     onAddCustomTime(valid);
@@ -149,7 +156,7 @@ function RoundTimePicker({
               key={time}
               type="button"
               onClick={() => onToggleTime(time)}
-              aria-label={`Remove custom time ${time}`}
+              aria-label={t('sb.removeCustom', { time })}
               className="inline-flex items-center gap-1 rounded-full border border-[var(--ink)] bg-[var(--ink)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-foreground)] transition active:scale-95"
             >
               <span>{time}</span>
@@ -167,7 +174,7 @@ function RoundTimePicker({
             setCustomTime(e.target.value);
             setTimeError(null);
           }}
-          aria-label="Custom start time"
+          aria-label={t('sb.customStart')}
           className="min-w-0 flex-1 rounded-2xl border border-border bg-white px-3.5 py-2 text-[13px] font-semibold text-foreground focus:border-ink focus:outline-none"
         />
         <button
@@ -176,7 +183,7 @@ function RoundTimePicker({
           className="inline-flex shrink-0 items-center gap-1 rounded-2xl border border-ink bg-card px-3.5 py-2 text-[12px] font-bold text-foreground transition hover:bg-ink hover:text-ink-foreground active:scale-95"
         >
           <Plus size={14} />
-          <span>Add</span>
+          <span>{t('sb.add')}</span>
         </button>
       </div>
 
@@ -185,7 +192,7 @@ function RoundTimePicker({
           role="alert"
           className="mt-1.5 text-[11px] font-semibold text-destructive"
         >
-          {timeError}
+          {t(timeError.key, { time: timeError.time })}
         </p>
       )}
     </div>
@@ -220,6 +227,7 @@ export function SessionBuilder({
   error,
 }: SessionBuilderProps) {
   const language = useLanguage();
+  const { t } = useHostListingTranslation();
   const todayIso = useMemo(() => getBangkokDateIso(), []);
   const activeMode = resolveScheduleMode(scheduleConfig.mode);
   const normalizedConfig = useMemo(
@@ -243,7 +251,12 @@ export function SessionBuilder({
     return parseYearMonth(firstKey ?? todayIso);
   });
   const [showAllSessions, setShowAllSessions] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<
+    | { kind: 'passed'; message: string }
+    | { kind: 'booked'; dateIso: string; time: string; count: number }
+    | { kind: 'bookedDate'; dateIso: string; times: string }
+    | null
+  >(null);
 
   const getBookedCount = (dateIso: string, time: string): number =>
     bookedCountsBySessionTime[`${dateIso}|${time}`] ?? 0;
@@ -253,8 +266,8 @@ export function SessionBuilder({
   const bookedRoundsCount = useMemo(() => {
     let count = 0;
     for (const [dateIso, times] of Object.entries(sessionTimes)) {
-      for (const t of times ?? []) {
-        const key = `${dateIso}|${t}`;
+      for (const time of times ?? []) {
+        const key = `${dateIso}|${time}`;
         if (
           (bookedCountsBySessionTime[key] ?? 0) > 0 &&
           !lockedSessionKeys.has(key)
@@ -296,8 +309,8 @@ export function SessionBuilder({
   // Dates the Host can still change come first, so past ones do not fill the list
   const orderedDateEntries = [...activeDateEntries].sort(
     (a, b) =>
-      Number(a[1].every((t) => isLocked(a[0], t))) -
-      Number(b[1].every((t) => isLocked(b[0], t))),
+      Number(a[1].every((time) => isLocked(a[0], time))) -
+      Number(b[1].every((time) => isLocked(b[0], time))),
   );
   const visibleDateEntries = showAllSessions
     ? orderedDateEntries
@@ -344,7 +357,7 @@ export function SessionBuilder({
     setActionError(null);
     setBatchTimes((prev) =>
       prev.includes(time)
-        ? prev.filter((t) => t !== time)
+        ? prev.filter((other) => other !== time)
         : [...prev, time].sort(),
     );
   };
@@ -362,7 +375,10 @@ export function SessionBuilder({
         ),
       );
       if (passed) {
-        setActionError(describePassedTime(passed.dateIso, passed.time));
+        setActionError({
+          kind: 'passed',
+          message: describePassedTime(passed.dateIso, passed.time),
+        });
         return;
       }
     }
@@ -404,7 +420,7 @@ export function SessionBuilder({
   const toggleWeeklyTime = (time: string) => {
     const current = normalizedConfig.times ?? [];
     const next = current.includes(time)
-      ? current.filter((t) => t !== time)
+      ? current.filter((other) => other !== time)
       : [...current, time].sort();
     applyWeeklyConfig({ times: next });
   };
@@ -446,7 +462,7 @@ export function SessionBuilder({
   const toggleMonthlyTime = (time: string) => {
     const current = normalizedConfig.times ?? [];
     const next = current.includes(time)
-      ? current.filter((t) => t !== time)
+      ? current.filter((other) => other !== time)
       : [...current, time].sort();
     applyMonthlyConfig({ times: next });
   };
@@ -457,15 +473,11 @@ export function SessionBuilder({
     if (isLocked(dateIso, time)) return;
     const bookedCount = getBookedCount(dateIso, time);
     if (bookedCount > 0) {
-      setActionError(
-        `Cannot remove ${time} on ${formatDateShort(dateIso, language)} — ${bookedCount} ${
-          bookedCount === 1 ? 'seat is' : 'seats are'
-        } already booked.`,
-      );
+      setActionError({ kind: 'booked', dateIso, time, count: bookedCount });
       return;
     }
     const existing = sessionTimes[dateIso] ?? [];
-    const nextTimes = existing.filter((t) => t !== time);
+    const nextTimes = existing.filter((other) => other !== time);
     const nextSessionTimes = { ...sessionTimes };
     if (nextTimes.length === 0) {
       delete nextSessionTimes[dateIso];
@@ -478,14 +490,16 @@ export function SessionBuilder({
   const handleRemoveDate = (dateIso: string) => {
     setActionError(null);
     const times = sessionTimes[dateIso] ?? [];
-    const lockedTimes = times.filter((t) => isLocked(dateIso, t));
+    const lockedTimes = times.filter((time) => isLocked(dateIso, time));
     const bookedTimes = times.filter(
-      (t) => !isLocked(dateIso, t) && getBookedCount(dateIso, t) > 0,
+      (time) => !isLocked(dateIso, time) && getBookedCount(dateIso, time) > 0,
     );
     if (bookedTimes.length > 0) {
-      setActionError(
-        `Cannot clear ${formatDateShort(dateIso, language)} — ${bookedTimes.join(', ')} already has booked guests.`,
-      );
+      setActionError({
+        kind: 'bookedDate',
+        dateIso,
+        times: bookedTimes.join(', '),
+      });
       return;
     }
     const nextSessionTimes = { ...sessionTimes };
@@ -514,25 +528,25 @@ export function SessionBuilder({
     <div className="space-y-4">
       <div
         role="tablist"
-        aria-label="Schedule mode"
+        aria-label={t('sb.modeLabel')}
         className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-secondary/60 p-1"
       >
-        {MODE_TABS.map((tab) => {
-          const active = activeMode === tab.id;
+        {MODE_TABS.map((mode) => {
+          const active = activeMode === mode;
           return (
             <button
-              key={tab.id}
+              key={mode}
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => handleModeSwitch(tab.id)}
+              onClick={() => handleModeSwitch(mode)}
               className={`rounded-xl px-2 py-2 text-[12px] font-bold transition ${
                 active
                   ? 'bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              {tab.label}
+              {t(`sb.mode.${mode}`)}
             </button>
           );
         })}
@@ -545,7 +559,7 @@ export function SessionBuilder({
               <button
                 type="button"
                 onClick={() => shiftMonth(-1)}
-                aria-label="Previous month"
+                aria-label={t('sb.prevMonth')}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white text-foreground transition hover:bg-secondary active:scale-95"
               >
                 <ChevronLeft size={14} />
@@ -559,7 +573,7 @@ export function SessionBuilder({
               <button
                 type="button"
                 onClick={() => shiftMonth(1)}
-                aria-label="Next month"
+                aria-label={t('sb.nextMonth')}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white text-foreground transition hover:bg-secondary active:scale-95"
               >
                 <ChevronRight size={14} />
@@ -578,7 +592,7 @@ export function SessionBuilder({
             </div>
 
             <div
-              aria-label="Month calendar"
+              aria-label={t('sb.calendar')}
               className="mt-2 grid grid-cols-7 gap-1"
             >
               {calendarCells.map((cell, idx) => {
@@ -589,12 +603,12 @@ export function SessionBuilder({
                 const iso = cell.iso;
                 const count = sessionTimes[iso]?.length ?? 0;
                 const hasBookedOnDate = (sessionTimes[iso] ?? []).some(
-                  (t) => getBookedCount(iso, t) > 0,
+                  (time) => getBookedCount(iso, time) > 0,
                 );
                 const isSelected = selectedDates.includes(iso);
                 const isPastLocked =
                   iso < todayIso &&
-                  (sessionTimes[iso] ?? []).some((t) => isLocked(iso, t));
+                  (sessionTimes[iso] ?? []).some((time) => isLocked(iso, time));
                 const isPast = iso < todayIso && (count === 0 || isPastLocked);
 
                 return (
@@ -605,7 +619,9 @@ export function SessionBuilder({
                     onClick={() => toggleDateSelection(iso)}
                     aria-label={
                       isPastLocked
-                        ? `${formatDateShort(iso, language)}, past, locked`
+                        ? t('sb.dayLocked', {
+                            date: formatDateShort(iso, language),
+                          })
                         : formatDateShort(iso, language)
                     }
                     aria-pressed={isSelected}
@@ -637,10 +653,8 @@ export function SessionBuilder({
             <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[11px]">
               <span className="font-semibold text-muted-foreground">
                 {selectedDates.length === 0
-                  ? 'Tap 1 or more dates on the calendar'
-                  : `${selectedDates.length} ${
-                      selectedDates.length === 1 ? 'date' : 'dates'
-                    } selected`}
+                  ? t('sb.tapDates')
+                  : t('sb.datesSelected', { count: selectedDates.length })}
               </span>
               {selectedDates.length > 0 && (
                 <button
@@ -648,20 +662,20 @@ export function SessionBuilder({
                   onClick={() => setSelectedDates([])}
                   className="font-bold text-foreground underline-offset-2 hover:underline"
                 >
-                  Clear
+                  {t('sb.clear')}
                 </button>
               )}
             </div>
           </div>
 
           <RoundTimePicker
-            title="Round start times"
+            title={t('sb.roundStarts')}
             selectedTimes={batchTimes}
             onToggleTime={toggleBatchTime}
             onAddCustomTime={toggleBatchTime}
             badgeText={
               batchTimes.length > 0
-                ? `${batchTimes.length} selected`
+                ? t('sb.selectedCount', { count: batchTimes.length })
                 : undefined
             }
           />
@@ -675,12 +689,8 @@ export function SessionBuilder({
             <Plus size={15} />
             <span>
               {selectedDates.length === 0 || batchTimes.length === 0
-                ? 'Select dates & times to apply'
-                : `Apply ${batchTimes.length} ${
-                    batchTimes.length === 1 ? 'round' : 'rounds'
-                  } to ${selectedDates.length} ${
-                    selectedDates.length === 1 ? 'date' : 'dates'
-                  }`}
+                ? t('sb.selectToApply')
+                : `${t('sb.applyRounds', { count: batchTimes.length })} ${t('sb.toDates', { count: selectedDates.length })}`}
             </span>
           </button>
         </div>
@@ -692,11 +702,13 @@ export function SessionBuilder({
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground">
                 <Repeat size={14} className="text-muted-foreground" />
-                <span>Active weekdays</span>
+                <span>{t('sb.activeWeekdays')}</span>
               </span>
               {(normalizedConfig.daysOfWeek?.length ?? 0) > 0 && (
                 <span className="rounded-full bg-brand/25 px-2 py-0.5 text-[10px] font-extrabold text-brand-foreground">
-                  {normalizedConfig.daysOfWeek?.length} days/wk
+                  {t('sb.daysPerWeek', {
+                    count: normalizedConfig.daysOfWeek?.length ?? 0,
+                  })}
                 </span>
               )}
             </div>
@@ -726,20 +738,20 @@ export function SessionBuilder({
           </div>
 
           <RoundTimePicker
-            title="Daily round times"
+            title={t('sb.dailyTimes')}
             selectedTimes={normalizedConfig.times ?? []}
             onToggleTime={toggleWeeklyTime}
             onAddCustomTime={toggleWeeklyTime}
             badgeText={
               (normalizedConfig.times?.length ?? 0) > 0
-                ? `${normalizedConfig.times?.length} / day`
+                ? t('sb.perDay', { count: normalizedConfig.times?.length ?? 0 })
                 : undefined
             }
           />
 
           <div className="rounded-3xl border border-border bg-card p-3.5">
             <span className="block text-[13px] font-bold text-foreground">
-              Booking window
+              {t('sb.bookingWindow')}
             </span>
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               {WEEKLY_WINDOW_OPTIONS.map((opt) => {
@@ -756,7 +768,7 @@ export function SessionBuilder({
                         : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                     }`}
                   >
-                    {opt.label}
+                    {t(`sb.window.${opt.value}`)}
                   </button>
                 );
               })}
@@ -769,7 +781,7 @@ export function SessionBuilder({
                     htmlFor="weekly-start-date"
                     className="block text-[11px] font-semibold text-muted-foreground"
                   >
-                    Start date
+                    {t('sb.startDate')}
                   </label>
                   <input
                     id="weekly-start-date"
@@ -790,7 +802,7 @@ export function SessionBuilder({
                     htmlFor="weekly-end-date"
                     className="block text-[11px] font-semibold text-muted-foreground"
                   >
-                    End date
+                    {t('sb.endDate')}
                   </label>
                   <input
                     id="weekly-end-date"
@@ -816,16 +828,11 @@ export function SessionBuilder({
         <div className="space-y-3">
           <div className="rounded-3xl border border-border bg-card p-3.5 space-y-3">
             <span className="block text-[13px] font-bold text-foreground">
-              Monthly pattern
+              {t('sb.monthlyPattern')}
             </span>
 
             <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  { id: 'day_of_month', label: 'Day of month' },
-                  { id: 'nth_weekday', label: 'Nth weekday' },
-                ] as Array<{ id: MonthlyKind; label: string }>
-              ).map((kind) => {
+              {MONTHLY_KINDS.map((kind) => {
                 const active = normalizedConfig.monthlyKind === kind.id;
                 return (
                   <button
@@ -839,7 +846,7 @@ export function SessionBuilder({
                         : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                     }`}
                   >
-                    {kind.label}
+                    {t(kind.label)}
                   </button>
                 );
               })}
@@ -852,7 +859,7 @@ export function SessionBuilder({
                     htmlFor="monthly-day-of-month"
                     className="text-[12px] font-semibold text-muted-foreground"
                   >
-                    Day of every month (1–31)
+                    {t('sb.dayOfMonth')}
                   </label>
                   <input
                     id="monthly-day-of-month"
@@ -874,8 +881,9 @@ export function SessionBuilder({
                 </div>
                 {(normalizedConfig.dayOfMonth ?? 1) >= 29 && (
                   <p className="mt-1.5 text-[11px] text-muted-foreground">
-                    Shorter months without day {normalizedConfig.dayOfMonth} are
-                    skipped automatically.
+                    {t('sb.shortMonths', {
+                      day: normalizedConfig.dayOfMonth ?? 1,
+                    })}
                   </p>
                 )}
               </div>
@@ -900,7 +908,7 @@ export function SessionBuilder({
                             : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                         }`}
                       >
-                        {opt.label}
+                        {t(`sb.nth.${opt.value === -1 ? 'last' : opt.value}`)}
                       </button>
                     );
                   })}
@@ -931,20 +939,20 @@ export function SessionBuilder({
           </div>
 
           <RoundTimePicker
-            title="Monthly round times"
+            title={t('sb.monthlyTimes')}
             selectedTimes={normalizedConfig.times ?? []}
             onToggleTime={toggleMonthlyTime}
             onAddCustomTime={toggleMonthlyTime}
             badgeText={
               (normalizedConfig.times?.length ?? 0) > 0
-                ? `${normalizedConfig.times?.length} / day`
+                ? t('sb.perDay', { count: normalizedConfig.times?.length ?? 0 })
                 : undefined
             }
           />
 
           <div className="rounded-3xl border border-border bg-card p-3.5">
             <span className="block text-[13px] font-bold text-foreground">
-              Booking window
+              {t('sb.bookingWindow')}
             </span>
             <div className="mt-2.5 grid grid-cols-3 gap-2">
               {MONTHLY_WINDOW_OPTIONS.map((opt) => {
@@ -965,7 +973,7 @@ export function SessionBuilder({
                         : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                     }`}
                   >
-                    {opt.label}
+                    {t('sb.months', { count: opt.value })}
                   </button>
                 );
               })}
@@ -976,55 +984,64 @@ export function SessionBuilder({
 
       {actionError && (
         <p role="alert" className="text-[12px] font-semibold text-destructive">
-          {actionError}
+          {actionError.kind === 'passed'
+            ? hostErrorText(actionError.message)
+            : actionError.kind === 'booked'
+              ? t('sb.cannotRemove', {
+                  time: actionError.time,
+                  date: formatDateShort(actionError.dateIso, language),
+                  count: actionError.count,
+                })
+              : t('sb.cannotClear', {
+                  date: formatDateShort(actionError.dateIso, language),
+                  times: actionError.times,
+                })}
         </p>
       )}
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-            Scheduled sessions
+            {t('sb.scheduled')}
           </span>
           <span className="text-[12px] font-bold text-foreground">
-            {totalSessions} {totalSessions === 1 ? 'session' : 'sessions'}{' '}
-            across {activeDateEntries.length}{' '}
-            {activeDateEntries.length === 1 ? 'day' : 'days'}
-            {pastSessions > 0 && ` (${pastSessions} past)`}
+            {t('sb.sessions', { count: totalSessions })}{' '}
+            {t('sb.acrossDays', { count: activeDateEntries.length })}
+            {pastSessions > 0 &&
+              ` ${t('summary.past', { count: pastSessions })}`}
           </span>
         </div>
 
         {bookedRoundsCount > 0 && (
           <div className="flex items-center gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11.5px] font-semibold text-amber-950">
             <Lock size={13} className="shrink-0 text-amber-700" />
-            <span>
-              {bookedRoundsCount}{' '}
-              {bookedRoundsCount === 1 ? 'round has' : 'rounds have'} booked
-              seats and {bookedRoundsCount === 1 ? 'is' : 'are'} locked.
-            </span>
+            <span>{t('sb.bookedLocked', { count: bookedRoundsCount })}</span>
           </div>
         )}
 
         {pastSessions > 0 && (
           <p className="text-[11.5px] font-medium text-muted-foreground">
-            Past sessions are locked. Saving does not change them.
+            {t('sb.pastLocked')}
           </p>
         )}
 
         {activeDateEntries.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-secondary/40 px-4 py-3 text-center text-[12px] text-muted-foreground">
             {activeMode === 'fixed'
-              ? 'Select dates on the calendar, pick round times, and tap Apply.'
+              ? t('sb.emptyFixed')
               : activeMode === 'weekly'
-                ? 'Pick active weekdays and daily round times above to generate sessions.'
-                : 'Pick a monthly pattern and round times above to generate sessions.'}
+                ? t('sb.emptyWeekly')
+                : t('sb.emptyMonthly')}
           </div>
         ) : (
           <div className="space-y-2">
             {visibleDateEntries.map(([dateIso, times]) => {
-              const openTimes = times.filter((t) => !isLocked(dateIso, t));
+              const openTimes = times.filter(
+                (time) => !isLocked(dateIso, time),
+              );
               const allLocked = openTimes.length === 0;
               const hasAnyBooked = openTimes.some(
-                (t) => getBookedCount(dateIso, t) > 0,
+                (time) => getBookedCount(dateIso, time) > 0,
               );
               return (
                 <div
@@ -1042,32 +1059,30 @@ export function SessionBuilder({
                       {formatDateShort(dateIso, language)}
                     </span>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {times.map((t) => {
-                        const bookedCount = getBookedCount(dateIso, t);
-                        if (isLocked(dateIso, t)) {
+                      {times.map((time) => {
+                        const bookedCount = getBookedCount(dateIso, time);
+                        if (isLocked(dateIso, time)) {
                           return (
                             <span
-                              key={`${dateIso}-${t}`}
-                              title="Past session, locked"
+                              key={`${dateIso}-${time}`}
+                              title={t('sb.pastTitle')}
                               className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-[11px] font-bold text-muted-foreground"
                             >
                               <Lock size={9} aria-hidden="true" />
-                              <span>{t}</span>
-                              <span className="sr-only">
-                                , past session, locked
-                              </span>
+                              <span>{time}</span>
+                              <span className="sr-only">{t('sb.pastSr')}</span>
                             </span>
                           );
                         }
                         return (
                           <span
-                            key={`${dateIso}-${t}`}
+                            key={`${dateIso}-${time}`}
                             className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground"
                           >
-                            <span>{t}</span>
+                            <span>{time}</span>
                             {bookedCount > 0 ? (
                               <span
-                                title={`${bookedCount} booked`}
+                                title={t('sb.booked', { count: bookedCount })}
                                 className="inline-flex items-center gap-0.5 rounded-full bg-brand/30 px-1.5 py-0.5 text-[10px] font-extrabold text-brand-foreground"
                               >
                                 <Lock size={9} />
@@ -1076,8 +1091,11 @@ export function SessionBuilder({
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => handleRemoveRound(dateIso, t)}
-                                aria-label={`Remove ${t} on ${formatDateShort(dateIso, language)}`}
+                                onClick={() => handleRemoveRound(dateIso, time)}
+                                aria-label={t('sb.removeRound', {
+                                  time,
+                                  date: formatDateShort(dateIso, language),
+                                })}
                                 className="rounded-full p-0.5 text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive"
                               >
                                 <X size={11} strokeWidth={2.5} />
@@ -1093,7 +1111,9 @@ export function SessionBuilder({
                     <button
                       type="button"
                       onClick={() => handleRemoveDate(dateIso)}
-                      aria-label={`Clear all sessions on ${formatDateShort(dateIso, language)}`}
+                      aria-label={t('sb.clearDate', {
+                        date: formatDateShort(dateIso, language),
+                      })}
                       className="shrink-0 rounded-full p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-destructive"
                     >
                       <X size={15} />
@@ -1112,14 +1132,16 @@ export function SessionBuilder({
                 {showAllSessions ? (
                   <>
                     <ChevronUp size={14} />
-                    <span>Show fewer days</span>
+                    <span>{t('sb.fewer')}</span>
                   </>
                 ) : (
                   <>
                     <ChevronDown size={14} />
                     <span>
-                      Show all {activeDateEntries.length} days ({totalSessions}{' '}
-                      sessions)
+                      {t('sb.showAll', {
+                        days: activeDateEntries.length,
+                        sessions: totalSessions,
+                      })}
                     </span>
                   </>
                 )}

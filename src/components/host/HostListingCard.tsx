@@ -23,6 +23,7 @@ import {
 } from '../../utils/hostDashboardMetrics';
 import { CategoryIcon } from '../CategoryIcon';
 import type { Listing } from '../../types';
+import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 
 interface HostListingCardProps {
   listing: Listing;
@@ -46,6 +47,7 @@ export function HostListingCard({
   onDelete,
 }: HostListingCardProps) {
   const language = useLanguage();
+  const { t } = useHostDashboardTranslation();
   const isDraft = listing.status === 'paused';
   const isFree = listing.price === 0;
   const {
@@ -55,7 +57,11 @@ export function HostListingCard({
     overdueSlipsCount,
   } = metrics;
   const coverUrl = listing.images[0]?.url ?? '';
-  const policyChip = getCancellationChipLabel(listing);
+  const policyChip = {
+    'Reschedule ≥48h': t('card.policyReschedule'),
+    'Non-refundable': t('card.policyNonRefundable'),
+    '24h free cancel': t('card.policyFree24'),
+  }[getCancellationChipLabel(listing)];
 
   return (
     <article className="rounded-3xl border border-border bg-white p-4 shadow-xs">
@@ -90,12 +96,12 @@ export function HostListingCard({
             {isDraft ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
                 <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
-                Draft
+                {t('card.draft')}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] font-bold text-brand-foreground">
                 <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                Published
+                {t('card.published')}
               </span>
             )}
 
@@ -112,7 +118,7 @@ export function HostListingCard({
             {Boolean(listing.promptPayQr?.qrImageUrl) && (
               <span className="inline-flex items-center gap-1 rounded-full bg-promptpay/10 px-2 py-0.5 text-[11px] font-bold text-promptpay">
                 <QrCode size={10} />
-                PromptPay QR
+                {t('card.promptPay')}
               </span>
             )}
 
@@ -122,8 +128,7 @@ export function HostListingCard({
                 className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 transition hover:bg-amber-100"
               >
                 <Hourglass size={10} />
-                {pendingSlipsCount} pending{' '}
-                {pendingSlipsCount === 1 ? 'slip' : 'slips'}
+                {t('card.pendingSlips', { count: pendingSlipsCount })}
               </Link>
             )}
 
@@ -133,7 +138,7 @@ export function HostListingCard({
                 className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-orange-950 transition hover:bg-orange-200"
               >
                 <AlertTriangle size={10} />
-                Overdue (&gt;12h)
+                {t('card.overdue')}
               </Link>
             )}
           </div>
@@ -154,9 +159,7 @@ export function HostListingCard({
       <div className="mt-3.5 flex items-center justify-between gap-2 rounded-2xl bg-secondary/75 px-3.5 py-2.5 text-[12px]">
         <span className="flex items-center gap-1.5 font-semibold text-foreground">
           <Users size={14} className="text-muted-foreground" />
-          <span>
-            {bookedGuests} {bookedGuests === 1 ? 'guest' : 'guests'} booked
-          </span>
+          <span>{t('card.booked', { count: bookedGuests })}</span>
         </span>
         <span className="text-border">·</span>
         <span className="flex items-center gap-1.5 font-semibold text-foreground">
@@ -166,7 +169,7 @@ export function HostListingCard({
               checkedInGuests > 0 ? 'text-success' : 'text-muted-foreground'
             }
           />
-          <span>{checkedInGuests} checked in</span>
+          <span>{t('card.checkedIn', { count: checkedInGuests })}</span>
         </span>
       </div>
 
@@ -176,7 +179,7 @@ export function HostListingCard({
           className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3.5 text-[12px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
         >
           <Users size={14} />
-          <span>Guest List</span>
+          <span>{t('card.guestList')}</span>
           <span className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-brand-foreground">
             {bookedGuests}
           </span>
@@ -187,7 +190,7 @@ export function HostListingCard({
           className="inline-flex h-10 items-center justify-center gap-1 rounded-full border border-border bg-card px-3 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-95"
         >
           <Pencil size={13} />
-          <span>Edit</span>
+          <span>{t('card.edit')}</span>
         </Link>
 
         {isDraft && (
@@ -195,7 +198,7 @@ export function HostListingCard({
             type="button"
             disabled={isBusy}
             onClick={() => onPublish(listing)}
-            aria-label={`Publish ${listing.title}`}
+            aria-label={t('card.publishNamed', { title: listing.title })}
             className="inline-flex h-10 items-center justify-center gap-1 rounded-full border border-brand/60 bg-brand/20 px-3 text-[12px] font-bold text-brand-foreground transition hover:bg-brand/30 active:scale-95 disabled:opacity-50"
           >
             {isPublishing ? (
@@ -203,7 +206,7 @@ export function HostListingCard({
             ) : (
               <Play size={12} />
             )}
-            <span>Publish</span>
+            <span>{t('card.publish')}</span>
           </button>
         )}
       </div>
@@ -215,7 +218,7 @@ export function HostListingCard({
           className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground"
         >
           <ExternalLink size={13} />
-          <span>View listing</span>
+          <span>{t('card.viewListing')}</span>
         </Link>
 
         <div className="flex items-center gap-1">
@@ -223,7 +226,7 @@ export function HostListingCard({
             type="button"
             disabled={isBusy}
             onClick={() => onDuplicate(listing)}
-            aria-label={`Duplicate ${listing.title}`}
+            aria-label={t('card.duplicateNamed', { title: listing.title })}
             className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-50"
           >
             {isDuplicating ? (
@@ -231,18 +234,20 @@ export function HostListingCard({
             ) : (
               <Copy size={13} />
             )}
-            <span>{isDuplicating ? 'Duplicating…' : 'Duplicate'}</span>
+            <span>
+              {isDuplicating ? t('card.duplicating') : t('card.duplicate')}
+            </span>
           </button>
 
           <button
             type="button"
             disabled={isBusy}
             onClick={() => onDelete(listing)}
-            aria-label={`Delete ${listing.title}`}
+            aria-label={t('card.deleteNamed', { title: listing.title })}
             className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-semibold text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
           >
             <Trash2 size={13} />
-            <span>Delete</span>
+            <span>{t('card.delete')}</span>
           </button>
         </div>
       </div>

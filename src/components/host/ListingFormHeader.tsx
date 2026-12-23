@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import type { ListingStatus } from '../../types';
 import type { WizardStep } from '../../utils/listingForm';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 
 interface ListingFormHeaderProps {
   isEditMode: boolean;
@@ -11,11 +12,11 @@ interface ListingFormHeaderProps {
   onBack: () => void;
 }
 
-const WIZARD_STEPS: Array<{ step: WizardStep; label: string }> = [
-  { step: 1, label: 'Details' },
-  { step: 2, label: 'Schedule & Price' },
-  { step: 3, label: 'Policy & Payment' },
-];
+const WIZARD_STEPS = [
+  { step: 1, label: 'header.step1' },
+  { step: 2, label: 'header.step2' },
+  { step: 3, label: 'header.step3' },
+] as const;
 
 export function ListingFormHeader({
   isEditMode,
@@ -25,6 +26,7 @@ export function ListingFormHeader({
   onStepChange,
   onBack,
 }: ListingFormHeaderProps) {
+  const { t } = useHostListingTranslation();
   const isPublished = isEditMode && listingStatus === 'published';
 
   return (
@@ -33,14 +35,14 @@ export function ListingFormHeader({
         <button
           type="button"
           onClick={onBack}
-          aria-label="Back to Host Studio"
+          aria-label={t('header.back')}
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={18} />
         </button>
 
         <h1 className="gs-title text-[26px] text-foreground">
-          {isEditMode ? 'Edit Workshop' : 'New Workshop'}
+          {isEditMode ? t('header.edit') : t('header.new')}
         </h1>
 
         <span
@@ -50,12 +52,12 @@ export function ListingFormHeader({
               : 'bg-secondary text-muted-foreground'
           }`}
         >
-          {isPublished ? 'Published' : 'Draft'}
+          {isPublished ? t('header.published') : t('header.draft')}
         </span>
       </div>
 
       <nav
-        aria-label="Workshop wizard steps"
+        aria-label={t('header.steps')}
         className="mt-3 flex items-center gap-1.5"
       >
         {WIZARD_STEPS.map(({ step, label }) => {
@@ -74,11 +76,11 @@ export function ListingFormHeader({
               }`}
             >
               <span>
-                {step}. {label}
+                {step}. {t(label)}
               </span>
               {hasError && (
                 <span
-                  aria-label={`Step ${step} has errors`}
+                  aria-label={t('header.stepErrors', { step })}
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive"
                 />
               )}

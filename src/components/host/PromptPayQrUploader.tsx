@@ -17,6 +17,8 @@ import {
 } from '../../utils/imageResize';
 import { decodeSlipQrText } from '../../utils/slipQr';
 import { FILE_REFUSED_MESSAGE, type StartUpload } from './useUploadTracker';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 const MAX_QR_DIMENSION = 640;
 const MAX_PNG_DATA_URL_LENGTH = 180_000;
@@ -89,6 +91,7 @@ export function PromptPayQrUploader({
   error,
   hintText,
 }: PromptPayQrUploaderProps) {
+  const { t } = useHostListingTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -198,7 +201,7 @@ export function PromptPayQrUploader({
         ref={fileInputRef}
         type="file"
         accept="image/*"
-        aria-label="Upload PromptPay QR image"
+        aria-label={t('qr.input')}
         onChange={handleFileChange}
         className="hidden"
       />
@@ -219,7 +222,7 @@ export function PromptPayQrUploader({
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand" />
-                Static QR
+                {t('qr.static')}
               </span>
             )}
           </div>
@@ -232,7 +235,7 @@ export function PromptPayQrUploader({
                   failed={preview.failed}
                   onError={preview.reload}
                   onRetry={preview.retry}
-                  alt="Uploaded PromptPay QR preview"
+                  alt={t('qr.preview')}
                   size={176}
                   className="h-44 w-44"
                 />
@@ -246,7 +249,9 @@ export function PromptPayQrUploader({
                   className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-secondary/70 px-3 py-2.5 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
                 >
                   <RefreshCw size={13} aria-hidden="true" />
-                  <span>{isProcessing ? 'Uploading...' : 'Replace QR'}</span>
+                  <span>
+                    {isProcessing ? t('qr.uploading') : t('qr.replace')}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -255,7 +260,7 @@ export function PromptPayQrUploader({
                   className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[12px] font-bold text-destructive transition hover:bg-destructive/10 active:scale-[0.98] disabled:opacity-50"
                 >
                   <Trash2 size={13} aria-hidden="true" />
-                  <span>Remove</span>
+                  <span>{t('qr.remove')}</span>
                 </button>
               </div>
             </div>
@@ -278,19 +283,17 @@ export function PromptPayQrUploader({
             )}
           </div>
           <p className="mt-2.5 text-[14px] font-bold text-foreground">
-            {isProcessing
-              ? 'Uploading QR image...'
-              : 'Upload your PromptPay QR code'}
+            {isProcessing ? t('qr.uploadingImage') : t('qr.upload')}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            PNG, JPG, or screenshot from your Thai banking app · auto-sharpened
+            {t('qr.uploadHint')}
           </p>
         </button>
       )}
 
       {(uploadError || error) && (
         <p role="alert" className="text-[12px] font-semibold text-destructive">
-          {uploadError || error}
+          {uploadError ? hostErrorText(uploadError) : error}
         </p>
       )}
 
@@ -304,7 +307,7 @@ export function PromptPayQrUploader({
             className="mt-0.5 shrink-0"
             aria-hidden="true"
           />
-          {warning}
+          {hostErrorText(warning)}
         </p>
       )}
 
@@ -314,8 +317,8 @@ export function PromptPayQrUploader({
           className="rounded-2xl bg-secondary/70 px-3.5 py-2.5 text-[12px] font-semibold text-foreground"
         >
           {value.promptPayTarget
-            ? describePromptPayTarget(value.promptPayTarget)
-            : UNREADABLE_WARNING}
+            ? hostErrorText(describePromptPayTarget(value.promptPayTarget))
+            : hostErrorText(UNREADABLE_WARNING)}
         </p>
       )}
 
@@ -325,7 +328,7 @@ export function PromptPayQrUploader({
             htmlFor={accountNameId}
             className="block text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
           >
-            Account / Recipient Name
+            {t('qr.accountName')}
           </label>
           <input
             id={accountNameId}
@@ -339,8 +342,7 @@ export function PromptPayQrUploader({
       </div>
 
       <p className="rounded-2xl bg-secondary/70 px-3.5 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
-        {hintText ||
-          'Shown as a Static PromptPay QR on checkout — guests scan and enter the booking total.'}
+        {hintText || t('qr.defaultHint')}
       </p>
     </div>
   );

@@ -1,9 +1,10 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { Clock, Loader2, Lock, LockOpen } from 'lucide-react';
 import { useOnline } from '../../hooks/useConnectivity';
-import { OfflineReason } from '../OfflineReason';
+import { HostOfflineReason } from './HostOfflineReason';
 import { formatDateShort } from '../../utils/format';
 import type { Session } from '../../types';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 
 interface GuestDateFilterProps {
   selectedDate: string;
@@ -29,10 +30,11 @@ export function GuestDateFilter({
   onToggleSessionFull,
 }: GuestDateFilterProps) {
   const language = useLanguage();
+  const { t } = useHostGuestsTranslation();
   const offline = !useOnline();
 
   return (
-    <section aria-label="Filter by session date">
+    <section aria-label={t('dates.label')}>
       <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-0.5">
         <button
           type="button"
@@ -44,7 +46,7 @@ export function GuestDateFilter({
               : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
           }`}
         >
-          <span>All dates</span>
+          <span>{t('dates.all')}</span>
           <span
             className={`inline-flex min-w-[1.15rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
               selectedDate === 'all'
@@ -88,7 +90,7 @@ export function GuestDateFilter({
 
       {selectedDate === 'all' && hasSessions && (
         <p className="mt-2 text-[11px] font-medium text-muted-foreground">
-          Pick a date to mark a Session Full or reopen it.
+          {t('dates.pickDate')}
         </p>
       )}
 
@@ -120,17 +122,20 @@ export function GuestDateFilter({
                       {sess.startTime}
                     </span>
                     <span className="text-[11px] font-semibold text-muted-foreground">
-                      ({sess.bookedSeats}/{sess.capacity} seats)
+                      {t('dates.seats', {
+                        booked: sess.bookedSeats,
+                        capacity: sess.capacity,
+                      })}
                     </span>
                   </div>
                   {sess.status === 'full' && (
                     <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
-                      {marked ? 'Full · marked by you' : 'Full · sold out'}
+                      {marked ? t('dates.fullByYou') : t('dates.soldOut')}
                     </p>
                   )}
                   {isCancelledSession && (
                     <p className="mt-0.5 text-[11px] font-medium text-destructive/90">
-                      Session cancelled
+                      {t('dates.cancelled')}
                       {sess.cancelReason ? ` · ${sess.cancelReason}` : ''}
                     </p>
                   )}
@@ -154,17 +159,17 @@ export function GuestDateFilter({
                       className={busy ? 'animate-spin' : undefined}
                       aria-hidden="true"
                     />
-                    {marked ? 'Reopen' : 'Mark as Full'}
+                    {marked ? t('dates.reopen') : t('dates.markFull')}
                   </button>
                 ) : (
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-destructive">
-                    Cancelled
+                    {t('dates.cancelledBadge')}
                   </span>
                 )}
               </div>
             );
           })}
-          {offline && <OfflineReason action="change a Session" />}
+          {offline && <HostOfflineReason action="session" />}
         </div>
       )}
     </section>

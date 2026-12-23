@@ -1,6 +1,8 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { useEffect } from 'react';
 import { Trash2, X } from 'lucide-react';
+import { Trans } from 'react-i18next';
+import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import type { Listing } from '../../types';
 import { formatPrice } from '../../utils/format';
 
@@ -18,6 +20,7 @@ export function DeleteListingModal({
   onConfirm,
 }: DeleteListingModalProps) {
   const language = useLanguage();
+  const { t } = useHostDashboardTranslation();
   useEffect(() => {
     if (!listing) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -34,12 +37,12 @@ export function DeleteListingModal({
       className="fixed inset-0 z-50 flex justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label="Delete workshop confirmation"
+      aria-label={t('delete.dialog')}
     >
       <div className="relative flex h-full w-full max-w-md items-end justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center">
         <button
           type="button"
-          aria-label="Close modal"
+          aria-label={t('host:closeModal')}
           onClick={onClose}
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         />
@@ -48,7 +51,7 @@ export function DeleteListingModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('host:close')}
             className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
           >
             <X size={17} />
@@ -59,34 +62,43 @@ export function DeleteListingModal({
           </div>
 
           <h2 className="gs-title mt-4 text-[28px] text-foreground">
-            Delete this workshop?
+            {t('delete.title')}
           </h2>
           <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-            <span className="font-semibold text-foreground">
-              {listing.title}
-            </span>{' '}
-            in {listing.neighborhood} ({formatPrice(listing.price, language)})
-            will be permanently removed{' '}
-            {listing.status === 'paused'
-              ? 'from Host Studio.'
-              : 'from Host Studio and Discover.'}
+            <Trans
+              t={t}
+              i18nKey={
+                listing.status === 'paused'
+                  ? 'delete.removedStudio'
+                  : 'delete.removedDiscover'
+              }
+              values={{
+                title: listing.title,
+                neighborhood: listing.neighborhood,
+                price: formatPrice(listing.price, language),
+              }}
+              components={{
+                b: <span className="font-semibold text-foreground" />,
+              }}
+            />
           </p>
 
           {activeGuestCount > 0 ? (
             <div className="mt-4 rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-[13px] text-foreground/85">
-              This workshop currently has{' '}
-              <span className="font-bold text-destructive">
-                {activeGuestCount}{' '}
-                {activeGuestCount === 1 ? 'active guest' : 'active guests'}
-              </span>{' '}
-              booked. Keep this workshop if you still need to manage guest
-              check-ins.
+              <Trans
+                t={t}
+                i18nKey="delete.activeGuests"
+                count={activeGuestCount}
+                components={{
+                  b: <span className="font-bold text-destructive" />,
+                }}
+              />
             </div>
           ) : (
             <div className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-[13px] text-muted-foreground">
               {listing.status === 'paused'
-                ? 'This action cannot be undone. Your draft workshop and saved details will be permanently deleted.'
-                : 'This action cannot be undone. This published workshop and its sessions will be permanently removed.'}
+                ? t('delete.undoneDraft')
+                : t('delete.undonePublished')}
             </div>
           )}
 
@@ -96,14 +108,14 @@ export function DeleteListingModal({
               onClick={() => onConfirm(listing.slug)}
               className="gs-btn w-full bg-destructive text-white hover:brightness-95"
             >
-              DELETE WORKSHOP
+              {t('delete.confirm')}
             </button>
             <button
               type="button"
               onClick={onClose}
               className="gs-btn w-full border border-border bg-background text-foreground hover:bg-secondary"
             >
-              KEEP WORKSHOP
+              {t('delete.keep')}
             </button>
           </div>
         </div>

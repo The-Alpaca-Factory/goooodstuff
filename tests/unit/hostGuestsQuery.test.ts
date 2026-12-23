@@ -447,7 +447,7 @@ describe('Guest List on queries', () => {
     fetchBookings.mockResolvedValueOnce(failure('Network down'));
     checkIn.mockResolvedValue({ booking: {}, error: null });
     await click('Check In');
-    expect(text()).toContain('Network down');
+    expect(text()).toContain('Could not load the Guest List.');
     expect(text()).toContain('Yok');
     expect(text()).toContain('Retry');
 
@@ -457,7 +457,7 @@ describe('Guest List on queries', () => {
     expect(text()).toContain('Loading Guest List');
     await act(async () => retry.resolve(ok([guest('y', 'Yok', 'confirmed')])));
     await tick();
-    expect(text()).not.toContain('Network down');
+    expect(text()).not.toContain('Could not load the Guest List.');
     expect(text()).toContain('Yok');
   });
 
@@ -471,7 +471,7 @@ describe('Guest List on queries', () => {
     await tick();
     expect(text()).not.toContain('Loading Guest List');
     expect(text()).toContain('Pottery Night');
-    expect(text()).toContain('Bookings broke');
+    expect(text()).toContain('Could not load the Guest List.');
     expect(text()).not.toContain('Yok');
   });
 
@@ -559,7 +559,7 @@ describe('Guest List on queries', () => {
     await act(async () => read.resolve(ok([guest('y', 'Yok', 'confirmed')])));
     await tick();
     expect(text()).toContain('Yok');
-    expect(text()).not.toContain('Bookings broke');
+    expect(text()).not.toContain('Could not load the Guest List.');
   });
 
   it('shows loading, not Workshop not found, when a failed Listing read is reopened', async () => {

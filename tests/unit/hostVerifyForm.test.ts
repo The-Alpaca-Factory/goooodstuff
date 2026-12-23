@@ -265,10 +265,14 @@ describe('Host Verification form: errors', () => {
     });
     await render();
     await submit();
-    expect(alerts()).toEqual(['Server says no']);
+    expect(alerts()).toEqual([
+      'Could not submit verification request. Please try again.',
+    ]);
     await type(NOTE, 'edited');
     await type(CONTACT, '089');
-    expect(alerts()).toEqual(['Server says no']);
+    expect(alerts()).toEqual([
+      'Could not submit verification request. Please try again.',
+    ]);
     await type(LINK, 'https://other.example.com');
     expect(alerts()).toEqual([]);
   });
@@ -294,7 +298,9 @@ describe('Host Verification form: errors', () => {
       });
     await render();
     await submit();
-    expect(alerts()).toEqual(['Server says no']);
+    expect(alerts()).toEqual([
+      'Could not submit verification request. Please try again.',
+    ]);
     await submit();
     expect(mocks.submitStudioVerification).toHaveBeenCalledTimes(2);
     expect(alerts()).toEqual([]);
@@ -367,7 +373,9 @@ describe('Host Verification form: submitting', () => {
     expect(mocks.submitStudioVerification).toHaveBeenCalledTimes(1);
     await act(async () => finish({ studio: null, error: 'late' }));
     expect(container.textContent).not.toContain('SUBMITTING...');
-    expect(alerts()).toEqual(['late']);
+    expect(alerts()).toEqual([
+      'Could not submit verification request. Please try again.',
+    ]);
   });
 
   it('labels a rejected Studio as a resubmission', async () => {

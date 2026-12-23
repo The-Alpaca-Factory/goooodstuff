@@ -4,6 +4,7 @@ import type { HostGuestBooking } from '../../services/hostGuestsService';
 import type { Booking, Listing } from '../../types';
 import { createListingNavState } from '../../utils/navigation';
 import { GuestRowCard } from './GuestRowCard';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 
 interface GuestListSectionProps {
   listing: Listing;
@@ -32,19 +33,19 @@ export function GuestListSection({
   onMarkRefunded,
   onViewSlip,
 }: GuestListSectionProps) {
+  const { t } = useHostGuestsTranslation();
   return (
-    <section aria-label="Guest list">
+    <section aria-label={t('list.label')}>
       {totalCount === 0 ? (
         <div className="rounded-3xl border border-border bg-secondary/45 px-6 py-10 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-background text-foreground shadow-2xs">
             <Users size={22} />
           </div>
           <h2 className="gs-title mt-4 text-[28px] text-foreground">
-            No guests yet
+            {t('list.emptyTitle')}
           </h2>
           <p className="mx-auto mt-2 max-w-[280px] text-[13px] leading-relaxed text-muted-foreground">
-            Guests who book on Discover will appear here automatically, or add a
-            walk-in guest.
+            {t('list.emptyBody')}
           </p>
 
           <div className="mt-6 flex flex-col items-center gap-3">
@@ -53,14 +54,14 @@ export function GuestListSection({
               onClick={onAddWalkIn}
               className="gs-btn w-full max-w-[280px] bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
             >
-              ADD WALK-IN GUEST
+              {t('list.addWalkInCta')}
             </button>
             <Link
               to={`/listings/${listing.slug}`}
               state={createListingNavState('/host')}
               className="inline-flex items-center gap-1.5 py-1 text-[13px] font-bold text-foreground underline underline-offset-4 transition hover:opacity-75"
             >
-              <span>View on Discover</span>
+              <span>{t('list.viewOnDiscover')}</span>
               <ExternalLink size={13} aria-hidden="true" />
             </Link>
           </div>
@@ -71,10 +72,10 @@ export function GuestListSection({
             <SearchX size={20} />
           </div>
           <h2 className="gs-title mt-4 text-[25px] text-foreground">
-            No matching guests
+            {t('list.noMatchTitle')}
           </h2>
           <p className="mx-auto mt-1.5 max-w-[260px] text-[13px] text-muted-foreground">
-            Try switching the session date, status tab, or clearing your search.
+            {t('list.noMatchBody')}
           </p>
           <button
             type="button"
@@ -82,7 +83,7 @@ export function GuestListSection({
             className="mt-5 inline-flex items-center justify-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-95"
           >
             <RotateCcw size={14} aria-hidden="true" />
-            Reset filters
+            {t('list.reset')}
           </button>
         </div>
       ) : (

@@ -8,9 +8,11 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useOnline } from '../../hooks/useConnectivity';
-import { OfflineReason } from '../OfflineReason';
+import { HostOfflineReason } from './HostOfflineReason';
 import type { ListingStatus, StudioVerificationStatus } from '../../types';
 import type { WizardStep } from '../../utils/listingForm';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 interface ListingFormFooterProps {
   activeStep: WizardStep;
@@ -44,6 +46,7 @@ export function ListingFormFooter({
   saveChangesRef,
   onSubmit,
 }: ListingFormFooterProps) {
+  const { t } = useHostListingTranslation();
   const offline = !useOnline();
   const isPublished = isEditMode && listingStatus === 'published';
   const saveBlocked = isSubmitting || isUploading || offline;
@@ -55,17 +58,17 @@ export function ListingFormFooter({
           <Clock size={14} className="mt-0.5 shrink-0 text-amber-700" />
           <span>
             {studioVerificationStatus === 'pending'
-              ? 'Host Verification pending — switch to Free (฿0) or wait for approval to publish paid changes. '
+              ? t('footer.blockedPending')
               : studioVerificationStatus === 'rejected'
-                ? 'Host Verification needs updates to publish paid workshops. '
-                : 'Paid workshops require Host Verification to publish. '}
+                ? t('footer.blockedRejected')
+                : t('footer.blockedUnverified')}{' '}
             <Link
               to="/host/verify"
               className="font-bold underline underline-offset-2 hover:opacity-80"
             >
               {studioVerificationStatus === 'pending'
-                ? 'View verification status'
-                : 'Verify your Studio'}
+                ? t('footer.viewStatus')
+                : t('footer.verifyStudio')}
             </Link>
           </span>
         </div>
@@ -78,13 +81,13 @@ export function ListingFormFooter({
         >
           <AlertCircle size={15} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p>{submitError}</p>
+            <p>{hostErrorText(submitError, t('form.saveFailed'))}</p>
             {/\/host\/verify|Host Verification/i.test(submitError) && (
               <Link
                 to="/host/verify"
                 className="mt-1 inline-flex items-center font-bold text-ink underline underline-offset-2 hover:opacity-80"
               >
-                Go to Host Verification
+                {t('footer.goToVerification')}
               </Link>
             )}
           </div>
@@ -93,12 +96,11 @@ export function ListingFormFooter({
 
       {errorCount > 0 && (
         <p className="mb-2.5 text-center text-[12px] font-semibold text-destructive">
-          Please fix {errorCount} highlighted{' '}
-          {errorCount === 1 ? 'field' : 'fields'} above to continue.
+          {t('footer.fixFields', { count: errorCount })}
         </p>
       )}
 
-      {offline && <OfflineReason action="save or publish" className="mb-2.5" />}
+      {offline && <HostOfflineReason action="save" className="mb-2.5" />}
 
       {isUploading && (
         <p
@@ -110,7 +112,7 @@ export function ListingFormFooter({
             className="shrink-0 animate-spin"
             aria-hidden="true"
           />
-          Wait for the upload to finish
+          {t('footer.waitUpload')}
         </p>
       )}
 
@@ -120,7 +122,7 @@ export function ListingFormFooter({
             type="button"
             disabled={isSubmitting}
             onClick={() => onStepChange((activeStep - 1) as WizardStep)}
-            aria-label="Previous step"
+            aria-label={t('footer.previous')}
             className="flex h-14 w-11 shrink-0 items-center justify-center rounded-3xl border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-45"
           >
             <ArrowLeft size={18} />
@@ -134,14 +136,12 @@ export function ListingFormFooter({
               type="button"
               disabled={saveBlocked || paidPublishBlocked}
               title={
-                paidPublishBlocked
-                  ? 'Host Verification approval is required before publishing paid workshops'
-                  : undefined
+                paidPublishBlocked ? t('footer.approvalRequired') : undefined
               }
               onClick={() => void onSubmit('published')}
               className={`${FOOTER_BTN_BASE} min-w-0 flex-1 bg-brand px-3.5 text-[12px] tracking-[0.04em] text-brand-foreground shadow-sm hover:brightness-[0.98]`}
             >
-              {isSubmitting ? 'SAVING...' : 'SAVE CHANGES'}
+              {isSubmitting ? t('footer.saving') : t('footer.saveChanges')}
             </button>
 
             {activeStep < 3 && (
@@ -151,7 +151,7 @@ export function ListingFormFooter({
                 onClick={() => onStepChange((activeStep + 1) as WizardStep)}
                 className={`${FOOTER_BTN_BASE} shrink-0 border border-border bg-card px-3.5 text-[12px] tracking-[0.04em] text-foreground hover:bg-secondary`}
               >
-                <span>NEXT</span>
+                <span>{t('footer.next')}</span>
                 <ArrowRight size={15} aria-hidden="true" />
               </button>
             )}
@@ -164,7 +164,7 @@ export function ListingFormFooter({
               onClick={() => void onSubmit('paused')}
               className={`${FOOTER_BTN_BASE} shrink-0 border border-border bg-card px-3 text-[11px] tracking-[0.03em] text-foreground hover:bg-secondary`}
             >
-              {isSubmitting ? 'SAVING...' : 'SAVE DRAFT'}
+              {isSubmitting ? t('footer.saving') : t('footer.saveDraft')}
             </button>
 
             {activeStep < 3 ? (
@@ -174,7 +174,7 @@ export function ListingFormFooter({
                 onClick={() => onStepChange((activeStep + 1) as WizardStep)}
                 className={`${FOOTER_BTN_BASE} min-w-0 flex-1 bg-[var(--ink)] px-3.5 text-[12px] tracking-[0.04em] text-[var(--ink-foreground)] shadow-sm hover:opacity-95`}
               >
-                <span>NEXT</span>
+                <span>{t('footer.next')}</span>
                 <ArrowRight size={15} aria-hidden="true" />
               </button>
             ) : (
@@ -182,14 +182,12 @@ export function ListingFormFooter({
                 type="button"
                 disabled={saveBlocked || paidPublishBlocked}
                 title={
-                  paidPublishBlocked
-                    ? 'Host Verification approval is required before publishing paid workshops'
-                    : undefined
+                  paidPublishBlocked ? t('footer.approvalRequired') : undefined
                 }
                 onClick={() => void onSubmit('published')}
                 className={`${FOOTER_BTN_BASE} min-w-0 flex-1 bg-brand px-3 text-[11.5px] tracking-[0.03em] text-brand-foreground shadow-sm hover:brightness-[0.98]`}
               >
-                {isSubmitting ? 'PUBLISHING...' : 'PUBLISH WORKSHOP'}
+                {isSubmitting ? t('footer.publishing') : t('footer.publish')}
               </button>
             )}
           </>

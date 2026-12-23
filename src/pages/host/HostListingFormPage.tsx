@@ -64,6 +64,7 @@ import type {
   PromptPayQrConfig,
   StudioVerificationStatus,
 } from '../../types';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 
 function parseInitialStep(search: string, state: unknown): WizardStep {
   const param = new URLSearchParams(search).get('step');
@@ -124,6 +125,7 @@ function ListingFormScreen() {
   }, [slug, location.search, location.state]);
 
   const queryClient = useQueryClient();
+  const { t } = useHostListingTranslation();
   const userId = user?.id ?? '';
   const readEnabled = !authLoading && Boolean(user);
 
@@ -345,13 +347,13 @@ function ListingFormScreen() {
     const savedMessage =
       targetStatus === 'published'
         ? isEditMode
-          ? 'Workshop changes published'
-          : 'Workshop published to Discover'
-        : 'Workshop saved as draft';
+          ? t('form.changesPublished')
+          : t('form.publishedToDiscover')
+        : t('form.savedDraft');
     // The page closes now, so the message under the uploader is gone
     showToast(
       fileRefusedRef.current
-        ? `${savedMessage}. The new file was not added.`
+        ? t('form.fileNotAdded', { message: savedMessage })
         : savedMessage,
     );
     const redirectPath = afterSaveRedirectRef.current;
@@ -508,17 +510,16 @@ function ListingFormScreen() {
           <Sparkles size={24} />
         </div>
         <h1 className="gs-title mt-5 text-[30px] text-foreground">
-          Workshop not found
+          {t('host:workshopNotFound')}
         </h1>
         <p className="mt-2 max-w-[270px] text-[14px] leading-relaxed text-muted-foreground">
-          We couldn&apos;t find this workshop in your Host Studio. It may have
-          been deleted.
+          {t('form.notFoundBody')}
         </p>
         <Link
           to="/host"
           className="gs-btn mt-7 w-full max-w-[260px] bg-brand px-6 text-brand-foreground"
         >
-          BACK TO HOST STUDIO
+          {t('host:backToStudio')}
         </Link>
       </div>
     );
@@ -573,7 +574,7 @@ function ListingFormScreen() {
 
   return (
     <>
-      {loadingInitial && <LoadingScreen message="Loading workshop..." />}
+      {loadingInitial && <LoadingScreen message={t('form.loading')} />}
       {/* Hidden, not unmounted, while loading: a form.Field drops its error when it unmounts */}
       <div
         hidden={loadingInitial}

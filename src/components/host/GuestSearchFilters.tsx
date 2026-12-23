@@ -4,6 +4,7 @@ import {
   type HostStatusFilter,
   type StatusCounts,
 } from '../../utils/hostGuestsBuckets';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 
 interface GuestSearchFiltersProps {
   searchQuery: string;
@@ -30,8 +31,9 @@ export function GuestSearchFilters({
   onCopyCsv,
   onExportCsv,
 }: GuestSearchFiltersProps) {
+  const { t } = useHostGuestsTranslation();
   return (
-    <section aria-label="Search and filter guests" className="space-y-3">
+    <section aria-label={t('search.label')} className="space-y-3">
       <div className="relative">
         <Search
           size={16}
@@ -42,15 +44,15 @@ export function GuestSearchFilters({
           type="search"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search guest name, code, contact…"
-          aria-label="Search guest name, code, or contact"
+          placeholder={t('search.placeholder')}
+          aria-label={t('search.inputLabel')}
           className="w-full rounded-full border border-border bg-white py-2.5 pl-10 pr-10 text-[13px] text-foreground placeholder:text-muted-foreground transition focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => onSearchChange('')}
-            aria-label="Clear search"
+            aria-label={t('search.clear')}
             className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-border/70 text-foreground transition hover:bg-border"
           >
             <X size={13} />
@@ -61,9 +63,9 @@ export function GuestSearchFilters({
       <div
         className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5"
         role="tablist"
-        aria-label="Guest status filter"
+        aria-label={t('search.statusFilter')}
       >
-        {STATUS_FILTERS.map(({ id, label }) => {
+        {STATUS_FILTERS.map(({ id }) => {
           const active = statusFilter === id;
           const count = statusCounts[id];
           const showOverdueBadge =
@@ -81,7 +83,7 @@ export function GuestSearchFilters({
                   : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
               }`}
             >
-              <span>{label}</span>
+              <span>{t(`filters.${id}`)}</span>
               <span
                 className={`inline-flex min-w-[1.1rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                   active
@@ -95,7 +97,9 @@ export function GuestSearchFilters({
               </span>
               {showOverdueBadge && (
                 <span
-                  title={`${statusCounts.overduePending} overdue (>12h)`}
+                  title={t('search.overdue', {
+                    count: statusCounts.overduePending,
+                  })}
                   className="inline-flex items-center gap-0.5 rounded-full bg-orange-500 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white"
                 >
                   &gt;12h
@@ -108,8 +112,9 @@ export function GuestSearchFilters({
 
       <div className="flex items-center justify-between gap-2 rounded-2xl bg-secondary/65 px-3.5 py-2">
         <span className="text-[12px] font-semibold text-muted-foreground">
-          {filteredCount} {filteredCount === 1 ? 'guest' : 'guests'}
-          {totalCount !== filteredCount ? ` of ${totalCount}` : ''}
+          {totalCount !== filteredCount
+            ? t('search.countOf', { count: filteredCount, total: totalCount })
+            : t('search.count', { count: filteredCount })}
         </span>
 
         <div className="flex items-center gap-1.5">
@@ -124,7 +129,7 @@ export function GuestSearchFilters({
             }`}
           >
             <Copy size={12} aria-hidden="true" />
-            <span>Copy CSV</span>
+            <span>{t('csv.copy')}</span>
           </button>
           <button
             type="button"
@@ -137,7 +142,7 @@ export function GuestSearchFilters({
             }`}
           >
             <Download size={12} aria-hidden="true" />
-            <span>Export CSV</span>
+            <span>{t('csv.export')}</span>
           </button>
         </div>
       </div>

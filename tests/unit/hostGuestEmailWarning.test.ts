@@ -3,10 +3,7 @@ import { createElement, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  GUEST_EMAIL_FAILED_MESSAGE,
-  useHostAction,
-} from '../../src/components/host/useHostAction';
+import { useHostAction } from '../../src/components/host/useHostAction';
 import { approveHostBooking } from '../../src/services/hostGuestsService';
 import { hostMarkBookingRefunded } from '../../src/services/cancellationService';
 
@@ -67,9 +64,6 @@ describe('Guest email failure after a Host action', () => {
     expect(showToast).toHaveBeenCalledWith(
       'Saved, but the email to the Guest was not sent.',
     );
-    expect(GUEST_EMAIL_FAILED_MESSAGE).toBe(
-      'Saved, but the email to the Guest was not sent.',
-    );
   });
 
   it('keeps a refund saved and warns the Host', async () => {
@@ -85,7 +79,9 @@ describe('Guest email failure after a Host action', () => {
       );
     });
     expect(onSuccess).toHaveBeenCalledOnce();
-    expect(showToast).toHaveBeenLastCalledWith(GUEST_EMAIL_FAILED_MESSAGE);
+    expect(showToast).toHaveBeenLastCalledWith(
+      'Saved, but the email to the Guest was not sent.',
+    );
   });
 
   it('shows no warning when the email is sent', async () => {

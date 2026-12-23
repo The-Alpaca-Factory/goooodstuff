@@ -162,23 +162,31 @@ describe('Host pages load the Studio the same way', () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
     await mount(pages.verify);
     expect(container.textContent).toContain('Could not load your Studio');
-    expect(container.textContent).toContain('boom');
+    expect(container.textContent).toContain(
+      'Something went wrong. Please try again.',
+    );
     await mount(pages.profile);
     expect(container.textContent).toContain(
       'Could not load your Studio Profile',
     );
-    expect(container.textContent).toContain('boom');
+    expect(container.textContent).toContain(
+      'Something went wrong. Please try again.',
+    );
   });
 
   it('keeps the cached Studio and shows an inline error when the fetch fails', async () => {
     setAuth({ dbStudio: cachedStudio });
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
     await mount(pages.verify);
-    expect(container.textContent).toContain('boom');
+    expect(container.textContent).toContain(
+      'Something went wrong. Please try again.',
+    );
     expect(container.textContent).toContain('Cached Studio');
     expect(container.textContent).not.toContain('Could not load your Studio');
     await mount(pages.profile);
-    expect(container.textContent).toContain('boom');
+    expect(container.textContent).toContain(
+      'Something went wrong. Please try again.',
+    );
     expect(container.querySelector('form')).not.toBeNull();
   });
 
@@ -204,7 +212,9 @@ describe('Host pages load the Studio the same way', () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
     await mount(pages.listingForm);
     expect(container.textContent).not.toContain('Loading workshop...');
-    expect(container.textContent).not.toContain('boom');
+    expect(container.textContent).not.toContain(
+      'Something went wrong. Please try again.',
+    );
   });
 
   it('fetches once per signed-in user', async () => {

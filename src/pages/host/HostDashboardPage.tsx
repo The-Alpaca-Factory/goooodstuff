@@ -43,6 +43,8 @@ import {
 } from '../../utils/hostDashboardMetrics';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
 import type { Listing } from '../../types';
+import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 interface DashboardErrorState {
   message: string;
@@ -56,6 +58,7 @@ interface BusyListingAction {
 
 export default function HostDashboardPage() {
   const { showToast } = useAppStore();
+  const { t } = useHostDashboardTranslation();
   const { user, authLoading } = useAuthSession();
   const dbStudio = useOwnDbStudio();
   const location = useLocation();
@@ -145,11 +148,11 @@ export default function HostDashboardPage() {
       setActionError({
         message: issue.message,
         action: {
-          label: `Complete Step ${issue.step}`,
+          label: t('completeStep', { step: issue.step }),
           to: `/host/${listing.slug}/edit?step=${issue.step}`,
         },
       });
-      showToast(issue.message);
+      showToast(hostErrorText(issue.message));
       return;
     }
 
@@ -163,18 +166,18 @@ export default function HostDashboardPage() {
       if (error || !updated) {
         const msg = error || 'Unable to publish workshop.';
         setActionError({ message: msg });
-        showToast(msg);
+        showToast(hostErrorText(msg, t('publishFailed')));
         return;
       }
 
       await storeSavedListing(queryClient, userId, updated, listing.slug);
       invalidateListingCache(listing.slug);
-      showToast('Workshop published to Discover');
+      showToast(t('publishedToDiscover'));
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to publish workshop.';
       setActionError({ message: msg });
-      showToast(msg);
+      showToast(hostErrorText(msg, t('publishFailed')));
     } finally {
       setBusyAction(null);
     }
@@ -197,7 +200,7 @@ export default function HostDashboardPage() {
       if (error || !duplicated) {
         const msg = error || 'Unable to duplicate workshop.';
         setActionError({ message: msg });
-        showToast(msg);
+        showToast(hostErrorText(msg, t('duplicateFailed')));
         return;
       }
 
@@ -209,7 +212,7 @@ export default function HostDashboardPage() {
       const msg =
         err instanceof Error ? err.message : 'Unable to duplicate workshop.';
       setActionError({ message: msg });
-      showToast(msg);
+      showToast(hostErrorText(msg, t('duplicateFailed')));
     } finally {
       setBusyAction(null);
     }
@@ -227,18 +230,18 @@ export default function HostDashboardPage() {
 
       if (error) {
         setActionError({ message: error });
-        showToast(error);
+        showToast(hostErrorText(error, t('deleteFailed')));
         return;
       }
 
       await storeDeletedListing(queryClient, userId, target);
       invalidateListingCache(slug);
-      showToast('Workshop deleted');
+      showToast(t('deleted'));
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to delete workshop.';
       setActionError({ message: msg });
-      showToast(msg);
+      showToast(hostErrorText(msg, t('deleteFailed')));
     } finally {
       setBusyAction(null);
     }
@@ -249,9 +252,9 @@ export default function HostDashboardPage() {
     label: string;
     count: number;
   }> = [
-    { id: 'all', label: 'All', count: counts.all },
-    { id: 'published', label: 'Published', count: counts.published },
-    { id: 'drafts', label: 'Drafts', count: counts.paused },
+    { id: 'all', label: t('tabs.all'), count: counts.all },
+    { id: 'published', label: t('tabs.published'), count: counts.published },
+    { id: 'drafts', label: t('tabs.drafts'), count: counts.paused },
   ];
 
   const needsAuth = !authLoading && !user;
@@ -271,13 +274,13 @@ export default function HostDashboardPage() {
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          aria-label="Open menu"
+          aria-label={t('openMenu')}
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <Menu size={20} />
         </button>
 
-        <h1 className="gs-title text-[26px] text-foreground">Host Studio</h1>
+        <h1 className="gs-title text-[26px] text-foreground">{t('title')}</h1>
 
         <div className="flex items-center gap-2">
           <NotificationBell from="/host" />
@@ -286,7 +289,7 @@ export default function HostDashboardPage() {
             className="inline-flex h-10 items-center gap-1 rounded-full bg-brand px-3.5 text-[12px] font-extrabold uppercase tracking-wider text-brand-foreground shadow-xs transition hover:brightness-95 active:scale-95"
           >
             <Plus size={15} strokeWidth={2.75} />
-            <span>New</span>
+            <span>{t('new')}</span>
           </Link>
         </div>
       </header>
@@ -307,8 +310,10 @@ export default function HostDashboardPage() {
                 </p>
                 <p className="truncate text-[11.5px] font-medium text-muted-foreground">
                   {hasStudio
-                    ? `${studioNeighborhood || 'Bangkok'} · Studio Profile`
-                    : 'Set up your Studio Profile'}
+                    ? t('studioLine', {
+                        neighborhood: studioNeighborhood || t('bangkok'),
+                      })
+                    : t('setUpStudio')}
                 </p>
               </div>
             </div>
@@ -317,7 +322,7 @@ export default function HostDashboardPage() {
                 <span
                   className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${statusBadge.className}`}
                 >
-                  {statusBadge.label}
+                  {t(`host:status.${effectiveStatus}`)}
                 </span>
               )}
               <ChevronRight
@@ -337,8 +342,8 @@ export default function HostDashboardPage() {
             surface="host_studio"
             flag="justOnboarded"
             copy={{
-              title: 'Know when a Guest books',
-              text: 'Get a message on this phone for new bookings. Turn it off any time in your Profile.',
+              title: t('pushTitle'),
+              text: t('pushText'),
             }}
           />
         </div>
@@ -358,14 +363,14 @@ export default function HostDashboardPage() {
 
       {shownError && (
         <ActionErrorNotice
-          message={shownError.message}
+          message={hostErrorText(shownError.message)}
           action={shownError.action}
           onDismiss={clearErrors}
         />
       )}
 
       {loading || authLoading ? (
-        <LoadingScreen message="Loading your Host Studio..." />
+        <LoadingScreen message={t('loading')} />
       ) : needsAuth ? (
         <HostSignInPrompt />
       ) : needsStudioOnboarding ? (
@@ -378,7 +383,7 @@ export default function HostDashboardPage() {
             <div
               className="grid grid-cols-3 rounded-full border border-border bg-white p-1"
               role="tablist"
-              aria-label="Filter host workshops by status"
+              aria-label={t('filterLabel')}
             >
               {filterTabs.map(({ id, label, count }) => {
                 const active = filter === id;
@@ -415,21 +420,19 @@ export default function HostDashboardPage() {
             {filteredListings.length === 0 ? (
               <div className="mt-6 rounded-3xl border border-dashed border-border bg-secondary/40 px-6 py-10 text-center">
                 <p className="gs-title text-[24px] text-foreground">
-                  {filter === 'published'
-                    ? 'No published workshops'
-                    : 'No draft workshops'}
+                  {filter === 'published' ? t('noPublished') : t('noDraft')}
                 </p>
                 <p className="mt-1.5 text-[13px] text-muted-foreground">
                   {filter === 'published'
-                    ? 'Publish a draft or create a new workshop to go live.'
-                    : 'All your workshops are currently published on Discover.'}
+                    ? t('noPublishedBody')
+                    : t('noDraftBody')}
                 </p>
                 <button
                   type="button"
                   onClick={() => setFilter('all')}
                   className="mt-4 inline-flex items-center justify-center rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-ink-foreground transition hover:opacity-90"
                 >
-                  Show all workshops
+                  {t('showAll')}
                 </button>
               </div>
             ) : (

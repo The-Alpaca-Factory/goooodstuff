@@ -1,5 +1,11 @@
 // Types only: each file is imported where it is used, so a route's text stays in the route's chunk.
 import type common from './common';
+import type host from './host';
+import type hostErrors from './hostErrors';
+import type hostDashboard from './hostDashboard';
+import type hostListing from './hostListing';
+import type hostGuests from './hostGuests';
+import type hostStudio from './hostStudio';
 import type menu from './menu';
 import type profile from './profile';
 
@@ -8,4 +14,10 @@ export interface EnglishMessages {
   common: typeof common;
   menu: typeof menu;
   profile: typeof profile;
+  host: typeof host;
+  hostErrors: typeof hostErrors;
+  hostDashboard: typeof hostDashboard;
+  hostListing: typeof hostListing;
+  hostGuests: typeof hostGuests;
+  hostStudio: typeof hostStudio;
 }

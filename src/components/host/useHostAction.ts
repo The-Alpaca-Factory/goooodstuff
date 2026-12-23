@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useAppStore } from '../../store/appStore';
-
-export const GUEST_EMAIL_FAILED_MESSAGE =
-  'Saved, but the email to the Guest was not sent.';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
+import { hostErrorText } from '../../i18n/hostText';
 
 interface HostActionResult<B> {
   booking?: B | null;
@@ -13,6 +12,7 @@ interface HostActionResult<B> {
 
 export function useHostAction() {
   const { showToast } = useAppStore();
+  const { t } = useHostGuestsTranslation();
   const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
 
   const runHostAction = async <B>(
@@ -26,14 +26,16 @@ export function useHostAction() {
     setBusyBookingId(null);
 
     if (res.error || !res.booking) {
-      showToast(res.error || failMessage);
+      showToast(
+        res.error ? hostErrorText(res.error, failMessage) : failMessage,
+      );
       return false;
     }
     await onSuccess(res.booking);
-    if (res.notificationError) showToast(GUEST_EMAIL_FAILED_MESSAGE);
+    if (res.notificationError) showToast(t('emailFailed'));
     // Approve and reject send the email in the background, so the action is already saved when it fails
     void res.notification?.then((outcome) => {
-      if (!outcome.dispatched) showToast(GUEST_EMAIL_FAILED_MESSAGE);
+      if (!outcome.dispatched) showToast(t('emailFailed'));
     });
     return true;
   };

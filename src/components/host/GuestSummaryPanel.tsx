@@ -10,6 +10,7 @@ import type {
   GuestSummaryStats,
   HostStatusFilter,
 } from '../../utils/hostGuestsBuckets';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 
 interface GuestSummaryPanelProps {
   listing: Listing;
@@ -27,6 +28,7 @@ export function GuestSummaryPanel({
   onStatusFilterChange,
 }: GuestSummaryPanelProps) {
   const language = useLanguage();
+  const { t } = useHostGuestsTranslation();
   const isPaused = listing.status === 'paused';
 
   return (
@@ -44,12 +46,10 @@ export function GuestSummaryPanel({
             />
             <div>
               <p className="font-bold">
-                {summaryStats.overdueCount} overdue Transfer{' '}
-                {summaryStats.overdueCount === 1 ? 'Slip' : 'Slips'} (&gt;12h)
+                {t('summary.overdue', { count: summaryStats.overdueCount })}
               </p>
               <p className="mt-0.5 text-[11px] text-orange-900/80">
-                Seats stay held until you approve or reject. Review now to keep
-                guests updated.
+                {t('summary.overdueBody')}
               </p>
             </div>
           </div>
@@ -59,7 +59,7 @@ export function GuestSummaryPanel({
               onClick={() => onStatusFilterChange('pending')}
               className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-95"
             >
-              Review
+              {t('summary.review')}
             </button>
           )}
         </div>
@@ -78,14 +78,12 @@ export function GuestSummaryPanel({
             />
             <div>
               <p className="font-bold">
-                {summaryStats.refundPendingCount} PromptPay{' '}
-                {summaryStats.refundPendingCount === 1
-                  ? 'refund pending'
-                  : 'refunds pending'}
+                {t('summary.refunds', {
+                  count: summaryStats.refundPendingCount,
+                })}
               </p>
               <p className="mt-0.5 text-[11px] text-amber-900/80">
-                Transfer funds to the Guest&apos;s PromptPay contact, then tap
-                Mark Refunded.
+                {t('summary.refundsBody')}
               </p>
             </div>
           </div>
@@ -95,14 +93,14 @@ export function GuestSummaryPanel({
               onClick={() => onStatusFilterChange('refund_pending')}
               className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-95"
             >
-              View
+              {t('summary.view')}
             </button>
           )}
         </div>
       )}
 
       <section
-        aria-label="Workshop guest summary"
+        aria-label={t('summary.label')}
         className="rounded-3xl border border-border bg-card p-4 shadow-2xs"
       >
         <div className="flex items-center gap-3">
@@ -139,7 +137,7 @@ export function GuestSummaryPanel({
                   }`}
                   aria-hidden="true"
                 />
-                {isPaused ? 'Paused' : 'Published'}
+                {isPaused ? t('summary.paused') : t('summary.published')}
               </span>
             </div>
             <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
@@ -155,7 +153,7 @@ export function GuestSummaryPanel({
         <div className="mt-3.5 grid grid-cols-3 gap-2">
           <div className="rounded-2xl bg-secondary px-3 py-2.5">
             <p className="text-[11px] font-semibold text-muted-foreground">
-              Booked Seats
+              {t('summary.bookedSeats')}
             </p>
             <p className="mt-1 flex items-baseline gap-1 text-[18px] font-bold tabular-nums leading-none text-foreground">
               <span>{summaryStats.bookedSeats}</span>
@@ -167,7 +165,7 @@ export function GuestSummaryPanel({
 
           <div className="rounded-2xl bg-secondary px-3 py-2.5">
             <p className="text-[11px] font-semibold text-muted-foreground">
-              Checked In
+              {t('summary.checkedIn')}
             </p>
             <p className="mt-1 text-[18px] font-bold tabular-nums leading-none text-foreground">
               {summaryStats.checkedInBookings}
@@ -176,7 +174,7 @@ export function GuestSummaryPanel({
 
           <div className="rounded-2xl bg-secondary px-3 py-2.5">
             <p className="text-[11px] font-semibold text-muted-foreground">
-              Revenue
+              {t('summary.revenue')}
             </p>
             <p className="mt-1 truncate text-[17px] font-bold tabular-nums leading-none text-foreground">
               {formatPrice(summaryStats.revenue, language)}

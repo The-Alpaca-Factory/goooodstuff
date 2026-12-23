@@ -9,13 +9,14 @@ import {
   MIN_CAPACITY,
   MIN_DURATION_HOURS,
 } from '../../utils/listingForm';
-import { formatDurationHoursLabel } from '../../utils/scheduleGenerator';
 import { SessionBuilder } from './SessionBuilder';
 import {
   clearListingErrors,
   fieldError,
   type ListingFormApi,
 } from './useListingForm';
+import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import { hostDurationLabel } from '../../i18n/hostText';
 
 interface ListingScheduleSectionProps {
   sectionRef: RefObject<HTMLElement | null>;
@@ -39,6 +40,7 @@ export function ListingScheduleSection({
   upcomingSessionRequired,
 }: ListingScheduleSectionProps) {
   const minAllowedGroupSize = Math.max(MIN_CAPACITY, maxBookedSeats);
+  const { t } = useHostListingTranslation();
   const scheduleConfig = useSelector(
     form.store,
     (state) => state.values.scheduleConfig,
@@ -47,7 +49,7 @@ export function ListingScheduleSection({
   return (
     <section ref={sectionRef} className="space-y-5">
       <h2 className="gs-title text-[24px] text-foreground">
-        Schedule &amp; capacity
+        {t('schedule.title')}
       </h2>
 
       <form.Field name="durationHours">
@@ -68,10 +70,10 @@ export function ListingScheduleSection({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  Duration
+                  {t('schedule.duration')}
                 </span>
                 <span className="text-[12px] font-bold text-foreground">
-                  {formatDurationHoursLabel(currentHours)}
+                  {hostDurationLabel(currentHours)}
                 </span>
               </div>
 
@@ -90,7 +92,7 @@ export function ListingScheduleSection({
                           : 'border-border bg-card text-foreground hover:border-[var(--ink)]/40'
                       }`}
                     >
-                      {opt.label}
+                      {hostDurationLabel(opt.hours)}
                     </button>
                   );
                 })}
@@ -101,14 +103,14 @@ export function ListingScheduleSection({
                   htmlFor="host-custom-duration"
                   className="text-[12.5px] font-semibold text-muted-foreground"
                 >
-                  Custom (30m – 8h)
+                  {t('schedule.custom')}
                 </label>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setHours(currentHours - DURATION_STEP_HOURS)}
                     disabled={currentHours <= MIN_DURATION_HOURS}
-                    aria-label="Decrease duration"
+                    aria-label={t('schedule.lessDuration')}
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-40"
                   >
                     <Minus size={14} />
@@ -133,14 +135,14 @@ export function ListingScheduleSection({
                         }
                       }
                     }}
-                    aria-label="Custom duration in hours"
+                    aria-label={t('schedule.customLabel')}
                     className="w-16 appearance-none rounded-xl border border-border bg-secondary/40 px-2 py-1 text-center text-[14px] font-extrabold text-foreground focus:border-ink focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                   <button
                     type="button"
                     onClick={() => setHours(currentHours + DURATION_STEP_HOURS)}
                     disabled={currentHours >= MAX_DURATION_HOURS}
-                    aria-label="Increase duration"
+                    aria-label={t('schedule.moreDuration')}
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-ink bg-ink text-ink-foreground transition hover:opacity-90 active:scale-95 disabled:opacity-40"
                   >
                     <Plus size={14} />
@@ -169,14 +171,17 @@ export function ListingScheduleSection({
               <div className="flex items-center justify-between rounded-3xl border border-border bg-card px-4 py-3">
                 <div>
                   <p className="text-[13px] font-bold text-foreground">
-                    Capacity
+                    {t('schedule.capacity')}
                   </p>
                   <p className="text-[12px] text-muted-foreground">
                     {maxBookedSeats > 0
-                      ? `Min ${maxBookedSeats} (booked seats) · up to ${MAX_CAPACITY}`
+                      ? t('schedule.capacityMin', {
+                          min: maxBookedSeats,
+                          max: MAX_CAPACITY,
+                        })
                       : field.state.value === 1
-                        ? '1-on-1 private class (1–30 seats)'
-                        : 'Seats per round (1–30)'}
+                        ? t('schedule.oneOnOne')
+                        : t('schedule.perRound')}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -190,7 +195,7 @@ export function ListingScheduleSection({
                       clearListingErrors(form, 'maxGroupSize');
                     }}
                     disabled={field.state.value <= minAllowedGroupSize}
-                    aria-label="Decrease capacity"
+                    aria-label={t('schedule.lessCapacity')}
                     className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-40"
                   >
                     <Minus size={15} />
@@ -208,7 +213,7 @@ export function ListingScheduleSection({
                       clearListingErrors(form, 'maxGroupSize');
                     }}
                     disabled={field.state.value >= MAX_CAPACITY}
-                    aria-label="Increase capacity"
+                    aria-label={t('schedule.moreCapacity')}
                     className="flex h-9 w-9 items-center justify-center rounded-full border border-ink bg-ink text-ink-foreground transition hover:opacity-90 active:scale-95 disabled:opacity-40"
                   >
                     <Plus size={15} />
@@ -231,14 +236,14 @@ export function ListingScheduleSection({
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-            Sessions
+            {t('schedule.sessions')}
             {upcomingSessionRequired && (
               <span className="text-destructive"> *</span>
             )}
           </span>
           {upcomingSessionRequired && (
             <span className="text-[11px] font-medium text-muted-foreground">
-              Required to publish
+              {t('requiredToPublish')}
             </span>
           )}
         </div>

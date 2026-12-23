@@ -1,6 +1,7 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import type { Session } from '../../types';
 import { formatDateShort } from '../../utils/format';
+import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 
 export function WalkInSessionPicker({
   availableDates,
@@ -20,14 +21,16 @@ export function WalkInSessionPicker({
   onSelectSession: (session: Session) => void;
 }) {
   const language = useLanguage();
+  const { t } = useHostGuestsTranslation();
   return (
     <>
       <div>
-        <p className="text-[13px] font-bold text-foreground">Session Date</p>
+        <p className="text-[13px] font-bold text-foreground">
+          {t('walkIn.date')}
+        </p>
         {availableDates.length === 0 ? (
           <p className="mt-2 rounded-2xl border border-border bg-secondary/60 px-3.5 py-2.5 text-[12px] text-muted-foreground">
-            No active sessions scheduled yet. Add a session in Edit Workshop
-            first.
+            {t('walkIn.noSessions')}
           </p>
         ) : (
           <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
@@ -56,7 +59,9 @@ export function WalkInSessionPicker({
 
       {availableDates.length > 0 && (
         <div>
-          <p className="text-[13px] font-bold text-foreground">Session Time</p>
+          <p className="text-[13px] font-bold text-foreground">
+            {t('walkIn.time')}
+          </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {sessionsForSelectedDate.map((session) => {
               const active = session.id === selectedSessionId;
@@ -88,7 +93,9 @@ export function WalkInSessionPicker({
                           : 'bg-secondary text-muted-foreground'
                     }`}
                   >
-                    {full ? 'Full' : `${session.remainingSeats} left`}
+                    {full
+                      ? t('walkIn.full')
+                      : t('walkIn.left', { count: session.remainingSeats })}
                   </span>
                 </button>
               );
