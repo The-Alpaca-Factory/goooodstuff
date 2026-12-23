@@ -178,11 +178,7 @@ export default function ProfilePage() {
                 className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60"
               >
                 <LogOut size={15} strokeWidth={2.1} aria-hidden="true" />
-                <span>
-                  {signingOut
-                    ? 'Signing out…'
-                    : 'Sign out · Try Sign Up / Log In'}
-                </span>
+                <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
               </button>
             )}
           </section>
