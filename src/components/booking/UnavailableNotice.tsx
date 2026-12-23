@@ -4,16 +4,9 @@ import { AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatPrice } from '../../utils/format';
 import type { UnavailableReason } from '../../utils/checkoutAvailability';
-
-const TITLES: Record<UnavailableReason, string> = {
-  removed: 'This listing is no longer open for bookings',
-  gone: 'This session is no longer open',
-  started: 'This session has already started',
-  cancelled: 'This session was cancelled',
-  full: 'This session is sold out',
-  short: 'Not enough seats left',
-  order: 'This order is no longer sold',
-};
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { Trans } from 'react-i18next';
+import { bookingErrorText } from './bookingText';
 
 interface UnavailableNoticeProps {
   reason: UnavailableReason;
@@ -40,6 +33,7 @@ export function UnavailableNotice({
   onChoose,
 }: UnavailableNoticeProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [showAccount, setShowAccount] = useState(false);
   // The QR card goes away with whatever was focused in it: focus moves here, scrolls to it and has it read out
@@ -47,9 +41,9 @@ export function UnavailableNotice({
 
   const detail =
     reason === 'order'
-      ? orderProblem
+      ? orderProblem && bookingErrorText(t, orderProblem)
       : reason === 'short'
-        ? `This session does not have enough seats for ${party}.`
+        ? t('unavailable.shortDetail', { party })
         : null;
 
   return (
@@ -66,22 +60,25 @@ export function UnavailableNotice({
         className="flex items-start gap-2 text-[14px] font-bold"
       >
         <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-        {TITLES[reason]}
+        {t(`unavailable.${reason}`)}
       </h2>
       <div id="unavailable-help" className="mt-1 space-y-1 text-amber-900/85">
         {detail && <p>{detail}</p>}
         {/* A Booking may exist (a lost answer, or an earlier one), so this never says there is none */}
         <p>
-          This order cannot be booked now.{' '}
-          {paid
-            ? 'If you already sent a Transfer Slip'
-            : 'If you already booked'}
-          , check{' '}
-          <Link to="/bookings" className="font-bold underline">
-            My Bookings
-          </Link>
-          {paid && ' first'}.
-          {paidTo && ' If you have not paid yet, please do not pay.'}
+          <Trans
+            t={t}
+            i18nKey={
+              !paid
+                ? 'unavailable.free'
+                : paidTo
+                  ? 'unavailable.paidDoNotPay'
+                  : 'unavailable.paid'
+            }
+            components={{
+              bookings: <Link to="/bookings" className="font-bold underline" />,
+            }}
+          />
         </p>
       </div>
 
@@ -92,10 +89,10 @@ export function UnavailableNotice({
           className="gs-btn w-full bg-brand px-4 text-brand-foreground"
         >
           {reason === 'removed'
-            ? 'Back to Discover'
+            ? t('common.backToDiscover')
             : reason === 'order'
-              ? 'Change your order'
-              : 'Choose another session'}
+              ? t('unavailable.changeOrder')
+              : t('unavailable.chooseSession')}
         </button>
         {paidTo && (
           <button
@@ -104,7 +101,7 @@ export function UnavailableNotice({
             onClick={() => setShowAccount((shown) => !shown)}
             className="rounded-xl border border-border bg-background px-3 py-2.5 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
           >
-            I already paid
+            {t('unavailable.alreadyPaid')}
           </button>
         )}
       </div>
@@ -113,10 +110,10 @@ export function UnavailableNotice({
         {paidTo && showAccount && (
           <dl className="mt-2.5 space-y-1.5 rounded-xl bg-background px-3 py-2.5 text-foreground">
             {(paidTo.firstAmount === paidTo.amount
-              ? [['Amount', paidTo.amount] as const]
+              ? [[t('unavailable.amount'), paidTo.amount] as const]
               : [
-                  ['Amount first shown', paidTo.firstAmount] as const,
-                  ['Amount now', paidTo.amount] as const,
+                  [t('unavailable.amountFirst'), paidTo.firstAmount] as const,
+                  [t('unavailable.amountNow'), paidTo.amount] as const,
                 ]
             ).map(([label, amount]) => (
               <div
@@ -130,14 +127,16 @@ export function UnavailableNotice({
               </div>
             ))}
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">Recipient</dt>
+              <dt className="text-muted-foreground">{t('common.recipient')}</dt>
               <dd className="min-w-0 text-right font-semibold wrap-anywhere">
                 {paidTo.name}
               </dd>
             </div>
             {paidTo.promptPayId && (
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">PromptPay ID</dt>
+                <dt className="text-muted-foreground">
+                  {t('common.promptPayId')}
+                </dt>
                 <dd className="font-mono font-bold">{paidTo.promptPayId}</dd>
               </div>
             )}

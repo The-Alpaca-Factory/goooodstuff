@@ -36,6 +36,7 @@ import {
   isSessionOpen,
   pickInitialSession,
 } from '../utils/bookingSessionSelection';
+import { useBookingTranslation } from '../i18n/useBookingTranslation';
 
 export default function BookingDatePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -44,6 +45,7 @@ export default function BookingDatePage() {
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
   const { authLoading, user } = useAuthSession();
+  const { t } = useBookingTranslation();
 
   const {
     liveListing: listing,
@@ -244,14 +246,14 @@ export default function BookingDatePage() {
   }, [hasPricingOptions, pricingOptions, maxSelectableSeats]);
 
   if (fetchingListing && !listing) {
-    return <LoadingScreen message="Loading upcoming sessions…" />;
+    return <LoadingScreen message={t('loading.sessions')} />;
   }
 
   if (!listing) {
     return (
       <CheckoutListingNotFound onRetry={() => void refreshListing()}>
         <p className="mt-2 text-sm text-muted-foreground">
-          We couldn&apos;t find this listing to schedule a booking.
+          {t('listingMissing.schedule')}
         </p>
       </CheckoutListingNotFound>
     );
@@ -372,14 +374,14 @@ export default function BookingDatePage() {
               state: createListingNavState(origin),
             })
           }
-          aria-label="Back to listing details"
+          aria-label={t('date.back')}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={18} />
         </button>
         <div className="min-w-0 flex-1">
           <h1 className="gs-title text-[26px] leading-none text-foreground">
-            Select date &amp; time
+            {t('date.title')}
           </h1>
           <p className="mt-1 truncate text-[13px] font-medium text-muted-foreground">
             {listing.title}
@@ -390,15 +392,15 @@ export default function BookingDatePage() {
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-3">
         {requiresSignIn && (
           <SignInNotice
-            title="Sign in to book your seats"
-            description="You'll need a Goooodstuff account to confirm your booking and receive your Ticket."
+            title={t('date.signInTitle')}
+            description={t('date.signInBody')}
           >
             <Link
               to={signIn.to}
               state={signIn.state}
               className="mt-2 inline-flex text-[12.5px] font-bold text-foreground underline decoration-[var(--brand)] decoration-2 underline-offset-4"
             >
-              Sign in now →
+              {t('date.signInNow')}
             </Link>
           </SignInNotice>
         )}

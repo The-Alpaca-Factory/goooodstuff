@@ -11,6 +11,11 @@ import {
 import { formatPrice } from '../../utils/format';
 import { QrImage } from '../QrImage';
 import type { Listing } from '../../types';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { Trans } from 'react-i18next';
+import { bookingErrorText, knownBookingError, filledText } from './bookingText';
+
+const QR_LOAD_FAILED = 'Could not load the PromptPay QR.';
 
 interface PromptPayQrCardProps {
   hostName: string;
@@ -51,6 +56,7 @@ export function PromptPayQrCard({
   ref,
 }: PromptPayQrCardProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   // A national ID is shown masked and cannot be copied
   const canCopyId = Boolean(
     staticPromptPay?.promptPayId && !staticPromptPay.promptPayIdMasked,
@@ -59,7 +65,7 @@ export function PromptPayQrCard({
     <section
       ref={ref}
       tabIndex={-1}
-      aria-label="Payment method"
+      aria-label={t('pay.methodLabel')}
       className="space-y-2"
     >
       <div className="flex items-center justify-between gap-2">
@@ -68,11 +74,11 @@ export function PromptPayQrCard({
             <QrCode size={14} aria-hidden="true" />
           </span>
           <h2 className="text-[14px] font-bold text-foreground">
-            Pay Host directly via PromptPay
+            {t('pay.directTitle')}
           </h2>
         </div>
         <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-          Card payments coming soon
+          {t('pay.cardSoon')}
         </span>
       </div>
 
@@ -94,7 +100,7 @@ export function PromptPayQrCard({
               className="inline-block h-1.5 w-1.5 rounded-full bg-sky-500"
               aria-hidden="true"
             />
-            PromptPay
+            {t('payment.promptPay')}
           </span>
         </div>
 
@@ -108,7 +114,11 @@ export function PromptPayQrCard({
                     failed={imageFailed}
                     onError={onImageError}
                     onRetry={onImageRetry}
-                    alt={`Static PromptPay QR for ${staticPromptPay.accountName || hostName}`}
+                    alt={t('pay.qrAlt', {
+                      name:
+                        staticPromptPay.accountName ||
+                        filledText(t, 'hostName', hostName),
+                    })}
                     size={208}
                     className="h-52 w-52"
                   />
@@ -116,17 +126,20 @@ export function PromptPayQrCard({
               </div>
 
               <div className="mt-3 rounded-2xl border border-promptpay/15 bg-promptpay/5 px-3.5 py-2.5 text-center text-[12px] leading-snug text-promptpay">
-                Scan in your banking app and enter{' '}
-                <strong className="font-extrabold tabular-nums">
-                  {formatPrice(totalPrice, language)}
-                </strong>{' '}
-                manually.
+                <Trans
+                  t={t}
+                  i18nKey="pay.scan"
+                  values={{ amount: formatPrice(totalPrice, language) }}
+                  components={{
+                    bold: <strong className="font-extrabold tabular-nums" />,
+                  }}
+                />
               </div>
 
               <div className="mt-3 space-y-1.5 rounded-2xl bg-secondary/75 px-3.5 py-2.5 text-[12px]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-muted-foreground">
-                    Exact Amount
+                    {t('pay.exactAmount')}
                   </span>
                   <span className="text-[15px] font-bold tabular-nums text-foreground">
                     {formatPrice(totalPrice, language)}
@@ -134,16 +147,17 @@ export function PromptPayQrCard({
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-muted-foreground">
-                    Recipient
+                    {t('common.recipient')}
                   </span>
                   <span className="truncate font-semibold text-foreground">
-                    {staticPromptPay.accountName || hostName}
+                    {staticPromptPay.accountName ||
+                      filledText(t, 'hostName', hostName)}
                   </span>
                 </div>
                 {staticPromptPay.promptPayId && (
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-muted-foreground">
-                      PromptPay ID
+                      {t('common.promptPayId')}
                     </span>
                     <span className="font-mono text-[12px] font-bold text-foreground">
                       {staticPromptPay.promptPayId}
@@ -153,8 +167,7 @@ export function PromptPayQrCard({
               </div>
 
               <p className="mt-2.5 text-center text-[11px] leading-snug text-muted-foreground">
-                Works with K PLUS, SCB EASY, Krungthai NEXT, Bualuang mBanking,
-                or any Thai banking app
+                {t('pay.banks')}
               </p>
 
               <div
@@ -177,7 +190,7 @@ export function PromptPayQrCard({
                   ) : (
                     <Download size={13} aria-hidden="true" />
                   )}
-                  Save QR
+                  {t('pay.saveQr')}
                 </button>
                 {canCopyId && (
                   <button
@@ -201,7 +214,7 @@ export function PromptPayQrCard({
                     ) : (
                       <Copy size={13} aria-hidden="true" />
                     )}
-                    Copy ID
+                    {t('pay.copyId')}
                   </button>
                 )}
               </div>
@@ -214,13 +227,15 @@ export function PromptPayQrCard({
                 aria-hidden="true"
               />
               <p className="mt-2 text-[13px] font-bold text-foreground">
-                {paymentError
-                  ? 'Cannot show the PromptPay QR'
-                  : 'Host PromptPay QR unavailable'}
+                {paymentError ? t('pay.qrErrorTitle') : t('pay.qrMissingTitle')}
               </p>
               <p className="mt-1 max-w-[260px] text-[12px] text-muted-foreground">
-                {paymentError ??
-                  "This Host hasn't added their Static PromptPay QR yet, so paid checkout is currently unavailable."}
+                {paymentError
+                  ? bookingErrorText(
+                      t,
+                      knownBookingError(paymentError, QR_LOAD_FAILED),
+                    )
+                  : t('pay.qrMissingBody')}
               </p>
               {paymentError && (
                 <button
@@ -228,7 +243,7 @@ export function PromptPayQrCard({
                   onClick={onRetry}
                   className="mt-3 rounded-xl border border-border bg-background px-4 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
                 >
-                  Try again
+                  {t('common.tryAgain')}
                 </button>
               )}
             </div>

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { changeAppLanguage } from '../../src/i18n/i18n';
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -56,6 +57,7 @@ const session: Session = {
   status: 'open',
 };
 
+const SOLD_OUT = 'This session is sold out or no longer open';
 const NAME = '#booking-guest-name';
 const CONTACT = '#booking-guest-contact';
 const NOTE = '#booking-guest-note';
@@ -178,6 +180,27 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+describe('Review Booking: language change (#666)', () => {
+  afterEach(() => act(() => changeAppLanguage('en')));
+
+  it('keeps the Checkout in progress and translates the shown error', async () => {
+    await render();
+    await type(NAME, 'Panisara');
+    await type(NOTE, 'Vegan');
+    await act(async () => cta().click());
+    expect(contactError()).toBe(CONTACT_ERROR);
+
+    await act(() => changeAppLanguage('th'));
+
+    expect(field(NAME).value).toBe('Panisara');
+    expect(field(NOTE).value).toBe('Vegan');
+    expect(contactError()).toBe(
+      'กรุณากรอกเบอร์โทรศัพท์ในไทยหรือ LINE ID เพื่อให้โฮสต์ติดต่อคุณได้',
+    );
+    expect(container.textContent).toContain('ตรวจสอบการจอง');
+  });
 });
 
 describe('Review Booking: prefill', () => {
@@ -434,10 +457,10 @@ describe('Review Booking: free Booking', () => {
   });
 
   it('shows the service error and refreshes the Listing', async () => {
-    mocks.createFree.mockResolvedValue({ booking: null, error: 'Sold out' });
+    mocks.createFree.mockResolvedValue({ booking: null, error: SOLD_OUT });
     await render({ guest: { contact: '081' } });
     await clickCta();
-    expect(submitError()).toBe('Sold out');
+    expect(submitError()).toBe(SOLD_OUT);
     expect(mocks.updateProfile).not.toHaveBeenCalled();
     expect(mocks.refreshListing).toHaveBeenCalledTimes(1);
     expect(lastPath).toBeNull();
@@ -453,10 +476,10 @@ describe('Review Booking: free Booking', () => {
   });
 
   it('clears an earlier error when the contact check passes again', async () => {
-    mocks.createFree.mockResolvedValueOnce({ booking: null, error: 'Nope' });
+    mocks.createFree.mockResolvedValueOnce({ booking: null, error: SOLD_OUT });
     await render({ guest: { contact: '081' } });
     await clickCta();
-    expect(submitError()).toBe('Nope');
+    expect(submitError()).toBe(SOLD_OUT);
     mocks.createFree.mockResolvedValueOnce({
       booking: { id: 'b2' },
       error: null,

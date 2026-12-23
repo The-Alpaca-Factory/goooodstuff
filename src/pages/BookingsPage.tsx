@@ -25,17 +25,15 @@ import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { countBookingsByTab, filterBookingsByTab } from '../utils/bookingsList';
 import type { Booking, BookingTab } from '../types';
+import { useBookingTranslation } from '../i18n/useBookingTranslation';
 
-const TABS: Array<{ id: BookingTab; label: string }> = [
-  { id: 'upcoming', label: 'Upcoming' },
-  { id: 'completed', label: 'Completed' },
-  { id: 'cancelled', label: 'Cancelled' },
-];
+const TABS: BookingTab[] = ['upcoming', 'completed', 'cancelled'];
 
 const EMPTY_BOOKINGS: LiveBooking[] = [];
 
 export default function BookingsPage() {
   const navigate = useNavigate();
+  const { t } = useBookingTranslation();
   const { authLoading, user, offlineUserId } = useAuthSession();
 
   const [activeTab, setActiveTab] = useState<BookingTab>('upcoming');
@@ -49,7 +47,6 @@ export default function BookingsPage() {
   // Retry and a remount after a failure show the loading screen again, as before; a background refresh does not
   const loadingLive =
     Boolean(user) && (query.isPending || (query.isError && query.isFetching));
-  const loadError = query.isError ? query.error.message : null;
 
   // With no connection and nothing in memory, the saved copy of upcoming Bookings stands in (#447)
   const online = useOnline();
@@ -95,20 +92,22 @@ export default function BookingsPage() {
         <button
           type="button"
           onClick={() => navigate('/discover')}
-          aria-label="Back to Discover"
+          aria-label={t('common.backToDiscover')}
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={18} />
         </button>
 
-        <h1 className="gs-title text-[26px] text-foreground">My Bookings</h1>
+        <h1 className="gs-title text-[26px] text-foreground">
+          {t('bookings.title')}
+        </h1>
 
         <div className="flex items-center gap-2">
           <NotificationBell from="/bookings" />
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            aria-label="Open menu"
+            aria-label={t('common:openMenu')}
             className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
           >
             <Menu size={21} />
@@ -121,9 +120,9 @@ export default function BookingsPage() {
           <div
             className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
             role="tablist"
-            aria-label="Booking status filter"
+            aria-label={t('bookings.tabsLabel')}
           >
-            {TABS.map(({ id, label }) => {
+            {TABS.map((id) => {
               const active = activeTab === id;
               const count = counts[id];
               return (
@@ -139,7 +138,7 @@ export default function BookingsPage() {
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <span>{label}</span>
+                  <span>{t(`bookings.${id}`)}</span>
                   {count > 0 && (
                     <span
                       className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
@@ -178,11 +177,8 @@ export default function BookingsPage() {
               </div>
             )}
           </div>
-        ) : loadError ? (
-          <BookingsLoadError
-            message={loadError}
-            onRetry={() => void query.refetch()}
-          />
+        ) : query.isError ? (
+          <BookingsLoadError onRetry={() => void query.refetch()} />
         ) : filteredBookings.length === 0 ? (
           <BookingsEmptyTab activeTab={activeTab} />
         ) : (

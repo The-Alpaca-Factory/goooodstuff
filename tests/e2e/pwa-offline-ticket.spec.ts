@@ -3,6 +3,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { BrowserContext, Page } from '@playwright/test';
+import th from '../../src/i18n/locales/th/booking';
 import { test, expect } from './fixtures';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
@@ -251,6 +252,44 @@ test.describe('Offline Tickets (#447)', () => {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
+    await context.close();
+  });
+
+  test('a Ticket saved in English shows in Thai after a language change, also offline (#666)', async ({
+    browser,
+  }) => {
+    const booking = await book();
+    const context = await guestContext(browser);
+    const page = await context.newPage();
+    await openTicketOnline(page, booking.id);
+    await page.close();
+
+    await context.setOffline(true);
+    // What a switch to Thai leaves on the device: the choice, and that the setting is on
+    await context.addCookies([
+      {
+        name: 'goooodstuff_lang',
+        value: 'th',
+        url: test.info().project.use.baseURL!,
+      },
+    ]);
+    await context.addInitScript(() =>
+      window.localStorage.setItem('goooodstuff_language', '{"on":true}'),
+    );
+    const restarted = await context.newPage();
+    await restarted.goto(`/booking/${booking.id}/ticket`);
+    await expect(
+      restarted.getByRole('heading', { name: th.ticket.headerGoing }),
+    ).toBeVisible();
+    await expect(restarted.getByText(th.ticket.show)).toBeVisible();
+    await expect(
+      restarted.getByText(booking.ticket_code).first(),
+    ).toBeVisible();
+    await restarted.goto('/bookings');
+    await expect(
+      restarted.getByRole('heading', { name: th.bookings.title }),
+    ).toBeVisible();
+    await expect(restarted.getByText(th.ticket.open).first()).toBeVisible();
     await context.close();
   });
 

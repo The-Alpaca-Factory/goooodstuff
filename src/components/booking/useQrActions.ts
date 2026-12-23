@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PromptPayQrConfig } from '../../types';
 import { copyTextAfter } from '../../utils/browserActions';
 import { savePromptPayQr } from '../../utils/promptpayQrDownload';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 // A second tap this soon after an action is the same double tap
 const REPEAT_TAP_MS = 500;
@@ -25,6 +26,7 @@ export function useQrActions({
   check,
   showToast,
 }: QrActionsInput) {
+  const { t } = useBookingTranslation();
   const [busy, setBusy] = useState<QrAction | null>(null);
   const [copiedId, setCopiedId] = useState(false);
   const busyRef = useRef(false);
@@ -65,11 +67,7 @@ export function useQrActions({
       const saved =
         Boolean(link) && (await savePromptPayQr(link!, slug, onPage));
       if (!onPage()) return;
-      showToast(
-        saved
-          ? 'PromptPay QR saved'
-          : 'Could not save the PromptPay QR. Take a screenshot instead.',
-      );
+      showToast(saved ? t('pay.qrSaved') : t('pay.qrSaveFailed'));
     });
 
   const copyId = () =>
@@ -81,11 +79,11 @@ export function useQrActions({
       window.clearTimeout(timerRef.current);
       setCopiedId(result === 'copied');
       if (result === 'failed') {
-        showToast('Could not copy the PromptPay ID');
+        showToast(t('pay.idCopyFailed'));
         return;
       }
       timerRef.current = window.setTimeout(() => setCopiedId(false), 1800);
-      showToast('PromptPay ID copied');
+      showToast(t('pay.idCopied'));
     });
 
   return {

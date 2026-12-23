@@ -61,9 +61,18 @@ import {
   pickCheckoutSession,
   pickCheckoutTime,
 } from '../utils/bookingSessionSelection';
+import { useBookingTranslation } from '../i18n/useBookingTranslation';
+import {
+  bookingErrorText,
+  knownBookingError,
+} from '../components/booking/bookingText';
+
+const CONFIRM_FAILED =
+  'Unable to confirm your booking right now. Please try again.';
 
 export default function BookingReviewPage() {
   const { slug } = useParams<{ slug: string }>();
+  const { t } = useBookingTranslation();
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -249,7 +258,7 @@ export default function BookingReviewPage() {
   }, [hasPricingOptions, listingLoaded, maxGuests, adults, youths]);
 
   if (fetchingListing && !listing) {
-    return <LoadingScreen message="Loading booking details…" />;
+    return <LoadingScreen message={t('loading.details')} />;
   }
 
   if (!listing) {
@@ -399,7 +408,7 @@ export default function BookingReviewPage() {
     if (slug) invalidateListingCache(slug);
 
     if (outcome.kind === 'check_failed') {
-      setSubmitError(outcome.error);
+      setSubmitError(knownBookingError(outcome.error, CONFIRM_FAILED));
       return;
     }
     const { booking, error } =
@@ -411,8 +420,7 @@ export default function BookingReviewPage() {
       setSubmitError(
         outcome.kind === 'created' && outcome.lostConnection
           ? LOST_CONNECTION_MESSAGE
-          : (error ??
-              'Unable to confirm your booking right now. Please try again.'),
+          : knownBookingError(error, CONFIRM_FAILED),
       );
       // Refresh listing so seat counts stay accurate if sold out concurrently
       if (slug) await refreshListing();
@@ -424,7 +432,7 @@ export default function BookingReviewPage() {
       contact: trimmedContact,
     });
     void refreshProfileAndStudio();
-    showToast('Booking confirmed! Your Ticket is ready.');
+    showToast(t('review.confirmedToast'));
     navigate(`/booking/${booking.id}/ticket`, {
       replace: true,
       state: { justBooked: true },
@@ -513,19 +521,21 @@ export default function BookingReviewPage() {
               },
             )
           }
-          aria-label="Back to date selection"
+          aria-label={t('review.back')}
           className="absolute left-5 flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={20} />
         </button>
-        <h1 className="gs-title text-[26px] text-foreground">Review Booking</h1>
+        <h1 className="gs-title text-[26px] text-foreground">
+          {t('review.title')}
+        </h1>
       </header>
 
       <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-8 pt-2">
         {requiresSignIn && (
           <SignInNotice
-            title="Sign in to confirm your booking"
-            description="Your Ticket will be saved to your account so you can access it anytime."
+            title={t('review.signInTitle')}
+            description={t('review.signInBody')}
           />
         )}
 
@@ -591,7 +601,7 @@ export default function BookingReviewPage() {
               className="mt-0.5 shrink-0"
               aria-hidden="true"
             />
-            <span>{submitError}</span>
+            <span>{bookingErrorText(t, submitError)}</span>
           </div>
         )}
       </div>
