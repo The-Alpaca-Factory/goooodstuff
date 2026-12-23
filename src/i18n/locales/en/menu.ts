@@ -14,8 +14,7 @@ const menu = {
   adminNav: 'Admin',
   adminVerification: 'Admin Verification',
   adminBadge: 'Admin',
-  signOutAs: 'Sign Out ({{account}})',
-  account: 'Account',
+  accountNav: 'Account',
   about: 'Curated local experiences in Bangkok',
 } as const;
 

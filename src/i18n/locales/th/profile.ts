@@ -4,7 +4,8 @@ import type { SameKeys } from '../shape';
 const profile: SameKeys<typeof en> = {
   loading: 'กำลังโหลดโปรไฟล์ของคุณ…',
   loadFailed: 'โหลดโปรไฟล์ของคุณไม่สำเร็จ',
-  signOutButton: 'ออกจากระบบ · ลองสมัครหรือเข้าสู่ระบบ',
+  signOutButton: 'ออกจากระบบ',
+  signingOut: 'กำลังออกจากระบบ…',
   version: 'เวอร์ชัน',
   language: {
     title: 'ภาษา',

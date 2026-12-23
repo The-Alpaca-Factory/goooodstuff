@@ -17,8 +17,7 @@ const menu: SameKeys<typeof en> = {
   adminNav: 'ผู้ดูแลระบบ',
   adminVerification: 'การตรวจสอบโฮสต์',
   adminBadge: 'ผู้ดูแลระบบ',
-  signOutAs: 'ออกจากระบบ ({{account}})',
-  account: 'บัญชี',
+  accountNav: 'บัญชี',
   about: 'กิจกรรมท้องถิ่นคัดสรรในกรุงเทพฯ',
 };
 

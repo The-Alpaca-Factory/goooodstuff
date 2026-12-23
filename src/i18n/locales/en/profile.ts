@@ -1,7 +1,8 @@
 const profile = {
   loading: 'Loading your profile…',
   loadFailed: 'We could not load your profile.',
-  signOutButton: 'Sign out · Try Sign Up / Log In',
+  signOutButton: 'Sign out',
+  signingOut: 'Signing out…',
   version: 'Version',
   language: {
     title: 'Language',

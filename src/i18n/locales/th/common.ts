@@ -6,7 +6,6 @@ const common: SameKeys<typeof en> = {
   myProfile: 'โปรไฟล์ของฉัน',
   signIn: 'เข้าสู่ระบบ',
   signInOrCreate: 'เข้าสู่ระบบ / สร้างบัญชี',
-  signingOut: 'กำลังออกจากระบบ…',
   signedOut: 'ออกจากระบบแล้ว',
   retry: 'ลองอีกครั้ง',
   syncFailed: 'ซิงค์โปรไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง',

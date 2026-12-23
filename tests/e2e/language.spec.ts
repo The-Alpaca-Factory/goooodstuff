@@ -109,11 +109,13 @@ test.describe('App Language (#660)', () => {
         .toContain('goooodstuff_lang=th; Path=/; Max-Age=31536000');
     }
     await page.getByRole('button', { name: 'เปิดเมนู' }).click();
-    await expect(
-      page
-        .getByRole('dialog', { name: 'เมนูนำทาง' })
-        .getByRole('link', { name: 'โปรไฟล์ของฉัน' }),
-    ).toBeVisible();
+    // Signed out: the menu row is the way to the switch
+    await page
+      .getByRole('dialog', { name: 'เมนูนำทาง' })
+      .getByRole('navigation', { name: 'บัญชี' })
+      .getByRole('link', { name: 'โปรไฟล์ของฉัน' })
+      .click();
+    await expect(choice(page, 'English')).toBeVisible();
     await page.context().close();
   });
 

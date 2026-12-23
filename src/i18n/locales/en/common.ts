@@ -4,7 +4,6 @@ const common = {
   myProfile: 'My Profile',
   signIn: 'Sign In',
   signInOrCreate: 'Sign In / Create Account',
-  signingOut: 'Signing out…',
   signedOut: 'Signed out',
   retry: 'Retry',
   syncFailed: 'Could not sync profile changes — please retry',

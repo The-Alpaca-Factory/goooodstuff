@@ -14,6 +14,7 @@ import {
   type AppStoreContextValue,
 } from '../../src/store/appStore';
 import ProfilePage from '../../src/pages/ProfilePage';
+import { changeAppLanguage } from '../../src/i18n/i18n';
 import { AuthFake, type AuthFakeValue } from './fakes/authFake';
 
 (
@@ -161,6 +162,51 @@ describe('Profile page before the profile has loaded', () => {
     expect(patch).not.toHaveProperty('favorite_neighborhoods');
     expect(patch.contact_phone_or_line).toBe('0812345678');
   });
+});
+
+const signOutButton = () =>
+  [...container.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Sign out',
+  );
+
+describe('Sign out on My Profile', () => {
+  it.each(['failed', 'loading'] as const)(
+    'shows for a signed-in User while the profile is %s',
+    (status) => {
+      mount(makeAuth(status, null));
+      expect(signOutButton()).toBeDefined();
+    },
+  );
+
+  it.each([true, false])(
+    'does not show for a signed-out person (authLoading %s)',
+    (authLoading) => {
+      mount({
+        ...makeAuth('ready', null, authLoading),
+        user: null,
+      } as AuthFakeValue);
+      expect(signOutButton()).toBeUndefined();
+    },
+  );
+});
+
+describe('Sign out on My Profile in Thai (#660)', () => {
+  afterEach(async () => {
+    await changeAppLanguage('en');
+  });
+
+  it.each(['failed', 'loading'] as const)(
+    'has a translated button and no raw key while the profile is %s',
+    async (status) => {
+      await changeAppLanguage('th');
+      mount(makeAuth(status, null));
+      const labels = [...container.querySelectorAll('button')].map(
+        (b) => b.textContent,
+      );
+      expect(labels).toContain('ออกจากระบบ');
+      expect(container.textContent).not.toMatch(/signOutButton|loadFailed/);
+    },
+  );
 });
 
 describe('hydrating a signed-in User', () => {
