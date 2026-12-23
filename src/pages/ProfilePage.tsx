@@ -98,6 +98,19 @@ export default function ProfilePage() {
     [profile.savedAreas],
   );
 
+  // From the session, not the profile: a User whose profile does not load can still sign out
+  const signOutButton = (Boolean(user) || signingOut) && (
+    <button
+      type="button"
+      onClick={() => void signOut()}
+      disabled={signingOut}
+      className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60"
+    >
+      <LogOut size={15} strokeWidth={2.1} aria-hidden="true" />
+      <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+    </button>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <header className="relative flex shrink-0 items-center justify-center px-5 pb-3 pt-5">
@@ -112,10 +125,17 @@ export default function ProfilePage() {
         <h1 className="gs-title text-[26px] text-foreground">My Profile</h1>
       </header>
 
-      {showLoading ? (
-        <LoadingScreen message="Loading your profile…" />
-      ) : profileStatus === 'failed' ? (
-        <ProfileLoadError onRetry={retryProfile} />
+      {showLoading || profileStatus === 'failed' ? (
+        <>
+          {showLoading ? (
+            <LoadingScreen message="Loading your profile…" />
+          ) : (
+            <ProfileLoadError onRetry={retryProfile} />
+          )}
+          {signOutButton && (
+            <div className="shrink-0 px-5 pb-10">{signOutButton}</div>
+          )}
+        </>
       ) : (
         <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-10 pt-3">
           <ProfileHero
@@ -171,15 +191,7 @@ export default function ProfilePage() {
                 <span>Sign In / Create Account</span>
               </Link>
             ) : (
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                disabled={signingOut}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60"
-              >
-                <LogOut size={15} strokeWidth={2.1} aria-hidden="true" />
-                <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
-              </button>
+              signOutButton
             )}
           </section>
 

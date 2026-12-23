@@ -136,7 +136,8 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
         />
 
         <aside className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[310px] flex-col justify-between gap-5 overflow-y-auto bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-2xl">
-          <div>
+          {/* The rows scroll so My Profile stays in view; min-h lets the whole drawer scroll on a very short screen */}
+          <div className="-mx-6 min-h-40 flex-1 overflow-y-auto px-6">
             <div className="flex items-start justify-between">
               <Link
                 to="/discover"
