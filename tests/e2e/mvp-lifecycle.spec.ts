@@ -500,7 +500,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     if (hostUser) {
       await listAndRemoveUserStorage(
         adminClient,
-        'promptpay-qrs',
+        'promptpay-qrs-private',
         hostUser.id,
       ).catch(() => {});
       await listAndRemoveUserStorage(

@@ -198,10 +198,13 @@ test.describe('Saving a Listing while a new PromptPay QR uploads', () => {
     });
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(/storage\/v1\/object\/promptpay-qrs\//, async (route) => {
-      await held;
-      await route.continue();
-    });
+    await page.route(
+      /storage\/v1\/object\/promptpay-qrs-private\//,
+      async (route) => {
+        await held;
+        await route.continue();
+      },
+    );
 
     await page.goto(`/host/${slug}/edit?step=3`);
     const preview = page.getByAltText('Uploaded PromptPay QR preview');
