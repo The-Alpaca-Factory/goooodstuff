@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendPush = vi.hoisted(() => vi.fn());
-vi.mock('../../../worker/push', () => ({ sendPush }));
+vi.mock('../../../worker/push', () => ({
+  sendPush,
+  isPushEnabled: () => true,
+}));
+// The pushes go out after the response, once the language is read
+const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 import {
   NOTIFICATION_KINDS,
@@ -220,6 +225,7 @@ describe('push from the lifecycle route', () => {
     async (event, caller, status, total, recipient) => {
       const res = await call(as(caller, status, { total }), event);
       expect(res.status).toBe(200);
+      await settle();
       expect(sendPush).toHaveBeenCalledTimes(1);
       expect(sendPush.mock.calls[0][1]).toBe(recipient);
       expect(sendPush.mock.calls[0][2].tag).toBe(`${event}:b1`);
@@ -228,6 +234,7 @@ describe('push from the lifecycle route', () => {
 
   it('does not tell the Host when the Host approves by hand', async () => {
     await call(as('host', 'confirmed'), 'booking_approved');
+    await settle();
     expect(sendPush.mock.calls.map((c) => c[1])).toEqual(['guest']);
   });
 
@@ -241,6 +248,7 @@ describe('push from the lifecycle route', () => {
     const res = await call(ctx, 'free_booking_confirmed');
     expect(res.status).toBe(200);
     expect(fetchImpl).not.toHaveBeenCalled();
+    await settle();
     expect(sendPush).toHaveBeenCalledTimes(1);
   });
 
@@ -254,6 +262,7 @@ describe('push from the lifecycle route', () => {
       'slip_uploaded',
     );
     expect(res.status).toBe(200);
+    await settle();
     expect(sendPush).not.toHaveBeenCalled();
   });
 
@@ -263,6 +272,7 @@ describe('push from the lifecycle route', () => {
       SLIP_CHECK_QUEUE: { send: async () => {} },
     } as unknown as Partial<Env>;
     await call(as('host', 'rejected', { env }), 'booking_rejected');
+    await settle();
     expect(sendPush).toHaveBeenCalledTimes(1);
   });
 
@@ -302,6 +312,7 @@ describe('push from the lifecycle route', () => {
         }).userClient;
       }
       expect((await call(ctx, event)).status).toBe(code);
+      await settle();
       expect(sendPush).not.toHaveBeenCalled();
     });
 
@@ -311,6 +322,7 @@ describe('push from the lifecycle route', () => {
         'free_booking_confirmed',
       );
       expect(res.status).toBe(409);
+      await settle();
       expect(sendPush).not.toHaveBeenCalled();
     });
 
@@ -320,6 +332,7 @@ describe('push from the lifecycle route', () => {
         createdAt: new Date(Date.now() - 11 * 60 * 1000).toISOString(),
       });
       expect((await call(ctx, 'free_booking_confirmed')).status).toBe(409);
+      await settle();
       expect(sendPush).not.toHaveBeenCalled();
     });
 
@@ -329,6 +342,7 @@ describe('push from the lifecycle route', () => {
         createdAt: new Date(Date.now() - 9 * 60 * 1000).toISOString(),
       });
       expect((await call(ctx, 'free_booking_confirmed')).status).toBe(200);
+      await settle();
       expect(sendPush).toHaveBeenCalledTimes(1);
     });
 
@@ -336,6 +350,7 @@ describe('push from the lifecycle route', () => {
       expect(
         (await call(as('host', 'pending_verification'), 'slip_overdue')).status,
       ).toBe(403);
+      await settle();
       expect(sendPush).not.toHaveBeenCalled();
     });
   });
@@ -370,6 +385,7 @@ describe('push from the lifecycle route', () => {
       });
       const res = await call(ctx, 'booking_approved');
       expect(res.status).toBe(502);
+      await settle();
       expect(sendPush).toHaveBeenCalledTimes(1);
       error.mockRestore();
     });
@@ -385,6 +401,7 @@ describe('push from the lifecycle route', () => {
         }).userClient;
       const res = await call(ctx, 'slip_uploaded');
       expect(res.status).toBe(422);
+      await settle();
       expect(sendPush).toHaveBeenCalledTimes(1);
     });
   });
