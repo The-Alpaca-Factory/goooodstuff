@@ -2,16 +2,15 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendPush = vi.hoisted(() => vi.fn());
-vi.mock('../../../worker/push', () => ({
-  sendPush,
-  isPushEnabled: () => true,
-}));
+const isPushEnabled = vi.hoisted(() => vi.fn(() => true));
+vi.mock('../../../worker/push', () => ({ sendPush, isPushEnabled }));
 
 import {
   PUSH_KINDS,
   buildBookingPushes,
   sendBookingPushes,
 } from '../../../worker/bookingPush';
+import { clearFeatureFlagCache } from '../../../worker/featureFlags';
 import type { Env, RouteContext } from '../../../worker/types';
 
 const rows = {
@@ -139,18 +138,24 @@ function context(
 ) {
   const pending: Promise<unknown>[] = [];
   const inIds = vi.fn(read);
+  const select = vi.fn(() => ({ in: inIds }));
+  const from = vi.fn(() => ({ select }));
   const ctx = {
     env: { FLAG_OVERRIDES: flags } as Env,
     fetch,
-    createServiceClient: () =>
-      ({
-        from: () => ({ select: () => ({ in: inIds }) }),
-      }) as unknown as SupabaseClient,
+    createServiceClient: () => ({ from }) as unknown as SupabaseClient,
     waitUntil: (promise: Promise<unknown>) => {
       pending.push(promise);
     },
   } as unknown as RouteContext;
-  return { ctx, inIds, done: () => Promise.all(pending) };
+  return {
+    ctx,
+    from,
+    select,
+    inIds,
+    pending,
+    done: () => Promise.all(pending),
+  };
 }
 
 const saved = (guest: string | null, host: string | null) => async () => ({
@@ -180,9 +185,11 @@ describe('reading the saved language', () => {
     sendBookingPushes(ctx, 'booking_approved', rows, 'slip_check');
 
   it('reads all recipients with one query', async () => {
-    const { ctx, inIds, done } = context(saved('th', 'en'));
+    const { ctx, from, select, inIds, done } = context(saved('th', 'en'));
     send(ctx);
     await done();
+    expect(from).toHaveBeenCalledWith('profiles');
+    expect(select).toHaveBeenCalledWith('id, language');
     expect(inIds).toHaveBeenCalledTimes(1);
     expect(inIds).toHaveBeenCalledWith('id', ['guest', 'host']);
     expect(titles()).toEqual([
@@ -233,10 +240,51 @@ describe('reading the saved language', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { ctx, done } = context(() => new Promise<never>(() => {}));
     send(ctx);
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(sendPush).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     await done();
     expect(titles()).toEqual(ENGLISH);
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('waits for a slow flag answer and then sends Thai', async () => {
+    vi.useFakeTimers();
+    clearFeatureFlagCache();
+    const { ctx, done } = context(saved('th', 'th'));
+    ctx.env = { POSTHOG_KEY: 'phc_test' } as Env;
+    ctx.fetch = (() =>
+      new Promise<Response>((resolve) => {
+        setTimeout(
+          () =>
+            resolve(
+              Response.json({ flags: { 'thai-language': { enabled: true } } }),
+            ),
+          1_200,
+        );
+      })) as typeof fetch;
+    send(ctx);
+    await vi.advanceTimersByTimeAsync(1_200);
+    await done();
+    expect(titles()).toEqual([
+      ['guest', 'ยืนยันการจองแล้ว'],
+      ['host', 'มีการจองใหม่ที่ยืนยันแล้ว'],
+    ]);
+    clearFeatureFlagCache();
+  });
+
+  it('starts no work and reads nothing while push is off', () => {
+    isPushEnabled.mockReturnValueOnce(false);
+    clearFeatureFlagCache();
+    const { ctx, from, pending } = context(saved('th', 'th'));
+    const flagFetch = vi.fn();
+    ctx.env = { POSTHOG_KEY: 'phc_test' } as Env;
+    ctx.fetch = flagFetch as unknown as typeof fetch;
+    send(ctx);
+    expect(pending).toHaveLength(0);
+    expect(flagFetch).not.toHaveBeenCalled();
+    expect(from).not.toHaveBeenCalled();
+    expect(sendPush).not.toHaveBeenCalled();
   });
 
   it('returns before the read ends, so nothing waits for it', () => {

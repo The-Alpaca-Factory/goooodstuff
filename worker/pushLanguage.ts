@@ -9,7 +9,7 @@ import type { RouteContext } from './types';
 
 export type PushLanguages = ReadonlyMap<string, Language>;
 
-const READ_TIMEOUT_MS = 1_000;
+const READ_TIMEOUT_MS = 3_000;
 
 type LanguageContext = Pick<
   RouteContext,
