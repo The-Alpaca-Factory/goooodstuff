@@ -183,8 +183,8 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
 
   const slugPath = () => encodeURIComponent(listingSlug);
 
-  // Signed out on Review with the second Session, two Seats, and every detail typed in
-  async function fillReviewSignedOut(page: Page) {
+  // Review with the second Session, two Seats, and every detail typed in
+  async function fillReview(page: Page) {
     await page.goto(
       `/listings/${slugPath()}/review?sessionId=${sessionIds[1]}&adults=1&youth=0`,
     );
@@ -209,7 +209,7 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
   test('password sign-in from Review keeps Session, Seats, name, contact and note', async ({
     page,
   }) => {
-    await fillReviewSignedOut(page);
+    await fillReview(page);
     await page.getByRole('button', { name: 'SIGN IN TO BOOK' }).click();
     await expect(page).toHaveURL(/\/login/);
 
@@ -226,7 +226,7 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
   test('Back from login without signing in keeps the details on Review (#629)', async ({
     page,
   }) => {
-    await fillReviewSignedOut(page);
+    await fillReview(page);
     await page.getByRole('button', { name: 'SIGN IN TO BOOK' }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.goBack();
@@ -264,7 +264,7 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
     context,
     baseURL,
   }) => {
-    await fillReviewSignedOut(page);
+    await fillReview(page);
     await page.getByRole('button', { name: 'SIGN IN TO BOOK' }).click();
     await expect(page).toHaveURL(/\/login/);
     const redirect = new URL(page.url()).searchParams.get('redirect');
@@ -340,6 +340,29 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
       GUEST_CONTACT,
     );
     await expect(page.locator('#booking-guest-note')).toHaveValue(GUEST_NOTE);
+  });
+
+  test('Review, back to the date step, then Review keeps the details (#690)', async ({
+    page,
+    context,
+  }) => {
+    await context.addInitScript(
+      ({ key, serialized }) => {
+        window.localStorage.setItem(key, serialized);
+      },
+      { key: SUPABASE_STORAGE_KEY, serialized: JSON.stringify(guestSession) },
+    );
+    await fillReview(page);
+
+    for (const leaveReview of [
+      page.getByRole('button', { name: 'Back to date selection' }),
+      page.getByRole('link', { name: 'Edit', exact: true }),
+    ]) {
+      await leaveReview.click();
+      await expect(page).toHaveURL(new RegExp(`/listings/${slugPath()}/book`));
+      await page.getByRole('button', { name: /continue/i }).click();
+      await expectReviewKept(page);
+    }
   });
 
   test('the contact pre-fill skips an email saved on the profile', async ({
