@@ -1,3 +1,4 @@
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { Sparkles } from 'lucide-react';
 import { ALL_CATEGORIES } from '../../data/listings';
 import { CategoryIcon } from '../CategoryIcon';
@@ -14,14 +15,15 @@ export function InterestsSection({
   onToggleInterest,
   onRemoveCustomCategory,
 }: InterestsSectionProps) {
+  const { t } = useProfileTranslation();
   return (
-    <section aria-label="Your Interests">
+    <section aria-label={t('interests.title')}>
       <div className="flex items-baseline justify-between">
         <h3 className="text-[15px] font-bold text-foreground">
-          Your Interests
+          {t('interests.title')}
         </h3>
         <span className="text-xs font-medium text-muted-foreground">
-          Tap to personalize
+          {t('interests.hint')}
         </span>
       </div>
 
@@ -47,7 +49,7 @@ export function InterestsSection({
                   selected ? 'text-[var(--brand)]' : 'text-muted-foreground'
                 }
               />
-              <span>{category}</span>
+              <span>{t(`common:category.${category}`)}</span>
             </button>
           );
         })}
@@ -58,7 +60,7 @@ export function InterestsSection({
             type="button"
             onClick={() => onRemoveCustomCategory(customLabel)}
             aria-pressed={true}
-            title="Tap to remove"
+            title={t('interests.remove')}
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink)] bg-[var(--ink)] px-4 py-2 text-[13px] font-semibold text-[var(--ink-foreground)] shadow-xs transition active:scale-95"
           >
             <Sparkles

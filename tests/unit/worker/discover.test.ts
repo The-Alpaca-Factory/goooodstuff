@@ -6,6 +6,7 @@ import {
   resetDiscoverCache,
   serializeForScript,
 } from '../../../worker/discover';
+import { clearFeatureFlagCache } from '../../../worker/featureFlags';
 import { INJECTED_LISTINGS_ELEMENT_ID } from '../../../src/services/listingCardQuery';
 
 const PAGE =
@@ -30,6 +31,12 @@ class FakeHTMLRewriter {
                 /<script data-early-listings>.*?<\/script>/,
                 '',
               );
+            },
+          });
+        } else if (selector === 'html') {
+          handler.element({
+            setAttribute: (name: string, value: string) => {
+              out = out.replace('<html>', `<html ${name}="${value}">`);
             },
           });
         } else {
@@ -135,6 +142,69 @@ describe('handleDiscoverRequest', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  describe('language (#660)', () => {
+    const thaiRequest = (headers: Record<string, string> = {}) =>
+      request({ headers: { 'accept-language': 'th-TH,th;q=0.9', ...headers } });
+    const rows = async () => jsonResponse([row('a')]);
+    const flagOn = () => ({
+      ...env(),
+      FLAG_OVERRIDES: 'thai-language=true',
+    });
+    const page = async (req: Request, e = flagOn(), fetcher = rows) =>
+      (await handleDiscoverRequest(req, e, ctx, fetcher)).text();
+
+    beforeEach(() => clearFeatureFlagCache());
+
+    it('serves Thai to a Thai reader while the flag is on', async () => {
+      const html = await page(thaiRequest());
+      expect(html).toContain('<html lang="th">');
+      expect(html).toContain('aria-label="เปิดเมนู"');
+    });
+
+    it('says that the page depends on the cookie and Accept-Language', async () => {
+      for (const e of [env(), flagOn()]) {
+        resetDiscoverCache();
+        const res = await handleDiscoverRequest(thaiRequest(), e, ctx, rows);
+        expect(res.headers.get('vary')).toBe('Cookie, Accept-Language');
+        expect(res.headers.get('set-cookie')).toBeNull();
+      }
+    });
+
+    it('takes the cookie before Accept-Language', async () => {
+      const html = await page(thaiRequest({ cookie: 'goooodstuff_lang=en' }));
+      expect(html).not.toContain('lang="th"');
+      expect(html).toContain('aria-label="Open menu"');
+    });
+
+    it('stays English with the flag off', async () => {
+      const html = await page(thaiRequest(), env());
+      expect(html).not.toContain('lang="th"');
+      expect(html).toContain('aria-label="Open menu"');
+    });
+
+    it('marks a page without cards as Thai too', async () => {
+      const html = await page(thaiRequest(), flagOn(), async () =>
+        jsonResponse([]),
+      );
+      expect(html).toContain('<html lang="th">');
+    });
+
+    it('stays English, with the cards, when the flag answer is slow', async () => {
+      vi.useFakeTimers();
+      const e = { ...env(), POSTHOG_KEY: 'phc_test' };
+      const fetcher = vi.fn((url: string | URL | Request) =>
+        String(url).includes('posthog')
+          ? new Promise<Response>(() => {})
+          : rows(),
+      );
+      const pending = handleDiscoverRequest(thaiRequest(), e, ctx, fetcher);
+      await vi.advanceTimersByTimeAsync(LISTINGS_TIMEOUT_MS);
+      const html = await (await pending).text();
+      expect(html).toContain('href="/listings/a"');
+      expect(html).not.toContain('lang="th"');
+    });
   });
 
   it('puts the first cards and the rows into the page and drops the early script', async () => {

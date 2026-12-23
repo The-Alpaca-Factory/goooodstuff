@@ -1,4 +1,4 @@
-import type { StudioVerificationStatus, UserProfile } from '../types';
+import type { UserProfile } from '../types';
 
 export function buildContactUpdate(
   currentName: string,
@@ -45,13 +45,4 @@ export function getCustomSavedAreas(
         (preset) => preset.toLowerCase() === area.trim().toLowerCase(),
       ),
   );
-}
-
-export function getStudioVerificationLabel(
-  status: StudioVerificationStatus,
-): string {
-  if (status === 'approved') return 'Verified Studio';
-  if (status === 'rejected') return 'Studio Verification Needs Update';
-  if (status === 'unverified') return 'Unverified Studio';
-  return 'Studio Pending Verification';
 }

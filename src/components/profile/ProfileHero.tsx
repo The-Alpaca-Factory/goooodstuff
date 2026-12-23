@@ -1,6 +1,6 @@
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { Compass, ShieldCheck, Store, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getStudioVerificationLabel } from '../../utils/profileDetails';
 import type { UserProfile } from '../../types';
 
 interface ProfileHeroProps {
@@ -18,8 +18,15 @@ export function ProfileHero({
   savedCount,
   completedCount,
 }: ProfileHeroProps) {
+  const { t } = useProfileTranslation();
   const isHost = !isGuest && profile.role === 'host';
-  const roleLabel = isGuest ? 'Guest' : isHost ? 'Workshop Host' : 'Explorer';
+  const roleLabel = t(
+    isGuest ? 'hero.roleGuest' : isHost ? 'hero.roleHost' : 'hero.roleExplorer',
+  );
+  // The stored tagline is English text the app builds itself, so it is rebuilt in the current language.
+  const tagline = profile.studioName
+    ? t('hero.taglineStudio', { studio: profile.studioName })
+    : t(isHost ? 'hero.taglineHost' : 'hero.taglineExplorer');
 
   return (
     <section className="flex flex-col items-center text-center">
@@ -27,7 +34,7 @@ export function ProfileHero({
         <User size={30} strokeWidth={1.9} />
       </div>
       <h2 className="gs-title mt-4 text-[32px] leading-none text-foreground">
-        {isGuest ? 'Guest' : profile.name}
+        {isGuest ? t('hero.signedOutName') : profile.name}
       </h2>
       <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-[11.5px] font-bold text-foreground">
         {isHost ? (
@@ -48,7 +55,7 @@ export function ProfileHero({
         <span>{roleLabel}</span>
       </div>
       <p className="mt-1.5 text-[13px] font-medium text-muted-foreground">
-        {isGuest ? 'Browsing as guest' : profile.tagline}
+        {isGuest ? t('hero.browsingAsGuest') : tagline}
       </p>
       {!isGuest && (profile.email || profile.contact) && (
         <p className="mt-0.5 text-[12px] font-medium text-muted-foreground/85">
@@ -67,9 +74,7 @@ export function ProfileHero({
             }
             aria-hidden="true"
           />
-          <span>
-            {getStudioVerificationLabel(profile.studioVerificationStatus)}
-          </span>
+          <span>{t(`verification.${profile.studioVerificationStatus}`)}</span>
         </div>
       )}
 
@@ -82,7 +87,7 @@ export function ProfileHero({
             {upcomingCount}
           </p>
           <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Upcoming
+            {t('hero.upcoming')}
           </p>
         </Link>
 
@@ -91,7 +96,7 @@ export function ProfileHero({
             {savedCount}
           </p>
           <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Saved
+            {t('hero.saved')}
           </p>
         </div>
 
@@ -103,7 +108,7 @@ export function ProfileHero({
             {completedCount}
           </p>
           <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Completed
+            {t('hero.completed')}
           </p>
         </Link>
       </div>

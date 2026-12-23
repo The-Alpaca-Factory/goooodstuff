@@ -54,6 +54,7 @@ describe('GET /api/flags', () => {
     expect(await res.json()).toEqual({
       'schedule-import': true,
       'slip-check': false,
+      'thai-language': false,
     });
     expect(calls[0].distinct_id).toBe('anonymous');
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
@@ -87,6 +88,7 @@ describe('GET /api/flags', () => {
     expect(await res.json()).toEqual({
       'schedule-import': false,
       'slip-check': false,
+      'thai-language': false,
     });
   });
 

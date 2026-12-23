@@ -20,6 +20,7 @@ export interface ProfileRow {
   custom_categories: string[];
   favorite_neighborhoods: string[];
   onboarding_completed: boolean;
+  language: string | null;
   created_at: string;
   updated_at: string;
 }

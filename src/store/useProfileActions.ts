@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react';
+import i18n from '../i18n/i18n';
 import type { StudioRow } from '../lib/supabase';
 import { updateStudioProfile as updateStudioProfileService } from '../services/studioService';
 import type { SignUpOnboardingInput, UserProfile, UserRole } from '../types';
@@ -60,7 +61,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
         if (Object.keys(dbPatch).length > 0) {
           void saveProfileToDb(dbPatch).then(({ error }) => {
             if (error) {
-              showToast('Could not sync profile changes — please retry');
+              showToast(i18n.t('common:syncFailed'));
             }
           });
         }
@@ -199,7 +200,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
   const signOut = useCallback(async () => {
     if (user) await signOutAuth();
     setState((prev) => ({ ...prev, profile: DEFAULT_PROFILE }));
-    showToast('Signed out');
+    showToast(i18n.t('common:signedOut'));
   }, [user, signOutAuth, showToast, setState]);
 
   return {

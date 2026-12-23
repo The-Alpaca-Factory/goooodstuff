@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Calendar, Menu, Search, SlidersHorizontal, X } from 'lucide-react';
 import { CategoryIcon } from '../CategoryIcon';
 import { ListingCardGrid } from './ListingCardGrid';
@@ -74,6 +75,7 @@ export function DiscoverScreen({
 }: DiscoverScreenProps) {
   const allCategoriesActive = selectedCategories.length === 0;
   const online = useOnline();
+  const { t } = useTranslation();
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden bg-background">
@@ -81,7 +83,7 @@ export function DiscoverScreen({
         <button
           type="button"
           onClick={onOpenMenu}
-          aria-label="Open menu"
+          aria-label={t('openMenu')}
           className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
         >
           <Menu size={22} strokeWidth={2} />

@@ -5,6 +5,7 @@ import {
   type StudioPublicRow,
   type StudioRow,
 } from '../lib/supabase';
+import type { Language } from '../i18n/language';
 import { attachStudioPrivateFieldsToOne } from './studioPrivateFields';
 
 export interface ProfileDbPatch {
@@ -14,6 +15,7 @@ export interface ProfileDbPatch {
   custom_categories?: string[];
   favorite_neighborhoods?: string[];
   onboarding_completed?: boolean;
+  language?: Language;
 }
 
 // A key is missing when its read failed, so the caller keeps the value it already holds.

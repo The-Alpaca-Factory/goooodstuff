@@ -14,6 +14,7 @@ import {
   type AppStoreContextValue,
 } from '../../src/store/appStore';
 import ProfilePage from '../../src/pages/ProfilePage';
+import { changeAppLanguage } from '../../src/i18n/i18n';
 import { AuthFake, type AuthFakeValue } from './fakes/authFake';
 
 (
@@ -185,6 +186,25 @@ describe('Sign out on My Profile', () => {
         user: null,
       } as AuthFakeValue);
       expect(signOutButton()).toBeUndefined();
+    },
+  );
+});
+
+describe('Sign out on My Profile in Thai (#660)', () => {
+  afterEach(async () => {
+    await changeAppLanguage('en');
+  });
+
+  it.each(['failed', 'loading'] as const)(
+    'has a translated button and no raw key while the profile is %s',
+    async (status) => {
+      await changeAppLanguage('th');
+      mount(makeAuth(status, null));
+      const labels = [...container.querySelectorAll('button')].map(
+        (b) => b.textContent,
+      );
+      expect(labels).toContain('ออกจากระบบ');
+      expect(container.textContent).not.toMatch(/signOutButton|loadFailed/);
     },
   );
 });

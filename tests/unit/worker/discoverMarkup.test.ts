@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { changeAppLanguage } from '../../../src/i18n/i18n';
 import { MobileShell } from '../../../src/components/MobileShell';
 import { DiscoverScreen } from '../../../src/components/discover/DiscoverScreen';
 import { ALL_CATEGORIES } from '../../../src/data/listings';
@@ -155,6 +156,18 @@ describe('renderDiscoverFirstScreen', () => {
     expect(canonical(renderDiscoverFirstScreen(listings))).toBe(
       canonical(reactFirstScreen(listings)),
     );
+  });
+
+  it('matches the React screen in Thai', async () => {
+    const listings = mapPublishedListingRows(ROWS, NOW);
+    await changeAppLanguage('th');
+    try {
+      const html = renderDiscoverFirstScreen(listings, 'th');
+      expect(html).toContain('aria-label="เปิดเมนู"');
+      expect(canonical(html)).toBe(canonical(reactFirstScreen(listings)));
+    } finally {
+      await changeAppLanguage('en');
+    }
   });
 
   it('renders only the first row of cards, best rated first, with the first image eager and high priority', () => {
