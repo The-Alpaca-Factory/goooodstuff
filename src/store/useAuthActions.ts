@@ -10,7 +10,7 @@ import { supabase } from '../lib/supabase';
 import { parseSafeRedirectPath } from '../utils/navigation';
 import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
 import { beginGoogleSignIn } from '../checkout/checkout';
-import { authErrorText } from '../utils/authMessageKey';
+import { authErrorText } from '../utils/authErrorText';
 
 type AuthResult = Promise<{ error: string | null }>;
 
