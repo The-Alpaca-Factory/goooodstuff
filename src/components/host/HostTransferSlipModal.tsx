@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import {
   AlertCircle,
   AlertTriangle,
@@ -45,6 +46,7 @@ export function HostTransferSlipModal({
   onReasonChange,
   onConfirmReject,
 }: HostTransferSlipModalProps) {
+  const language = useLanguage();
   return (
     <div
       className="fixed inset-0 z-50 flex justify-center"
@@ -80,7 +82,7 @@ export function HostTransferSlipModal({
                 <span className="font-mono text-foreground">
                   {booking.ticketCode}
                 </span>{' '}
-                · {formatPrice(booking.totalPrice)}
+                · {formatPrice(booking.totalPrice, language)}
               </p>
             </div>
 
@@ -136,7 +138,7 @@ export function HostTransferSlipModal({
             <div className="mt-3 rounded-2xl bg-secondary/70 px-3.5 py-2.5 text-[12px] text-muted-foreground">
               Match the amount (
               <strong className="text-foreground">
-                {formatPrice(booking.totalPrice)}
+                {formatPrice(booking.totalPrice, language)}
               </strong>
               ) and timestamp against your bank app before approving.
             </div>

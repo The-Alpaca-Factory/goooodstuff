@@ -2,15 +2,9 @@ import type {
   ListingCategory,
   ListingImage,
   CancellationPolicy,
-  DiscoverDateItem,
   PresetCoverPhoto,
 } from '../types';
-import {
-  MONTHS_SHORT,
-  WEEKDAYS_SHORT,
-  parseIsoDate,
-  toIsoDate,
-} from '../utils/format';
+import { parseIsoDate, toIsoDate } from '../utils/format';
 
 const RAW_BASE_URL = (import.meta.env?.BASE_URL as string | undefined) ?? '/';
 const BASE_URL = RAW_BASE_URL.endsWith('/') ? RAW_BASE_URL : `${RAW_BASE_URL}/`;
@@ -219,43 +213,25 @@ export function extractBangkokDateAndTime(isoTimestamp: string): {
   };
 }
 
-export function createDiscoverDateItem(iso: string): DiscoverDateItem {
-  const d = parseIsoDate(iso);
-  if (!d) {
-    return { iso, dayShort: '', dayNum: iso, monthShort: '', label: iso };
-  }
-  const dayShort = WEEKDAYS_SHORT[d.getDay()];
-  const dayNum = String(d.getDate());
-  const monthShort = MONTHS_SHORT[d.getMonth()];
-  return {
-    iso,
-    dayShort,
-    dayNum,
-    monthShort,
-    label: `${dayShort} ${dayNum} ${monthShort}`,
-  };
-}
-
 export function buildDiscoverDates(
   days = 7,
   baseDate: Date = new Date(),
-): DiscoverDateItem[] {
+): string[] {
   const todayIso = getBangkokDateIso(baseDate);
   const start = parseIsoDate(todayIso) ?? baseDate;
-  const result: DiscoverDateItem[] = [];
+  const result: string[] = [];
   for (let i = 0; i < days; i++) {
     const d = new Date(
       start.getFullYear(),
       start.getMonth(),
       start.getDate() + i,
     );
-    const iso = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
-    result.push(createDiscoverDateItem(iso));
+    result.push(toIsoDate(d.getFullYear(), d.getMonth(), d.getDate()));
   }
   return result;
 }
 
-export const DISCOVER_DATES: DiscoverDateItem[] = buildDiscoverDates(7);
+export const DISCOVER_DATES: string[] = buildDiscoverDates(7);
 
 export function formatCancellationPolicyLabel(
   policy: CancellationPolicy | string | undefined,

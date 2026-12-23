@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { useMemo, useState } from 'react';
 import {
   Calendar,
@@ -20,7 +21,11 @@ import type {
   ScheduleMode,
   WeeklyWindowPreset,
 } from '../../types';
-import { formatDateShort } from '../../utils/format';
+import {
+  formatDateShort,
+  formatMonthTitle,
+  formatWeekday,
+} from '../../utils/format';
 import {
   countSessionKeys,
   describePassedTime,
@@ -42,25 +47,9 @@ import {
   resolveScheduleMode,
   resolveWeeklyDateRange,
   SCHEDULE_PRESET_TIMES,
-  WEEKDAY_PILLS,
+  WEEKDAY_ORDER,
   WEEKLY_WINDOW_OPTIONS,
 } from '../../utils/scheduleGenerator';
-
-const CALENDAR_WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-const MONTHS_LONG = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 const MODE_TABS: Array<{ id: ScheduleMode; label: string }> = [
   { id: 'fixed', label: 'Fixed Dates' },
@@ -230,6 +219,7 @@ export function SessionBuilder({
   refusePassedTimes = false,
   error,
 }: SessionBuilderProps) {
+  const language = useLanguage();
   const todayIso = useMemo(() => getBangkokDateIso(), []);
   const activeMode = resolveScheduleMode(scheduleConfig.mode);
   const normalizedConfig = useMemo(
@@ -468,7 +458,7 @@ export function SessionBuilder({
     const bookedCount = getBookedCount(dateIso, time);
     if (bookedCount > 0) {
       setActionError(
-        `Cannot remove ${time} on ${formatDateShort(dateIso)} — ${bookedCount} ${
+        `Cannot remove ${time} on ${formatDateShort(dateIso, language)} — ${bookedCount} ${
           bookedCount === 1 ? 'seat is' : 'seats are'
         } already booked.`,
       );
@@ -494,7 +484,7 @@ export function SessionBuilder({
     );
     if (bookedTimes.length > 0) {
       setActionError(
-        `Cannot clear ${formatDateShort(dateIso)} — ${bookedTimes.join(', ')} already has booked guests.`,
+        `Cannot clear ${formatDateShort(dateIso, language)} — ${bookedTimes.join(', ')} already has booked guests.`,
       );
       return;
     }
@@ -514,7 +504,11 @@ export function SessionBuilder({
     });
   };
 
-  const activeMonthLabel = `${MONTHS_LONG[calendarMonth.month]} ${calendarMonth.year}`;
+  const activeMonthLabel = formatMonthTitle(
+    calendarMonth.year,
+    calendarMonth.month,
+    language,
+  );
 
   return (
     <div className="space-y-4">
@@ -573,12 +567,12 @@ export function SessionBuilder({
             </div>
 
             <div className="grid grid-cols-7 gap-1 text-center">
-              {CALENDAR_WEEKDAYS.map((wd) => (
+              {WEEKDAY_ORDER.map((weekday) => (
                 <span
-                  key={wd}
+                  key={weekday}
                   className="text-[10px] font-semibold tracking-wider text-muted-foreground"
                 >
-                  {wd}
+                  {formatWeekday(weekday, language).toUpperCase()}
                 </span>
               ))}
             </div>
@@ -611,8 +605,8 @@ export function SessionBuilder({
                     onClick={() => toggleDateSelection(iso)}
                     aria-label={
                       isPastLocked
-                        ? `${formatDateShort(iso)}, past, locked`
-                        : formatDateShort(iso)
+                        ? `${formatDateShort(iso, language)}, past, locked`
+                        : formatDateShort(iso, language)
                     }
                     aria-pressed={isSelected}
                     className={`relative flex h-9 flex-col items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 ${
@@ -708,15 +702,15 @@ export function SessionBuilder({
             </div>
 
             <div className="mt-2.5 grid grid-cols-7 gap-1">
-              {WEEKDAY_PILLS.map((day) => {
+              {WEEKDAY_ORDER.map((day) => {
                 const active = (normalizedConfig.daysOfWeek ?? []).includes(
-                  day.value,
+                  day,
                 );
                 return (
                   <button
-                    key={day.value}
+                    key={day}
                     type="button"
-                    onClick={() => toggleWeeklyDay(day.value)}
+                    onClick={() => toggleWeeklyDay(day)}
                     aria-pressed={active}
                     className={`rounded-xl border py-2 text-[11px] font-bold transition active:scale-95 ${
                       active
@@ -724,7 +718,7 @@ export function SessionBuilder({
                         : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                     }`}
                   >
-                    {day.short}
+                    {formatWeekday(day, language)}
                   </button>
                 );
               })}
@@ -913,15 +907,13 @@ export function SessionBuilder({
                 </div>
 
                 <div className="grid grid-cols-7 gap-1">
-                  {WEEKDAY_PILLS.map((day) => {
-                    const active = normalizedConfig.weekday === day.value;
+                  {WEEKDAY_ORDER.map((day) => {
+                    const active = normalizedConfig.weekday === day;
                     return (
                       <button
-                        key={day.value}
+                        key={day}
                         type="button"
-                        onClick={() =>
-                          applyMonthlyConfig({ weekday: day.value })
-                        }
+                        onClick={() => applyMonthlyConfig({ weekday: day })}
                         aria-pressed={active}
                         className={`rounded-xl border py-2 text-[11px] font-bold transition active:scale-95 ${
                           active
@@ -929,7 +921,7 @@ export function SessionBuilder({
                             : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
                         }`}
                       >
-                        {day.short}
+                        {formatWeekday(day, language)}
                       </button>
                     );
                   })}
@@ -1047,7 +1039,7 @@ export function SessionBuilder({
                         allLocked ? 'text-muted-foreground' : 'text-foreground'
                       }`}
                     >
-                      {formatDateShort(dateIso)}
+                      {formatDateShort(dateIso, language)}
                     </span>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {times.map((t) => {
@@ -1085,7 +1077,7 @@ export function SessionBuilder({
                               <button
                                 type="button"
                                 onClick={() => handleRemoveRound(dateIso, t)}
-                                aria-label={`Remove ${t} on ${formatDateShort(dateIso)}`}
+                                aria-label={`Remove ${t} on ${formatDateShort(dateIso, language)}`}
                                 className="rounded-full p-0.5 text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive"
                               >
                                 <X size={11} strokeWidth={2.5} />
@@ -1101,7 +1093,7 @@ export function SessionBuilder({
                     <button
                       type="button"
                       onClick={() => handleRemoveDate(dateIso)}
-                      aria-label={`Clear all sessions on ${formatDateShort(dateIso)}`}
+                      aria-label={`Clear all sessions on ${formatDateShort(dateIso, language)}`}
                       className="shrink-0 rounded-full p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-destructive"
                     >
                       <X size={15} />

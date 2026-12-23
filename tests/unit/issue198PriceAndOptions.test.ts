@@ -104,9 +104,9 @@ describe('"From ฿..." price formatting', () => {
   it('displays "From ฿..." when pricingOptions have multiple tiers with different prices', () => {
     expect(hasVaryingPackagePrices({ pricingOptions: OPTIONS })).toBe(true);
     expect(
-      formatListingPriceLabel({ price: 1290, pricingOptions: OPTIONS }),
+      formatListingPriceLabel({ price: 1290, pricingOptions: OPTIONS }, 'en'),
     ).toBe('From ฿1,290');
-    expect(getListingPriceSubtext({ pricingOptions: OPTIONS })).toBe(
+    expect(getListingPriceSubtext({ pricingOptions: OPTIONS }, 'en')).toBe(
       'package options',
     );
   });
@@ -118,16 +118,16 @@ describe('"From ฿..." price formatting', () => {
     ];
     expect(hasVaryingPackagePrices({ pricingOptions: samePrice })).toBe(false);
     expect(
-      formatListingPriceLabel({ price: 900, pricingOptions: samePrice }),
+      formatListingPriceLabel({ price: 900, pricingOptions: samePrice }, 'en'),
     ).toBe('฿900');
 
     const buddyOnly: PricingOption[] = [
       { id: 'b', name: 'Buddy Pack', price: 1600, seatsPerUnit: 2 },
     ];
     expect(
-      formatListingPriceLabel({ price: 1600, pricingOptions: buddyOnly }),
+      formatListingPriceLabel({ price: 1600, pricingOptions: buddyOnly }, 'en'),
     ).toBe('฿1,600');
-    expect(getListingPriceSubtext({ pricingOptions: buddyOnly })).toBe(
+    expect(getListingPriceSubtext({ pricingOptions: buddyOnly }, 'en')).toBe(
       'per package',
     );
   });
@@ -137,9 +137,9 @@ describe('"From ฿..." price formatting', () => {
       { id: 'free', name: 'Observer', price: 0, seatsPerUnit: 1 },
       { id: 'full', name: 'Kit', price: 450, seatsPerUnit: 1 },
     ];
-    expect(formatListingPriceLabel({ price: 0, pricingOptions: mixed })).toBe(
-      'From ฿0',
-    );
+    expect(
+      formatListingPriceLabel({ price: 0, pricingOptions: mixed }, 'en'),
+    ).toBe('From ฿0');
   });
 });
 

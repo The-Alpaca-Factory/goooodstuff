@@ -244,7 +244,6 @@ describe('Listing page: a visit waits for its own read when data is stale', () =
           rating: 5,
           comment: 'Old comment',
           createdAt: '2026-01-01T00:00:00Z',
-          dateLabel: 'Thu 1 Jan 2026',
         },
       ],
       error: null,
@@ -361,7 +360,6 @@ describe('Listing page: a Review submit', () => {
     rating: 4,
     comment: 'Brand new',
     createdAt: '2026-01-02T00:00:00Z',
-    dateLabel: 'Fri 2 Jan 2026',
   };
 
   async function submit() {

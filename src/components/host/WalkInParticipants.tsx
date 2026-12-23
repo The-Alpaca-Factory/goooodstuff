@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { Minus, Plus } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
 import type { Listing } from '../../types';
@@ -34,6 +35,7 @@ export function WalkInParticipants({
   needsSession: boolean;
   onEdit: () => void;
 }) {
+  const language = useLanguage();
   const pricingOptions = listing.pricingOptions ?? [];
   const hasPackages =
     pricingOptions.length > 0 && Boolean(onChangeOptionQuantity);
@@ -68,7 +70,7 @@ export function WalkInParticipants({
               Estimated total
             </span>
             <span className="text-[17px] font-bold tabular-nums text-foreground">
-              {formatPrice(liveTotal)}
+              {formatPrice(liveTotal, language)}
             </span>
           </div>
         </div>
@@ -80,7 +82,7 @@ export function WalkInParticipants({
                 Adult (18+)
               </p>
               <p className="text-[12px] text-muted-foreground">
-                {formatPrice(listing.price)} each
+                {formatPrice(listing.price, language)} each
               </p>
             </div>
             <div className="flex items-center gap-2.5">
@@ -128,7 +130,7 @@ export function WalkInParticipants({
                   Youth (8–17)
                 </p>
                 <p className="text-[12px] text-muted-foreground">
-                  {formatPrice(listing.youthPrice)} each
+                  {formatPrice(listing.youthPrice, language)} each
                 </p>
               </div>
               <div className="flex items-center gap-2.5">
@@ -175,7 +177,7 @@ export function WalkInParticipants({
               Estimated total
             </span>
             <span className="text-[17px] font-bold tabular-nums text-foreground">
-              {formatPrice(liveTotal)}
+              {formatPrice(liveTotal, language)}
             </span>
           </div>
         </div>

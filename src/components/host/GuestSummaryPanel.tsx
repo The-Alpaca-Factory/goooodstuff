@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { AlertTriangle, RefreshCw, Users } from 'lucide-react';
 import { formatDateShort, formatPrice } from '../../utils/format';
 import type { Listing } from '../../types';
@@ -21,6 +22,7 @@ export function GuestSummaryPanel({
   statusFilter,
   onStatusFilterChange,
 }: GuestSummaryPanelProps) {
+  const language = useLanguage();
   const isPaused = listing.status === 'paused';
 
   return (
@@ -137,9 +139,10 @@ export function GuestSummaryPanel({
               </span>
             </div>
             <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-              {listing.neighborhood} · {formatPrice(listing.price)} / adult
+              {listing.neighborhood} · {formatPrice(listing.price, language)} /
+              adult
               {selectedDate !== 'all'
-                ? ` · ${formatDateShort(selectedDate)}`
+                ? ` · ${formatDateShort(selectedDate, language)}`
                 : ''}
             </p>
           </div>
@@ -172,7 +175,7 @@ export function GuestSummaryPanel({
               Revenue
             </p>
             <p className="mt-1 truncate text-[17px] font-bold tabular-nums leading-none text-foreground">
-              {formatPrice(summaryStats.revenue)}
+              {formatPrice(summaryStats.revenue, language)}
             </p>
           </div>
         </div>

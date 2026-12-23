@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDateShort } from '../../utils/format';
@@ -21,6 +22,7 @@ export function UpcomingSessions({
   origin,
   requiresSignIn = false,
 }: UpcomingSessionsProps) {
+  const language = useLanguage();
   return (
     <section
       aria-label="Upcoming sessions"
@@ -57,7 +59,7 @@ export function UpcomingSessions({
             >
               <div>
                 <p className="text-[13px] font-bold text-foreground">
-                  {formatDateShort(session.dateIso)}
+                  {formatDateShort(session.dateIso, language)}
                 </p>
                 <p className="text-[12px] text-muted-foreground">
                   {session.startTime} – {session.endTime}
@@ -82,7 +84,7 @@ export function UpcomingSessions({
             >
               <div>
                 <p className="text-[13px] font-bold text-foreground">
-                  {formatDateShort(session.dateIso)}
+                  {formatDateShort(session.dateIso, language)}
                 </p>
                 <p className="text-[12px] text-muted-foreground">
                   {session.startTime} – {session.endTime}

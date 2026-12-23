@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { useEffect } from 'react';
 import { Trash2, X } from 'lucide-react';
 import type { Listing } from '../../types';
@@ -16,6 +17,7 @@ export function DeleteListingModal({
   onClose,
   onConfirm,
 }: DeleteListingModalProps) {
+  const language = useLanguage();
   useEffect(() => {
     if (!listing) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -63,8 +65,8 @@ export function DeleteListingModal({
             <span className="font-semibold text-foreground">
               {listing.title}
             </span>{' '}
-            in {listing.neighborhood} ({formatPrice(listing.price)}) will be
-            permanently removed{' '}
+            in {listing.neighborhood} ({formatPrice(listing.price, language)})
+            will be permanently removed{' '}
             {listing.status === 'paused'
               ? 'from Host Studio.'
               : 'from Host Studio and Discover.'}

@@ -1,0 +1,52 @@
+import type en from '../en/format';
+import type { SameKeys } from '../shape';
+
+const format: SameKeys<typeof en> = {
+  weekdays: ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'],
+  months: [
+    'ม.ค.',
+    'ก.พ.',
+    'มี.ค.',
+    'เม.ย.',
+    'พ.ค.',
+    'มิ.ย.',
+    'ก.ค.',
+    'ส.ค.',
+    'ก.ย.',
+    'ต.ค.',
+    'พ.ย.',
+    'ธ.ค.',
+  ],
+  monthsLong: [
+    'มกราคม',
+    'กุมภาพันธ์',
+    'มีนาคม',
+    'เมษายน',
+    'พฤษภาคม',
+    'มิถุนายน',
+    'กรกฎาคม',
+    'สิงหาคม',
+    'กันยายน',
+    'ตุลาคม',
+    'พฤศจิกายน',
+    'ธันวาคม',
+  ],
+  longDate: '{{day}} {{month}} {{year}}',
+  datesTba: 'รอกำหนดวัน',
+  free: 'ฟรี',
+  fromPrice: 'เริ่มต้น {{price}}',
+  packageOptions: 'มีหลายแพ็กเกจ',
+  perPackage: 'ต่อแพ็กเกจ',
+  perPerson: 'ต่อคน',
+  adultOne: 'ผู้ใหญ่ {{count}} คน',
+  adultMany: 'ผู้ใหญ่ {{count}} คน',
+  youthOne: 'เด็ก {{count}} คน',
+  youthMany: 'เด็ก {{count}} คน',
+  justNow: 'เมื่อสักครู่',
+  minutesAgo: '{{count}} นาทีที่แล้ว',
+  hoursAgo: '{{count}} ชม. ที่แล้ว',
+  daysAgo: '{{count}} วันที่แล้ว',
+  savedCopy: 'ข้อมูลที่บันทึกไว้ อัปเดตเมื่อ {{when}}',
+};
+
+export default format;

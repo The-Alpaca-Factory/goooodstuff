@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import {
   Check,
   CheckCircle2,
@@ -52,6 +53,7 @@ export function StudioApplicationCard({
   onConfirmReject,
   onRejectionDraftChange,
 }: StudioApplicationCardProps) {
+  const language = useLanguage();
   const offline = !useOnline();
   const statusBadge = getStatusBadgeConfig(studio.verification_status);
   const contact = studio.owner.contact_phone_or_line?.trim();
@@ -81,7 +83,7 @@ export function StudioApplicationCard({
 
             <span className="inline-flex items-center gap-1">
               <Clock size={11} strokeWidth={2.2} aria-hidden="true" />
-              {formatStudioTimestamp(studio.created_at)}
+              {formatStudioTimestamp(studio.created_at, language)}
             </span>
 
             {studio.draftListingCount > 0 && (
@@ -243,7 +245,9 @@ export function StudioApplicationCard({
       {studio.verification_status === 'approved' && studio.verified_at && (
         <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-success-foreground">
           <CheckCircle2 size={14} className="text-success" aria-hidden="true" />
-          <span>Verified {formatStudioTimestamp(studio.verified_at)}</span>
+          <span>
+            Verified {formatStudioTimestamp(studio.verified_at, language)}
+          </span>
         </div>
       )}
 

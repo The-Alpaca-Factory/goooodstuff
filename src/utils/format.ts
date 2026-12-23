@@ -1,20 +1,18 @@
+import type { Language } from '../i18n/language';
+import en from '../i18n/locales/en/format';
+import th from '../i18n/locales/th/format';
 import type { Listing, SelectedBookingOption } from '../types';
 
-export const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-export const MONTHS_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+const TEXT = { en, th };
+const YEAR_OFFSET = { en: 0, th: 543 };
+
+function fill(
+  template: string,
+  values: Record<string, string | number>,
+): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => String(values[key]));
+}
+
 export function parseIsoDate(iso: string): Date | null {
   const parts = iso.split('-').map(Number);
   if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
@@ -30,9 +28,16 @@ export function toIsoDate(
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-export function formatPrice(amount: number): string {
-  if (amount <= 0) return 'Free';
+export function formatPrice(amount: number, language: Language): string {
+  if (amount <= 0) return TEXT[language].free;
   return `฿${Math.round(amount).toLocaleString('en-US')}`;
+}
+
+// A lowest price of zero reads "From ฿0", not "From Free"
+export function formatFromPrice(amount: number, language: Language): string {
+  return fill(TEXT[language].fromPrice, {
+    price: amount <= 0 ? '฿0' : formatPrice(amount, language),
+  });
 }
 
 export function hasVaryingPackagePrices(
@@ -46,60 +51,120 @@ export function hasVaryingPackagePrices(
 
 export function formatListingPriceLabel(
   listing: Pick<Listing, 'price' | 'pricingOptions'>,
+  language: Language,
 ): string {
   const options = listing.pricingOptions ?? [];
   if (options.length === 0) {
-    return formatPrice(listing.price);
+    return formatPrice(listing.price, language);
   }
   const prices = options.map((opt) => Math.max(0, Math.round(opt.price)));
   const minPrice = Math.min(...prices);
   const maxPrice = Math.max(...prices);
   if (minPrice !== maxPrice) {
-    return `From ${minPrice <= 0 ? '฿0' : formatPrice(minPrice)}`;
+    return formatFromPrice(minPrice, language);
   }
-  return formatPrice(minPrice);
+  return formatPrice(minPrice, language);
 }
 
 export function getListingPriceSubtext(
   listing: Pick<Listing, 'pricingOptions'>,
+  language: Language,
 ): string {
   const options = listing.pricingOptions ?? [];
-  if (options.length > 1) return 'package options';
+  if (options.length > 1) return TEXT[language].packageOptions;
   if (options.length === 1 && options[0].seatsPerUnit > 1) {
-    return 'per package';
+    return TEXT[language].perPackage;
   }
-  return 'per person';
+  return TEXT[language].perPerson;
 }
 
-export function formatDateShort(iso: string): string {
+// `day` is 0 for Sunday
+export function formatWeekday(day: number, language: Language): string {
+  return TEXT[language].weekdays[day];
+}
+
+export function formatMonthTitle(
+  year: number,
+  monthIndex: number,
+  language: Language,
+): string {
+  return `${TEXT[language].monthsLong[monthIndex]} ${year + YEAR_OFFSET[language]}`;
+}
+
+export function formatLongDate(
+  year: number,
+  monthIndex: number,
+  day: number,
+  language: Language,
+): string {
+  return fill(TEXT[language].longDate, {
+    day,
+    month: TEXT[language].monthsLong[monthIndex],
+    year: year + YEAR_OFFSET[language],
+  });
+}
+
+// Reads the calendar fields in UTC, so the device's time zone cannot move the day
+function utcCalendarDate(iso: string): Date | null {
   const d = parseIsoDate(iso);
-  if (!d) return iso;
-  return `${WEEKDAYS_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+  return d && new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 }
 
-export function formatSessionBadge(dateIso: string, time: string): string {
-  const d = parseIsoDate(dateIso);
-  if (!d) return time;
-  return `${WEEKDAYS_SHORT[d.getDay()]} ${time}`;
+function dayAndMonth(utc: Date, language: Language): string {
+  const text = TEXT[language];
+  return `${text.weekdays[utc.getUTCDay()]} ${utc.getUTCDate()} ${text.months[utc.getUTCMonth()]}`;
 }
 
-export function formatPartySummary(party: {
-  adults: number;
-  youths: number;
-  selectedOptions?: SelectedBookingOption[];
-}): string {
+function fullDate(utc: Date, language: Language): string {
+  return `${dayAndMonth(utc, language)} ${utc.getUTCFullYear() + YEAR_OFFSET[language]}`;
+}
+
+export function formatDateShort(iso: string, language: Language): string {
+  const d = utcCalendarDate(iso);
+  return d ? fullDate(d, language) : iso;
+}
+
+export function formatDayMonth(iso: string, language: Language): string {
+  const d = utcCalendarDate(iso);
+  return d ? dayAndMonth(d, language) : iso;
+}
+
+export function formatSessionBadge(
+  dateIso: string,
+  time: string,
+  language: Language,
+): string {
+  const d = utcCalendarDate(dateIso);
+  return d ? `${formatWeekday(d.getUTCDay(), language)} ${time}` : time;
+}
+
+export function formatDatesTba(language: Language): string {
+  return TEXT[language].datesTba;
+}
+
+export function formatPartySummary(
+  party: {
+    adults: number;
+    youths: number;
+    selectedOptions?: SelectedBookingOption[];
+  },
+  language: Language,
+): string {
   const options = party.selectedOptions?.filter((o) => o.quantity > 0) ?? [];
   if (options.length > 0) {
     return options.map((o) => `${o.quantity} × ${o.name}`).join(', ');
   }
+  const text = TEXT[language];
   const parts: string[] = [];
   if (party.adults > 0) {
-    parts.push(`${party.adults} ${party.adults === 1 ? 'Adult' : 'Adults'}`);
+    const template = party.adults === 1 ? text.adultOne : text.adultMany;
+    parts.push(fill(template, { count: party.adults }));
   }
   if (party.youths > 0) {
-    parts.push(`${party.youths} ${party.youths === 1 ? 'Youth' : 'Youths'}`);
+    const template = party.youths === 1 ? text.youthOne : text.youthMany;
+    parts.push(fill(template, { count: party.youths }));
   }
-  return parts.join(', ') || '1 Adult';
+  return parts.join(', ') || fill(text.adultOne, { count: 1 });
 }
 
 // Thailand has no daylight saving, so a fixed +7 offset equals Asia/Bangkok and needs no Intl or browser locale
@@ -110,13 +175,12 @@ function parseInstant(iso: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function bangkokDate(date: Date): string {
-  const b = new Date(date.getTime() + BANGKOK_OFFSET_MS);
-  return `${WEEKDAYS_SHORT[b.getUTCDay()]} ${b.getUTCDate()} ${MONTHS_SHORT[b.getUTCMonth()]} ${b.getUTCFullYear()}`;
+function bangkokWallClock(date: Date): Date {
+  return new Date(date.getTime() + BANGKOK_OFFSET_MS);
 }
 
 function bangkokTime(date: Date): string {
-  const b = new Date(date.getTime() + BANGKOK_OFFSET_MS);
+  const b = bangkokWallClock(date);
   return `${String(b.getUTCHours()).padStart(2, '0')}:${String(b.getUTCMinutes()).padStart(2, '0')}`;
 }
 
@@ -126,14 +190,51 @@ export function formatClockTime(iso?: string): string | null {
   return date ? bangkokTime(date) : null;
 }
 
-export function formatReviewDate(iso: string): string {
+export function formatReviewDate(iso: string, language: Language): string {
   const date = parseInstant(iso);
-  return date ? bangkokDate(date) : '';
+  return date ? fullDate(bangkokWallClock(date), language) : '';
 }
 
-export function formatStudioTimestamp(iso: string | null | undefined): string {
+export function formatStudioTimestamp(
+  iso: string | null | undefined,
+  language: Language,
+): string {
   if (!iso) return '—';
   const date = parseInstant(iso);
   if (!date) return '—';
-  return `${bangkokDate(date)}, ${bangkokTime(date)}`;
+  return `${fullDate(bangkokWallClock(date), language)}, ${bangkokTime(date)}`;
+}
+
+export function formatTimeAgo(
+  unit: 'now' | 'minutes' | 'hours' | 'days',
+  count: number,
+  language: Language,
+): string {
+  const text = TEXT[language];
+  if (unit === 'now') return text.justNow;
+  return fill(text[`${unit}Ago`], { count });
+}
+
+// en-GB spells September "Sept", and the saved copy label has always used it
+const EN_GB_SEPTEMBER = 'Sept';
+
+// "Saved copy, updated 14:32", or with the day when it is not today
+export function formatSavedCopy(
+  savedAt: number,
+  now: number,
+  language: Language,
+): string {
+  const saved = bangkokWallClock(new Date(savedAt));
+  const today = bangkokWallClock(new Date(now));
+  const time = bangkokTime(new Date(savedAt));
+  const sameDay =
+    saved.toISOString().slice(0, 10) === today.toISOString().slice(0, 10);
+  const month = saved.getUTCMonth();
+  const monthName =
+    language === 'en' && month === 8
+      ? EN_GB_SEPTEMBER
+      : TEXT[language].months[month];
+  return fill(TEXT[language].savedCopy, {
+    when: sameDay ? time : `${saved.getUTCDate()} ${monthName}, ${time}`,
+  });
 }

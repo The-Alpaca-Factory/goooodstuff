@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { Minus, Plus } from 'lucide-react';
 import type { PricingOption } from '../../types';
 import {
@@ -23,6 +24,7 @@ export function PackageOptionsSteppers({
   compact = false,
   onChangeQuantity,
 }: PackageOptionsSteppersProps) {
+  const language = useLanguage();
   const totalSeats = getTotalOptionSeats(quantities, pricingOptions);
 
   return (
@@ -71,7 +73,7 @@ export function PackageOptionsSteppers({
                     : 'mt-0.5 text-[13px] font-medium text-muted-foreground'
                 }
               >
-                {formatPrice(option.price)}
+                {formatPrice(option.price, language)}
                 {option.description?.trim()
                   ? ` · ${option.description.trim()}`
                   : ''}

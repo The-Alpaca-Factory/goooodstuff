@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import type { RefObject } from 'react';
 import { useSelector } from '@tanstack/react-form';
 import {
@@ -9,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { StudioVerificationStatus } from '../../types';
-import { formatPrice } from '../../utils/format';
+import { formatFromPrice } from '../../utils/format';
 import {
   MAX_OPTION_SEATS,
   MAX_PRICING_OPTIONS,
@@ -57,6 +58,7 @@ export function ListingPricingSection({
   isUploading,
   onSaveDraftAndVerify,
 }: ListingPricingSectionProps) {
+  const language = useLanguage();
   const pricingMode = useSelector(
     form.store,
     (state) => state.values.pricingMode,
@@ -104,7 +106,7 @@ export function ListingPricingSection({
             {summary.isPaidListing
               ? summary.minPrice === 0
                 ? 'From Free (฿0)'
-                : `From ${formatPrice(summary.minPrice)}`
+                : formatFromPrice(summary.minPrice, language)
               : 'Free (฿0)'}
           </span>
         )}

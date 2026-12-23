@@ -18,15 +18,8 @@ export const SCHEDULE_PRESET_TIMES = [
   '19:30',
 ] as const;
 
-export const WEEKDAY_PILLS: Array<{ value: number; short: string }> = [
-  { value: 1, short: 'Mon' },
-  { value: 2, short: 'Tue' },
-  { value: 3, short: 'Wed' },
-  { value: 4, short: 'Thu' },
-  { value: 5, short: 'Fri' },
-  { value: 6, short: 'Sat' },
-  { value: 0, short: 'Sun' },
-];
+// Monday first; 0 is Sunday
+export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 export const WEEKLY_WINDOW_OPTIONS: Array<{
   value: WeeklyWindowPreset;

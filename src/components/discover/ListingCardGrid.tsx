@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { Link } from 'react-router-dom';
 import { SearchX, Sparkles, Star } from 'lucide-react';
 import { formatListingPriceLabel } from '../../utils/format';
@@ -33,6 +34,7 @@ export function ListingCardGrid({
   hasActiveFilters = true,
   onResetFilters,
 }: ListingCardGridProps) {
+  const language = useLanguage();
   if (listings.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-3xl bg-secondary/70 px-6 py-12 text-center">
@@ -67,7 +69,11 @@ export function ListingCardGrid({
   return (
     <div className="grid grid-cols-2 gap-3.5">
       {listings.map((listing, index) => {
-        const sessionTimeLabel = getSessionLabelForDate(listing, selectedDate);
+        const sessionTimeLabel = getSessionLabelForDate(
+          listing,
+          selectedDate,
+          language,
+        );
         const seatsLabel = getRemainingSeatsLabel(listing, selectedDate);
         const heroImage = listing.images[0];
         const listingUrl = getListingPath(listing.slug);
@@ -140,7 +146,7 @@ export function ListingCardGrid({
 
               <div className="mt-2.5 flex items-center justify-between gap-1">
                 <span className="text-[13.5px] font-bold text-foreground">
-                  {formatListingPriceLabel(listing)}
+                  {formatListingPriceLabel(listing, language)}
                 </span>
 
                 <span className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-slate-600">

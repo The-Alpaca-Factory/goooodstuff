@@ -1,6 +1,5 @@
 import { getSessionUser } from '../lib/sessionUser';
 import { supabase } from '../lib/supabase';
-import { formatReviewDate } from '../utils/format';
 import { REVIEW_COLUMNS } from './listingQuery';
 import type { ListingReview } from '../types';
 import { rowFrom, rowsFrom } from './typedSupabase';
@@ -29,7 +28,6 @@ export interface ListingReviewItem {
   rating: number;
   comment: string;
   createdAt: string;
-  dateLabel: string;
 }
 
 export type ReviewEligibilityReason =
@@ -81,7 +79,6 @@ export function mapDbReviewRow(row: DbReviewRow): ListingReviewItem {
     rating,
     comment: row.comment ?? '',
     createdAt: row.created_at,
-    dateLabel: formatReviewDate(row.created_at),
   };
 }
 
@@ -91,7 +88,7 @@ export function toListingReview(item: ListingReviewItem): ListingReview {
     author: item.reviewerName,
     initials: item.initials,
     rating: item.rating,
-    date: item.dateLabel,
+    createdAt: item.createdAt,
     text: item.comment,
   };
 }

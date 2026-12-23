@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import type { Ref } from 'react';
 import {
   AlertCircle,
@@ -34,6 +35,7 @@ export function PromptPayQrCard({
   onCopyId,
   ref,
 }: PromptPayQrCardProps) {
+  const language = useLanguage();
   return (
     <section
       ref={ref}
@@ -95,7 +97,7 @@ export function PromptPayQrCard({
               <div className="mt-3 rounded-2xl border border-promptpay/15 bg-promptpay/5 px-3.5 py-2.5 text-center text-[12px] leading-snug text-promptpay">
                 Scan in your banking app and enter{' '}
                 <strong className="font-extrabold tabular-nums">
-                  {formatPrice(totalPrice)}
+                  {formatPrice(totalPrice, language)}
                 </strong>{' '}
                 manually.
               </div>
@@ -106,7 +108,7 @@ export function PromptPayQrCard({
                     Exact Amount
                   </span>
                   <span className="text-[15px] font-bold tabular-nums text-foreground">
-                    {formatPrice(totalPrice)}
+                    {formatPrice(totalPrice, language)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -38,6 +39,7 @@ export function UnavailableNotice({
   paidTo,
   onChoose,
 }: UnavailableNoticeProps) {
+  const language = useLanguage();
   const ref = useRef<HTMLDivElement>(null);
   const [showAccount, setShowAccount] = useState(false);
   // The QR card goes away with whatever was focused in it: focus moves here, scrolls to it and has it read out
@@ -123,7 +125,7 @@ export function UnavailableNotice({
               >
                 <dt className="text-muted-foreground">{label}</dt>
                 <dd className="font-bold tabular-nums">
-                  {formatPrice(amount)}
+                  {formatPrice(amount, language)}
                 </dd>
               </div>
             ))}

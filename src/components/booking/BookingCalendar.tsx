@@ -2,7 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getBangkokDateIso } from '../../data/listings';
 import type { Session } from '../../types';
-import { toIsoDate } from '../../utils/format';
+import { useLanguage } from '../../i18n/useLanguage';
+import {
+  formatLongDate,
+  formatMonthTitle,
+  formatWeekday,
+  toIsoDate,
+} from '../../utils/format';
+import { WEEKDAY_ORDER } from '../../utils/scheduleGenerator';
 
 interface BookingCalendarProps {
   /** Map of ISO date (YYYY-MM-DD) -> available Session start times */
@@ -11,22 +18,6 @@ interface BookingCalendarProps {
   selectedDate: string;
   onSelectDate: (isoDate: string) => void;
 }
-
-const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-const MONTHS_LONG = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 function parseYearMonth(iso: string): { year: number; month: number } | null {
   const parts = iso.split('-').map(Number);
@@ -42,6 +33,7 @@ export function BookingCalendar({
   selectedDate,
   onSelectDate,
 }: BookingCalendarProps) {
+  const language = useLanguage();
   const dayAvailability = useMemo(() => {
     const map = new Map<
       string,
@@ -106,7 +98,7 @@ export function BookingCalendar({
   }, [selectedDate]);
 
   const { year, month } = displayMonth;
-  const monthLabel = `${MONTHS_LONG[month]} ${year}`;
+  const monthLabel = formatMonthTitle(year, month, language);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
   // Monday-first offset: JS getDay() returns 0=Sun..6=Sat -> (day + 6) % 7
@@ -161,12 +153,12 @@ export function BookingCalendar({
       </div>
 
       <div className="mt-3 grid grid-cols-7 gap-1.5 text-center">
-        {WEEKDAYS.map((dayLabel) => (
+        {WEEKDAY_ORDER.map((weekday) => (
           <span
-            key={dayLabel}
+            key={weekday}
             className="text-[10px] font-semibold tracking-wider text-muted-foreground"
           >
-            {dayLabel}
+            {formatWeekday(weekday, language).toUpperCase()}
           </span>
         ))}
       </div>
@@ -189,7 +181,7 @@ export function BookingCalendar({
                 key={iso}
                 type="button"
                 disabled
-                aria-label={`${MONTHS_LONG[month]} ${cell.day}, ${year} — unavailable`}
+                aria-label={`${formatLongDate(year, month, cell.day, language)} — unavailable`}
                 className="flex h-11 items-center justify-center rounded-2xl text-[14px] font-medium text-muted-foreground/45 line-through"
               >
                 {cell.day}
@@ -205,10 +197,10 @@ export function BookingCalendar({
               aria-pressed={isSelected}
               aria-label={
                 hasOpenSession
-                  ? `${MONTHS_LONG[month]} ${cell.day}, ${year} — ${info!.openCount} available ${
+                  ? `${formatLongDate(year, month, cell.day, language)} — ${info!.openCount} available ${
                       info!.openCount === 1 ? 'session' : 'sessions'
                     }`
-                  : `${MONTHS_LONG[month]} ${cell.day}, ${year} — sold out`
+                  : `${formatLongDate(year, month, cell.day, language)} — sold out`
               }
               className={`flex h-11 flex-col items-center justify-center rounded-2xl border text-[14px] font-bold transition active:scale-95 ${
                 isSelected

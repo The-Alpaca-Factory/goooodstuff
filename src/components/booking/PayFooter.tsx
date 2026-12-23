@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage';
 import { Link } from 'react-router-dom';
 import { Loader2, Upload } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
@@ -21,13 +22,14 @@ export function PayFooter({
   canSubmit,
   isSubmitting,
 }: PayFooterProps) {
+  const language = useLanguage();
   const offline = !useOnline();
   return (
     <div className="shrink-0 border-t border-border bg-background/95 px-5 pb-4 pt-3 backdrop-blur-md">
       <div className="mb-2.5 flex items-center justify-between">
         <span className="text-[15px] font-bold text-foreground">Total</span>
         <span className="text-[18px] font-bold tabular-nums text-foreground">
-          {formatPrice(totalPrice)}
+          {formatPrice(totalPrice, language)}
         </span>
       </div>
 
@@ -63,7 +65,9 @@ export function PayFooter({
           ) : (
             <>
               <Upload size={16} className="shrink-0" aria-hidden="true" />
-              <span>SUBMIT TRANSFER SLIP · {formatPrice(totalPrice)}</span>
+              <span>
+                SUBMIT TRANSFER SLIP · {formatPrice(totalPrice, language)}
+              </span>
             </>
           )}
         </button>
