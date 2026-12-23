@@ -305,13 +305,18 @@ test.describe('Push opt-in (#451)', () => {
     ).toBeNull();
   });
 
-  test('sign-out from the menu waits, then lands on Welcome', async ({
+  test('sign-out reached through the menu lands on Welcome', async ({
     page,
   }) => {
     await signInGuest(page);
     await page.goto('/discover');
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await page.getByRole('button', { name: /^Sign Out \(/ }).click();
+    const menu = page.getByRole('dialog', { name: 'Navigation menu' });
+    await expect(menu.getByRole('button', { name: /sign out/i })).toHaveCount(
+      0,
+    );
+    await menu.getByRole('link', { name: 'My Profile' }).click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('button', { name: /^Sign Out/i })).toHaveCount(
       0,
