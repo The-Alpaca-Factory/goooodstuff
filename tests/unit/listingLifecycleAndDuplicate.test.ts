@@ -159,6 +159,7 @@ describe('0-photo Draft mapping & multi-category write payload', () => {
 
   it('persists google_maps_url, highlights, categories, custom_categories, and synced primary category', async () => {
     const { client, calls } = recordingClient((call: RecordedCall): Outcome => {
+      if (call.target === 'rpc:get_host_payment_details') return ok([]);
       if (call.target === 'from:studios') return ok(STUDIO);
       if (call.target === 'from:listings' && call.ops[0]?.[0] === 'insert') {
         return ok({ id: 'l-new' });
@@ -367,6 +368,12 @@ describe('duplicateListing', () => {
 
     const { client, calls } = recordingClient((call: RecordedCall): Outcome => {
       const first = call.ops[0]?.[0];
+      if (call.target === 'rpc:get_host_payment_details') {
+        return ok([
+          { listing_id: 'l-src', destination: {}, own: SOURCE_ROW },
+          { listing_id: 'l-new', destination: {}, own: SOURCE_ROW },
+        ]);
+      }
       if (call.target === 'from:studios') return ok(STUDIO);
       if (call.target === 'from:listings' && first === 'select') {
         const eqs = call.ops

@@ -20,9 +20,6 @@ function publicRow(id: string): StudioPublicRow {
     default_meeting_point: '',
     default_meeting_note: '',
     default_google_maps_url: null,
-    default_promptpay_qr_url: null,
-    default_promptpay_account_name: null,
-    default_promptpay_id: null,
     created_at: '2026-12-10T00:00:00Z',
     updated_at: '2026-12-10T00:00:00Z',
   };

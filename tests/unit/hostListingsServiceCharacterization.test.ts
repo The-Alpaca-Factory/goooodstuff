@@ -43,7 +43,7 @@ const INPUT: HostListingInput = {
 };
 
 const STUDIO_SELECT =
-  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, default_meeting_point, default_meeting_note, default_google_maps_url, default_promptpay_qr_url, default_promptpay_account_name, default_promptpay_id, created_at, updated_at';
+  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, default_meeting_point, default_meeting_note, default_google_maps_url, created_at, updated_at';
 const STUDIO_LOOKUP = [
   ['select', [STUDIO_SELECT]],
   ['eq', ['owner_id', 'u1']],
@@ -80,6 +80,7 @@ function createResponder(
   const inserts = [...(overrides.listingInserts ?? [ok({ id: 'l1' })])];
   return (call: RecordedCall): Outcome | undefined => {
     const first = call.ops[0]?.[0];
+    if (call.target === 'rpc:get_host_payment_details') return ok([]);
     if (call.target === 'from:studios') return overrides.studio ?? ok(STUDIO);
     if (call.target === 'from:listings' && first === 'insert') {
       return inserts.shift();
@@ -103,6 +104,7 @@ describe('createListingWithSessions', () => {
       'from:listings:insert.select.single',
       'from:sessions:insert',
       'from:listings:select.eq.maybeSingle',
+      'rpc:get_host_payment_details:args',
     ]);
     expect(calls[0].ops).toStrictEqual(STUDIO_LOOKUP);
     expect(calls[1].ops[0][1]).toMatchSnapshot();
@@ -140,6 +142,7 @@ describe('createListingWithSessions', () => {
       'from:studios:select.eq.maybeSingle',
       'from:listings:insert.select.single',
       'from:listings:select.eq.maybeSingle',
+      'rpc:get_host_payment_details:args',
     ]);
   });
 
@@ -317,6 +320,7 @@ function updateResponder(
   const sessionWrites = [...(o.sessions ?? [])];
   return (call: RecordedCall): Outcome | undefined => {
     const first = call.ops[0]?.[0];
+    if (call.target === 'rpc:get_host_payment_details') return ok([]);
     if (call.target === 'from:sessions' && first === 'select') {
       return o.existing ?? ok([]);
     }
@@ -386,6 +390,7 @@ describe('updateListingWithSessions', () => {
       'from:sessions:insert',
       'from:sessions:delete.in',
       'from:listings:select.eq.maybeSingle',
+      'rpc:get_host_payment_details:args',
     ]);
     expect(calls[0].ops).toStrictEqual([
       ['select', ['*']],
@@ -459,7 +464,7 @@ describe('updateListingWithSessions', () => {
       { client },
     );
     const rpcs = calls
-      .filter((c) => c.target.startsWith('rpc:'))
+      .filter((c) => c.target === 'rpc:host_update_session')
       .map((c) => (c.ops[0][1][0] as { p_session_id: string }).p_session_id);
     expect(rpcs).toEqual(['ss2', 'ss1']);
   });
@@ -676,6 +681,7 @@ describe('updateListingWithSessions with only past Sessions', () => {
       'from:listings:select.eq.maybeSingle',
       'from:listings:update.eq.select.maybeSingle',
       'from:listings:select.eq.maybeSingle',
+      'rpc:get_host_payment_details:args',
     ]);
   });
 
@@ -686,7 +692,9 @@ describe('updateListingWithSessions with only past Sessions', () => {
     expect(res.error).toBeNull();
     expect(seq).toContain('from:sessions:insert');
     expect(seq).not.toContain('from:sessions:delete.in');
-    expect(calls.some((c) => c.target.startsWith('rpc:'))).toBe(false);
+    expect(calls.some((c) => c.target === 'rpc:host_update_session')).toBe(
+      false,
+    );
   });
 
   it('keeps the old rules when a Draft is published', async () => {

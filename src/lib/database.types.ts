@@ -147,6 +147,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"payment_detail_reads": {
+                  Row: {
+                    "listing_id": string,"read_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "listing_id": string,"read_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "listing_id"?: string,"read_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payment_detail_reads_listing_id_fkey"
+      columns: ["listing_id"]
+isOneToOne: false
+      referencedRelation: "listings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payment_detail_reads_listing_id_fkey"
+      columns: ["listing_id"]
+isOneToOne: false
+      referencedRelation: "public_listings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"payment_verifications": {
                   Row: {
                     "amount": number | null,"booking_id": string,"checked_at": string,"created_at": string,"id": string,"provider": string,"provider_ref": string | null,"raw_code": string | null,"reason": string | null,"status": string
@@ -311,6 +337,9 @@ isOneToOne: false
 "backfill_booking_promptpay_targets":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"can_read_payment_qr":
+{ Args: { "p_name": string }; Returns: boolean
+                           },
 "claim_slip_check":
 { Args: { "p_booking_id": string }; Returns: string
                            },
@@ -405,6 +434,14 @@ isOneToOne: false
                            },
 "get_booking_host_contact":
 { Args: { "p_booking_id": string }; Returns: string
+                           },
+"get_host_payment_details":
+{ Args: { "p_listing_ids": (string)[] }; Returns: {
+              "destination": Json,"listing_id": string,"own": Json
+            }[]
+                           },
+"get_payment_details":
+{ Args: { "p_listing_id": string }; Returns: Json
                            },
 "get_studio_private_fields":
 { Args: { "p_studio_ids": (string)[] }; Returns: {
@@ -824,6 +861,9 @@ isOneToOne: false
                            },
 "mark_notification_read":
 { Args: { "p_id": string }; Returns: undefined
+                           },
+"payment_qr_object_path":
+{ Args: { "p_url": string }; Returns: string
                            },
 "record_listing_promptpay_qr":
 { Args: { "p_listing_id": string }; Returns: undefined

@@ -91,8 +91,6 @@ export interface DbListingRow {
   video?: unknown;
   about: unknown;
   payment_destination?: DbPaymentDestination | null;
-  // Opaque ID of the current Static PromptPay QR, sent back with a paid Booking
-  promptpay_qr_id?: string | null;
   status: ListingStatus;
   rating_avg: number | string;
   review_count: number;
@@ -485,7 +483,6 @@ export function mapDbListingToListing(
   const promptPayQr: PromptPayQrConfig | undefined = effectiveQrUrl
     ? {
         qrImageUrl: effectiveQrUrl,
-        ...(row.promptpay_qr_id ? { id: row.promptpay_qr_id } : {}),
         ...(effectiveAccountName ? { accountName: effectiveAccountName } : {}),
         ...(effectivePromptPayId ? { promptPayId: effectivePromptPayId } : {}),
         ...(listingTarget ? { promptPayTarget: listingTarget } : {}),

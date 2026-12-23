@@ -9,12 +9,21 @@ import {
   QrCode,
 } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
+import { QrImage } from '../QrImage';
 import type { Listing } from '../../types';
 
 interface PromptPayQrCardProps {
   hostName: string;
   staticPromptPay: Listing['promptPayQr'];
   hasStaticPromptPay: boolean;
+  // A signed link; missing while it loads
+  imageSrc: string | undefined;
+  imageFailed: boolean;
+  onImageError: () => void;
+  onImageRetry: () => void;
+  // Why the payment details could not be read
+  paymentError: string | null;
+  onRetry: () => void;
   totalPrice: number;
   copiedId: boolean;
   // The action that waits for its check
@@ -28,6 +37,12 @@ export function PromptPayQrCard({
   hostName,
   staticPromptPay,
   hasStaticPromptPay,
+  imageSrc,
+  imageFailed,
+  onImageError,
+  onImageRetry,
+  paymentError,
+  onRetry,
   totalPrice,
   copiedId,
   busy,
@@ -36,6 +51,10 @@ export function PromptPayQrCard({
   ref,
 }: PromptPayQrCardProps) {
   const language = useLanguage();
+  // A national ID is shown masked and cannot be copied
+  const canCopyId = Boolean(
+    staticPromptPay?.promptPayId && !staticPromptPay.promptPayIdMasked,
+  );
   return (
     <section
       ref={ref}
@@ -84,12 +103,14 @@ export function PromptPayQrCard({
             <>
               <div className="flex flex-col items-center">
                 <div className="rounded-2xl border border-border/90 bg-white p-2.5 shadow-2xs">
-                  <img
-                    src={staticPromptPay.qrImageUrl}
+                  <QrImage
+                    src={imageSrc}
+                    failed={imageFailed}
+                    onError={onImageError}
+                    onRetry={onImageRetry}
                     alt={`Static PromptPay QR for ${staticPromptPay.accountName || hostName}`}
-                    width={208}
-                    height={208}
-                    className="h-52 w-52 rounded-xl bg-white object-contain"
+                    size={208}
+                    className="h-52 w-52"
                   />
                 </div>
               </div>
@@ -138,7 +159,7 @@ export function PromptPayQrCard({
 
               <div
                 className={`mt-2.5 grid gap-2 ${
-                  staticPromptPay.promptPayId ? 'grid-cols-2' : 'grid-cols-1'
+                  canCopyId ? 'grid-cols-2' : 'grid-cols-1'
                 }`}
               >
                 <button
@@ -158,7 +179,7 @@ export function PromptPayQrCard({
                   )}
                   Save QR
                 </button>
-                {staticPromptPay.promptPayId && (
+                {canCopyId && (
                   <button
                     type="button"
                     onClick={onCopyId}
@@ -193,12 +214,23 @@ export function PromptPayQrCard({
                 aria-hidden="true"
               />
               <p className="mt-2 text-[13px] font-bold text-foreground">
-                Host PromptPay QR unavailable
+                {paymentError
+                  ? 'Cannot show the PromptPay QR'
+                  : 'Host PromptPay QR unavailable'}
               </p>
               <p className="mt-1 max-w-[260px] text-[12px] text-muted-foreground">
-                This Host hasn&apos;t added their Static PromptPay QR yet, so
-                paid checkout is currently unavailable.
+                {paymentError ??
+                  "This Host hasn't added their Static PromptPay QR yet, so paid checkout is currently unavailable."}
               </p>
+              {paymentError && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="mt-3 rounded-xl border border-border bg-background px-4 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                >
+                  Try again
+                </button>
+              )}
             </div>
           )}
         </div>

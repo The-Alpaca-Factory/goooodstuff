@@ -39,6 +39,15 @@ vi.mock('../../src/components/booking/useLiveListing', () => ({
     fetchingListing: mocks.fetching,
   }),
 }));
+vi.mock('../../src/hooks/useQrImageLink', () => ({
+  useQrImageLink: (reference: string | undefined) => ({
+    src: reference,
+    failed: false,
+    reload: vi.fn(),
+    retry: vi.fn(),
+    freshLink: async () => reference ?? null,
+  }),
+}));
 vi.mock('../../src/services/listingPrefetch', () => ({
   invalidateListingCache: vi.fn(),
 }));

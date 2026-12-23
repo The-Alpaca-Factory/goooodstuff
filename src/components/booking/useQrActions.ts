@@ -10,13 +10,21 @@ export type QrAction = 'save' | 'copy';
 
 interface QrActionsInput {
   qr: PromptPayQrConfig | undefined;
+  // A link to the QR image that still works; null when there is none
+  imageLink: () => Promise<string | null>;
   slug: string;
   // False when the check found that the Guest must not pay this QR now
   check: () => Promise<boolean>;
   showToast: (message: string) => void;
 }
 
-export function useQrActions({ qr, slug, check, showToast }: QrActionsInput) {
+export function useQrActions({
+  qr,
+  imageLink,
+  slug,
+  check,
+  showToast,
+}: QrActionsInput) {
   const [busy, setBusy] = useState<QrAction | null>(null);
   const [copiedId, setCopiedId] = useState(false);
   const busyRef = useRef(false);
@@ -53,7 +61,9 @@ export function useQrActions({ qr, slug, check, showToast }: QrActionsInput) {
   const saveQr = () =>
     run('save', async () => {
       if (!qr?.qrImageUrl || !(await allowed())) return;
-      const saved = await savePromptPayQr(qr.qrImageUrl, slug, onPage);
+      const link = await imageLink();
+      const saved =
+        Boolean(link) && (await savePromptPayQr(link!, slug, onPage));
       if (!onPage()) return;
       showToast(
         saved
@@ -64,7 +74,7 @@ export function useQrActions({ qr, slug, check, showToast }: QrActionsInput) {
 
   const copyId = () =>
     run('copy', async () => {
-      if (!qr?.promptPayId) return;
+      if (!qr?.promptPayId || qr.promptPayIdMasked) return;
       // Not awaited first: Safari lets only the tap itself start a clipboard write
       const result = await copyTextAfter(qr.promptPayId, allowed());
       if (result === 'blocked' || !onPage()) return;

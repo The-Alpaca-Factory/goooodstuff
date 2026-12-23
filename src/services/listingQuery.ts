@@ -27,8 +27,6 @@ export const LISTING_PUBLIC_SELECT = `
   images,
   video,
   about,
-  payment_destination:listing_payment_destination,
-  promptpay_qr_id:listing_promptpay_qr_id,
   status,
   rating_avg,
   review_count,

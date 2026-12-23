@@ -280,10 +280,6 @@ describe('T14 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
         default_meeting_point: 'BTS Ari Exit 3, Soi Ari 4',
         default_meeting_note: 'Ring bell at the wooden gate.',
         default_google_maps_url: 'https://maps.app.goo.gl/arigoldenexample',
-        default_promptpay_qr_url:
-          'https://example.com/studio-default-promptpay.png',
-        default_promptpay_account_name: 'Ari Handcraft Co.',
-        default_promptpay_id: '089-999-8888',
       });
     });
 
@@ -421,7 +417,12 @@ describe('T14 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
         'Beginner friendly',
       ]);
       expect(mapped?.pricingOptions).toHaveLength(2);
-      expect(mapped?.promptPayQr?.qrImageUrl).toBe(
+      // The payment details are no longer public (#512); a signed-in Guest gets the Studio default
+      expect(mapped?.promptPayQr).toBeUndefined();
+      const { data: payment } = await guestA.client.rpc('get_payment_details', {
+        p_listing_id: listing.id,
+      });
+      expect(payment?.qr_url).toBe(
         'https://example.com/studio-default-promptpay.png',
       );
     });

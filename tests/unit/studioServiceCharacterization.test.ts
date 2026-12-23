@@ -99,7 +99,7 @@ const STUDIO = {
   verification_status: 'unverified',
 };
 const STUDIO_SELECT =
-  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, default_meeting_point, default_meeting_note, default_google_maps_url, default_promptpay_qr_url, default_promptpay_account_name, default_promptpay_id, created_at, updated_at';
+  'id, owner_id, name, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, default_meeting_point, default_meeting_note, default_google_maps_url, created_at, updated_at';
 const INPUT = {
   verificationLink: ' https://instagram.com/ariclay ',
   verificationNote: ' Open weekends ',

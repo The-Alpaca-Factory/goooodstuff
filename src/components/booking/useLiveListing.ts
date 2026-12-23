@@ -3,19 +3,33 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { connectivity } from '../../lib/connectivity';
 import { queryKeys } from '../../lib/queryKeys';
 import { fetchPublishedListingBySlug } from '../../services/listingsService';
+import { fetchPayerQr } from '../../services/paymentQrService';
+import { useAuthSession } from '../../store/auth';
 import type { Listing } from '../../types';
+
+interface LiveRead {
+  listing: Listing;
+  gone: boolean;
+  paymentError: string | null;
+}
 
 let nextReadId = 0;
 
 // Seats must be fresh at Checkout, so the step reads on its own and never reuses the Listing page data.
 // Each opened step has its own read key: a read that another screen started cannot be joined, and an old answer cannot be shown.
-export function useLiveListing(slug: string | undefined) {
+export function useLiveListing(
+  slug: string | undefined,
+  // Only the Pay step asks: each Listing it opens counts against the User's hourly limit
+  { withPayment = false }: { withPayment?: boolean } = {},
+) {
   const [readId] = useState(() => (nextReadId += 1));
   const queryClient = useQueryClient();
+  const { authLoading, user } = useAuthSession();
+  const payerId = withPayment ? (user?.id ?? '') : '';
   const query = useQuery({
-    queryKey: queryKeys.checkoutListing(slug ?? '', readId),
+    queryKey: queryKeys.checkoutListing(slug ?? '', readId, payerId),
     // A missing Listing and a failed read are the same to the step; a refresh that fails keeps the Listing on screen
-    queryFn: async (context) => {
+    queryFn: async (context): Promise<LiveRead> => {
       // Only a later read is abortable: taking the signal on the first one would restart it on a remount
       let abort: AbortController | undefined;
       if (queryClient.getQueryData(context.queryKey) !== undefined) {
@@ -28,15 +42,26 @@ export function useLiveListing(slug: string | undefined) {
         undefined,
         abort?.signal,
       );
-      if (listing) return { listing, gone: false };
-      // Deleted or no longer public, as against a failed read: the Listing on screen stays, marked as gone
-      const shown = queryClient.getQueryData<{ listing: Listing }>(
-        context.queryKey,
-      );
-      if (!error && shown) return { listing: shown.listing, gone: true };
-      throw new Error(error ?? 'Listing not found');
+      const shown = queryClient.getQueryData<LiveRead>(context.queryKey);
+      if (!listing) {
+        // Deleted or no longer public, as against a failed read: the Listing on screen stays, marked as gone
+        if (!error && shown) return { ...shown, gone: true };
+        throw new Error(error ?? 'Listing not found');
+      }
+      if (!payerId || !listing.id) {
+        return { listing, gone: false, paymentError: null };
+      }
+      const payment = await fetchPayerQr(listing.id, abort?.signal);
+      // A failed payment read keeps the QR on screen, and the rest of the Listing is still fresh
+      const kept = payment.error ? shown?.listing.promptPayQr : undefined;
+      return {
+        listing: { ...listing, promptPayQr: kept ?? payment.qr },
+        gone: false,
+        paymentError: kept ? null : payment.error,
+      };
     },
-    enabled: Boolean(slug),
+    // The first read waits for auth, or a signed-in Guest would see a signed-out step
+    enabled: Boolean(slug) && !(withPayment && authLoading),
     staleTime: 0,
     gcTime: 0,
   });
@@ -58,15 +83,16 @@ export function useLiveListing(slug: string | undefined) {
   }, [hasListing, refetch]);
   const cancelListingRead = useCallback(() => {
     void queryClient.cancelQueries({
-      queryKey: queryKeys.checkoutListing(slug ?? '', readId),
+      queryKey: queryKeys.checkoutListing(slug ?? '', readId, payerId),
       exact: true,
     });
-  }, [queryClient, slug, readId]);
+  }, [queryClient, slug, readId, payerId]);
 
   return {
     liveListing: query.data?.listing ?? null,
     // The last read found no public Listing
     listingGone: query.data?.gone ?? false,
+    paymentError: query.data?.paymentError ?? null,
     refreshListing,
     recheckListing,
     readListing,

@@ -1,6 +1,6 @@
 // One-off backfill (#331): decode each stored Static PromptPay QR and write its PromptPay Target.
 // Dry run by default. A human runs `--apply` once per environment; see README.
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import jpeg from 'jpeg-js';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
@@ -9,6 +9,10 @@ import {
   promptPayIdMirror,
   type PromptPayTarget,
 } from '../src/utils/promptpayQr';
+import {
+  PRIVATE_QR_BUCKET,
+  qrObjectPath,
+} from '../src/services/paymentQrService';
 
 type Outcome =
   | { kind: 'decoded'; target: PromptPayTarget }
@@ -34,11 +38,27 @@ function decodeImage(bytes: Uint8Array): string | null {
   );
 }
 
-async function classify(url: string): Promise<Outcome> {
+// A private reference (#512) needs the service role; any other URL is fetched as it is
+async function readImage(
+  db: SupabaseClient,
+  url: string,
+): Promise<Blob | null> {
+  const path = url.includes('/promptpay-qrs-private/')
+    ? qrObjectPath(url)
+    : null;
+  if (path) {
+    const { data } = await db.storage.from(PRIVATE_QR_BUCKET).download(path);
+    return data;
+  }
+  const response = await fetch(url);
+  return response.ok ? response.blob() : null;
+}
+
+async function classify(db: SupabaseClient, url: string): Promise<Outcome> {
   try {
-    const response = await fetch(url);
-    if (!response.ok) return { kind: 'unreadable' };
-    const text = decodeImage(new Uint8Array(await response.arrayBuffer()));
+    const image = await readImage(db, url);
+    if (!image) return { kind: 'unreadable' };
+    const text = decodeImage(new Uint8Array(await image.arrayBuffer()));
     if (!text) return { kind: 'unreadable' };
     const parsed = parsePromptPayQr(text);
     if ('type' in parsed) return { kind: 'decoded', target: parsed };
@@ -112,7 +132,7 @@ async function main() {
         bump(`${t.table}: already has a target`);
         continue;
       }
-      const outcome = await classify(row.qr);
+      const outcome = await classify(db, row.qr);
       if (outcome.kind === 'decoded') {
         bump(`${t.table}: decoded ${outcome.target.type}`);
         console.log(
