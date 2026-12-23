@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Bell,
   Compass,
@@ -69,6 +70,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { offer } = useInstall();
   const install = useInstallAction(offer, 'menu');
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const { t } = useTranslation(['menu', 'common']);
 
   const signedIn = isUserSignedIn({
     hasSupabaseUser: Boolean(user),
@@ -94,7 +96,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const navItems = [
     {
       to: '/discover',
-      label: 'Discover',
+      label: t('discover'),
       icon: Compass,
       badge: null as number | null,
       state: undefined as
@@ -103,7 +105,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
     },
     {
       to: '/bookings',
-      label: 'My Bookings',
+      label: t('myBookings'),
       icon: Ticket,
       badge: upcomingCount > 0 ? upcomingCount : null,
       state: undefined,
@@ -112,7 +114,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
       ? [
           {
             to: '/notifications',
-            label: 'Notifications',
+            label: t('notifications'),
             icon: Bell,
             badge: null,
             state: createNotificationsNavState(
@@ -123,7 +125,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
       : []),
     {
       to: '/profile',
-      label: 'My Profile',
+      label: t('common:myProfile'),
       icon: User,
       badge: null as number | null,
       state: undefined,
@@ -135,12 +137,12 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
       className="fixed inset-0 z-50 flex justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label="Navigation menu"
+      aria-label={t('navigation')}
     >
       <div className="relative flex h-full w-full max-w-md overflow-hidden">
         <button
           type="button"
-          aria-label="Close navigation menu"
+          aria-label={t('closeNavigation')}
           onClick={onClose}
           className="absolute inset-0 bg-ink/45 backdrop-blur-[2px] transition-opacity"
         />
@@ -158,14 +160,14 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close menu"
+                aria-label={t('close')}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <nav className="mt-7 flex flex-col gap-2" aria-label="Main">
+            <nav className="mt-7 flex flex-col gap-2" aria-label={t('mainNav')}>
               {navItems.map(({ to, label, icon: Icon, badge, state }) => {
                 const isActive =
                   pathname === to ||
@@ -205,7 +207,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.98]"
               >
                 <MessageSquare size={19} strokeWidth={2} />
-                <span>Something to tell us?</span>
+                <span>{t('feedback')}</span>
               </button>
               {offer && (
                 <button
@@ -217,18 +219,18 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                   className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.98]"
                 >
                   <Download size={19} strokeWidth={2} />
-                  <span>Install app</span>
+                  <span>{t('installApp')}</span>
                 </button>
               )}
             </nav>
 
             <div className="mt-6 border-t border-border pt-5">
               <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                For Hosts
+                {t('forHosts')}
               </p>
               <nav
                 className="mt-2.5 flex flex-col gap-1.5"
-                aria-label="Host Studio"
+                aria-label={t('hostStudio')}
               >
                 <Link
                   to="/host"
@@ -241,7 +243,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 >
                   <span className="flex items-center gap-3">
                     <Store size={19} strokeWidth={2} />
-                    <span>Host Studio</span>
+                    <span>{t('hostStudio')}</span>
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span
@@ -261,11 +263,11 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
             {isAdmin && (
               <div className="mt-5 border-t border-border pt-5">
                 <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                  Platform Admin
+                  {t('platformAdmin')}
                 </p>
                 <nav
                   className="mt-2.5 flex flex-col gap-1.5"
-                  aria-label="Admin"
+                  aria-label={t('adminNav')}
                 >
                   <Link
                     to="/admin"
@@ -278,7 +280,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                   >
                     <span className="flex items-center gap-3">
                       <ShieldCheck size={19} strokeWidth={2} />
-                      <span>Admin Verification</span>
+                      <span>{t('adminVerification')}</span>
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
@@ -287,7 +289,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                           : 'bg-brand/25 text-brand-foreground'
                       }`}
                     >
-                      Admin
+                      {t('adminBadge')}
                     </span>
                   </Link>
                 </nav>
@@ -303,7 +305,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--brand)] px-3.5 py-1.5 text-xs font-bold text-[var(--brand-foreground)] transition hover:opacity-90 active:scale-95"
               >
                 <LogIn size={13} strokeWidth={2.2} aria-hidden="true" />
-                <span>Sign In / Create Account</span>
+                <span>{t('common:signInOrCreate')}</span>
               </Link>
             ) : (
               <button
@@ -315,8 +317,8 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 <LogOut size={13} strokeWidth={2.1} aria-hidden="true" />
                 <span>
                   {signingOut
-                    ? 'Signing out…'
-                    : `Sign Out (${user?.email ?? 'Account'})`}
+                    ? t('common:signingOut')
+                    : t('signOutAs', { account: user?.email ?? t('account') })}
                 </span>
               </button>
             )}
@@ -324,7 +326,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               Go out. Find out.
             </p>
             <p className="mt-1 text-xs font-medium text-muted-foreground">
-              Curated local experiences in Bangkok
+              {t('about')}
             </p>
           </div>
         </aside>

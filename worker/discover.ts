@@ -1,3 +1,9 @@
+import {
+  parseAcceptLanguage,
+  readLanguageCookie,
+  resolveLanguage,
+  type Language,
+} from '../src/i18n/language';
 import { mapPublishedListingRows } from '../src/services/listingCardMapper';
 import {
   INJECTED_LISTINGS_ELEMENT_ID,
@@ -6,6 +12,7 @@ import {
 } from '../src/services/listingCardQuery';
 import { appShellUrl, fetchAppShell } from './appShell';
 import { renderDiscoverFirstScreen } from './discoverMarkup';
+import { ANONYMOUS_DISTINCT_ID, evaluateFlags } from './featureFlags';
 import { errorFields, log } from './log';
 import type { Env } from './types';
 
@@ -17,7 +24,13 @@ const UPSTREAM_TIMEOUT_MS = 3_000;
 
 type DiscoverEnv = Pick<
   Env,
-  'ASSETS' | 'SUPABASE_URL' | 'SUPABASE_ANON_KEY' | 'DISCOVER_TTL_MS'
+  | 'ASSETS'
+  | 'SUPABASE_URL'
+  | 'SUPABASE_ANON_KEY'
+  | 'DISCOVER_TTL_MS'
+  | 'POSTHOG_KEY'
+  | 'ENVIRONMENT'
+  | 'FLAG_OVERRIDES'
 >;
 
 function listingsTtlMs(env: DiscoverEnv): number {
@@ -202,6 +215,52 @@ export function plainRequest(req: Request): Request {
   return new Request(appShellUrl(req), { method: 'GET', headers });
 }
 
+// The flag is read only for a Thai reader. A page request has no User, so it asks as anonymous.
+// Off or slow means English, and a slow answer still fills the flag cache for the next visit.
+async function pageLanguage(
+  req: Request,
+  env: DiscoverEnv,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
+  fetcher: typeof fetch,
+): Promise<Language> {
+  const wanted = resolveLanguage(
+    readLanguageCookie(req.headers.get('cookie') ?? ''),
+    parseAcceptLanguage(req.headers.get('accept-language')),
+  );
+  if (wanted === 'en') return 'en';
+  const flags = evaluateFlags(env as Env, ctx, ANONYMOUS_DISTINCT_ID, {
+    fetch: fetcher,
+  });
+  ctx.waitUntil(flags);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), LISTINGS_TIMEOUT_MS);
+  });
+  try {
+    const answer = await Promise.race([flags, timeout]);
+    return answer?.['thai-language'] ? wanted : 'en';
+  } catch {
+    return 'en';
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+// index.html says "en", so only Thai needs a change.
+function withLanguage(page: Response, language: Language): Response {
+  if (language === 'en') return page;
+  const rewritten = new HTMLRewriter()
+    .on('html', {
+      element(el) {
+        el.setAttribute('lang', language);
+      },
+    })
+    .transform(page);
+  const headers = new Headers(rewritten.headers);
+  headers.delete('etag');
+  return new Response(rewritten.body, { status: rewritten.status, headers });
+}
+
 export async function handleDiscoverRequest(
   req: Request,
   env: DiscoverEnv,
@@ -214,10 +273,12 @@ export async function handleDiscoverRequest(
 
   let page: Response;
   let rows: unknown[] | null;
+  let language: Language;
   try {
-    [page, rows] = await Promise.all([
+    [page, rows, language] = await Promise.all([
       env.ASSETS.fetch(plainRequest(req)),
       loadRows(env, ctx, fetcher),
+      pageLanguage(req, env, ctx, fetcher),
     ]);
   } catch (error) {
     log('error', 'discover first screen skipped', {
@@ -232,20 +293,20 @@ export async function handleDiscoverRequest(
   }
   if (!rows) {
     log('warn', 'discover first screen skipped', { reason: 'no_rows' });
-    return page;
+    return withLanguage(page, language);
   }
 
   let markup: string;
   try {
     const listings = mapPublishedListingRows(rows, new Date());
-    if (listings.length === 0) return page;
-    markup = renderDiscoverFirstScreen(listings);
+    if (listings.length === 0) return withLanguage(page, language);
+    markup = renderDiscoverFirstScreen(listings, language);
   } catch (error) {
     log('error', 'discover first screen skipped', {
       reason: 'render_error',
       ...errorFields(error),
     });
-    return page;
+    return withLanguage(page, language);
   }
 
   const data = `<script type="application/json" id="${INJECTED_LISTINGS_ELEMENT_ID}">${serializeForScript(rows)}</script>`;
@@ -261,7 +322,7 @@ export async function handleDiscoverRequest(
         el.after(data, { html: true });
       },
     })
-    .transform(page);
+    .transform(withLanguage(page, language));
 
   const headers = new Headers(rewritten.headers);
   headers.delete('etag');

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildContactUpdate,
   getCustomSavedAreas,
-  getStudioVerificationLabel,
   removeCustomCategory,
   toggleInList,
 } from '../../src/utils/profileDetails';
@@ -66,18 +65,5 @@ describe('getCustomSavedAreas', () => {
         ['Ari', 'Thonglor'],
       ),
     ).toEqual(['Bang Rak']);
-  });
-});
-
-describe('getStudioVerificationLabel', () => {
-  it('labels each status', () => {
-    expect(getStudioVerificationLabel('approved')).toBe('Verified Studio');
-    expect(getStudioVerificationLabel('rejected')).toBe(
-      'Studio Verification Needs Update',
-    );
-    expect(getStudioVerificationLabel('unverified')).toBe('Unverified Studio');
-    expect(getStudioVerificationLabel('pending')).toBe(
-      'Studio Pending Verification',
-    );
   });
 });

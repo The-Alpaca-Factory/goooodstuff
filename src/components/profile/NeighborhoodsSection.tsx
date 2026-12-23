@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { MapPin } from 'lucide-react';
 import { FAVORITE_NEIGHBORHOODS } from '../../utils/personalization';
 import type { UserProfile } from '../../types';
@@ -13,14 +14,15 @@ export function NeighborhoodsSection({
   customSavedAreas,
   onToggleArea,
 }: NeighborhoodsSectionProps) {
+  const { t } = useTranslation('profile');
   return (
-    <section aria-label="Favorite Neighborhoods">
+    <section aria-label={t('areas.title')}>
       <div className="flex items-baseline justify-between">
         <h3 className="text-[15px] font-bold text-foreground">
-          Favorite Neighborhoods
+          {t('areas.title')}
         </h3>
         <span className="text-xs font-medium text-muted-foreground">
-          Boosts For You picks
+          {t('areas.hint')}
         </span>
       </div>
 
@@ -47,7 +49,11 @@ export function NeighborhoodsSection({
                 }
                 aria-hidden="true"
               />
-              <span>{area}</span>
+              <span>
+                {t(`areas.names.${area}` as 'areas.names.Ari', {
+                  defaultValue: area,
+                })}
+              </span>
             </button>
           );
         })}
@@ -58,7 +64,7 @@ export function NeighborhoodsSection({
             type="button"
             onClick={() => onToggleArea(area)}
             aria-pressed={true}
-            title="Tap to remove"
+            title={t('interests.remove')}
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink)] bg-[var(--ink)] px-3.5 py-2 text-[13px] font-semibold text-[var(--ink-foreground)] shadow-xs transition active:scale-95"
           >
             <MapPin

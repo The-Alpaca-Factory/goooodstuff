@@ -8,6 +8,11 @@ export const FEATURE_FLAGS_STALE_MS = 60_000;
 
 // Off while loading and on any error, so a flagged control never appears and then vanishes
 export function useFeatureFlag(key: FeatureFlagKey): boolean {
+  return useFeatureFlagAnswer(key) === true;
+}
+
+// Undefined until the Worker answers, for a caller that must tell "off" from "not known yet"
+export function useFeatureFlagAnswer(key: FeatureFlagKey): boolean | undefined {
   const { authLoading, user } = useAuthSession();
   const { data } = useQuery({
     // The key changes on sign-in and sign-out, which refetches the flags for the new User
@@ -17,5 +22,5 @@ export function useFeatureFlag(key: FeatureFlagKey): boolean {
     staleTime: FEATURE_FLAGS_STALE_MS,
     retry: false,
   });
-  return data?.[key] === true;
+  return data ? data[key] === true : undefined;
 }

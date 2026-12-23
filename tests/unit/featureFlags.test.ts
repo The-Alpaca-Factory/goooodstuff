@@ -70,14 +70,20 @@ describe('readFeatureFlags', () => {
   it('keeps only registered keys and treats anything but true as off', () => {
     expect(
       readFeatureFlags({ 'schedule-import': 'true', 'internal-only': true }),
-    ).toEqual({ 'schedule-import': false, 'slip-check': false });
+    ).toEqual({
+      'schedule-import': false,
+      'slip-check': false,
+      'thai-language': false,
+    });
     expect(readFeatureFlags({ 'schedule-import': true })).toEqual({
       'schedule-import': true,
       'slip-check': false,
+      'thai-language': false,
     });
     expect(readFeatureFlags(null)).toEqual({
       'schedule-import': false,
       'slip-check': false,
+      'thai-language': false,
     });
   });
 });

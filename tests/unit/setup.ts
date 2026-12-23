@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
 import { blockSockets } from './helpers/socketGuard';
+// The app entry starts i18next before any render, so a component test needs it too.
+import '../../src/i18n/i18n';
 
 // A unit test that forgets to stub fetch must fail, not reach a real API such as Slip2Go and spend its tokens.
 globalThis.fetch = (async (input: RequestInfo | URL) => {

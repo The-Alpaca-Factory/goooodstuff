@@ -17,6 +17,7 @@ import { AnalyticsConsentPrompt } from './components/AnalyticsConsentPrompt';
 import { AnalyticsRouteTracker } from './components/AnalyticsRouteTracker';
 import { BookingFunnelTracker } from './components/BookingFunnelTracker';
 import { ForegroundRefresh } from './components/ForegroundRefresh';
+import { LanguageSync } from './components/LanguageSync';
 import { ConnectivityEffects } from './components/ConnectivityEffects';
 import { OfflineBanner } from './components/OfflineBanner';
 import { PushSync } from './components/PushSync';
@@ -102,6 +103,7 @@ export default function App() {
             <AnalyticsRouteTracker />
             <BookingFunnelTracker />
             <ForegroundRefresh />
+            <LanguageSync />
             <ConnectivityEffects />
             <PushSync />
             <PwaAnalyticsTracker />

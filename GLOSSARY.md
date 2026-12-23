@@ -12,6 +12,10 @@ This is the ubiquitous language: use these words in conversation, issues, pull r
 A registered person with a single Goooodstuff login who can act as a **Guest**, a **Host**, or both.
 _Avoid_: Account, Member
 
+**App Language**:
+The language a person uses the app in, Thai or English. It is the choice the person made on **My Profile**, else the first Thai or English language of the device, else English. Text that a **Host** or **Guest** wrote is not translated.
+_Avoid_: Locale, Profile language, Display language
+
 **Auth session**:
 The signed-in state from Supabase Auth, restored from local storage on start-up and checked with the server. The app clears it when the server says the **User** or the Auth session is invalid.
 _Avoid_: Session (that term means a scheduled occurrence of a **Listing**)

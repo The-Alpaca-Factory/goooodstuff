@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ChevronRight, Compass, Heart, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatPrice } from '../../utils/format';
@@ -13,15 +14,16 @@ export function SavedListingsSection({
   savedListings,
   onRemove,
 }: SavedListingsSectionProps) {
+  const { t } = useTranslation('profile');
   return (
-    <section aria-label="Saved Activities">
+    <section aria-label={t('saved.title')}>
       <div className="flex items-baseline justify-between">
         <h3 className="text-[15px] font-bold text-foreground">
-          Saved Activities
+          {t('saved.title')}
         </h3>
         {savedListings.length > 0 && (
           <span className="text-xs font-semibold text-muted-foreground">
-            {savedListings.length} saved
+            {t('saved.count', { count: savedListings.length })}
           </span>
         )}
       </div>
@@ -32,17 +34,17 @@ export function SavedListingsSection({
             <Heart size={19} />
           </div>
           <p className="mt-3 text-[15px] font-bold text-foreground">
-            No saved activities yet
+            {t('saved.emptyTitle')}
           </p>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Tap the heart on any experience to keep it handy for the weekend.
+            {t('saved.emptyBody')}
           </p>
           <Link
             to="/discover"
             className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-bold uppercase tracking-wider text-ink-foreground transition hover:opacity-90"
           >
             <Compass size={14} aria-hidden="true" />
-            Explore Discover
+            {t('saved.explore')}
           </Link>
         </div>
       ) : (
@@ -84,7 +86,7 @@ export function SavedListingsSection({
                 <p className="mt-1 text-[13px] font-bold text-foreground">
                   {formatPrice(listing.price)}{' '}
                   <span className="text-[11px] font-medium text-muted-foreground">
-                    / person
+                    {t('saved.perPerson')}
                   </span>
                 </p>
               </div>
@@ -92,7 +94,7 @@ export function SavedListingsSection({
               <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
-                  aria-label={`Remove ${listing.title} from saved`}
+                  aria-label={t('saved.remove', { title: listing.title })}
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { OfflineScreen } from '../OfflineScreen';
 import { useOnline } from '../../hooks/useConnectivity';
@@ -7,6 +8,7 @@ export function ProfileLoadError({
 }: {
   onRetry: () => Promise<void>;
 }) {
+  const { t } = useTranslation(['profile', 'common']);
   const [retrying, setRetrying] = useState(false);
   const online = useOnline();
 
@@ -32,16 +34,14 @@ export function ProfileLoadError({
       role="alert"
       className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center"
     >
-      <p className="text-sm font-medium text-foreground">
-        We could not load your profile.
-      </p>
+      <p className="text-sm font-medium text-foreground">{t('loadFailed')}</p>
       <button
         type="button"
         onClick={handleRetry}
         disabled={retrying}
         className="gs-btn px-8 bg-[var(--brand)] text-[var(--brand-foreground)] shadow-sm hover:opacity-95 disabled:opacity-60"
       >
-        Retry
+        {t('common:retry')}
       </button>
     </div>
   );
