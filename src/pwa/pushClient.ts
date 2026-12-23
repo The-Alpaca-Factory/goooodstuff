@@ -70,6 +70,26 @@ export function shouldShowPushCard(s: PushCardInput): boolean {
   );
 }
 
+export type PageCardKind = 'offer' | 'install' | 'blocked';
+
+// The Notifications page card ignores the 30-day close of the other cards: it has no close button (#687)
+export function getPageCardKind(
+  state: PushState,
+  consentPromptOpen: boolean,
+): PageCardKind | null {
+  if (consentPromptOpen) return null;
+  switch (state) {
+    case 'off':
+      return 'offer';
+    case 'needs-install':
+      return 'install';
+    case 'blocked':
+      return 'blocked';
+    default:
+      return null;
+  }
+}
+
 export function readPushClosedUntil(
   storage: Pick<Storage, 'getItem'> | null,
 ): number {

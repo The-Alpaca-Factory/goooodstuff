@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({ showToast: mocks.showToast }),
+  useProfileSlice: () => ({ analyticsConsent: null }),
 }));
 vi.mock('../../src/store/auth', () => {
   const value = { authLoading: false, user: { id: 'u1' } };
