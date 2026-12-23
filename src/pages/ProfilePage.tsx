@@ -26,6 +26,7 @@ import {
 } from '../utils/profileDetails';
 import { getReleaseId } from '../pwa/release';
 import type { ListingCategory } from '../types';
+import { useNeighborhoodLabel } from '../i18n/useLabels';
 
 export default function ProfilePage() {
   const {
@@ -44,8 +45,7 @@ export default function ProfilePage() {
   const { signOut, signingOut } = useSignOut();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { t } = useProfileTranslation();
-  const areaName = (area: string) =>
-    t(`areas.names.${area}` as 'areas.names.Ari', { defaultValue: area });
+  const areaName = useNeighborhoodLabel();
 
   // The store keeps the placeholder profile until its hydration effect has run for this User
   const showLoading =

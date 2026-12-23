@@ -25,11 +25,15 @@ import {
 } from '../../services/bookingDisplay';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import {
-  categoryText,
   durationText,
   paymentText,
   SLIP_REUSED,
+  filledText,
 } from './bookingText';
+import {
+  useListingCategoryLabel,
+  useNeighborhoodLabel,
+} from '../../i18n/useLabels';
 
 interface TicketCardProps {
   booking: Booking | LiveBooking;
@@ -109,6 +113,8 @@ function buildQrMatrix(seedStr: string): boolean[][] {
 export function TicketCard({ booking, offline = false }: TicketCardProps) {
   const language = useLanguage();
   const { t } = useBookingTranslation();
+  const categoryLabel = useListingCategoryLabel();
+  const neighborhoodLabel = useNeighborhoodLabel();
   const qrMatrix = useMemo(
     () => buildQrMatrix(`${booking.ticketCode}:${booking.id}`),
     [booking.ticketCode, booking.id],
@@ -194,20 +200,23 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
           <div className="mt-4 flex items-center gap-3.5">
             <img
               src={booking.activityImage}
-              alt={booking.activityTitle}
+              alt={filledText(t, 'listingTitle', booking.activityTitle)}
               width={64}
               height={64}
               className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-2 ring-white/75"
             />
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink/65">
-                {categoryText(t, booking)} · {booking.neighborhood}
+                {categoryLabel(booking)} ·{' '}
+                {filledText(t, 'area', neighborhoodLabel(booking.neighborhood))}
               </p>
               <h2 className="gs-title mt-0.5 text-[25px] leading-[1.05] text-ink">
-                {booking.activityTitle}
+                {filledText(t, 'listingTitle', booking.activityTitle)}
               </h2>
               <p className="mt-0.5 truncate text-xs font-medium text-ink/70">
-                {t('ticket.hostedBy', { hostName: booking.hostName })}
+                {t('ticket.hostedBy', {
+                  hostName: filledText(t, 'hostName', booking.hostName),
+                })}
               </p>
             </div>
           </div>
@@ -242,7 +251,9 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
                 {t('ticket.meetAt')}
               </p>
               <p className="mt-1 text-[13px] font-semibold text-ink">
-                {booking.meetingPoint} · {booking.neighborhood}
+                {filledText(t, 'area', neighborhoodLabel(booking.meetingPoint))}{' '}
+                ·{' '}
+                {filledText(t, 'area', neighborhoodLabel(booking.neighborhood))}
               </p>
             </div>
 
@@ -263,7 +274,7 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
               )}
               {!offline && booking.guestName && (
                 <p className="mt-0.5 truncate text-[11px] font-medium text-ink/65">
-                  {booking.guestName}
+                  {filledText(t, 'guestName', booking.guestName)}
                 </p>
               )}
             </div>

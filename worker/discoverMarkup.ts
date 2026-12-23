@@ -2,11 +2,13 @@ import { ALL_CATEGORIES } from '../src/data/listings';
 import type { Language } from '../src/i18n/language';
 import enCommon from '../src/i18n/locales/en/common';
 import thCommon from '../src/i18n/locales/th/common';
+import enDiscover from '../src/i18n/locales/en/discover';
+import thDiscover from '../src/i18n/locales/th/discover';
 import type { Listing, ListingCategory } from '../src/types';
-import { getListingCategoryLabel } from '../src/utils/category';
-import { formatListingPriceLabel } from '../src/utils/format';
+import { formatListingPriceLabel, formatSeatsLeft } from '../src/utils/format';
+import { neighborhoodLabel } from '../src/utils/neighborhoodLabel';
 import {
-  getRemainingSeatsLabel,
+  getRemainingSeats,
   getSessionLabelForDate,
 } from '../src/utils/listingCardLabels';
 import { compareByTopRated } from '../src/utils/listingSort';
@@ -20,6 +22,11 @@ import { getActivityImageSrcSet } from '../src/utils/responsiveImage';
 export const FIRST_SCREEN_CARD_COUNT = 2;
 
 const COMMON = { en: enCommon, th: thCommon };
+const DISCOVER = { en: enDiscover, th: thDiscover };
+
+function fill(template: string, name: string, value: string | number): string {
+  return template.replace(`{{${name}}}`, () => String(value));
+}
 
 const ICONS = {
   Menu: {
@@ -121,25 +128,31 @@ function isSafeImageUrl(url: string): boolean {
 
 function card(listing: Listing, index: number, language: Language): string {
   const label = getSessionLabelForDate(listing, null, language);
-  const seats = getRemainingSeatsLabel(listing, null);
+  const seats = getRemainingSeats(listing, null);
+  const text = DISCOVER[language];
   const hero = listing.images[0];
   const srcSet = hero?.url ? getActivityImageSrcSet(hero.url) : undefined;
   const image =
     hero?.url && isSafeImageUrl(hero.url)
       ? `<img src="${escapeHtml(hero.url)}"${srcSet ? ` srcset="${escapeHtml(srcSet)}"` : ''} sizes="(min-width: 448px) 200px, 45vw" alt="${escapeHtml(hero.alt ?? '')}" loading="${index < 2 ? 'eager' : 'lazy'}"${index === 0 ? ' fetchpriority="high"' : ''} decoding="async" width="1200" height="900" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"/>`
       : '';
-  const seatsHtml = seats
-    ? `<p class="mt-0.5 truncate text-[11px] font-semibold ${seats === 'Sold out' ? 'text-destructive' : 'text-foreground/75'}">${escapeHtml(seats)}</p>`
-    : '';
-  const rating = listing.rating > 0 ? listing.rating.toFixed(1) : 'New';
+  const seatsHtml =
+    seats === null
+      ? ''
+      : `<p class="mt-0.5 truncate text-[11px] font-semibold ${seats === 0 ? 'text-destructive' : 'text-foreground/75'}">${escapeHtml(formatSeatsLeft(seats, language))}</p>`;
+  const rating =
+    listing.rating > 0 ? listing.rating.toFixed(1) : text.newRating;
+  const category =
+    listing.customCategoryLabel?.trim() ||
+    COMMON[language].category[listing.category];
   return (
     `<a class="group flex flex-col overflow-hidden rounded-[24px] bg-secondary/75 transition-all duration-200 hover:bg-secondary active:scale-[0.985]" href="${escapeHtml(getListingPath(listing.slug))}">` +
     `<div class="relative aspect-[4/3] w-full overflow-hidden rounded-[22px] bg-slate-200">${image}` +
-    `<span class="absolute left-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-foreground shadow-xs" title="${escapeHtml(getListingCategoryLabel(listing))}">${icon(CATEGORY_ICON[listing.category], 15, 2)}</span>` +
+    `<span class="absolute left-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-foreground shadow-xs" title="${escapeHtml(category)}">${icon(CATEGORY_ICON[listing.category], 15, 2)}</span>` +
     `</div>` +
     `<div class="flex flex-1 flex-col justify-between px-3 pb-3 pt-2.5"><div>` +
     `<h3 class="gs-title line-clamp-2 text-[18px] text-foreground">${escapeHtml(listing.title)}</h3>` +
-    `<p class="mt-0.5 truncate text-[11.5px] font-medium text-muted-foreground">${escapeHtml(listing.neighborhood)} · ${escapeHtml(label)}</p>` +
+    `<p class="mt-0.5 truncate text-[11.5px] font-medium text-muted-foreground">${escapeHtml(neighborhoodLabel(listing.neighborhood, COMMON[language].neighborhood))} · ${escapeHtml(label)}</p>` +
     `${seatsHtml}</div>` +
     `<div class="mt-2.5 flex items-center justify-between gap-1"><span class="text-[13.5px] font-bold text-foreground">${escapeHtml(formatListingPriceLabel(listing, language))}</span>` +
     `<span class="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-slate-600">${icon('Star', 11, 2, 'fill-slate-500 text-slate-500')}${escapeHtml(rating)}</span></div>` +
@@ -147,8 +160,8 @@ function card(listing: Listing, index: number, language: Language): string {
   );
 }
 
-function categoryChip(category: ListingCategory): string {
-  return `<button type="button" aria-pressed="false" class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-95 border-border bg-white text-foreground hover:border-[var(--ink)]/40">${icon(CATEGORY_ICON[category], 14, 2, 'text-muted-foreground')}<span>${category}</span></button>`;
+function categoryChip(category: ListingCategory, language: Language): string {
+  return `<button type="button" aria-pressed="false" class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-95 border-border bg-white text-foreground hover:border-[var(--ink)]/40">${icon(CATEGORY_ICON[category], 14, 2, 'text-muted-foreground')}<span>${escapeHtml(COMMON[language].category[category])}</span></button>`;
 }
 
 export function pickFirstScreenListings(listings: Listing[]): Listing[] {
@@ -163,6 +176,8 @@ export function renderDiscoverFirstScreen(
   language: Language = 'en',
 ): string {
   const cards = pickFirstScreenListings(allListings);
+  const text = DISCOVER[language];
+  const t = (value: string) => escapeHtml(value);
   const categories: ListingCategory[] = allListings.some(
     (listing) => listing.category === 'Other',
   )
@@ -178,19 +193,19 @@ export function renderDiscoverFirstScreen(
     `<div class="relative flex flex-1 flex-col overflow-hidden bg-background">` +
     `<header class="flex shrink-0 items-center justify-between px-4 pb-2.5 pt-3.5">` +
     `<button type="button" aria-label="${escapeHtml(COMMON[language].openMenu)}" class="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95">${icon('Menu', 22, 2)}</button>` +
-    `<h1 class="gs-title text-[27px] text-foreground">Discover</h1>` +
-    `<div class="flex items-center gap-2"><button type="button" aria-label="Open filters" class="relative flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 border-border bg-background text-foreground hover:bg-secondary">${icon('SlidersHorizontal', 17, 2)}</button></div>` +
+    `<h1 class="gs-title text-[27px] text-foreground">${t(text.title)}</h1>` +
+    `<div class="flex items-center gap-2"><button type="button" aria-label="${t(text.openFilters)}" class="relative flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 border-border bg-background text-foreground hover:bg-secondary">${icon('SlidersHorizontal', 17, 2)}</button></div>` +
     `</header>` +
     `<div class="flex shrink-0 items-center gap-2.5 px-4 pb-3"><div class="relative flex-1">${icon('Search', 17, 2, 'pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground')}` +
-    `<input type="text" id="discover-search" placeholder="Search workshops, studios, areas..." aria-label="Search workshops, studios, areas" class="h-11 w-full rounded-full border border-border bg-white pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/35 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground" name="search" value=""/></div>` +
-    `<button type="button" aria-label="Choose a date" aria-expanded="false" class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition active:scale-95 border-border bg-background text-foreground hover:bg-secondary/70">${icon('Calendar', 18, 1.9)}</button></div>` +
-    `<div role="region" aria-label="Filter by category" class="shrink-0 border-b border-border/60 pb-3"><div class="no-scrollbar flex items-center gap-2 overflow-x-auto px-4">` +
-    `<button type="button" aria-pressed="true" class="h-9 shrink-0 rounded-full border px-4 text-xs font-bold transition active:scale-95 border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs">All</button>` +
-    `${categories.map(categoryChip).join('')}</div></div>` +
+    `<input type="text" id="discover-search" placeholder="${t(text.searchPlaceholder)}" aria-label="${t(text.searchLabel)}" class="h-11 w-full rounded-full border border-border bg-white pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/35 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground" name="search" value=""/></div>` +
+    `<button type="button" aria-label="${t(text.chooseDate)}" aria-expanded="false" class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition active:scale-95 border-border bg-background text-foreground hover:bg-secondary/70">${icon('Calendar', 18, 1.9)}</button></div>` +
+    `<div role="region" aria-label="${t(text.filterByCategory)}" class="shrink-0 border-b border-border/60 pb-3"><div class="no-scrollbar flex items-center gap-2 overflow-x-auto px-4">` +
+    `<button type="button" aria-pressed="true" class="h-9 shrink-0 rounded-full border px-4 text-xs font-bold transition active:scale-95 border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs">${t(text.allCategories)}</button>` +
+    `${categories.map((category) => categoryChip(category, language)).join('')}</div></div>` +
     `<main class="flex-1 overflow-y-auto px-4 pb-8 pt-3.5"><div class="mb-3.5 flex items-end justify-between gap-3"><div class="min-w-0">` +
-    `<h2 class="gs-title text-[22px] leading-tight text-foreground">Any date</h2>` +
-    `<p class="mt-0.5 truncate text-xs font-medium text-muted-foreground">All listings · ${count} ${count === 1 ? 'listing' : 'listings'}</p></div>` +
-    `<div class="shrink-0"><div class="relative inline-block"><button type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Sort activities: Top rated" class="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-secondary/60 active:scale-[0.98]"><span>Top rated</span>${icon('ChevronDown', 14, 2.2, 'text-slate-500 transition-transform duration-150')}</button></div></div></div>` +
+    `<h2 class="gs-title text-[22px] leading-tight text-foreground">${t(text.anyDate)}</h2>` +
+    `<p class="mt-0.5 truncate text-xs font-medium text-muted-foreground">${t(text.allListings)} · ${t(fill(count === 1 ? text.listingCount_one : text.listingCount_other, 'count', count))}</p></div>` +
+    `<div class="shrink-0"><div class="relative inline-block"><button type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="${t(fill(text.sortActivities, 'sort', text.sort['top-rated']))}" class="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-secondary/60 active:scale-[0.98]"><span>${t(text.sort['top-rated'])}</span>${icon('ChevronDown', 14, 2.2, 'text-slate-500 transition-transform duration-150')}</button></div></div></div>` +
     `${grid}</main></div></div></div>`
   );
 }

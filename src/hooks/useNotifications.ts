@@ -46,7 +46,11 @@ interface Snapshot {
 }
 
 // Updates the list and the count at once; onError restores the snapshot
-export function useMarkNotificationsRead(onFailure: (message: string) => void) {
+export type MarkReadFailure = 'markOneFailed' | 'markAllFailed';
+
+export function useMarkNotificationsRead(
+  onFailure: (failure: MarkReadFailure) => void,
+) {
   const queryClient = useQueryClient();
   const { user } = useAuthSession();
   const userId = user?.id ?? '';
@@ -104,7 +108,7 @@ export function useMarkNotificationsRead(onFailure: (message: string) => void) {
     },
     onError: (_error, _id, snapshot) => {
       rollback(snapshot);
-      onFailure('Could not mark the notification as read. Please try again.');
+      onFailure('markOneFailed');
     },
     onSettled: settle,
   });
@@ -123,7 +127,7 @@ export function useMarkNotificationsRead(onFailure: (message: string) => void) {
     },
     onError: (_error, _vars, snapshot) => {
       rollback(snapshot);
-      onFailure('Could not mark all notifications as read. Please try again.');
+      onFailure('markAllFailed');
     },
     onSettled: settle,
   });

@@ -12,6 +12,7 @@ import {
 import type { ListingImage, ListingVideo } from '../../types/index';
 import { listingVideoPlatformName } from '../../utils/listingVideo';
 import { LISTING_HERO_BOX_CLASS, ListingHeroImage } from './ListingHeroImage';
+import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface PhotoCarouselProps {
   images: ListingImage[];
@@ -34,6 +35,7 @@ export function PhotoCarousel({
   video,
   onPlayVideo,
 }: PhotoCarouselProps) {
+  const { t } = useListingTranslation();
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const touchStartXRef = useRef<number | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -111,7 +113,7 @@ export function PhotoCarousel({
           ref={scrollerRef}
           onScroll={handleScroll}
           className="no-scrollbar flex h-full w-full snap-x snap-mandatory overflow-x-auto scroll-smooth"
-          aria-label={`${title} photo gallery`}
+          aria-label={t('photos.gallery', { title })}
         >
           {images.map((img, i) => (
             <div
@@ -121,7 +123,10 @@ export function PhotoCarousel({
               <button
                 type="button"
                 onClick={() => openLightbox(i)}
-                aria-label={`View photo ${i + 1} of ${count} uncropped`}
+                aria-label={t('photos.viewUncropped', {
+                  number: i + 1,
+                  total: count,
+                })}
                 className="block h-full w-full cursor-zoom-in text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {i === 0 ? (
@@ -147,7 +152,7 @@ export function PhotoCarousel({
           <button
             type="button"
             onClick={onBack}
-            aria-label="Go back"
+            aria-label={t('goBack')}
             className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
           >
             <ArrowLeft size={19} />
@@ -163,7 +168,7 @@ export function PhotoCarousel({
             <button
               type="button"
               onClick={onToggleSave}
-              aria-label={isSaved ? 'Remove from saved' : 'Save activity'}
+              aria-label={t(isSaved ? 'photos.removeSaved' : 'photos.save')}
               aria-pressed={isSaved}
               className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
             >
@@ -179,7 +184,7 @@ export function PhotoCarousel({
             <button
               type="button"
               onClick={onShare}
-              aria-label="Share activity"
+              aria-label={t('photos.share')}
               className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/55 text-white backdrop-blur-md transition hover:bg-ink/75 active:scale-95"
             >
               <Share2 size={18} />
@@ -193,7 +198,9 @@ export function PhotoCarousel({
             <button
               type="button"
               onClick={onPlayVideo}
-              aria-label={`Watch on ${listingVideoPlatformName(video.platform)}`}
+              aria-label={t('photos.watch', {
+                platform: listingVideoPlatformName(video.platform),
+              })}
               className="pointer-events-auto flex h-[72px] w-[72px] items-center justify-center rounded-full bg-ink/70 text-white backdrop-blur-md transition hover:bg-ink/85 active:scale-95"
             >
               <Play size={30} className="ml-1 fill-white" aria-hidden="true" />
@@ -205,11 +212,11 @@ export function PhotoCarousel({
           <button
             type="button"
             onClick={() => openLightbox(activeIndex)}
-            aria-label="Open full-screen photo viewer"
+            aria-label={t('photos.openViewer')}
             className="absolute bottom-7 right-3.5 z-10 inline-flex items-center gap-1 rounded-full bg-ink/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-ink/80 active:scale-95"
           >
             <Maximize2 size={12} aria-hidden="true" />
-            <span>Zoom</span>
+            <span>{t('photos.zoom')}</span>
           </button>
         )}
 
@@ -217,7 +224,7 @@ export function PhotoCarousel({
           <button
             type="button"
             onClick={() => scrollToIndex(activeIndex - 1)}
-            aria-label="Previous photo"
+            aria-label={t('photos.previous')}
             className="absolute left-3 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-ink/45 text-white backdrop-blur-sm transition hover:bg-ink/70 active:scale-95"
           >
             <ChevronLeft size={18} />
@@ -227,7 +234,7 @@ export function PhotoCarousel({
           <button
             type="button"
             onClick={() => scrollToIndex(activeIndex + 1)}
-            aria-label="Next photo"
+            aria-label={t('photos.next')}
             className="absolute right-3 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-ink/45 text-white backdrop-blur-sm transition hover:bg-ink/70 active:scale-95"
           >
             <ChevronRight size={18} />
@@ -238,7 +245,7 @@ export function PhotoCarousel({
           <div
             className="absolute inset-x-0 bottom-7 z-10 flex items-center justify-center"
             role="tablist"
-            aria-label="Photo slides"
+            aria-label={t('photos.slides')}
           >
             {images.map((_, i) => (
               <button
@@ -246,7 +253,7 @@ export function PhotoCarousel({
                 type="button"
                 role="tab"
                 aria-selected={i === activeIndex}
-                aria-label={`View photo ${i + 1}`}
+                aria-label={t('photos.viewNumber', { number: i + 1 })}
                 onClick={() => scrollToIndex(i)}
                 className="group flex h-6 min-w-6 items-center justify-center"
               >
@@ -267,7 +274,7 @@ export function PhotoCarousel({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`${title} full-size photo viewer`}
+          aria-label={t('photos.viewer', { title })}
           className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white"
         >
           <div className="flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
@@ -277,7 +284,7 @@ export function PhotoCarousel({
             <button
               type="button"
               onClick={() => setLightboxOpen(false)}
-              aria-label="Close photo viewer"
+              aria-label={t('photos.closeViewer')}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
             >
               <X size={20} />
@@ -299,7 +306,7 @@ export function PhotoCarousel({
               <button
                 type="button"
                 onClick={() => stepLightbox(-1)}
-                aria-label="Previous photo in viewer"
+                aria-label={t('photos.previousInViewer')}
                 className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:bg-black/80 active:scale-95"
               >
                 <ChevronLeft size={22} />
@@ -309,7 +316,7 @@ export function PhotoCarousel({
               <button
                 type="button"
                 onClick={() => stepLightbox(1)}
-                aria-label="Next photo in viewer"
+                aria-label={t('photos.nextInViewer')}
                 className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:bg-black/80 active:scale-95"
               >
                 <ChevronRight size={22} />

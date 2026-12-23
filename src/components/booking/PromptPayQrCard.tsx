@@ -13,7 +13,7 @@ import { QrImage } from '../QrImage';
 import type { Listing } from '../../types';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { Trans } from 'react-i18next';
-import { bookingErrorText, knownBookingError } from './bookingText';
+import { bookingErrorText, knownBookingError, filledText } from './bookingText';
 
 const QR_LOAD_FAILED = 'Could not load the PromptPay QR.';
 
@@ -115,7 +115,9 @@ export function PromptPayQrCard({
                     onError={onImageError}
                     onRetry={onImageRetry}
                     alt={t('pay.qrAlt', {
-                      name: staticPromptPay.accountName || hostName,
+                      name:
+                        staticPromptPay.accountName ||
+                        filledText(t, 'hostName', hostName),
                     })}
                     size={208}
                     className="h-52 w-52"
@@ -148,7 +150,8 @@ export function PromptPayQrCard({
                     {t('common.recipient')}
                   </span>
                   <span className="truncate font-semibold text-foreground">
-                    {staticPromptPay.accountName || hostName}
+                    {staticPromptPay.accountName ||
+                      filledText(t, 'hostName', hostName)}
                   </span>
                 </div>
                 {staticPromptPay.promptPayId && (

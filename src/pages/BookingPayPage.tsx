@@ -97,6 +97,7 @@ import { useBookingTranslation } from '../i18n/useBookingTranslation';
 import {
   bookingErrorText,
   knownBookingError,
+  filledText,
 } from '../components/booking/bookingText';
 const SUBMIT_FAILED =
   'Unable to submit your Transfer Slip right now. Please try again.';
@@ -717,7 +718,9 @@ export default function BookingPayPage() {
             paidTo={
               order.firstTotal > 0 && staticPromptPay?.qrImageUrl
                 ? {
-                    name: staticPromptPay.accountName || listing.hostName,
+                    name:
+                      staticPromptPay.accountName ||
+                      filledText(t, 'hostName', listing.hostName),
                     promptPayId: staticPromptPay.promptPayId,
                     firstAmount: order.firstTotal,
                     amount: totalPrice,

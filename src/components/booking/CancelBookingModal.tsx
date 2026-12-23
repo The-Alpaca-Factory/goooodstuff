@@ -8,7 +8,7 @@ import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { Trans } from 'react-i18next';
-import { bookingErrorText } from './bookingText';
+import { bookingErrorText, filledText } from './bookingText';
 
 interface CancelBookingModalProps {
   booking: Booking | LiveBooking | null;
@@ -91,7 +91,7 @@ export function CancelBookingModal({
                 ),
                 listing: (
                   <span className="font-semibold text-foreground">
-                    {booking.activityTitle}
+                    {filledText(t, 'listingTitle', booking.activityTitle)}
                   </span>
                 ),
               }}
@@ -127,9 +127,7 @@ export function CancelBookingModal({
             </div>
           )}
 
-          {offline && (
-            <OfflineReason action={t('offline.cancel')} className="mt-4" />
-          )}
+          {offline && <OfflineReason action="cancel" className="mt-4" />}
           <div className="mt-6 flex flex-col gap-2.5">
             <button
               type="button"

@@ -52,7 +52,7 @@ export function BookingsLoading() {
 export function BookingsLoadError({ onRetry }: { onRetry: () => void }) {
   const { t } = useBookingTranslation();
   if (!useOnline()) {
-    return <OfflineScreen onRetry={onRetry} what={t('offline.yourBookings')} />;
+    return <OfflineScreen onRetry={onRetry} what="your bookings" />;
   }
   return (
     <div className="mt-6 rounded-3xl border border-destructive/25 bg-destructive/6 p-5 text-center">

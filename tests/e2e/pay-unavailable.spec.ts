@@ -116,7 +116,7 @@ test.describe('The order can no longer be booked (#648)', () => {
 
   async function uploadQr(seed: number): Promise<string> {
     const objectPath = `${host.id}/qr-${run}-${seed}.png`;
-    const bucket = admin.storage.from('promptpay-qrs');
+    const bucket = admin.storage.from('promptpay-qrs-private');
     const { error } = await bucket.upload(objectPath, picture(seed), {
       contentType: 'image/png',
     });
@@ -254,7 +254,7 @@ test.describe('The order can no longer be booked (#648)', () => {
     }
     if (studioId) await admin.from('studios').delete().eq('id', studioId);
     if (qrPaths.length)
-      await admin.storage.from('promptpay-qrs').remove(qrPaths);
+      await admin.storage.from('promptpay-qrs-private').remove(qrPaths);
     for (const user of [host, guest]) {
       if (user) await admin.auth.admin.deleteUser(user.id);
     }

@@ -57,16 +57,6 @@ const profile: SameKeys<typeof en> = {
     hint: 'ช่วยแนะนำกิจกรรมสำหรับคุณ',
     added: 'เพิ่ม {{name}} ในย่านโปรดแล้ว',
     removed: 'ลบ {{name}} ออกจากย่านโปรดแล้ว',
-    names: {
-      Ari: 'อารีย์',
-      'Phrom Phong': 'พร้อมพงษ์',
-      Thonglor: 'ทองหล่อ',
-      Sathorn: 'สาทร',
-      'Talad Noi': 'ตลาดน้อย',
-      'Bang Krachao': 'บางกะเจ้า',
-      'Saphan Khwai': 'สะพานควาย',
-      'Phra Nakhon': 'พระนคร',
-    },
   },
   saved: {
     title: 'กิจกรรมที่บันทึกไว้',

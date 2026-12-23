@@ -8,6 +8,8 @@ import { extractBangkokDateAndTime } from '../../data/listings';
 import { getBookingStatusDisplay } from '../../services/bookingDisplay';
 import { fromOfflineBooking } from '../../services/offlineBookingsSync';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
+import { filledText } from './bookingText';
 
 export function OfflineCopyNotice({ savedAt }: { savedAt: number }) {
   const language = useLanguage();
@@ -69,6 +71,7 @@ export function OfflineTicketInfo({ booking }: { booking: OfflineBooking }) {
 export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
   const language = useLanguage();
   const { t } = useBookingTranslation();
+  const neighborhoodLabel = useNeighborhoodLabel();
   const live = fromOfflineBooking(booking);
   const status = getBookingStatusDisplay(live);
   const start = extractBangkokDateAndTime(booking.startsAt);
@@ -76,7 +79,7 @@ export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
     <article className="rounded-3xl border border-border bg-card p-4 shadow-2xs">
       <div className="flex items-start justify-between gap-2">
         <h2 className="gs-title text-[20px] leading-tight text-foreground">
-          {booking.activityTitle}
+          {filledText(t, 'listingTitle', booking.activityTitle)}
         </h2>
         <span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
           {booking.ticketCode}
@@ -91,7 +94,8 @@ export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
       </p>
       <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
         <MapPin size={12} aria-hidden="true" />
-        {booking.meetingPoint} · {booking.neighborhood}
+        {filledText(t, 'area', neighborhoodLabel(booking.meetingPoint))} ·{' '}
+        {filledText(t, 'area', neighborhoodLabel(booking.neighborhood))}
       </p>
       <Link
         to={`/booking/${booking.id}/ticket`}

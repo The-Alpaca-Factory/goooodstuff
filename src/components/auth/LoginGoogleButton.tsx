@@ -2,6 +2,7 @@ import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
 import { Loader2 } from 'lucide-react';
 import { GoogleLogo } from './GoogleLogo';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 
 interface LoginGoogleButtonProps {
   loading: boolean;
@@ -11,9 +12,10 @@ interface LoginGoogleButtonProps {
 
 export function LoginGoogleButton({
   loading,
-  label = 'Log in with Google',
+  label,
   onClick,
 }: LoginGoogleButtonProps) {
+  const { t } = useAccountTranslation();
   const offline = !useOnline();
   return (
     <>
@@ -28,7 +30,9 @@ export function LoginGoogleButton({
         ) : (
           <GoogleLogo />
         )}
-        <span>{loading ? 'Redirecting to Google…' : label}</span>
+        <span>
+          {loading ? t('login.redirecting') : (label ?? t('login.google'))}
+        </span>
       </button>
       {offline && <OfflineReason action="sign in" />}
     </>

@@ -49,7 +49,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
     }
     if (uploadedQrPaths.length > 0) {
       const { error } = await adminClient.storage
-        .from('promptpay-qrs')
+        .from('promptpay-qrs-private')
         .remove(uploadedQrPaths);
       if (error) {
         console.warn(`Cleanup warning for promptpay-qrs: ${error.message}`);
@@ -81,7 +81,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
       { client: host.client },
     );
     const qr = await uploadListingAsset(
-      'promptpay-qrs',
+      'promptpay-qrs-private',
       TINY_PNG_DATA_URL,
       'promptpay-qr.png',
       { client: host.client },
@@ -154,7 +154,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       // Upload PromptPay QR from canvas data URL (verifies data: -> Blob conversion)
       const qrRes = await uploadListingAsset(
-        'promptpay-qrs',
+        'promptpay-qrs-private',
         TINY_PNG_DATA_URL,
         'promptpay-qr.png',
         { client: approvedHost.client },
@@ -183,7 +183,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
       expect(crossCoverErr).not.toBeNull();
 
       const { error: crossQrErr } = await approvedHost.client.storage
-        .from('promptpay-qrs')
+        .from('promptpay-qrs-private')
         .upload(`${otherHost.id}/hijack-qr-${runSuffix}.png`, coverBlob, {
           contentType: 'image/png',
         });

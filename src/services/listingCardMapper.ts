@@ -140,6 +140,13 @@ export type DbListingCardRow = Pick<
   sessions?: DbSessionCardRow[] | null;
 };
 
+// Text the app fills in when a Host left a field empty; a screen shows it in the current language.
+export const DEFAULT_HOST_NAME = 'Local Studio';
+export const defaultHostBio = (neighborhood: string) =>
+  `Independent Bangkok host sharing hands-on sessions in ${neighborhood}.`;
+export const defaultIntro = (hostName: string, neighborhood: string) =>
+  `Join ${hostName} in ${neighborhood}, Bangkok.`;
+
 const VALID_CATEGORIES = new Set<string>([...ALL_CATEGORIES, 'Other']);
 const PRESET_CATEGORIES = new Set<string>(ALL_CATEGORIES);
 
@@ -466,10 +473,8 @@ export function mapDbListingToListing(
       : undefined;
 
   const { mapPos, distanceKm } = resolveNeighborhoodMeta(row.neighborhood);
-  const hostName = studio?.name?.trim() || 'Local Studio';
-  const hostBio =
-    studio?.bio?.trim() ||
-    `Independent Bangkok host sharing hands-on sessions in ${row.neighborhood}.`;
+  const hostName = studio?.name?.trim() || DEFAULT_HOST_NAME;
+  const hostBio = studio?.bio?.trim() || defaultHostBio(row.neighborhood);
 
   const destination = row.payment_destination;
   const effectiveQrUrl = destination?.qr_url ?? '';
@@ -588,7 +593,7 @@ export function mapDbListingToListing(
     ...(video ? { video } : {}),
     about: parseAbout(
       row.about,
-      row.tagline || `Join ${hostName} in ${row.neighborhood}, Bangkok.`,
+      row.tagline || defaultIntro(hostName, row.neighborhood),
       preserveEmptyImages,
     ),
     reviews: [],

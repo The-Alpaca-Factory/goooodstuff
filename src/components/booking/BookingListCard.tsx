@@ -28,11 +28,15 @@ import type { Booking } from '../../types';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { Trans } from 'react-i18next';
 import {
-  categoryText,
   eligibilityText,
   paymentText,
   SLIP_REUSED,
+  filledText,
 } from './bookingText';
+import {
+  useListingCategoryLabel,
+  useNeighborhoodLabel,
+} from '../../i18n/useLabels';
 
 interface BookingListCardProps {
   booking: Booking | LiveBooking;
@@ -45,6 +49,8 @@ export function BookingListCard({
 }: BookingListCardProps) {
   const language = useLanguage();
   const { t } = useBookingTranslation();
+  const categoryLabel = useListingCategoryLabel();
+  const neighborhoodLabel = useNeighborhoodLabel();
   const live = isLiveBooking(booking) ? booking : null;
   const isSupabaseBooking = Boolean(live && live.source === 'supabase');
   const statusDisplay = getBookingStatusDisplay(booking);
@@ -64,7 +70,7 @@ export function BookingListCard({
         >
           <img
             src={booking.activityImage}
-            alt={booking.activityTitle}
+            alt={filledText(t, 'listingTitle', booking.activityTitle)}
             loading="lazy"
             decoding="async"
             width={64}
@@ -77,7 +83,7 @@ export function BookingListCard({
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
               <CategoryIcon category={booking.category} size={11} />
-              {categoryText(t, booking)}
+              {categoryLabel(booking)}
             </span>
             <span className="rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
               {booking.ticketCode}
@@ -90,7 +96,7 @@ export function BookingListCard({
             className="mt-1.5 block transition hover:opacity-80"
           >
             <h2 className="gs-title text-[22px] leading-[1.08] text-foreground">
-              {booking.activityTitle}
+              {filledText(t, 'listingTitle', booking.activityTitle)}
             </h2>
           </Link>
 
@@ -121,7 +127,11 @@ export function BookingListCard({
               components={{
                 point: (
                   <strong className="font-semibold text-foreground">
-                    {booking.meetingPoint}
+                    {filledText(
+                      t,
+                      'area',
+                      neighborhoodLabel(booking.meetingPoint),
+                    )}
                   </strong>
                 ),
               }}
@@ -205,7 +215,7 @@ export function BookingListCard({
                 type="button"
                 onClick={() => onRequestCancel(booking)}
                 aria-label={t('bookings.cancelLabel', {
-                  title: booking.activityTitle,
+                  title: filledText(t, 'listingTitle', booking.activityTitle),
                 })}
                 className="inline-flex items-center justify-center rounded-2xl border border-border px-3.5 py-2.5 text-[13px] font-semibold text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive active:scale-[0.98]"
               >

@@ -127,13 +127,13 @@ function reactFirstScreen(all: Listing[]): string {
           search: '',
           selectedDate: null,
           dateOpen: false,
-          dateHeading: 'Any date',
+          dateHeading: null,
           activeFilterCount: 0,
           categories,
           selectedCategories: [],
-          categorySummary: 'All listings',
+          categorySummary: null,
           showForYouContext: false,
-          firstName: 'you',
+          firstName: '',
           sortBy: 'top-rated',
           hasActiveFilters: false,
           onOpenMenu: noop,
@@ -174,6 +174,9 @@ describe('renderDiscoverFirstScreen', () => {
       expect(html).toContain('aria-label="เปิดเมนู"');
       expect(html).toContain('เริ่มต้น ฿900');
       expect(html).toContain('อา. 14:00');
+      expect(html).toContain('>สำรวจ</h1>');
+      expect(html).toContain('เหลือ 6 ที่');
+      expect(html).toContain('<span>งานฝีมือ</span>');
       expect(canonical(html)).toBe(canonical(reactFirstScreen(listings)));
     } finally {
       await changeAppLanguage('en');

@@ -7,6 +7,7 @@ import { isConsentPromptOpen } from '../../utils/analyticsConsent';
 import { closeInvite, emitInstallEvent } from '../../pwa/installState';
 import { useInstall } from '../../pwa/useInstall';
 import { useInstallAction } from './useInstallAction';
+import { useInstallTranslation } from '../../i18n/useInstallTranslation';
 
 export function InstallCard({
   surface,
@@ -15,6 +16,7 @@ export function InstallCard({
   surface: string;
   flag: 'justBooked' | 'justOnboarded';
 }) {
+  const { t } = useInstallTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const { offer, showCard } = useInstall();
@@ -47,7 +49,7 @@ export function InstallCard({
   return (
     <>
       <section
-        aria-label="Install app"
+        aria-label={t('label')}
         className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-card p-4"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/25 text-foreground">
@@ -55,23 +57,23 @@ export function InstallCard({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-bold text-foreground">
-            Keep Goooodstuff on your home screen
+            {t('cardTitle')}
           </p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Open it in one tap, with no browser bar.
+            {t('cardBody')}
           </p>
           <button
             type="button"
             onClick={start}
             className="mt-2.5 inline-flex items-center rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-ink-foreground transition active:scale-95"
           >
-            Install app
+            {t('label')}
           </button>
         </div>
         <button
           type="button"
           onClick={() => closeInvite(surface)}
-          aria-label="Close install invite"
+          aria-label={t('closeInvite')}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition active:scale-95"
         >
           <X size={15} aria-hidden="true" />

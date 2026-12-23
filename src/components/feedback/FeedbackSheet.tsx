@@ -15,9 +15,8 @@ import {
   FEEDBACK_MIN_OPEN_MS,
   validateFeedbackMessage,
 } from '../../utils/feedbackMessage';
+import { useFeedbackTranslation } from '../../i18n/useFeedbackTranslation';
 
-const FAILED = "Couldn't send. Try again.";
-const RATE_LIMITED = 'Too many messages, try again in a minute.';
 const FOCUSABLE = 'button, textarea, a[href], [tabindex]:not([tabindex="-1"])';
 
 // Managed mode: the widget stays hidden unless the visitor must click, and Send waits for its token.
@@ -65,6 +64,7 @@ function useTurnstileToken() {
 }
 
 export function FeedbackSheet({ onClose }: { onClose: () => void }) {
+  const { t } = useFeedbackTranslation();
   const { showToast } = useAppActions();
   const { analyticsConsent } = useProfileSlice();
   const panelRef = useRef<HTMLFormElement>(null);
@@ -74,7 +74,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
   const [message, setMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<'failed' | 'rateLimited' | null>(null);
   const { containerRef, token, refresh } = useTurnstileToken();
   const ready = Boolean(token) && waited;
   const tooLong = validateFeedbackMessage(message) === 'too_long';
@@ -130,7 +130,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     if (sending || !ready || validateFeedbackMessage(message)) return;
     setSending(true);
-    setError('');
+    setError(null);
     const result = await sendFeedback({
       message: message.trim(),
       honeypot,
@@ -142,12 +142,12 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
     });
     if (closedRef.current) return;
     if (result === 'sent') {
-      showToast('Thanks, we read every message.');
+      showToast(t('thanks'));
       onClose();
       return;
     }
     refresh();
-    setError(result === 'rate_limited' ? RATE_LIMITED : FAILED);
+    setError(result === 'rate_limited' ? 'rateLimited' : 'failed');
     setSending(false);
   };
 
@@ -162,7 +162,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Close"
+          aria-label={t('common:close')}
           onClick={onClose}
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         />
@@ -175,7 +175,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close feedback"
+            aria-label={t('close')}
             className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition active:scale-95"
           >
             <X size={17} aria-hidden="true" />
@@ -184,13 +184,13 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
             id="feedback-sheet-title"
             className="gs-title pr-10 text-[26px] text-foreground"
           >
-            Something to tell us?
+            {t('title')}
           </h2>
           <label
             htmlFor="feedback-message"
             className="mt-3 block text-[13px] font-semibold text-foreground"
           >
-            Something to tell us?
+            {t('title')}
           </label>
           <textarea
             id="feedback-message"
@@ -210,7 +210,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
             className="absolute -left-[9999px] h-0 w-0 overflow-hidden"
           >
             <label>
-              Website
+              {t('website')}
               <input
                 type="text"
                 name="website"
@@ -230,17 +230,16 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
               role="alert"
               className="mt-1 text-[13px] font-semibold text-destructive"
             >
-              {error}
+              {t(error)}
             </p>
           )}
           {!token && !error && (
             <p className="mt-1 text-[12px] text-muted-foreground">
-              Checking you&apos;re not a bot…
+              {t('checking')}
             </p>
           )}
           <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-            Your message goes to our feedback tool. We do not ask for your email
-            and cannot reply.
+            {t('privacy')}
           </p>
           <button
             type="submit"
@@ -249,7 +248,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
             }
             className="gs-btn mt-4 w-full bg-ink px-6 text-ink-foreground disabled:opacity-50"
           >
-            {sending ? 'SENDING…' : 'SEND'}
+            {t(sending ? 'sending' : 'send')}
           </button>
         </form>
       </div>

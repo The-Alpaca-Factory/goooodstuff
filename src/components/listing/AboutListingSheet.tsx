@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import type { Listing } from '../../types/index';
+import { useListingTranslation } from '../../i18n/useListingTranslation';
+import { useListingDefaults } from '../../i18n/useListingDefaults';
 
 interface AboutListingSheetProps {
   open: boolean;
@@ -13,6 +15,8 @@ export function AboutListingSheet({
   listing,
   onClose,
 }: AboutListingSheetProps) {
+  const { t } = useListingTranslation();
+  const { intro } = useListingDefaults(listing);
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -31,12 +35,12 @@ export function AboutListingSheet({
       className="fixed inset-0 z-50 flex justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label={`About ${listing.title}`}
+      aria-label={t('about.label', { title: listing.title })}
     >
       <div className="relative flex h-full w-full max-w-md flex-col justify-end overflow-hidden">
         <button
           type="button"
-          aria-label="Close about sheet"
+          aria-label={t('about.closeSheet')}
           onClick={onClose}
           className="absolute inset-0 bg-ink/45 backdrop-blur-[2px]"
         />
@@ -45,7 +49,7 @@ export function AboutListingSheet({
           <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                About this activity
+                {t('about.eyebrow')}
               </p>
               <h2 className="gs-title mt-1 text-[28px] text-foreground">
                 {listing.title}
@@ -54,7 +58,7 @@ export function AboutListingSheet({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close"
+              aria-label={t('about.close')}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95"
             >
               <X size={18} />
@@ -62,16 +66,16 @@ export function AboutListingSheet({
           </div>
 
           <div className="flex-1 overflow-y-auto px-6 pb-10 [&>*+*]:mt-6 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-6">
-            {about.intro.trim() && (
+            {intro.trim() && (
               <p className="whitespace-pre-line text-[15px] leading-relaxed text-foreground">
-                {about.intro}
+                {intro}
               </p>
             )}
 
             {about.steps.length > 0 && (
               <div>
                 <h3 className="gs-title text-[22px] text-foreground">
-                  What will I do?
+                  {t('about.steps')}
                 </h3>
                 <ol className="mt-4 space-y-3.5">
                   {about.steps.map((step, idx) => (
@@ -96,7 +100,7 @@ export function AboutListingSheet({
             {about.included.length > 0 && (
               <div>
                 <h3 className="gs-title text-[22px] text-foreground">
-                  What&apos;s included?
+                  {t('about.included')}
                 </h3>
                 <ul className="mt-3 space-y-2 text-[14px] text-muted-foreground">
                   {about.included.map((item) => (
@@ -117,7 +121,7 @@ export function AboutListingSheet({
             {about.takeHome?.trim() && (
               <div>
                 <h3 className="gs-title text-[22px] text-foreground">
-                  What will I take home?
+                  {t('about.takeHome')}
                 </h3>
                 <p className="mt-2.5 text-[14px] leading-relaxed text-muted-foreground">
                   {about.takeHome}
@@ -128,7 +132,7 @@ export function AboutListingSheet({
             {about.goodToKnow.length > 0 && (
               <div>
                 <h3 className="gs-title text-[22px] text-foreground">
-                  Good to know
+                  {t('about.goodToKnow')}
                 </h3>
                 <ul className="mt-3 space-y-2 text-[14px] text-muted-foreground">
                   {about.goodToKnow.map((item) => (

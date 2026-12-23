@@ -49,7 +49,8 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
 
   async function upload(owner: TestUserContext, bucket = PRIVATE) {
     const objectPath = `${owner.id}/qr-${uniqueSuffix()}.png`;
-    const { error } = await owner.client.storage
+    // The old public bucket takes no more uploads: the service role plants what was there
+    const { error } = await (bucket === PUBLIC ? admin : owner.client).storage
       .from(bucket)
       .upload(objectPath, IMAGE, { contentType: 'image/png' });
     expect(error).toBeNull();
@@ -209,7 +210,7 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
     ['biller', '010555612345601'],
     ['phone', PHONE],
   ])(
-    'masks a Studio national ID shown beside a %s QR',
+    'never shows the Studio’s ID beside a %s QR of the Listing',
     async (type, target) => {
       const guest = await users.createUser({ label: `t26-default-${type}` });
       const { studioId, listingId, objectPath } = await separateStudio(
@@ -230,11 +231,43 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
       expect(own.error).toBeNull();
 
       const { data } = await details(guest, listingId);
-      expect(data.promptpay_id).toBe('x-xxxx-xxxxx-12-3');
-      expect(data.promptpay_id_masked).toBe(true);
+      expect(data.promptpay_id).toBeNull();
+      expect(data.promptpay_id_masked).toBe(false);
       expect(JSON.stringify(data)).not.toContain(NATIONAL_ID);
     },
   );
+
+  it.each([
+    ['a national ID with extra digits', '1-2345-67890-12-3 / 2', null, null],
+    ['a national ID in Thai digits', '๑๒๓๔๕๖๗๘๙๐๑๒๓', null, null],
+    ['a national ID beside a phone Target', NATIONAL_ID, 'phone', PHONE],
+    [
+      'a national ID with extra digits beside an e-wallet Target',
+      `${NATIONAL_ID}45`,
+      'ewallet',
+      '004999000000001',
+    ],
+  ])('masks %s', async (_name, typed, type, target) => {
+    const guest = await users.createUser({ label: 't26-typed' });
+    const { id } = await listing({
+      promptpay_id: typed,
+      promptpay_target_type: type,
+      promptpay_target: target,
+    });
+    const { data } = await details(guest, id);
+    expect(data.promptpay_id_masked).toBe(true);
+    expect(data.promptpay_id).toMatch(/^x-xxxx-xxxxx-/);
+  });
+
+  it('keeps a 15-digit e-wallet ID in full', async () => {
+    const guest = await users.createUser({ label: 't26-ewallet' });
+    const { id } = await listing(
+      qrColumns(reference(path), 'ewallet', '004999000000001'),
+    );
+    const { data } = await details(guest, id);
+    expect(data.promptpay_id).toBe('004999000000001');
+    expect(data.promptpay_id_masked).toBe(false);
+  });
 
   it('gives nothing for a Draft or a Free Listing', async () => {
     const guest = await users.createUser({ label: 't26-none' });
@@ -444,7 +477,7 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
     expect(await canSign(guest, secret)).toBe(false);
   });
 
-  it('shows an image from the public bucket before and after the copy', async () => {
+  it('counts, then shows, an image that only the old bucket held', async () => {
     const guest = await users.createUser({ label: 't26-copy' });
     const old = await upload(host, PUBLIC);
     objects.push([PRIVATE, old]);
@@ -452,13 +485,11 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
     const { id } = await listing(qrColumns(url));
     await details(guest, id);
 
-    const before = await createQrLink(guest.client, url);
-    expect(before).toContain(`/object/sign/${PUBLIC}/`);
-    expect((await fetch(before!)).ok).toBe(true);
+    expect((await admin.rpc('payment_qrs_not_copied')).data).toBe(1);
+    expect(await createQrLink(guest.client, url)).toBeNull();
 
     const dry = await copyPromptPayQrs(admin, { apply: false });
     expect(dry.copied).toBeGreaterThan(0);
-    expect(await canSign(guest, old)).toBe(false);
     const [folder, name] = old.split('/');
     const { data: listed } = await admin.storage.from(PUBLIC).list(folder);
     const oldId = listed!.find((entry) => entry.name === name)!.id;
@@ -471,8 +502,124 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
       if (run === 1) expect(present).toBeGreaterThan(0);
     }
 
+    expect((await admin.rpc('payment_qrs_not_copied')).data).toBe(0);
     const after = await createQrLink(guest.client, url);
     expect(after).toContain(`/object/sign/${PRIVATE}/`);
     expect((await fetch(after!)).ok).toBe(true);
+  });
+
+  describe('no public read is left', () => {
+    const secrets = {
+      listings: [
+        'promptpay_qr_url',
+        'promptpay_account_name',
+        'promptpay_id',
+        'promptpay_target_type',
+        'promptpay_target',
+      ],
+      studios: [
+        'default_promptpay_qr_url',
+        'default_promptpay_account_name',
+        'default_promptpay_id',
+        'default_promptpay_target_type',
+        'default_promptpay_target',
+      ],
+    };
+    let listingId = '';
+    let publicPath = '';
+    let others: Array<[string, ReturnType<typeof createAnonClient>]> = [];
+
+    beforeAll(async () => {
+      ({ id: listingId } = await listing(
+        qrColumns(reference(path), 'national_id', NATIONAL_ID),
+      ));
+      publicPath = await upload(host, PUBLIC);
+      // Copied, so the guard above stays at zero
+      await admin.storage
+        .from(PUBLIC)
+        .copy(publicPath, publicPath, { destinationBucket: PRIVATE });
+      objects.push([PRIVATE, publicPath]);
+      const guest = await users.createUser({ label: 't26-nobody' });
+      others = [
+        ['anon', createAnonClient()],
+        ['a Guest who is not paying', guest.client],
+        ['another Host', otherHost.client],
+        // The owner and an Admin read through get_host_payment_details, not the table
+        ['the owner', host.client],
+        ['an Admin', platformAdmin.client],
+      ];
+    });
+
+    it('through tables, computed fields or functions', async () => {
+      for (const [who, client] of others) {
+        for (const [table, columns] of Object.entries(secrets)) {
+          for (const column of [...columns, '*']) {
+            const { error } = await client.from(table).select(column);
+            expect(error?.code, `${who} ${table}.${column}`).toBe('42501');
+          }
+        }
+        const computed = await client
+          .from('listings')
+          .select('listing_payment_destination')
+          .eq('id', listingId);
+        expect(computed.error, who).not.toBeNull();
+        const called = await client.rpc('listing_payment_destination', {
+          l: { id: listingId, studio_id: studioId },
+        });
+        expect(called.error, who).not.toBeNull();
+        const filtered = await client
+          .from('listings')
+          .select('id')
+          .eq('promptpay_target', NATIONAL_ID);
+        expect(filtered.error?.code, who).toBe('42501');
+        const embedded = await client
+          .from('sessions')
+          .select('listings(promptpay_target)');
+        expect(embedded.error?.code, who).toBe('42501');
+        for (const table of [
+          'listing_promptpay_qrs',
+          'booking_promptpay_targets',
+        ]) {
+          const { error } = await client.from(table).select('*');
+          expect(error, `${who} ${table}`).not.toBeNull();
+        }
+        const notCopied = await client.rpc('payment_qrs_not_copied');
+        expect(notCopied.error, who).not.toBeNull();
+      }
+    });
+
+    it('through the old public bucket, for reads or uploads', async () => {
+      const open = await fetch(
+        `${SUPABASE_URL}/storage/v1/object/public/${PUBLIC}/${publicPath}`,
+      );
+      expect(open.ok).toBe(false);
+      for (const [who, client] of others) {
+        const bucket = client.storage.from(PUBLIC);
+        expect((await bucket.download(publicPath)).error, who).not.toBeNull();
+        expect(
+          (await bucket.createSignedUrl(publicPath, 600)).error,
+          who,
+        ).not.toBeNull();
+        expect((await bucket.list(host.id)).data ?? [], who).toEqual([]);
+        const added = await bucket.upload(
+          `${host.id}/new-${uniqueSuffix()}.png`,
+          IMAGE,
+        );
+        expect(added.error, who).not.toBeNull();
+      }
+      const kept = await admin.storage.from(PUBLIC).download(publicPath);
+      expect(kept.error).toBeNull();
+    });
+
+    it('keeps the rest of a Listing public', async () => {
+      const anon = createAnonClient();
+      const read = await anon
+        .from('listings')
+        .select('id, title, price, video, studio:studios(name)')
+        .eq('id', listingId)
+        .single();
+      expect(read.error).toBeNull();
+      expect((await anon.from('public_listings').select('*')).error).toBeNull();
+    });
   });
 });

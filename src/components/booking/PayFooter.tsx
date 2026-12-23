@@ -80,7 +80,7 @@ export function PayFooter({
       )}
       {offline && (
         <OfflineReason
-          action={requiresSignIn ? t('offline.signIn') : t('offline.sendSlip')}
+          action={requiresSignIn ? 'sign in' : 'send your Transfer Slip'}
         />
       )}
     </div>

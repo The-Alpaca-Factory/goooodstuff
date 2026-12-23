@@ -14,7 +14,7 @@ export function CheckoutListingNotFound({
   const online = useOnline();
   const { t } = useBookingTranslation();
   if (!online && onRetry) {
-    return <OfflineScreen onRetry={onRetry} what={t('offline.thisListing')} />;
+    return <OfflineScreen onRetry={onRetry} what="this listing" />;
   }
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">

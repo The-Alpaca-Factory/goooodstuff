@@ -199,11 +199,13 @@ describe('OnboardingPage email OTP', () => {
   });
 
   it('shows the send error and stays on sign up', async () => {
-    mocks.sendEmailOtp.mockResolvedValue({ error: 'Rate limited' });
+    mocks.sendEmailOtp.mockResolvedValue({
+      error: 'email rate limit exceeded',
+    });
     await mount('/onboarding', () => createElement(OnboardingPage));
     await typeInto(container.querySelector('#signup-email'), 'a@example.com');
     await submit('#signup-email');
-    expect(alertText()).toBe('Rate limited');
+    expect(alertText()).toBe('email rate limit exceeded');
     expect(text()).toContain('GET THE GOOOODSTUFF');
   });
 
@@ -237,14 +239,16 @@ describe('OnboardingPage email OTP', () => {
   });
 
   it('shows the verify error and stays on verify', async () => {
-    mocks.verifyEmailOtp.mockResolvedValue({ error: 'Code expired' });
+    mocks.verifyEmailOtp.mockResolvedValue({
+      error: 'Token has expired or is invalid',
+    });
     await toVerifyStep();
     await typeInto(
       container.querySelector('input[aria-label="Digit 1 of 6"]'),
       '123456',
     );
     await submit('input[aria-label="Digit 1 of 6"]');
-    expect(alertText()).toBe('Code expired');
+    expect(alertText()).toBe('Token has expired or is invalid');
     expect(text()).toContain('Verify your email');
   });
 
@@ -259,9 +263,14 @@ describe('OnboardingPage email OTP', () => {
 
   it('resend error replaces the flow with the error and no status', async () => {
     await toVerifyStep();
-    mocks.sendEmailOtp.mockResolvedValue({ error: 'Too many requests' });
+    mocks.sendEmailOtp.mockResolvedValue({
+      error:
+        'For security purposes, you can only request this after 30 seconds.',
+    });
     await clickButton('Resend');
-    expect(alertText()).toBe('Too many requests');
+    expect(alertText()).toBe(
+      'For security purposes, you can only request this after 30 seconds.',
+    );
     expect(statusText()).toBeUndefined();
   });
 
@@ -287,11 +296,15 @@ describe('OnboardingPage email OTP', () => {
   });
 
   it('shows a Google error and clears it on the next attempt', async () => {
-    mocks.signInWithGoogle.mockResolvedValue({ error: 'Google failed' });
+    mocks.signInWithGoogle.mockResolvedValue({
+      error: 'Could not complete Google sign-in. Please try again.',
+    });
     await mount('/onboarding', () => createElement(OnboardingPage));
     await clickButton('Sign up with Google');
     expect(mocks.signInWithGoogle).toHaveBeenCalledWith(null);
-    expect(alertText()).toBe('Google failed');
+    expect(alertText()).toBe(
+      'Could not complete Google sign-in. Please try again.',
+    );
   });
 });
 
@@ -325,9 +338,11 @@ describe('HostOnboardingPage email OTP', () => {
   });
 
   it('shows the send error and stays on the email form', async () => {
-    mocks.sendEmailOtp.mockResolvedValue({ error: 'Rate limited' });
+    mocks.sendEmailOtp.mockResolvedValue({
+      error: 'email rate limit exceeded',
+    });
     await toVerifyStep();
-    expect(alertText()).toBe('Rate limited');
+    expect(alertText()).toBe('email rate limit exceeded');
     expect(container.querySelector('#host-auth-otp')).toBeNull();
   });
 
@@ -368,11 +383,13 @@ describe('HostOnboardingPage email OTP', () => {
   });
 
   it('shows the verify error', async () => {
-    mocks.verifyEmailOtp.mockResolvedValue({ error: 'Code expired' });
+    mocks.verifyEmailOtp.mockResolvedValue({
+      error: 'Token has expired or is invalid',
+    });
     await toVerifyStep();
     await typeInto(container.querySelector('#host-auth-otp'), '123456');
     await submit('#host-auth-otp');
-    expect(alertText()).toBe('Code expired');
+    expect(alertText()).toBe('Token has expired or is invalid');
     expect(mocks.showToast).not.toHaveBeenCalled();
   });
 
@@ -386,9 +403,14 @@ describe('HostOnboardingPage email OTP', () => {
 
   it('resend error shows the error and keeps the old info', async () => {
     await toVerifyStep();
-    mocks.sendEmailOtp.mockResolvedValue({ error: 'Too many requests' });
+    mocks.sendEmailOtp.mockResolvedValue({
+      error:
+        'For security purposes, you can only request this after 30 seconds.',
+    });
     await clickButton('Resend code');
-    expect(alertText()).toBe('Too many requests');
+    expect(alertText()).toBe(
+      'For security purposes, you can only request this after 30 seconds.',
+    );
     expect(text()).toContain('We sent a 6-digit verification code');
   });
 
@@ -428,11 +450,15 @@ describe('HostOnboardingPage email OTP', () => {
   });
 
   it('shows a Google error and stops loading', async () => {
-    mocks.signInWithGoogle.mockResolvedValue({ error: 'Google failed' });
+    mocks.signInWithGoogle.mockResolvedValue({
+      error: 'Could not complete Google sign-in. Please try again.',
+    });
     await mount('/onboarding/host', () => createElement(HostOnboardingPage));
     await clickButton('Continue with Google');
     expect(mocks.signInWithGoogle).toHaveBeenCalledWith();
-    expect(alertText()).toBe('Google failed');
+    expect(alertText()).toBe(
+      'Could not complete Google sign-in. Please try again.',
+    );
     const google = [...container.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Continue with Google'),
     )!;
@@ -460,12 +486,14 @@ describe('LoginPage sign-in errors', () => {
   });
 
   it('shows the password sign-in error and stays on login', async () => {
-    mocks.signInWithPassword.mockResolvedValue({ error: 'Invalid login' });
+    mocks.signInWithPassword.mockResolvedValue({
+      error: 'Invalid login credentials',
+    });
     await mount('/login', () => createElement(LoginPage));
     await typeInto(container.querySelector('#login-email'), 'a@example.com');
     await typeInto(container.querySelector('#login-password'), 'pw');
     await submit('#login-email');
-    expect(alertText()).toBe('Invalid login');
+    expect(alertText()).toBe('Invalid login credentials');
     expect(lastLocation.pathname).toBe('/login');
   });
 
@@ -496,10 +524,14 @@ describe('LoginPage sign-in errors', () => {
   });
 
   it('shows a Google error', async () => {
-    mocks.signInWithGoogle.mockResolvedValue({ error: 'Google failed' });
+    mocks.signInWithGoogle.mockResolvedValue({
+      error: 'Could not complete Google sign-in. Please try again.',
+    });
     await mount('/login', () => createElement(LoginPage));
     await clickButton('Google');
-    expect(alertText()).toBe('Google failed');
+    expect(alertText()).toBe(
+      'Could not complete Google sign-in. Please try again.',
+    );
   });
 
   async function toResetCodeStep(entry = '/login') {
@@ -549,11 +581,13 @@ describe('LoginPage sign-in errors', () => {
   });
 
   it('a wrong reset code stays on the code step', async () => {
-    mocks.verifyPasswordResetCode.mockResolvedValue({ error: 'Token expired' });
+    mocks.verifyPasswordResetCode.mockResolvedValue({
+      error: 'Token has expired or is invalid',
+    });
     await toResetCodeStep();
     await typeInto(container.querySelector(firstDigit), '123456');
     await submit(firstDigit);
-    expect(alertText()).toBe('Token expired');
+    expect(alertText()).toBe('Token has expired or is invalid');
     expect(container.querySelector(firstDigit)).not.toBeNull();
     expect(mocks.updatePassword).not.toHaveBeenCalled();
   });
@@ -577,10 +611,14 @@ describe('LoginPage sign-in errors', () => {
   });
 
   it('a failed password change keeps the new password step open', async () => {
-    mocks.updatePassword.mockResolvedValue({ error: 'Same password' });
+    mocks.updatePassword.mockResolvedValue({
+      error: 'New password should be different from the old password.',
+    });
     await toNewPasswordStep();
     await chooseNewPassword('NewPassw0rd');
-    expect(alertText()).toBe('Same password');
+    expect(alertText()).toBe(
+      'New password should be different from the old password.',
+    );
     expect(lastLocation.pathname).toBe('/login');
   });
 
@@ -597,7 +635,7 @@ describe('LoginPage sign-in errors', () => {
     await clickButton('Forgot');
     await typeInto(container.querySelector('#forgot-email'), 'a@example.com');
     await submit('#forgot-email');
-    expect(alertText()).toBe('No such user');
+    expect(alertText()).toBe('Something went wrong. Please try again.');
     expect(statusText()).toBeUndefined();
   });
 });

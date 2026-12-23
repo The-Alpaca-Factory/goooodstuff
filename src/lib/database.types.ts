@@ -865,6 +865,9 @@ isOneToOne: false
 "payment_qr_object_path":
 { Args: { "p_url": string }; Returns: string
                            },
+"payment_qrs_not_copied":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "record_listing_promptpay_qr":
 { Args: { "p_listing_id": string }; Returns: undefined
                            },

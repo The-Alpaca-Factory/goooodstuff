@@ -205,7 +205,7 @@ describe('Discover: first load', () => {
   it('shows the error, then loading and the cards after Retry', async () => {
     m.fetchPublished.mockResolvedValueOnce(failed);
     await open('/discover');
-    expect(text()).toContain('boom');
+    expect(text()).toContain('Something went wrong. Please try again.');
     const gate = deferred<unknown>();
     m.fetchPublished.mockReturnValueOnce(gate.promise);
     const retry = [...container.querySelectorAll('button')].find((b) =>
@@ -264,7 +264,7 @@ describe('Discover: refresh', () => {
     act(() => invalidateListingCache('a'));
     await settle();
     expect(text()).toContain('Old Card');
-    expect(text()).not.toContain('boom');
+    expect(text()).not.toContain('Something went wrong.');
 
     m.fetchPublished.mockResolvedValue(ok([newCard]));
     await go('/other');

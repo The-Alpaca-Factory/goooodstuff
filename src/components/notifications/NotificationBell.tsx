@@ -6,9 +6,11 @@ import {
   createNotificationsNavState,
   type NotificationsOrigin,
 } from '../../utils/navigation';
-import { formatUnreadBadge } from '../../utils/notificationText';
+import { formatUnreadBadge } from '../../utils/unreadBadge';
+import { useTranslation } from 'react-i18next';
 
 export function NotificationBell({ from }: { from: NotificationsOrigin }) {
+  const { t } = useTranslation('common');
   const { user } = useAuthSession();
   const { data } = useUnreadNotificationCount();
   if (!user) return null;
@@ -17,7 +19,11 @@ export function NotificationBell({ from }: { from: NotificationsOrigin }) {
     <Link
       to="/notifications"
       state={createNotificationsNavState(from)}
-      aria-label={badge ? `Notifications, ${data} unread` : 'Notifications'}
+      aria-label={
+        badge
+          ? t('notificationsUnread', { count: data ?? 0 })
+          : t('notifications')
+      }
       className="relative flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
     >
       <Bell size={19} />

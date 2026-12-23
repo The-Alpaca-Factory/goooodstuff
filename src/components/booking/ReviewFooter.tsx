@@ -53,9 +53,7 @@ export function ReviewFooter({
       </button>
       {offline && (requiresSignIn || isFreeListing) && (
         <OfflineReason
-          action={
-            requiresSignIn ? t('offline.signIn') : t('offline.confirmBooking')
-          }
+          action={requiresSignIn ? 'sign in' : 'confirm your booking'}
         />
       )}
     </div>

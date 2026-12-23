@@ -10,6 +10,8 @@ import {
 import type { Listing, Session } from '../../types';
 import type { ListingNavState } from '../../utils/navigation';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { filledText } from './bookingText';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface ReviewSummaryCardProps {
   listing: Listing;
@@ -34,6 +36,7 @@ export function ReviewSummaryCard({
 }: ReviewSummaryCardProps) {
   const language = useLanguage();
   const { t } = useBookingTranslation();
+  const neighborhoodLabel = useNeighborhoodLabel();
   return (
     <section className="rounded-3xl border border-border bg-card p-4">
       <div className="flex items-center gap-3.5">
@@ -49,7 +52,8 @@ export function ReviewSummaryCard({
             {listing.title}
           </h2>
           <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-            {listing.hostName} · {listing.meetingPoint}
+            {filledText(t, 'hostName', listing.hostName)} ·{' '}
+            {neighborhoodLabel(listing.meetingPoint)}
           </p>
           <p className="mt-1 text-[14px] font-bold text-foreground">
             {formatListingPriceLabel(listing, language)}{' '}

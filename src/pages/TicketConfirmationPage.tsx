@@ -232,10 +232,7 @@ export default function TicketConfirmationPage() {
 
   if (!booking && ((!user && offlineUserId) || (!online && fetchError))) {
     return (
-      <OfflineScreen
-        onRetry={() => void query.refetch()}
-        what={t('offline.yourTicket')}
-      />
+      <OfflineScreen onRetry={() => void query.refetch()} what="your Ticket" />
     );
   }
 

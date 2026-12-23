@@ -1,0 +1,68 @@
+import type en from '../en/discover';
+import type { SameKeys } from '../shape';
+
+const discover: SameKeys<typeof en> = {
+  title: 'สำรวจ',
+  openFilters: 'เปิดตัวกรอง',
+  openFiltersActive: 'เปิดตัวกรอง (ใช้อยู่ {{count}})',
+  searchPlaceholder: 'ค้นหากิจกรรม สตูดิโอ ย่าน...',
+  searchLabel: 'ค้นหากิจกรรม สตูดิโอ ย่าน',
+  clearSearch: 'ล้างการค้นหา',
+  chooseDate: 'เลือกวันที่',
+  filterByCategory: 'กรองตามหมวดหมู่',
+  allCategories: 'ทั้งหมด',
+  anyDate: 'ทุกวัน',
+  allListings: 'กิจกรรมทั้งหมด',
+  loadingLive: 'กำลังโหลดกิจกรรมในกรุงเทพฯ...',
+  listingCount_one: '{{count}} กิจกรรม',
+  listingCount_other: '{{count}} กิจกรรม',
+  pickedFor: 'เลือกมาเพื่อ {{name}}',
+  pickedForYou: 'เลือกมาเพื่อคุณ',
+  noResultsTitle: 'ไม่พบกิจกรรม',
+  noResultsBody: 'ลองล้างตัวกรอง เลือกวันอื่น หรือค้นหาให้กว้างขึ้น',
+  noListingsTitle: 'ยังไม่มีกิจกรรมที่เผยแพร่',
+  noListingsBody:
+    'โฮสต์ในกรุงเทพฯ ที่ผ่านการตรวจสอบกำลังเตรียมรอบใหม่ กลับมาดูอีกครั้งเร็ว ๆ นี้',
+  resetFilters: 'ล้างตัวกรอง',
+  forYouBadge: 'สำหรับคุณ',
+  newRating: 'ใหม่',
+  loadFailed: 'โหลดกิจกรรมไม่สำเร็จ',
+  loadingListings: 'กำลังโหลดกิจกรรม',
+  sortActivities: 'เรียงกิจกรรม: {{sort}}',
+  sortBy: 'เรียงตาม',
+  sort: {
+    'for-you': 'สำหรับคุณ',
+    'top-rated': 'คะแนนสูงสุด',
+    'price-low': 'ราคา: ต่ำไปสูง',
+    soonest: 'เร็วที่สุด',
+  },
+  filters: {
+    title: 'ตัวกรอง',
+    close: 'ปิดตัวกรอง',
+    activityType: 'ประเภทกิจกรรม',
+    pickMany: 'เลือกได้หลายข้อ',
+    where: 'สถานที่',
+    nearMe: 'ใกล้ฉัน',
+    allAreas: 'ทุกย่าน',
+    when: 'ช่วงเวลา',
+    budget: 'งบประมาณ',
+    duration: 'ระยะเวลา',
+    durations: {
+      'Under 1 hr': 'น้อยกว่า 1 ชม.',
+      '1–2 hr': '1–2 ชม.',
+      '2+ hr': 'มากกว่า 2 ชม.',
+    },
+    reset: 'ล้าง',
+    showResults: 'ดูผลลัพธ์ ({{count}})',
+  },
+  dates: {
+    picker: 'ตัวเลือกวันที่',
+    dayLabel_one: '{{date}} มี {{count}} กิจกรรม',
+    dayLabel_other: '{{date}} มี {{count}} กิจกรรม',
+    clear: 'ล้างวันที่',
+    anyDateHint: 'ทุกวัน · แสดงทั้งหมด',
+    done: 'เสร็จ',
+  },
+};
+
+export default discover;

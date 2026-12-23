@@ -98,13 +98,14 @@ test.describe('Replacing the PromptPay QR of a Published Paid Listing', () => {
 
     const objectPath = `${host.id}/e2e-${run}.png`;
     const { error: uploadError } = await admin.storage
-      .from('promptpay-qrs')
+      .from('promptpay-qrs-private')
       .upload(objectPath, fs.readFileSync(OLD_QR), {
         contentType: 'image/png',
       });
     if (uploadError) throw new Error(`upload: ${uploadError.message}`);
-    oldQrUrl = admin.storage.from('promptpay-qrs').getPublicUrl(objectPath)
-      .data.publicUrl;
+    oldQrUrl = admin.storage
+      .from('promptpay-qrs-private')
+      .getPublicUrl(objectPath).data.publicUrl;
 
     const { data: studio, error: studioError } = await admin
       .from('studios')

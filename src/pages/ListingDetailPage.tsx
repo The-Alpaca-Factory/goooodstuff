@@ -35,7 +35,6 @@ import { ListingPolicyAndHost } from '../components/listing/ListingPolicyAndHost
 import { ListingSummary } from '../components/listing/ListingSummary';
 import { UpcomingSessions } from '../components/listing/UpcomingSessions';
 import { CategoryIcon } from '../components/CategoryIcon';
-import { getListingCategoryLabel } from '../utils/category';
 import {
   averageRatingOverride,
   resolveDisplayedRating,
@@ -44,10 +43,14 @@ import {
 import { requiresUserSignIn } from '../utils/authStatus';
 import { getListingOrigin, getListingPath } from '../utils/navigation';
 import { buildShareUrl, shareLink } from '../utils/shareLink';
+import { useListingTranslation } from '../i18n/useListingTranslation';
+import { useListingCategoryLabel } from '../i18n/useLabels';
 
 type DetailTab = 'detail' | 'review';
 
 export default function ListingDetailPage() {
+  const { t } = useListingTranslation();
+  const categoryLabel = useListingCategoryLabel();
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -240,7 +243,7 @@ export default function ListingDetailPage() {
   const handleToggleSave = () => {
     const willSave = !saved;
     toggleSave(listing.slug);
-    showToast(willSave ? 'Saved to your favorites' : 'Removed from saved');
+    showToast(t(willSave ? 'savedToast' : 'removedToast'));
   };
 
   const handleShare = async () => {
@@ -253,7 +256,7 @@ export default function ListingDetailPage() {
       share: navigator.share?.bind(navigator),
       clipboard: navigator.clipboard,
     });
-    if (result === 'copied') showToast('Link copied');
+    if (result === 'copied') showToast(t('linkCopied'));
     setFallbackLink(result === 'failed' ? url : null);
   };
 
@@ -282,7 +285,7 @@ export default function ListingDetailPage() {
         <div className="relative z-10 -mt-5 rounded-t-[26px] bg-background px-5 pb-8 pt-5">
           {fallbackLink && (
             <div className="mb-4 rounded-2xl border border-border bg-background p-3 text-sm">
-              <p className="text-muted-foreground">Copy this link to share:</p>
+              <p className="text-muted-foreground">{t('copyToShare')}</p>
               <p className="mt-1 select-all break-all font-medium text-ink">
                 {fallbackLink}
               </p>
@@ -292,7 +295,7 @@ export default function ListingDetailPage() {
             <div
               className="inline-flex items-center rounded-full border border-border bg-background p-1"
               role="tablist"
-              aria-label="Listing sections"
+              aria-label={t('sections')}
             >
               <button
                 type="button"
@@ -305,7 +308,7 @@ export default function ListingDetailPage() {
                     : 'text-foreground hover:text-foreground/80'
                 }`}
               >
-                Detail
+                {t('tabDetail')}
               </button>
               <button
                 type="button"
@@ -318,13 +321,13 @@ export default function ListingDetailPage() {
                     : 'text-foreground hover:text-foreground/80'
                 }`}
               >
-                Review
+                {t('tabReview')}
               </button>
             </div>
 
             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground">
               <CategoryIcon category={listing.category} size={13} />
-              {getListingCategoryLabel(listing)}
+              {categoryLabel(listing)}
             </span>
           </div>
 

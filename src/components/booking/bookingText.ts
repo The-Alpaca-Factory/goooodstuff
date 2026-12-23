@@ -1,6 +1,5 @@
 import booking from '../../i18n/locales/en/booking';
 import type { BookingT } from '../../i18n/useBookingTranslation';
-import type { ListingCategory } from '../../types';
 import { matchMessage } from '../../utils/matchMessage';
 
 // The key comes from the message itself, so the type check cannot know its values
@@ -9,6 +8,15 @@ const matched = (t: BookingT) =>
 
 // The rejection note the database writes itself; any other note is the Host's own
 export const SLIP_REUSED = booking.ticket.slipReused;
+
+// Translates only what the app filled in; a name a Host or Guest wrote shows as written
+export function filledText(
+  t: BookingT,
+  key: keyof typeof booking.fallback,
+  value: string,
+): string {
+  return value === booking.fallback[key] ? t(`fallback.${key}`) : value;
+}
 
 // The message itself when it has a translation, else the fallback: raw database or network text is never shown
 export function knownBookingError(
@@ -62,14 +70,4 @@ export function durationText(t: BookingT, label: string): string {
 export function groupSizeText(t: BookingT, label: string): string {
   const max = /^Max (\d+)$/.exec(label)?.[1];
   return max ? t('date.groupMax', { max }) : label.toLowerCase();
-}
-
-export function categoryText(
-  t: BookingT,
-  listing: { category: ListingCategory; customCategoryLabel?: string },
-): string {
-  return (
-    listing.customCategoryLabel?.trim() ||
-    t(`common:category.${listing.category}`)
-  );
 }

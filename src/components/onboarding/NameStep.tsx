@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 
 export interface NameStepProps {
   name: string;
@@ -15,6 +16,7 @@ export function NameStep({
   onContinue,
   loginHref = '/login',
 }: NameStepProps) {
+  const { t } = useAccountTranslation();
   const canContinue = name.trim().length > 0;
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -31,10 +33,10 @@ export function NameStep({
     >
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          Let&apos;s get to know you
+          {t('name.title')}
         </h1>
         <p className="mt-2 text-[14px] leading-[1.45] text-muted-foreground">
-          Enter your name
+          {t('name.subtitle')}
         </p>
 
         <div className="mt-6">
@@ -42,7 +44,7 @@ export function NameStep({
             htmlFor="onboarding-name"
             className="mb-2 block text-[14px] font-bold text-foreground"
           >
-            Your name
+            {t('name.label')}
           </label>
           <input
             id="onboarding-name"
@@ -51,7 +53,7 @@ export function NameStep({
             autoFocus
             value={name}
             onChange={(e) => onChangeName(e.target.value)}
-            placeholder="e.g. Mint"
+            placeholder={t('name.placeholder')}
             className="h-14 w-full rounded-2xl border border-border bg-card px-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
           />
         </div>
@@ -67,17 +69,17 @@ export function NameStep({
               : 'bg-border text-muted-foreground opacity-100!'
           }`}
         >
-          <span>CONTINUE</span>
+          <span>{t('role.continue')}</span>
           <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
 
         <p className="mt-3 flex items-center justify-center gap-2 text-center text-[14px] text-muted-foreground">
-          <span>Already have an account?</span>
+          <span>{t('role.haveAccount')}</span>
           <Link
             to={loginHref}
             className="text-[16px] font-bold text-foreground transition hover:opacity-75"
           >
-            Log in
+            {t('login.logIn')}
           </Link>
         </p>
       </div>

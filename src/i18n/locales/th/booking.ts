@@ -25,16 +25,6 @@ const booking: SameKeys<typeof en> = {
     ticket: 'กำลังโหลดตั๋วของคุณ…',
     bookings: 'กำลังโหลดการจองของคุณ…',
   },
-  offline: {
-    thisListing: 'กิจกรรมนี้',
-    yourTicket: 'ตั๋วของคุณ',
-    yourBookings: 'การจองของคุณ',
-    signIn: 'เข้าสู่ระบบ',
-    confirmBooking: 'ยืนยันการจอง',
-    sendSlip: 'ส่งสลิปโอนเงิน',
-    uploadSlip: 'อัปโหลดสลิป',
-    cancel: 'ยกเลิกการจอง',
-  },
   listingMissing: {
     title: 'ไม่พบกิจกรรม',
     schedule: 'ไม่พบกิจกรรมนี้ จึงเลือกรอบเพื่อจองไม่ได้',
@@ -274,6 +264,13 @@ const booking: SameKeys<typeof en> = {
     savedMap: 'เปิดแผนที่จุดนัดพบ',
     hostContact: 'ช่องทางติดต่อโฮสต์',
     open: 'เปิดตั๋ว',
+  },
+  // Text the app fills in when a field is empty
+  fallback: {
+    hostName: 'สตูดิโอในพื้นที่',
+    listingTitle: 'กิจกรรมในย่านนี้',
+    area: 'กรุงเทพฯ',
+    guestName: 'ผู้เข้าร่วม',
   },
   duration: {
     oneHour: '1 ชม.',

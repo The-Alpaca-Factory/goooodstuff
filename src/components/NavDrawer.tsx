@@ -16,7 +16,7 @@ import {
 import { useBookingsSlice } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useUnreadNotificationCount } from '../hooks/useNotifications';
-import { formatUnreadBadge } from '../utils/notificationText';
+import { formatUnreadBadge } from '../utils/unreadBadge';
 import {
   createNotificationsNavState,
   getNotificationsOriginForPath,

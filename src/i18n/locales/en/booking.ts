@@ -22,16 +22,6 @@ const booking = {
     ticket: 'Loading your Ticket…',
     bookings: 'Loading your bookings…',
   },
-  offline: {
-    thisListing: 'this listing',
-    yourTicket: 'your Ticket',
-    yourBookings: 'your bookings',
-    signIn: 'sign in',
-    confirmBooking: 'confirm your booking',
-    sendSlip: 'send your Transfer Slip',
-    uploadSlip: 'upload a slip',
-    cancel: 'cancel',
-  },
   listingMissing: {
     title: 'Listing not found',
     schedule: "We couldn't find this listing to schedule a booking.",
@@ -288,6 +278,13 @@ const booking = {
     savedMap: 'Open the meeting point map',
     hostContact: 'Host Contact',
     open: 'OPEN TICKET',
+  },
+  // Text the app fills in when a field is empty
+  fallback: {
+    hostName: 'Local Studio',
+    listingTitle: 'Local Listing',
+    area: 'Bangkok',
+    guestName: 'Guest',
   },
   duration: {
     oneHour: '1 hr',

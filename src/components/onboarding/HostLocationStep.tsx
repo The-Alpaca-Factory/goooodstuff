@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import type { StudioAddress } from '../../types';
+import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 
 export interface HostLocationStepProps {
   address: StudioAddress;
@@ -15,6 +16,7 @@ export function HostLocationStep({
   onChangeAddress,
   onFinish,
 }: HostLocationStepProps) {
+  const { t } = useAccountTranslation();
   const canFinish =
     Boolean(
       address.line1.trim() && address.city.trim() && address.postalCode.trim(),
@@ -34,10 +36,10 @@ export function HostLocationStep({
     >
       <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
         <h1 className="gs-title text-[36px] leading-[1.05] text-foreground">
-          Where are you located?
+          {t('host.locationTitle')}
         </h1>
         <p className="mt-2 text-[14px] leading-[1.4] text-muted-foreground">
-          We&apos;ll boost your workshop in guests preferred area.
+          {t('host.locationSubtitle')}
         </p>
 
         <div className="mt-6 flex flex-col gap-6">
@@ -46,7 +48,7 @@ export function HostLocationStep({
               htmlFor="host-address-line1"
               className="mb-2 block text-[14px] font-bold text-foreground"
             >
-              Address line 1
+              {t('host.line1')}
             </label>
             <input
               id="host-address-line1"
@@ -64,7 +66,7 @@ export function HostLocationStep({
               htmlFor="host-address-line2"
               className="mb-2 block text-[14px] font-bold text-foreground"
             >
-              Address line 2 (optional)
+              {t('host.line2')}
             </label>
             <input
               id="host-address-line2"
@@ -81,7 +83,7 @@ export function HostLocationStep({
               htmlFor="host-address-city"
               className="mb-2 block text-[14px] font-bold text-foreground"
             >
-              City
+              {t('host.city')}
             </label>
             <input
               id="host-address-city"
@@ -98,7 +100,7 @@ export function HostLocationStep({
               htmlFor="host-address-postal"
               className="mb-2 block text-[14px] font-bold text-foreground"
             >
-              Postal code
+              {t('host.postal')}
             </label>
             <input
               id="host-address-postal"
@@ -126,11 +128,11 @@ export function HostLocationStep({
           {submitting ? (
             <>
               <Loader2 size={17} className="animate-spin" aria-hidden="true" />
-              <span>FINISHING...</span>
+              <span>{t('host.finishing')}</span>
             </>
           ) : (
             <>
-              <span>FINISH SETUP</span>
+              <span>{t('areas.finish')}</span>
               <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
             </>
           )}

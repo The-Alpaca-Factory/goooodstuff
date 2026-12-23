@@ -183,7 +183,7 @@ export function SlipCheckPanel({
             )}
             {t('slip.uploadDifferent')}
           </button>
-          {offline && <OfflineReason action={t('offline.uploadSlip')} />}
+          {offline && <OfflineReason action="upload a slip" />}
         </>
       )}
       {error && (

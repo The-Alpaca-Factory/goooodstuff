@@ -1,7 +1,7 @@
 import { MessageSquare, Phone, User as UserIcon } from 'lucide-react';
 import type { GuestDetailsForm } from './useGuestDetailsForm';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
-import { bookingErrorText } from './bookingText';
+import { bookingErrorText, filledText } from './bookingText';
 
 interface ReviewGuestDetailsFormProps {
   hostName: string;
@@ -89,7 +89,9 @@ export function ReviewGuestDetailsForm({
                     id="booking-contact-hint"
                     className="mt-1 text-[11.5px] text-muted-foreground"
                   >
-                    {t('review.contactHint', { hostName })}
+                    {t('review.contactHint', {
+                      hostName: filledText(t, 'hostName', hostName),
+                    })}
                   </p>
                 )}
               </div>

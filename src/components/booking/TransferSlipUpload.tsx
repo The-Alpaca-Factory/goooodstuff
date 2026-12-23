@@ -12,7 +12,7 @@ import type { SelectedBookingOption } from '../../types';
 import { formatPartySummary } from '../../utils/format';
 import { formatBytes, type PreparedSlip } from '../../utils/transferSlip';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
-import { bookingErrorText } from './bookingText';
+import { bookingErrorText, filledText } from './bookingText';
 
 export interface SlipGateNotice {
   reason: 'no_qr' | 'in_use';
@@ -192,7 +192,9 @@ export function TransferSlipUpload({
 
       <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <Lock size={12} className="shrink-0" aria-hidden="true" />
-        {t('slip.private', { hostName })}
+        {t('slip.private', {
+          hostName: filledText(t, 'hostName', hostName),
+        })}
       </p>
 
       {slipError && (

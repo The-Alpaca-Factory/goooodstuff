@@ -50,9 +50,9 @@ export const EMPTY_SHEET_FILTERS: SheetFilters = {
   budgetTiers: [],
   durationBuckets: [],
 };
-export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: 'for-you', label: 'For You' },
-  { value: 'top-rated', label: 'Top rated' },
-  { value: 'price-low', label: 'Price: Low to High' },
-  { value: 'soonest', label: 'Soonest' },
+export const SORT_OPTIONS: SortOption[] = [
+  'for-you',
+  'top-rated',
+  'price-low',
+  'soonest',
 ];
