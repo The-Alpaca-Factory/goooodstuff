@@ -2,6 +2,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { CancellationPolicy, SelectedBookingOption } from '../../types';
 import { formatPrice } from '../../utils/format';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface ReviewPriceSummaryProps {
   safeAdults: number;
@@ -23,6 +24,7 @@ export function ReviewPriceSummary({
   selectedOptions,
 }: ReviewPriceSummaryProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const options = selectedOptions?.filter((o) => o.quantity > 0) ?? [];
 
   return (
@@ -46,14 +48,14 @@ export function ReviewPriceSummary({
               <>
                 {safeAdults > 0 && (
                   <div className="flex items-center justify-between text-muted-foreground">
-                    <span>Adult × {safeAdults}</span>
+                    <span>{t('review.adultLine', { count: safeAdults })}</span>
                     <span className="font-medium tabular-nums">
                       {formatPrice(adultTotal, language)}
                     </span>
                   </div>
                 )}
                 <div className="flex items-center justify-between text-muted-foreground">
-                  <span>Youth × {youths}</span>
+                  <span>{t('review.youthLine', { count: youths })}</span>
                   <span className="font-medium tabular-nums">
                     {formatPrice(youthTotal, language)}
                   </span>
@@ -61,7 +63,7 @@ export function ReviewPriceSummary({
               </>
             )}
         <div className="flex items-center justify-between text-muted-foreground">
-          <span>Subtotal</span>
+          <span>{t('review.subtotal')}</span>
           <span className="font-medium tabular-nums">
             {formatPrice(total, language)}
           </span>
@@ -71,7 +73,9 @@ export function ReviewPriceSummary({
       <div className="my-3 border-t border-border" />
 
       <div className="flex items-center justify-between">
-        <span className="text-[16px] font-bold text-foreground">Total</span>
+        <span className="text-[16px] font-bold text-foreground">
+          {t('common.total')}
+        </span>
         <span className="text-[19px] font-bold tabular-nums text-foreground">
           {formatPrice(total, language)}
         </span>
@@ -79,8 +83,7 @@ export function ReviewPriceSummary({
 
       {isFreeListing && (
         <p className="mt-2 text-[12px] font-medium text-muted-foreground">
-          No payment required — your Ticket is issued immediately upon
-          confirmation.
+          {t('review.noPayment')}
         </p>
       )}
     </section>
@@ -94,15 +97,16 @@ export function ReviewCancellationNotice({
   isNonRefundable: boolean;
   cancellationPolicyCode?: CancellationPolicy;
 }) {
+  const { t } = useBookingTranslation();
   const policy: CancellationPolicy =
     cancellationPolicyCode ?? (isNonRefundable ? 'non_refundable' : 'free_24h');
   const isStrict = policy !== 'free_24h';
   const copy =
     policy === 'reschedule_48h'
-      ? 'No refund · Message your host at least 48 hours before the session to reschedule.'
+      ? t('policy.rescheduleBody')
       : policy === 'non_refundable'
-        ? 'Non-refundable · contact your host directly via social media / Host Contact to arrange any cancellation or reschedule.'
-        : 'Free cancellation up to 24 hours before start time. After that the booking is non-refundable.';
+        ? t('policy.nonRefundableBody')
+        : t('policy.freeBodyReview');
 
   return (
     <div
@@ -125,7 +129,7 @@ export function ReviewCancellationNotice({
       )}
       <div className="min-w-0">
         <p className="text-[12px] font-bold uppercase tracking-wider text-foreground/75">
-          Cancellation Policy
+          {t('policy.heading')}
         </p>
         <p className="mt-0.5 text-[13px] leading-relaxed text-foreground/85">
           {copy}

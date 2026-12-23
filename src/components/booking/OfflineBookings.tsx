@@ -7,6 +7,9 @@ import { formatDateShort, formatPartySummary } from '../../utils/format';
 import { extractBangkokDateAndTime } from '../../data/listings';
 import { getBookingStatusDisplay } from '../../services/bookingDisplay';
 import { fromOfflineBooking } from '../../services/offlineBookingsSync';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { useNeighborhoodLabel } from '../../i18n/useLabels';
+import { filledText } from './bookingText';
 
 export function OfflineCopyNotice({ savedAt }: { savedAt: number }) {
   const language = useLanguage();
@@ -29,6 +32,7 @@ function safeMapUrl(url: string | null): string | null {
 
 export function OfflineTicketInfo({ booking }: { booking: OfflineBooking }) {
   const mapUrl = safeMapUrl(booking.mapUrl);
+  const { t } = useBookingTranslation();
   return (
     <div className="mt-4 space-y-2.5">
       <OfflineCopyNotice savedAt={booking.savedAt} />
@@ -42,7 +46,7 @@ export function OfflineTicketInfo({ booking }: { booking: OfflineBooking }) {
               className="flex items-center gap-2 font-semibold underline-offset-2 hover:underline"
             >
               <MapPin size={14} aria-hidden="true" />
-              Open the meeting point map
+              {t('ticket.savedMap')}
             </a>
           )}
           {booking.hostContact && (
@@ -50,7 +54,7 @@ export function OfflineTicketInfo({ booking }: { booking: OfflineBooking }) {
               <Phone size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Host Contact
+                  {t('ticket.hostContact')}
                 </span>
                 <span data-testid="offline-host-contact" className="break-all">
                   {booking.hostContact}
@@ -66,6 +70,8 @@ export function OfflineTicketInfo({ booking }: { booking: OfflineBooking }) {
 
 export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
+  const neighborhoodLabel = useNeighborhoodLabel();
   const live = fromOfflineBooking(booking);
   const status = getBookingStatusDisplay(live);
   const start = extractBangkokDateAndTime(booking.startsAt);
@@ -73,14 +79,14 @@ export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
     <article className="rounded-3xl border border-border bg-card p-4 shadow-2xs">
       <div className="flex items-start justify-between gap-2">
         <h2 className="gs-title text-[20px] leading-tight text-foreground">
-          {booking.activityTitle}
+          {filledText(t, 'listingTitle', booking.activityTitle)}
         </h2>
         <span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
           {booking.ticketCode}
         </span>
       </div>
       <p className="mt-1 text-[12px] font-semibold text-muted-foreground">
-        {status.shortLabel}
+        {t(`statusShort.${status.code}`)}
       </p>
       <p className="mt-2 text-[13px] font-medium text-foreground">
         {formatDateShort(start.dateIso, language)} · {start.time} ·{' '}
@@ -88,14 +94,15 @@ export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
       </p>
       <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
         <MapPin size={12} aria-hidden="true" />
-        {booking.meetingPoint} · {booking.neighborhood}
+        {filledText(t, 'area', neighborhoodLabel(booking.meetingPoint))} ·{' '}
+        {filledText(t, 'area', neighborhoodLabel(booking.neighborhood))}
       </p>
       <Link
         to={`/booking/${booking.id}/ticket`}
         className="gs-btn mt-3 w-full gap-1.5 bg-ink px-6 text-ink-foreground"
       >
         <Ticket size={15} aria-hidden="true" />
-        OPEN TICKET
+        {t('ticket.open')}
       </Link>
     </article>
   );

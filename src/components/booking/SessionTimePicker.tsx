@@ -2,6 +2,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { formatDateShort } from '../../utils/format';
 import type { Session } from '../../types';
 import { isSessionOpen } from '../../utils/bookingSessionSelection';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface SessionTimePickerProps {
   selectedDate: string;
@@ -25,11 +26,12 @@ export function SessionTimePicker({
   onSelectTime,
 }: SessionTimePickerProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   return (
-    <section aria-label="Available times">
+    <section aria-label={t('date.availableTimes')}>
       <div className="flex items-baseline justify-between">
         <h2 className="text-[15px] font-bold text-foreground">
-          Available times
+          {t('date.availableTimes')}
         </h2>
         {selectedDate && (
           <span className="text-xs font-medium text-muted-foreground">
@@ -41,8 +43,7 @@ export function SessionTimePicker({
       {hasLiveSessions ? (
         sessionsForDate.length === 0 ? (
           <p className="mt-3 rounded-2xl border border-border bg-card px-4 py-3 text-[13px] text-muted-foreground">
-            No upcoming sessions on this date. Pick a highlighted day on the
-            calendar.
+            {t('date.noSessions')}
           </p>
         ) : (
           <div className="mt-3 flex flex-wrap gap-2.5">
@@ -50,10 +51,8 @@ export function SessionTimePicker({
               const open = isSessionOpen(session);
               const active = open && selectedSession?.id === session.id;
               const seatsText = !open
-                ? 'Sold out'
-                : session.remainingSeats === 1
-                  ? '1 seat left'
-                  : `${session.remainingSeats} seats left`;
+                ? t('common.soldOut')
+                : t('common.seatsLeft', { count: session.remainingSeats });
 
               return (
                 <button

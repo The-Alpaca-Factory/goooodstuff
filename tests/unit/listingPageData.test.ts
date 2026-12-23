@@ -424,7 +424,10 @@ describe('Checkout: reads of the other screens', () => {
 
 describe('Checkout: failed Booking submit', () => {
   async function openAndConfirm(refresh: unknown) {
-    mocks.createFree.mockResolvedValue({ booking: null, error: 'Sold out' });
+    mocks.createFree.mockResolvedValue({
+      booking: null,
+      error: 'This session is sold out or no longer open',
+    });
     mocks.fetchListing.mockResolvedValueOnce(found(pottery('Pottery', 3)));
     await open('/listings/pottery/review?sessionId=s1');
     expect(text()).toContain('3 seats left');
@@ -450,7 +453,7 @@ describe('Checkout: failed Booking submit', () => {
   it('refreshes the Seats on screen', async () => {
     await openAndConfirm(found(pottery('Pottery', 0)));
     expect(mocks.createFree).toHaveBeenCalledTimes(1);
-    expect(text()).toContain('Sold out');
+    expect(text()).toContain('This session is sold out or no longer open');
     expect(text()).not.toContain('3 seats left');
   });
 
@@ -458,7 +461,7 @@ describe('Checkout: failed Booking submit', () => {
     const gate = deferred<ReturnType<typeof found>>();
     await openAndConfirm(gate.promise);
     expect(container.querySelector('#booking-guest-contact')).not.toBeNull();
-    expect(text()).toContain('Sold out');
+    expect(text()).toContain('This session is sold out or no longer open');
     gate.resolve(found(pottery('Pottery', 0)));
     await flush();
     expect(container.querySelector('#booking-guest-contact')).not.toBeNull();
@@ -568,7 +571,10 @@ describe('Listing page: Review', () => {
   });
 
   it('keeps the form when the submit fails', async () => {
-    mocks.submitReview.mockResolvedValue({ review: null, error: 'Nope' });
+    mocks.submitReview.mockResolvedValue({
+      review: null,
+      error: 'You have already reviewed this listing',
+    });
     mocks.eligibility.mockResolvedValue({
       eligibility: { canSubmit: true, hasReviewed: false },
       error: null,
@@ -586,7 +592,9 @@ describe('Listing page: Review', () => {
         );
     });
     await flush();
-    expect(text()).toContain('Nope');
-    expect(mocks.showToast).toHaveBeenCalledWith('Nope');
+    expect(text()).toContain('You have already reviewed this listing');
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      'You have already reviewed this listing',
+    );
   });
 });

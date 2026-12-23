@@ -11,6 +11,8 @@ import {
 import type { SelectedBookingOption } from '../../types';
 import { formatPartySummary } from '../../utils/format';
 import { formatBytes, type PreparedSlip } from '../../utils/transferSlip';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { bookingErrorText, filledText } from './bookingText';
 
 export interface SlipGateNotice {
   reason: 'no_qr' | 'in_use';
@@ -49,24 +51,28 @@ export function TransferSlipUpload({
   gateNotice = null,
 }: TransferSlipUploadProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   return (
     <section
-      aria-label="Upload Transfer Slip"
+      aria-label={t('slip.uploadTitle')}
       className="rounded-[24px] border border-border bg-card p-4 shadow-2xs"
     >
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-[14px] font-bold text-foreground">
-            Upload Transfer Slip
+            {t('slip.uploadTitle')}
           </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Required to hold seats for{' '}
-            {formatPartySummary({ adults, youths, selectedOptions }, language)}{' '}
-            while the Host verifies payment
+            {t('slip.uploadHint', {
+              party: formatPartySummary(
+                { adults, youths, selectedOptions },
+                language,
+              ),
+            })}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
-          Required
+          {t('slip.required')}
         </span>
       </div>
 
@@ -76,7 +82,7 @@ export function TransferSlipUpload({
         accept="image/jpeg,image/png,image/webp,image/*"
         onChange={onFileChange}
         className="sr-only"
-        aria-label="Choose Transfer Slip image"
+        aria-label={t('slip.choose')}
       />
 
       {processingSlip ? (
@@ -87,7 +93,7 @@ export function TransferSlipUpload({
             aria-hidden="true"
           />
           <p className="text-[12px] font-semibold text-muted-foreground">
-            Optimizing slip for fast upload…
+            {t('slip.optimizing')}
           </p>
         </div>
       ) : preparedSlip ? (
@@ -95,7 +101,7 @@ export function TransferSlipUpload({
           <div className="relative overflow-hidden rounded-2xl border border-border bg-secondary/30 p-2">
             <img
               src={preparedSlip.previewUrl}
-              alt="Uploaded Transfer Slip preview"
+              alt={t('slip.preview')}
               decoding="async"
               className="mx-auto max-h-64 w-auto rounded-xl object-contain"
             />
@@ -118,7 +124,7 @@ export function TransferSlipUpload({
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
             >
               <RefreshCw size={13} aria-hidden="true" />
-              Replace Slip
+              {t('slip.replace')}
             </button>
             <button
               type="button"
@@ -127,7 +133,7 @@ export function TransferSlipUpload({
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-destructive/25 bg-background px-3 py-2 text-[12px] font-bold text-destructive transition hover:bg-destructive/5 active:scale-[0.98] disabled:opacity-50"
             >
               <Trash2 size={13} aria-hidden="true" />
-              Remove
+              {t('slip.remove')}
             </button>
           </div>
         </div>
@@ -142,10 +148,10 @@ export function TransferSlipUpload({
           </span>
           <div>
             <p className="text-[13px] font-bold text-foreground">
-              Tap to upload bank Transfer Slip
+              {t('slip.tap')}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Screenshot from your banking app · JPG, PNG, or WebP (max 5 MB)
+              {t('slip.formats')}
             </p>
           </div>
         </button>
@@ -158,13 +164,9 @@ export function TransferSlipUpload({
           className="mt-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 px-3.5 py-3 text-[12px] text-amber-950"
         >
           <p className="font-bold">
-            {gateNotice.reason === 'in_use'
-              ? 'This Transfer Slip was already used for another booking.'
-              : 'We could not read a bank QR on this slip.'}
+            {gateNotice.reason === 'in_use' ? t('slip.inUse') : t('slip.noQr')}
           </p>
-          <p className="mt-0.5 text-amber-900/85">
-            Your host can still review it if you already paid.
-          </p>
+          <p className="mt-0.5 text-amber-900/85">{t('slip.hostCanReview')}</p>
           <div className="mt-2.5 grid grid-cols-1 gap-2">
             {gateNotice.canTryAnother && (
               <button
@@ -173,7 +175,7 @@ export function TransferSlipUpload({
                 disabled={isSubmitting}
                 className="rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
               >
-                Upload a different slip
+                {t('slip.uploadDifferent')}
               </button>
             )}
             <button
@@ -182,7 +184,7 @@ export function TransferSlipUpload({
               disabled={isSubmitting}
               className="rounded-xl border border-border bg-background px-3 py-2 text-[12px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50"
             >
-              Send to host anyway
+              {t('slip.sendAnyway')}
             </button>
           </div>
         </div>
@@ -190,13 +192,15 @@ export function TransferSlipUpload({
 
       <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <Lock size={12} className="shrink-0" aria-hidden="true" />
-        Stored privately — only you and {hostName} can view your slip.
+        {t('slip.private', {
+          hostName: filledText(t, 'hostName', hostName),
+        })}
       </p>
 
       {slipError && (
         <p className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-destructive">
           <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
-          {slipError}
+          {bookingErrorText(t, slipError)}
         </p>
       )}
     </section>

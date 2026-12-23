@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface ReviewFooterProps {
   submitting: boolean;
@@ -20,6 +21,7 @@ export function ReviewFooter({
   onPrimaryAction,
 }: ReviewFooterProps) {
   const offline = !useOnline();
+  const { t } = useBookingTranslation();
   return (
     <div className="shrink-0 border-t border-border bg-background/95 px-5 py-3.5 backdrop-blur-md">
       <button
@@ -35,18 +37,18 @@ export function ReviewFooter({
         {submitting ? (
           <>
             <Loader2 size={17} className="animate-spin" aria-hidden="true" />
-            <span>CONFIRMING…</span>
+            <span>{t('review.confirming')}</span>
           </>
         ) : requiresSignIn ? (
-          'SIGN IN TO BOOK'
+          t('review.signInToBook')
         ) : isSessionSoldOut ? (
-          'SESSION SOLD OUT'
+          t('review.sessionSoldOut')
         ) : noPackageSelected ? (
-          'SELECT A PACKAGE'
+          t('review.selectPackage')
         ) : isFreeListing ? (
-          'CONFIRM FREE BOOKING'
+          t('review.confirmFree')
         ) : (
-          'PROCEED TO PAYMENT'
+          t('review.proceed')
         )}
       </button>
       {offline && (requiresSignIn || isFreeListing) && (

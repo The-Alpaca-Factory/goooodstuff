@@ -195,6 +195,10 @@ afterEach(() => {
 
 const polls = () => mocks.fetchBookingById.mock.calls.length;
 
+// A raw read error is never shown
+const TICKET_LOAD_FAILED = 'We could not load your Ticket.';
+const LIST_LOAD_FAILED = "Couldn't load your bookings";
+
 describe('Slip Check polling on the Ticket', () => {
   it('does not poll when no Slip Check was queued', async () => {
     mocks.fetchBookingById.mockResolvedValue(ok(live('pending_verification')));
@@ -311,7 +315,7 @@ describe('Slip Check polling on the Ticket', () => {
     await act(async () => fail({ booking: null, error: 'boom' }));
     await settle();
     expect(text()).toContain('Ticket not found');
-    expect(text()).toContain('boom');
+    expect(text()).toContain(TICKET_LOAD_FAILED);
   });
 
   it('ignores a poll that answers after a newer read', async () => {
@@ -398,7 +402,7 @@ describe('Bookings cache', () => {
       error: 'offline',
     });
     await mount('/bookings');
-    expect(text()).toContain('offline');
+    expect(text()).toContain(LIST_LOAD_FAILED);
     mocks.fetchMyBookings.mockResolvedValueOnce({
       bookings: [live('confirmed')],
       error: null,
@@ -551,7 +555,7 @@ describe('Ticket with a cached Booking and a failed read', () => {
     });
     await mount('/booking/b1/ticket');
     expect(text()).toContain('Ticket not found');
-    expect(text()).toContain('boom');
+    expect(text()).toContain(TICKET_LOAD_FAILED);
     expect(text()).not.toContain("You're going!");
   });
 
@@ -788,12 +792,12 @@ describe('A read that runs after a failed one shows loading', () => {
       error: 'offline',
     });
     await mount('/bookings');
-    expect(text()).toContain('offline');
+    expect(text()).toContain(LIST_LOAD_FAILED);
     await remount();
     const answer = holdNext(mocks.fetchMyBookings);
     await mount('/bookings');
     expect(text()).toContain('Loading your bookings');
-    expect(text()).not.toContain('offline');
+    expect(text()).not.toContain(LIST_LOAD_FAILED);
     await answer({ bookings: [live('confirmed')], error: null });
     await settle();
     expect(text()).toContain('Wheel Pottery');
@@ -813,7 +817,7 @@ describe('A read that runs after a failed one shows loading', () => {
       await client.invalidateQueries({ queryKey: ['user', 'u1'] });
     });
     await settle();
-    expect(text()).toContain('offline');
+    expect(text()).toContain(LIST_LOAD_FAILED);
     const answer = holdNext(mocks.fetchMyBookings);
     mocks.user = { id: 'u1' };
     await mount('/bookings');
@@ -821,7 +825,7 @@ describe('A read that runs after a failed one shows loading', () => {
     await answer({ bookings: [live('confirmed')], error: null });
     await settle();
     expect(text()).toContain('Wheel Pottery');
-    expect(text()).not.toContain('offline');
+    expect(text()).not.toContain(LIST_LOAD_FAILED);
   });
 
   it('Ticket: reopen after a failed first read', async () => {

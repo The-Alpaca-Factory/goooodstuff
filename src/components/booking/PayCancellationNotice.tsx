@@ -1,5 +1,6 @@
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { CancellationPolicy } from '../../types';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 export function PayCancellationNotice({
   isNonRefundable,
@@ -8,25 +9,26 @@ export function PayCancellationNotice({
   isNonRefundable: boolean;
   cancellationPolicyCode?: CancellationPolicy;
 }) {
+  const { t } = useBookingTranslation();
   const policy: CancellationPolicy =
     cancellationPolicyCode ?? (isNonRefundable ? 'non_refundable' : 'free_24h');
   const isStrict = policy !== 'free_24h';
   const title =
     policy === 'reschedule_48h'
-      ? 'No refund · Reschedule ≥48h'
+      ? t('policy.rescheduleTitle')
       : policy === 'non_refundable'
-        ? 'Non-refundable'
-        : 'Free cancellation up to 24 hrs before start';
+        ? t('policy.nonRefundableTitle')
+        : t('policy.freeTitle');
   const copy =
     policy === 'reschedule_48h'
-      ? 'No refund · Message your host at least 48 hours before the session to reschedule.'
+      ? t('policy.rescheduleBody')
       : policy === 'non_refundable'
-        ? 'Non-refundable · contact your host directly via social media / Host Contact to arrange any cancellation or reschedule.'
-        : 'Cancel at least 24 hours before start time for a full refund arranged directly by the Host.';
+        ? t('policy.nonRefundableBody')
+        : t('policy.freeBodyPay');
 
   return (
     <section
-      aria-label="Cancellation policy"
+      aria-label={t('policy.label')}
       className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-[12px] ${
         isStrict
           ? 'border-amber-500/25 bg-amber-500/8 text-amber-950'

@@ -4,6 +4,7 @@ import { formatPrice, formatPriceEach } from '../../utils/format';
 import type { Listing } from '../../types';
 import type { OptionQuantities } from '../../utils/bookingOptions';
 import { PackageOptionsSteppers } from './PackageOptionsSteppers';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface ReviewGuestsSectionProps {
   listing: Listing;
@@ -37,19 +38,23 @@ export function ReviewGuestsSection({
   onIncreaseYouths,
 }: ReviewGuestsSectionProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const pricingOptions = listing.pricingOptions ?? [];
   const hasPackages =
     pricingOptions.length > 0 && Boolean(onChangeOptionQuantity);
 
   if (hasPackages && onChangeOptionQuantity) {
     return (
-      <section aria-label="Packages">
+      <section aria-label={t('date.packages')}>
         <div className="flex items-baseline justify-between">
           <h2 className="text-[15px] font-bold text-foreground">
-            Package options
+            {t('date.packageOptions')}
           </h2>
           <span className="text-xs font-medium text-muted-foreground">
-            {totalGuests} / {Math.max(1, maxGuests)} max
+            {t('date.seatsMax', {
+              total: totalGuests,
+              max: Math.max(1, maxGuests),
+            })}
           </span>
         </div>
 
@@ -67,18 +72,25 @@ export function ReviewGuestsSection({
   }
 
   return (
-    <section aria-label="Guests">
+    <section aria-label={t('common.guests')}>
       <div className="flex items-baseline justify-between">
-        <h2 className="text-[15px] font-bold text-foreground">Guests</h2>
+        <h2 className="text-[15px] font-bold text-foreground">
+          {t('common.guests')}
+        </h2>
         <span className="text-xs font-medium text-muted-foreground">
-          {totalGuests} / {Math.max(1, maxGuests)} max
+          {t('date.seatsMax', {
+            total: totalGuests,
+            max: Math.max(1, maxGuests),
+          })}
         </span>
       </div>
 
       <div className="mt-3 space-y-4 rounded-3xl border border-border bg-card px-4 py-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[15px] font-bold text-foreground">Adult (18+)</p>
+            <p className="text-[15px] font-bold text-foreground">
+              {t('review.adult')}
+            </p>
             <p className="text-[13px] text-muted-foreground">
               {isFreeListing
                 ? formatPrice(0, language)
@@ -91,7 +103,7 @@ export function ReviewGuestsSection({
               type="button"
               onClick={onDecreaseAdults}
               disabled={safeAdults <= 0 || totalGuests <= 1 || isSessionSoldOut}
-              aria-label="Decrease adults"
+              aria-label={t('review.decreaseAdults')}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-35"
             >
               <Minus size={16} />
@@ -106,7 +118,7 @@ export function ReviewGuestsSection({
               type="button"
               onClick={onIncreaseAdults}
               disabled={totalGuests >= maxGuests || isSessionSoldOut}
-              aria-label="Increase adults"
+              aria-label={t('review.increaseAdults')}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-35"
             >
               <Plus size={16} />
@@ -117,14 +129,14 @@ export function ReviewGuestsSection({
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[15px] font-bold text-foreground">
-              Youth (8–17)
+              {t('review.youth')}
             </p>
             <p className="text-[13px] text-muted-foreground">
               {listing.youthAllowed
                 ? isFreeListing
                   ? formatPrice(0, language)
                   : formatPriceEach(listing.youthPrice, language)
-                : (listing.youthNote ?? 'Adults only')}
+                : (listing.youthNote ?? t('review.adultsOnly'))}
             </p>
           </div>
 
@@ -138,7 +150,7 @@ export function ReviewGuestsSection({
                 totalGuests <= 1 ||
                 isSessionSoldOut
               }
-              aria-label="Decrease youth"
+              aria-label={t('review.decreaseYouth')}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-35"
             >
               <Minus size={16} />
@@ -157,7 +169,7 @@ export function ReviewGuestsSection({
                 totalGuests >= maxGuests ||
                 isSessionSoldOut
               }
-              aria-label="Increase youth"
+              aria-label={t('review.increaseYouth')}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-35"
             >
               <Plus size={16} />

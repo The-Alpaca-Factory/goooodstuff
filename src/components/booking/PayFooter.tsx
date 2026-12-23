@@ -4,6 +4,7 @@ import { Loader2, Upload } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
 import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface PayFooterProps {
   totalPrice: number;
@@ -23,11 +24,14 @@ export function PayFooter({
   isSubmitting,
 }: PayFooterProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const offline = !useOnline();
   return (
     <div className="shrink-0 border-t border-border bg-background/95 px-5 pb-4 pt-3 backdrop-blur-md">
       <div className="mb-2.5 flex items-center justify-between">
-        <span className="text-[15px] font-bold text-foreground">Total</span>
+        <span className="text-[15px] font-bold text-foreground">
+          {t('common.total')}
+        </span>
         <span className="text-[18px] font-bold tabular-nums text-foreground">
           {formatPrice(totalPrice, language)}
         </span>
@@ -43,7 +47,7 @@ export function PayFooter({
           aria-disabled={offline}
           className={`gs-btn w-full bg-brand px-4 text-brand-foreground shadow-sm hover:brightness-[0.98] ${offline ? 'pointer-events-none opacity-45' : ''}`}
         >
-          SIGN IN TO SUBMIT TRANSFER SLIP
+          {t('pay.signInToSubmit')}
         </Link>
       ) : (
         <button
@@ -59,14 +63,16 @@ export function PayFooter({
                 aria-hidden="true"
               />
               <span className="text-[13px] tracking-[0.06em]">
-                Uploading slip & holding seats…
+                {t('pay.uploading')}
               </span>
             </>
           ) : (
             <>
               <Upload size={16} className="shrink-0" aria-hidden="true" />
               <span>
-                SUBMIT TRANSFER SLIP · {formatPrice(totalPrice, language)}
+                {t('pay.submit', {
+                  amount: formatPrice(totalPrice, language),
+                })}
               </span>
             </>
           )}

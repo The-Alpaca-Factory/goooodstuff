@@ -6,6 +6,7 @@ import {
   type OptionQuantities,
 } from '../../utils/bookingOptions';
 import { formatPrice } from '../../utils/format';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface PackageOptionsSteppersProps {
   pricingOptions: readonly PricingOption[];
@@ -25,6 +26,7 @@ export function PackageOptionsSteppers({
   onChangeQuantity,
 }: PackageOptionsSteppersProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const totalSeats = getTotalOptionSeats(quantities, pricingOptions);
 
   return (
@@ -63,7 +65,7 @@ export function PackageOptionsSteppers({
                   {option.name}
                 </p>
                 <span className="rounded-full bg-secondary px-2 py-0.5 text-[10.5px] font-semibold text-muted-foreground">
-                  {seatsPerUnit} {seatsPerUnit === 1 ? 'seat' : 'seats'}
+                  {t('common.seats', { count: seatsPerUnit })}
                 </span>
               </div>
               <p
@@ -85,7 +87,7 @@ export function PackageOptionsSteppers({
                 type="button"
                 onClick={() => onChangeQuantity(option.id, qty - 1)}
                 disabled={!canDecrease}
-                aria-label={`Decrease ${option.name}`}
+                aria-label={t('date.decrease', { name: option.name })}
                 className={`flex items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35 ${
                   compact ? 'h-8 w-8' : 'h-9 w-9'
                 }`}
@@ -104,7 +106,7 @@ export function PackageOptionsSteppers({
                 type="button"
                 onClick={() => onChangeQuantity(option.id, qty + 1)}
                 disabled={!canIncrease}
-                aria-label={`Increase ${option.name}`}
+                aria-label={t('date.increase', { name: option.name })}
                 className={`flex items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-35 ${
                   compact ? 'h-8 w-8' : 'h-9 w-9'
                 }`}
