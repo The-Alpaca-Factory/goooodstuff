@@ -416,8 +416,14 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
     const dry = await copyPromptPayQrs(admin, { apply: false });
     expect(dry.copied).toBeGreaterThan(0);
     expect(await canSign(guest, old)).toBe(false);
-    expect((await copyPromptPayQrs(admin, { apply: true })).failed).toEqual([]);
-    expect((await copyPromptPayQrs(admin, { apply: true })).copied).toBe(0);
+    // Other test files upload and remove QRs in parallel: judge only this test's object
+    for (let run = 0; run < 2; run += 1) {
+      const { failed, present } = await copyPromptPayQrs(admin, {
+        apply: true,
+      });
+      expect(failed.filter((line) => line.startsWith(old))).toEqual([]);
+      if (run === 1) expect(present).toBeGreaterThan(0);
+    }
 
     const after = await createQrLink(guest.client, url);
     expect(after).toContain(`/object/sign/${PRIVATE}/`);
