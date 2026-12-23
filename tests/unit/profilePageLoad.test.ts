@@ -163,6 +163,32 @@ describe('Profile page before the profile has loaded', () => {
   });
 });
 
+const signOutButton = () =>
+  [...container.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Sign out',
+  );
+
+describe('Sign out on My Profile', () => {
+  it.each(['failed', 'loading'] as const)(
+    'shows for a signed-in User while the profile is %s',
+    (status) => {
+      mount(makeAuth(status, null));
+      expect(signOutButton()).toBeDefined();
+    },
+  );
+
+  it.each([true, false])(
+    'does not show for a signed-out person (authLoading %s)',
+    (authLoading) => {
+      mount({
+        ...makeAuth('ready', null, authLoading),
+        user: null,
+      } as AuthFakeValue);
+      expect(signOutButton()).toBeUndefined();
+    },
+  );
+});
+
 describe('hydrating a signed-in User', () => {
   it('does not keep the placeholder phone or email of the default profile', () => {
     let store: AppStoreContextValue | undefined;

@@ -5,7 +5,6 @@ import {
   Compass,
   Download,
   LogIn,
-  LogOut,
   MessageSquare,
   ShieldCheck,
   Store,
@@ -16,7 +15,6 @@ import {
 import { useBookingsSlice } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useUnreadNotificationCount } from '../hooks/useNotifications';
-import { useSignOut } from '../hooks/useSignOut';
 import { formatUnreadBadge } from '../utils/notificationText';
 import {
   createNotificationsNavState,
@@ -62,7 +60,6 @@ function UnreadBadge({ active }: { active: boolean }) {
 
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
-  const { signOut, signingOut } = useSignOut();
   const { bookings } = useBookingsSlice();
   const { user } = useAuthSession();
   const { dbProfile } = useAccount();
@@ -121,13 +118,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           },
         ]
       : []),
-    {
-      to: '/profile',
-      label: 'My Profile',
-      icon: User,
-      badge: null as number | null,
-      state: undefined,
-    },
   ];
 
   return (
@@ -145,8 +135,9 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           className="absolute inset-0 bg-ink/45 backdrop-blur-[2px] transition-opacity"
         />
 
-        <aside className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[310px] flex-col justify-between bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-2xl">
-          <div>
+        <aside className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[310px] flex-col justify-between gap-5 overflow-y-auto bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-2xl">
+          {/* The rows scroll so My Profile stays in view; min-h lets the whole drawer scroll on a very short screen */}
+          <div className="-mx-6 min-h-40 flex-1 overflow-y-auto px-6">
             <div className="flex items-start justify-between">
               <Link
                 to="/discover"
@@ -296,7 +287,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           </div>
 
           <div className="border-t border-border pt-4">
-            {!signedIn && !signingOut ? (
+            {!signedIn && (
               <Link
                 to="/login"
                 onClick={onClose}
@@ -305,21 +296,21 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 <LogIn size={13} strokeWidth={2.2} aria-hidden="true" />
                 <span>Sign In / Create Account</span>
               </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void signOut().then(onClose)}
-                disabled={signingOut}
-                className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-60"
-              >
-                <LogOut size={13} strokeWidth={2.1} aria-hidden="true" />
-                <span>
-                  {signingOut
-                    ? 'Signing out…'
-                    : `Sign Out (${user?.email ?? 'Account'})`}
-                </span>
-              </button>
             )}
+            <nav className="mb-3.5" aria-label="Account">
+              <Link
+                to="/profile"
+                onClick={onClose}
+                className={`flex items-center gap-3 rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
+                  pathname === '/profile'
+                    ? 'bg-ink text-ink-foreground'
+                    : 'text-foreground hover:bg-secondary'
+                }`}
+              >
+                <User size={19} strokeWidth={2} />
+                <span>My Profile</span>
+              </Link>
+            </nav>
             <p className="gs-title text-2xl text-foreground">
               Go out. Find out.
             </p>
