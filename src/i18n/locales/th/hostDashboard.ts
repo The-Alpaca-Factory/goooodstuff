@@ -5,8 +5,8 @@ const th: SameKeys<typeof hostDashboard> = {
   card: {
     draft: 'ฉบับร่าง',
     published: 'เผยแพร่แล้ว',
-    pendingSlips_one: 'รอตรวจสลิป {{count}} รายการ',
-    pendingSlips_other: 'รอตรวจสลิป {{count}} รายการ',
+    pendingSlips_one: 'รอตรวจสอบสลิป {{count}} รายการ',
+    pendingSlips_other: 'รอตรวจสอบสลิป {{count}} รายการ',
     overdue: 'เกินกำหนด (>12 ชม.)',
     booked_one: 'จองแล้ว {{count}} คน',
     booked_other: 'จองแล้ว {{count}} คน',
@@ -21,9 +21,9 @@ const th: SameKeys<typeof hostDashboard> = {
     duplicateNamed: 'ทำสำเนา {{title}}',
     delete: 'ลบ',
     deleteNamed: 'ลบ {{title}}',
-    policyReschedule: 'เลื่อนรอบ ≥48 ชม.',
-    policyNonRefundable: 'ไม่คืนเงิน',
-    policyFree24: 'ยกเลิกฟรี 24 ชม.',
+    policyReschedule: 'เลื่อนรอบได้ ≥48 ชม.',
+    policyNonRefundable: 'ยกเลิก/คืนเงินไม่ได้',
+    policyFree24: 'ยกเลิกฟรีก่อนเริ่ม >24 ชม.',
     promptPay: 'QR พร้อมเพย์',
   },
   delete: {
@@ -68,6 +68,7 @@ const th: SameKeys<typeof hostDashboard> = {
   noPublishedBody: 'เผยแพร่ฉบับร่างหรือสร้างกิจกรรมใหม่เพื่อเปิดให้จอง',
   noDraftBody: 'กิจกรรมทั้งหมดของคุณเผยแพร่บนหน้าสำรวจแล้ว',
   showAll: 'ดูกิจกรรมทั้งหมด',
+  loadFailed: 'โหลดกิจกรรมไม่สำเร็จ กรุณาลองอีกครั้ง',
 };
 
 export default th;

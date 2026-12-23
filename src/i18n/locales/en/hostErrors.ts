@@ -166,4 +166,11 @@ export default {
   qrPaysId: 'This QR pays national ID {{masked}}',
   seatRemaining: 'Only {{count}} seat remaining for this session.',
   seatsRemaining: 'Only {{count}} seats remaining for this session.',
+  slipMaybeReused:
+    'This Transfer Slip may have been used for another booking: review it',
+  sessionHasBookings:
+    'Cannot remove a session that has past or cancelled bookings. Your other changes are saved. Add the session back before you save again.',
+  youthNotAllowed: 'This listing does not allow youth guests',
+  signInAgain: 'Please sign in again.',
+  connection: 'Could not connect. Check your connection and try again.',
 } as const;

@@ -27,20 +27,36 @@ const PATTERNS = Object.entries(hostErrors)
   // The most exact pattern wins
   .sort((a, b) => b.fixed - a.fixed);
 
+// Raw texts from Supabase and the browser that share one message
+const ALIASES: Array<[RegExp, ErrorKey]> = [
+  [/^Session not found or access denied$/, 'sessionNotFound'],
+  [/^Authentication required|JWT expired|Auth session missing/, 'signInAgain'],
+  [/^Forbidden: only the owning studio host can /, 'permission'],
+  [/exceeded the maximum allowed size/, 'imageType'],
+  [
+    /Failed to fetch|^(TypeError: )?Load failed|NetworkError when/,
+    'connection',
+  ],
+];
+
+// The key comes from the message, so it cannot be typed
+function errorMessage(key: ErrorKey, values: object = {}): string {
+  const translator = i18n as unknown as {
+    t(key: string, values: object): string;
+  };
+  return translator.t(`hostErrors:${key}`, values);
+}
+
 // Turns English text from a service, the database or a validator into the current language.
 // An unknown text is never shown: it gives the fallback, else the general message.
 export function hostErrorText(message: string, fallback?: string): string {
   const text = message.trim();
   for (const { key, pattern } of PATTERNS) {
     const match = pattern.exec(text);
-    if (match) {
-      // The values come from the message itself, so the key cannot type them
-      const translator = i18n as unknown as {
-        t(key: string, values: object): string;
-      };
-      return translator.t(`hostErrors:${key}`, { ...match.groups });
-    }
+    if (match) return errorMessage(key, { ...match.groups });
   }
+  const alias = ALIASES.find(([pattern]) => pattern.test(text));
+  if (alias) return errorMessage(alias[1]);
   return fallback ?? i18n.t('hostErrors:general');
 }
 

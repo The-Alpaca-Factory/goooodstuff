@@ -26,7 +26,7 @@ describe('hostErrorText in Thai', () => {
     expect(hostErrorText('duplicate key value violates constraint')).toBe(
       th.general,
     );
-    expect(hostErrorText('Failed to fetch', 'ลองใหม่')).toBe('ลองใหม่');
+    expect(hostErrorText('some database text', 'ลองใหม่')).toBe('ลองใหม่');
   });
 
   it.each([1, 2])(
@@ -48,6 +48,22 @@ describe('hostErrorText in Thai', () => {
     for (const message of errors) {
       expect(hostErrorText(message), message).not.toBe(th.general);
     }
+  });
+
+  it.each([
+    ['Session not found or access denied', th.sessionNotFound],
+    ['Authentication required to add a walk-in guest', th.signInAgain],
+    ['JWT expired', th.signInAgain],
+    ['Auth session missing!', th.signInAgain],
+    [
+      'Forbidden: only the owning studio host can check in guests',
+      th.permission,
+    ],
+    ['The object exceeded the maximum allowed size', th.imageType],
+    ['TypeError: Failed to fetch', th.connection],
+    ['This listing does not allow youth guests', th.youthNotAllowed],
+  ])('says why for %s', (raw, expected) => {
+    expect(hostErrorText(raw, 'fallback')).toBe(expected);
   });
 
   it('writes durations in Thai', () => {

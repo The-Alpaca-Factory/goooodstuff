@@ -504,7 +504,9 @@ describe('Host Studio: Dashboard on queries', () => {
       error: 'listings down',
     });
     await mount('/host');
-    expect(text()).toContain('Something went wrong. Please try again.');
+    expect(text()).toContain(
+      'Could not load your workshops. Please try again.',
+    );
     expect(mocks.fetchSummaries).not.toHaveBeenCalled();
   });
 });

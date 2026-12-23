@@ -308,6 +308,8 @@ My Bookings tabs: Upcoming = กำลังจะถึง, Completed = เส�
 | 48-hour Reschedule      | ติดต่อโฮสต์เพื่อขอเลื่อนรอบล่วงหน้าอย่างน้อย 48 ชั่วโมง |
 | Non-refundable          | ไม่สามารถยกเลิกหรือขอคืนเงินได้                  |
 
+Short forms, only for a small chip such as on a Host Listing card: Free Cancellation (24h) = ยกเลิกฟรีก่อนเริ่ม >24 ชม., 48-hour Reschedule = เลื่อนรอบได้ ≥48 ชม., Non-refundable = ยกเลิก/คืนเงินไม่ได้.
+
 ### Stays in English
 
 Goooodstuff, the slogan "Go Out. Find Out.", QR, LINE, Instagram, TikTok and Google Maps.

@@ -155,6 +155,12 @@ const th: SameKeys<typeof hostErrors> = {
   qrPaysId: 'QR นี้จ่ายเข้าเลขบัตรประชาชน {{masked}}',
   seatRemaining: 'รอบนี้เหลือเพียง {{count}} ที่',
   seatsRemaining: 'รอบนี้เหลือเพียง {{count}} ที่',
+  slipMaybeReused: 'สลิปนี้อาจถูกใช้กับการจองอื่นแล้ว กรุณาตรวจสอบ',
+  sessionHasBookings:
+    'ลบรอบที่มีการจองที่ผ่านมาหรือถูกยกเลิกไม่ได้ การแก้ไขอื่นบันทึกแล้ว กรุณาเพิ่มรอบนั้นกลับก่อนบันทึกอีกครั้ง',
+  youthNotAllowed: 'กิจกรรมนี้ไม่รับเด็ก',
+  signInAgain: 'กรุณาเข้าสู่ระบบอีกครั้ง',
+  connection: 'เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง',
 };
 
 export default th;

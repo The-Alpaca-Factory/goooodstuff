@@ -361,7 +361,12 @@ export function GuestRowCard({
           <XCircle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p className="min-w-0 break-words font-medium">
             {t('row.rejectedReason', {
-              reason: liveBooking.rejectionReason,
+              // The system writes one reason itself; a Host's own words show as written
+              reason:
+                liveBooking.rejectionReason ===
+                'This Transfer Slip was already used for another booking'
+                  ? hostErrorText(liveBooking.rejectionReason)
+                  : liveBooking.rejectionReason,
             })}
           </p>
         </div>

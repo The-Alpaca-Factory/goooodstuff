@@ -176,9 +176,10 @@ export function HostListingCard({
       <div className="mt-3.5 flex items-center gap-2">
         <Link
           to={`/host/${listing.slug}/guests`}
-          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-3.5 text-[12px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
+          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-2.5 text-[12px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
         >
-          <Users size={14} />
+          {/* A draft row has a third button, so the icon makes room for the label */}
+          {!isDraft && <Users size={14} />}
           <span>{t('card.guestList')}</span>
           <span className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-brand-foreground">
             {bookedGuests}

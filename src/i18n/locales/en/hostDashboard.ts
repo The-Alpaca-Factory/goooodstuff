@@ -68,4 +68,5 @@ export default {
   noPublishedBody: 'Publish a draft or create a new workshop to go live.',
   noDraftBody: 'All your workshops are currently published on Discover.',
   showAll: 'Show all workshops',
+  loadFailed: 'Could not load your workshops. Please try again.',
 } as const;

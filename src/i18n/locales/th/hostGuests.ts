@@ -56,7 +56,7 @@ const th: SameKeys<typeof hostGuests> = {
   },
   filters: {
     all: 'ทั้งหมด',
-    pending: 'รอตรวจสลิป',
+    pending: 'รอตรวจสอบสลิป',
     confirmed: 'ยืนยันแล้ว',
     checked_in: 'เช็กอินแล้ว',
     refund_pending: 'รอคืนเงิน',
@@ -161,7 +161,7 @@ const th: SameKeys<typeof hostGuests> = {
     date: 'วันของรอบ',
     noSessions: 'ยังไม่มีรอบที่เปิดอยู่ กรุณาเพิ่มรอบในหน้าแก้ไขกิจกรรมก่อน',
     time: 'เวลาของรอบ',
-    full: 'เต็ม',
+    full: 'เต็มแล้ว',
     left: 'เหลือ {{count}} ที่',
     packages: 'แพ็กเกจ',
     participants: 'จำนวนผู้เข้าร่วม',

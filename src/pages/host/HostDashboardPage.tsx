@@ -48,6 +48,11 @@ import { hostErrorText } from '../../i18n/hostText';
 
 interface DashboardErrorState {
   message: string;
+  fallback?:
+    | 'publishFailed'
+    | 'duplicateFailed'
+    | 'deleteFailed'
+    | 'loadFailed';
   action?: { label: string; to: string };
 }
 
@@ -115,7 +120,8 @@ export default function HostDashboardPage() {
       ? listingsQuery.error.message
       : null;
   const shownError: DashboardErrorState | null =
-    actionError ?? (loadError ? { message: loadError } : null);
+    actionError ??
+    (loadError ? { message: loadError, fallback: 'loadFailed' } : null);
 
   const clearErrors = () => {
     setActionError(null);
@@ -165,7 +171,7 @@ export default function HostDashboardPage() {
 
       if (error || !updated) {
         const msg = error || 'Unable to publish workshop.';
-        setActionError({ message: msg });
+        setActionError({ message: msg, fallback: 'publishFailed' });
         showToast(hostErrorText(msg, t('publishFailed')));
         return;
       }
@@ -176,7 +182,7 @@ export default function HostDashboardPage() {
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to publish workshop.';
-      setActionError({ message: msg });
+      setActionError({ message: msg, fallback: 'publishFailed' });
       showToast(hostErrorText(msg, t('publishFailed')));
     } finally {
       setBusyAction(null);
@@ -199,7 +205,7 @@ export default function HostDashboardPage() {
 
       if (error || !duplicated) {
         const msg = error || 'Unable to duplicate workshop.';
-        setActionError({ message: msg });
+        setActionError({ message: msg, fallback: 'duplicateFailed' });
         showToast(hostErrorText(msg, t('duplicateFailed')));
         return;
       }
@@ -211,7 +217,7 @@ export default function HostDashboardPage() {
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to duplicate workshop.';
-      setActionError({ message: msg });
+      setActionError({ message: msg, fallback: 'duplicateFailed' });
       showToast(hostErrorText(msg, t('duplicateFailed')));
     } finally {
       setBusyAction(null);
@@ -229,7 +235,7 @@ export default function HostDashboardPage() {
       const { error } = await deleteListing(target.id);
 
       if (error) {
-        setActionError({ message: error });
+        setActionError({ message: error, fallback: 'deleteFailed' });
         showToast(hostErrorText(error, t('deleteFailed')));
         return;
       }
@@ -240,7 +246,7 @@ export default function HostDashboardPage() {
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to delete workshop.';
-      setActionError({ message: msg });
+      setActionError({ message: msg, fallback: 'deleteFailed' });
       showToast(hostErrorText(msg, t('deleteFailed')));
     } finally {
       setBusyAction(null);
@@ -363,7 +369,10 @@ export default function HostDashboardPage() {
 
       {shownError && (
         <ActionErrorNotice
-          message={hostErrorText(shownError.message)}
+          message={hostErrorText(
+            shownError.message,
+            shownError.fallback && t(shownError.fallback),
+          )}
           action={shownError.action}
           onDismiss={clearErrors}
         />

@@ -142,7 +142,7 @@ function HostVerifyForm() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      <header className="flex shrink-0 items-center justify-between border-b border-border/70 bg-background px-5 pb-3 pt-5">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background px-5 pb-3 pt-5">
         <Link
           to="/host"
           aria-label={t('backToStudio')}
@@ -151,7 +151,7 @@ function HostVerifyForm() {
           <ArrowLeft size={18} />
         </Link>
 
-        <h1 className="gs-title text-[26px] text-foreground">
+        <h1 className="gs-title text-[26px] text-foreground [&:lang(th)]:text-[22px]">
           {t('verification.title')}
         </h1>
 

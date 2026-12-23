@@ -460,9 +460,7 @@ describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => 
 
     expect(currentLocation).toBe('/host');
     const alert = container.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain(
-      'Something went wrong. Please try again.',
-    );
+    expect(alert?.textContent).toContain('Unable to duplicate workshop.');
     expect(mocks.showToast).toHaveBeenCalledWith(
       'Unable to duplicate workshop.',
     );
