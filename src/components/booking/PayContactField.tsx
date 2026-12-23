@@ -1,4 +1,5 @@
 import { Phone } from 'lucide-react';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface PayContactFieldProps {
   value: string;
@@ -6,21 +7,22 @@ interface PayContactFieldProps {
 }
 
 export function PayContactField({ value, onChange }: PayContactFieldProps) {
+  const { t } = useBookingTranslation();
   return (
-    <section aria-label="Contact info">
+    <section aria-label={t('pay.contactSection')}>
       <label
         htmlFor="pay-guest-contact"
         className="flex items-center gap-1.5 text-[13px] font-bold text-foreground"
       >
         <Phone size={13} aria-hidden="true" />
-        Phone number or LINE ID
+        {t('pay.contactLabel')}
       </label>
       <input
         id="pay-guest-contact"
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="081-234-5678 or @lineid"
+        placeholder={t('pay.contactPlaceholder')}
         className="mt-1.5 w-full rounded-2xl border border-input bg-white px-4 py-3 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none"
       />
     </section>

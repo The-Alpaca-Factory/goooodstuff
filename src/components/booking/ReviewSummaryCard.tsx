@@ -9,6 +9,7 @@ import {
 } from '../../utils/format';
 import type { Listing, Session } from '../../types';
 import type { ListingNavState } from '../../utils/navigation';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface ReviewSummaryCardProps {
   listing: Listing;
@@ -32,6 +33,7 @@ export function ReviewSummaryCard({
   navState,
 }: ReviewSummaryCardProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   return (
     <section className="rounded-3xl border border-border bg-card p-4">
       <div className="flex items-center gap-3.5">
@@ -76,10 +78,10 @@ export function ReviewSummaryCard({
               }`}
             >
               {isSessionSoldOut
-                ? 'Sold out'
-                : `${selectedSession.remainingSeats} ${
-                    selectedSession.remainingSeats === 1 ? 'seat' : 'seats'
-                  } left`}
+                ? t('common.soldOut')
+                : t('common.seatsLeft', {
+                    count: selectedSession.remainingSeats,
+                  })}
             </p>
           )}
         </div>
@@ -90,7 +92,7 @@ export function ReviewSummaryCard({
           className="inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground underline underline-offset-4 transition hover:opacity-75"
         >
           <Pencil size={13} aria-hidden="true" />
-          Edit
+          {t('review.edit')}
         </Link>
       </div>
     </section>

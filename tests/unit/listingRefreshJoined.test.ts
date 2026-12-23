@@ -88,10 +88,13 @@ describe.each([
   it('refreshes nothing when the cancel fails', async () => {
     const app = await discoverWithPrimedListing();
     await app.go(path);
-    backend.failNext = 'Too late to cancel';
+    backend.failNext =
+      'This booking is non-refundable under its cancellation policy';
     await app.click(openLabel);
     await app.click('YES, CANCEL');
-    expect(app.text()).toContain('Too late to cancel');
+    expect(app.text()).toContain(
+      'This booking is non-refundable under its cancellation policy',
+    );
     await expectUntouchedAfter(app);
   });
 });

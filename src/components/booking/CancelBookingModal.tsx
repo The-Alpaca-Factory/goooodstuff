@@ -6,6 +6,9 @@ import type { LiveBooking } from '../../services/bookingsService';
 import { formatDateShort, formatPrice } from '../../utils/format';
 import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { Trans } from 'react-i18next';
+import { bookingErrorText } from './bookingText';
 
 interface CancelBookingModalProps {
   booking: Booking | LiveBooking | null;
@@ -23,6 +26,7 @@ export function CancelBookingModal({
   onConfirm,
 }: CancelBookingModalProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const offline = !useOnline();
   useEffect(() => {
     if (!booking) return;
@@ -42,12 +46,12 @@ export function CancelBookingModal({
       className="fixed inset-0 z-50 flex justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label="Cancel booking confirmation"
+      aria-label={t('cancel.dialogLabel')}
     >
       <div className="relative flex h-full w-full max-w-md items-end justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center">
         <button
           type="button"
-          aria-label="Close modal"
+          aria-label={t('cancel.closeModal')}
           disabled={isSubmitting}
           onClick={onClose}
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
@@ -58,7 +62,7 @@ export function CancelBookingModal({
             type="button"
             disabled={isSubmitting}
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('cancel.close')}
             className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95 disabled:opacity-50"
           >
             <X size={17} />
@@ -69,36 +73,43 @@ export function CancelBookingModal({
           </div>
 
           <h2 className="gs-title mt-4 text-[28px] text-foreground">
-            Cancel this booking?
+            {t('cancel.title')}
           </h2>
           <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-            Your Ticket{' '}
-            <span className="font-mono font-semibold text-foreground">
-              {booking.ticketCode}
-            </span>{' '}
-            for{' '}
-            <span className="font-semibold text-foreground">
-              {booking.activityTitle}
-            </span>{' '}
-            on {formatDateShort(booking.date, language)} at {booking.time} will
-            be cancelled and your seats released.
+            <Trans
+              t={t}
+              i18nKey="cancel.body"
+              values={{
+                date: formatDateShort(booking.date, language),
+                time: booking.time,
+              }}
+              components={{
+                code: (
+                  <span className="font-mono font-semibold text-foreground">
+                    {booking.ticketCode}
+                  </span>
+                ),
+                listing: (
+                  <span className="font-semibold text-foreground">
+                    {booking.activityTitle}
+                  </span>
+                ),
+              }}
+            />
           </p>
 
           <div className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-[13px] leading-relaxed text-foreground/85">
             {isPaidBooking ? (
-              <>
-                Free cancellation applies — the Host will be notified to
-                transfer your{' '}
-                <span className="font-bold">
-                  {formatPrice(booking.totalPrice, language)}
-                </span>{' '}
-                PromptPay refund directly.
-              </>
+              <Trans
+                t={t}
+                i18nKey="cancel.paid"
+                values={{
+                  amount: formatPrice(booking.totalPrice, language),
+                }}
+                components={{ amount: <span className="font-bold" /> }}
+              />
             ) : (
-              <>
-                Free booking (฿0) — your seats will be released back to the
-                Session immediately.
-              </>
+              t('cancel.free')
             )}
           </div>
 
@@ -112,11 +123,13 @@ export function CancelBookingModal({
                 className="mt-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span>{errorMessage}</span>
+              <span>{bookingErrorText(t, errorMessage)}</span>
             </div>
           )}
 
-          {offline && <OfflineReason action="cancel" className="mt-4" />}
+          {offline && (
+            <OfflineReason action={t('offline.cancel')} className="mt-4" />
+          )}
           <div className="mt-6 flex flex-col gap-2.5">
             <button
               type="button"
@@ -131,7 +144,7 @@ export function CancelBookingModal({
                   aria-hidden="true"
                 />
               )}
-              {isSubmitting ? 'CANCELLING…' : 'YES, CANCEL BOOKING'}
+              {isSubmitting ? t('cancel.cancelling') : t('cancel.confirm')}
             </button>
             <button
               type="button"
@@ -139,7 +152,7 @@ export function CancelBookingModal({
               onClick={onClose}
               className="gs-btn w-full border border-border bg-background text-foreground hover:bg-secondary disabled:opacity-60"
             >
-              KEEP BOOKING
+              {t('cancel.keep')}
             </button>
           </div>
         </div>

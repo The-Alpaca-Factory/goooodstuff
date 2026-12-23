@@ -214,11 +214,13 @@ describe.each([
   it('shows the server error and keeps the modal open', async () => {
     mocks.guestCancelBooking.mockResolvedValue({
       booking: null,
-      error: 'Too late to cancel',
+      error: 'This booking is non-refundable under its cancellation policy',
     });
     await openAndConfirm();
 
-    expect(container.textContent).toContain('Too late to cancel');
+    expect(container.textContent).toContain(
+      'This booking is non-refundable under its cancellation policy',
+    );
     expect(modalOpen()).not.toBeNull();
     expect(mocks.track).not.toHaveBeenCalled();
     expect(mocks.showToast).not.toHaveBeenCalled();

@@ -5,6 +5,7 @@ import {
   formatPartySummary,
   formatPrice,
 } from '../../utils/format';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface DateFooterProps {
   total: number;
@@ -30,11 +31,12 @@ export function DateFooter({
   onContinue,
 }: DateFooterProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const hasPackages = Boolean(selectedOptions && selectedOptions.length > 0);
   const summaryLabel = hasPackages
     ? formatPartySummary({ adults, youths, selectedOptions }, language)
     : selectedOptions !== undefined
-      ? 'Select package'
+      ? t('date.selectPackage')
       : formatPartySummary({ adults, youths }, language);
 
   return (
@@ -47,7 +49,7 @@ export function DateFooter({
           <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
             {selectedDate
               ? formatDateShort(selectedDate, language)
-              : 'Select date'}
+              : t('date.selectDate')}
             {selectedTime ? ` · ${selectedTime}` : ''} · {summaryLabel}
           </p>
         </div>
@@ -57,7 +59,7 @@ export function DateFooter({
           onClick={onContinue}
           className="gs-btn flex-1 bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98] disabled:opacity-50"
         >
-          {requiresSignIn ? 'SIGN IN TO CONTINUE' : 'CONTINUE'}
+          {requiresSignIn ? t('date.signInToContinue') : t('date.continue')}
         </button>
       </div>
     </div>

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { invalidateListingCache } from '../../services/listingPrefetch';
 import { useAppStore } from '../../store/appStore';
 import { useInvalidateBookings } from '../../hooks/useGuestBookings';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { knownBookingError } from './bookingText';
 
 // One Guest cancel flow for My Bookings and the Ticket page; the Bookings refresh, then onCancelled runs after the toast
 export function useGuestCancel(
@@ -9,6 +11,7 @@ export function useGuestCancel(
   listingSlug?: string,
 ) {
   const { bookingActions, showToast } = useAppStore();
+  const { t } = useBookingTranslation();
   const invalidateBookings = useInvalidateBookings();
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -20,7 +23,9 @@ export function useGuestCancel(
     setCancelling(false);
 
     if (res.error || !res.booking) {
-      setCancelError(res.error || 'Could not cancel this booking.');
+      setCancelError(
+        knownBookingError(res.error, 'Could not cancel this booking.'),
+      );
       return;
     }
 
@@ -28,8 +33,8 @@ export function useGuestCancel(
     setCancelError(null);
     showToast(
       res.booking.status === 'cancelled_refund_pending'
-        ? 'Booking cancelled · Host notified to transfer your PromptPay refund'
-        : 'Booking cancelled · Seats released',
+        ? t('cancel.refundToast')
+        : t('cancel.releasedToast'),
     );
     // Starts the cancel of old reads now; the modal must not wait for the refresh
     const refreshed = invalidateBookings();

@@ -11,6 +11,12 @@ import { readSlipRef, requestSlipCheck } from '../../services/slipCheckService';
 import { canReplaceSlip, guestSlipState } from '../../utils/slipCheck';
 import { setUpdateUploading } from '../../pwa/updateState';
 import { compressSlipImage } from '../../utils/transferSlipImage';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import {
+  bookingErrorText,
+  knownBookingError,
+  slipReasonText,
+} from './bookingText';
 
 interface SlipCheckPanelProps {
   booking: LiveBooking;
@@ -28,6 +34,7 @@ export function SlipCheckPanel({
   onReplaced,
 }: SlipCheckPanelProps) {
   const offline = !useOnline();
+  const { t } = useBookingTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +56,9 @@ export function SlipCheckPanel({
       const slip = await compressSlipImage(file);
       const upload = await uploadTransferSlip(slip.blob, slip.filename);
       if (upload.error || !upload.path) {
-        throw new Error(upload.error ?? 'Could not upload the new slip.');
+        throw new Error(
+          knownBookingError(upload.error, 'Could not upload the new slip.'),
+        );
       }
       const replaced = await replaceTransferSlip(
         booking.id,
@@ -61,7 +70,10 @@ export function SlipCheckPanel({
       await onReplaced();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Could not replace the slip.',
+        knownBookingError(
+          err instanceof Error ? err.message : null,
+          'Could not replace the slip.',
+        ),
       );
     } finally {
       setBusy(false);
@@ -82,9 +94,9 @@ export function SlipCheckPanel({
           aria-hidden="true"
         />
         <div>
-          <p className="font-bold">Checking your slip…</p>
+          <p className="font-bold">{t('slip.checking')}</p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Your seats are held. This usually takes a few seconds.
+            {t('slip.checkingBody')}
           </p>
         </div>
       </div>
@@ -102,9 +114,9 @@ export function SlipCheckPanel({
       >
         <UserCheck size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
         <div>
-          <p className="font-bold">Your host will check this payment.</p>
+          <p className="font-bold">{t('slip.hostWillCheck')}</p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Your seats stay held while the Host reviews your slip.
+            {t('slip.heldReview')}
           </p>
         </div>
       </div>
@@ -120,15 +132,19 @@ export function SlipCheckPanel({
       >
         <UserCheck size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
         <div>
-          <p className="font-bold">Your host will confirm soon</p>
+          <p className="font-bold">{t('slip.hostConfirmSoon')}</p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Your seats stay held while the Host reviews your slip.
+            {t('slip.heldReview')}
           </p>
         </div>
       </div>
     );
   }
 
+  const reason =
+    slipCheck.status !== 'fraud' && slipCheck.reason
+      ? slipReasonText(t, slipCheck.reason)
+      : null;
   const canReplace = canReplaceSlip(slipCheck, Boolean(booking.slipReplaced));
   return (
     <div
@@ -139,14 +155,10 @@ export function SlipCheckPanel({
       <div className="flex items-start gap-2.5">
         <ScanSearch size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
         <div>
-          <p className="font-bold">We could not match your slip</p>
-          {slipCheck.status !== 'fraud' && slipCheck.reason && (
-            <p className="mt-0.5 text-[12px]">{slipCheck.reason}</p>
-          )}
+          <p className="font-bold">{t('slip.noMatch')}</p>
+          {reason && <p className="mt-0.5 text-[12px]">{reason}</p>}
           <p className="mt-0.5 text-[12px] text-amber-900/85">
-            {canReplace
-              ? 'You can upload one different slip. Otherwise your host will review this one.'
-              : 'Your host will review your slip. Your seats stay held.'}
+            {canReplace ? t('slip.canReplace') : t('slip.willReview')}
           </p>
         </div>
       </div>
@@ -158,7 +170,7 @@ export function SlipCheckPanel({
             accept="image/jpeg,image/png,image/webp,image/*"
             onChange={(e) => void handleFile(e)}
             className="sr-only"
-            aria-label="Choose a different Transfer Slip image"
+            aria-label={t('slip.chooseDifferent')}
           />
           <button
             type="button"
@@ -169,15 +181,15 @@ export function SlipCheckPanel({
             {busy && (
               <Loader2 size={13} className="animate-spin" aria-hidden="true" />
             )}
-            Upload a different slip
+            {t('slip.uploadDifferent')}
           </button>
-          {offline && <OfflineReason action="upload a slip" />}
+          {offline && <OfflineReason action={t('offline.uploadSlip')} />}
         </>
       )}
       {error && (
         <p className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-destructive">
           <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
-          {error}
+          {bookingErrorText(t, error)}
         </p>
       )}
     </div>

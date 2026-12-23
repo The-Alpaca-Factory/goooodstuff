@@ -49,33 +49,36 @@ import {
   getNotificationsReturn,
 } from '../utils/navigation';
 import type { Booking } from '../types';
+import { useBookingTranslation } from '../i18n/useBookingTranslation';
+import { eligibilityText } from '../components/booking/bookingText';
 
-function resolveHeaderTitle(booking: Booking | LiveBooking): string {
+function headerTitleKey(booking: Booking | LiveBooking) {
   if (isLiveBooking(booking)) {
     switch (booking.dbStatus) {
       case 'confirmed':
-        return "You're going!";
+        return 'ticket.headerGoing';
       case 'checked_in':
-        return 'Checked-In Ticket';
+        return 'ticket.headerCheckedIn';
       case 'pending_verification':
-        return 'Pending Host Verification';
+        return 'ticket.headerPending';
       case 'rejected':
-        return 'Booking Rejected';
+        return 'ticket.headerRejected';
       case 'cancelled_refund_pending':
-        return 'Refund Pending';
+        return 'ticket.headerRefundPending';
       case 'refunded':
-        return 'Refunded Booking';
+        return 'ticket.headerRefunded';
       case 'cancelled':
-        return 'Cancelled Ticket';
+        return 'ticket.headerCancelled';
     }
   }
-  if (booking.status === 'cancelled') return 'Cancelled Ticket';
-  if (booking.status === 'completed') return 'Checked-In Ticket';
-  return "You're going!";
+  if (booking.status === 'cancelled') return 'ticket.headerCancelled';
+  if (booking.status === 'completed') return 'ticket.headerCheckedIn';
+  return 'ticket.headerGoing';
 }
 
 export default function TicketConfirmationPage() {
   const { id } = useParams<{ id: string }>();
+  const { t } = useBookingTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const notificationsReturn = getNotificationsReturn(location.state);
@@ -187,7 +190,7 @@ export default function TicketConfirmationPage() {
     (authLoading || loadingLive || (wantCopy && offlineCopy.loading)) &&
     !booking
   ) {
-    return <LoadingScreen message="Loading your Ticket…" />;
+    return <LoadingScreen message={t('loading.ticket')} />;
   }
 
   if (!authLoading && !user && !booking && !offlineUserId) {
@@ -198,11 +201,10 @@ export default function TicketConfirmationPage() {
           <Lock size={24} />
         </div>
         <h1 className="gs-title mt-5 text-3xl text-foreground">
-          Sign in to view Ticket
+          {t('ticket.signInTitle')}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Tickets are private to your account. Sign in to access your booking
-          code and check-in QR.
+          {t('ticket.signInBody')}
         </p>
         <div className="mt-6 flex w-full max-w-[260px] flex-col gap-2.5">
           <Link
@@ -210,13 +212,13 @@ export default function TicketConfirmationPage() {
             state={{ from: returnUrl }}
             className="gs-btn w-full bg-brand px-6 text-brand-foreground"
           >
-            SIGN IN
+            {t('common.signInUpper')}
           </Link>
           <Link
             to="/discover"
             className="gs-btn w-full border border-border bg-background px-6 text-foreground"
           >
-            BACK TO DISCOVER
+            {t('common.backToDiscoverUpper')}
           </Link>
         </div>
       </div>
@@ -225,12 +227,15 @@ export default function TicketConfirmationPage() {
 
   // Online with a saved session that waits for its refresh: the Ticket is not in the copy, so wait for the session, not a dead Retry
   if (!booking && !user && offlineUserId && online) {
-    return <LoadingScreen message="Loading your Ticket…" />;
+    return <LoadingScreen message={t('loading.ticket')} />;
   }
 
   if (!booking && ((!user && offlineUserId) || (!online && fetchError))) {
     return (
-      <OfflineScreen onRetry={() => void query.refetch()} what="your Ticket" />
+      <OfflineScreen
+        onRetry={() => void query.refetch()}
+        what={t('offline.yourTicket')}
+      />
     );
   }
 
@@ -241,25 +246,23 @@ export default function TicketConfirmationPage() {
           <Ticket size={26} />
         </div>
         <h1 className="gs-title mt-5 text-3xl text-foreground">
-          Ticket not found
+          {t('ticket.notFoundTitle')}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {fetchError
-            ? fetchError
-            : "We couldn't locate this Ticket on your account. Check your bookings or discover something new."}
+          {fetchError ? t('ticket.loadFailed') : t('ticket.notFoundBody')}
         </p>
         <div className="mt-6 flex w-full max-w-[260px] flex-col gap-2.5">
           <Link
             to="/bookings"
             className="gs-btn w-full bg-ink px-6 text-ink-foreground"
           >
-            VIEW MY BOOKINGS
+            {t('ticket.viewBookings')}
           </Link>
           <Link
             to="/discover"
             className="gs-btn w-full border border-border bg-background px-6 text-foreground"
           >
-            BACK TO DISCOVER
+            {t('common.backToDiscoverUpper')}
           </Link>
         </div>
       </div>
@@ -285,14 +288,14 @@ export default function TicketConfirmationPage() {
     }
     if (!ok) {
       setCopiedContact(false);
-      showToast('Could not copy Host Contact');
+      showToast(t('ticket.contactCopyFailed'));
       return;
     }
     setCopiedContact(true);
     copyTimerRef.current = window.setTimeout(() => {
       setCopiedContact(false);
     }, 1800);
-    showToast('Host contact copied');
+    showToast(t('ticket.contactCopied'));
   };
 
   return (
@@ -309,7 +312,9 @@ export default function TicketConfirmationPage() {
               : navigate('/bookings', { replace: true })
           }
           aria-label={
-            notificationsReturn ? 'Back to Notifications' : 'Go to My Bookings'
+            notificationsReturn
+              ? t('ticket.backToNotifications')
+              : t('ticket.goToBookings')
           }
           className="absolute left-5 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
@@ -317,7 +322,7 @@ export default function TicketConfirmationPage() {
         </button>
         <div className="text-center">
           <h1 className="gs-title text-[26px] text-foreground">
-            {resolveHeaderTitle(booking)}
+            {t(headerTitleKey(booking))}
           </h1>
         </div>
       </header>
@@ -329,7 +334,7 @@ export default function TicketConfirmationPage() {
 
         {(hostContact || safeMapUrl) && (
           <section
-            aria-label="Venue and Host Contact"
+            aria-label={t('ticket.venueLabel')}
             className="mt-4 space-y-3 rounded-2xl border border-border bg-card p-4 shadow-2xs"
           >
             {hostContact && (
@@ -340,7 +345,7 @@ export default function TicketConfirmationPage() {
                   </span>
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                      Contact Host
+                      {t('ticket.contactHost')}
                     </p>
                     <p
                       data-testid="ticket-host-contact"
@@ -353,18 +358,18 @@ export default function TicketConfirmationPage() {
                 <button
                   type="button"
                   onClick={() => void handleCopyHostContact()}
-                  aria-label="Copy Host Contact"
+                  aria-label={t('ticket.copyContactLabel')}
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1.5 text-[12px] font-bold text-foreground transition hover:bg-border/60 active:scale-95"
                 >
                   {copiedContact ? (
                     <>
                       <Check size={13} aria-hidden="true" />
-                      <span>Copied</span>
+                      <span>{t('ticket.copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy size={13} aria-hidden="true" />
-                      <span>Copy</span>
+                      <span>{t('ticket.copy')}</span>
                     </>
                   )}
                 </button>
@@ -381,7 +386,7 @@ export default function TicketConfirmationPage() {
                 }`}
               >
                 <MapPin size={14} aria-hidden="true" />
-                <span>Open in Google Maps</span>
+                <span>{t('ticket.openMaps')}</span>
                 <ExternalLink size={13} aria-hidden="true" />
               </a>
             )}
@@ -413,9 +418,9 @@ export default function TicketConfirmationPage() {
               aria-hidden="true"
             />
             <div>
-              <p className="font-bold">Cancelled — Refund Pending</p>
+              <p className="font-bold">{t('ticket.refundPendingTitle')}</p>
               <p className="mt-0.5 text-[12px] text-amber-900/85">
-                Host notified to transfer your PromptPay refund
+                {t('ticket.refundNotified')}
               </p>
             </div>
           </div>
@@ -432,10 +437,8 @@ export default function TicketConfirmationPage() {
               aria-hidden="true"
             />
             <div>
-              <p className="font-bold">Refunded</p>
-              <p className="mt-0.5 text-[12px]">
-                The Host confirmed your PromptPay refund transfer.
-              </p>
+              <p className="font-bold">{t('ticket.refundedTitle')}</p>
+              <p className="mt-0.5 text-[12px]">{t('ticket.refundedBody')}</p>
             </div>
           </div>
         )}
@@ -446,8 +449,8 @@ export default function TicketConfirmationPage() {
             surface="ticket"
             flag="justBooked"
             copy={{
-              title: 'Get a message when your booking changes',
-              text: 'We tell you when the Host confirms or changes your booking. Turn it off any time in your Profile.',
+              title: t('ticket.pushTitle'),
+              text: t('ticket.pushText'),
             }}
           />
         )}
@@ -462,7 +465,7 @@ export default function TicketConfirmationPage() {
                 className="gs-btn w-full gap-1.5 bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.97]"
               >
                 <Star size={15} aria-hidden="true" />
-                LEAVE A REVIEW
+                {t('ticket.leaveReview')}
               </Link>
             )}
           {isSupabaseBooking &&
@@ -474,14 +477,14 @@ export default function TicketConfirmationPage() {
                 state={createListingNavState('/bookings')}
                 className="gs-btn w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.97]"
               >
-                BOOK AGAIN
+                {t('ticket.bookAgain')}
               </Link>
             )}
           <Link
             to="/bookings"
             className="gs-btn w-full bg-ink px-6 text-ink-foreground shadow-sm hover:opacity-95"
           >
-            VIEW MY BOOKINGS
+            {t('ticket.viewBookings')}
           </Link>
           {booking.activitySlug && !fromCopy && (
             <Link
@@ -489,7 +492,7 @@ export default function TicketConfirmationPage() {
               state={createListingNavState('/bookings')}
               className="gs-btn w-full border border-border bg-card px-6 text-foreground hover:bg-secondary"
             >
-              <span>VIEW LISTING DETAILS</span>
+              <span>{t('ticket.viewListing')}</span>
               <ExternalLink size={15} aria-hidden="true" />
             </Link>
           )}
@@ -497,7 +500,7 @@ export default function TicketConfirmationPage() {
             to="/discover"
             className="gs-btn w-full border border-border bg-background px-6 text-foreground hover:bg-secondary"
           >
-            BACK TO DISCOVER
+            {t('common.backToDiscoverUpper')}
           </Link>
         </div>
 
@@ -516,22 +519,20 @@ export default function TicketConfirmationPage() {
                   className="inline-flex items-center gap-1.5 rounded-full border border-destructive/25 bg-card px-4 py-2 text-xs font-bold text-destructive transition hover:bg-destructive/5 active:scale-95"
                 >
                   <XCircle size={14} aria-hidden="true" />
-                  Cancel Booking
+                  {t('ticket.cancelBooking')}
                 </button>
               ) : live.cancellationPolicySnapshot === 'reschedule_48h' ? (
                 <p className="text-xs font-medium text-muted-foreground">
-                  No refund · Message your host at least 48 hours before the
-                  session to reschedule
+                  {t('ticket.rescheduleNote')}
                 </p>
               ) : live.cancellationPolicySnapshot === 'non_refundable' ? (
                 <p className="text-xs font-medium text-muted-foreground">
-                  Non-refundable · contact your host directly via social media /
-                  Host Contact to arrange any cancellation or reschedule
+                  {t('ticket.nonRefundableNote')}
                 </p>
               ) : (
                 cancelEligibility?.reasonLabel && (
                   <p className="text-xs font-medium text-muted-foreground">
-                    {cancelEligibility.reasonLabel}
+                    {eligibilityText(t, cancelEligibility.reasonLabel)}
                   </p>
                 )
               )}

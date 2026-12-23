@@ -7,6 +7,7 @@ import { formatDateShort, formatPartySummary } from '../../utils/format';
 import { extractBangkokDateAndTime } from '../../data/listings';
 import { getBookingStatusDisplay } from '../../services/bookingDisplay';
 import { fromOfflineBooking } from '../../services/offlineBookingsSync';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 export function OfflineCopyNotice({ savedAt }: { savedAt: number }) {
   const language = useLanguage();
@@ -29,6 +30,7 @@ function safeMapUrl(url: string | null): string | null {
 
 export function OfflineTicketInfo({ booking }: { booking: OfflineBooking }) {
   const mapUrl = safeMapUrl(booking.mapUrl);
+  const { t } = useBookingTranslation();
   return (
     <div className="mt-4 space-y-2.5">
       <OfflineCopyNotice savedAt={booking.savedAt} />
@@ -42,7 +44,7 @@ export function OfflineTicketInfo({ booking }: { booking: OfflineBooking }) {
               className="flex items-center gap-2 font-semibold underline-offset-2 hover:underline"
             >
               <MapPin size={14} aria-hidden="true" />
-              Open the meeting point map
+              {t('ticket.savedMap')}
             </a>
           )}
           {booking.hostContact && (
@@ -50,7 +52,7 @@ export function OfflineTicketInfo({ booking }: { booking: OfflineBooking }) {
               <Phone size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Host Contact
+                  {t('ticket.hostContact')}
                 </span>
                 <span data-testid="offline-host-contact" className="break-all">
                   {booking.hostContact}
@@ -66,6 +68,7 @@ export function OfflineTicketInfo({ booking }: { booking: OfflineBooking }) {
 
 export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const live = fromOfflineBooking(booking);
   const status = getBookingStatusDisplay(live);
   const start = extractBangkokDateAndTime(booking.startsAt);
@@ -80,7 +83,7 @@ export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
         </span>
       </div>
       <p className="mt-1 text-[12px] font-semibold text-muted-foreground">
-        {status.shortLabel}
+        {t(`statusShort.${status.code}`)}
       </p>
       <p className="mt-2 text-[13px] font-medium text-foreground">
         {formatDateShort(start.dateIso, language)} · {start.time} ·{' '}
@@ -95,7 +98,7 @@ export function OfflineBookingCard({ booking }: { booking: OfflineBooking }) {
         className="gs-btn mt-3 w-full gap-1.5 bg-ink px-6 text-ink-foreground"
       >
         <Ticket size={15} aria-hidden="true" />
-        OPEN TICKET
+        {t('ticket.open')}
       </Link>
     </article>
   );

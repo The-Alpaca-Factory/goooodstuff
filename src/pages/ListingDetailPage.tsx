@@ -23,6 +23,10 @@ import { PhotoCarousel } from '../components/listing/PhotoCarousel';
 import { ListingVideoHero } from '../components/listing/ListingVideoHero';
 import { AboutListingSheet } from '../components/listing/AboutListingSheet';
 import { ReviewsList } from '../components/listing/ReviewsList';
+import {
+  reviewErrorText,
+  reviewThanksText,
+} from '../components/listing/reviewText';
 import { ListingBookBar } from '../components/listing/ListingBookBar';
 import { ListingDetailSkeleton } from '../components/listing/ListingDetailSkeleton';
 import { ListingLinkRows } from '../components/listing/ListingLinkRows';
@@ -143,7 +147,7 @@ export default function ListingDetailPage() {
 
       if (error || !review) {
         const msg = error ?? 'Could not submit your review. Please try again.';
-        showToast(msg);
+        showToast(reviewErrorText(msg));
         return { error: msg };
       }
 
@@ -200,7 +204,7 @@ export default function ListingDetailPage() {
 
       // What is on screen is right, but the next visit reads again, as it did when the cache entry was dropped
       invalidateListingCache(listingSlug);
-      showToast('Thank you for your review!');
+      showToast(reviewThanksText());
       return { error: null };
     },
     [listingId, listingSlug, eligibilityKey, queryClient, showToast],

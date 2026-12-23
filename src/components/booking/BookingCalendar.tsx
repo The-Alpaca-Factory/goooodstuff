@@ -10,6 +10,7 @@ import {
   toIsoDate,
 } from '../../utils/format';
 import { WEEKDAY_ORDER } from '../../utils/scheduleGenerator';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface BookingCalendarProps {
   /** Map of ISO date (YYYY-MM-DD) -> available Session start times */
@@ -34,6 +35,7 @@ export function BookingCalendar({
   onSelectDate,
 }: BookingCalendarProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const dayAvailability = useMemo(() => {
     const map = new Map<
       string,
@@ -129,14 +131,14 @@ export function BookingCalendar({
   };
 
   return (
-    <section aria-label={`${monthLabel} calendar`}>
+    <section aria-label={t('date.calendarLabel', { month: monthLabel })}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-bold text-foreground">{monthLabel}</h2>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={goPrevMonth}
-            aria-label="Previous month"
+            aria-label={t('date.previousMonth')}
             className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
           >
             <ChevronLeft size={16} />
@@ -144,7 +146,7 @@ export function BookingCalendar({
           <button
             type="button"
             onClick={goNextMonth}
-            aria-label="Next month"
+            aria-label={t('date.nextMonth')}
             className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
           >
             <ChevronRight size={16} />
@@ -181,7 +183,9 @@ export function BookingCalendar({
                 key={iso}
                 type="button"
                 disabled
-                aria-label={`${formatLongDate(year, month, cell.day, language)} — unavailable`}
+                aria-label={t('date.dayUnavailable', {
+                  date: formatLongDate(year, month, cell.day, language),
+                })}
                 className="flex h-11 items-center justify-center rounded-2xl text-[14px] font-medium text-muted-foreground/45 line-through"
               >
                 {cell.day}
@@ -197,10 +201,13 @@ export function BookingCalendar({
               aria-pressed={isSelected}
               aria-label={
                 hasOpenSession
-                  ? `${formatLongDate(year, month, cell.day, language)} — ${info!.openCount} available ${
-                      info!.openCount === 1 ? 'session' : 'sessions'
-                    }`
-                  : `${formatLongDate(year, month, cell.day, language)} — sold out`
+                  ? t('date.daySessions', {
+                      date: formatLongDate(year, month, cell.day, language),
+                      count: info!.openCount,
+                    })
+                  : t('date.daySoldOut', {
+                      date: formatLongDate(year, month, cell.day, language),
+                    })
               }
               className={`flex h-11 flex-col items-center justify-center rounded-2xl border text-[14px] font-bold transition active:scale-95 ${
                 isSelected

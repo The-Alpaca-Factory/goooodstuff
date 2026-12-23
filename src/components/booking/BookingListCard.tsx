@@ -22,10 +22,17 @@ import {
 } from '../../services/bookingDisplay';
 import { getGuestCancellationEligibility } from '../../services/cancellationService';
 import { createListingNavState } from '../../utils/navigation';
-import { getListingCategoryLabel } from '../../utils/category';
 import { CategoryIcon } from '../CategoryIcon';
 import { BookingStatusPill } from './BookingStatusPill';
 import type { Booking } from '../../types';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { Trans } from 'react-i18next';
+import {
+  categoryText,
+  eligibilityText,
+  paymentText,
+  SLIP_REUSED,
+} from './bookingText';
 
 interface BookingListCardProps {
   booking: Booking | LiveBooking;
@@ -37,6 +44,7 @@ export function BookingListCard({
   onRequestCancel,
 }: BookingListCardProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const live = isLiveBooking(booking) ? booking : null;
   const isSupabaseBooking = Boolean(live && live.source === 'supabase');
   const statusDisplay = getBookingStatusDisplay(booking);
@@ -69,7 +77,7 @@ export function BookingListCard({
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
               <CategoryIcon category={booking.category} size={11} />
-              {getListingCategoryLabel(booking)}
+              {categoryText(t, booking)}
             </span>
             <span className="rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
               {booking.ticketCode}
@@ -107,10 +115,17 @@ export function BookingListCard({
             aria-hidden="true"
           />
           <span className="truncate">
-            Meet at{' '}
-            <strong className="font-semibold text-foreground">
-              {booking.meetingPoint}
-            </strong>
+            <Trans
+              t={t}
+              i18nKey="bookings.meetAt"
+              components={{
+                point: (
+                  <strong className="font-semibold text-foreground">
+                    {booking.meetingPoint}
+                  </strong>
+                ),
+              }}
+            />
           </span>
         </span>
         <div className="shrink-0 text-right">
@@ -118,7 +133,7 @@ export function BookingListCard({
             {formatPrice(booking.totalPrice, language)}
           </span>
           <span className="block text-[10px] font-semibold text-muted-foreground">
-            {formatBookingPaymentLabel(booking)}
+            {paymentText(t, formatBookingPaymentLabel(booking))}
           </span>
         </div>
       </div>
@@ -134,9 +149,11 @@ export function BookingListCard({
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <span className="font-bold">Host note: </span>
+            <span className="font-bold">{t('bookings.hostNoteLabel')}</span>
             <span className="font-medium text-foreground/85">
-              {live.rejectionReason}
+              {live.rejectionReason === SLIP_REUSED
+                ? t('ticket.slipReused')
+                : live.rejectionReason}
             </span>
           </div>
         </div>
@@ -152,7 +169,7 @@ export function BookingListCard({
             className="mt-0.5 shrink-0 text-amber-700"
             aria-hidden="true"
           />
-          <span>Host notified to transfer your PromptPay refund</span>
+          <span>{t('ticket.refundNotified')}</span>
         </div>
       )}
 
@@ -166,7 +183,7 @@ export function BookingListCard({
             className="mt-0.5 shrink-0"
             aria-hidden="true"
           />
-          <span>PromptPay refund confirmed by the Host</span>
+          <span>{t('bookings.refundConfirmed')}</span>
         </div>
       )}
 
@@ -178,17 +195,21 @@ export function BookingListCard({
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
             >
               <Ticket size={14} aria-hidden="true" />
-              {statusDisplay.isTicketIssued ? 'View Ticket' : 'View Status'}
+              {statusDisplay.isTicketIssued
+                ? t('bookings.viewTicket')
+                : t('bookings.viewStatus')}
             </Link>
 
             {isSupabaseBooking && cancelEligibility?.canCancel && (
               <button
                 type="button"
                 onClick={() => onRequestCancel(booking)}
-                aria-label={`Cancel ${booking.activityTitle}`}
+                aria-label={t('bookings.cancelLabel', {
+                  title: booking.activityTitle,
+                })}
                 className="inline-flex items-center justify-center rounded-2xl border border-border px-3.5 py-2.5 text-[13px] font-semibold text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive active:scale-[0.98]"
               >
-                Cancel
+                {t('bookings.cancel')}
               </button>
             )}
           </div>
@@ -198,7 +219,7 @@ export function BookingListCard({
             !cancelEligibility.canCancel &&
             cancelEligibility.reasonLabel && (
               <p className="px-1 text-[11px] font-medium text-muted-foreground">
-                {cancelEligibility.reasonLabel}
+                {eligibilityText(t, cancelEligibility.reasonLabel)}
               </p>
             )}
         </div>
@@ -212,7 +233,7 @@ export function BookingListCard({
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border bg-background px-3.5 py-2.5 text-[13px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
             >
               <Ticket size={14} aria-hidden="true" />
-              View Ticket
+              {t('bookings.viewTicket')}
             </Link>
             {booking.activitySlug && (
               <Link
@@ -221,7 +242,7 @@ export function BookingListCard({
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-bold text-ink-foreground transition hover:opacity-90 active:scale-[0.98]"
               >
                 <RotateCcw size={14} aria-hidden="true" />
-                Book Again
+                {t('bookings.bookAgain')}
               </Link>
             )}
           </div>
@@ -232,7 +253,7 @@ export function BookingListCard({
               className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-brand/20 px-3.5 py-2 text-[12px] font-bold text-brand-foreground transition hover:bg-brand/30 active:scale-[0.98]"
             >
               <Star size={13} aria-hidden="true" />
-              Leave a Review
+              {t('bookings.leaveReview')}
             </Link>
           )}
         </div>
@@ -247,7 +268,7 @@ export function BookingListCard({
               to={`/booking/${booking.id}/ticket`}
               className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-background px-3.5 py-2.5 text-[13px] font-bold text-foreground transition hover:bg-secondary active:scale-[0.98]"
             >
-              Details
+              {t('bookings.details')}
             </Link>
           )}
           {booking.activitySlug && (
@@ -261,7 +282,7 @@ export function BookingListCard({
               }`}
             >
               <RotateCcw size={13} aria-hidden="true" />
-              Book Again
+              {t('bookings.bookAgain')}
             </Link>
           )}
         </div>

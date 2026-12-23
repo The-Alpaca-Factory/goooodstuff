@@ -93,6 +93,14 @@ import {
   runSlipGate,
   SLIP_GATE_MAX_TRIES,
 } from '../services/slipCheckService';
+import { useBookingTranslation } from '../i18n/useBookingTranslation';
+import {
+  bookingErrorText,
+  knownBookingError,
+} from '../components/booking/bookingText';
+const SUBMIT_FAILED =
+  'Unable to submit your Transfer Slip right now. Please try again.';
+
 function safeQr(listing: Listing | null) {
   return isSafeQrImageUrl(listing?.promptPayQr?.qrImageUrl)
     ? listing?.promptPayQr
@@ -101,6 +109,7 @@ function safeQr(listing: Listing | null) {
 
 export default function BookingPayPage() {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -327,7 +336,7 @@ export default function BookingPayPage() {
   }, [unavailable]);
 
   if (fetchingListing && !listing) {
-    return <LoadingScreen message="Loading PromptPay checkout…" />;
+    return <LoadingScreen message={t('loading.pay')} />;
   }
 
   if (!listing || !order) {
@@ -457,9 +466,10 @@ export default function BookingPayPage() {
       }
     } catch (err) {
       setSlipError(
-        err instanceof Error
-          ? err.message
-          : 'Could not read that image. Please try another screenshot.',
+        knownBookingError(
+          err instanceof Error ? err.message : null,
+          'Could not read that image. Please try another screenshot.',
+        ),
       );
     } finally {
       setProcessingSlip(false);
@@ -602,7 +612,7 @@ export default function BookingPayPage() {
     if (outcome.kind === 'check_failed') {
       setIsSubmitting(false);
       submittingRef.current = false;
-      setErrorMsg(outcome.error);
+      setErrorMsg(knownBookingError(outcome.error, SUBMIT_FAILED));
       return;
     }
     const result =
@@ -616,8 +626,10 @@ export default function BookingPayPage() {
       setErrorMsg(
         outcome.kind === 'created' && outcome.lostConnection
           ? LOST_CONNECTION_MESSAGE
-          : (result.error ??
-              'Failed to upload Transfer Slip. Please try again.'),
+          : knownBookingError(
+              result.error,
+              'Failed to upload Transfer Slip. Please try again.',
+            ),
       );
       return;
     }
@@ -636,8 +648,7 @@ export default function BookingPayPage() {
       setErrorMsg(
         lost
           ? LOST_CONNECTION_MESSAGE
-          : (result.error ??
-              'Unable to submit your Transfer Slip right now. Please try again.'),
+          : knownBookingError(result.error, SUBMIT_FAILED),
       );
       setIsSubmitting(false);
       return;
@@ -650,9 +661,7 @@ export default function BookingPayPage() {
     });
     void refreshProfileAndStudio();
     showToast(
-      result.slipCheckQueued
-        ? 'Transfer Slip submitted! Checking your slip now.'
-        : 'Transfer Slip submitted! Your seats are held while the Host verifies payment.',
+      result.slipCheckQueued ? t('pay.checkingToast') : t('pay.heldToast'),
     );
     navigate(`/booking/${result.booking.id}/ticket`, {
       replace: true,
@@ -681,12 +690,14 @@ export default function BookingPayPage() {
               },
             )
           }
-          aria-label="Back to review"
+          aria-label={t('pay.back')}
           className="absolute left-5 flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={20} />
         </button>
-        <h1 className="gs-title text-[26px] text-foreground">PromptPay</h1>
+        <h1 className="gs-title text-[26px] text-foreground">
+          {t('pay.title')}
+        </h1>
       </header>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-1.5">
@@ -825,7 +836,7 @@ export default function BookingPayPage() {
             />
 
             {errorMsg && errorMsg !== orderProblem && (
-              <PayAlert>{errorMsg}</PayAlert>
+              <PayAlert>{bookingErrorText(t, errorMsg)}</PayAlert>
             )}
           </>
         )}

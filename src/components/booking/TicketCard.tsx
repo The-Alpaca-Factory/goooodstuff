@@ -17,13 +17,19 @@ import {
   formatPartySummary,
   formatPrice,
 } from '../../utils/format';
-import { getListingCategoryLabel } from '../../utils/category';
 import { type LiveBooking } from '../../services/bookingsService';
 import {
   formatBookingPaymentLabel,
   getBookingStatusDisplay,
   isLiveBooking,
 } from '../../services/bookingDisplay';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import {
+  categoryText,
+  durationText,
+  paymentText,
+  SLIP_REUSED,
+} from './bookingText';
 
 interface TicketCardProps {
   booking: Booking | LiveBooking;
@@ -102,6 +108,7 @@ function buildQrMatrix(seedStr: string): boolean[][] {
 
 export function TicketCard({ booking, offline = false }: TicketCardProps) {
   const language = useLanguage();
+  const { t } = useBookingTranslation();
   const qrMatrix = useMemo(
     () => buildQrMatrix(`${booking.ticketCode}:${booking.id}`),
     [booking.ticketCode, booking.id],
@@ -173,7 +180,7 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold tracking-wide ${pillConfig.pillClass}`}
             >
               <StatusIcon size={13} aria-hidden="true" />
-              {statusDisplay.label}
+              {t(`status.${statusDisplay.code}`)}
             </span>
 
             <span
@@ -194,13 +201,13 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
             />
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink/65">
-                {getListingCategoryLabel(booking)} · {booking.neighborhood}
+                {categoryText(t, booking)} · {booking.neighborhood}
               </p>
               <h2 className="gs-title mt-0.5 text-[25px] leading-[1.05] text-ink">
                 {booking.activityTitle}
               </h2>
               <p className="mt-0.5 truncate text-xs font-medium text-ink/70">
-                Hosted by {booking.hostName}
+                {t('ticket.hostedBy', { hostName: booking.hostName })}
               </p>
             </div>
           </div>
@@ -209,7 +216,7 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
             <div>
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink/55">
                 <Calendar size={11} aria-hidden="true" />
-                Date
+                {t('ticket.date')}
               </p>
               <p className="mt-1 text-[14px] font-bold text-ink">
                 {formatDateShort(booking.date, language)}
@@ -219,12 +226,12 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
             <div>
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink/55">
                 <Clock size={11} aria-hidden="true" />
-                Time
+                {t('ticket.time')}
               </p>
               <p className="mt-1 text-[14px] font-bold text-ink">
                 {booking.time}{' '}
                 <span className="text-xs font-medium text-ink/60">
-                  ({booking.durationLabel})
+                  ({durationText(t, booking.durationLabel)})
                 </span>
               </p>
             </div>
@@ -232,7 +239,7 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
             <div className="col-span-2 border-t border-ink/10 pt-2.5">
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink/55">
                 <MapPin size={11} aria-hidden="true" />
-                Meet at
+                {t('ticket.meetAt')}
               </p>
               <p className="mt-1 text-[13px] font-semibold text-ink">
                 {booking.meetingPoint} · {booking.neighborhood}
@@ -244,15 +251,14 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
             >
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink/55">
                 <Users size={11} aria-hidden="true" />
-                Guests
+                {t('common.guests')}
               </p>
               <p className="mt-1 text-[13px] font-bold text-ink">
                 {formatPartySummary(booking, language)}
               </p>
               {totalPackageSeats > 0 && (
                 <p className="mt-0.5 text-[11px] font-semibold text-ink/70">
-                  {totalPackageSeats}{' '}
-                  {totalPackageSeats === 1 ? 'seat' : 'seats'}
+                  {t('common.seats', { count: totalPackageSeats })}
                 </p>
               )}
               {!offline && booking.guestName && (
@@ -265,13 +271,15 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
             {!offline && (
               <div className="border-t border-ink/10 pt-2.5 text-right">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-ink/55">
-                  {booking.totalPrice <= 0 ? 'Price' : 'Total paid'}
+                  {booking.totalPrice <= 0
+                    ? t('ticket.price')
+                    : t('ticket.totalPaid')}
                 </p>
                 <p className="mt-1 text-[15px] font-bold text-ink">
                   {formatPrice(booking.totalPrice, language)}
                 </p>
                 <p className="mt-0.5 text-[11px] font-medium text-ink/65">
-                  {paymentLabel}
+                  {paymentText(t, paymentLabel)}
                 </p>
               </div>
             )}
@@ -284,7 +292,14 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
                 className="mt-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span>Host note: {live.rejectionReason}</span>
+              <span>
+                {t('ticket.hostNote', {
+                  note:
+                    live.rejectionReason === SLIP_REUSED
+                      ? t('ticket.slipReused')
+                      : live.rejectionReason,
+                })}
+              </span>
             </div>
           )}
         </div>
@@ -302,7 +317,7 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
                 viewBox="0 0 21 21"
                 shapeRendering="crispEdges"
                 role="img"
-                aria-label={`QR code for ticket ${booking.ticketCode}`}
+                aria-label={t('ticket.qrLabel', { code: booking.ticketCode })}
               >
                 {/* QR needs pure white to scan on any theme */}
                 <rect width="21" height="21" fill="#ffffff" />
@@ -325,15 +340,15 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
 
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink/55">
-                Ticket Code
+                {t('ticket.code')}
               </p>
               <p className="mt-0.5 font-mono text-[22px] font-bold tracking-wider text-ink">
                 {booking.ticketCode}
               </p>
               <p className="mt-1 text-[12px] leading-snug text-ink/70">
                 {statusDisplay.tone === 'checked_in'
-                  ? 'Checked in at the studio'
-                  : 'Show this Ticket at the meeting point'}
+                  ? t('ticket.checkedIn')
+                  : t('ticket.show')}
               </p>
             </div>
           </div>
@@ -344,19 +359,19 @@ export function TicketCard({ booking, offline = false }: TicketCardProps) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink/55">
-                Booking Reference
+                {t('ticket.reference')}
               </p>
               <p className="mt-0.5 font-mono text-[18px] font-bold tracking-wider text-ink/80">
                 {booking.ticketCode}
               </p>
               <p className="mt-1 text-[12px] leading-snug text-ink/75">
                 {live?.dbStatus === 'pending_verification'
-                  ? 'Your seats are held! Your e-ticket unlocks as soon as the host verifies your transfer slip.'
+                  ? t('ticket.held')
                   : live?.dbStatus === 'cancelled_refund_pending'
-                    ? 'Booking cancelled — awaiting refund confirmation from the Host.'
+                    ? t('ticket.awaitingRefund')
                     : live?.dbStatus === 'refunded'
-                      ? 'This booking has been refunded and is no longer active.'
-                      : 'This Ticket is no longer active for check-in.'}
+                      ? t('ticket.refundedInactive')
+                      : t('ticket.inactive')}
               </p>
             </div>
           </div>

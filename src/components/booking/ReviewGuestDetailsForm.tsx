@@ -1,5 +1,7 @@
 import { MessageSquare, Phone, User as UserIcon } from 'lucide-react';
 import type { GuestDetailsForm } from './useGuestDetailsForm';
+import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { bookingErrorText } from './bookingText';
 
 interface ReviewGuestDetailsFormProps {
   hostName: string;
@@ -10,10 +12,11 @@ export function ReviewGuestDetailsForm({
   hostName,
   form,
 }: ReviewGuestDetailsFormProps) {
+  const { t } = useBookingTranslation();
   return (
-    <section aria-label="Guest details" className="space-y-3">
+    <section aria-label={t('review.guestDetails')} className="space-y-3">
       <h2 className="text-[15px] font-bold text-foreground">
-        Your contact details
+        {t('review.contactTitle')}
       </h2>
 
       <div className="space-y-3.5 rounded-3xl border border-border bg-card p-4">
@@ -25,14 +28,14 @@ export function ReviewGuestDetailsForm({
                 className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold text-foreground"
               >
                 <UserIcon size={13} aria-hidden="true" />
-                Guest name
+                {t('review.guestName')}
               </label>
               <input
                 id="booking-guest-name"
                 type="text"
                 value={field.state.value}
                 onChange={(e) => field.handleChange(e.target.value)}
-                placeholder="Your name for the guest list"
+                placeholder={t('review.guestNamePlaceholder')}
                 className="h-11 w-full rounded-2xl border border-border bg-white px-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
               />
             </div>
@@ -49,7 +52,7 @@ export function ReviewGuestDetailsForm({
                   className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold text-foreground"
                 >
                   <Phone size={13} aria-hidden="true" />
-                  Thai Phone Number or LINE ID{' '}
+                  {t('review.contactLabel')}{' '}
                   <span className="text-destructive" aria-hidden="true">
                     *
                   </span>
@@ -60,7 +63,7 @@ export function ReviewGuestDetailsForm({
                   required
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value)}
-                  placeholder="081-234-5678 or @yourlineid"
+                  placeholder={t('review.contactPlaceholder')}
                   aria-invalid={Boolean(contactError)}
                   aria-describedby={
                     contactError
@@ -79,15 +82,14 @@ export function ReviewGuestDetailsForm({
                     role="alert"
                     className="mt-1.5 text-[12px] font-medium text-destructive"
                   >
-                    {contactError}
+                    {bookingErrorText(t, contactError)}
                   </p>
                 ) : (
                   <p
                     id="booking-contact-hint"
                     className="mt-1 text-[11.5px] text-muted-foreground"
                   >
-                    Shared only with {hostName} for session updates or
-                    directions.
+                    {t('review.contactHint', { hostName })}
                   </p>
                 )}
               </div>
@@ -103,9 +105,9 @@ export function ReviewGuestDetailsForm({
                 className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold text-foreground"
               >
                 <MessageSquare size={13} aria-hidden="true" />
-                Note for the Host{' '}
+                {t('review.noteLabel')}{' '}
                 <span className="font-normal text-muted-foreground">
-                  (optional)
+                  {t('review.optional')}
                 </span>
               </label>
               <textarea
@@ -114,7 +116,7 @@ export function ReviewGuestDetailsForm({
                 maxLength={280}
                 value={field.state.value}
                 onChange={(e) => field.handleChange(e.target.value)}
-                placeholder="Dietary notes, skill level, or anything the Host should know"
+                placeholder={t('review.notePlaceholder')}
                 className="w-full resize-none rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
               />
             </div>
