@@ -1,6 +1,6 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { Minus, Plus } from 'lucide-react';
-import { formatPrice } from '../../utils/format';
+import { formatPrice, formatPriceEach } from '../../utils/format';
 import type { Listing } from '../../types';
 import type { OptionQuantities } from '../../utils/bookingOptions';
 import { PackageOptionsSteppers } from '../booking/PackageOptionsSteppers';
@@ -82,7 +82,7 @@ export function WalkInParticipants({
                 Adult (18+)
               </p>
               <p className="text-[12px] text-muted-foreground">
-                {formatPrice(listing.price, language)} each
+                {formatPriceEach(listing.price, language)}
               </p>
             </div>
             <div className="flex items-center gap-2.5">
@@ -130,7 +130,7 @@ export function WalkInParticipants({
                   Youth (8–17)
                 </p>
                 <p className="text-[12px] text-muted-foreground">
-                  {formatPrice(listing.youthPrice, language)} each
+                  {formatPriceEach(listing.youthPrice, language)}
                 </p>
               </div>
               <div className="flex items-center gap-2.5">

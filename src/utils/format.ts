@@ -40,6 +40,27 @@ export function formatFromPrice(amount: number, language: Language): string {
   });
 }
 
+// Host Studio spells out the amount of a free price
+export function formatFreeWithZero(language: Language): string {
+  return TEXT[language].freeZero;
+}
+
+export function formatFromFree(language: Language): string {
+  return fill(TEXT[language].fromPrice, {
+    price: formatFreeWithZero(language),
+  });
+}
+
+export function formatPriceEach(amount: number, language: Language): string {
+  return fill(TEXT[language].priceEach, {
+    price: formatPrice(amount, language),
+  });
+}
+
+export function formatAdultUnit(language: Language): string {
+  return TEXT[language].adultUnit;
+}
+
 export function hasVaryingPackagePrices(
   listing: Pick<Listing, 'pricingOptions'>,
 ): boolean {
@@ -215,9 +236,6 @@ export function formatTimeAgo(
   return fill(text[`${unit}Ago`], { count });
 }
 
-// en-GB spells September "Sept", and the saved copy label has always used it
-const EN_GB_SEPTEMBER = 'Sept';
-
 // "Saved copy, updated 14:32", or with the day when it is not today
 export function formatSavedCopy(
   savedAt: number,
@@ -229,11 +247,7 @@ export function formatSavedCopy(
   const time = bangkokTime(new Date(savedAt));
   const sameDay =
     saved.toISOString().slice(0, 10) === today.toISOString().slice(0, 10);
-  const month = saved.getUTCMonth();
-  const monthName =
-    language === 'en' && month === 8
-      ? EN_GB_SEPTEMBER
-      : TEXT[language].months[month];
+  const monthName = TEXT[language].months[saved.getUTCMonth()];
   return fill(TEXT[language].savedCopy, {
     when: sameDay ? time : `${saved.getUTCDate()} ${monthName}, ${time}`,
   });

@@ -2,6 +2,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { Link } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import {
+  formatAdultUnit,
   formatDateShort,
   formatListingPriceLabel,
   getListingPriceSubtext,
@@ -54,7 +55,7 @@ export function ReviewSummaryCard({
               <span className="text-xs font-medium text-muted-foreground">
                 {listing.pricingOptions && listing.pricingOptions.length > 0
                   ? getListingPriceSubtext(listing, language)
-                  : '/ adult'}
+                  : formatAdultUnit(language)}
               </span>
             )}
           </p>

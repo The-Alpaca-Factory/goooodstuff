@@ -1,6 +1,6 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { Minus, Plus } from 'lucide-react';
-import { formatPrice } from '../../utils/format';
+import { formatPrice, formatPriceEach } from '../../utils/format';
 import type { Listing } from '../../types';
 import type { OptionQuantities } from '../../utils/bookingOptions';
 import { PackageOptionsSteppers } from './PackageOptionsSteppers';
@@ -82,7 +82,7 @@ export function ReviewGuestsSection({
             <p className="text-[13px] text-muted-foreground">
               {isFreeListing
                 ? formatPrice(0, language)
-                : `${formatPrice(listing.price, language)} each`}
+                : formatPriceEach(listing.price, language)}
             </p>
           </div>
 
@@ -123,7 +123,7 @@ export function ReviewGuestsSection({
               {listing.youthAllowed
                 ? isFreeListing
                   ? formatPrice(0, language)
-                  : `${formatPrice(listing.youthPrice, language)} each`
+                  : formatPriceEach(listing.youthPrice, language)
                 : (listing.youthNote ?? 'Adults only')}
             </p>
           </div>

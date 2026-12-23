@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  formatAdultUnit,
   formatClockTime,
+  formatFreeWithZero,
+  formatFromFree,
+  formatPriceEach,
   formatDateShort,
   formatDatesTba,
   formatDayMonth,
@@ -132,6 +136,20 @@ describe('prices', () => {
     expect(formatListingPriceLabel({ price: 0 }, 'th')).toBe('ฟรี');
   });
 
+  it('words a free price with its amount', () => {
+    expect(formatFreeWithZero('en')).toBe('Free (฿0)');
+    expect(formatFreeWithZero('th')).toBe('ฟรี (฿0)');
+    expect(formatFromFree('en')).toBe('From Free (฿0)');
+    expect(formatFromFree('th')).toBe('เริ่มต้น ฟรี (฿0)');
+  });
+
+  it('words a price for each person', () => {
+    expect(formatPriceEach(1200, 'en')).toBe('฿1,200 each');
+    expect(formatPriceEach(1200, 'th')).toBe('คนละ ฿1,200');
+    expect(formatAdultUnit('en')).toBe('/ adult');
+    expect(formatAdultUnit('th')).toBe('/ ผู้ใหญ่');
+  });
+
   it.each([
     [undefined, 'per person', 'ต่อคน'],
     [varied, 'package options', 'มีหลายแพ็กเกจ'],
@@ -171,8 +189,7 @@ describe('relative times and saved copies', () => {
   it.each([
     ['2026-12-20T07:32:00Z', '14:32', '14:32'],
     ['2026-12-18T07:32:00Z', '18 Dec, 14:32', '18 ธ.ค., 14:32'],
-    // The English label keeps the en-GB spelling it had before
-    ['2026-09-05T07:32:00Z', '5 Sept, 14:32', '5 ก.ย., 14:32'],
+    ['2026-09-05T07:32:00Z', '5 Sep, 14:32', '5 ก.ย., 14:32'],
     // 17:30 UTC on the 19th is already the 20th in Bangkok
     ['2026-12-19T17:30:00Z', '00:30', '00:30'],
   ])('labels a copy saved at %s', (iso, en, th) => {

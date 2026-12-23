@@ -10,7 +10,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { StudioVerificationStatus } from '../../types';
-import { formatFromPrice } from '../../utils/format';
+import {
+  formatFreeWithZero,
+  formatFromFree,
+  formatFromPrice,
+} from '../../utils/format';
 import {
   MAX_OPTION_SEATS,
   MAX_PRICING_OPTIONS,
@@ -105,9 +109,9 @@ export function ListingPricingSection({
           <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground">
             {summary.isPaidListing
               ? summary.minPrice === 0
-                ? 'From Free (฿0)'
+                ? formatFromFree(language)
                 : formatFromPrice(summary.minPrice, language)
-              : 'Free (฿0)'}
+              : formatFreeWithZero(language)}
           </span>
         )}
       </div>
