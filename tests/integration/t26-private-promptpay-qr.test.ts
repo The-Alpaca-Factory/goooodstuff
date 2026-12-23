@@ -204,6 +204,111 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
     expect(await canSign(guest)).toBe(false);
   });
 
+  const setVerification = async (id: string, status: string) => {
+    const { error } = await platformAdmin.client
+      .from('studios')
+      .update({ verification_status: status })
+      .eq('id', id);
+    expect(error).toBeNull();
+  };
+
+  // A Host of their own, so a change of approval touches no other test
+  async function separateStudio(label: string) {
+    const owner = await users.createUser({ label });
+    const id = await createStudio(owner, { approvedBy: platformAdmin });
+    const objectPath = await upload(owner);
+    const { id: listingId } = await createListing(
+      owner.client,
+      id,
+      qrColumns(reference(objectPath)),
+    );
+    return { owner, studioId: id, listingId, objectPath };
+  }
+
+  async function bookWithSlip(guest: TestUserContext, sessionId: string) {
+    const { error } = await guest.client.rpc('create_paid_booking', {
+      p_session_id: sessionId,
+      p_adults: 1,
+      p_youths: 0,
+      p_guest_name: 'Guest',
+      p_guest_contact: '0891234567',
+      p_transfer_slip_path: `${guest.id}/slip.jpg`,
+    });
+    expect(error).toBeNull();
+  }
+
+  it.each(['unverified', 'pending', 'rejected'])(
+    'gives nothing while the Studio is %s',
+    async (status) => {
+      const guest = await users.createUser({ label: `t26-${status}` });
+      const s = await separateStudio(`t26-host-${status}`);
+      await setVerification(s.studioId, status);
+      // The Listing stays published: approval is the only thing that differs
+      const row = await admin
+        .from('listings')
+        .select('status')
+        .eq('id', s.listingId)
+        .single();
+      expect(row.data?.status).toBe('published');
+      const { data, error } = await details(guest, s.listingId);
+      expect(error).toBeNull();
+      expect(data).toBeNull();
+      expect(await canSign(guest, s.objectPath)).toBe(false);
+      const counted = await admin
+        .from('payment_detail_reads')
+        .select('listing_id')
+        .eq('user_id', guest.id);
+      expect(counted.data).toEqual([]);
+      for (const user of [s.owner, platformAdmin]) {
+        expect((await details(user, s.listingId)).data?.qr_url).toBe(
+          reference(s.objectPath),
+        );
+        expect(await canSign(user, s.objectPath)).toBe(true);
+      }
+    },
+  );
+
+  it('closes an earlier grant when approval is revoked, except for a slip to replace', async () => {
+    const reader = await users.createUser({ label: 't26-reader' });
+    const booker = await users.createUser({ label: 't26-booker' });
+    const s = await separateStudio('t26-host-revoked');
+    const sessionId = await createSession(s.owner.client, s.listingId);
+    await bookWithSlip(booker, sessionId);
+    for (const guest of [reader, booker]) {
+      expect((await details(guest, s.listingId)).data).not.toBeNull();
+      expect(await canSign(guest, s.objectPath)).toBe(true);
+    }
+
+    await setVerification(s.studioId, 'rejected');
+
+    expect((await details(reader, s.listingId)).data).toBeNull();
+    expect(await canSign(reader, s.objectPath)).toBe(false);
+    expect((await details(booker, s.listingId)).data?.qr_url).toBe(
+      reference(s.objectPath),
+    );
+    expect(await canSign(booker, s.objectPath)).toBe(true);
+    for (const user of [s.owner, platformAdmin]) {
+      expect(await canSign(user, s.objectPath)).toBe(true);
+    }
+  });
+
+  it('closes an earlier grant when the Listing is no longer paid or published', async () => {
+    const guest = await users.createUser({ label: 't26-closed' });
+    const own = await upload(host);
+    for (const change of [{ price: 0 }, { status: 'paused' }]) {
+      const { id } = await listing(qrColumns(reference(own)));
+      await details(guest, id);
+      expect(await canSign(guest, own)).toBe(true);
+      // The service role: a Host cannot take a Published Listing back to Draft
+      const { error } = await admin
+        .from('listings')
+        .update(change)
+        .eq('id', id);
+      expect(error).toBeNull();
+      expect(await canSign(guest, own)).toBe(false);
+    }
+  });
+
   it('stops at 20 Listings an hour, also for parallel reads', async () => {
     const guest = await users.createUser({ label: 't26-limit' });
     const own = await upload(host);

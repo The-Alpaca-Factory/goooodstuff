@@ -52,6 +52,7 @@ declare
   v_user_id uuid := auth.uid();
   v_listing public.listings;
   v_owner_id uuid;
+  v_verification text;
   v_dest jsonb;
   v_promptpay_id text;
   v_digits text;
@@ -66,7 +67,10 @@ begin
   if not found then
     return null;
   end if;
-  select s.owner_id into v_owner_id from public.studios s where s.id = v_listing.studio_id;
+  select s.owner_id, s.verification_status
+    into v_owner_id, v_verification
+    from public.studios s
+   where s.id = v_listing.studio_id;
 
   v_dest := public.listing_payment_destination(v_listing);
   if v_dest->>'qr_url' is null then
@@ -83,7 +87,9 @@ begin
           and b.guest_user_id = v_user_id
           and b.status = 'pending_verification'
      ) then
+    -- SECURITY DEFINER skips RLS, so the public rules for a Listing are repeated here
     if v_listing.status <> 'published'
+       or v_verification is distinct from 'approved'
        or not public.listing_has_paid_pricing(v_listing.price, v_listing.pricing_options) then
       return null;
     end if;
@@ -176,10 +182,16 @@ as $$
     or exists (
       select 1
         from (
+          -- A read counts only while the Listing could still be read
           select r.listing_id
             from public.payment_detail_reads r
+            join public.listings l on l.id = r.listing_id
+            join public.studios s on s.id = l.studio_id
            where r.user_id = (select auth.uid())
              and r.read_at > now() - interval '1 hour'
+             and l.status = 'published'
+             and s.verification_status = 'approved'
+             and public.listing_has_paid_pricing(l.price, l.pricing_options)
           union
           select b.listing_id
             from public.bookings b
