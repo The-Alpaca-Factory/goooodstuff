@@ -1,3 +1,4 @@
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useForm } from '@tanstack/react-form';
 import { Link } from 'react-router-dom';
@@ -18,6 +19,7 @@ export function ContactDetailsSection({
   updateProfile,
   showToast,
 }: ContactDetailsSectionProps) {
+  const { t } = useProfileTranslation();
   const profileRef = useRef(profile);
   profileRef.current = profile;
   const [contactSaved, setContactSaved] = useState(false);
@@ -46,7 +48,7 @@ export function ContactDetailsSection({
       updateProfile(update);
       setContactSaved(true);
       window.setTimeout(() => setContactSaved(false), 1800);
-      showToast('Profile details saved');
+      showToast(t('contact.savedToast'));
     },
   });
 
@@ -75,13 +77,13 @@ export function ContactDetailsSection({
   };
 
   return (
-    <section aria-label="Contact Details">
+    <section aria-label={t('contact.sectionLabel')}>
       <div className="flex items-baseline justify-between">
         <h3 className="text-[15px] font-bold text-foreground">
-          Contact & Display Name
+          {t('contact.title')}
         </h3>
         <span className="text-xs font-medium text-muted-foreground">
-          Shared with Hosts on booking
+          {t('contact.hint')}
         </span>
       </div>
 
@@ -89,10 +91,10 @@ export function ContactDetailsSection({
         <div className="mt-3 flex items-center justify-between gap-3 rounded-3xl border border-border bg-card p-4">
           <div className="min-w-0">
             <p className="text-[14px] font-bold text-foreground">
-              Sign in to sync your profile
+              {t('contact.signInTitle')}
             </p>
             <p className="mt-0.5 text-[12px] text-muted-foreground">
-              Save your Thai phone / LINE ID and interests across devices.
+              {t('contact.signInBody')}
             </p>
           </div>
           <Link
@@ -100,7 +102,7 @@ export function ContactDetailsSection({
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand)] px-4 py-2 text-xs font-bold text-[var(--brand-foreground)] transition hover:opacity-90"
           >
             <LogIn size={13} strokeWidth={2.3} aria-hidden="true" />
-            <span>Sign In</span>
+            <span>{t('common:signIn')}</span>
           </Link>
         </div>
       ) : (
@@ -115,14 +117,14 @@ export function ContactDetailsSection({
                   htmlFor="profile-display-name"
                   className="mb-1.5 block text-[12px] font-bold text-foreground"
                 >
-                  Display name
+                  {t('contact.name')}
                 </label>
                 <input
                   id="profile-display-name"
                   type="text"
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value)}
-                  placeholder="Your name"
+                  placeholder={t('contact.namePlaceholder')}
                   className="h-11 w-full rounded-xl border border-border bg-white px-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
                 />
               </div>
@@ -136,7 +138,7 @@ export function ContactDetailsSection({
                   htmlFor="profile-contact-phone-line"
                   className="mb-1.5 block text-[12px] font-bold text-foreground"
                 >
-                  Thai phone number or LINE ID
+                  {t('contact.contact')}
                 </label>
                 <div className="relative">
                   <Phone
@@ -150,7 +152,7 @@ export function ContactDetailsSection({
                     type="text"
                     value={field.state.value}
                     onChange={(e) => field.handleChange(e.target.value)}
-                    placeholder="081-234-5678 or @yourlineid"
+                    placeholder={t('contact.contactPlaceholder')}
                     className="h-11 w-full rounded-xl border border-border bg-white pl-10 pr-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
                   />
                 </div>
@@ -165,10 +167,10 @@ export function ContactDetailsSection({
             {contactSaved ? (
               <>
                 <Check size={14} strokeWidth={2.5} aria-hidden="true" />
-                <span>Saved</span>
+                <span>{t('contact.saved')}</span>
               </>
             ) : (
-              <span>Save contact details</span>
+              <span>{t('contact.save')}</span>
             )}
           </button>
         </form>

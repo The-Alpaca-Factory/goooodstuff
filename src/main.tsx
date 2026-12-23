@@ -11,6 +11,7 @@ import { startInstallCapture } from './pwa/installState';
 import { captureNotificationOpen } from './pwa/notificationOpen';
 import { reloadOnce } from './pwa/reload';
 import { connectivity } from './lib/connectivity';
+import { prepareLanguage } from './i18n/boot';
 
 // A deploy removes old hashed chunks, so a stale tab fails to load a lazy page; reload once to get the new build
 // A chunk that fails offline is not a stale deploy; the offline screen reloads once the phone is back
@@ -35,13 +36,18 @@ captureNotificationOpen();
 pruneExpiredCheckout();
 startInstallCapture();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </StrictMode>,
-);
+const render = () =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+// English renders at once. Thai waits for its messages, so a Thai reader sees no English first.
+const language = prepareLanguage();
+if (language) void language.then(render);
+else render();
 
 // After the first render, so the SDK never delays it. Dev only; production waits for consent.
 window.addEventListener('load', () => setTimeout(startErrorTracking, 0), {

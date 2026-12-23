@@ -2,6 +2,10 @@ import { createClient } from '@supabase/supabase-js';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import { validator } from 'hono/validator';
+import {
+  readLanguageCookie,
+  serializeLanguageCookie,
+} from '../src/i18n/language';
 import { readBearerToken, verifyAccessToken } from './auth';
 import { apiError, jsonResponse, MAX_BODY_BYTES } from './http';
 import { reportError } from './errorTracking';
@@ -208,6 +212,17 @@ export const app = new Hono<ApiEnv>()
       { 'Cache-Control': 'private, no-store' },
     ),
   )
+  // Public: WebKit keeps a cookie written by JavaScript for 7 days, so an explicit language choice is sent
+  // back as Set-Cookie (ADR 0020). It only renews a valid value and never picks one.
+  .post('/api/language', (c) => {
+    const headers = new Headers({ 'Cache-Control': 'private, no-store' });
+    const language = readLanguageCookie(c.req.header('Cookie') ?? '');
+    if (language) {
+      const secure = new URL(c.req.url).protocol === 'https:';
+      headers.set('Set-Cookie', serializeLanguageCookie(language, secure));
+    }
+    return new Response(null, { status: 204, headers });
+  })
   // Public: the browser asks whether push is on and gets this environment's public key
   .get('/api/push/status', (c) => handlePushStatus(c.env))
   .post(
@@ -284,6 +299,7 @@ app.all('/api/push/status', () =>
   apiError('Method not allowed', 405, { Allow: 'GET' }),
 );
 app.all('/api/feedback', methodNotAllowed);
+app.all('/api/language', methodNotAllowed);
 app.all('/api/push/subscribe', methodNotAllowed);
 app.all('/api/push/unsubscribe', methodNotAllowed);
 app.all('/api/notify/host-verification', methodNotAllowed);

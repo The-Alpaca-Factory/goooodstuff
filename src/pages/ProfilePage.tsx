@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useProfileTranslation } from '../i18n/useProfileTranslation';
 import { LogIn, LogOut, Menu } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
 import { useSavedListings } from '../hooks/useSavedListings';
 import { useAccount, useAuthSession } from '../store/auth';
 import { useSignOut } from '../hooks/useSignOut';
+import { LanguageSection } from '../components/profile/LanguageSection';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { ProfileLoadError } from '../components/profile/ProfileLoadError';
 import { requiresUserSignIn } from '../utils/authStatus';
@@ -41,6 +43,9 @@ export default function ProfilePage() {
   const { profileStatus, retryProfile } = useAccount();
   const { signOut, signingOut } = useSignOut();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const { t } = useProfileTranslation();
+  const areaName = (area: string) =>
+    t(`areas.names.${area}` as 'areas.names.Ari', { defaultValue: area });
 
   // The store keeps the placeholder profile until its hydration effect has run for this User
   const showLoading =
@@ -68,29 +73,23 @@ export default function ProfilePage() {
     const { exists, next } = toggleInList(profile.interests, category);
 
     updateProfile({ interests: next });
-    showToast(
-      exists
-        ? `Removed ${category} from interests`
-        : `Added ${category} to interests`,
-    );
+    const name = t(`common:category.${category}`);
+    showToast(t(`interests.${exists ? 'removed' : 'added'}`, { name }));
   };
 
   const handleToggleArea = (area: string) => {
     const { exists, next } = toggleInList(profile.savedAreas, area);
 
     updateProfile({ savedAreas: next });
-    showToast(
-      exists
-        ? `Removed ${area} from favorite areas`
-        : `Added ${area} to favorite areas`,
-    );
+    const name = areaName(area);
+    showToast(t(`areas.${exists ? 'removed' : 'added'}`, { name }));
   };
 
   const handleRemoveCustomCategory = (label: string) => {
     updateProfile({
       customCategories: removeCustomCategory(profile.customCategories, label),
     });
-    showToast(`Removed ${label} from interests`);
+    showToast(t('interests.removed', { name: label }));
   };
 
   const customSavedAreas = useMemo(
@@ -107,7 +106,7 @@ export default function ProfilePage() {
       className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-secondary/50 px-4 py-3.5 text-[13px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60"
     >
       <LogOut size={15} strokeWidth={2.1} aria-hidden="true" />
-      <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+      <span>{signingOut ? t('signingOut') : t('signOutButton')}</span>
     </button>
   );
 
@@ -117,18 +116,20 @@ export default function ProfilePage() {
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          aria-label="Open menu"
+          aria-label={t('common:openMenu')}
           className="absolute left-5 flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
         >
           <Menu size={21} />
         </button>
-        <h1 className="gs-title text-[26px] text-foreground">My Profile</h1>
+        <h1 className="gs-title text-[26px] text-foreground">
+          {t('common:myProfile')}
+        </h1>
       </header>
 
       {showLoading || profileStatus === 'failed' ? (
         <>
           {showLoading ? (
-            <LoadingScreen message="Loading your profile…" />
+            <LoadingScreen message={t('loading')} />
           ) : (
             <ProfileLoadError onRetry={retryProfile} />
           )}
@@ -145,6 +146,8 @@ export default function ProfilePage() {
             savedCount={savedListings.length}
             completedCount={requiresSignIn ? 0 : completedCount}
           />
+
+          <LanguageSection />
 
           <ContactDetailsSection
             profile={profile}
@@ -169,7 +172,7 @@ export default function ProfilePage() {
             savedListings={savedListings}
             onRemove={(slug) => {
               toggleSave(slug);
-              showToast('Removed from saved');
+              showToast(t('saved.removedToast'));
             }}
           />
 
@@ -188,7 +191,7 @@ export default function ProfilePage() {
                 className="gs-btn w-full bg-[var(--brand)] text-[var(--brand-foreground)] shadow-sm hover:opacity-95"
               >
                 <LogIn size={15} strokeWidth={2.2} aria-hidden="true" />
-                <span>Sign In / Create Account</span>
+                <span>{t('common:signInOrCreate')}</span>
               </Link>
             ) : (
               signOutButton
@@ -196,7 +199,8 @@ export default function ProfilePage() {
           </section>
 
           <p className="text-center text-[11px] text-muted-foreground">
-            Version <span data-testid="release-id">{getReleaseId()}</span>
+            {t('version')}{' '}
+            <span data-testid="release-id">{getReleaseId()}</span>
           </p>
         </div>
       )}

@@ -169,14 +169,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "contact_phone_or_line": string | null,"created_at": string,"custom_categories": (string)[],"display_name": string,"email": string | null,"favorite_neighborhoods": (string)[],"id": string,"interests": (string)[],"is_admin": boolean,"onboarding_completed": boolean,"updated_at": string
+                    "contact_phone_or_line": string | null,"created_at": string,"custom_categories": (string)[],"display_name": string,"email": string | null,"favorite_neighborhoods": (string)[],"id": string,"interests": (string)[],"is_admin": boolean,"language": string | null,"onboarding_completed": boolean,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "contact_phone_or_line"?: string | null,"created_at"?: string,"custom_categories"?: (string)[],"display_name"?: string,"email"?: string | null,"favorite_neighborhoods"?: (string)[],"id": string,"interests"?: (string)[],"is_admin"?: boolean,"onboarding_completed"?: boolean,"updated_at"?: string
+                    "contact_phone_or_line"?: string | null,"created_at"?: string,"custom_categories"?: (string)[],"display_name"?: string,"email"?: string | null,"favorite_neighborhoods"?: (string)[],"id": string,"interests"?: (string)[],"is_admin"?: boolean,"language"?: string | null,"onboarding_completed"?: boolean,"updated_at"?: string
                   }
                   Update: {
-                    "contact_phone_or_line"?: string | null,"created_at"?: string,"custom_categories"?: (string)[],"display_name"?: string,"email"?: string | null,"favorite_neighborhoods"?: (string)[],"id"?: string,"interests"?: (string)[],"is_admin"?: boolean,"onboarding_completed"?: boolean,"updated_at"?: string
+                    "contact_phone_or_line"?: string | null,"created_at"?: string,"custom_categories"?: (string)[],"display_name"?: string,"email"?: string | null,"favorite_neighborhoods"?: (string)[],"id"?: string,"interests"?: (string)[],"is_admin"?: boolean,"language"?: string | null,"onboarding_completed"?: boolean,"updated_at"?: string
                   }
                   Relationships: [
                     

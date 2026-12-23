@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -17,6 +17,8 @@ import { AnalyticsConsentPrompt } from './components/AnalyticsConsentPrompt';
 import { AnalyticsRouteTracker } from './components/AnalyticsRouteTracker';
 import { BookingFunnelTracker } from './components/BookingFunnelTracker';
 import { ForegroundRefresh } from './components/ForegroundRefresh';
+import { LanguageSync } from './components/LanguageSync';
+import { lazyPage } from './i18n/lazyPage';
 import { ConnectivityEffects } from './components/ConnectivityEffects';
 import { OfflineBanner } from './components/OfflineBanner';
 import { PushSync } from './components/PushSync';
@@ -28,32 +30,36 @@ import { readInjectedListingHero } from './services/listingHero';
 import WelcomePage from './pages/WelcomePage';
 import DiscoverPage from './pages/DiscoverPage';
 
-const OnboardingPage = lazy(() => import('./pages/OnboardingPage'));
-const GuestOnboardingPage = lazy(() => import('./pages/GuestOnboardingPage'));
-const HostOnboardingPage = lazy(() => import('./pages/HostOnboardingPage'));
-const LoginPage = lazy(() => import('./pages/LoginPage'));
-const ListingDetailPage = lazy(() => import('./pages/ListingDetailPage'));
-const BookingDatePage = lazy(() => import('./pages/BookingDatePage'));
-const BookingReviewPage = lazy(() => import('./pages/BookingReviewPage'));
-const BookingPayPage = lazy(() => import('./pages/BookingPayPage'));
-const TicketConfirmationPage = lazy(
+const OnboardingPage = lazyPage(() => import('./pages/OnboardingPage'));
+const GuestOnboardingPage = lazyPage(
+  () => import('./pages/GuestOnboardingPage'),
+);
+const HostOnboardingPage = lazyPage(() => import('./pages/HostOnboardingPage'));
+const LoginPage = lazyPage(() => import('./pages/LoginPage'));
+const ListingDetailPage = lazyPage(() => import('./pages/ListingDetailPage'));
+const BookingDatePage = lazyPage(() => import('./pages/BookingDatePage'));
+const BookingReviewPage = lazyPage(() => import('./pages/BookingReviewPage'));
+const BookingPayPage = lazyPage(() => import('./pages/BookingPayPage'));
+const TicketConfirmationPage = lazyPage(
   () => import('./pages/TicketConfirmationPage'),
 );
-const BookingsPage = lazy(() => import('./pages/BookingsPage'));
-const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
-const ProfilePage = lazy(() => import('./pages/ProfilePage'));
-const AdminVerificationPage = lazy(
+const BookingsPage = lazyPage(() => import('./pages/BookingsPage'));
+const NotificationsPage = lazyPage(() => import('./pages/NotificationsPage'));
+const ProfilePage = lazyPage(() => import('./pages/ProfilePage'));
+const AdminVerificationPage = lazyPage(
   () => import('./pages/AdminVerificationPage'),
 );
-const HostDashboardPage = lazy(() => import('./pages/host/HostDashboardPage'));
-const HostStudioProfilePage = lazy(
+const HostDashboardPage = lazyPage(
+  () => import('./pages/host/HostDashboardPage'),
+);
+const HostStudioProfilePage = lazyPage(
   () => import('./pages/host/HostStudioProfilePage'),
 );
-const HostVerifyPage = lazy(() => import('./pages/host/HostVerifyPage'));
-const HostListingFormPage = lazy(
+const HostVerifyPage = lazyPage(() => import('./pages/host/HostVerifyPage'));
+const HostListingFormPage = lazyPage(
   () => import('./pages/host/HostListingFormPage'),
 );
-const HostGuestsPage = lazy(() => import('./pages/host/HostGuestsPage'));
+const HostGuestsPage = lazyPage(() => import('./pages/host/HostGuestsPage'));
 
 function PageFallback() {
   const { pathname } = useLocation();
@@ -102,6 +108,7 @@ export default function App() {
             <AnalyticsRouteTracker />
             <BookingFunnelTracker />
             <ForegroundRefresh />
+            <LanguageSync />
             <ConnectivityEffects />
             <PushSync />
             <PwaAnalyticsTracker />

@@ -1,3 +1,4 @@
+import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { isAnalyticsEnabled } from '../../services/analytics';
 import { hasAnalyticsConsent } from '../../utils/analyticsConsent';
 import type { AnalyticsConsent } from '../../types';
@@ -8,23 +9,29 @@ interface AnalyticsSectionProps {
 }
 
 export function AnalyticsSection({ consent, onChange }: AnalyticsSectionProps) {
+  const { t } = useProfileTranslation();
   if (!isAnalyticsEnabled()) return null;
   const accepted = hasAnalyticsConsent(consent);
 
   return (
-    <section aria-label="Analytics" className="border-t border-border pt-5">
+    <section
+      aria-label={t('analytics.title')}
+      className="border-t border-border pt-5"
+    >
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-bold text-foreground">Analytics</h3>
+          <h3 className="text-[15px] font-bold text-foreground">
+            {t('analytics.title')}
+          </h3>
           <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-            Anonymous usage counts. No name, contact or payment data.
+            {t('analytics.description')}
           </p>
         </div>
         <button
           type="button"
           role="switch"
           aria-checked={accepted}
-          aria-label="Share anonymous usage analytics"
+          aria-label={t('analytics.toggle')}
           onClick={() => onChange(!accepted)}
           className={`relative h-6 w-11 shrink-0 rounded-full transition ${
             accepted ? 'bg-brand' : 'bg-border'

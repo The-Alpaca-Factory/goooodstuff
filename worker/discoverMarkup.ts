@@ -1,4 +1,7 @@
 import { ALL_CATEGORIES } from '../src/data/listings';
+import type { Language } from '../src/i18n/language';
+import enCommon from '../src/i18n/locales/en/common';
+import thCommon from '../src/i18n/locales/th/common';
 import type { Listing, ListingCategory } from '../src/types';
 import { getListingCategoryLabel } from '../src/utils/category';
 import { formatPrice } from '../src/utils/format';
@@ -15,6 +18,8 @@ import { getActivityImageSrcSet } from '../src/utils/responsiveImage';
 
 // Only the first row: every injected image starts downloading at once, and each one slows the LCP image on a slow link.
 export const FIRST_SCREEN_CARD_COUNT = 2;
+
+const COMMON = { en: enCommon, th: thCommon };
 
 const ICONS = {
   Menu: {
@@ -153,7 +158,10 @@ export function pickFirstScreenListings(listings: Listing[]): Listing[] {
 }
 
 // Markup for the default Discover state (no search, date or filters, Top rated sort).
-export function renderDiscoverFirstScreen(allListings: Listing[]): string {
+export function renderDiscoverFirstScreen(
+  allListings: Listing[],
+  language: Language = 'en',
+): string {
   const cards = pickFirstScreenListings(allListings);
   const categories: ListingCategory[] = allListings.some(
     (listing) => listing.category === 'Other',
@@ -169,7 +177,7 @@ export function renderDiscoverFirstScreen(allListings: Listing[]): string {
     `<div class="min-h-[var(--app-height,100dvh)] w-full bg-neutral-100/90 sm:flex sm:items-center sm:justify-center"><div class="relative mx-auto flex h-[var(--app-height,100dvh)] w-full max-w-md flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-foreground sm:border-x sm:border-border sm:shadow-[0_24px_64px_-24px_rgba(15,23,42,0.18)]">` +
     `<div class="relative flex flex-1 flex-col overflow-hidden bg-background">` +
     `<header class="flex shrink-0 items-center justify-between px-4 pb-2.5 pt-3.5">` +
-    `<button type="button" aria-label="Open menu" class="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95">${icon('Menu', 22, 2)}</button>` +
+    `<button type="button" aria-label="${escapeHtml(COMMON[language].openMenu)}" class="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95">${icon('Menu', 22, 2)}</button>` +
     `<h1 class="gs-title text-[27px] text-foreground">Discover</h1>` +
     `<div class="flex items-center gap-2"><button type="button" aria-label="Open filters" class="relative flex h-10 w-10 items-center justify-center rounded-full border transition active:scale-95 border-border bg-background text-foreground hover:bg-secondary">${icon('SlidersHorizontal', 17, 2)}</button></div>` +
     `</header>` +

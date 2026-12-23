@@ -131,6 +131,19 @@ describe('T1 (#39): Supabase Auth, Profiles/Studios RLS & Email Transport Seam',
     expect(reloaded).toEqual(updatePayload);
   });
 
+  it('lets a User save only th or en as their own language', async () => {
+    const save = (id: string, language: string) =>
+      userA.client
+        .from('profiles')
+        .update({ language })
+        .eq('id', id)
+        .select('language');
+
+    expect((await save(userA.id, 'th')).data).toEqual([{ language: 'th' }]);
+    expect((await save(userA.id, 'ja')).error?.code).toBe('23514');
+    expect((await save(userB.id, 'th')).data).toEqual([]);
+  });
+
   it('blocks anon from reading profiles', async () => {
     const { data: anonRows, error: anonError } = await anonClient
       .from('profiles')
