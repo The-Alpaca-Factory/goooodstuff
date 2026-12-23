@@ -108,6 +108,10 @@ const common = {
   storageFull: 'Storage full — try smaller or fewer photos to save changes',
   onboardingSaveFailed: 'Could not save onboarding profile to Supabase',
   welcomeName: 'Welcome to GOOOODSTUFF, {{name}}!',
+  illustration: {
+    catRunning: 'Adventurous cat running with a backpack and red bandana',
+    catOnHill: 'Adventurous cat standing on a hill waving a flag',
+  },
 } as const;
 
 export default common;

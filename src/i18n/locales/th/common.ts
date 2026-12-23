@@ -108,6 +108,10 @@ const common: SameKeys<typeof en> = {
   storageFull: 'พื้นที่เก็บข้อมูลเต็ม ลองใช้รูปที่เล็กลงหรือน้อยลงเพื่อบันทึก',
   onboardingSaveFailed: 'บันทึกโปรไฟล์ไม่สำเร็จ',
   welcomeName: 'ยินดีต้อนรับสู่ GOOOODSTUFF คุณ {{name}}',
+  illustration: {
+    catRunning: 'แมวนักผจญภัยวิ่งพร้อมเป้และผ้าพันคอสีแดง',
+    catOnHill: 'แมวนักผจญภัยยืนโบกธงบนเนินเขา',
+  },
 };
 
 export default common;
