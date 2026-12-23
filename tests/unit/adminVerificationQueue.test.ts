@@ -308,8 +308,9 @@ describe('Host Verification queue', () => {
     await mount();
     await click(refreshButton());
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      'Network down',
+      'Could not load Studio applications. Please try again.',
     );
+    expect(text()).not.toContain('Network down');
     expect(text()).toContain('Lotus a');
     await click(refreshButton());
     expect(container.querySelector('[role="alert"]')).toBeNull();
