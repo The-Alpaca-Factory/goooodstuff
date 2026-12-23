@@ -407,4 +407,75 @@ test.describe('Push opt-in (#451)', () => {
     await expect(page.getByText(/open your phone settings/i)).toBeVisible();
     await expect(profileSwitch(page)).toBeHidden();
   });
+
+  test('the Notifications page card turns push on, also after another card was closed', async ({
+    page,
+  }) => {
+    await signInGuest(page);
+    await page.addInitScript(
+      (until) =>
+        localStorage.setItem(
+          'goooodstuff_push_card_closed_until_v1',
+          String(until),
+        ),
+      Date.now() + 30 * DAY_MS,
+    );
+    await page.goto('/notifications');
+    const card = page.getByRole('region', { name: 'Notifications' });
+    await expect(card).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Close notifications invite' }),
+    ).toHaveCount(0);
+    // No request opens before the tap
+    expect(
+      await page.evaluate(() => localStorage.getItem('e2e_fake_permission')),
+    ).toBeNull();
+
+    // The first save fails, so the card stays and offers another try
+    await page.route('**/api/push/subscribe', (route) =>
+      route.fulfill({ status: 500, json: {} }),
+    );
+    const turnOn = card.getByRole('button', { name: 'Turn on notifications' });
+    await turnOn.click();
+    await expect(card.getByRole('alert')).toBeVisible();
+    await page.unroute('**/api/push/subscribe');
+
+    await turnOn.click();
+    await expect(card).toBeHidden();
+    await expect.poll(async () => (await savedRows()).length).toBe(1);
+    await page.goto('/profile');
+    await expect(profileSwitch(page)).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('the Notifications page shows how to allow blocked notifications', async ({
+    page,
+  }) => {
+    await signInGuest(page);
+    await page.addInitScript(() =>
+      localStorage.setItem('e2e_fake_permission', 'denied'),
+    );
+    await page.goto('/notifications');
+    const card = page.getByRole('region', { name: 'Notifications' });
+    await expect(card.getByText(/open your phone settings/i)).toBeVisible();
+    await expect(card.getByRole('button')).toHaveCount(0);
+  });
+
+  test('the Notifications page leads an iPhone browser tab to the install guide', async ({
+    page,
+  }) => {
+    await signInGuest(page);
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'userAgent', {
+        get: () =>
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      }),
+    );
+    await page.goto('/notifications');
+    const card = page.getByRole('region', { name: 'Notifications' });
+    await expect(
+      card.getByRole('button', { name: 'Turn on notifications' }),
+    ).toHaveCount(0);
+    await card.getByRole('button', { name: 'Show me how' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
 });

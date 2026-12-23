@@ -2,6 +2,7 @@ import { useLanguage } from '../i18n/useLanguage';
 import { ArrowLeft, Bell } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { LoadingScreen } from '../components/LoadingScreen';
+import { NotificationsPushCard } from '../components/push/NotificationsPushCard';
 import { useAuthSession } from '../store/auth';
 import { useAppStore } from '../store/appStore';
 import {
@@ -83,6 +84,7 @@ export default function NotificationsPage() {
       )}
 
       <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
+        <NotificationsPushCard />
         {query.isPending && <LoadingScreen message={t('loading')} />}
         {query.isError && (
           <div

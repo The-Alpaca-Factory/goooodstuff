@@ -4,6 +4,7 @@ import {
   SIGN_OUT_CLEANUP_MS,
   createPushClient,
   derivePushState,
+  getPageCardKind,
   shouldShowPushCard,
   type PermissionValue,
   type PushApi,
@@ -91,6 +92,22 @@ describe('shouldShowPushCard', () => {
     expect(shouldShowPushCard({ ...base, consentPromptOpen: true })).toBe(
       false,
     );
+  });
+});
+
+describe('getPageCardKind', () => {
+  it('follows the push state', () => {
+    expect(getPageCardKind('off', false)).toBe('offer');
+    expect(getPageCardKind('needs-install', false)).toBe('install');
+    expect(getPageCardKind('blocked', false)).toBe('blocked');
+    expect(getPageCardKind('on', false)).toBeNull();
+    expect(getPageCardKind('unsupported', false)).toBeNull();
+  });
+
+  it('waits for the analytics consent prompt', () => {
+    for (const state of ['off', 'needs-install', 'blocked'] as const) {
+      expect(getPageCardKind(state, true)).toBeNull();
+    }
   });
 });
 
