@@ -114,12 +114,28 @@ export default function ListingDetailPage() {
   const reviewsSettled = !(
     reviewsQuery.isFetching && !reviewsQuery.isFetchedAfterMount
   );
+  const [shownReviewsSlug, setShownReviewsSlug] = useState<string>();
+  const reviewsFailed = reviewsQuery.isError && shownReviewsSlug !== slug;
+  if (
+    slug &&
+    shownReviewsSlug !== slug &&
+    reviewsSettled &&
+    reviewsQuery.isSuccess
+  ) {
+    setShownReviewsSlug(slug);
+  }
+  const { refetch: refetchReviews } = reviewsQuery;
+  const retryReviews = useCallback(
+    () => refetchReviews({ cancelRefetch: false }),
+    [refetchReviews],
+  );
+  useRetryOnRecovery(reviewsFailed, retryReviews);
   const liveReviews = useMemo(
     () =>
-      reviewsSettled && !reviewsQuery.isRefetchError
+      reviewsSettled && !reviewsFailed
         ? (reviewsQuery.data?.reviews.map(toListingReview) ?? [])
         : [],
-    [reviewsQuery.data, reviewsQuery.isRefetchError, reviewsSettled],
+    [reviewsQuery.data, reviewsFailed, reviewsSettled],
   );
   const reviewsLoading =
     Boolean(slug) && (!reviewsSettled || reviewsQuery.isPending);
@@ -233,7 +249,9 @@ export default function ListingDetailPage() {
 
   if (!listing) {
     return readFailed ? (
-      <ListingReadFailed onRetry={retryListing} />
+      <ListingReadFailed
+        onRetry={() => Promise.all([retryListing(), retryReviews()])}
+      />
     ) : (
       <ListingNotFound />
     );
@@ -386,6 +404,8 @@ export default function ListingDetailPage() {
                 reviewCount={displayedReviewCount}
                 reviews={liveReviews}
                 loading={reviewsLoading}
+                failed={reviewsFailed}
+                onRetry={retryReviews}
                 canSubmitReview={canSubmitReview}
                 hasReviewed={hasReviewed}
                 onSubmitReview={handleSubmitReview}

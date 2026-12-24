@@ -1,7 +1,8 @@
+import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../../i18n/useLanguage';
 import { formatReviewDate } from '../../utils/format';
 import { WriteReviewForm } from './WriteReviewForm';
-import { CheckCircle2, MessageSquare, Star } from 'lucide-react';
+import { CheckCircle2, MessageSquare, RefreshCw, Star } from 'lucide-react';
 import type { ListingReview } from '../../types/index';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 
@@ -10,6 +11,8 @@ interface ReviewsListProps {
   reviewCount: number;
   reviews: ListingReview[];
   loading?: boolean;
+  failed?: boolean;
+  onRetry?: () => unknown;
   canSubmitReview?: boolean;
   hasReviewed?: boolean;
   onSubmitReview?: (
@@ -23,12 +26,15 @@ export function ReviewsList({
   reviewCount,
   reviews,
   loading = false,
+  failed = false,
+  onRetry,
   canSubmitReview = false,
   hasReviewed = false,
   onSubmitReview,
 }: ReviewsListProps) {
   const { t } = useListingTranslation();
   const language = useLanguage();
+  const { t: tCommon } = useTranslation('common');
 
   return (
     <div className="space-y-4">
@@ -74,6 +80,23 @@ export function ReviewsList({
               <div className="mt-2 h-3.5 w-2/3 rounded bg-secondary" />
             </div>
           ))}
+        </div>
+      ) : failed ? (
+        <div className="rounded-3xl border border-dashed border-border bg-secondary/40 px-5 py-8 text-center">
+          <p className="text-[14px] font-semibold text-foreground">
+            {tCommon('connectionFailed.title')}
+          </p>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {tCommon('connectionFailed.body')}
+          </p>
+          <button
+            type="button"
+            onClick={() => void onRetry?.()}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-ink-foreground transition hover:opacity-90 active:scale-95"
+          >
+            <RefreshCw size={13} aria-hidden="true" />
+            {tCommon('tryAgain')}
+          </button>
         </div>
       ) : reviews.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-border bg-secondary/40 px-5 py-8 text-center">

@@ -298,3 +298,69 @@ describe('a Listing that already shows', () => {
     expect(text()).toContain('Listing not found');
   });
 });
+
+describe('Listing page: a failed Reviews read (#727)', () => {
+  const review = {
+    id: 'r1',
+    listingId: 'l1',
+    bookingId: 'b1',
+    userId: 'u9',
+    reviewerName: 'Nok',
+    initials: 'N',
+    rating: 5,
+    comment: 'Lovely class',
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+  const read = { reviews: [review], error: null };
+  const down = { reviews: [], error: 'Failed to fetch' };
+  const path = '/listings/pottery?tab=review';
+
+  beforeEach(() => {
+    m.fetchListing.mockResolvedValue(
+      listingOf('Pottery night', { rating: 5, reviewCount: 1 }),
+    );
+  });
+
+  it('does not say there are no reviews, and reads again on a recovery signal', async () => {
+    m.fetchReviews.mockResolvedValue(down);
+    await open(path);
+    expect(text()).not.toContain('No reviews yet');
+    expect(text()).toContain("Couldn't connect");
+    m.fetchReviews.mockResolvedValue(read);
+    await cameOnline();
+    expect(text()).toContain('Lovely class');
+  });
+
+  it('reads again on Try again', async () => {
+    m.fetchReviews.mockResolvedValue(down);
+    await open(path);
+    m.fetchReviews.mockResolvedValue(read);
+    await tryAgain();
+    expect(text()).toContain('Lovely class');
+  });
+
+  it('reads again with the Listing when both failed and the User taps Try again', async () => {
+    m.fetchListing.mockResolvedValue(failed);
+    m.fetchReviews.mockResolvedValue(down);
+    await open(path);
+    m.fetchListing.mockResolvedValue(listingOf('Pottery night'));
+    m.fetchReviews.mockResolvedValue(read);
+    await tryAgain();
+    expect(text()).toContain('Lovely class');
+  });
+
+  it('keeps the reviews that show when a background read fails', async () => {
+    m.fetchReviews.mockResolvedValue(read);
+    await open(path);
+    m.fetchReviews.mockResolvedValue(down);
+    await act(
+      async () =>
+        void invalidateListingData(queryClient, {
+          slug: 'pottery',
+          refetchActive: true,
+        }),
+    );
+    await flush();
+    expect(text()).toContain('Lovely class');
+  });
+});
