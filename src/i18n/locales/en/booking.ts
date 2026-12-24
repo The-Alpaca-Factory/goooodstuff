@@ -381,6 +381,7 @@ const booking = {
     cancelled: 'cancelled',
   },
   error: {
+    ownListing: 'You cannot book your own listing',
     freeExists: 'You already have a free booking for this session',
     slipNotUploaded:
       'Your Transfer Slip was not uploaded. Please choose it again.',

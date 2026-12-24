@@ -58,6 +58,7 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
     'Not enough seats left for this session (2 remaining)': 'notEnoughSeats',
     'This listing does not allow youth guests': 'noYouth',
     'Please select at least one package option.': 'pickPackage',
+    'You cannot book your own listing': 'ownListing',
     'You already have a free booking for this session': 'freeExists',
   },
   create_paid_booking: {
@@ -83,6 +84,7 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
       'pendingExists',
     'Not enough seats left for this session (2 remaining)': 'notEnoughSeats',
     'Please select at least one package option.': 'pickPackage',
+    'You cannot book your own listing': 'ownListing',
     'Your Transfer Slip was not uploaded. Please choose it again.':
       'slipNotUploaded',
   },
@@ -146,6 +148,7 @@ const reviewMessages: Keys<typeof review.error> = {
   'Review comment must be 2000 characters or fewer': 'tooLong',
   'Listing not found': 'listingMissing',
   'You have already reviewed this listing': 'already',
+  'You cannot review your own listing': 'ownListing',
   'Only verified guests who have checked in or completed a confirmed session can review this listing':
     'notEligible',
 };

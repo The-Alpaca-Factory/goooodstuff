@@ -276,7 +276,9 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     const guestA = await newGuest('guest-a', 'Nok Guest A');
     const {
       sessionIds: [sessionId],
-    } = await createListingWithSessions([{ capacity: 5 }]);
+    } = await createListingWithSessions([
+      { capacity: 5, ...futureIsoRange(0, 2) },
+    ]);
     const { bookingId } = await submitPending(guestA, sessionId);
     await approvePending(bookingId);
 
@@ -290,7 +292,9 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     const guestA = await newGuest('guest-a', 'Nok Guest A');
     const {
       sessionIds: [sessionId],
-    } = await createListingWithSessions([{ capacity: 5 }]);
+    } = await createListingWithSessions([
+      { capacity: 5, ...futureIsoRange(0, 2) },
+    ]);
     const { bookingId } = await submitPending(guestA, sessionId);
     await approvePending(bookingId);
     const checkInRes = await checkInHostBooking(bookingId, hostUser.client);
@@ -454,7 +458,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
       const guestB = await newGuest('guest-b', 'Ton Guest B');
       let sessionIds: string[];
       ({ listingId, sessionIds } = await createListingWithSessions([
-        { capacity: 5 },
+        { capacity: 5, ...futureIsoRange(0, 2) },
         { capacity: 2 },
       ]));
       // A checked-in booking of 3 seats on the same Listing, for the dashboard seat count

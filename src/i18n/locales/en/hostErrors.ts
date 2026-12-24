@@ -177,6 +177,7 @@ export default {
   contactTooLong: 'Guest contact must be 100 characters or fewer',
   contactUnusable: 'Guest contact must include a letter or a number',
   noteTooLong: 'Guest note must be 280 characters or fewer',
+  checkInTooEarly: 'Check-in opens 12 hours before the Session starts',
   youthNotAllowed: 'This listing does not allow youth guests',
   signInAgain: 'Please sign in again.',
   connection: 'Could not connect. Check your connection and try again.',

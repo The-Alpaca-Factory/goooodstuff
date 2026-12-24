@@ -23,6 +23,10 @@ const listing: SameKeys<typeof en> = {
     signInToBook: 'เข้าสู่ระบบเพื่อจอง',
     bookNow: 'จองเลย',
   },
+  ownBar: {
+    title: 'นี่คือกิจกรรมของคุณ',
+    manage: 'จัดการกิจกรรม',
+  },
   rows: {
     aboutTitle: 'เกี่ยวกับกิจกรรมนี้',
     whatYouDo: 'สิ่งที่จะได้ทำ',

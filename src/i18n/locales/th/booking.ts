@@ -364,6 +364,7 @@ const booking: SameKeys<typeof en> = {
     cancelled: 'ยกเลิกแล้ว',
   },
   error: {
+    ownListing: 'จองกิจกรรมของตัวเองไม่ได้',
     freeExists: 'คุณมีการจองฟรีสำหรับรอบนี้อยู่แล้ว',
     slipNotUploaded: 'อัปโหลดสลิปโอนเงินไม่สำเร็จ กรุณาเลือกไฟล์อีกครั้ง',
     nameTooLong: 'ชื่อต้องยาวไม่เกิน 100 ตัวอักษร',

@@ -4,7 +4,13 @@ import {
   TestUserRegistry,
   type TestUserContext,
 } from './helpers/supabaseTestClients';
-import { createBookableSession, storeSlip } from './helpers/fixtures';
+import {
+  createBookableSession,
+  createSession,
+  futureIsoRange,
+  storeSlip,
+} from './helpers/fixtures';
+import { openTransaction } from './helpers/openTransaction';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -353,6 +359,115 @@ describe('Booking database rules (#692 #694 #695 #697 #699 #701)', () => {
 
       expect(blank.data?.guest_name).toBe('น'.repeat(100));
       expect(sent.data?.guest_name).toBe('น'.repeat(100));
+    });
+  });
+
+  describe('#699 own Listing, Check-in window and early Review', () => {
+    it('refuses a Booking from the Studio owner', async () => {
+      const freeListing = await setup();
+      const paidListing = await setup({ price: 500 });
+
+      const a = await free(freeListing.host, freeListing.sessionId);
+      const b = await paid(paidListing.host, paidListing.sessionId);
+
+      expect(a.error?.message).toBe('You cannot book your own listing');
+      expect(b.error?.message).toBe('You cannot book your own listing');
+    });
+
+    it('refuses a Review from the Studio owner, also with an old Booking', async () => {
+      const { host, sessionId, listingId } = await setup();
+      const guest = await newGuest();
+      const booked = await free(guest, sessionId);
+      await moveSession(sessionId, -3 * HOUR_MS);
+      // A Booking the owner made before this rule
+      await adminClient
+        .from('bookings')
+        .update({ guest_user_id: host.id })
+        .eq('id', booked.data.id);
+
+      const res = await host.client.rpc('submit_listing_review', {
+        p_listing_id: listingId,
+        p_rating: 5,
+      });
+
+      expect(res.error?.message).toBe('You cannot review your own listing');
+    });
+
+    it('opens Check-in 12 hours before the start', async () => {
+      const { host, sessionId } = await setup();
+      const booked = await free(await newGuest(), sessionId);
+      const checkIn = () =>
+        host.client.rpc('host_check_in_booking', {
+          p_booking_id: booked.data.id,
+        });
+
+      await moveSession(sessionId, 12 * HOUR_MS + 60_000);
+      const early = await checkIn();
+      await moveSession(sessionId, 12 * HOUR_MS - 60_000);
+      const open = await checkIn();
+
+      expect(early.error?.message).toBe(
+        'Check-in opens 12 hours before the Session starts',
+      );
+      expect(open.error).toBeNull();
+      expect(open.data.status).toBe('checked_in');
+    });
+
+    it('refuses a Review from a Checked In Guest until the Session starts', async () => {
+      const { host, sessionId, listingId } = await setup();
+      const guest = await newGuest();
+      await moveSession(sessionId, 2 * HOUR_MS);
+      const booked = await free(guest, sessionId);
+      const checkedIn = await host.client.rpc('host_check_in_booking', {
+        p_booking_id: booked.data.id,
+      });
+      expect(checkedIn.error).toBeNull();
+      const review = () =>
+        guest.client.rpc('submit_listing_review', {
+          p_listing_id: listingId,
+          p_rating: 5,
+        });
+
+      const early = await review();
+      await moveSession(sessionId, -60_000);
+      const started = await review();
+
+      expect(early.error?.message).toBe(
+        'Only verified guests who have checked in or completed a confirmed session can review this listing',
+      );
+      expect(started.error).toBeNull();
+    });
+
+    it('keeps an old Booking over the limits able to change status', async () => {
+      const { host, listingId, sessionId } = await setup();
+      const guest = await newGuest();
+      const second = await createSession(host.client, listingId, {
+        ...futureIsoRange(5),
+      });
+      const booked = [
+        await free(guest, sessionId),
+        await free(guest, second),
+      ].map((res) => res.data);
+      await moveSession(sessionId, 2 * HOUR_MS);
+      // Old rows predate the trigger, so only the database owner can make one
+      const tx = await openTransaction(
+        `alter table public.bookings disable trigger user;
+         update public.bookings
+            set guest_name = repeat('a', 300), guest_contact = '-', guest_note = repeat('a', 900)
+          where session_id in ('${sessionId}', '${second}');
+         alter table public.bookings enable trigger user`,
+      );
+      await tx.commit();
+
+      const checkedIn = await host.client.rpc('host_check_in_booking', {
+        p_booking_id: booked[0].id,
+      });
+      const cancelled = await guest.client.rpc('guest_cancel_booking', {
+        p_booking_id: booked[1].id,
+      });
+
+      expect(checkedIn.error).toBeNull();
+      expect(cancelled.error).toBeNull();
     });
   });
 });

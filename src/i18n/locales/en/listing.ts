@@ -20,6 +20,10 @@ const listing = {
     signInToBook: 'SIGN IN TO BOOK',
     bookNow: 'BOOK NOW',
   },
+  ownBar: {
+    title: 'This is your listing',
+    manage: 'MANAGE LISTING',
+  },
   rows: {
     aboutTitle: 'About this listing',
     whatYouDo: "What you'll do",

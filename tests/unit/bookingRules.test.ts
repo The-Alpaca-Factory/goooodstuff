@@ -3,6 +3,7 @@ import {
   cutGuestName,
   validateGuestDetails,
 } from '../../src/utils/guestDetails';
+import { checkInOpensAt } from '../../src/utils/checkInWindow';
 
 const ok = { name: 'Nok', contact: '081-234-5678', note: '' };
 
@@ -40,5 +41,16 @@ describe('Guest detail limits', () => {
 
   it('cuts a profile name to 100 characters without splitting one', () => {
     expect(cutGuestName('🙂'.repeat(120))).toBe('🙂'.repeat(100));
+  });
+});
+
+describe('Check-in window', () => {
+  const now = Date.parse('2026-08-20T00:00:00Z');
+
+  it('gives the opening time only while Check-in is closed', () => {
+    expect(checkInOpensAt('2026-08-20T12:00:01Z', now)).toBe(
+      '2026-08-20T00:00:01.000Z',
+    );
+    expect(checkInOpensAt('2026-08-20T12:00:00Z', now)).toBeNull();
   });
 });
