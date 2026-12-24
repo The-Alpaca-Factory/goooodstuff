@@ -4,7 +4,6 @@ import type { StudioRow } from '../lib/supabase';
 import type { NormalizedStudioProfileInput } from '../utils/studioProfile';
 import type {
   AnalyticsConsent,
-  Booking,
   UserProfile,
   SignUpOnboardingInput,
 } from '../types';
@@ -29,24 +28,15 @@ export interface SavedSlice {
   isSaved: (slug: string) => boolean;
 }
 
-export interface BookingsSlice {
-  bookings: Booking[];
-  getBookingById: (id: string | undefined) => Booking | undefined;
-}
-
 export interface ProfileSlice {
   profile: UserProfile;
   analyticsConsent: AnalyticsConsent | null;
 }
 
-export type AppStoreContextValue = AppActions &
-  SavedSlice &
-  BookingsSlice &
-  ProfileSlice;
+export type AppStoreContextValue = AppActions & SavedSlice & ProfileSlice;
 
 export const AppActionsContext = createContext<AppActions | null>(null);
 export const SavedContext = createContext<SavedSlice | null>(null);
-export const BookingsContext = createContext<BookingsSlice | null>(null);
 export const ProfileContext = createContext<ProfileSlice | null>(null);
 
 function useRequired<T>(ctx: Context<T | null>): T {
@@ -59,22 +49,19 @@ function useRequired<T>(ctx: Context<T | null>): T {
 
 export const useAppActions = () => useRequired(AppActionsContext);
 export const useSavedSlice = () => useRequired(SavedContext);
-export const useBookingsSlice = () => useRequired(BookingsContext);
 export const useProfileSlice = () => useRequired(ProfileContext);
 
 // Re-renders on any store change; prefer the slice hooks in always-mounted components
 export function useAppStore(): AppStoreContextValue {
   const actions = useAppActions();
   const saved = useSavedSlice();
-  const bookings = useBookingsSlice();
   const profile = useProfileSlice();
   return useMemo(
     () => ({
       ...actions,
       ...saved,
-      ...bookings,
       ...profile,
     }),
-    [actions, saved, bookings, profile],
+    [actions, saved, profile],
   );
 }

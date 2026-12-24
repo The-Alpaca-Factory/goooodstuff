@@ -3,6 +3,7 @@ const TEXTS: Record<string, string> = {
   invalid_credentials: 'Invalid login credentials',
   email_not_confirmed: 'Email not confirmed',
   otp_expired: 'Token has expired or is invalid',
+  reauthentication_not_valid: 'Token has expired or is invalid',
   user_already_exists: 'User already registered',
   over_email_send_rate_limit: 'email rate limit exceeded',
   over_request_rate_limit: 'Request rate limit reached',

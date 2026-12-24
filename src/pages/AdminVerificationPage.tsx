@@ -89,8 +89,8 @@ export function AdminVerificationPage() {
   };
 
   const counts = useMemo(
-    () => countApplicationsByStatus(applications),
-    [applications],
+    () => (queue.data ? countApplicationsByStatus(queue.data) : null),
+    [queue.data],
   );
 
   // The tabs never select unverified
@@ -177,11 +177,23 @@ export function AdminVerificationPage() {
   const filterTabs: Array<{
     id: StudioVerificationStatus;
     label: string;
-    count: number;
+    count: number | null;
   }> = [
-    { id: 'pending', label: t('status.pending'), count: counts.pending },
-    { id: 'approved', label: t('status.approved'), count: counts.approved },
-    { id: 'rejected', label: t('status.rejected'), count: counts.rejected },
+    {
+      id: 'pending',
+      label: t('status.pending'),
+      count: counts?.pending ?? null,
+    },
+    {
+      id: 'approved',
+      label: t('status.approved'),
+      count: counts?.approved ?? null,
+    },
+    {
+      id: 'rejected',
+      label: t('status.rejected'),
+      count: counts?.rejected ?? null,
+    },
   ];
 
   return (
@@ -242,7 +254,14 @@ export function AdminVerificationPage() {
                   className="mt-0.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{t(loadError)}</span>
+                <span className="flex-1">{t(loadError)}</span>
+                <button
+                  type="button"
+                  onClick={() => void queue.refetch()}
+                  className="shrink-0 font-bold underline underline-offset-4"
+                >
+                  {t('common:retry')}
+                </button>
               </div>
             )}
 
@@ -257,7 +276,8 @@ export function AdminVerificationPage() {
                   {t('loading')}
                 </p>
               </div>
-            ) : filteredApplications.length === 0 ? (
+            ) : queue.data ===
+              undefined ? null : filteredApplications.length === 0 ? (
               <div className="mt-6 rounded-3xl border border-dashed border-border bg-secondary/40 px-6 py-10 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-muted-foreground shadow-2xs ring-1 ring-border">
                   {filter === 'pending' ? (

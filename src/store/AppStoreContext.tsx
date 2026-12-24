@@ -11,15 +11,12 @@ import {
   STORAGE_KEY,
   type PersistedState,
 } from './persistedState';
-import type { StoreState } from './storeActionDeps';
 import { useToastActions } from './toast';
 import {
   AppActionsContext,
-  BookingsContext,
   ProfileContext,
   SavedContext,
   type AppActions,
-  type BookingsSlice,
   type ProfileSlice,
   type SavedSlice,
 } from './appStore';
@@ -49,11 +46,11 @@ export function AppStoreProvider({
   const { authLoading, forcedSignOutCount, user } = useAuthSession();
   const { dbProfile, dbStudio } = useAccount();
 
-  const [state, setState] = useState<StoreState>(() => {
+  const [state, setState] = useState<PersistedState>(() => {
     const initial = loadInitialState();
     // Before the first render, so child effects' first events are not dropped
     setAnalyticsConsent(hasAnalyticsConsent(initial.analyticsConsent));
-    return { ...initial, bookings: [] };
+    return initial;
   });
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -209,15 +206,6 @@ export function AppStoreProvider({
     [state.savedSlugs],
   );
 
-  const bookings = useMemo<BookingsSlice>(
-    () => ({
-      bookings: state.bookings,
-      getBookingById: (id) =>
-        id ? state.bookings.find((b) => b.id === id) : undefined,
-    }),
-    [state.bookings],
-  );
-
   const profile = useMemo<ProfileSlice>(
     () => ({
       profile: state.profile,
@@ -229,11 +217,9 @@ export function AppStoreProvider({
   return (
     <AppActionsContext.Provider value={actions}>
       <SavedContext.Provider value={saved}>
-        <BookingsContext.Provider value={bookings}>
-          <ProfileContext.Provider value={profile}>
-            {children}
-          </ProfileContext.Provider>
-        </BookingsContext.Provider>
+        <ProfileContext.Provider value={profile}>
+          {children}
+        </ProfileContext.Provider>
       </SavedContext.Provider>
     </AppActionsContext.Provider>
   );

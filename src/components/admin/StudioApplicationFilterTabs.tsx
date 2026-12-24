@@ -4,7 +4,7 @@ import type { StudioVerificationStatus } from '../../lib/supabase';
 interface FilterTab {
   id: StudioVerificationStatus;
   label: string;
-  count: number;
+  count: number | null;
 }
 
 interface StudioApplicationFilterTabsProps {
@@ -50,7 +50,7 @@ export function StudioApplicationFilterTabs({
                     : 'bg-secondary text-foreground'
                 }`}
               >
-                {count}
+                {count ?? '–'}
               </span>
             </button>
           );

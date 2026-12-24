@@ -12,6 +12,7 @@ import {
   saveBookingListOffline,
   saveBookingOffline,
 } from '../services/offlineBookingsSync';
+import { countBookingsByTab } from '../utils/bookingsList';
 
 // Stale time 0: Booking Status matters more than saving a request, so a cached Booking shows while a fresh read runs
 export function useMyBookingsQuery() {
@@ -27,6 +28,12 @@ export function useMyBookingsQuery() {
     enabled: !authLoading && userId !== null,
     staleTime: 0,
   });
+}
+
+// The tab counts of My Bookings; null until a read succeeds, so no wrong 0 shows
+export function useBookingTabCounts() {
+  const { data } = useMyBookingsQuery();
+  return data ? countBookingsByTab(data) : null;
 }
 
 export function useBookingQuery(

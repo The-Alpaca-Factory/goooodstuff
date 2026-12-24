@@ -17,6 +17,7 @@ import {
   evaluatePasswordRules,
   passwordsMatch,
 } from '../utils/passwordValidation';
+import { isPasswordPending } from '../utils/passwordPending';
 import { EXAMPLE_GUEST_EMAIL } from '../utils/emailContactValidation';
 import { useAccountTranslation } from '../i18n/useAccountTranslation';
 
@@ -28,8 +29,13 @@ export function OnboardingPage() {
   const navigate = useNavigate();
   const { user } = useAuthSession();
   const { dbProfile } = useAccount();
-  const { sendEmailOtp, verifyEmailOtp, updatePassword, signInWithGoogle } =
-    useAuthActions();
+  const {
+    sendEmailOtp,
+    verifyEmailOtp,
+    updatePassword,
+    sendPasswordCode,
+    signInWithGoogle,
+  } = useAuthActions();
   const hydratedRef = useRef(false);
 
   const initialDraft = readOnboardingDraft(location.state);
@@ -51,6 +57,8 @@ export function OnboardingPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState<UserRole | null>(null);
+  const [codeNeeded, setCodeNeeded] = useState(false);
+  const [passwordCode, setPasswordCode] = useState('');
 
   const [step, setStep] = useState<FlowStep>(() => {
     if (initialDraft?.step === 'role' && initialDraft.name.trim()) {
@@ -65,11 +73,18 @@ export function OnboardingPage() {
     return 'signup';
   });
 
+  // Derived, so it also holds when the saved session arrives after the first render
+  const needsPassword =
+    isPasswordPending(user) && !dbProfile?.onboarding_completed;
+  const shownStep: FlowStep =
+    needsPassword && step !== 'verify' ? 'password' : step;
+
   const form = useAuthFormState();
   const {
     error,
     setError,
     setOauthError,
+    statusMessage,
     setStatusMessage,
     setSubmitting,
     setGoogleLoading,
@@ -104,11 +119,11 @@ export function OnboardingPage() {
   const handleBack = () => {
     setError(null);
     setStatusMessage(null);
-    if (step === 'role') {
+    if (shownStep === 'role') {
       setStep('name');
       return;
     }
-    if (step === 'name') {
+    if (shownStep === 'name') {
       if (user) {
         navigate('/');
         return;
@@ -116,11 +131,12 @@ export function OnboardingPage() {
       setStep(authMethod === 'email' ? 'password' : 'signup');
       return;
     }
-    if (step === 'password') {
-      setStep('verify');
+    if (shownStep === 'password') {
+      // The email code already signed the User in, so there is no code step to go back to
+      navigate('/');
       return;
     }
-    if (step === 'verify') {
+    if (shownStep === 'verify') {
       otp.setCode('');
       setStep('signup');
       return;
@@ -151,6 +167,23 @@ export function OnboardingPage() {
     if (await otp.verify(email)) setStep('password');
   };
 
+  const requestPasswordCode = async () => {
+    setError(null);
+    setStatusMessage(null);
+    const { error: sendError } = await sendPasswordCode();
+    if (sendError) setError(sendError);
+    return !sendError;
+  };
+
+  const handleResendPasswordCode = async () => {
+    if (await requestPasswordCode()) {
+      setPasswordCode('');
+      setStatusMessage(
+        t('resendInfo', { email: user?.email?.trim() || email.trim() }),
+      );
+    }
+  };
+
   const handleSubmitPassword = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const rules = evaluatePasswordRules(password);
@@ -164,12 +197,23 @@ export function OnboardingPage() {
     }
 
     setError(null);
+    setStatusMessage(null);
     if (user) {
       setSubmitting(true);
-      const { error: passwordError } = await updatePassword(password);
+      const result = await updatePassword(
+        password,
+        codeNeeded ? passwordCode : undefined,
+      );
+      if (result.needsCode) {
+        setCodeNeeded(true);
+        setPasswordCode('');
+        await requestPasswordCode();
+        setSubmitting(false);
+        return;
+      }
       setSubmitting(false);
-      if (passwordError) {
-        setError(passwordError);
+      if (result.error) {
+        setError(result.error);
         return;
       }
     }
@@ -191,16 +235,16 @@ export function OnboardingPage() {
   };
 
   const progressPercent =
-    step === 'name' ? 33 : step === 'role' ? 59 : undefined;
+    shownStep === 'name' ? 33 : shownStep === 'role' ? 59 : undefined;
 
   const backLabel = t(
-    step === 'signup'
+    shownStep === 'signup'
       ? 'back.welcome'
-      : step === 'verify'
+      : shownStep === 'verify'
         ? 'back.signUp'
-        : step === 'password'
-          ? 'back.verification'
-          : step === 'name'
+        : shownStep === 'password'
+          ? 'back.welcome'
+          : shownStep === 'name'
             ? 'back.previousStep'
             : 'back.name',
   );
@@ -213,7 +257,7 @@ export function OnboardingPage() {
         progressPercent={progressPercent}
       />
 
-      {step === 'signup' && (
+      {shownStep === 'signup' && (
         <SignUpMethodStep
           email={email}
           submitting={form.submitting}
@@ -230,7 +274,7 @@ export function OnboardingPage() {
         />
       )}
 
-      {step === 'verify' && (
+      {shownStep === 'verify' && (
         <EmailVerifyStep
           email={email.trim()}
           otpCode={otp.code}
@@ -243,7 +287,7 @@ export function OnboardingPage() {
         />
       )}
 
-      {step === 'password' && (
+      {shownStep === 'password' && (
         <CreatePasswordStep
           password={password}
           confirmPassword={confirmPassword}
@@ -258,10 +302,24 @@ export function OnboardingPage() {
             form.clearErrorOnEdit();
           }}
           onSubmit={(e) => void handleSubmitPassword(e)}
+          emailCode={
+            codeNeeded
+              ? {
+                  email: user?.email?.trim() || email.trim(),
+                  value: passwordCode,
+                  statusMessage,
+                  onChange: (value) => {
+                    setPasswordCode(value);
+                    form.clearErrorOnEdit();
+                  },
+                  onResend: () => void handleResendPasswordCode(),
+                }
+              : undefined
+          }
         />
       )}
 
-      {step === 'name' && (
+      {shownStep === 'name' && (
         <NameStep
           name={name}
           onChangeName={setName}
@@ -270,7 +328,7 @@ export function OnboardingPage() {
         />
       )}
 
-      {step === 'role' && (
+      {shownStep === 'role' && (
         <RoleStep
           role={role}
           onSelectRole={setRole}

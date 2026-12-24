@@ -19,6 +19,7 @@ interface ListingBookBarProps {
   bookPath: string;
   origin: ListingOrigin;
   requiresSignIn?: boolean;
+  noDates?: boolean;
 }
 
 export function ListingBookBar({
@@ -27,6 +28,7 @@ export function ListingBookBar({
   bookPath,
   origin,
   requiresSignIn = false,
+  noDates = false,
 }: ListingBookBarProps) {
   const { t } = useListingTranslation();
   const language = useLanguage();
@@ -52,20 +54,26 @@ export function ListingBookBar({
             {priceSubtext}
           </p>
         </div>
-        <Link
-          to={targetUrl}
-          state={linkState}
-          className="gs-btn flex-1 bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
-        >
-          {requiresSignIn ? (
-            <>
-              <Lock size={15} strokeWidth={2.3} aria-hidden="true" />
-              <span>{t('bookBar.signInToBook')}</span>
-            </>
-          ) : (
-            t('bookBar.bookNow')
-          )}
-        </Link>
+        {noDates ? (
+          <p className="flex-1 rounded-2xl bg-secondary px-4 py-3.5 text-center text-sm font-bold text-foreground">
+            {t('bookBar.noDates')}
+          </p>
+        ) : (
+          <Link
+            to={targetUrl}
+            state={linkState}
+            className="gs-btn flex-1 bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
+          >
+            {requiresSignIn ? (
+              <>
+                <Lock size={15} strokeWidth={2.3} aria-hidden="true" />
+                <span>{t('bookBar.signInToBook')}</span>
+              </>
+            ) : (
+              t('bookBar.bookNow')
+            )}
+          </Link>
+        )}
       </div>
     </div>
   );

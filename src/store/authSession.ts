@@ -52,10 +52,12 @@ export function startAuthSession(
   let startupDone = false;
   let unsubscribe: (() => void) | null = null;
   let stopWaiting: (() => void) | null = null;
+  let clientLoaded = false;
 
   void loadClient()
     .then(async (client) => {
       if (!active) return;
+      clientLoaded = true;
       const {
         data: { subscription },
       } = client.auth.onAuthStateChange((_event, nextSession) => {
@@ -131,11 +133,13 @@ export function startAuthSession(
       }
     })
     .catch(() => {
-      // A failed startup settles signed out so the app never hangs on the loader
-      if (active) {
-        startupDone = true;
-        handlers.onSettled();
-      }
+      if (!active) return;
+      // Without the supabase-js chunk there is no verdict from the server, so a saved session stays, as after a stalled refresh
+      const storedUserId = clientLoaded ? null : env.storedUserId();
+      if (storedUserId) handlers.onOfflineSession?.(storedUserId);
+      // A failed startup settles so the app never hangs on the loader
+      startupDone = true;
+      handlers.onSettled();
     });
 
   return () => {

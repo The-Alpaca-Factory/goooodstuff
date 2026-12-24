@@ -32,6 +32,7 @@ export function GooodStuffLogo({
   return (
     <div
       className={`inline-flex flex-col items-center select-none ${className}`}
+      role="img"
       aria-label="Goooodstuff"
     >
       <svg

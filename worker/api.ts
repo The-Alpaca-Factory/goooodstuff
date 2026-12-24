@@ -133,6 +133,13 @@ const guard = every(
   rateLimitPerUser,
 );
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Postgres rejects a malformed uuid with an error, which would read as a server fault (#710)
+async function ifBookingId<T>(id: string, handle: () => Promise<T>) {
+  return UUID.test(id) ? handle() : apiError('Booking not found', 404);
+}
+
 // Runs before validator('json'), which would otherwise throw its own 400 for malformed JSON
 function requireParsableJson(message: string): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
@@ -251,7 +258,10 @@ export const app = new Hono<ApiEnv>()
     guard,
     requireParsableJson('Invalid JSON body'),
     jsonPayload(parseBookingLifecyclePayload),
-    (c) => handleBookingLifecycle(c.req.valid('json'), routeContext(c)),
+    (c) =>
+      ifBookingId(c.req.valid('json').bookingId, () =>
+        handleBookingLifecycle(c.req.valid('json'), routeContext(c)),
+      ),
   )
   .post(
     '/api/listing-video/resolve',
@@ -280,10 +290,12 @@ export const app = new Hono<ApiEnv>()
     guard,
     requireParsableJson('Invalid JSON body'),
     (c) =>
-      handleVerifySlip(
-        c.req.param('id'),
-        readStubCode(c.req.raw),
-        routeContext(c),
+      ifBookingId(c.req.param('id'), () =>
+        handleVerifySlip(
+          c.req.param('id'),
+          readStubCode(c.req.raw),
+          routeContext(c),
+        ),
       ),
   );
 
