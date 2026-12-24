@@ -89,8 +89,8 @@ export function AdminVerificationPage() {
   };
 
   const counts = useMemo(
-    () => countApplicationsByStatus(applications),
-    [applications],
+    () => (queue.data ? countApplicationsByStatus(queue.data) : null),
+    [queue.data],
   );
 
   // The tabs never select unverified
@@ -177,11 +177,23 @@ export function AdminVerificationPage() {
   const filterTabs: Array<{
     id: StudioVerificationStatus;
     label: string;
-    count: number;
+    count: number | null;
   }> = [
-    { id: 'pending', label: t('status.pending'), count: counts.pending },
-    { id: 'approved', label: t('status.approved'), count: counts.approved },
-    { id: 'rejected', label: t('status.rejected'), count: counts.rejected },
+    {
+      id: 'pending',
+      label: t('status.pending'),
+      count: counts?.pending ?? null,
+    },
+    {
+      id: 'approved',
+      label: t('status.approved'),
+      count: counts?.approved ?? null,
+    },
+    {
+      id: 'rejected',
+      label: t('status.rejected'),
+      count: counts?.rejected ?? null,
+    },
   ];
 
   return (

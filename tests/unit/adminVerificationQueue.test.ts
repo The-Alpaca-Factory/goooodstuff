@@ -128,6 +128,10 @@ const tab = (label: string) =>
   [...container.querySelectorAll('[role="tab"]')].find((b) =>
     b.textContent?.startsWith(label),
   );
+const tabCounts = () =>
+  [...container.querySelectorAll('[role="tab"]')].map(
+    (b) => b.lastElementChild?.textContent,
+  );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -333,10 +337,12 @@ describe('Host Verification queue', () => {
         const alert = container.querySelector('[role="alert"]');
         expect(alert).not.toBeNull();
         expect(text()).not.toContain(emptyTitle);
+        expect(tabCounts()).toEqual(['–', '–', '–']);
         await click(button(t('common:retry')));
         expect(mocks.listStudioApplications).toHaveBeenCalledTimes(2);
         expect(container.querySelector('[role="alert"]')).toBeNull();
         expect(text()).toContain(emptyTitle);
+        expect(tabCounts()).toEqual(['0', '0', '0']);
       } finally {
         await act(async () => void (await changeAppLanguage('en')));
       }
