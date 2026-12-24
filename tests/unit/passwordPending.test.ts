@@ -208,6 +208,35 @@ describe('a password that a sign-up still has to set (#702)', () => {
     expect(onPasswordStep()).toBe(false);
   });
 
+  it('disables Resend while a new code is sending (#721)', async () => {
+    signedIn(emailUser(true));
+    await render();
+    await fillPassword();
+    mocks.updateUser.mockImplementationOnce(async () => ({
+      data: {},
+      error: { code: 'reauthentication_needed', message: 'reauth' },
+    }));
+    await submit();
+    let sent: () => void = () => {};
+    mocks.reauthenticate.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          sent = () => resolve({ error: null });
+        }),
+    );
+    const resend = () =>
+      [...container.querySelectorAll('button')].find(
+        (b) => b.textContent === 'Resend',
+      )!;
+    await act(async () => resend().click());
+    expect(resend().disabled).toBe(true);
+    await act(async () => resend().click());
+    expect(mocks.reauthenticate).toHaveBeenCalledTimes(2);
+
+    await act(async () => sent());
+    expect(resend().disabled).toBe(false);
+  });
+
   it('leaves onboarding on Back right after the email code, not to the code step', async () => {
     mocks.auth = { authLoading: false, user: null };
     mocks.verifyOtp.mockImplementationOnce(async () => ({

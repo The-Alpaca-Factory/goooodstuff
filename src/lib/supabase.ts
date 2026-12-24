@@ -1,6 +1,8 @@
 import type { SupabaseClient as BaseSupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 import { connectivity, reportingFetch } from './connectivity';
+import { dropStaleUserAnswers } from './staleAuthAnswers';
+import { readStoredAccessToken } from './storedAuthUser';
 
 type SupabaseClient = BaseSupabaseClient<Database>;
 
@@ -103,7 +105,11 @@ export function getSupabase(): Promise<SupabaseClient> {
     ({ createClient }) => {
       restoreEmailLinkHash();
       const client = createClient<Database>(supabaseUrl, supabaseAnonKey, {
-        global: { fetch: reportingFetch },
+        global: {
+          fetch: dropStaleUserAnswers(reportingFetch, () =>
+            readStoredAccessToken(supabaseUrl),
+          ),
+        },
         auth: {
           persistSession: true,
           autoRefreshToken: true,

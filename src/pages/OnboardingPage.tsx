@@ -59,6 +59,7 @@ export function OnboardingPage() {
   const [role, setRole] = useState<UserRole | null>(null);
   const [codeNeeded, setCodeNeeded] = useState(false);
   const [passwordCode, setPasswordCode] = useState('');
+  const [resendingCode, setResendingCode] = useState(false);
 
   const [step, setStep] = useState<FlowStep>(() => {
     if (initialDraft?.step === 'role' && initialDraft.name.trim()) {
@@ -176,12 +177,14 @@ export function OnboardingPage() {
   };
 
   const handleResendPasswordCode = async () => {
+    setResendingCode(true);
     if (await requestPasswordCode()) {
       setPasswordCode('');
       setStatusMessage(
         t('resendInfo', { email: user?.email?.trim() || email.trim() }),
       );
     }
+    setResendingCode(false);
   };
 
   const handleSubmitPassword = async (e: FormEvent<HTMLFormElement>) => {
@@ -308,6 +311,7 @@ export function OnboardingPage() {
                   email: user?.email?.trim() || email.trim(),
                   value: passwordCode,
                   statusMessage,
+                  resending: resendingCode,
                   onChange: (value) => {
                     setPasswordCode(value);
                     form.clearErrorOnEdit();
