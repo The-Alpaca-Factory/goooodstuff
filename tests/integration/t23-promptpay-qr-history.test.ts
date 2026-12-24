@@ -34,6 +34,7 @@ describe('T23 (#609): Static PromptPay QR history', () => {
   let slipGuest: TestUserContext;
   let adminUser: TestUserContext;
   let studioId = '';
+  const studioIds: string[] = [];
   let sessionCount = 0;
 
   const qrUrl = () => `https://example.com/qr-${uniqueSuffix()}.png`;
@@ -70,6 +71,17 @@ describe('T23 (#609): Static PromptPay QR history', () => {
     return id;
   }
 
+  // A default QR reaches every Listing of its Studio, so a test that sets one gets its own Studio: a failed test then leaves nothing for the others
+  async function newOwnStudio() {
+    const owner = await registry.createUser({
+      label: 't23-default',
+      displayName: 'T23 default',
+    });
+    const id = await createStudio(owner, { approvedBy: adminUser });
+    studioIds.push(id);
+    return { owner, studioId: id };
+  }
+
   async function currentQrId(listingId: string): Promise<string> {
     const { data, error } = await admin
       .from('listings')
@@ -90,9 +102,9 @@ describe('T23 (#609): Static PromptPay QR history', () => {
     return data ?? [];
   }
 
-  async function newSession(listingId: string) {
+  async function newSession(listingId: string, owner = host) {
     sessionCount += 1;
-    return createSession(host.client, listingId, {
+    return createSession(owner.client, listingId, {
       ...futureIsoRange(3 + sessionCount, 4),
       capacity: 4,
     });
@@ -118,9 +130,10 @@ describe('T23 (#609): Static PromptPay QR history', () => {
     listingId: string,
     qrId?: string,
     as: TestUserContext = guest,
+    owner: TestUserContext = host,
   ) {
     const { data, error } = await tryBook(
-      await newSession(listingId),
+      await newSession(listingId, owner),
       qrId,
       as,
     );
@@ -203,11 +216,12 @@ describe('T23 (#609): Static PromptPay QR history', () => {
       registry.createUser({ label: 't23-slip', displayName: 'Slip' }),
     ]);
     studioId = await createStudio(host, { approvedBy: adminUser });
+    studioIds.push(studioId);
     await createStudio(otherHost, { approvedBy: adminUser });
   });
 
   afterAll(async () => {
-    await admin.from('bookings').delete().eq('studio_id', studioId);
+    await admin.from('bookings').delete().in('studio_id', studioIds);
     await registry.cleanupAll();
   });
 
@@ -239,19 +253,20 @@ describe('T23 (#609): Static PromptPay QR history', () => {
   });
 
   it('follows the Studio default fallback, also after it is cleared', async () => {
+    const { owner, studioId: ownStudioId } = await newOwnStudio();
     const setDefault = async (url: string | null, target: string | null) => {
-      const { error } = await host.client
+      const { error } = await owner.client
         .from('studios')
         .update({
           default_promptpay_qr_url: url,
           default_promptpay_target_type: target ? 'phone' : null,
           default_promptpay_target: target,
         })
-        .eq('id', studioId);
+        .eq('id', ownStudioId);
       expect(error).toBeNull();
     };
     await setDefault(qrUrl(), OLD.target);
-    const { id: listingId } = await createListing(host.client, studioId, {
+    const { id: listingId } = await createListing(owner.client, ownStudioId, {
       price: 500,
       max_group_size: 4,
       promptpay_qr_url: null,
@@ -260,12 +275,12 @@ describe('T23 (#609): Static PromptPay QR history', () => {
 
     await setDefault(qrUrl(), NEW.target);
     expect(await historyOf(listingId)).toHaveLength(2);
-    const swapped = await book(listingId, first);
+    const swapped = await book(listingId, first, guest, owner);
     expect(swapped.paid_to_previous_qr).toBe(true);
     expect(await targetOf(swapped.id)).toBe(OLD.target);
 
     await setDefault(null, null);
-    const cleared = await book(listingId, first);
+    const cleared = await book(listingId, first, guest, owner);
     expect(cleared.paid_to_previous_qr).toBe(true);
   });
 
@@ -326,9 +341,13 @@ describe('T23 (#609): Static PromptPay QR history', () => {
   });
 
   // Books the old QR while the swap is written but not committed
-  async function bookDuringSwap(listingId: string, swapSql: string) {
+  async function bookDuringSwap(
+    listingId: string,
+    swapSql: string,
+    owner = host,
+  ) {
     const shown = await currentQrId(listingId);
-    const sessionId = await newSession(listingId);
+    const sessionId = await newSession(listingId, owner);
     const swap = await openTransaction(swapSql);
     try {
       let settled = false;
@@ -365,16 +384,17 @@ describe('T23 (#609): Static PromptPay QR history', () => {
   });
 
   it('makes a Booking wait for a Studio default QR swap in progress', async () => {
-    const { error } = await host.client
+    const { owner, studioId: ownStudioId } = await newOwnStudio();
+    const { error } = await owner.client
       .from('studios')
       .update({
         default_promptpay_qr_url: qrUrl(),
         default_promptpay_target_type: OLD.type,
         default_promptpay_target: OLD.target,
       })
-      .eq('id', studioId);
+      .eq('id', ownStudioId);
     expect(error).toBeNull();
-    const { id: listingId } = await createListing(host.client, studioId, {
+    const { id: listingId } = await createListing(owner.client, ownStudioId, {
       price: 500,
       max_group_size: 4,
       promptpay_qr_url: null,
@@ -382,21 +402,12 @@ describe('T23 (#609): Static PromptPay QR history', () => {
 
     const booking = await bookDuringSwap(
       listingId,
-      `update public.studios set default_promptpay_qr_url = '${qrUrl()}', default_promptpay_target = '${NEW.target}' where id = '${studioId}'`,
+      `update public.studios set default_promptpay_qr_url = '${qrUrl()}', default_promptpay_target = '${NEW.target}' where id = '${ownStudioId}'`,
+      owner,
     );
 
     expect(booking.paid_to_previous_qr).toBe(true);
     expect(await targetOf(booking.id)).toBe(OLD.target);
-    // Other tests expect a Studio with no default QR
-    const cleared = await host.client
-      .from('studios')
-      .update({
-        default_promptpay_qr_url: null,
-        default_promptpay_target_type: null,
-        default_promptpay_target: null,
-      })
-      .eq('id', studioId);
-    expect(cleared.error).toBeNull();
   });
 
   it('keeps the history private', async () => {
