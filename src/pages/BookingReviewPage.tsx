@@ -35,7 +35,7 @@ import {
 } from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
-import type { GuestDetailsValues } from '../utils/guestDetails';
+import { cutGuestName, type GuestDetailsValues } from '../utils/guestDetails';
 import {
   clampGuestsToSeats,
   computeBookingTotal,
@@ -161,11 +161,12 @@ export default function BookingReviewPage() {
   );
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
   const [defaultValues] = useState<GuestDetailsValues>(() => ({
-    name:
+    name: cutGuestName(
       guestFromState.name ||
-      dbProfile?.display_name?.trim() ||
-      ownProfileName(profile, user?.id) ||
-      '',
+        dbProfile?.display_name?.trim() ||
+        ownProfileName(profile, user?.id) ||
+        '',
+    ),
     contact:
       guestFromState.contact ||
       resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact),
@@ -187,7 +188,9 @@ export default function BookingReviewPage() {
       !form.getFieldValue('name') &&
       !form.getFieldMeta('name')?.isDirty
     ) {
-      form.setFieldValue('name', dbName, { dontUpdateMeta: true });
+      form.setFieldValue('name', cutGuestName(dbName), {
+        dontUpdateMeta: true,
+      });
     }
   }, [form, dbProfile?.display_name, profile, user?.id]);
 
@@ -361,11 +364,12 @@ export default function BookingReviewPage() {
     const trimmedContact = contact.trim();
     setSubmitError(null);
 
-    const resolvedName =
+    const resolvedName = cutGuestName(
       name.trim() ||
-      dbProfile?.display_name?.trim() ||
-      ownProfileName(profile, user?.id) ||
-      'Guest';
+        dbProfile?.display_name?.trim() ||
+        ownProfileName(profile, user?.id) ||
+        'Guest',
+    );
     const trimmedNote = note.trim();
 
     if (!user) {

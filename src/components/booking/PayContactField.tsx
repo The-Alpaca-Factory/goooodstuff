@@ -1,5 +1,6 @@
 import { Phone } from 'lucide-react';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
+import { GUEST_CONTACT_MAX } from '../../utils/guestDetails';
 
 interface PayContactFieldProps {
   value: string;
@@ -20,6 +21,7 @@ export function PayContactField({ value, onChange }: PayContactFieldProps) {
       <input
         id="pay-guest-contact"
         type="text"
+        maxLength={GUEST_CONTACT_MAX}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={t('pay.contactPlaceholder')}

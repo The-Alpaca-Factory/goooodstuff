@@ -1,4 +1,9 @@
 import { AlertCircle, CheckCircle2, Loader2, UserPlus, X } from 'lucide-react';
+import {
+  GUEST_CONTACT_MAX,
+  GUEST_NAME_MAX,
+  GUEST_NOTE_MAX,
+} from '../../utils/guestDetails';
 import type { Booking, Listing } from '../../types';
 import { useWalkInForm } from './useWalkInForm';
 import { WalkInParticipants } from './WalkInParticipants';
@@ -16,6 +21,15 @@ interface AddWalkInModalProps {
     checkedIn: boolean;
     booking?: Booking;
   }) => void;
+}
+
+function WalkInFieldError({ error }: { error: unknown }) {
+  if (typeof error !== 'string') return null;
+  return (
+    <p role="alert" className="mt-1 text-[12px] font-medium text-destructive">
+      {hostErrorText(error)}
+    </p>
+  );
 }
 
 export function AddWalkInModal({
@@ -142,6 +156,7 @@ export function AddWalkInModal({
                           id="walkin-guest-name"
                           type="text"
                           autoFocus
+                          maxLength={GUEST_NAME_MAX}
                           disabled={submitting}
                           value={field.state.value}
                           onChange={(e) => field.handleChange(e.target.value)}
@@ -175,15 +190,20 @@ export function AddWalkInModal({
                 </label>
                 <form.Field name="guestContact">
                   {(field) => (
-                    <input
-                      id="walkin-guest-contact"
-                      type="text"
-                      disabled={submitting}
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      placeholder={t('walkIn.contactPlaceholder')}
-                      className="mt-1.5 w-full rounded-2xl border border-border bg-white px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-                    />
+                    <>
+                      <input
+                        id="walkin-guest-contact"
+                        type="text"
+                        disabled={submitting}
+                        maxLength={GUEST_CONTACT_MAX}
+                        aria-invalid={field.state.meta.errors.length > 0}
+                        value={field.state.value}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                        placeholder={t('walkIn.contactPlaceholder')}
+                        className="mt-1.5 w-full rounded-2xl border border-border bg-white px-4 py-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
+                      />
+                      <WalkInFieldError error={field.state.meta.errors[0]} />
+                    </>
                   )}
                 </form.Field>
               </div>
@@ -226,15 +246,19 @@ export function AddWalkInModal({
                 </label>
                 <form.Field name="guestNote">
                   {(field) => (
-                    <textarea
-                      id="walkin-guest-note"
-                      rows={2}
-                      disabled={submitting}
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      placeholder={t('walkIn.notesPlaceholder')}
-                      className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-2.5 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
-                    />
+                    <>
+                      <textarea
+                        id="walkin-guest-note"
+                        rows={2}
+                        disabled={submitting}
+                        maxLength={GUEST_NOTE_MAX}
+                        value={field.state.value}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                        placeholder={t('walkIn.notesPlaceholder')}
+                        className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-white px-4 py-2.5 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground"
+                      />
+                      <WalkInFieldError error={field.state.meta.errors[0]} />
+                    </>
                   )}
                 </form.Field>
               </div>

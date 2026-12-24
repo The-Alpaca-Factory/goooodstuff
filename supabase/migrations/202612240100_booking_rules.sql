@@ -86,6 +86,16 @@ begin
     v_guest_name := coalesce(nullif(trim(v_guest_name), ''), 'Guest');
   end if;
 
+  -- #701: a long name from the profile is cut, not refused
+  if char_length(v_guest_name) > 100 and exists (
+    select 1
+      from public.profiles p
+     where p.id = v_user_id
+       and v_guest_name in (trim(p.display_name), trim(p.email))
+  ) then
+    v_guest_name := left(v_guest_name, 100);
+  end if;
+
   -- Lock the target Session row exclusively to serialize concurrent seat claims
   select
     s.id as session_id,
@@ -345,6 +355,16 @@ begin
      where p.id = v_user_id;
 
     v_guest_name := coalesce(nullif(trim(v_guest_name), ''), 'Guest');
+  end if;
+
+  -- #701: a long name from the profile is cut, not refused
+  if char_length(v_guest_name) > 100 and exists (
+    select 1
+      from public.profiles p
+     where p.id = v_user_id
+       and v_guest_name in (trim(p.display_name), trim(p.email))
+  ) then
+    v_guest_name := left(v_guest_name, 100);
   end if;
 
   -- A QR swap waits for this Booking, so "current or previous QR" cannot change under it. Listing before Studio before Session.
@@ -694,3 +714,45 @@ begin
   return v_booking;
 end;
 $$;
+
+-- #701: a trigger, so an old Booking over a limit can still change status.
+create or replace function public.check_booking_guest_fields()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if (tg_op = 'INSERT' or new.guest_name is distinct from old.guest_name)
+     and char_length(new.guest_name) > 100 then
+    raise exception 'Guest name must be 100 characters or fewer'
+      using errcode = '23514';
+  end if;
+
+  if tg_op = 'INSERT' or new.guest_contact is distinct from old.guest_contact then
+    if char_length(new.guest_contact) > 100 then
+      raise exception 'Guest contact must be 100 characters or fewer'
+        using errcode = '23514';
+    end if;
+    -- The ICU collation knows letters and digits of every script, whatever the database locale is
+    if new.guest_contact <> '' and new.guest_contact !~ ('[[:alnum:]]' collate "und-x-icu") then
+      raise exception 'Guest contact must include a letter or a number'
+        using errcode = '23514';
+    end if;
+  end if;
+
+  if (tg_op = 'INSERT' or new.guest_note is distinct from old.guest_note)
+     and char_length(new.guest_note) > 280 then
+    raise exception 'Guest note must be 280 characters or fewer'
+      using errcode = '23514';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.check_booking_guest_fields() from public, anon, authenticated;
+
+drop trigger if exists check_booking_guest_fields on public.bookings;
+create trigger check_booking_guest_fields
+  before insert or update of guest_name, guest_contact, guest_note on public.bookings
+  for each row execute function public.check_booking_guest_fields();

@@ -260,4 +260,99 @@ describe('Booking database rules (#692 #694 #695 #697 #699 #701)', () => {
       expect(await seats(sessionId)).toBe(2);
     });
   });
+
+  describe('#701 Guest name, contact and note limits', () => {
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [
+        { p_guest_name: 'a'.repeat(101) },
+        'Guest name must be 100 characters or fewer',
+      ],
+      [
+        { p_guest_contact: '1'.repeat(101) },
+        'Guest contact must be 100 characters or fewer',
+      ],
+      [
+        { p_guest_note: 'a'.repeat(281) },
+        'Guest note must be 280 characters or fewer',
+      ],
+      [
+        { p_guest_contact: '-' },
+        'Guest contact must include a letter or a number',
+      ],
+      [
+        { p_guest_contact: '@ 🙂 ()+' },
+        'Guest contact must include a letter or a number',
+      ],
+    ];
+
+    it.each(cases)(
+      'refuses %o on every kind of Booking',
+      async (args, text) => {
+        const freeListing = await setup();
+        const paidListing = await setup({ price: 500 });
+        const guest = await newGuest();
+
+        const results = [
+          await free(guest, freeListing.sessionId, args),
+          await paid(guest, paidListing.sessionId, args),
+          await freeListing.host.client.rpc('host_add_walk_in_guest', {
+            p_session_id: freeListing.sessionId,
+            p_guest_name: 'Walk in',
+            p_guest_contact: '0815550199',
+            p_adults: 1,
+            p_youths: 0,
+            ...args,
+          }),
+        ];
+
+        for (const res of results) expect(res.error?.message).toBe(text);
+        expect(await seats(freeListing.sessionId)).toBe(0);
+        expect(await seats(paidListing.sessionId)).toBe(0);
+      },
+    );
+
+    it('accepts values at the limits, and Thai letters and digits', async () => {
+      const guest = await newGuest();
+      for (const args of [
+        {
+          p_guest_name: 'ก'.repeat(100),
+          p_guest_contact: 'ก'.repeat(100),
+          p_guest_note: 'ก'.repeat(280),
+        },
+        { p_guest_name: 'สมหญิง ใจดี', p_guest_contact: 'ไลน์ไอดี' },
+        { p_guest_contact: '๐๘๑-๕๕๕' },
+      ]) {
+        const { sessionId } = await setup();
+        const res = await free(guest, sessionId, args);
+        expect(res.error).toBeNull();
+      }
+    });
+
+    it('keeps an empty Walk-in contact', async () => {
+      const { host, sessionId } = await setup();
+
+      const res = await host.client.rpc('host_add_walk_in_guest', {
+        p_session_id: sessionId,
+        p_guest_name: 'Walk in',
+        p_guest_contact: '',
+        p_adults: 1,
+        p_youths: 0,
+      });
+
+      expect(res.error).toBeNull();
+    });
+
+    it('cuts a name that comes from the profile to 100', async () => {
+      const longName = 'น'.repeat(120);
+      const guest = await newGuest(longName);
+      const a = await setup();
+      const b = await setup({ price: 500 });
+
+      const blank = await free(guest, a.sessionId, { p_guest_name: '' });
+      const sent = await paid(guest, b.sessionId, { p_guest_name: longName });
+
+      expect(blank.data?.guest_name).toBe('น'.repeat(100));
+      expect(sent.data?.guest_name).toBe('น'.repeat(100));
+    });
+  });
 });

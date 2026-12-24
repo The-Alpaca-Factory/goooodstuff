@@ -2,6 +2,21 @@ import { MessageSquare, Phone, User as UserIcon } from 'lucide-react';
 import type { GuestDetailsForm } from './useGuestDetailsForm';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { bookingErrorText, filledText } from './bookingText';
+import {
+  GUEST_CONTACT_MAX,
+  GUEST_NAME_MAX,
+  GUEST_NOTE_MAX,
+} from '../../utils/guestDetails';
+
+function FieldError({ error }: { error: unknown }) {
+  const { t } = useBookingTranslation();
+  if (typeof error !== 'string') return null;
+  return (
+    <p role="alert" className="mt-1.5 text-[12px] font-medium text-destructive">
+      {bookingErrorText(t, error)}
+    </p>
+  );
+}
 
 interface ReviewGuestDetailsFormProps {
   hostName: string;
@@ -33,11 +48,14 @@ export function ReviewGuestDetailsForm({
               <input
                 id="booking-guest-name"
                 type="text"
+                maxLength={GUEST_NAME_MAX}
+                aria-invalid={field.state.meta.errors.length > 0}
                 value={field.state.value}
                 onChange={(e) => field.handleChange(e.target.value)}
                 placeholder={t('review.guestNamePlaceholder')}
                 className="h-11 w-full rounded-2xl border border-border bg-white px-3.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
               />
+              <FieldError error={field.state.meta.errors[0]} />
             </div>
           )}
         </form.Field>
@@ -61,6 +79,7 @@ export function ReviewGuestDetailsForm({
                   id="booking-guest-contact"
                   type="text"
                   required
+                  maxLength={GUEST_CONTACT_MAX}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value)}
                   placeholder={t('review.contactPlaceholder')}
@@ -115,12 +134,13 @@ export function ReviewGuestDetailsForm({
               <textarea
                 id="booking-guest-note"
                 rows={2}
-                maxLength={280}
+                maxLength={GUEST_NOTE_MAX}
                 value={field.state.value}
                 onChange={(e) => field.handleChange(e.target.value)}
                 placeholder={t('review.notePlaceholder')}
                 className="w-full resize-none rounded-2xl border border-border bg-white px-3.5 py-2.5 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:border-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/10"
               />
+              <FieldError error={field.state.meta.errors[0]} />
             </div>
           )}
         </form.Field>

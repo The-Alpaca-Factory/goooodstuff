@@ -69,6 +69,7 @@ import {
   pickCheckoutTime,
 } from '../utils/bookingSessionSelection';
 import { resolveInitialContact } from '../utils/bookingContact';
+import { cutGuestName, guestContactError } from '../utils/guestDetails';
 import {
   CHECK_BEFORE_PAY_MS,
   findUnavailableReason,
@@ -401,11 +402,12 @@ export default function BookingPayPage() {
     reviewParams.set('options', encodedOptions);
   }
 
-  const guestName =
+  const guestName = cutGuestName(
     guestFromState.name ||
-    dbProfile?.display_name?.trim() ||
-    ownProfileName(profile, user?.id) ||
-    'Guest';
+      dbProfile?.display_name?.trim() ||
+      ownProfileName(profile, user?.id) ||
+      'Guest',
+  );
   const guestNote = guestFromState.note ?? '';
   const startSignIn = () => {
     const guest = updateCheckout(guestFromState, guestContact);
@@ -533,6 +535,12 @@ export default function BookingPayPage() {
       setErrorMsg(
         'Please enter your Thai phone number or LINE ID so the Host can reach you.',
       );
+      return;
+    }
+
+    const contactError = guestContactError(trimmedContact);
+    if (contactError) {
+      setErrorMsg(contactError);
       return;
     }
 
