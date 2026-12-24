@@ -57,6 +57,7 @@ import {
 import { UnavailableNotice } from '../components/booking/UnavailableNotice';
 import { useQrActions } from '../components/booking/useQrActions';
 import { useRenderAt } from '../components/booking/useRenderAt';
+import { ListingReadFailed } from '../components/listing/ListingReadFailed';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { computeBookingTotal } from '../utils/bookingTotal';
@@ -144,6 +145,7 @@ export default function BookingPayPage() {
     readListing,
     readAt,
     fetchingListing,
+    readFailed,
     paymentError,
   } = useLiveListing(slug, { withPayment: true });
   const latestQr = safeQr(listing);
@@ -332,8 +334,12 @@ export default function BookingPayPage() {
     return <LoadingScreen message={t('loading.pay')} />;
   }
 
+  if (readFailed) {
+    return <ListingReadFailed onRetry={refreshListing} />;
+  }
+
   if (!listing || !order) {
-    return <CheckoutListingNotFound onRetry={() => void refreshListing()} />;
+    return <CheckoutListingNotFound />;
   }
 
   if (ownStudio && ownStudio.id === listing.studioId) {

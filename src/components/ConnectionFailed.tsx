@@ -1,16 +1,23 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Loader2, RefreshCw, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuthSession } from '../store/auth';
 
-export function ConnectionFailed() {
+export function ConnectionFailed({
+  onRetry,
+  children,
+}: {
+  // The read that failed on this screen, run along with the connection
+  onRetry?: () => unknown;
+  children?: ReactNode;
+}) {
   const { t } = useTranslation('common');
   const { retryConnection } = useAuthSession();
   const [retrying, setRetrying] = useState(false);
 
   const handleRetry = async () => {
     setRetrying(true);
-    await retryConnection();
+    await Promise.all([retryConnection(), onRetry?.()]);
     setRetrying(false);
   };
 
@@ -41,6 +48,7 @@ export function ConnectionFailed() {
         )}
         {t('tryAgain')}
       </button>
+      {children}
     </div>
   );
 }

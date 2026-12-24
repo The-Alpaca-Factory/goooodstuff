@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { connectivity } from '../../lib/connectivity';
+import { useRetryOnRecovery } from '../../hooks/useRetryOnRecovery';
 import { queryKeys } from '../../lib/queryKeys';
 import { fetchPublishedListingBySlug } from '../../services/listingsService';
 import { fetchPayerQr } from '../../services/paymentQrService';
@@ -28,8 +29,8 @@ export function useLiveListing(
   const payerId = withPayment ? (user?.id ?? '') : '';
   const query = useQuery({
     queryKey: queryKeys.checkoutListing(slug ?? '', readId, payerId),
-    // A missing Listing and a failed read are the same to the step; a refresh that fails keeps the Listing on screen
-    queryFn: async (context): Promise<LiveRead> => {
+    // Null is a missing Listing and a throw is a failed read; a refresh that fails keeps the Listing on screen
+    queryFn: async (context): Promise<LiveRead | null> => {
       // Only a later read is abortable: taking the signal on the first one would restart it on a remount
       let abort: AbortController | undefined;
       if (queryClient.getQueryData(context.queryKey) !== undefined) {
@@ -42,11 +43,11 @@ export function useLiveListing(
         undefined,
         abort?.signal,
       );
-      const shown = queryClient.getQueryData<LiveRead>(context.queryKey);
+      const shown = queryClient.getQueryData<LiveRead | null>(context.queryKey);
+      if (error) throw new Error(error);
       if (!listing) {
-        // Deleted or no longer public, as against a failed read: the Listing on screen stays, marked as gone
-        if (!error && shown) return { ...shown, gone: true };
-        throw new Error(error ?? 'Listing not found');
+        // Deleted or no longer public: the Listing on screen stays, marked as gone
+        return shown ? { ...shown, gone: true } : null;
       }
       if (!payerId || !listing.id) {
         return { listing, gone: false, paymentError: null };
@@ -70,6 +71,12 @@ export function useLiveListing(
     await refetch();
   }, [refetch]);
   const hasListing = Boolean(query.data);
+  const readFailed = query.isError && query.data === undefined;
+  const retryRead = useCallback(
+    () => refetch({ cancelRefetch: false }),
+    [refetch],
+  );
+  useRetryOnRecovery(readFailed, retryRead);
   // A quiet read: only over a Listing on screen, so no loader shows. It replaces a running read, which may hang or be old.
   const recheckListing = useCallback(() => {
     if (!hasListing || !connectivity.getSnapshot().online) return;
@@ -93,6 +100,8 @@ export function useLiveListing(
     // The last read found no public Listing
     listingGone: query.data?.gone ?? false,
     paymentError: query.data?.paymentError ?? null,
+    // No read has answered yet, as against a Listing that is not there
+    readFailed,
     refreshListing,
     recheckListing,
     readListing,

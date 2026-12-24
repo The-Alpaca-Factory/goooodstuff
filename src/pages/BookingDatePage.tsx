@@ -21,6 +21,7 @@ import {
 } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAuthSession } from '../store/auth';
+import { ListingReadFailed } from '../components/listing/ListingReadFailed';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { BookingCalendar } from '../components/booking/BookingCalendar';
 import {
@@ -56,6 +57,7 @@ export default function BookingDatePage() {
   const {
     liveListing: listing,
     fetchingListing,
+    readFailed,
     refreshListing,
   } = useLiveListing(slug);
   const sessions = useMemo(
@@ -255,9 +257,13 @@ export default function BookingDatePage() {
     return <LoadingScreen message={t('loading.sessions')} />;
   }
 
+  if (readFailed) {
+    return <ListingReadFailed onRetry={refreshListing} />;
+  }
+
   if (!listing) {
     return (
-      <CheckoutListingNotFound onRetry={() => void refreshListing()}>
+      <CheckoutListingNotFound>
         <p className="mt-2 text-sm text-muted-foreground">
           {t('listingMissing.schedule')}
         </p>

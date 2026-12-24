@@ -33,6 +33,8 @@ import { useOwnDbStudio } from '../store/useMyStudio';
 import { ListingDetailSkeleton } from '../components/listing/ListingDetailSkeleton';
 import { ListingLinkRows } from '../components/listing/ListingLinkRows';
 import { ListingNotFound } from '../components/listing/ListingNotFound';
+import { ListingReadFailed } from '../components/listing/ListingReadFailed';
+import { useRetryOnRecovery } from '../hooks/useRetryOnRecovery';
 import { ListingPolicyAndHost } from '../components/listing/ListingPolicyAndHost';
 import { ListingSummary } from '../components/listing/ListingSummary';
 import { UpcomingSessions } from '../components/listing/UpcomingSessions';
@@ -84,14 +86,22 @@ export default function ListingDetailPage() {
     enabled: Boolean(slug),
   });
   // As on main, a visit waits for its own read when the data is stale or invalidated, so old data is never shown first.
-  // Data that is still fresh shows at once with no read. After a failed read the page shows "not found".
+  // Data that is still fresh shows at once with no read.
   const listingSettled = !(
     listingQuery.isFetching && !listingQuery.isFetchedAfterMount
   );
+  // A Listing that this visit has shown stays when a later read of it fails
+  const [shownSlug, setShownSlug] = useState<string>();
+  const readFailed = listingQuery.isError && (!slug || shownSlug !== slug);
   const listing =
-    listingSettled && !listingQuery.isRefetchError
-      ? (listingQuery.data?.listing ?? null)
-      : null;
+    listingSettled && !readFailed ? (listingQuery.data?.listing ?? null) : null;
+  if (listing && shownSlug !== slug) setShownSlug(slug);
+  const { refetch: refetchListing } = listingQuery;
+  const retryListing = useCallback(
+    () => refetchListing({ cancelRefetch: false }),
+    [refetchListing],
+  );
+  useRetryOnRecovery(readFailed, retryListing);
   const listingLoading =
     Boolean(slug) && (!listingSettled || listingQuery.isPending);
   const listingId = listing?.id;
@@ -104,12 +114,28 @@ export default function ListingDetailPage() {
   const reviewsSettled = !(
     reviewsQuery.isFetching && !reviewsQuery.isFetchedAfterMount
   );
+  const [shownReviewsSlug, setShownReviewsSlug] = useState<string>();
+  const reviewsFailed = reviewsQuery.isError && shownReviewsSlug !== slug;
+  if (
+    slug &&
+    shownReviewsSlug !== slug &&
+    reviewsSettled &&
+    reviewsQuery.isSuccess
+  ) {
+    setShownReviewsSlug(slug);
+  }
+  const { refetch: refetchReviews } = reviewsQuery;
+  const retryReviews = useCallback(
+    () => refetchReviews({ cancelRefetch: false }),
+    [refetchReviews],
+  );
+  useRetryOnRecovery(reviewsFailed, retryReviews);
   const liveReviews = useMemo(
     () =>
-      reviewsSettled && !reviewsQuery.isRefetchError
+      reviewsSettled && !reviewsFailed
         ? (reviewsQuery.data?.reviews.map(toListingReview) ?? [])
         : [],
-    [reviewsQuery.data, reviewsQuery.isRefetchError, reviewsSettled],
+    [reviewsQuery.data, reviewsFailed, reviewsSettled],
   );
   const reviewsLoading =
     Boolean(slug) && (!reviewsSettled || reviewsQuery.isPending);
@@ -222,7 +248,13 @@ export default function ListingDetailPage() {
   }
 
   if (!listing) {
-    return <ListingNotFound onRetry={() => void listingQuery.refetch()} />;
+    return readFailed ? (
+      <ListingReadFailed
+        onRetry={() => Promise.all([retryListing(), retryReviews()])}
+      />
+    ) : (
+      <ListingNotFound />
+    );
   }
 
   const isOwnListing = Boolean(ownStudio && ownStudio.id === listing.studioId);
@@ -372,6 +404,8 @@ export default function ListingDetailPage() {
                 reviewCount={displayedReviewCount}
                 reviews={liveReviews}
                 loading={reviewsLoading}
+                failed={reviewsFailed}
+                onRetry={retryReviews}
                 canSubmitReview={canSubmitReview}
                 hasReviewed={hasReviewed}
                 onSubmitReview={handleSubmitReview}
