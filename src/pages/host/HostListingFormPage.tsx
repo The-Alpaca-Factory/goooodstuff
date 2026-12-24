@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-form';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { useFreshRead } from '../../hooks/useFreshRead';
 import { LoadingScreen } from '../../components/LoadingScreen';
@@ -160,6 +166,14 @@ function ListingFormScreen() {
   const existingListing = isEditMode
     ? (listingData?.listing ?? undefined)
     : undefined;
+
+  // Decided once, when the first read ends, so a later read cannot move a Host who is typing
+  const [studioGate, setStudioGate] = useState<'open' | 'onboard' | null>(null);
+  if (!isEditMode && user && !loadingInitial && studioGate === null) {
+    setStudioGate(
+      read === 'success' && !studioQuery.data?.studio ? 'onboard' : 'open',
+    );
+  }
 
   // The latest read decides: a Studio that came back with an error still counts, and a failed read falls back to the auth provider's copy
   const queriedStudio = activeQuery.isError
@@ -498,6 +512,10 @@ function ListingFormScreen() {
     existingListing?.status,
   );
   const lockedSessionKeys = getStartedSessionKeys(loadedListing);
+
+  if (studioGate === 'onboard') {
+    return <Navigate to="/onboarding/host" replace />;
+  }
 
   if (
     !loadingInitial &&

@@ -41,6 +41,8 @@ export const MAX_DURATION_HOURS = 8;
 export const DURATION_STEP_HOURS = 0.5;
 export const MIN_CAPACITY = 1;
 export const MAX_CAPACITY = 30;
+export const MAX_PRICE_THB = 1_000_000;
+const PRICE_LIMIT_ERROR = `Enter a price of ฿${MAX_PRICE_THB.toLocaleString('en-US')} or less.`;
 
 export const DURATION_OPTIONS = [
   { hours: 1, label: '1 hr' },
@@ -950,6 +952,9 @@ export function parsePricingOptionsDraft(
     if (isPriceValid && roundedPrice > 0) {
       hasPaidOption = true;
     }
+    if (roundedPrice > MAX_PRICE_THB && !firstError) {
+      firstError = PRICE_LIMIT_ERROR;
+    }
 
     const seats = Number(row.seatsPerUnit);
     const seatsValid =
@@ -1189,9 +1194,11 @@ export function validateDraftListing(
       errors.pricingOptions = pkgResult.error;
     }
   } else if (values.priceStr.trim() !== '') {
-    const { isPriceValid } = derivePriceInfo(values.priceStr);
+    const { isPriceValid, parsedPrice } = derivePriceInfo(values.priceStr);
     if (!isPriceValid) {
       errors.priceStr = 'Enter ฿0 for a free workshop or a valid THB price.';
+    } else if (Math.round(parsedPrice) > MAX_PRICE_THB) {
+      errors.priceStr = PRICE_LIMIT_ERROR;
     }
   }
 
@@ -1302,9 +1309,13 @@ export function validatePublishListing(
         'Upload a Static PromptPay QR for this paid workshop before publishing (or save as a draft).';
     }
   } else {
-    const { isPriceValid, isPaidListing } = derivePriceInfo(values.priceStr);
+    const { isPriceValid, isPaidListing, parsedPrice } = derivePriceInfo(
+      values.priceStr,
+    );
     if (!isPriceValid) {
       errors.priceStr = 'Enter ฿0 for a free workshop or a valid THB price.';
+    } else if (Math.round(parsedPrice) > MAX_PRICE_THB) {
+      errors.priceStr = PRICE_LIMIT_ERROR;
     } else if (isPaidListing) {
       if (context?.studioVerificationStatus !== 'approved') {
         errors.priceStr =
