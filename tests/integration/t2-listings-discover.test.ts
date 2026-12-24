@@ -320,7 +320,7 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     });
 
     it('accepts a valid open Session', async () => {
-      const { error } = await approvedHost.client
+      const { error } = await adminClient
         .from('sessions')
         .insert(
           sessionRow(paidListingId, {
@@ -335,11 +335,11 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     });
 
     it('rejects updating booked_seats above capacity', async () => {
-      const openSessionId = await createSession(
-        approvedHost.client,
-        paidListingId,
-        { ...validRange(), capacity: 6, booked_seats: 2 },
-      );
+      const openSessionId = await createSession(adminClient, paidListingId, {
+        ...validRange(),
+        capacity: 6,
+        booked_seats: 2,
+      });
       const { error } = await adminClient
         .from('sessions')
         .update({ booked_seats: 7 })
@@ -348,7 +348,7 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
     });
 
     it('accepts a full Session on a published Listing', async () => {
-      const { error } = await approvedHost.client
+      const { error } = await adminClient
         .from('sessions')
         .insert(
           sessionRow(paidListingId, {
@@ -468,25 +468,17 @@ describe('T2 (#40): Public Listings, Sessions, Publishing Gate & RLS Visibility'
         approvedPaid,
         rejectedFree,
         rejectedDraft,
-        openSessionId: await createSession(
-          approvedHost.client,
-          approvedPaid.id,
-          {
-            ...futureIsoRange(2, 5, 2.5),
-            capacity: 6,
-            booked_seats: 2,
-          },
-        ),
-        fullSessionId: await createSession(
-          approvedHost.client,
-          approvedPaid.id,
-          {
-            ...futureIsoRange(3, 6, 2.5),
-            capacity: 4,
-            booked_seats: 4,
-            status: 'full',
-          },
-        ),
+        openSessionId: await createSession(adminClient, approvedPaid.id, {
+          ...futureIsoRange(2, 5, 2.5),
+          capacity: 6,
+          booked_seats: 2,
+        }),
+        fullSessionId: await createSession(adminClient, approvedPaid.id, {
+          ...futureIsoRange(3, 6, 2.5),
+          capacity: 4,
+          booked_seats: 4,
+          status: 'full',
+        }),
         cancelledSessionId: await createSession(
           approvedHost.client,
           approvedPaid.id,

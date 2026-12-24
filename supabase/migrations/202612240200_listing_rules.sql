@@ -109,13 +109,19 @@ create trigger trg_listings_keep_bookings
   before delete on public.listings
   for each row execute function public.keep_bookings_on_listing_delete();
 
--- #693: what a signed-in User cannot write to a Listing
+-- #693 and #708: what a signed-in User cannot write to a Listing
 create or replace function public.guard_listing_status()
 returns trigger
 language plpgsql
 set search_path = public
 as $$
 begin
+  if auth.uid() is not null
+     and tg_op = 'UPDATE' and old.status = 'published' and new.status = 'paused' then
+    raise exception 'Published workshops cannot be reverted to Draft.'
+      using errcode = '23514';
+  end if;
+
   -- Depth 1 is a client's own write: the delete and the rating recompute come from other triggers
   if auth.uid() is not null and pg_trigger_depth() = 1
      and (new.status = 'deleted' or (tg_op = 'UPDATE' and old.status = 'deleted')) then
@@ -149,6 +155,11 @@ begin
   end if;
 
   if tg_op = 'INSERT' then
+    -- #708
+    if new.booked_seats <> 0 then
+      raise exception 'A new Session has no booked seats'
+        using errcode = '23514';
+    end if;
     -- Waits for a delete in progress, then reads its result
     select status into v_listing_status
       from public.listings where id = new.listing_id for share;

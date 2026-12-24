@@ -155,6 +155,7 @@ An aggregate is a cluster of data that changes together and has one entry point 
 - **Rules:**
   - Booked **Seats** never exceed **Capacity**, and **Capacity** is at least 1.
   - It ends after it starts.
+  - A signed-in **User** cannot add a **Session** with booked **Seats**, and cannot add or change a **Session** of a **Deleted Listing**.
   - A **Session** is **Full** for one of two reasons, and **Guests** see "Sold out" for both:
     - **Sold out:** booked **Seats** reach **Capacity**. It is **Open** again when **Seats** are released or **Capacity** is raised.
     - **Marked Full:** the **Host** chose to take no more online **Bookings** (`sessions.host_marked_full`). It stays **Full** until the **Host** reopens it, also when **Seats** are released, **Capacity** is raised or the **Listing** is saved. The **Host** can still add a **Walk-in Guest** while **Seats** are left.

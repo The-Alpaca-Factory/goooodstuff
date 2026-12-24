@@ -419,3 +419,25 @@ describe('#700: a Host cannot read a Guest profile', () => {
     });
   });
 });
+
+describe('#708: one-way status and an empty new Session', () => {
+  it('refuses Published to Draft', async () => {
+    const s = await setup();
+    const { error } = await s.host.client
+      .from('listings')
+      .update({ status: 'paused' })
+      .eq('id', s.listingId);
+    expect(error?.message).toBe(
+      'Published workshops cannot be reverted to Draft.',
+    );
+    expect(await statusOf(s.listingId)).toBe('published');
+  });
+
+  it('refuses a new Session with booked Seats from a signed-in User', async () => {
+    const s = await setup();
+    const { error } = await s.host.client
+      .from('sessions')
+      .insert(sessionRow(s.listingId, { booked_seats: 3 }));
+    expect(error?.message).toMatch(/no booked seats/);
+  });
+});
