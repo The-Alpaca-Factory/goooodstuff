@@ -65,20 +65,55 @@ const supabaseUrl =
 const supabaseAnonKey =
   (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
 
+const hasSignInTokens = (hash: string) =>
+  new URLSearchParams(hash.replace(/^#/, '')).has('access_token');
+
+// auth-js reads an email link's tokens only when the client is made, so a route change before that must not lose them
+let emailLinkHash =
+  typeof window !== 'undefined' && hasSignInTokens(window.location?.hash ?? '')
+    ? window.location.hash
+    : '';
+
+function restoreEmailLinkHash(): void {
+  if (!emailLinkHash || hasSignInTokens(window.location.hash)) return;
+  const { pathname, search } = window.location;
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${pathname}${search}${emailLinkHash}`,
+  );
+}
+
 let clientPromise: Promise<SupabaseClient> | null = null;
+const loadedListeners = new Set<() => void>();
+
+export function onSupabaseLoaded(fn: () => void): () => void {
+  loadedListeners.add(fn);
+  return () => {
+    loadedListeners.delete(fn);
+  };
+}
 
 // supabase-js is a separate chunk that loads on first use, so the first screen never waits for it.
 export function getSupabase(): Promise<SupabaseClient> {
-  clientPromise ??= import('@supabase/supabase-js').then(
-    ({ createClient }) =>
-      createClient<Database>(supabaseUrl, supabaseAnonKey, {
+  if (clientPromise) return clientPromise;
+  // Also before the import: a stale chunk reloads the page, and the URL must still hold the tokens then
+  restoreEmailLinkHash();
+  clientPromise = import('@supabase/supabase-js').then(
+    ({ createClient }) => {
+      restoreEmailLinkHash();
+      const client = createClient<Database>(supabaseUrl, supabaseAnonKey, {
         global: { fetch: reportingFetch },
         auth: {
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: true,
         },
-      }),
+      });
+      emailLinkHash = '';
+      loadedListeners.forEach((fn) => fn());
+      return client;
+    },
     (error: unknown) => {
       clientPromise = null;
       throw error;

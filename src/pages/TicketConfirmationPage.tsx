@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
+import { ConnectionFailed } from '../components/ConnectionFailed';
 import { OfflineScreen } from '../components/OfflineScreen';
 import { useOnline } from '../hooks/useConnectivity';
 import { useOfflineCopy } from '../hooks/useOfflineCopy';
@@ -83,7 +84,8 @@ export default function TicketConfirmationPage() {
   const navigate = useNavigate();
   const notificationsReturn = getNotificationsReturn(location.state);
   const { showToast } = useAppStore();
-  const { authLoading, user, offlineUserId } = useAuthSession();
+  const { authLoading, user, offlineUserId, connectionFailed } =
+    useAuthSession();
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [copiedContact, setCopiedContact] = useState(false);
@@ -192,6 +194,8 @@ export default function TicketConfirmationPage() {
   ) {
     return <LoadingScreen message={t('loading.ticket')} />;
   }
+
+  if (!booking && connectionFailed) return <ConnectionFailed />;
 
   if (!authLoading && !user && !booking && !offlineUserId) {
     const returnUrl = `${location.pathname}${location.search}`;

@@ -1,5 +1,5 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { getSupabase } from '../lib/supabase';
+import { getSupabase, onSupabaseLoaded } from '../lib/supabase';
 import { isInvalidAuthSessionError } from '../utils/authSessionError';
 import { clearCheckoutSignIn } from '../checkout/checkout';
 import { track } from '../services/analytics';
@@ -19,12 +19,16 @@ export interface AuthSessionHandlers {
   onSettled: () => void;
   // A saved session that cannot be refreshed with no connection: the User is not signed out, only without a fresh token
   onOfflineSession?: (userId: string) => void;
+  // Set while the client could not load. The retry answers false when it still cannot; null once connected.
+  onConnectionFailed?: (retry: (() => Promise<boolean>) | null) => void;
 }
 
 export interface AuthSessionEnv {
   storedUserId: () => string | null;
   // Calls back once when a connection returns
   onceOnline: (fn: () => void) => () => void;
+  // Calls back each time the client may load now
+  onRetrySignal?: (fn: () => void) => () => void;
 }
 
 // A refresh that cannot reach the server retries for about 30 seconds: the saved Tickets must not wait that long. A late answer still arrives as an auth event.
@@ -39,6 +43,22 @@ const realEnv: AuthSessionEnv = {
     });
     return off;
   },
+  onRetrySignal: (fn) => {
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') fn();
+    };
+    window.addEventListener('online', fn);
+    document.addEventListener('visibilitychange', onReturn);
+    const offReconnect = connectivity.onReconnect(fn);
+    // A query can load the client first
+    const offLoaded = onSupabaseLoaded(fn);
+    return () => {
+      window.removeEventListener('online', fn);
+      document.removeEventListener('visibilitychange', onReturn);
+      offReconnect();
+      offLoaded();
+    };
+  },
 };
 
 // Restores the saved session, confirms it with the server and signs out locally when the server rejects it.
@@ -52,99 +72,140 @@ export function startAuthSession(
   let startupDone = false;
   let unsubscribe: (() => void) | null = null;
   let stopWaiting: (() => void) | null = null;
-  let clientLoaded = false;
+  let client: SupabaseClient | null = null;
+  let failed = false;
+  let stopRetrySignals: (() => void) | null = null;
+  let attempt: Promise<boolean> | null = null;
 
-  void loadClient()
-    .then(async (client) => {
-      if (!active) return;
-      clientLoaded = true;
-      const {
-        data: { subscription },
-      } = client.auth.onAuthStateChange((_event, nextSession) => {
-        // auth-js emits INITIAL_SESSION and SIGNED_IN while it restores the session; the start-up path owns that session so authLoading waits for the server check.
-        if (!active || !startupDone) return;
-        handlers.setSession(nextSession ?? null);
-        if (nextSession?.user) {
-          void handlers.hydrate(nextSession.user.id);
+  const connected = () => {
+    if (!failed) return;
+    failed = false;
+    stopRetrySignals?.();
+    stopRetrySignals = null;
+    handlers.onConnectionFailed?.(null);
+  };
+
+  const readLater = async (loaded: SupabaseClient) => {
+    const { data } = await loaded.auth.getSession();
+    if (!active || !data.session) return;
+    handlers.setSession(data.session);
+    connected();
+    void handlers.hydrate(data.session.user.id);
+  };
+
+  const start = () => {
+    startupDone = false;
+    return loadClient()
+      .then(async (loaded) => {
+        if (!active) return;
+        client = loaded;
+        const {
+          data: { subscription },
+        } = loaded.auth.onAuthStateChange((_event, nextSession) => {
+          // auth-js emits INITIAL_SESSION and SIGNED_IN while it restores the session; the start-up path owns that session so authLoading waits for the server check.
+          if (!active || !startupDone) return;
+          handlers.setSession(nextSession ?? null);
+          connected();
+          if (nextSession?.user) {
+            void handlers.hydrate(nextSession.user.id);
+          } else {
+            handlers.clearAccount();
+          }
+          handlers.onSettled();
+        });
+        unsubscribe = () => subscription.unsubscribe();
+
+        const read = loaded.auth.getSession();
+        // Whatever navigator.onLine says: a weak signal or a captive portal also stalls the refresh
+        let waitTimer: ReturnType<typeof setTimeout> | undefined;
+        const result = await Promise.race([
+          read,
+          new Promise<null>((resolve) => {
+            waitTimer = setTimeout(() => resolve(null), SESSION_WAIT_MS);
+          }),
+        ]).finally(() => clearTimeout(waitTimer));
+        if (!active) return;
+        const initialSession = result?.data.session ?? null;
+        // No session and no verdict from the server: a saved session may wait for a connection
+        const noVerdict =
+          !initialSession &&
+          (result === null ||
+            (result.error != null && !isInvalidAuthSessionError(result.error)));
+        const storedUserId = noVerdict ? env.storedUserId() : null;
+        if (storedUserId) {
+          handlers.setSession(null);
+          handlers.onOfflineSession?.(storedUserId);
+          startupDone = true;
+          handlers.onSettled();
+          // auth-js refreshes by itself when the network returns and reports it as an auth event
+          stopWaiting = env.onceOnline(() => void readLater(loaded));
+          return;
+        }
+        handlers.setSession(initialSession);
+        connected();
+        if (initialSession?.user) {
+          if (openedFromEmailLink)
+            track('login_completed', { method: 'email_link' });
+          const [, userCheck] = await Promise.all([
+            handlers.hydrate(initialSession.user.id),
+            // A failed check (offline) keeps the session; only an invalid-session error signs out
+            loaded.auth.getUser().catch(() => null),
+          ]);
+          if (!active) return;
+          if (userCheck && isInvalidAuthSessionError(userCheck.error)) {
+            clearCheckoutSignIn();
+            // Local sign-out only clears storage; app state is reset right below either way
+            await loaded.auth.signOut({ scope: 'local' }).catch(() => null);
+            if (!active) return;
+            handlers.setSession(null);
+            handlers.clearAccount();
+            handlers.onForcedSignOut();
+          }
         } else {
           handlers.clearAccount();
         }
+        if (active) {
+          startupDone = true;
+          handlers.onSettled();
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        // Without the supabase-js chunk there is no verdict from the server, so a saved session stays, as after a stalled refresh
+        const storedUserId = client ? null : env.storedUserId();
+        if (storedUserId) handlers.onOfflineSession?.(storedUserId);
+        if (!client) {
+          failed = true;
+          stopRetrySignals ??= env.onRetrySignal?.(() => void retry()) ?? null;
+          handlers.onConnectionFailed?.(retry);
+        }
+        // A failed startup settles so the app never hangs on the loader
+        startupDone = true;
         handlers.onSettled();
       });
-      unsubscribe = () => subscription.unsubscribe();
+  };
 
-      const read = client.auth.getSession();
-      // Whatever navigator.onLine says: a weak signal or a captive portal also stalls the refresh
-      let waitTimer: ReturnType<typeof setTimeout> | undefined;
-      const result = await Promise.race([
-        read,
-        new Promise<null>((resolve) => {
-          waitTimer = setTimeout(() => resolve(null), SESSION_WAIT_MS);
-        }),
-      ]).finally(() => clearTimeout(waitTimer));
-      if (!active) return;
-      const initialSession = result?.data.session ?? null;
-      // No session and no verdict from the server: a saved session may wait for a connection
-      const noVerdict =
-        !initialSession &&
-        (result === null ||
-          (result.error != null && !isInvalidAuthSessionError(result.error)));
-      const storedUserId = noVerdict ? env.storedUserId() : null;
-      if (storedUserId) {
-        handlers.setSession(null);
-        handlers.onOfflineSession?.(storedUserId);
-        startupDone = true;
-        handlers.onSettled();
-        // auth-js refreshes by itself when the network returns and reports it as an auth event
-        stopWaiting = env.onceOnline(() => {
-          void client.auth.getSession().then(({ data: later }) => {
-            if (!active || !later.session) return;
-            handlers.setSession(later.session);
-            void handlers.hydrate(later.session.user.id);
-          });
-        });
-        return;
-      }
-      handlers.setSession(initialSession);
-      if (initialSession?.user) {
-        if (openedFromEmailLink)
-          track('login_completed', { method: 'email_link' });
-        const [, userCheck] = await Promise.all([
-          handlers.hydrate(initialSession.user.id),
-          // A failed check (offline) keeps the session; only an invalid-session error signs out
-          client.auth.getUser().catch(() => null),
-        ]);
-        if (!active) return;
-        if (userCheck && isInvalidAuthSessionError(userCheck.error)) {
-          clearCheckoutSignIn();
-          // Local sign-out only clears storage; app state is reset right below either way
-          await client.auth.signOut({ scope: 'local' }).catch(() => null);
-          if (!active) return;
-          handlers.setSession(null);
-          handlers.clearAccount();
-          handlers.onForcedSignOut();
-        }
-      } else {
-        handlers.clearAccount();
-      }
-      if (active) {
-        startupDone = true;
-        handlers.onSettled();
-      }
-    })
-    .catch(() => {
-      if (!active) return;
-      // Without the supabase-js chunk there is no verdict from the server, so a saved session stays, as after a stalled refresh
-      const storedUserId = clientLoaded ? null : env.storedUserId();
-      if (storedUserId) handlers.onOfflineSession?.(storedUserId);
-      // A failed startup settles so the app never hangs on the loader
-      startupDone = true;
-      handlers.onSettled();
-    });
+  // One attempt at a time, and never a second subscription: start() runs again only while no client loaded
+  const run = (task: () => Promise<void>) =>
+    (attempt ??= task()
+      .catch(() => undefined)
+      .then(() => client !== null)
+      .finally(() => {
+        attempt = null;
+      }));
+
+  function retry(): Promise<boolean> {
+    if (!active || !failed) return Promise.resolve(true);
+    const loaded = client;
+    return run(loaded ? () => readLater(loaded) : start);
+  }
+
+  void run(start);
 
   return () => {
     active = false;
     stopWaiting?.();
+    stopRetrySignals?.();
     unsubscribe?.();
   };
 }
