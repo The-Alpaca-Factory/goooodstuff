@@ -99,6 +99,18 @@ export function getListingPriceSubtext(
   return TEXT[language].perPerson;
 }
 
+// The Listing form saves these English texts, and any other text is the Host's own
+export function formatYouthNoteText(note: string, language: Language): string {
+  const text = TEXT[language];
+  if (note === 'Adults only (18+)') return text.adultsOnly18;
+  if (note === 'Kids welcome') return text.kidsWelcome;
+  const ages = /^Ages (\d+)(?:\s*[–-]\s*(\d+)|\+)$/.exec(note);
+  if (!ages) return note;
+  return ages[2]
+    ? fill(text.ageRange, { min: ages[1], max: ages[2] })
+    : fill(text.ageFrom, { min: ages[1] });
+}
+
 // `day` is 0 for Sunday
 export function formatWeekday(day: number, language: Language): string {
   return TEXT[language].weekdays[day];
