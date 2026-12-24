@@ -110,6 +110,17 @@ describe('a password save that answers late (#721)', () => {
     expect(stored()).toBe('refresh-s2');
   });
 
+  it('saves no session after a sign-out in another tab', async () => {
+    const { auth, events } = await setup();
+    const save = auth.updateUser({ password: 'Abcd1234' });
+    await asked();
+    localStorage.removeItem(KEY);
+    answerUser(json(user));
+    expect((await save).error).not.toBeNull();
+    expect(events).not.toContain('USER_UPDATED');
+    expect(stored()).toBeNull();
+  });
+
   it('keeps a new sign-in when a late user check says the old session is gone', async () => {
     const { auth, events } = await setup();
     const check = auth.getUser();
