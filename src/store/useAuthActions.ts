@@ -11,6 +11,7 @@ import { parseSafeRedirectPath } from '../utils/navigation';
 import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
 import { beginGoogleSignIn } from '../checkout/checkout';
 import { authErrorText } from '../utils/authErrorText';
+import { PASSWORD_PENDING, PASSWORD_SET } from '../utils/passwordPending';
 
 type AuthResult = Promise<{ error: string | null }>;
 
@@ -78,6 +79,7 @@ export function useAuthActions(): AuthActions {
           email: trimmed,
           options: {
             shouldCreateUser: true,
+            data: PASSWORD_PENDING,
             emailRedirectTo: getRedirectUrl(redirectPath),
           },
         });
@@ -109,7 +111,10 @@ export function useAuthActions(): AuthActions {
       },
 
       async updatePassword(password) {
-        const { error } = await supabase.auth.updateUser({ password });
+        const { error } = await supabase.auth.updateUser({
+          password,
+          data: PASSWORD_SET,
+        });
         return { error: error ? authErrorText(error) : null };
       },
 

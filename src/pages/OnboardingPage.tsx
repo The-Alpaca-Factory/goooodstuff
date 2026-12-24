@@ -17,6 +17,7 @@ import {
   evaluatePasswordRules,
   passwordsMatch,
 } from '../utils/passwordValidation';
+import { isPasswordPending } from '../utils/passwordPending';
 import { EXAMPLE_GUEST_EMAIL } from '../utils/emailContactValidation';
 import { useAccountTranslation } from '../i18n/useAccountTranslation';
 
@@ -65,6 +66,12 @@ export function OnboardingPage() {
     return 'signup';
   });
 
+  // Derived, so it also holds when the saved session arrives after the first render
+  const needsPassword =
+    isPasswordPending(user) && !dbProfile?.onboarding_completed;
+  const shownStep: FlowStep =
+    needsPassword && step !== 'verify' ? 'password' : step;
+
   const form = useAuthFormState();
   const {
     error,
@@ -104,11 +111,11 @@ export function OnboardingPage() {
   const handleBack = () => {
     setError(null);
     setStatusMessage(null);
-    if (step === 'role') {
+    if (shownStep === 'role') {
       setStep('name');
       return;
     }
-    if (step === 'name') {
+    if (shownStep === 'name') {
       if (user) {
         navigate('/');
         return;
@@ -116,11 +123,13 @@ export function OnboardingPage() {
       setStep(authMethod === 'email' ? 'password' : 'signup');
       return;
     }
-    if (step === 'password') {
-      setStep('verify');
+    if (shownStep === 'password') {
+      // After a reload there is no code to go back to
+      if (otp.sent) setStep('verify');
+      else navigate('/');
       return;
     }
-    if (step === 'verify') {
+    if (shownStep === 'verify') {
       otp.setCode('');
       setStep('signup');
       return;
@@ -191,16 +200,18 @@ export function OnboardingPage() {
   };
 
   const progressPercent =
-    step === 'name' ? 33 : step === 'role' ? 59 : undefined;
+    shownStep === 'name' ? 33 : shownStep === 'role' ? 59 : undefined;
 
   const backLabel = t(
-    step === 'signup'
+    shownStep === 'signup'
       ? 'back.welcome'
-      : step === 'verify'
+      : shownStep === 'verify'
         ? 'back.signUp'
-        : step === 'password'
-          ? 'back.verification'
-          : step === 'name'
+        : shownStep === 'password'
+          ? otp.sent
+            ? 'back.verification'
+            : 'back.welcome'
+          : shownStep === 'name'
             ? 'back.previousStep'
             : 'back.name',
   );
@@ -213,7 +224,7 @@ export function OnboardingPage() {
         progressPercent={progressPercent}
       />
 
-      {step === 'signup' && (
+      {shownStep === 'signup' && (
         <SignUpMethodStep
           email={email}
           submitting={form.submitting}
@@ -230,7 +241,7 @@ export function OnboardingPage() {
         />
       )}
 
-      {step === 'verify' && (
+      {shownStep === 'verify' && (
         <EmailVerifyStep
           email={email.trim()}
           otpCode={otp.code}
@@ -243,7 +254,7 @@ export function OnboardingPage() {
         />
       )}
 
-      {step === 'password' && (
+      {shownStep === 'password' && (
         <CreatePasswordStep
           password={password}
           confirmPassword={confirmPassword}
@@ -261,7 +272,7 @@ export function OnboardingPage() {
         />
       )}
 
-      {step === 'name' && (
+      {shownStep === 'name' && (
         <NameStep
           name={name}
           onChangeName={setName}
@@ -270,7 +281,7 @@ export function OnboardingPage() {
         />
       )}
 
-      {step === 'role' && (
+      {shownStep === 'role' && (
         <RoleStep
           role={role}
           onSelectRole={setRole}
