@@ -4,7 +4,11 @@ import {
   type CopyBackend,
   type OfflineCopy,
 } from '../../src/lib/offlineBookings';
-import type { LiveBooking } from '../../src/services/bookingsService';
+import {
+  mapDbBookingToLiveBooking,
+  type DbBookingRow,
+  type LiveBooking,
+} from '../../src/services/bookingsService';
 import { makeBooking } from './fixtures';
 
 const sync = await vi.importActual<
@@ -160,6 +164,27 @@ describe('saving the offline copy', () => {
     expect(rebuilt.ticketCode).toBe('GS-1');
     expect(rebuilt.guestName).toBe('');
     expect(rebuilt.transferSlipPath).toBeUndefined();
+  });
+
+  it('gives an old copy the Session length on the next sync', async () => {
+    const { store, contact, get } = setup();
+    const save = (booking: LiveBooking) =>
+      sync.saveBookingListOffline('u1', [booking], store, contact, () => NOW);
+    await save(live('a', { durationLabel: '2 hrs' }));
+    const read = mapDbBookingToLiveBooking({
+      id: 'a',
+      status: 'confirmed',
+      session: {
+        starts_at: '2026-12-22T03:00:00Z',
+        ends_at: '2026-12-22T06:30:00Z',
+      },
+      listing: { duration_hours: 2 },
+    } as DbBookingRow);
+    await save(read);
+    expect(get()!.bookings[0].durationLabel).toBe('3.5 hrs');
+    expect(sync.fromOfflineBooking(get()!.bookings[0]).durationLabel).toBe(
+      '3.5 hrs',
+    );
   });
 
   it('does not ask for the contact of an expired Booking', async () => {

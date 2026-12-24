@@ -156,34 +156,43 @@ describe('mapDbBookingToLiveBooking', () => {
     expect(image('nope', 'Other')).toMatchSnapshot('preset for other');
   });
 
-  it('computes the duration label', () => {
-    const label = (
-      hours: unknown,
-      startsAt = '2026-12-20T03:00:00.000Z',
-      endsAt = '2026-12-20T05:30:00.000Z',
-    ) =>
+  describe('duration label', () => {
+    const START = '2026-12-20T03:00:00.000Z';
+    const after = (minutes: number) =>
+      new Date(Date.parse(START) + minutes * 60_000).toISOString();
+    const label = (session: object | null, hours: unknown = '2') =>
       mapDbBookingToLiveBooking({
         ...ROW,
-        session: {
-          ...(ROW.session as object),
-          starts_at: startsAt,
-          ends_at: endsAt,
-        } as never,
+        session:
+          session && ({ ...(ROW.session as object), ...session } as never),
         listing: { ...(ROW.listing as object), duration_hours: hours } as never,
       }).durationLabel;
-    expect(label(2)).toBe('2 hrs');
-    expect(label(1)).toBe('1 hr');
-    expect(label(1.25)).toBe('1.3 hrs');
-    expect(label(0.5)).toBe('30 min');
-    expect(label(0.1)).toBe('15 min');
-    expect(label(0)).toBe('2.5 hrs');
-    expect(label('abc')).toBe('2.5 hrs');
-    expect(label(0, '2026-12-20T05:00:00Z', '2026-12-20T03:00:00Z')).toBe(
-      '2 hrs',
-    );
-    expect(
-      label(undefined, '2026-12-20T03:00:00Z', '2026-12-20T03:00:00Z'),
-    ).toBe('2 hrs');
+    const lasting = (minutes: number) =>
+      label({ starts_at: START, ends_at: after(minutes) });
+
+    it('comes from the Session, not the Listing', () => {
+      expect(lasting(180)).toBe('3 hrs');
+      expect(lasting(60)).toBe('1 hr');
+      expect(lasting(90)).toBe('1.5 hrs');
+      expect(lasting(75)).toBe('1.3 hrs');
+      expect(lasting(62)).toBe('1 hr');
+      expect(lasting(45)).toBe('45 min');
+      expect(lasting(10)).toBe('15 min');
+    });
+
+    it.each([
+      ['no Session', null],
+      ['no start', { starts_at: null }],
+      ['no end', { ends_at: null }],
+      ['a start that is not a date', { starts_at: 'x' }],
+      ['an end that is not a date', { ends_at: 'x' }],
+      ['an end at the start', { starts_at: START, ends_at: START }],
+      ['an end before the start', { starts_at: START, ends_at: after(-60) }],
+    ])('falls back to the Listing, then the default, with %s', (_, session) => {
+      expect(label(session, '3')).toBe('3 hrs');
+      expect(label(session, 0)).toBe('2 hrs');
+      expect(label(session, 'abc')).toBe('2 hrs');
+    });
   });
 
   it('falls back to defaults for blank listing and studio text', () => {

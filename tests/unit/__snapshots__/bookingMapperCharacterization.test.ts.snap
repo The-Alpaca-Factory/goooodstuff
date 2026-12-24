@@ -109,7 +109,7 @@ exports[`mapDbBookingToLiveBooking > maps a full row 1`] = `
   "date": "2026-12-20",
   "dbPaymentMethod": "promptpay",
   "dbStatus": "confirmed",
-  "durationLabel": "2 hrs",
+  "durationLabel": "2.5 hrs",
   "endsAt": "2026-12-20T05:30:00.000Z",
   "guestContact": "0812345678",
   "guestName": "Nok",
