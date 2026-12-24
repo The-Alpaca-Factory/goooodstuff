@@ -152,6 +152,9 @@ const reviewMessages: Keys<typeof review.error> = {
   'The Host has to check you in before you can review this listing':
     'notCheckedIn',
   'Only guests who have checked in can review this listing': 'notEligible',
+  'The review opens after the Session ends': 'sessionNotEnded',
+  'The Host cancelled this Session, so it cannot be reviewed':
+    'sessionCancelled',
 };
 
 // Listed from worker/: the text as written there, what the Guest gets, and its key

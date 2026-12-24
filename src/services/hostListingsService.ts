@@ -2,7 +2,11 @@ import { currentLanguage } from '../i18n/i18n';
 import { getSessionUser } from '../lib/sessionUser';
 import { ALL_CATEGORIES, extractBangkokDateAndTime } from '../data/listings';
 import { formatDateShort } from '../utils/format';
-import { describePassedTime, isUpcomingSession } from '../utils/listingForm';
+import {
+  describePassedTime,
+  isUpcomingSession,
+  MIN_DURATION_HOURS,
+} from '../utils/listingForm';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 import { queryKeys } from '../lib/queryKeys';
 import {
@@ -379,6 +383,14 @@ function normalizeDesiredSessions(input: HostListingInput): HostSessionInput[] {
   }
 
   return [];
+}
+
+const SESSION_TOO_SHORT = 'A Session must last at least 30 minutes';
+
+// The database refuses these, and the Listing is written first, so they are refused before any write
+function isTooShort({ startsAt, endsAt }: HostSessionInput): boolean {
+  const ms = Date.parse(endsAt) - Date.parse(startsAt);
+  return ms > 0 && ms < MIN_DURATION_HOURS * 3_600_000;
 }
 
 async function resolveImagesForStorage(
@@ -988,12 +1000,16 @@ export async function createListingWithSessions(
     return { listing: null, error: owned.error };
   }
 
+  const desiredSessions = normalizeDesiredSessions(input);
+  if (desiredSessions.some(isTooShort)) {
+    return { listing: null, error: SESSION_TOO_SHORT };
+  }
+
   const built = await buildPayloadWithUploads(input, options);
   if (built.error !== null) {
     return { listing: null, error: built.error };
   }
 
-  const desiredSessions = normalizeDesiredSessions(input);
   const baseSlug = input.slug?.trim() || slugifyListingTitle(input.title);
 
   const inserted = await insertListingWithUniqueSlug(
@@ -1341,6 +1357,18 @@ export async function updateListingWithSessions(
   );
   if (planned.error !== null) {
     return { listing: null, error: planned.error };
+  }
+
+  const newTimes = planned.plan.toUpdate
+    .filter(
+      ({ existing, desired, keepTimes }) =>
+        !keepTimes &&
+        (Date.parse(desired.startsAt) !== Date.parse(existing.starts_at) ||
+          Date.parse(desired.endsAt) !== Date.parse(existing.ends_at)),
+    )
+    .map(({ desired }) => desired);
+  if ([...planned.plan.toInsert, ...newTimes].some(isTooShort)) {
+    return { listing: null, error: SESSION_TOO_SHORT };
   }
 
   // A new Session in the past would be locked for good. A first publish would lock it too
