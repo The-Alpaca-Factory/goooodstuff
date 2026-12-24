@@ -602,7 +602,16 @@ describe('updateListingWithSessions', () => {
       expect(updates).toEqual([capacityOnly]);
     });
 
+    it('keeps the times of a Cancelled Session', async () => {
+      const { updates } = await save(
+        { status: 'cancelled' },
+        { sessions: [{ ...INPUT.sessions![0], id: 'ss1', capacity: 9 }] },
+      );
+      expect(updates).toEqual([capacityOnly]);
+    });
+
     it.each([
+      'Cannot change the time of a Cancelled Session',
       'Cannot change the time of a Session with booked seats',
       'A Session cannot be moved to end in the past',
     ])('writes only the Capacity after "%s"', async (message) => {

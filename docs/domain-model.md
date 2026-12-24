@@ -156,8 +156,8 @@ An aggregate is a cluster of data that changes together and has one entry point 
 - **Rules:**
   - Booked **Seats** never exceed **Capacity**, and **Capacity** is at least 1.
   - It ends after it starts.
-  - Its start and end time cannot change while it has booked **Seats**. A change of time cannot make it end in the past. Saving the same times again is not a change. These rules hold for `host_update_session`, the only way to change a stored **Session** from a client.
-  - A **Host** can still change the duration of a **Listing**. The new end time applies only to **Sessions** with no booked **Seats**. A booked **Session**, and one whose new end time would be in the past, keeps its stored times and can still take a new **Capacity**. The **Listing** can then show a duration that differs from such a **Session**.
+  - Its start and end time cannot change while it is **Cancelled**, has booked **Seats**, or has a **Pending Verification**, **Confirmed** or **Checked In** **Booking**. A change of time cannot make it end in the past. Saving the same times again is not a change. These rules hold for `host_update_session`, the only way to change a stored **Session** from a client.
+  - A **Host** can still change the duration of a **Listing**. The new end time applies only to **Sessions** with no booked **Seats**. A **Session** that cannot change its time for the reason above, and one whose new end time would be in the past, keeps its stored times and can still take a new **Capacity**. The **Listing** can then show a duration that differs from such a **Session**.
   - A signed-in **User** cannot add a **Session** with booked **Seats**, and cannot add or change a **Session** of a **Deleted Listing**.
   - A **Session** is **Full** for one of two reasons, and **Guests** see "Sold out" for both:
     - **Sold out:** booked **Seats** reach **Capacity**. It is **Open** again when **Seats** are released or **Capacity** is raised.

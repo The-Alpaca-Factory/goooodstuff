@@ -16,6 +16,7 @@ import {
   createStudio,
   futureSessionRange,
 } from './helpers/fixtures';
+import { hostCancelSession } from './helpers/cancelSession';
 
 const PAST = {
   p_starts_at: '2020-01-01T03:00:00Z',
@@ -146,6 +147,85 @@ describe('T28 (#289): Session time and status rules', () => {
     });
     expect(error).toBeNull();
     expect((await read(sessionId)).capacity).toBe(9);
+  });
+
+  it('closes the review path through a cancelled Session with a Checked In Booking', async () => {
+    const listing = await createListing(host.client, studioId);
+    // Check-in opens 12 hours before the start
+    const start = Date.now() + 2 * 3_600_000;
+    const sessionId = await createSession(host.client, listing.id, {
+      starts_at: new Date(start).toISOString(),
+      ends_at: new Date(start + 2 * 3_600_000).toISOString(),
+      capacity: 6,
+    });
+    await book(sessionId);
+    const { data: booking } = await admin
+      .from('bookings')
+      .select('id')
+      .eq('session_id', sessionId)
+      .single();
+    const checkedIn = await host.client.rpc('host_check_in_booking', {
+      p_booking_id: booking!.id,
+    });
+    expect(checkedIn.error).toBeNull();
+    const cancelled = await hostCancelSession(sessionId, 'Rain', host.client);
+    expect(cancelled.error).toBeNull();
+    const before = await read(sessionId);
+
+    // Only the start moves: the end stays ahead, so the past-end rule does not apply
+    const moved = await update(sessionId, { p_starts_at: PAST.p_starts_at });
+    const review = await guest.client.rpc('submit_listing_review', {
+      p_listing_id: listing.id,
+      p_rating: 5,
+      p_comment: 'Fake',
+    });
+
+    expect(review.error).not.toBeNull();
+    expect(moved.error?.message).toBe(
+      'Cannot change the time of a Cancelled Session',
+    );
+    expect(await read(sessionId)).toEqual(before);
+  });
+
+  // Only old or hand-made data has a live Booking on a Session with no booked Seats
+  it.each(['confirmed', 'pending_verification', 'checked_in'])(
+    'keeps the times of a Session with a %s Booking and no booked Seats',
+    async (status) => {
+      const sessionId = await newSession();
+      await book(sessionId);
+      await admin
+        .from('bookings')
+        .update({ status })
+        .eq('session_id', sessionId);
+      await admin
+        .from('sessions')
+        .update({ booked_seats: 0 })
+        .eq('id', sessionId);
+      const later = futureSessionRange(90);
+
+      const { error } = await update(sessionId, {
+        p_starts_at: later.startsAt,
+        p_ends_at: later.endsAt,
+      });
+      expect(error?.message).toBe(
+        'Cannot change the time of a Session with booked seats',
+      );
+    },
+  );
+
+  it('moves the start of an upcoming Session with no booked Seats', async () => {
+    const sessionId = await newSession();
+    const later = futureSessionRange(91);
+
+    const { error } = await update(sessionId, {
+      p_starts_at: later.startsAt,
+      p_ends_at: later.endsAt,
+    });
+
+    expect(error).toBeNull();
+    const after = await read(sessionId);
+    expect(Date.parse(after.starts_at)).toBe(Date.parse(later.startsAt));
+    expect(Date.parse(after.ends_at)).toBe(Date.parse(later.endsAt));
   });
 
   it('refuses an end time in the past for a Session with no booked Seats', async () => {

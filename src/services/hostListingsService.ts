@@ -1104,7 +1104,9 @@ function planSessionChanges(
       }
       // The database refuses a new time for these, so they keep theirs and take only the Capacity
       const keepTimes =
-        matched.booked_seats > 0 || new Date(desired.endsAt) <= now;
+        matched.status === 'cancelled' ||
+        matched.booked_seats > 0 ||
+        new Date(desired.endsAt) <= now;
       toUpdate.push({ existing: matched, desired, keepTimes });
     } else if (!loadedTimes.has(key) || removedTimes.has(key)) {
       // An untouched loaded time with no Session left was removed elsewhere, so it stays removed
@@ -1155,7 +1157,7 @@ type NewSessions = Pick<
 
 // A Booking made after the read, or a browser clock that is behind, gets one of these
 const REFUSED_NEW_TIME =
-  /Cannot change the time of a Session with booked seats|A Session cannot be moved to end in the past/;
+  /Cannot change the time of a (Session with booked seats|Cancelled Session)|A Session cannot be moved to end in the past/;
 
 async function applySessionPlan(
   client: DbClient,

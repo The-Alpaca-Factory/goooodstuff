@@ -1,4 +1,4 @@
--- #289: a booked Session keeps its times, no Session moves into the past, and a Cancelled one stays Cancelled.
+-- #289: a Cancelled or booked Session keeps its times, no Session moves into the past, and a Cancelled one stays Cancelled.
 
 create or replace function public.host_update_session(
   p_session_id uuid,
@@ -64,7 +64,16 @@ begin
   -- The live Listing form sends both times on every save, so only a different time is a change
   if v_next_starts is distinct from v_session.starts_at
     or v_next_ends is distinct from v_session.ends_at then
-    if v_session.booked_seats > 0 then
+    -- A Session Cancellation sets booked_seats to 0 and leaves a Checked In Booking, which a moved start opens to a Review
+    if v_session.status = 'cancelled' then
+      raise exception 'Cannot change the time of a Cancelled Session'
+        using errcode = '23514';
+    end if;
+    if v_session.booked_seats > 0 or exists (
+      select 1 from public.bookings
+       where session_id = p_session_id
+         and status in ('pending_verification', 'confirmed', 'checked_in')
+    ) then
       raise exception 'Cannot change the time of a Session with booked seats'
         using errcode = '23514';
     end if;
