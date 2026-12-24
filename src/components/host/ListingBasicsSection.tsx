@@ -534,6 +534,7 @@ export function ListingBasicsSection({
                           {error && (
                             <p
                               role="alert"
+                              data-field-error
                               className="mt-1 text-[11.5px] font-semibold text-destructive"
                             >
                               {error}
@@ -579,6 +580,7 @@ export function ListingBasicsSection({
                           {error && (
                             <p
                               role="alert"
+                              data-field-error
                               className="mt-1 text-[11.5px] font-semibold text-destructive"
                             >
                               {error}

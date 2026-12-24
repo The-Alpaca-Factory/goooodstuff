@@ -217,10 +217,10 @@ function ListingFormScreen() {
     const focusAndScroll = () => {
       const scrollTo = (target: HTMLElement | null, block: ScrollBlock) =>
         scrollWithin(scrollAreaRef.current, target, block);
-      // A long list shows its error at the end, so aim at the message
+      // A long list shows its error at the end; a section can also hold an older alert
       const scrollToMessage = (section: HTMLElement | null) =>
         scrollTo(
-          section?.querySelector<HTMLElement>('[role="alert"]') ?? section,
+          section?.querySelector<HTMLElement>('[data-field-error]') ?? section,
           'center',
         );
       const scrollAndFocus = (

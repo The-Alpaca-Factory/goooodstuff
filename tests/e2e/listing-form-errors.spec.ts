@@ -71,6 +71,24 @@ const CASES: [name: string, breakIt: Break][] = [
     },
   ],
   [
+    'schedule-sessions-after-add',
+    async (page) => {
+      await step(page, 2);
+      await page
+        .getByRole('button', { name: /^Clear all sessions on/ })
+        .click();
+      // The second tap leaves an older message above the Session error
+      const add = page.getByRole('button', { name: 'Add', exact: true });
+      await add.first().click();
+      await add.first().click();
+      await expect(page.getByText('is already selected')).toBeVisible();
+      // A short view cannot show both messages at once
+      await page.setViewportSize({ width: 390, height: 480 });
+    },
+  ],
+  // Nothing to break: this Listing was saved with a group size over the limit
+  ['schedule-group-size', (page) => step(page, 2)],
+  [
     'price',
     async (page) => {
       await step(page, 2);
@@ -89,7 +107,7 @@ const CASES: [name: string, breakIt: Break][] = [
   ['promptpay', (page) => step(page, 3)],
 ];
 
-async function measure(page: Page) {
+async function measure(page: Page, message = '') {
   const region = page.getByRole('region', { name: 'Listing form' });
   // Wait for the smooth scroll to end
   let last = -1;
@@ -104,7 +122,7 @@ async function measure(page: Page) {
       { intervals: [250] },
     )
     .toBe(true);
-  return region.evaluate((area) => {
+  return region.evaluate((area, message) => {
     const scrolled: string[] = [];
     for (let el = area.parentElement; el; el = el.parentElement) {
       if (el.scrollTop !== 0) {
@@ -118,6 +136,7 @@ async function measure(page: Page) {
         '[role="alert"], [aria-live] p.text-destructive, p.text-destructive',
       ),
     ]
+      .filter((el) => el.textContent?.includes(message))
       .map((el) => el.getBoundingClientRect())
       .filter((rect) => rect.height > 0)
       .sort((a, b) => a.top - b.top)[0];
@@ -130,7 +149,7 @@ async function measure(page: Page) {
       alertTop: alert ? Math.round(alert.top) : null,
       alertBottom: alert ? Math.round(alert.bottom) : null,
     };
-  });
+  }, message);
 }
 
 test.describe('A failed save of the Listing form', () => {
@@ -144,6 +163,7 @@ test.describe('A failed save of the Listing form', () => {
   const run = crypto.randomBytes(4).toString('hex');
   const slug = `form-errors-${run}`;
   const draftSlug = `form-errors-draft-${run}`;
+  const bigSlug = `form-errors-big-${run}`;
   let hostId = '';
   let studioId = '';
   let session: unknown;
@@ -192,6 +212,7 @@ test.describe('A failed save of the Listing form', () => {
     const addListing = async (
       listingSlug: string,
       status: 'published' | 'paused',
+      maxGroupSize = 4,
     ) => {
       const { data: listing, error: listingError } = await admin
         .from('listings')
@@ -207,7 +228,7 @@ test.describe('A failed save of the Listing form', () => {
           google_maps_url: 'https://maps.app.goo.gl/e2e-form',
           price: 500,
           duration_hours: 2,
-          max_group_size: 4,
+          max_group_size: maxGroupSize,
           cancellation_policy: 'non_refundable',
           images: [{ url: 'http://127.0.0.1:1/a.png', alt: 'Cover' }],
           about: {
@@ -245,6 +266,7 @@ test.describe('A failed save of the Listing form', () => {
     };
     await addListing(slug, 'published');
     await addListing(draftSlug, 'paused');
+    await addListing(bigSlug, 'published', 40);
   });
 
   test.afterAll(async () => {
@@ -265,7 +287,9 @@ test.describe('A failed save of the Listing form', () => {
 
   async function failSave(page: Page, name: string, breakIt: Break) {
     const draft = name === 'promptpay';
-    await page.goto(`/host/${draft ? draftSlug : slug}/edit`);
+    const listing =
+      name === 'schedule-group-size' ? bigSlug : draft ? draftSlug : slug;
+    await page.goto(`/host/${listing}/edit`);
     await expect(page.locator('#host-workshop-title')).toHaveValue(/Form/);
     await breakIt(page);
     // Save from the far end of the step, so the form has to scroll to the field
@@ -278,8 +302,10 @@ test.describe('A failed save of the Listing form', () => {
       })
       .click();
     await expect(page.getByText(/Please fix \d+ highlighted/)).toBeVisible();
-    const result = await measure(page);
-    console.log(name, JSON.stringify(result));
+    const result = await measure(
+      page,
+      name === 'schedule-sessions-after-add' ? 'upcoming session' : '',
+    );
     if (SCREENSHOT_DIR) {
       await page.screenshot({
         path: path.join(SCREENSHOT_DIR, `${name}.png`),
@@ -313,7 +339,6 @@ test.describe('A failed save of the Listing form', () => {
     await page.getByRole('button', { name: 'PUBLISH WORKSHOP' }).click();
     await expect(page.getByText(/Please fix \d+ highlighted/)).toBeVisible();
     const result = await measure(page);
-    console.log('new-form', JSON.stringify(result));
     if (SCREENSHOT_DIR) {
       await page.screenshot({
         path: path.join(SCREENSHOT_DIR, 'new-form.png'),

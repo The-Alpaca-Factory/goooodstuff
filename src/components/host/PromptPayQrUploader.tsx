@@ -292,7 +292,11 @@ export function PromptPayQrUploader({
       )}
 
       {(uploadError || error) && (
-        <p role="alert" className="text-[12px] font-semibold text-destructive">
+        <p
+          role="alert"
+          data-field-error
+          className="text-[12px] font-semibold text-destructive"
+        >
           {uploadError ? hostErrorText(uploadError) : error}
         </p>
       )}
