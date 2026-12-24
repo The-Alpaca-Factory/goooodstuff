@@ -521,6 +521,7 @@ export function ListingPricingSection({
                 {error && (
                   <p
                     role="alert"
+                    data-field-error
                     className="text-[12px] font-semibold text-destructive"
                   >
                     {error}

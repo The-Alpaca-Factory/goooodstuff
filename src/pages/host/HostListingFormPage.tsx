@@ -65,6 +65,7 @@ import {
   type WizardStep,
 } from '../../utils/listingForm';
 import { getSafeGoogleMapsUrl } from '../../utils/studioProfile';
+import { scrollWithin, type ScrollBlock } from '../../utils/scrollWithin';
 import type {
   ListingStatus,
   PromptPayQrConfig,
@@ -214,69 +215,51 @@ function ListingFormScreen() {
     if (!step) return;
 
     const focusAndScroll = () => {
+      const scrollTo = (target: HTMLElement | null, block: ScrollBlock) =>
+        scrollWithin(scrollAreaRef.current, target, block);
+      // A long list shows its error at the end; a section can also hold an older alert
+      const scrollToMessage = (section: HTMLElement | null) =>
+        scrollTo(
+          section?.querySelector<HTMLElement>('[data-field-error]') ?? section,
+          'center',
+        );
+      const scrollAndFocus = (
+        field: HTMLElement | null,
+        target: HTMLElement | null = field,
+        block: ScrollBlock = 'center',
+      ) => {
+        scrollTo(target, block);
+        field?.focus({ preventScroll: true });
+      };
+
       if (errors.images) {
-        photosRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'start',
-        });
+        scrollTo(photosRef.current, 'start');
       } else if (errors.videoUrl) {
-        videoRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'start',
-        });
+        scrollTo(videoRef.current, 'start');
       } else if (errors.title) {
-        titleInputRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'center',
-        });
-        titleInputRef.current?.focus();
+        scrollAndFocus(titleInputRef.current);
       } else if (errors.categories) {
-        basicsRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'start',
-        });
+        scrollTo(basicsRef.current, 'start');
       } else if (errors.description) {
-        descriptionInputRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'center',
-        });
-        descriptionInputRef.current?.focus();
+        scrollAndFocus(descriptionInputRef.current);
       } else if (errors.youthMinAgeStr || errors.youthMaxAgeStr) {
-        basicsRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'end',
-        });
+        scrollToMessage(basicsRef.current);
       } else if (errors.googleMapsUrl) {
-        locationRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'start',
-        });
-        googleMapsInputRef.current?.focus();
-      } else if (
-        errors.durationHours ||
-        errors.maxGroupSize ||
-        errors.sessionTimes
-      ) {
-        scheduleRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'start',
-        });
+        scrollAndFocus(
+          googleMapsInputRef.current,
+          locationRef.current,
+          'start',
+        );
+      } else if (errors.durationHours || errors.maxGroupSize) {
+        scrollTo(scheduleRef.current, 'start');
+      } else if (errors.sessionTimes) {
+        scrollToMessage(scheduleRef.current);
       } else if (errors.priceStr) {
-        pricingRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'center',
-        });
-        priceInputRef.current?.focus();
+        scrollAndFocus(priceInputRef.current);
       } else if (errors.pricingOptions) {
-        pricingRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'start',
-        });
+        scrollToMessage(pricingRef.current);
       } else if (errors.promptPayQr) {
-        promptPayRef.current?.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'start',
-        });
+        scrollToMessage(promptPayRef.current);
       }
     };
 
@@ -613,7 +596,8 @@ function ListingFormScreen() {
           aria-label={t('form.scrollArea')}
           // A keyboard User can scroll a step that has nothing to focus in view
           tabIndex={0}
-          className="flex-1 overflow-y-auto px-5 pb-8 pt-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+          // relative keeps the sr-only labels from making the app shell scrollable
+          className="relative flex-1 overflow-y-auto px-5 pb-8 pt-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
         >
           {/* All 3 steps stay mounted and are hidden via CSS so form.Field preserves values and errors */}
           <div
