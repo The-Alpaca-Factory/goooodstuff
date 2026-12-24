@@ -3,6 +3,7 @@ import { AlertTriangle, RefreshCw, Users } from 'lucide-react';
 import {
   formatAdultUnit,
   formatDateShort,
+  formatListingPriceLabel,
   formatPrice,
 } from '../../utils/format';
 import type { Listing } from '../../types';
@@ -144,7 +145,8 @@ export function GuestSummaryPanel({
             </div>
             <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
               {neighborhoodName(listing.neighborhood)} ·{' '}
-              {formatPrice(listing.price, language)} {formatAdultUnit(language)}
+              {formatListingPriceLabel(listing, language)}{' '}
+              {formatAdultUnit(language)}
               {selectedDate !== 'all'
                 ? ` · ${formatDateShort(selectedDate, language)}`
                 : ''}

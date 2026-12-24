@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { createQueryClient } from '../../src/lib/queryClient';
+import { queryKeys } from '../../src/lib/queryKeys';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioRow } from '../../src/lib/supabase';
 import type { Listing, Session } from '../../src/types';
@@ -135,6 +136,10 @@ function tree(path: string) {
       createElement(Route, {
         path: '/host',
         element: createElement('div', null, 'HOST HOME'),
+      }),
+      createElement(Route, {
+        path: '/onboarding/host',
+        element: createElement('div', null, 'HOST ONBOARDING'),
       }),
     ),
   );
@@ -994,5 +999,32 @@ describe('Listing form: draft after a failed publish', () => {
     await press('PUBLISH WORKSHOP');
     expect(text()).toContain(E.qr);
     expect(mocks.createListing).not.toHaveBeenCalled();
+  });
+});
+
+describe('Listing form: a User without a Studio', () => {
+  it('goes to Host onboarding before the form shows', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: null });
+    await mount('/host/new');
+    expect(text()).toBe('HOST ONBOARDING');
+  });
+
+  it('stays when the Studio check fails to load, also when a later read finds none', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
+    client.setDefaultOptions({ queries: { retry: false } });
+    await mount('/host/new');
+    expect(field(TITLE)).not.toBeNull();
+
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: null });
+    await refreshReads();
+    expect(field(TITLE)).not.toBeNull();
+    expect(text()).not.toContain('HOST ONBOARDING');
+  });
+
+  it('does not decide from a cached "no Studio" while a new read is pending', async () => {
+    client.setQueryData(queryKeys.hostStudio('u1'), { studio: null });
+    mocks.fetchMyStudio.mockReturnValue(new Promise(() => {}));
+    await mount('/host/new');
+    expect(text()).not.toContain('HOST ONBOARDING');
   });
 });

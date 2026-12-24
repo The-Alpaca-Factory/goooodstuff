@@ -55,6 +55,10 @@ const format: SameKeys<typeof en> = {
   minutesAgo: '{{count}} นาทีที่แล้ว',
   hoursAgo: '{{count}} ชม. ที่แล้ว',
   daysAgo: '{{count}} วันที่แล้ว',
+  adultsOnly18: 'เฉพาะผู้ใหญ่ (18+)',
+  kidsWelcome: 'ยินดีต้อนรับเด็ก',
+  ageRange: 'อายุ {{min}}–{{max}} ปี',
+  ageFrom: 'อายุ {{min}} ปีขึ้นไป',
   savedCopy: 'ข้อมูลที่บันทึกไว้ อัปเดตเมื่อ {{when}}',
 };
 

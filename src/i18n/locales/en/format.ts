@@ -53,6 +53,10 @@ const format = {
   minutesAgo: '{{count}} min ago',
   hoursAgo: '{{count}} h ago',
   daysAgo: '{{count}} d ago',
+  adultsOnly18: 'Adults only (18+)',
+  kidsWelcome: 'Kids welcome',
+  ageRange: 'Ages {{min}}–{{max}}',
+  ageFrom: 'Ages {{min}}+',
   savedCopy: 'Saved copy, updated {{when}}',
 } as const;
 
