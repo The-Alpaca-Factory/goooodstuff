@@ -56,6 +56,7 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
     'This session is sold out or no longer open': 'sessionSoldOut',
     'This session has already started': 'sessionStarted',
     'Not enough seats left for this session (2 remaining)': 'notEnoughSeats',
+    'Please select at least one package option.': 'pickPackage',
   },
   create_paid_booking: {
     'Authentication required to create a booking': 'authBook',
@@ -79,6 +80,7 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
     'You already have a booking awaiting host verification for this session':
       'pendingExists',
     'Not enough seats left for this session (2 remaining)': 'notEnoughSeats',
+    'Please select at least one package option.': 'pickPackage',
   },
   resolve_booking_selected_options: {
     'Selected options must be a JSON array': 'selectedOptions',

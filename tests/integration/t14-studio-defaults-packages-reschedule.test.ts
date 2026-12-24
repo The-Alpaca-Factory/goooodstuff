@@ -195,6 +195,7 @@ describe('T14 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
   async function bookLegacyPaidAsGuestB() {
     const listing = await createListing(hostUser.client, studioId, {
       ...PAID_PACKAGE_LISTING,
+      pricing_options: [],
     });
     const sessionId = await createSession(hostUser.client, listing.id, {
       ...futureIsoRange(4, 0, 3),
@@ -544,7 +545,7 @@ describe('T14 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
       expect(fetchedA.booking?.totalPrice).toBe(2500);
     });
 
-    it('prices a legacy booking without options from the Listing price', async () => {
+    it('prices a booking of a Listing without packages from the Listing price', async () => {
       const legacyPaidRes = await bookLegacyPaidAsGuestB();
       expect(legacyPaidRes.error).toBeNull();
       expect(legacyPaidRes.booking?.total).toBe(900);
