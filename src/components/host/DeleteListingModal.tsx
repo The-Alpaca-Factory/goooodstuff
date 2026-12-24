@@ -5,7 +5,7 @@ import { Trans } from 'react-i18next';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import type { HostListingBookingSummary } from '../../services/hostGuestsService';
 import type { Listing } from '../../types';
-import { formatPrice } from '../../utils/format';
+import { formatListingPriceLabel } from '../../utils/format';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface DeleteListingModalProps {
@@ -88,7 +88,7 @@ export function DeleteListingModal({
                 values={{
                   title: listing.title,
                   neighborhood: neighborhoodName(listing.neighborhood),
-                  price: formatPrice(listing.price, language),
+                  price: formatListingPriceLabel(listing, language),
                 }}
                 components={{
                   b: <span className="font-semibold text-foreground" />,

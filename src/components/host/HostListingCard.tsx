@@ -14,7 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatPrice } from '../../utils/format';
+import { formatListingPriceLabel, formatPrice } from '../../utils/format';
 import { createListingNavState } from '../../utils/navigation';
 import {
   getCancellationChipLabel,
@@ -54,7 +54,8 @@ export function HostListingCard({
   const categoryName = useListingCategoryLabel();
   const neighborhoodName = useNeighborhoodLabel();
   const isDraft = listing.status === 'paused';
-  const isFree = listing.price === 0;
+  const priceLabel = formatListingPriceLabel(listing, language);
+  const isFree = priceLabel === formatPrice(0, language);
   const {
     bookedGuests,
     checkedInGuests,
@@ -112,7 +113,7 @@ export function HostListingCard({
 
             {isFree && (
               <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700">
-                {formatPrice(0, language)}
+                {priceLabel}
               </span>
             )}
 
@@ -155,9 +156,7 @@ export function HostListingCard({
           <p className="mt-1 truncate text-[12px] font-medium text-muted-foreground">
             {neighborhoodName(listing.neighborhood)} ·{' '}
             {getNextSlotLabel(listing, language)} ·{' '}
-            <span className="font-bold text-foreground">
-              {formatPrice(listing.price, language)}
-            </span>
+            <span className="font-bold text-foreground">{priceLabel}</span>
           </p>
         </div>
       </div>

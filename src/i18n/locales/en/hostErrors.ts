@@ -37,6 +37,9 @@ export default {
   qrRequired:
     'Upload a Static PromptPay QR for this paid workshop before publishing (or save as a draft).',
   price: 'Enter ฿0 for a free workshop or a valid THB price.',
+  priceLimit: 'Enter a price of ฿{{max}} or less.',
+  studioRequired:
+    'Complete Host onboarding to create your Studio before adding listings.',
   priceVerify:
     'Your Studio must be verified before publishing a paid workshop. Set price to ฿0 or save as a draft.',
   completeDetails: 'Complete the required workshop details before publishing.',

@@ -13,6 +13,7 @@ import {
 import {
   formatDuration,
   formatListingPriceLabel,
+  formatYouthNoteText,
   formatPrice,
   getListingPriceSubtext,
 } from '../../utils/format';
@@ -168,7 +169,9 @@ export function ListingSummary({
                 <span className="font-bold text-foreground">
                   {t('ageRange')}{' '}
                 </span>
-                <span className="text-foreground/85">{youthNote}</span>
+                <span className="text-foreground/85">
+                  {formatYouthNoteText(youthNote, language)}
+                </span>
               </div>
             </div>
           )}
