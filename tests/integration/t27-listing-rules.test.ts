@@ -390,3 +390,32 @@ describe('#698: only Google Maps links', () => {
     expect(await statusOf(old.listingId)).toBe('deleted');
   });
 });
+
+describe('#700: a Host cannot read a Guest profile', () => {
+  it('returns no row to the Host and keeps the Guest List', async () => {
+    const s = await setup();
+    await booked(s);
+
+    const hostRead = await s.host.client
+      .from('profiles')
+      .select('id')
+      .eq('id', s.guest.id);
+    expect(hostRead.data).toEqual([]);
+    for (const user of [s.guest, platformAdmin]) {
+      const { data } = await user.client
+        .from('profiles')
+        .select('id, email')
+        .eq('id', s.guest.id);
+      expect(data).toHaveLength(1);
+    }
+
+    const list = await fetchListingBookingsForHost(s.listingId, {
+      client: s.host.client,
+    });
+    expect(list.error).toBeNull();
+    expect(list.bookings[0]).toMatchObject({
+      guestName: 'Nok',
+      guestContact: '0812345678',
+    });
+  });
+});

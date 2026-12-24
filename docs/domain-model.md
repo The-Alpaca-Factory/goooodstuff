@@ -194,7 +194,7 @@ The **Session** owns the seat count, so every **Booking** command that takes or 
 
 - **Root:** profile (table `profiles`), linked one-to-one to the Supabase Auth user.
 - **Holds:** name, contact, **Interests**, **Favorite Neighborhoods**, admin flag.
-- **Rules:** nobody can grant themselves the admin flag.
+- **Rules:** nobody can grant themselves the admin flag. Only the **User** and a **Platform Admin** can read a profile; a **Host** reads the name, contact and note saved on the **Booking**.
 
 ## 4. Lifecycles
 

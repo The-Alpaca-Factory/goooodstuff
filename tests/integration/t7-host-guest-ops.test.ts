@@ -221,7 +221,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     const guestARow = hostListBefore.bookings.find((b) => b.id === bookingId);
     expect(guestARow).toBeTruthy();
     expect(guestARow?.dbStatus).toBe('pending_verification');
-    expect(guestARow?.guestProfileEmail).toBe(guestA.email);
+    expect(guestARow).not.toHaveProperty('guestProfileEmail');
     expect(guestARow?.isOverdueSlip).toBe(false);
     expect(guestARow?.transferSlipPath).toBe(slipPath);
 

@@ -27,21 +27,12 @@ export const OVERDUE_SLIP_THRESHOLD_MS =
 // A slip flagged as fraud is reminded after 1 hour instead of 12
 export const FRAUD_SLIP_THRESHOLD_MS = 60 * 60 * 1000;
 
-export interface DbGuestProfileSummary {
-  id: string;
-  display_name: string | null;
-  email: string | null;
-  contact_phone_or_line: string | null;
-}
-
 export interface DbHostBookingRow extends DbBookingRow {
   overdue_reminder_sent_at?: string | null;
-  guest?: DbGuestProfileSummary | DbGuestProfileSummary[] | null;
 }
 
 export interface HostGuestBooking extends LiveBooking {
   guestUserId: string | null;
-  guestProfileEmail: string | null;
   isOverdueSlip: boolean;
   overdueReminderSentAt: string | null;
   seatCount: number;
@@ -182,12 +173,6 @@ const HOST_BOOKING_SELECT = `
   studio:studios (
     id,
     name
-  ),
-  guest:profiles!bookings_guest_user_id_fkey (
-    id,
-    display_name,
-    email,
-    contact_phone_or_line
   )
 `;
 
@@ -252,14 +237,10 @@ export function mapDbHostBookingRow(
 ): HostGuestBooking {
   const base = mapDbBookingToLiveBooking(row);
   const session = unwrapJoin(row.session);
-  const guest = unwrapJoin(row.guest);
-  const guestProfileEmail = guest?.email?.trim() || null;
 
   return {
     ...base,
-    guestEmail: guestProfileEmail ?? base.guestEmail,
     guestUserId: row.guest_user_id ?? null,
-    guestProfileEmail,
     isOverdueSlip: isOverduePendingSlip(
       row.status,
       row.created_at,

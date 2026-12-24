@@ -227,3 +227,11 @@ drop trigger if exists trg_studios_guard_maps_url on public.studios;
 create trigger trg_studios_guard_maps_url
   before insert or update on public.studios
   for each row execute function public.guard_studio_maps_url();
+
+-- #700: a Host reads the name, contact and note saved on the Booking, never the Guest's profile
+drop policy if exists profiles_select_authenticated on public.profiles;
+create policy profiles_select_authenticated
+  on public.profiles
+  for select
+  to authenticated
+  using ((select auth.uid()) = id or (select public.is_admin()));
