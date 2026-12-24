@@ -82,7 +82,14 @@ SUPABASE_URL=<url> SUPABASE_SERVICE_ROLE_KEY=<key> bun scripts/copy-promptpay-qr
 
 If step 2 is skipped, that migration stops with `PromptPay QR image(s) are not in the private bucket yet`, so the deploy fails and the frontend that is live stays. Run the copy, then run the deploy again. An environment with no QR images needs none of this.
 
-After the migration that adds the PromptPay target columns (#331), run the one-off backfill once per environment. It decodes each stored Static PromptPay QR and writes its PromptPay Target. It is a dry run unless you pass `--apply`, and it never changes a QR it cannot decode:
+If the copy reports `Object not found`, Storage still has the record of that image but has lost the file. A new run cannot copy it, and the migration keeps stopping while a Listing or a Studio uses it. Get the path with `select name from storage.objects where id = '<object>';`, then do one of these:
+
+- If you have the original image, upload it to `promptpay-qrs-private` at the same path.
+- If not, delete the record from `promptpay-qrs` in the Supabase dashboard (Storage), not with SQL. Then ask the Host to upload the QR again, because the old reference now shows no image.
+
+Run the copy again, then run the deploy again.
+
+After the migration that adds the PromptPay target columns (#331), run the one-off backfill once per environment. Run the copy above first: the backfill reads only the private bucket, so it reports a QR that is not copied yet as unreadable. It decodes each stored Static PromptPay QR and writes its PromptPay Target. It is a dry run unless you pass `--apply`, and it never changes a QR it cannot decode:
 
 ```bash
 # SUPABASE_URL (or VITE_SUPABASE_URL for a dry run) and SUPABASE_SERVICE_ROLE_KEY must point at the environment you are backfilling; --apply needs SUPABASE_URL
