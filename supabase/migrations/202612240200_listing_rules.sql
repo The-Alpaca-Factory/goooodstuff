@@ -265,3 +265,32 @@ $$;
 
 revoke all on function public.booking_guest_email(public.bookings) from public, anon;
 grant execute on function public.booking_guest_email(public.bookings) to authenticated, service_role;
+
+-- #693: a Guest still reads the Studio after its last Published free Listing is deleted.
+-- Security definer, because the bookings policy reads studios. Studio private columns stay behind column grants.
+create or replace function public.my_booked_studio_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select studio_id from public.bookings where guest_user_id = auth.uid();
+$$;
+
+revoke all on function public.my_booked_studio_ids() from public, anon;
+grant execute on function public.my_booked_studio_ids() to authenticated, service_role;
+
+drop policy if exists studios_select_authenticated on public.studios;
+create policy studios_select_authenticated
+  on public.studios
+  for select
+  to authenticated
+  using (
+    verification_status = 'approved'
+    or public.studio_has_published_free_listing(id)
+    or (select auth.uid()) = owner_id
+    or (select public.is_admin())
+    -- Not correlated, so it runs once for the query and not once for each Studio
+    or id in (select public.my_booked_studio_ids())
+  );

@@ -28,6 +28,7 @@ import {
   fetchMyStudioListings,
 } from '../../src/services/hostListingsService';
 import { fetchMyBookings } from '../../src/services/bookingsService';
+import { fetchMyNotifications } from '../../src/services/notificationsService';
 import {
   fetchHostStudioBookingSummaries,
   fetchListingBookingsForHost,
@@ -164,6 +165,72 @@ describe('#693: deleting a Listing keeps its Bookings', () => {
       expect(booking?.activitySlug).toBe('');
     },
   );
+
+  it('keeps the Studio readable for its Guest after the last free Listing goes', async () => {
+    const host = await registry.createUser({ label: 't27-unapproved' });
+    const guest = await registry.createUser({ label: 't27-unapproved-guest' });
+    const stranger = await registry.createUser({ label: 't27-no-booking' });
+    const mapsUrl = 'https://maps.app.goo.gl/studio-default';
+    const studioId = await createStudio(host, {
+      overrides: {
+        name: 'Unapproved Lab',
+        default_google_maps_url: mapsUrl,
+      },
+    });
+    const listing = await createListing(host.client, studioId);
+    const sessionId = await createSession(host.client, listing.id);
+    const s = {
+      host,
+      guest,
+      studioId,
+      listingId: listing.id,
+      slug: listing.slug,
+      sessionId,
+    };
+    // A free Booking writes no notification, an approved one does
+    const bookingId = await booked(s, 'pending_verification');
+    await admin
+      .from('bookings')
+      .update({ status: 'confirmed' })
+      .eq('id', bookingId);
+    await endSession(sessionId);
+    expect((await plainDelete(s)).error).toBeNull();
+    expect(await statusOf(listing.id)).toBe('deleted');
+
+    const mine = await fetchMyBookings(guest.client);
+    expect(mine.bookings[0]).toMatchObject({
+      hostName: 'Unapproved Lab',
+      mapUrl: mapsUrl,
+    });
+    const { notifications } = await fetchMyNotifications(guest.client);
+    expect(notifications[0]?.studioName).toBe('Unapproved Lab');
+
+    for (const client of [stranger.client, createAnonClient()]) {
+      const { data } = await client
+        .from('studios')
+        .select('id')
+        .eq('id', studioId);
+      expect(data).toEqual([]);
+    }
+    for (const column of [
+      'host_contact',
+      'verification_link',
+      'verification_note',
+      'verification_documents',
+      'rejection_note',
+      'default_promptpay_qr_url',
+      'default_promptpay_account_name',
+      'default_promptpay_id',
+      'default_promptpay_target',
+      'default_promptpay_target_type',
+    ]) {
+      const { error } = await guest.client
+        .from('studios')
+        .select(column)
+        .eq('id', studioId);
+      expect(error?.code, column).toBe('42501');
+    }
+  });
 
   it('leaves a deleted Listing out of public and Host reads', async () => {
     const s = await setup();

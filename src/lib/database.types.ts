@@ -868,6 +868,9 @@ isOneToOne: false
 "mark_notification_read":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"my_booked_studio_ids":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "payment_qr_object_path":
 { Args: { "p_url": string }; Returns: string
                            },

@@ -126,6 +126,7 @@ An aggregate is a cluster of data that changes together and has one entry point 
   - Only a **Platform Admin** can move it to **Approved** or **Rejected**.
   - Ownership never transfers.
   - **Host Contact** is hidden from public queries and only readable by the **Studio** owner, a **Platform Admin**, or a **Guest** with a non-rejected **Booking** for that **Studio** (via `get_booking_host_contact`).
+  - The public columns of a **Studio** are readable by everyone while it is **Approved** or has a **Published** **Free Listing**, and always by its owner, a **Platform Admin**, and a signed-in **User** with a **Booking** for it (`my_booked_studio_ids`).
 
 ### Listing
 
