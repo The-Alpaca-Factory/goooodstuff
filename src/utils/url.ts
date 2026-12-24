@@ -32,18 +32,15 @@ export function migrateLegacyActivityImageUrl(url: string): string {
   return url.replace(LEGACY_ACTIVITY_PNG, '$1.webp');
 }
 
-// Matches studios_default_google_maps_url_safe: strictly https:// with a domain and no whitespace
+// The same rule as is_google_maps_url in the database; tests/helpers/googleMapsUrls.ts holds the shared cases
+const GOOGLE_MAPS_URL =
+  /^https:\/\/(maps\.app\.goo\.gl|maps\.google\.com|maps\.google\.co\.th|goo\.gl\/maps|(www\.)?google\.(com|co\.th)\/maps)([/?#][^\s\\]*)?$/i;
+const DOT_SEGMENT = /^https:\/\/[^?#]*\/(\.|%2e){1,2}([/?#]|$)/i;
+
 export function getSafeGoogleMapsUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed || /\s/.test(trimmed)) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:') return null;
-    const host = parsed.hostname.trim();
-    if (!host || !host.includes('.')) return null;
-    return trimmed;
-  } catch {
-    return null;
-  }
+  const url = raw.trim();
+  // The older column check wants a lower-case scheme
+  if (!url.startsWith('https://')) return null;
+  return GOOGLE_MAPS_URL.test(url) && !DOT_SEGMENT.test(url) ? url : null;
 }

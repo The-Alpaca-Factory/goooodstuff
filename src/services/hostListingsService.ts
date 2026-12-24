@@ -326,8 +326,11 @@ function mapHostDbListing(row: DbListingRow): Listing {
   const mapped = mapDbListingToListing(row, new Date(0), {
     preserveEmptyImages: true,
   });
+  // The form shows a refused link with its field error, instead of swapping in the Studio's
+  const saved = row.google_maps_url?.trim();
   return {
     ...mapped,
+    ...(saved && !getSafeGoogleMapsUrl(saved) ? { googleMapsUrl: saved } : {}),
     isHostCreated: true,
   };
 }
@@ -1605,7 +1608,7 @@ export async function duplicateListing(
     neighborhood: source.neighborhood,
     meeting_point: source.meeting_point ?? '',
     meeting_note: source.meeting_note ?? '',
-    google_maps_url: source.google_maps_url ?? null,
+    google_maps_url: getSafeGoogleMapsUrl(source.google_maps_url),
     highlights: Array.isArray(source.highlights) ? source.highlights : [],
     pricing_options: asJson(
       Array.isArray(source.pricing_options) ? source.pricing_options : [],

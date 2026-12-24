@@ -835,6 +835,9 @@ isOneToOne: false
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_google_maps_url":
+{ Args: { "p_url": string }; Returns: boolean
+                           },
 "is_safe_listing_image_url":
 { Args: { "p_url": string }; Returns: boolean
                            },

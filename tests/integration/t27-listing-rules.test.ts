@@ -12,8 +12,13 @@ import {
   futureIsoRange,
   listingRow,
   sessionRow,
+  studioRow,
 } from './helpers/fixtures';
 import { openTransaction } from './helpers/openTransaction';
+import {
+  ACCEPTED_MAPS_URLS,
+  REFUSED_MAPS_URLS,
+} from '../helpers/googleMapsUrls';
 import {
   deleteListing,
   duplicateListing,
@@ -26,6 +31,9 @@ import {
   fetchListingBookingsForHost,
 } from '../../src/services/hostGuestsService';
 import hostErrors from '../../src/i18n/locales/en/hostErrors';
+
+const MAPS_ERROR =
+  'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
 
 const admin = createAdminClient();
 const registry = new TestUserRegistry(admin);
@@ -309,5 +317,76 @@ describe('#693: deleting a Listing keeps its Bookings', () => {
     const { error } = await admin.auth.admin.deleteUser(s.host.id);
     expect(error).toBeNull();
     expect(await statusOf(s.listingId)).toBeNull();
+  });
+});
+
+describe('#698: only Google Maps links', () => {
+  let s: Setup;
+  beforeAll(async () => {
+    s = await setup();
+  });
+
+  const write = (url: string) =>
+    Promise.all([
+      s.host.client
+        .from('listings')
+        .update({ google_maps_url: url })
+        .eq('id', s.listingId),
+      s.host.client
+        .from('studios')
+        .update({ default_google_maps_url: url })
+        .eq('id', s.studioId),
+    ]);
+
+  it.each(ACCEPTED_MAPS_URLS)('accepts %s', async (url) => {
+    for (const { error } of await write(url)) expect(error).toBeNull();
+  });
+
+  it.each(REFUSED_MAPS_URLS)('refuses %s', async (url) => {
+    for (const { error } of await write(url)) expect(error).not.toBeNull();
+  });
+
+  it('refuses a new row and names the field rule', async () => {
+    const listing = await s.host.client
+      .from('listings')
+      .insert(
+        listingRow(s.studioId, { google_maps_url: 'https://example.com/a' }),
+      );
+    expect(listing.error?.message).toBe(MAPS_ERROR);
+    const owner = await registry.createUser({ label: 't27-new-studio' });
+    const studio = await owner.client
+      .from('studios')
+      .insert(
+        studioRow(owner, { default_google_maps_url: 'https://example.com/a' }),
+      );
+    expect(studio.error?.message).toBe(MAPS_ERROR);
+  });
+
+  it('lets an old row with another link change in other ways', async () => {
+    const old = await setup();
+    const open = await openTransaction(
+      `set local session_replication_role = replica;
+       update public.listings set google_maps_url = 'https://example.com/old'
+        where id = '${old.listingId}';
+       update public.studios set default_google_maps_url = 'https://example.com/old'
+        where id = '${old.studioId}'`,
+    );
+    await open.commit();
+
+    const listing = await old.host.client
+      .from('listings')
+      .update({ title: 'New', google_maps_url: 'https://example.com/old' })
+      .eq('id', old.listingId);
+    expect(listing.error).toBeNull();
+    const studio = await old.host.client
+      .from('studios')
+      .update({ name: 'New' })
+      .eq('id', old.studioId);
+    expect(studio.error).toBeNull();
+
+    await booked(old);
+    await endSession(old.sessionId);
+    expect((await plainDelete(old)).error).toBeNull();
+    expect(await statusOf(old.listingId)).toBe('deleted');
   });
 });

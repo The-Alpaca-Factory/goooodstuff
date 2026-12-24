@@ -172,3 +172,58 @@ drop trigger if exists trg_sessions_guard_writes on public.sessions;
 create trigger trg_sessions_guard_writes
   before insert or update on public.sessions
   for each row execute function public.guard_session_writes();
+
+-- #698: the same rule as getSafeGoogleMapsUrl; tests/helpers/googleMapsUrls.ts holds the shared cases
+create or replace function public.is_google_maps_url(p_url text)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select p_url like 'https://%' -- the older column check wants a lower-case scheme
+     and p_url ~* '^https://(maps\.app\.goo\.gl|maps\.google\.com|maps\.google\.co\.th|goo\.gl/maps|(www\.)?google\.(com|co\.th)/maps)([/?#][^\s\u00a0\\]*)?$'
+     and p_url !~* '^https://[^?#]*/(\.|%2e){1,2}([/?#]|$)';
+$$;
+
+-- Triggers, not check constraints: an old link must not block other changes to its row
+create or replace function public.guard_listing_maps_url()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if (tg_op = 'INSERT' or new.google_maps_url is distinct from old.google_maps_url)
+     and btrim(coalesce(new.google_maps_url, '')) <> ''
+     and not public.is_google_maps_url(new.google_maps_url) then
+    raise exception 'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.guard_studio_maps_url()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if (tg_op = 'INSERT' or new.default_google_maps_url is distinct from old.default_google_maps_url)
+     and btrim(coalesce(new.default_google_maps_url, '')) <> ''
+     and not public.is_google_maps_url(new.default_google_maps_url) then
+    raise exception 'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_listings_guard_maps_url on public.listings;
+create trigger trg_listings_guard_maps_url
+  before insert or update on public.listings
+  for each row execute function public.guard_listing_maps_url();
+
+drop trigger if exists trg_studios_guard_maps_url on public.studios;
+create trigger trg_studios_guard_maps_url
+  before insert or update on public.studios
+  for each row execute function public.guard_studio_maps_url();
