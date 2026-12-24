@@ -10,6 +10,7 @@ import {
   createStudio,
   futureIsoRange,
   uniqueSuffix,
+  storeSlip,
 } from './helpers/fixtures';
 import { openTransaction } from './helpers/openTransaction';
 import {
@@ -109,7 +110,7 @@ describe('T23 (#609): Static PromptPay QR history', () => {
       p_youths: 0,
       p_guest_name: 'Guest',
       p_guest_contact: '081-000-0000',
-      p_transfer_slip_path: `${as.id}/slip-${uniqueSuffix()}.jpg`,
+      p_transfer_slip_path: await storeSlip(as),
       ...(qrId ? { p_promptpay_qr_id: qrId } : {}),
     });
   }
@@ -430,7 +431,7 @@ describe('T23 (#609): Static PromptPay QR history', () => {
     expect((await latestCheck(id))?.status).toBe('mismatch');
     const replaced = await slipGuest.client.rpc('guest_replace_transfer_slip', {
       p_booking_id: id,
-      p_new_path: `${slipGuest.id}/slip-${uniqueSuffix()}.jpg`,
+      p_new_path: await storeSlip(slipGuest),
     });
     expect(replaced.error).toBeNull();
     const ref = `T23-B-${uniqueSuffix()}`;

@@ -28,6 +28,8 @@ import {
   reviewThanksText,
 } from '../components/listing/reviewText';
 import { ListingBookBar } from '../components/listing/ListingBookBar';
+import { OwnListingBar } from '../components/listing/OwnListingBar';
+import { useOwnDbStudio } from '../store/useMyStudio';
 import { ListingDetailSkeleton } from '../components/listing/ListingDetailSkeleton';
 import { ListingLinkRows } from '../components/listing/ListingLinkRows';
 import { ListingNotFound } from '../components/listing/ListingNotFound';
@@ -57,6 +59,7 @@ export default function ListingDetailPage() {
   const navigate = useNavigate();
   const { isSaved, toggleSave, showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
+  const ownStudio = useOwnDbStudio();
   const origin = getListingOrigin(location.state);
   const requiresSignIn = requiresUserSignIn({
     authLoading,
@@ -222,6 +225,7 @@ export default function ListingDetailPage() {
     return <ListingNotFound onRetry={() => void listingQuery.refetch()} />;
   }
 
+  const isOwnListing = Boolean(ownStudio && ownStudio.id === listing.studioId);
   const saved = isSaved(listing.slug);
   const upcomingSessions = listing.sessions ?? [];
   const bookPath = getListingPath(listing.slug, 'book');
@@ -342,6 +346,7 @@ export default function ListingDetailPage() {
 
               {upcomingSessions.length > 0 && (
                 <UpcomingSessions
+                  readOnly={isOwnListing}
                   sessions={upcomingSessions}
                   bookPath={bookPath}
                   origin={origin}
@@ -376,14 +381,18 @@ export default function ListingDetailPage() {
         </div>
       </div>
 
-      <ListingBookBar
-        price={listing.price}
-        pricingOptions={listing.pricingOptions}
-        bookPath={bookPath}
-        origin={origin}
-        requiresSignIn={requiresSignIn}
-        noDates={!hasUpcomingDates(listing)}
-      />
+      {isOwnListing ? (
+        <OwnListingBar slug={listing.slug} />
+      ) : (
+        <ListingBookBar
+          price={listing.price}
+          pricingOptions={listing.pricingOptions}
+          bookPath={bookPath}
+          origin={origin}
+          requiresSignIn={requiresSignIn}
+          noDates={!hasUpcomingDates(listing)}
+        />
+      )}
 
       <AboutListingSheet
         open={aboutOpen}

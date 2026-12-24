@@ -28,7 +28,11 @@ import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { ownProfileName } from '../utils/ownProfileName';
 import { invalidateListingCache } from '../services/listingPrefetch';
-import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
+import {
+  CheckoutListingNotFound,
+  CheckoutOwnListing,
+} from '../components/booking/CheckoutListingStates';
+import { useOwnDbStudio } from '../store/useMyStudio';
 import { FreeListingNotice } from '../components/booking/FreeListingNotice';
 import { PayAlert } from '../components/booking/PayAlert';
 import { PayCancellationNotice } from '../components/booking/PayCancellationNotice';
@@ -69,6 +73,7 @@ import {
   pickCheckoutTime,
 } from '../utils/bookingSessionSelection';
 import { resolveInitialContact } from '../utils/bookingContact';
+import { cutGuestName, guestContactError } from '../utils/guestDetails';
 import {
   CHECK_BEFORE_PAY_MS,
   findUnavailableReason,
@@ -119,6 +124,7 @@ export default function BookingPayPage() {
   const [guestFromState] = useState(() => readCheckout(location));
   const { bookingActions, profile, updateProfile, showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
+  const ownStudio = useOwnDbStudio();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
   useEffect(() => {
     // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
@@ -330,6 +336,10 @@ export default function BookingPayPage() {
     return <CheckoutListingNotFound onRetry={() => void refreshListing()} />;
   }
 
+  if (ownStudio && ownStudio.id === listing.studioId) {
+    return <CheckoutOwnListing slug={listing.slug} />;
+  }
+
   const pricingOptions = order.listing.pricingOptions ?? [];
   const isPackageOrder = Object.keys(order.quantities).length > 0;
   const selectedOptionInputs = isPackageOrder
@@ -387,11 +397,12 @@ export default function BookingPayPage() {
     reviewParams.set('options', encodedOptions);
   }
 
-  const guestName =
+  const guestName = cutGuestName(
     guestFromState.name ||
-    dbProfile?.display_name?.trim() ||
-    ownProfileName(profile, user?.id) ||
-    'Guest';
+      dbProfile?.display_name?.trim() ||
+      ownProfileName(profile, user?.id) ||
+      'Guest',
+  );
   const guestNote = guestFromState.note ?? '';
   const startSignIn = () => {
     const guest = updateCheckout(guestFromState, guestContact);
@@ -522,6 +533,12 @@ export default function BookingPayPage() {
       return;
     }
 
+    const contactError = guestContactError(trimmedContact);
+    if (contactError) {
+      setErrorMsg(contactError);
+      return;
+    }
+
     if (!preparedSlip) {
       setSlipError('Please upload your bank Transfer Slip before submitting.');
       return;
@@ -547,6 +564,8 @@ export default function BookingPayPage() {
             sessionId: selectedSession.id,
             adults: effectiveAdults,
             youths: effectiveYouths,
+            paymentMethod: 'promptpay',
+            selectedOptions: selectedOptionInputs,
           },
           user.id,
           async () => {

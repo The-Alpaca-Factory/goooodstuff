@@ -4,6 +4,7 @@ import type {
   CreatePaidBookingOutcome,
 } from '../services/bookingActions';
 import { isNetworkErrorMessage } from '../lib/connectivity';
+import { selectedOptionsKey } from './bookingOptions';
 
 export type BookingAttemptKey = Omit<BookingAttempt, 'startedAt'>;
 
@@ -32,7 +33,10 @@ function sameKey(a: BookingAttemptKey, b: BookingAttemptKey): boolean {
   return (
     a.sessionId === b.sessionId &&
     a.adults === b.adults &&
-    a.youths === b.youths
+    a.youths === b.youths &&
+    a.paymentMethod === b.paymentMethod &&
+    selectedOptionsKey(a.selectedOptions) ===
+      selectedOptionsKey(b.selectedOptions)
   );
 }
 

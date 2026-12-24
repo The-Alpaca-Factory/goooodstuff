@@ -149,3 +149,12 @@ export function areOptionQuantitiesEqual(
   }
   return true;
 }
+
+// Identical as create_free_booking sees it: ids and quantities, in any order
+export function selectedOptionsKey(
+  options: readonly { id: string; quantity: number }[] | null | undefined,
+): string {
+  return JSON.stringify(
+    (options ?? []).map((o) => [o.id.trim(), o.quantity] as const).sort(),
+  );
+}

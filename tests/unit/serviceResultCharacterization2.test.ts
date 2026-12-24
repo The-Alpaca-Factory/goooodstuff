@@ -271,7 +271,10 @@ describe('review service results', () => {
       status: 'checked_in',
       checked_in_at: null,
       created_at: '2026-01-01T00:00:00Z',
-      session: { ends_at: '2020-01-01T00:00:00Z' },
+      session: {
+        starts_at: '2019-12-31T22:00:00Z',
+        ends_at: '2020-01-01T00:00:00Z',
+      },
     };
     const eligible = await getReviewEligibility(
       'l1',

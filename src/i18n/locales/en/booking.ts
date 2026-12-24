@@ -65,6 +65,7 @@ const booking = {
     continue: 'CONTINUE',
   },
   review: {
+    viewBookings: 'View My Bookings',
     back: 'Back to date selection',
     title: 'Review Booking',
     signInTitle: 'Sign in to confirm your booking',
@@ -383,6 +384,14 @@ const booking = {
     cancelled: 'cancelled',
   },
   error: {
+    ownListing: 'You cannot book your own listing',
+    freeExists: 'You already have a free booking for this session',
+    slipNotUploaded:
+      'Your Transfer Slip was not uploaded. Please choose it again.',
+    nameTooLong: 'Guest name must be 100 characters or fewer',
+    contactTooLong: 'Guest contact must be 100 characters or fewer',
+    contactUnusable: 'Guest contact must include a letter or a number',
+    noteTooLong: 'Guest note must be 280 characters or fewer',
     general: 'Something went wrong. Please try again.',
     contactRequired:
       'Please enter your Thai phone number or LINE ID so the Host can reach you.',

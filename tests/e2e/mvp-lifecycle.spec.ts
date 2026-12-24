@@ -929,6 +929,23 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     // -------------------------------------------------------------------------
     // 6. Host Check-In & Guest Verified 5-Star Review
     // -------------------------------------------------------------------------
+    // Check-in opens 12 hours before the start, and a Review needs a started Session
+    const { data: attended, error: attendedError } = await adminClient
+      .from('bookings')
+      .select('session_id, session:sessions ( starts_at, ends_at )')
+      .eq('listing_id', createdListingId!)
+      .single();
+    expect(attendedError).toBeNull();
+    const { error: startError } = await adminClient
+      .from('sessions')
+      .update({
+        starts_at: new Date(Date.now() - 3_600_000).toISOString(),
+        ends_at: new Date(Date.now() + 3_600_000).toISOString(),
+      })
+      .eq('id', attended!.session_id);
+    expect(startError).toBeNull();
+    await hostPage.reload();
+
     await hostPage
       .locator('article')
       .filter({ hasText: 'Somchai Guest' })
@@ -966,6 +983,13 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     // -------------------------------------------------------------------------
     // 7. Guest >24h Self-Cancel & Host Refund Tracking (legacy free_24h Listing)
     // -------------------------------------------------------------------------
+    // The next Booking takes the same Session, so it goes back to the future
+    const { error: restoreError } = await adminClient
+      .from('sessions')
+      .update(attended!.session as unknown as Record<string, string>)
+      .eq('id', attended!.session_id);
+    expect(restoreError).toBeNull();
+
     // Switch the listing to legacy free_24h in Postgres so the 2nd booking tests self-cancellation & refund flow.
     const { error: legacyPolicyError } = await adminClient
       .from('listings')

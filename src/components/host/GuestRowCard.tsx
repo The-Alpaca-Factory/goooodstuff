@@ -27,6 +27,9 @@ import {
   formatPrice,
 } from '../../utils/format';
 import { isLiveBooking } from '../../services/bookingDisplay';
+import { checkInOpensAt } from '../../utils/checkInWindow';
+import { useRenderAt } from '../booking/useRenderAt';
+import { extractBangkokDateAndTime } from '../../data/listings';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
 import { guestDisplayName } from '../../utils/guestName';
 import { deriveGuestStatus } from '../../utils/guestStatus';
@@ -121,6 +124,9 @@ export function GuestRowCard({
   const isRefundPending = status === 'cancelled_refund_pending';
   const isRefunded = status === 'refunded';
   const isPlainCancelled = status === 'cancelled';
+  const opensAt =
+    isConfirmed && liveBooking ? checkInOpensAt(liveBooking.startsAt) : null;
+  useRenderAt(opensAt ?? undefined);
   const isInactive = isRejected || isPlainCancelled || isRefunded;
   const refundedTime = formatClockTime(liveBooking?.refundedAt ?? undefined);
 
@@ -525,11 +531,30 @@ export function GuestRowCard({
           </div>
         )}
 
+        {opensAt && liveBooking && (
+          <p
+            id={`check-in-opens-${booking.id}`}
+            className="flex items-start gap-1.5 text-[12px] font-semibold text-muted-foreground"
+          >
+            <Clock size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+            {t('row.checkInOpens', {
+              date: formatDateShort(
+                extractBangkokDateAndTime(opensAt).dateIso,
+                language,
+              ),
+              time: formatClockTime(opensAt) ?? '',
+            })}
+          </p>
+        )}
+
         {isConfirmed && (
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={isBusy || offline}
+              disabled={isBusy || offline || Boolean(opensAt)}
+              aria-describedby={
+                opensAt ? `check-in-opens-${booking.id}` : undefined
+              }
               onClick={() => onCheckIn(booking)}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-brand px-3.5 py-2.5 text-[13px] font-bold text-brand-foreground shadow-2xs transition hover:brightness-[0.97] active:scale-[0.98] disabled:opacity-50"
             >

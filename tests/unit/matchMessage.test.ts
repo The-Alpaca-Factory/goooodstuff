@@ -56,6 +56,10 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
     'This session is sold out or no longer open': 'sessionSoldOut',
     'This session has already started': 'sessionStarted',
     'Not enough seats left for this session (2 remaining)': 'notEnoughSeats',
+    'This listing does not allow youth guests': 'noYouth',
+    'Please select at least one package option.': 'pickPackage',
+    'You cannot book your own listing': 'ownListing',
+    'You already have a free booking for this session': 'freeExists',
   },
   create_paid_booking: {
     'Authentication required to create a booking': 'authBook',
@@ -79,6 +83,10 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
     'You already have a booking awaiting host verification for this session':
       'pendingExists',
     'Not enough seats left for this session (2 remaining)': 'notEnoughSeats',
+    'Please select at least one package option.': 'pickPackage',
+    'You cannot book your own listing': 'ownListing',
+    'Your Transfer Slip was not uploaded. Please choose it again.':
+      'slipNotUploaded',
   },
   resolve_booking_selected_options: {
     'Selected options must be a JSON array': 'selectedOptions',
@@ -121,6 +129,8 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
     'The Transfer Slip was already replaced once': 'slipReplacedOnce',
     'The Transfer Slip can be replaced only after a failed slip check':
       'slipNotFailed',
+    'Your Transfer Slip was not uploaded. Please choose it again.':
+      'slipNotUploaded',
   },
   get_payment_details: {
     // The app shows the sign-in card, or its own load error
@@ -138,6 +148,7 @@ const reviewMessages: Keys<typeof review.error> = {
   'Review comment must be 2000 characters or fewer': 'tooLong',
   'Listing not found': 'listingMissing',
   'You have already reviewed this listing': 'already',
+  'You cannot review your own listing': 'ownListing',
   'Only verified guests who have checked in or completed a confirmed session can review this listing':
     'notEligible',
 };

@@ -24,6 +24,11 @@ const listing: SameKeys<typeof en> = {
     bookNow: 'จองเลย',
     noDates: 'ยังไม่มีรอบที่กำลังจะมาถึง',
   },
+  ownBar: {
+    title: 'นี่คือกิจกรรมของคุณ',
+    manage: 'จัดการกิจกรรม',
+    back: 'กลับไปหน้ากิจกรรม',
+  },
   rows: {
     aboutTitle: 'เกี่ยวกับกิจกรรมนี้',
     whatYouDo: 'สิ่งที่จะได้ทำ',

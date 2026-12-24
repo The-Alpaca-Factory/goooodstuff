@@ -118,9 +118,14 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
   // A Guest whose real free booking was checked in by the Host
   async function createCheckedInGuest(listing: ReviewListing) {
     const user = await newUser('checked-in', 'Pim Checked-In');
+    const sessionId = await createSession(
+      hostUser.client,
+      listing.listingId,
+      futureIsoRange(0, 2),
+    );
     const bookingId = await bookFree(
       user,
-      listing.futureSessionId,
+      sessionId,
       'Pim Checked-In',
       '@pim_guest',
     );
@@ -128,6 +133,12 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       p_booking_id: bookingId,
     });
     if (error) throw new Error(`Host check-in failed: ${error.message}`);
+    // A Review needs a Session that has started
+    const { error: moveError } = await adminClient
+      .from('sessions')
+      .update(futureIsoRange(0, -1))
+      .eq('id', sessionId);
+    if (moveError) throw new Error(`Session move failed: ${moveError.message}`);
     return { user, bookingId };
   }
 

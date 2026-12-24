@@ -26,6 +26,7 @@ const review = {
     tooLong: 'Review comment must be 2000 characters or fewer',
     listingMissing: 'Listing not found',
     already: 'You have already reviewed this listing',
+    ownListing: 'You cannot review your own listing',
     notEligible:
       'Only verified guests who have checked in or completed a confirmed session can review this listing',
     notCreated: 'Review could not be created.',

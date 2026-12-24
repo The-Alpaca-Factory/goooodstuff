@@ -21,6 +21,7 @@ import {
   futureSessionRange,
   sessionRow,
   uniqueSuffix,
+  storeSlip,
 } from './helpers/fixtures';
 
 const RELEASES = ['Guest cancel', 'Host reject', 'duplicate slip'] as const;
@@ -90,14 +91,14 @@ describe('T24 (#617): Sessions the Host marked Full', () => {
     expect(error).toBeNull();
   }
 
-  function requestBooking(sessionId: string, seats: number) {
+  async function requestBooking(sessionId: string, seats: number) {
     return guest.client.rpc('create_paid_booking', {
       p_session_id: sessionId,
       p_adults: seats,
       p_youths: 0,
       p_guest_name: 'Guest',
       p_guest_contact: '081-000-0000',
-      p_transfer_slip_path: `${guest.id}/slip-${uniqueSuffix()}.jpg`,
+      p_transfer_slip_path: await storeSlip(guest),
     });
   }
 

@@ -185,7 +185,7 @@ An automatic check of a **Transfer Slip** with a third-party verification provid
 _Avoid_: Auto-approval, OCR check
 
 **Check-in**:
-The **Host** marking a **Confirmed** **Booking** as arrived at the **Session**, usually by scanning its **Ticket**.
+The **Host** marking a **Confirmed** **Booking** as arrived at the **Session**, usually by scanning its **Ticket**. It opens 12 hours before the **Session** starts.
 
 **Guest List**:
 All **Bookings** of one **Session**, as the **Host** sees them in **Host Studio**.

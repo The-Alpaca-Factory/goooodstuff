@@ -138,6 +138,7 @@ const th: SameKeys<typeof hostGuests> = {
     approve: 'อนุมัติ',
     reject: 'ปฏิเสธ',
     checkIn: 'เช็กอิน',
+    checkInOpens: 'เช็กอินได้ตั้งแต่ {{date}} เวลา {{time}} น. (12 ชั่วโมงก่อนรอบเริ่ม)',
     rejectedReleased: 'สลิปไม่ผ่าน · คืนที่ว่างแล้ว',
     markRefunded: 'บันทึกว่าคืนเงินแล้ว',
     refundedNotified: 'คืนเงินแล้ว · แจ้งผู้เข้าร่วมแล้ว',
