@@ -242,7 +242,14 @@ export function AdminVerificationPage() {
                   className="mt-0.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{t(loadError)}</span>
+                <span className="flex-1">{t(loadError)}</span>
+                <button
+                  type="button"
+                  onClick={() => void queue.refetch()}
+                  className="shrink-0 font-bold underline underline-offset-4"
+                >
+                  {t('common:retry')}
+                </button>
               </div>
             )}
 
@@ -257,7 +264,8 @@ export function AdminVerificationPage() {
                   {t('loading')}
                 </p>
               </div>
-            ) : filteredApplications.length === 0 ? (
+            ) : queue.data ===
+              undefined ? null : filteredApplications.length === 0 ? (
               <div className="mt-6 rounded-3xl border border-dashed border-border bg-secondary/40 px-6 py-10 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-muted-foreground shadow-2xs ring-1 ring-border">
                   {filter === 'pending' ? (
