@@ -116,7 +116,7 @@ describe('startAuthSession restore', () => {
       handlers,
       () => Promise.reject(new Error('chunk')),
       false,
-      { storedUserId: () => saved, onceOnline: () => () => {} },
+      { storedUserId: () => saved },
     );
     await flush();
     expect(seen).toEqual(log);
@@ -193,7 +193,9 @@ describe('startAuthSession with no connection', () => {
     hang?: boolean;
   }) {
     const onOfflineSession = vi.fn();
+    const onConnectionFailed = vi.fn();
     let online: () => void = () => {};
+    let signIn = {};
     const auth = {
       onAuthStateChange: vi.fn(() => ({
         data: { subscription: { unsubscribe: vi.fn() } },
@@ -213,6 +215,8 @@ describe('startAuthSession with no connection', () => {
       onForcedSignOut: vi.fn(),
       onSettled: vi.fn(),
       onOfflineSession,
+      onConnectionFailed,
+      signInStamp: () => signIn,
     };
     startAuthSession(
       handlers,
@@ -220,13 +224,22 @@ describe('startAuthSession with no connection', () => {
       false,
       {
         storedUserId: () => (opts.stored === undefined ? 'u1' : opts.stored),
-        onceOnline: (fn) => {
+        onRetrySignal: (fn) => {
           online = fn;
           return () => {};
         },
       },
     );
-    return { handlers, onOfflineSession, auth, goOnline: () => online() };
+    return {
+      handlers,
+      onOfflineSession,
+      onConnectionFailed,
+      auth,
+      goOnline: () => online(),
+      signInElsewhere: () => {
+        signIn = {};
+      },
+    };
   }
   const retryable = { name: 'AuthRetryableFetchError', status: 0 };
 
@@ -267,5 +280,174 @@ describe('startAuthSession with no connection', () => {
     t.goOnline();
     await flush();
     expect(t.handlers.setSession).toHaveBeenLastCalledWith(session);
+    expect(t.onConnectionFailed).toHaveBeenLastCalledWith(null);
+  });
+
+  it.each([
+    ['answers with no verdict', { error: retryable }],
+    ['does not answer in time', { hang: true }],
+  ])(
+    'says it could not connect when the loaded client %s (#717)',
+    async (_name, opts) => {
+      vi.useFakeTimers();
+      const t = offline(opts);
+      await vi.advanceTimersByTimeAsync(3100);
+      vi.useRealTimers();
+      expect(t.onConnectionFailed).toHaveBeenLastCalledWith(
+        expect.any(Function),
+      );
+    },
+  );
+
+  it.each([
+    ['the read does not answer in time', { hang: true }],
+    ['the read answers that there is no session', { stored: null }],
+  ])(
+    'leaves a sign-in made meanwhile alone when %s (#717)',
+    async (_name, opts) => {
+      vi.useFakeTimers();
+      const t = offline(opts);
+      // auth-js holds its events back while it starts, so only the sign-in itself shows this
+      t.signInElsewhere();
+      await vi.advanceTimersByTimeAsync(3100);
+      vi.useRealTimers();
+      expect(t.handlers.setSession).not.toHaveBeenCalled();
+      expect(t.handlers.clearAccount).not.toHaveBeenCalled();
+      expect(t.onOfflineSession).not.toHaveBeenCalled();
+      expect(t.onConnectionFailed).not.toHaveBeenCalled();
+      expect(t.handlers.onSettled).toHaveBeenCalled();
+    },
+  );
+});
+
+describe('startAuthSession after a failed client load (#717)', () => {
+  function failing(opts: { saved?: string | null; readError?: unknown } = {}) {
+    let listener: AuthListener = () => {};
+    let signal: (() => void) | null = null;
+    let retry: (() => Promise<boolean>) | null = null;
+    const auth = {
+      onAuthStateChange: vi.fn((cb: AuthListener) => {
+        listener = cb;
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      }),
+      getSession: vi.fn(async () =>
+        opts.readError
+          ? { data: { session: null }, error: opts.readError }
+          : { data: { session }, error: null },
+      ),
+      getUser: vi.fn(async () => ({ error: null })),
+    };
+    const loadClient = vi.fn<() => Promise<SupabaseClient>>(() =>
+      Promise.reject(new Error('chunk')),
+    );
+    const handlers = {
+      setSession: vi.fn(),
+      hydrate: vi.fn(async () => {}),
+      clearAccount: vi.fn(),
+      onForcedSignOut: vi.fn(),
+      onSettled: vi.fn(),
+      onOfflineSession: vi.fn(),
+      onConnectionFailed: vi.fn((next: typeof retry) => {
+        retry = next;
+      }),
+    };
+    const stop = startAuthSession(handlers, loadClient, false, {
+      storedUserId: () => (opts.saved === undefined ? 'u1' : opts.saved),
+      onRetrySignal: (fn) => {
+        signal = fn;
+        return () => {
+          signal = null;
+        };
+      },
+    });
+    return {
+      auth,
+      handlers,
+      loadClient,
+      stop,
+      comeBack: () => signal?.(),
+      listening: () => signal !== null,
+      retry: () => retry,
+      chunkLoads: () =>
+        loadClient.mockImplementation(
+          async () => ({ auth }) as never as SupabaseClient,
+        ),
+      fire: (e: string, s: Session | null) => listener(e, s),
+    };
+  }
+
+  it('says the app could not connect and offers a retry', async () => {
+    const t = failing();
+    await flush();
+    expect(t.retry()).toBeTypeOf('function');
+    expect(t.listening()).toBe(true);
+  });
+
+  it('recovers the saved session on a retry signal and subscribes once', async () => {
+    const t = failing();
+    await flush();
+    t.comeBack();
+    await flush();
+    expect(t.auth.onAuthStateChange).not.toHaveBeenCalled();
+    t.chunkLoads();
+    t.comeBack();
+    await flush();
+    expect(t.handlers.setSession).toHaveBeenLastCalledWith(session);
+    expect(t.handlers.hydrate).toHaveBeenCalledWith('u1');
+    expect(t.auth.onAuthStateChange).toHaveBeenCalledTimes(1);
+    expect(t.retry()).toBeNull();
+    expect(t.listening()).toBe(false);
+  });
+
+  it('runs one attempt at a time', async () => {
+    const t = failing();
+    await flush();
+    t.chunkLoads();
+    const retry = t.retry()!;
+    t.comeBack();
+    t.comeBack();
+    expect(await retry()).toBe(true);
+    expect(t.loadClient).toHaveBeenCalledTimes(2);
+    expect(t.auth.onAuthStateChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers false while the client still cannot load', async () => {
+    const t = failing();
+    await flush();
+    expect(await t.retry()!()).toBe(false);
+    expect(t.retry()).toBeTypeOf('function');
+  });
+
+  it('keeps the failed state until the loaded client can restore the session', async () => {
+    const t = failing({
+      readError: { name: 'AuthRetryableFetchError', status: 0 },
+    });
+    await flush();
+    t.chunkLoads();
+    t.comeBack();
+    await flush();
+    expect(t.retry()).toBeTypeOf('function');
+    t.auth.getSession.mockResolvedValue({ data: { session }, error: null });
+    t.comeBack();
+    await flush();
+    expect(t.handlers.setSession).toHaveBeenLastCalledWith(session);
+    expect(t.retry()).toBeNull();
+    expect(t.auth.onAuthStateChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries with no saved session too, so an email link is read', async () => {
+    const t = failing({ saved: null });
+    await flush();
+    t.chunkLoads();
+    t.comeBack();
+    await flush();
+    expect(t.handlers.setSession).toHaveBeenLastCalledWith(session);
+  });
+
+  it('stops listening on cleanup', async () => {
+    const t = failing();
+    await flush();
+    t.stop();
+    expect(t.listening()).toBe(false);
   });
 });

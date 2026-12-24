@@ -10,6 +10,9 @@ export interface AuthSessionValue {
   user: User | null;
   // Set when a saved session cannot be refreshed with no connection: the Guest is still the owner of the offline copy (#447)
   offlineUserId: string | null;
+  // The app could not connect and no User is restored: screens must not say that there is no data
+  connectionFailed: boolean;
+  retryConnection: () => Promise<void>;
   signOutAuth: () => Promise<void>;
 }
 

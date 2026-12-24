@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
 import { useAuthSession } from '../store/auth';
 import { NavDrawer } from '../components/NavDrawer';
+import { ConnectionFailed } from '../components/ConnectionFailed';
 import { CancelBookingModal } from '../components/booking/CancelBookingModal';
 import { BookingListCard } from '../components/booking/BookingListCard';
 import {
@@ -34,7 +35,8 @@ const EMPTY_BOOKINGS: LiveBooking[] = [];
 export default function BookingsPage() {
   const navigate = useNavigate();
   const { t } = useBookingTranslation();
-  const { authLoading, user, offlineUserId } = useAuthSession();
+  const { authLoading, user, offlineUserId, connectionFailed } =
+    useAuthSession();
 
   const [activeTab, setActiveTab] = useState<BookingTab>('upcoming');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -84,7 +86,9 @@ export default function BookingsPage() {
     requiresUserSignIn({
       authLoading,
       hasSupabaseUser: Boolean(user),
-    }) && !offlineUserId;
+    }) &&
+    !offlineUserId &&
+    !connectionFailed;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
@@ -115,7 +119,7 @@ export default function BookingsPage() {
         </div>
       </header>
 
-      {!requiresSignIn && !showCopy && (
+      {!requiresSignIn && !showCopy && !connectionFailed && (
         <div className="shrink-0 px-5 pb-3 pt-1">
           <div
             className="grid grid-cols-3 rounded-full border border-border bg-card p-1"
@@ -177,6 +181,8 @@ export default function BookingsPage() {
               </div>
             )}
           </div>
+        ) : connectionFailed ? (
+          <ConnectionFailed />
         ) : query.isError ? (
           <BookingsLoadError onRetry={() => void query.refetch()} />
         ) : filteredBookings.length === 0 ? (

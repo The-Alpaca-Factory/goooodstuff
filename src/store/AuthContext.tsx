@@ -30,6 +30,8 @@ import { createProfileReadOrder } from './profileReadOrder';
 import { offlineBookings } from '../lib/offlineBookings';
 import { withTimeout } from '../utils/withTimeout';
 import { removeStoredAuthSession } from '../lib/storedAuthUser';
+import { connectivity } from '../lib/connectivity';
+import { reloadOnce } from '../pwa/reload';
 
 const REVOKE_WAIT_MS = 2000;
 
@@ -42,6 +44,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [retrying, setRetrying] = useState(false);
   const [forcedSignOutCount, setForcedSignOutCount] = useState(0);
   const [offlineUserId, setOfflineUserId] = useState<string | null>(null);
+  const [connectRetry, setConnectRetry] = useState<{
+    run: () => Promise<boolean>;
+  } | null>(null);
   const [profileOrder] = useState(() => createProfileReadOrder(setDbProfile));
 
   const currentUserIdRef = useRef<string | null>(null);
@@ -117,6 +122,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void offlineBookings.clear();
       },
       onOfflineSession: setOfflineUserId,
+      signInStamp: () => signInRef.current,
+      onConnectionFailed: (run) => setConnectRetry(run ? { run } : null),
       onForcedSignOut: () => setForcedSignOutCount((n) => n + 1),
       onSettled: () => setSessionLoading(false),
     });
@@ -201,6 +208,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, profileOrder],
   );
 
+  const connectionFailed = connectRetry !== null && !user;
+  const retryConnection = useCallback(async () => {
+    if (!connectRetry || (await connectRetry.run())) return;
+    // A stale chunk name never loads again, and some browsers keep a failed import: only a reload helps then
+    if (navigator.onLine && connectivity.getSnapshot().online) {
+      reloadOnce({ userInitiated: true });
+    }
+  }, [connectRetry]);
+
   const sessionValue = useMemo<AuthSessionValue>(
     () => ({
       authLoading,
@@ -208,6 +224,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user,
       offlineUserId,
+      connectionFailed,
+      retryConnection,
       signOutAuth,
     }),
     [
@@ -216,6 +234,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user,
       offlineUserId,
+      connectionFailed,
+      retryConnection,
       signOutAuth,
     ],
   );
