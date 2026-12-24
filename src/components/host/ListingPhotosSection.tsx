@@ -39,9 +39,11 @@ export function ListingPhotosSection({
         {(field) => (
           <CoverPhotoPicker
             images={field.state.value}
-            onChange={(next) => {
-              field.setValue(next, { dontValidate: true });
-              if (next.length > 0) clearListingErrors(form, 'images');
+            onChange={(update) => {
+              field.setValue(update, { dontValidate: true });
+              if (form.getFieldValue('images').length > 0) {
+                clearListingErrors(form, 'images');
+              }
             }}
             onUploadStart={onUploadStart}
             isSaving={isSaving}

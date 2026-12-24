@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-form';
 import {
@@ -88,10 +88,40 @@ function parseInitialStep(search: string, state: unknown): WizardStep {
 // One form per User: typed text, errors and the loaded Listing never carry over to the next User
 export default function HostListingFormPage() {
   const { user } = useAuthSession();
-  return <ListingFormScreen key={user?.id ?? 'signed-out'} />;
+  return <UserListingForms key={user?.id ?? 'signed-out'} />;
 }
 
-function ListingFormScreen() {
+// The save lock is above the Listing key: a save still runs after the Host moves to another Listing
+function UserListingForms() {
+  const { slug } = useParams<{ slug: string }>();
+  const saveRunningRef = useRef(false);
+  const fileRefusedRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  // A new form per Listing, so an upload that ends late cannot reach the next one
+  return (
+    <ListingFormScreen
+      key={slug ?? ''}
+      saveRunningRef={saveRunningRef}
+      fileRefusedRef={fileRefusedRef}
+      isSubmitting={isSubmitting}
+      setIsSubmitting={setIsSubmitting}
+    />
+  );
+}
+
+interface ListingFormScreenProps {
+  saveRunningRef: RefObject<boolean>;
+  fileRefusedRef: RefObject<boolean>;
+  isSubmitting: boolean;
+  setIsSubmitting: (next: boolean) => void;
+}
+
+function ListingFormScreen({
+  saveRunningRef,
+  fileRefusedRef,
+  isSubmitting,
+  setIsSubmitting,
+}: ListingFormScreenProps) {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -110,8 +140,6 @@ function ListingFormScreen() {
     parseInitialStep(location.search, location.state),
   );
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
   const [pendingQrChange, setPendingQrChange] = useState<{
     values: ListingWizardValues;
     targetStatus: ListingStatus;
@@ -123,8 +151,6 @@ function ListingFormScreen() {
 
   const afterSaveRedirectRef = useRef<string | null>(null);
   const saveChangesRef = useRef<HTMLButtonElement>(null);
-  const saveRunningRef = useRef(false);
-  const fileRefusedRef = useRef(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -157,10 +183,9 @@ function ListingFormScreen() {
     authLoading || (Boolean(user) && (read === null || readingWithoutData));
 
   // Once filled, a failed refresh keeps the form; before that, a failed read means no Listing, as before
-  const [filledSlug, setFilledSlug] = useState<string | null>(null);
-  const filled = filledSlug === (slug ?? null);
+  const [filled, setFilled] = useState(false);
   if (isEditMode && read === 'success' && !filled) {
-    setFilledSlug(slug ?? null);
+    setFilled(true);
   }
   const listingData: HostListingData | undefined =
     filled || read === 'success' ? listingQuery.data : undefined;

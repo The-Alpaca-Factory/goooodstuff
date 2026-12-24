@@ -1,5 +1,5 @@
 import { useLanguage } from '../../i18n/useLanguage';
-import { useState, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { useSelector } from '@tanstack/react-form';
 import {
   Calendar,
@@ -63,20 +63,20 @@ export function ListingPromptPaySection({
   const { t } = useHostListingTranslation();
   const categoryName = useCategoryLabel();
   const neighborhoodName = useNeighborhoodLabel();
-  const [isQrUploading, setIsQrUploading] = useState(false);
+  const [hasQrUpload, setHasQrUpload] = useState(false);
   const startQrUpload: StartUpload = () => {
     const finishUpload = onUploadStart();
-    if (!finishUpload) return null;
-    setIsQrUploading(true);
-    return () => {
-      setIsQrUploading(false);
-      finishUpload();
-    };
+    if (finishUpload) setHasQrUpload(true);
+    return finishUpload;
   };
   const values = useSelector(form.store, (state) => state.values);
   const pricingSummary = deriveWizardPricingSummary(values);
   const { isPaidListing, basePrice, minPrice, maxPrice, optionCount } =
     pricingSummary;
+  // The hidden uploader keeps its field mounted, so the field's error does not drop by itself
+  useEffect(() => {
+    if (!isPaidListing) clearListingErrors(form, 'promptPayQr');
+  }, [form, isPaidListing]);
 
   const studioName = activeStudio?.name?.trim() || t('location.yourStudio');
   const studioHasDefault = hasStudioDefaultLocation(activeStudio);
@@ -192,8 +192,8 @@ export function ListingPromptPaySection({
           )}
         </div>
 
-        {/* Stays mounted through an upload: a price retyped mid-upload must not lose the new QR */}
-        {(isPaidListing || isQrUploading) && (
+        {/* Stays mounted after an upload starts: a price retyped later must show its QR or its error */}
+        {(isPaidListing || hasQrUpload) && (
           <div hidden={!isPaidListing}>
             <form.Field name="promptPayQr">
               {(field) => (
