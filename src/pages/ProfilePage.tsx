@@ -7,6 +7,7 @@ import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
 import { useSavedListings } from '../hooks/useSavedListings';
 import { useAccount, useAuthSession } from '../store/auth';
 import { useSignOut } from '../hooks/useSignOut';
+import { useBookingTabCounts } from '../hooks/useGuestBookings';
 import { LanguageSection } from '../components/profile/LanguageSection';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { ProfileLoadError } from '../components/profile/ProfileLoadError';
@@ -33,7 +34,6 @@ export default function ProfilePage() {
     profile,
     analyticsConsent,
     setAnalyticsChoice,
-    bookings,
     savedSlugs,
     toggleSave,
     updateProfile,
@@ -57,15 +57,7 @@ export default function ProfilePage() {
     hasSupabaseUser: Boolean(user),
   });
 
-  const upcomingCount = useMemo(
-    () => bookings.filter((b) => b.status === 'upcoming').length,
-    [bookings],
-  );
-
-  const completedCount = useMemo(
-    () => bookings.filter((b) => b.status === 'completed').length,
-    [bookings],
-  );
+  const bookingCounts = useBookingTabCounts();
 
   const savedListings = useSavedListings(savedSlugs);
 
@@ -142,9 +134,13 @@ export default function ProfilePage() {
           <ProfileHero
             profile={profile}
             isGuest={requiresSignIn}
-            upcomingCount={requiresSignIn ? 0 : upcomingCount}
+            upcomingCount={
+              requiresSignIn ? 0 : (bookingCounts?.upcoming ?? null)
+            }
             savedCount={savedListings.length}
-            completedCount={requiresSignIn ? 0 : completedCount}
+            completedCount={
+              requiresSignIn ? 0 : (bookingCounts?.completed ?? null)
+            }
           />
 
           <LanguageSection />

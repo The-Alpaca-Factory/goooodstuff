@@ -13,9 +13,9 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useBookingsSlice } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useUnreadNotificationCount } from '../hooks/useNotifications';
+import { useBookingTabCounts } from '../hooks/useGuestBookings';
 import { formatUnreadBadge } from '../utils/unreadBadge';
 import {
   createNotificationsNavState,
@@ -59,9 +59,13 @@ function UnreadBadge({ active }: { active: boolean }) {
   return badge ? <CountPill active={active}>{badge}</CountPill> : null;
 }
 
+function UpcomingBadge({ active }: { active: boolean }) {
+  const upcoming = useBookingTabCounts()?.upcoming;
+  return upcoming ? <CountPill active={active}>{upcoming}</CountPill> : null;
+}
+
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
-  const { bookings } = useBookingsSlice();
   const { user } = useAuthSession();
   const { dbProfile } = useAccount();
   const { offer } = useInstall();
@@ -72,9 +76,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const signedIn = isUserSignedIn({
     hasSupabaseUser: Boolean(user),
   });
-  const upcomingCount = signedIn
-    ? bookings.filter((b) => b.status === 'upcoming').length
-    : 0;
   const isHostActive = pathname === '/host' || pathname.startsWith('/host/');
   const isAdminActive = pathname === '/admin' || pathname.startsWith('/admin/');
   const isAdmin = Boolean(user && dbProfile?.is_admin === true);
@@ -95,7 +96,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
       to: '/discover',
       label: t('discover'),
       icon: Compass,
-      badge: null as number | null,
       state: undefined as
         | ReturnType<typeof createNotificationsNavState>
         | undefined,
@@ -104,7 +104,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
       to: '/bookings',
       label: t('myBookings'),
       icon: Ticket,
-      badge: upcomingCount > 0 ? upcomingCount : null,
       state: undefined,
     },
     ...(signedIn
@@ -113,7 +112,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
             to: '/notifications',
             label: t('notifications'),
             icon: Bell,
-            badge: null,
             state: createNotificationsNavState(
               getNotificationsOriginForPath(pathname),
             ),
@@ -159,7 +157,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
             </div>
 
             <nav className="mt-7 flex flex-col gap-2" aria-label={t('mainNav')}>
-              {navItems.map(({ to, label, icon: Icon, badge, state }) => {
+              {navItems.map(({ to, label, icon: Icon, state }) => {
                 const isActive =
                   pathname === to ||
                   (to === '/discover' &&
@@ -182,13 +180,10 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                       <Icon size={19} strokeWidth={2} />
                       <span>{label}</span>
                     </span>
-                    {to === '/notifications' ? (
+                    {to === '/notifications' && (
                       <UnreadBadge active={isActive} />
-                    ) : (
-                      badge !== null && (
-                        <CountPill active={isActive}>{badge}</CountPill>
-                      )
                     )}
+                    {to === '/bookings' && <UpcomingBadge active={isActive} />}
                   </Link>
                 );
               })}
