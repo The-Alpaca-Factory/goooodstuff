@@ -6,6 +6,7 @@ import {
   createSession,
   createStudio,
   uniqueSuffix,
+  storeSlip,
 } from './helpers/fixtures';
 import { openTransaction } from './helpers/openTransaction';
 import {
@@ -308,7 +309,7 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
       p_youths: 0,
       p_guest_name: 'Guest',
       p_guest_contact: '0891234567',
-      p_transfer_slip_path: `${guest.id}/slip.jpg`,
+      p_transfer_slip_path: await storeSlip(guest),
     });
     expect(error).toBeNull();
   }
@@ -415,7 +416,7 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
       p_youths: 0,
       p_guest_name: 'Guest',
       p_guest_contact: '0891234567',
-      p_transfer_slip_path: `${guest.id}/slip.jpg`,
+      p_transfer_slip_path: await storeSlip(guest),
     });
     expect(booking.error).toBeNull();
     const pending = await details(guest, pendingId);

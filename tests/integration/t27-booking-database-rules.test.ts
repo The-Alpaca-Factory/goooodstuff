@@ -194,4 +194,46 @@ describe('Booking database rules (#692 #694 #695 #697 #699 #701)', () => {
       expect(await seats(packaged.sessionId)).toBe(1);
     });
   });
+
+  describe('#695 the Transfer Slip file must be stored', () => {
+    it('refuses a path with no file, holding no Seat', async () => {
+      const { sessionId } = await setup({ price: 500 });
+      const guest = await newGuest();
+
+      const res = await paid(guest, sessionId, {
+        p_transfer_slip_path: `${guest.id}/missing.png`,
+      });
+
+      expect(res.error?.message).toBe(
+        'Your Transfer Slip was not uploaded. Please choose it again.',
+      );
+      expect(await seats(sessionId)).toBe(0);
+    });
+
+    it('refuses a replacement path with no file', async () => {
+      const { sessionId } = await setup({ price: 500 });
+      const guest = await newGuest();
+      const booked = await paid(guest, sessionId);
+      expect(booked.error).toBeNull();
+      await adminClient.from('payment_verifications').insert({
+        booking_id: booked.data.id,
+        provider: 'test',
+        status: 'mismatch',
+      });
+
+      const missing = await guest.client.rpc('guest_replace_transfer_slip', {
+        p_booking_id: booked.data.id,
+        p_new_path: `${guest.id}/missing.png`,
+      });
+      const stored = await guest.client.rpc('guest_replace_transfer_slip', {
+        p_booking_id: booked.data.id,
+        p_new_path: await storeSlip(guest),
+      });
+
+      expect(missing.error?.message).toBe(
+        'Your Transfer Slip was not uploaded. Please choose it again.',
+      );
+      expect(stored.error).toBeNull();
+    });
+  });
 });

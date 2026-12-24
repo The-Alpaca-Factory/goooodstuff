@@ -513,6 +513,16 @@ begin
       using errcode = 'P0001';
   end if;
 
+  if not exists (
+    select 1
+      from storage.objects o
+     where o.bucket_id = 'transfer-slips'
+       and o.name = v_slip_path
+  ) then
+    raise exception 'Your Transfer Slip was not uploaded. Please choose it again.'
+      using errcode = '22023';
+  end if;
+
   v_new_booked_seats := v_session.booked_seats + v_seats;
 
   -- Immediate Seat Hold (no timer-based expiry — ADR 0003)
@@ -586,6 +596,96 @@ begin
      set contact_phone_or_line = v_guest_contact
    where id = v_user_id
      and (contact_phone_or_line is null or trim(contact_phone_or_line) = '');
+
+  return v_booking;
+end;
+$$;
+
+create or replace function public.guest_replace_transfer_slip(
+  p_booking_id uuid,
+  p_new_path text,
+  p_ref_hint text default null
+)
+returns public.bookings
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_path text := trim(coalesce(p_new_path, ''));
+  v_booking public.bookings;
+  v_latest_status text;
+begin
+  if v_user_id is null then
+    raise exception 'Authentication required to replace a Transfer Slip'
+      using errcode = '42501';
+  end if;
+
+  if v_path = '' then
+    raise exception 'A Transfer Slip upload is required'
+      using errcode = '22023';
+  end if;
+
+  if v_path !~ ('^' || v_user_id::text || '/[A-Za-z0-9_-][A-Za-z0-9._-]*$')
+     or position('..' in v_path) > 0 then
+    raise exception 'Transfer Slip must be uploaded to your own private folder'
+      using errcode = '42501';
+  end if;
+
+  select b.*
+    into v_booking
+    from public.bookings b
+   where b.id = p_booking_id
+   for update;
+
+  if not found or v_booking.guest_user_id is distinct from v_user_id then
+    raise exception 'Booking not found'
+      using errcode = 'P0002';
+  end if;
+
+  if v_booking.status <> 'pending_verification' then
+    raise exception 'Only a booking awaiting verification can get a new Transfer Slip (current status: %)',
+      v_booking.status
+      using errcode = '22023';
+  end if;
+
+  if v_booking.slip_replaced_at is not null then
+    raise exception 'The Transfer Slip was already replaced once'
+      using errcode = '22023';
+  end if;
+
+  select pv.status
+    into v_latest_status
+    from public.payment_verifications pv
+   where pv.booking_id = p_booking_id
+   order by pv.created_at desc
+   limit 1;
+
+  if v_latest_status is null or v_latest_status not in ('mismatch', 'not_found', 'fraud') then
+    raise exception 'The Transfer Slip can be replaced only after a failed slip check'
+      using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1
+      from storage.objects o
+     where o.bucket_id = 'transfer-slips'
+       and o.name = v_path
+  ) then
+    raise exception 'Your Transfer Slip was not uploaded. Please choose it again.'
+      using errcode = '22023';
+  end if;
+
+  update public.bookings
+     set transfer_slip_path = v_path,
+         transfer_slip_ref_hint = nullif(left(trim(coalesce(p_ref_hint, '')), 100), ''),
+         slip_replaced_at = now(),
+         slip_check_requested_at = null,
+         slip_check_job_id = null,
+         updated_at = now()
+   where id = p_booking_id
+   returning * into v_booking;
 
   return v_booking;
 end;

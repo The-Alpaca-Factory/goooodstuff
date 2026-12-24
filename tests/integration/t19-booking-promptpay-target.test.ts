@@ -10,7 +10,7 @@ import {
   createSession,
   createStudio,
   futureIsoRange,
-  uniqueSuffix,
+  storeSlip,
 } from './helpers/fixtures';
 import {
   createAdminClient,
@@ -69,7 +69,7 @@ describe('T19 (#387): a Booking keeps the PromptPay Target it was made against',
       p_youths: 0,
       p_guest_name: 'Guest',
       p_guest_contact: '081-000-0000',
-      p_transfer_slip_path: `${guest.id}/slip-${uniqueSuffix()}.jpg`,
+      p_transfer_slip_path: await storeSlip(guest),
     });
     if (error || !data) throw new Error(`booking failed: ${error?.message}`);
     return data.id;

@@ -382,6 +382,8 @@ const booking = {
   },
   error: {
     freeExists: 'You already have a free booking for this session',
+    slipNotUploaded:
+      'Your Transfer Slip was not uploaded. Please choose it again.',
     general: 'Something went wrong. Please try again.',
     contactRequired:
       'Please enter your Thai phone number or LINE ID so the Host can reach you.',

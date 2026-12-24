@@ -82,6 +82,8 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
       'pendingExists',
     'Not enough seats left for this session (2 remaining)': 'notEnoughSeats',
     'Please select at least one package option.': 'pickPackage',
+    'Your Transfer Slip was not uploaded. Please choose it again.':
+      'slipNotUploaded',
   },
   resolve_booking_selected_options: {
     'Selected options must be a JSON array': 'selectedOptions',
@@ -124,6 +126,8 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
     'The Transfer Slip was already replaced once': 'slipReplacedOnce',
     'The Transfer Slip can be replaced only after a failed slip check':
       'slipNotFailed',
+    'Your Transfer Slip was not uploaded. Please choose it again.':
+      'slipNotUploaded',
   },
   get_payment_details: {
     // The app shows the sign-in card, or its own load error

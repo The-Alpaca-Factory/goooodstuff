@@ -10,6 +10,7 @@ import {
   createStudio,
   futureIsoRange,
   uniqueSuffix,
+  storeSlip,
 } from './helpers/fixtures';
 
 describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () => {
@@ -50,7 +51,7 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
       p_youths: 0,
       p_guest_name: 'Guest',
       p_guest_contact: '081-000-0000',
-      p_transfer_slip_path: `${guest.id}/slip-${uniqueSuffix()}.jpg`,
+      p_transfer_slip_path: await storeSlip(guest),
     });
     if (error || !data) throw new Error(`booking failed: ${error?.message}`);
     return data.id;
@@ -403,7 +404,7 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
     it('lets the Guest replace the slip after a failed check', async () => {
       const bookingId = await book(guestA);
       await verification(bookingId, 'mismatch', null);
-      const newPath = `${guestA.id}/replacement-${uniqueSuffix()}.jpg`;
+      const newPath = await storeSlip(guestA);
 
       const replaced = await replaceSlip(guestA, bookingId, newPath);
       expect(replaced.error).toBeNull();
@@ -418,7 +419,7 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
       const first = await replaceSlip(
         guestA,
         bookingId,
-        `${guestA.id}/replacement-${uniqueSuffix()}.jpg`,
+        await storeSlip(guestA),
       );
       expect(first.error).toBeNull();
 
@@ -521,7 +522,7 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
             p_youths: 0,
             p_guest_name: 'Guest',
             p_guest_contact: '081-000-0000',
-            p_transfer_slip_path: `${guestA.id}/hinted-${uniqueSuffix()}.jpg`,
+            p_transfer_slip_path: await storeSlip(guestA),
             p_transfer_slip_ref_hint: ref,
           },
         );
@@ -624,7 +625,7 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
       const replaced = await replaceSlip(
         stranger,
         bookingId,
-        `${stranger.id}/new-${uniqueSuffix()}.jpg`,
+        await storeSlip(stranger),
       );
       expect(replaced.error).toBeNull();
       const again = await stranger.client.rpc('claim_slip_check', {
@@ -723,7 +724,7 @@ describe('T15 (#320): Slip Check table, system RPCs and slip replacement', () =>
       const replaced = await replaceSlip(
         guestB,
         bookingId,
-        `${guestB.id}/job-reset-${uniqueSuffix()}.jpg`,
+        await storeSlip(guestB),
       );
       expect(replaced.error).toBeNull();
       expect((await start(admin, bookingId, job)).data).toBe(false);
