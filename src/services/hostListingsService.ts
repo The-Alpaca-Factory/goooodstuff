@@ -699,6 +699,7 @@ async function fetchListingById(
     .from('listings')
     .select(HOST_LISTING_SELECT)
     .eq('id', listingId)
+    .neq('status', 'deleted')
     .maybeSingle();
 
   if (error) {
@@ -753,6 +754,8 @@ export async function fetchMyStudioListings(
     .from('listings')
     .select(HOST_LISTING_SELECT)
     .eq('studio_id', studio.id)
+    // RLS still shows a deleted one to an admin, or to a Host who booked it
+    .neq('status', 'deleted')
     .order('created_at', { ascending: false });
 
   if (listingsError) {
@@ -809,6 +812,7 @@ export async function fetchMyListingBySlug(
     .select(HOST_LISTING_SELECT)
     .eq('studio_id', studio.id)
     .eq('slug', cleanSlug)
+    .neq('status', 'deleted')
     .maybeSingle();
 
   if (error) {
@@ -1555,6 +1559,7 @@ export async function duplicateListing(
     .select(CLONE_SOURCE_SELECT)
     .eq('id', sourceListingId.trim())
     .eq('studio_id', owned.studio.id)
+    .neq('status', 'deleted')
     .maybeSingle();
 
   if (fetchError) {

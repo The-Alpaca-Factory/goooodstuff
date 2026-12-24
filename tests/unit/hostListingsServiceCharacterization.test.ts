@@ -52,6 +52,7 @@ const STUDIO_LOOKUP = [
 const LISTING_FETCH = [
   ['select', [expect.any(String)]],
   ['eq', ['id', 'l1']],
+  ['neq', ['status', 'deleted']],
   ['maybeSingle', []],
 ];
 
@@ -103,7 +104,7 @@ describe('createListingWithSessions', () => {
       'from:studios:select.eq.maybeSingle',
       'from:listings:insert.select.single',
       'from:sessions:insert',
-      'from:listings:select.eq.maybeSingle',
+      'from:listings:select.eq.neq.maybeSingle',
       'rpc:get_host_payment_details:args',
     ]);
     expect(calls[0].ops).toStrictEqual(STUDIO_LOOKUP);
@@ -141,7 +142,7 @@ describe('createListingWithSessions', () => {
     expect(sequence(calls)).toEqual([
       'from:studios:select.eq.maybeSingle',
       'from:listings:insert.select.single',
-      'from:listings:select.eq.maybeSingle',
+      'from:listings:select.eq.neq.maybeSingle',
       'rpc:get_host_payment_details:args',
     ]);
   });
@@ -389,7 +390,7 @@ describe('updateListingWithSessions', () => {
       'rpc:host_update_session:args',
       'from:sessions:insert',
       'from:sessions:delete.in',
-      'from:listings:select.eq.maybeSingle',
+      'from:listings:select.eq.neq.maybeSingle',
       'rpc:get_host_payment_details:args',
     ]);
     expect(calls[0].ops).toStrictEqual([
@@ -680,7 +681,7 @@ describe('updateListingWithSessions with only past Sessions', () => {
       'from:sessions:select.eq',
       'from:listings:select.eq.maybeSingle',
       'from:listings:update.eq.select.maybeSingle',
-      'from:listings:select.eq.maybeSingle',
+      'from:listings:select.eq.neq.maybeSingle',
       'rpc:get_host_payment_details:args',
     ]);
   });

@@ -172,5 +172,13 @@ export default {
     'Cannot remove a session that has past or cancelled bookings. Your other changes are saved. Add the session back before you save again.',
   youthNotAllowed: 'This listing does not allow youth guests',
   signInAgain: 'Please sign in again.',
+  deletePending:
+    'You cannot delete this workshop while a Booking waits for verification. Approve or reject it first.',
+  deleteRefund:
+    'You cannot delete this workshop while you owe a Refund. Send it and mark it refunded first.',
+  deleteUpcoming:
+    'You cannot delete this workshop until its Sessions with confirmed Guests have ended.',
+  deleteBusy:
+    'A Booking for this workshop is in progress. Try again in a moment.',
   connection: 'Could not connect. Check your connection and try again.',
 } as const;

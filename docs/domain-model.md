@@ -130,11 +130,13 @@ An aggregate is a cluster of data that changes together and has one entry point 
 ### Listing
 
 - **Root:** Listing (table `listings`). Belongs to one **Studio**.
-- **Holds:** photos (`images`), title, multi-select **Categories** (`categories`, `custom_categories`) synced with `category` and `custom_category_label`, skill level, free-text IG/FB caption (`about.intro`) with auto-derived `tagline` (≤ 140 chars), optional `highlights` chips, optional `about.takeHome`, kids age-range option (`youth_allowed`, `youth_note`, flat `youth_price = price`), location (`google_maps_url`, `meeting_point`, `meeting_note`, `neighborhood`), price and **Package Options** (`pricing_options`), **Cancellation Policy**, per-**Listing** **Static PromptPay QR**, **Draft**/**Published** status (stored as `'paused'`/`'published'`), and rating summary.
+- **Holds:** photos (`images`), title, multi-select **Categories** (`categories`, `custom_categories`) synced with `category` and `custom_category_label`, skill level, free-text IG/FB caption (`about.intro`) with auto-derived `tagline` (≤ 140 chars), optional `highlights` chips, optional `about.takeHome`, kids age-range option (`youth_allowed`, `youth_note`, flat `youth_price = price`), location (`google_maps_url`, `meeting_point`, `meeting_note`, `neighborhood`), price and **Package Options** (`pricing_options`), **Cancellation Policy**, per-**Listing** **Static PromptPay QR**, **Draft**/**Published** status (stored as `'paused'`/`'published'`, or `'deleted'` for a **Deleted Listing**), and rating summary.
 - **Rules:**
   - Title cannot be empty (required to save a **Draft** or **Publish**), and price (including any **Package Option** price) is never negative.
   - A new **Listing** (or one created via 1-tap Duplicate) starts as a **Draft** (stored as `'paused'` in `listings.status` for backward compatibility) with 0 **Sessions**.
-  - **One-way lifecycle:** **Draft** → **Published**. Once **Published**, a **Listing** cannot revert to **Draft** (`'published'` → `'paused'` is blocked).
+  - **One-way lifecycle:** **Draft** → **Published**. Once **Published**, a **Listing** cannot revert to **Draft** (the database refuses `'published'` → `'paused'` from a signed-in **User**).
+  - **Delete:** refused while the **Listing** has a **Pending Verification** or **Refund Pending** **Booking**, or a **Confirmed** one whose **Session** has not ended. With other **Bookings** it becomes a **Deleted Listing**; with none it is removed. The rule is a delete trigger, so it holds for every client. Deleting a **Studio** or a **User** still removes everything.
+  - **Google Maps links only:** a new or changed map link (also the **Studio** default) must be an `https://` link to `maps.app.goo.gl`, `goo.gl/maps`, `maps.google.com`, `maps.google.co.th`, or `google.com` / `google.co.th` under `/maps`. `getSafeGoogleMapsUrl` and `is_google_maps_url` are the same rule. An older link to another host stays stored and is not shown to **Guests**.
   - **Multi-select categories:** `categories` and `custom_categories` store all selected **Categories** and custom specialties, keeping `category` and `custom_category_label` synced to the first selection; **Discover** and **For You** match any selected entry.
   - **Caption & highlights:** `about.intro` accepts free-text IG/FB captions (preserving line breaks and emojis), from which a single-line plain-text `tagline` (≤ 140 chars) is auto-derived; `highlights` stores quick-tap highlight chips and `about.takeHome` captures what **Guests** take home.
   - **Kids age-range option:** Defaults to off (`youth_allowed = false`, `youth_note = "Adults only (18+)"`). When enabled (`youth_allowed = true`), requires a valid age range (`0 <= min <= max <= 17`), formats `youth_note` (`"Ages X–Y"` or `"Ages X+"`), and uses flat `youth_price = price`.
@@ -248,6 +250,8 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> Draft: New Listing or 1-tap Duplicate (0 Sessions)
   Draft --> Published: Passes publish validation & publish gate (one-way)
+  Draft --> Deleted: Host deletes it and it has Bookings
+  Published --> Deleted: Host deletes it and only past or closed Bookings exist
 ```
 
 One-way lifecycle: new **Listings** and duplicated **Listings** start as **Draft** (stored as `'paused'` in `listings.status` for backward compatibility) and move to **Published** once they pass publish validation and the publish gate. A **Published** **Listing** cannot revert to **Draft**.

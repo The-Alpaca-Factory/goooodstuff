@@ -143,10 +143,6 @@ export default function HostDashboardPage() {
       listing.id ? bookingSummaries?.[listing.id] : undefined,
     );
 
-  const deleteModalGuestCount = listingToDelete
-    ? getGuestMetrics(listingToDelete).bookedGuests
-    : 0;
-
   const handlePublishDraft = async (listing: Listing) => {
     clearErrors();
     if (!listing.id || listing.status !== 'paused') return;
@@ -480,7 +476,11 @@ export default function HostDashboardPage() {
 
       <DeleteListingModal
         listing={listingToDelete}
-        activeGuestCount={deleteModalGuestCount}
+        blockers={
+          listingToDelete?.id
+            ? bookingSummaries?.[listingToDelete.id]
+            : undefined
+        }
         onClose={() => setListingToDelete(null)}
         onConfirm={(s) => void handleConfirmDelete(s)}
       />

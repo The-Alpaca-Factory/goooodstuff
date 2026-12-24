@@ -3,20 +3,21 @@ import { useEffect } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { Trans } from 'react-i18next';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
+import type { HostListingBookingSummary } from '../../services/hostGuestsService';
 import type { Listing } from '../../types';
 import { formatPrice } from '../../utils/format';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface DeleteListingModalProps {
   listing: Listing | null;
-  activeGuestCount?: number;
+  blockers?: Partial<HostListingBookingSummary>;
   onClose: () => void;
   onConfirm: (slug: string) => void;
 }
 
 export function DeleteListingModal({
   listing,
-  activeGuestCount = 0,
+  blockers,
   onClose,
   onConfirm,
 }: DeleteListingModalProps) {
@@ -33,6 +34,15 @@ export function DeleteListingModal({
   }, [listing, onClose]);
 
   if (!listing) return null;
+
+  const reasons = (
+    [
+      ['delete.blockedPending', blockers?.pendingSlipsCount],
+      ['delete.blockedRefund', blockers?.refundPendingCount],
+      ['delete.blockedUpcoming', blockers?.upcomingConfirmedCount],
+    ] as const
+  ).flatMap(([key, count]) => (count ? [{ key, count }] : []));
+  const blocked = reasons.length > 0;
 
   return (
     <div
@@ -64,38 +74,35 @@ export function DeleteListingModal({
           </div>
 
           <h2 className="gs-title mt-4 text-[28px] text-foreground">
-            {t('delete.title')}
+            {blocked ? t('delete.blockedTitle') : t('delete.title')}
           </h2>
-          <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-            <Trans
-              t={t}
-              i18nKey={
-                listing.status === 'paused'
-                  ? 'delete.removedStudio'
-                  : 'delete.removedDiscover'
-              }
-              values={{
-                title: listing.title,
-                neighborhood: neighborhoodName(listing.neighborhood),
-                price: formatPrice(listing.price, language),
-              }}
-              components={{
-                b: <span className="font-semibold text-foreground" />,
-              }}
-            />
-          </p>
-
-          {activeGuestCount > 0 ? (
-            <div className="mt-4 rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-[13px] text-foreground/85">
+          {!blocked && (
+            <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
               <Trans
                 t={t}
-                i18nKey="delete.activeGuests"
-                count={activeGuestCount}
+                i18nKey={
+                  listing.status === 'paused'
+                    ? 'delete.removedStudio'
+                    : 'delete.removedDiscover'
+                }
+                values={{
+                  title: listing.title,
+                  neighborhood: neighborhoodName(listing.neighborhood),
+                  price: formatPrice(listing.price, language),
+                }}
                 components={{
-                  b: <span className="font-bold text-destructive" />,
+                  b: <span className="font-semibold text-foreground" />,
                 }}
               />
-            </div>
+            </p>
+          )}
+
+          {blocked ? (
+            <ul className="mt-4 space-y-1.5 rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-[13px] text-foreground/85">
+              {reasons.map(({ key, count }) => (
+                <li key={key}>{t(key, { count })}</li>
+              ))}
+            </ul>
           ) : (
             <div className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-[13px] text-muted-foreground">
               {listing.status === 'paused'
@@ -105,13 +112,15 @@ export function DeleteListingModal({
           )}
 
           <div className="mt-6 flex flex-col gap-2.5">
-            <button
-              type="button"
-              onClick={() => onConfirm(listing.slug)}
-              className="gs-btn w-full bg-destructive text-white hover:brightness-95"
-            >
-              {t('delete.confirm')}
-            </button>
+            {!blocked && (
+              <button
+                type="button"
+                onClick={() => onConfirm(listing.slug)}
+                className="gs-btn w-full bg-destructive text-white hover:brightness-95"
+              >
+                {t('delete.confirm')}
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

@@ -1,0 +1,313 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  createAdminClient,
+  createAnonClient,
+  TestUserRegistry,
+  type TestUserContext,
+} from './helpers/supabaseTestClients';
+import {
+  createListing,
+  createSession,
+  createStudio,
+  futureIsoRange,
+  listingRow,
+  sessionRow,
+} from './helpers/fixtures';
+import { openTransaction } from './helpers/openTransaction';
+import {
+  deleteListing,
+  duplicateListing,
+  fetchMyListingBySlug,
+  fetchMyStudioListings,
+} from '../../src/services/hostListingsService';
+import { fetchMyBookings } from '../../src/services/bookingsService';
+import {
+  fetchHostStudioBookingSummaries,
+  fetchListingBookingsForHost,
+} from '../../src/services/hostGuestsService';
+import hostErrors from '../../src/i18n/locales/en/hostErrors';
+
+const admin = createAdminClient();
+const registry = new TestUserRegistry(admin);
+let platformAdmin: TestUserContext;
+
+beforeAll(async () => {
+  platformAdmin = await registry.createUser({
+    label: 't27-admin',
+    isAdmin: true,
+  });
+});
+
+afterAll(async () => {
+  await registry.cleanupAll();
+});
+
+async function setup(listing: Record<string, unknown> = {}) {
+  const host = await registry.createUser({ label: 't27-host' });
+  const guest = await registry.createUser({ label: 't27-guest' });
+  const studioId = await createStudio(host, { approvedBy: platformAdmin });
+  const created = await createListing(host.client, studioId, listing);
+  const sessionId = await createSession(host.client, created.id);
+  return {
+    host,
+    guest,
+    studioId,
+    listingId: created.id,
+    slug: created.slug,
+    sessionId,
+  };
+}
+
+type Setup = Awaited<ReturnType<typeof setup>>;
+
+function bookFree(s: Setup, guest = s.guest) {
+  return guest.client.rpc('create_free_booking', {
+    p_session_id: s.sessionId,
+    p_adults: 1,
+    p_youths: 0,
+    p_guest_name: 'Nok',
+    p_guest_contact: '0812345678',
+  });
+}
+
+async function booked(s: Setup, status = 'confirmed') {
+  const { data, error } = await bookFree(s);
+  if (error) throw new Error(error.message);
+  const id = (data as { id: string }).id;
+  if (status !== 'confirmed') {
+    const { error: statusError } = await admin
+      .from('bookings')
+      .update({ status })
+      .eq('id', id);
+    if (statusError) throw new Error(statusError.message);
+  }
+  return id;
+}
+
+async function endSession(sessionId: string) {
+  const { error } = await admin
+    .from('sessions')
+    .update(futureIsoRange(-3))
+    .eq('id', sessionId);
+  if (error) throw new Error(error.message);
+}
+
+async function statusOf(listingId: string) {
+  const { data } = await admin
+    .from('listings')
+    .select('status')
+    .eq('id', listingId)
+    .maybeSingle();
+  return data?.status ?? null;
+}
+
+// The live frontend sends exactly this
+const plainDelete = (s: Setup) =>
+  s.host.client.from('listings').delete().eq('id', s.listingId);
+
+describe('#693: deleting a Listing keeps its Bookings', () => {
+  it.each([
+    ['pending_verification', hostErrors.deletePending, 'pendingSlipsCount'],
+    ['cancelled_refund_pending', hostErrors.deleteRefund, 'refundPendingCount'],
+    ['confirmed', hostErrors.deleteUpcoming, 'upcomingConfirmedCount'],
+  ] as const)('refuses while a Booking is %s', async (status, message, key) => {
+    const s = await setup();
+    const bookingId = await booked(s, status);
+
+    const { error } = await plainDelete(s);
+    expect(error?.message).toBe(message);
+    const summaries = await fetchHostStudioBookingSummaries(s.studioId, {
+      client: s.host.client,
+    });
+    expect(summaries.summariesByListingId[s.listingId]?.[key]).toBe(1);
+    expect(await statusOf(s.listingId)).toBe('published');
+    const { data } = await admin
+      .from('bookings')
+      .select('id')
+      .eq('id', bookingId);
+    expect(data).toHaveLength(1);
+  });
+
+  it('removes a Listing with no Bookings', async () => {
+    const s = await setup();
+    expect((await plainDelete(s)).error).toBeNull();
+    expect(await statusOf(s.listingId)).toBeNull();
+  });
+
+  it.each(['confirmed', 'checked_in', 'cancelled', 'rejected', 'refunded'])(
+    'hides a Listing with a past %s Booking, and the Guest keeps it',
+    async (status) => {
+      const s = await setup();
+      const bookingId = await booked(s, status);
+      await endSession(s.sessionId);
+
+      const result = await deleteListing(s.listingId, {
+        client: s.host.client,
+      });
+      expect(result.error).toBeNull();
+      expect(await statusOf(s.listingId)).toBe('deleted');
+
+      const mine = await fetchMyBookings(s.guest.client);
+      const booking = mine.bookings.find((b) => b.id === bookingId);
+      expect(booking?.activityTitle).toBe('Integration listing');
+      expect(booking?.ticketCode).toBeTruthy();
+      expect(booking?.activitySlug).toBe('');
+    },
+  );
+
+  it('leaves a deleted Listing out of public and Host reads', async () => {
+    const s = await setup();
+    await booked(s);
+    await endSession(s.sessionId);
+    await createSession(s.host.client, s.listingId);
+    await plainDelete(s);
+
+    const anon = createAnonClient();
+    const stranger = await registry.createUser({ label: 't27-stranger' });
+    for (const client of [anon, stranger.client, s.host.client]) {
+      for (const table of ['listings', 'public_listings']) {
+        const column = table === 'listings' ? 'id' : 'slug';
+        const value = table === 'listings' ? s.listingId : s.slug;
+        const { data } = await client
+          .from(table)
+          .select('slug')
+          .eq(column, value);
+        expect(data).toEqual([]);
+      }
+    }
+    const options = { client: s.host.client };
+    expect((await fetchMyStudioListings(options)).listings).toEqual([]);
+    expect((await fetchMyListingBySlug(s.slug, options)).listing).toBeNull();
+    expect((await duplicateListing(s.listingId, options)).listing).toBeNull();
+  });
+
+  it('keeps a deleted Listing out of an admin Host Studio', async () => {
+    const s = await setup();
+    await booked(s);
+    await endSession(s.sessionId);
+    await admin.from('profiles').update({ is_admin: true }).eq('id', s.host.id);
+    await plainDelete(s);
+
+    const options = { client: s.host.client };
+    expect((await fetchMyStudioListings(options)).listings).toEqual([]);
+    expect((await fetchMyListingBySlug(s.slug, options)).listing).toBeNull();
+  });
+
+  it('cannot be booked, edited, published or given Sessions again', async () => {
+    const s = await setup();
+    await booked(s);
+    await endSession(s.sessionId);
+    const openSession = await createSession(s.host.client, s.listingId);
+    await plainDelete(s);
+
+    const other = await registry.createUser({ label: 't27-late' });
+    const late = await bookFree({ ...s, sessionId: openSession }, other);
+    expect(late.error?.message).toMatch(/not currently open/);
+
+    const edit = await s.host.client
+      .from('listings')
+      .update({ status: 'published', title: 'Back again' })
+      .eq('id', s.listingId)
+      .select('id');
+    expect(edit.data ?? []).toEqual([]);
+    expect(await statusOf(s.listingId)).toBe('deleted');
+
+    const insert = await s.host.client
+      .from('sessions')
+      .insert(sessionRow(s.listingId));
+    expect(insert.error).not.toBeNull();
+
+    for (const [name, args] of [
+      ['host_update_session', { p_session_id: openSession, p_capacity: 12 }],
+      [
+        'host_set_session_full',
+        { p_session_id: openSession, p_marked_full: false },
+      ],
+      [
+        'host_cancel_session',
+        { p_session_id: openSession, p_reason: 'No longer' },
+      ],
+      [
+        'host_add_walk_in_guest',
+        {
+          p_session_id: openSession,
+          p_guest_name: 'Walk',
+          p_guest_contact: '0812345678',
+          p_adults: 1,
+          p_youths: 0,
+        },
+      ],
+    ] as const) {
+      const { error } = await s.host.client.rpc(name, args);
+      expect(error?.message, name).toMatch(/not currently open/);
+    }
+  });
+
+  it('does not let a Host set the deleted status by hand', async () => {
+    const s = await setup();
+    await booked(s);
+    const update = await s.host.client
+      .from('listings')
+      .update({ status: 'deleted' })
+      .eq('id', s.listingId);
+    expect(update.error).not.toBeNull();
+    const insert = await s.host.client
+      .from('listings')
+      .insert(listingRow(s.studioId, { status: 'deleted' }));
+    expect(insert.error).not.toBeNull();
+  });
+
+  it('refuses without waiting while a Booking holds the Session', async () => {
+    const s = await setup();
+    const open = await openTransaction(
+      `select 1 from public.sessions where id = '${s.sessionId}' for update`,
+    );
+    try {
+      const { error } = await plainDelete(s);
+      expect(error?.message).toBe(hostErrors.deleteBusy);
+    } finally {
+      await open.commit();
+    }
+  });
+
+  it('refuses a free Booking that waited for the delete', async () => {
+    const s = await setup();
+    await booked(s);
+    await endSession(s.sessionId);
+    const openSession = await createSession(s.host.client, s.listingId);
+    const other = await registry.createUser({ label: 't27-race' });
+
+    const open = await openTransaction(
+      `delete from public.listings where id = '${s.listingId}'`,
+    );
+    const pending = bookFree({ ...s, sessionId: openSession }, other).then(
+      (result) => result,
+    );
+    try {
+      await expect.poll(() => open.isBlockingSomeone()).toBe(true);
+    } finally {
+      await open.commit();
+    }
+    expect((await pending).error?.message).toMatch(/not currently open/);
+  });
+
+  it.each([
+    ['a Host', 'host'],
+    ['a Guest', 'guest'],
+  ] as const)('still deletes the User account of %s', async (_, who) => {
+    const s = await setup();
+    await booked(s);
+    await endSession(s.sessionId);
+    await plainDelete(s);
+    const { error } = await admin.auth.admin.deleteUser(s[who].id);
+    expect(error).toBeNull();
+  });
+
+  it('still deletes a Host account with an open Booking', async () => {
+    const s = await setup();
+    await booked(s);
+    const { error } = await admin.auth.admin.deleteUser(s.host.id);
+    expect(error).toBeNull();
+    expect(await statusOf(s.listingId)).toBeNull();
+  });
+});
