@@ -33,6 +33,7 @@ import { requiresUserSignIn } from '../utils/authStatus';
 import { beginSignIn, readCheckout } from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import {
+  hasUpcomingDates,
   isSessionOpen,
   pickInitialSession,
 } from '../utils/bookingSessionSelection';
@@ -256,6 +257,27 @@ export default function BookingDatePage() {
           {t('listingMissing.schedule')}
         </p>
       </CheckoutListingNotFound>
+    );
+  }
+
+  if (!hasUpcomingDates(listing)) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center bg-background px-8 text-center">
+        <h1 className="gs-title text-3xl text-foreground">
+          {t('date.noDatesTitle')}
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t('date.noDatesBody')}
+        </p>
+        <Link
+          to={`/listings/${listing.slug}`}
+          replace
+          state={createListingNavState(origin)}
+          className="gs-btn mt-6 w-full max-w-[260px] bg-brand px-6 text-brand-foreground"
+        >
+          {t('date.backToListing')}
+        </Link>
+      </div>
     );
   }
 

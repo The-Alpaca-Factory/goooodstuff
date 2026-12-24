@@ -99,18 +99,29 @@ describe('startAuthSession restore', () => {
     expect(t.handlers.onForcedSignOut).not.toHaveBeenCalled();
   });
 
-  it('settles when the client fails to load', async () => {
+  it.each([
+    ['opens as offline with a saved session', 'u1', ['offline:u1', 'settled']],
+    ['settles signed out with no saved session', null, ['settled']],
+  ])('%s when the client fails to load (#653)', async (_name, saved, log) => {
+    const seen: string[] = [];
     const handlers = {
       setSession: vi.fn(),
       hydrate: vi.fn(),
       clearAccount: vi.fn(),
       onForcedSignOut: vi.fn(),
-      onSettled: vi.fn(),
+      onSettled: vi.fn(() => seen.push('settled')),
+      onOfflineSession: vi.fn((id: string) => seen.push(`offline:${id}`)),
     };
-    startAuthSession(handlers, () => Promise.reject(new Error('chunk')));
+    startAuthSession(
+      handlers,
+      () => Promise.reject(new Error('chunk')),
+      false,
+      { storedUserId: () => saved, onceOnline: () => () => {} },
+    );
     await flush();
-    expect(handlers.onSettled).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual(log);
     expect(handlers.setSession).not.toHaveBeenCalled();
+    expect(handlers.clearAccount).not.toHaveBeenCalled();
   });
 });
 

@@ -1,5 +1,6 @@
 export default {
   form: {
+    scrollArea: 'Listing form',
     saveFailed: 'Unable to save workshop. Please try again.',
     changesPublished: 'Workshop changes published',
     publishedToDiscover: 'Workshop published to Discover',

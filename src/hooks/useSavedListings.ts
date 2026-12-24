@@ -47,7 +47,13 @@ function pickCached(client: QueryClient, slugs: string[]): SavedData {
 }
 
 // The Saved Listings in saved order. Reads the Discover list from the cache and requests only what it lacks.
-export function useSavedListings(savedSlugs: string[]): Listing[] {
+// `loading` and `failed` are true only while there is nothing to show.
+export function useSavedListings(savedSlugs: string[]): {
+  listings: Listing[];
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
+} {
   const client = useQueryClient();
   const discover = useQuery({
     ...discoverListingsQueryOptions(),
@@ -97,11 +103,21 @@ export function useSavedListings(savedSlugs: string[]): Listing[] {
   );
   const answered = saved.isSuccess && !saved.isPlaceholderData;
 
-  return useMemo(() => {
+  const listings = useMemo(() => {
     const bySlug = new Map(discoverListings?.map((l) => [l.slug, l]));
     // A Listing that the newer read did not return is gone
     if (answered) missing.forEach((slug) => bySlug.delete(slug));
     savedListings?.forEach((l) => bySlug.set(l.slug, l));
     return savedSlugs.flatMap((slug) => bySlug.get(slug) ?? []);
   }, [savedSlugs, discoverListings, savedListings, missing, answered]);
+
+  const nothingToShow = listings.length === 0 && savedSlugs.length > 0;
+  const { refetch } = saved;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  return {
+    listings,
+    loading: nothingToShow && !answered && !saved.isError,
+    failed: nothingToShow && saved.isError,
+    retry,
+  };
 }

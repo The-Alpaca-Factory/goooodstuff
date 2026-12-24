@@ -7,6 +7,7 @@ import { FAVORITE_NEIGHBORHOODS } from '../utils/personalization';
 import { useSavedListings } from '../hooks/useSavedListings';
 import { useAccount, useAuthSession } from '../store/auth';
 import { useSignOut } from '../hooks/useSignOut';
+import { useBookingTabCounts } from '../hooks/useGuestBookings';
 import { LanguageSection } from '../components/profile/LanguageSection';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { ProfileLoadError } from '../components/profile/ProfileLoadError';
@@ -33,7 +34,6 @@ export default function ProfilePage() {
     profile,
     analyticsConsent,
     setAnalyticsChoice,
-    bookings,
     savedSlugs,
     toggleSave,
     updateProfile,
@@ -57,17 +57,9 @@ export default function ProfilePage() {
     hasSupabaseUser: Boolean(user),
   });
 
-  const upcomingCount = useMemo(
-    () => bookings.filter((b) => b.status === 'upcoming').length,
-    [bookings],
-  );
+  const bookingCounts = useBookingTabCounts();
 
-  const completedCount = useMemo(
-    () => bookings.filter((b) => b.status === 'completed').length,
-    [bookings],
-  );
-
-  const savedListings = useSavedListings(savedSlugs);
+  const saved = useSavedListings(savedSlugs);
 
   const handleToggleInterest = (category: ListingCategory) => {
     const { exists, next } = toggleInList(profile.interests, category);
@@ -142,9 +134,15 @@ export default function ProfilePage() {
           <ProfileHero
             profile={profile}
             isGuest={requiresSignIn}
-            upcomingCount={requiresSignIn ? 0 : upcomingCount}
-            savedCount={savedListings.length}
-            completedCount={requiresSignIn ? 0 : completedCount}
+            upcomingCount={
+              requiresSignIn ? 0 : (bookingCounts?.upcoming ?? null)
+            }
+            savedCount={
+              saved.loading || saved.failed ? null : saved.listings.length
+            }
+            completedCount={
+              requiresSignIn ? 0 : (bookingCounts?.completed ?? null)
+            }
           />
 
           <LanguageSection />
@@ -169,7 +167,10 @@ export default function ProfilePage() {
           />
 
           <SavedListingsSection
-            savedListings={savedListings}
+            savedListings={saved.listings}
+            loading={saved.loading}
+            failed={saved.failed}
+            onRetry={saved.retry}
             onRemove={(slug) => {
               toggleSave(slug);
               showToast(t('saved.removedToast'));

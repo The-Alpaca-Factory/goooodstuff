@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../src/lib/queryClient';
+import i18n, { changeAppLanguage } from '../../src/i18n/i18n';
 import type { StudioApplication } from '../../src/services/studioService';
 
 (
@@ -126,6 +127,10 @@ const button = (label: string) =>
 const tab = (label: string) =>
   [...container.querySelectorAll('[role="tab"]')].find((b) =>
     b.textContent?.startsWith(label),
+  );
+const tabCounts = () =>
+  [...container.querySelectorAll('[role="tab"]')].map(
+    (b) => b.lastElementChild?.textContent,
   );
 
 beforeEach(() => {
@@ -317,4 +322,30 @@ describe('Host Verification queue', () => {
     third.resolve(ok([app('a', 'pending')]));
     await flush();
   });
+
+  it.each(['en', 'th'] as const)(
+    'does not say the queue is empty when the first load failed (%s) (#681)',
+    async (language) => {
+      mocks.listStudioApplications
+        .mockResolvedValueOnce({ applications: [], error: 'Network down' })
+        .mockResolvedValueOnce(ok([]));
+      await act(async () => void (await changeAppLanguage(language)));
+      try {
+        await mount();
+        const t = i18n.getFixedT(language);
+        const emptyTitle = t('admin:empty.pendingTitle');
+        const alert = container.querySelector('[role="alert"]');
+        expect(alert).not.toBeNull();
+        expect(text()).not.toContain(emptyTitle);
+        expect(tabCounts()).toEqual(['–', '–', '–']);
+        await click(button(t('common:retry')));
+        expect(mocks.listStudioApplications).toHaveBeenCalledTimes(2);
+        expect(container.querySelector('[role="alert"]')).toBeNull();
+        expect(text()).toContain(emptyTitle);
+        expect(tabCounts()).toEqual(['0', '0', '0']);
+      } finally {
+        await act(async () => void (await changeAppLanguage('en')));
+      }
+    },
+  );
 });
