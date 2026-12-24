@@ -151,6 +151,8 @@ export default function ListingDetailPage() {
   });
   const canSubmitReview = eligibilityQuery.data?.eligibility.canSubmit ?? false;
   const hasReviewed = eligibilityQuery.data?.eligibility.hasReviewed ?? false;
+  const needsCheckIn =
+    eligibilityQuery.data?.eligibility.reason === 'not_checked_in';
 
   useEffect(() => {
     if (listingSlug) track('listing_opened', { listing_slug: listingSlug });
@@ -408,6 +410,7 @@ export default function ListingDetailPage() {
                 onRetry={retryReviews}
                 canSubmitReview={canSubmitReview}
                 hasReviewed={hasReviewed}
+                needsCheckIn={needsCheckIn}
                 onSubmitReview={handleSubmitReview}
               />
             </div>

@@ -15,6 +15,7 @@ interface ReviewsListProps {
   onRetry?: () => unknown;
   canSubmitReview?: boolean;
   hasReviewed?: boolean;
+  needsCheckIn?: boolean;
   onSubmitReview?: (
     rating: number,
     comment: string,
@@ -30,6 +31,7 @@ export function ReviewsList({
   onRetry,
   canSubmitReview = false,
   hasReviewed = false,
+  needsCheckIn = false,
   onSubmitReview,
 }: ReviewsListProps) {
   const { t } = useListingTranslation();
@@ -60,6 +62,12 @@ export function ReviewsList({
 
       {canSubmitReview && !hasReviewed && onSubmitReview && (
         <WriteReviewForm onSubmitReview={onSubmitReview} />
+      )}
+
+      {needsCheckIn && (
+        <p className="rounded-2xl border border-border bg-secondary/40 px-4 py-3 text-[13px] font-semibold leading-relaxed text-foreground">
+          {t('reviews.checkInFirst')}
+        </p>
       )}
 
       {loading ? (

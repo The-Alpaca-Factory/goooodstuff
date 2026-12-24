@@ -12,6 +12,7 @@ import {
   createStudio,
   futureIsoRange,
 } from './helpers/fixtures';
+import { hostCancelSession } from './helpers/cancelSession';
 import { fetchPublishedListingBySlug } from '../../src/services/listingsService';
 import {
   fetchListingReviews,
@@ -116,19 +117,17 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
   }
 
   // A Guest whose real free booking was checked in by the Host
-  async function createCheckedInGuest(listing: ReviewListing) {
-    const user = await newUser('checked-in', 'Pim Checked-In');
+  async function createCheckedInGuest(
+    listing: ReviewListing,
+    name = 'Pim Checked-In',
+  ) {
+    const user = await newUser('checked-in', name);
     const sessionId = await createSession(
       hostUser.client,
       listing.listingId,
       futureIsoRange(0, 2),
     );
-    const bookingId = await bookFree(
-      user,
-      sessionId,
-      'Pim Checked-In',
-      '@pim_guest',
-    );
+    const bookingId = await bookFree(user, sessionId, name, '@pim_guest');
     const { error } = await hostUser.client.rpc('host_check_in_booking', {
       p_booking_id: bookingId,
     });
@@ -139,7 +138,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       .update(futureIsoRange(0, -1))
       .eq('id', sessionId);
     if (moveError) throw new Error(`Session move failed: ${moveError.message}`);
-    return { user, bookingId };
+    return { user, bookingId, sessionId };
   }
 
   // Seeds a booking in any status through the service role
@@ -470,51 +469,115 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     expect(listingAfterDup?.review_count).toBe(1);
   });
 
-  it('lets a 2nd Guest with a past confirmed Session submit a 4-star review and updates rating_avg to 4.50 and review_count to 2', async () => {
+  async function expectRefused(
+    listing: ReviewListing,
+    user: TestUserContext,
+    reason: 'not_checked_in' | 'not_eligible',
+  ) {
+    const { eligibility } = await getReviewEligibility(
+      listing.listingId,
+      user.client,
+    );
+    expect(eligibility).toMatchObject({ canSubmit: false, reason });
+    const res = await submitListingReview(
+      listing.listingId,
+      5,
+      'Should not work',
+      user.client,
+    );
+    expect(res.review).toBeNull();
+    expect(res.error).toBe(
+      reason === 'not_checked_in'
+        ? 'The Host has to check you in before you can review this listing'
+        : 'Only guests who have checked in can review this listing',
+    );
+  }
+
+  async function cancelSession(sessionId: string) {
+    const { error } = await hostCancelSession(
+      sessionId,
+      'Rain',
+      hostUser.client,
+    );
+    expect(error).toBeNull();
+  }
+
+  it('refuses a Confirmed Booking of an ended Session until the Host checks the Guest in', async () => {
+    const listing = await createReviewListing();
+    const past = await createPastConfirmedGuest(listing);
+    await expectRefused(listing, past.user, 'not_checked_in');
+
+    const { error } = await hostUser.client.rpc('host_check_in_booking', {
+      p_booking_id: past.bookingId,
+    });
+    expect(error).toBeNull();
+
+    const review = await submitFourStar(listing, past.user);
+    expect(review.bookingId).toBe(past.bookingId);
+  });
+
+  it('refuses a Checked In Booking of a Cancelled Session after the original start', async () => {
     const listing = await createReviewListing();
     const checkedIn = await createCheckedInGuest(listing);
-    await submitFiveStar(listing, checkedIn.user);
-    const past = await createPastConfirmedGuest(listing);
+    // The Host can cancel only a Session that has not ended
+    await cancelSession(checkedIn.sessionId);
 
-    const elig = await getReviewEligibility(
+    await expectRefused(listing, checkedIn.user, 'not_eligible');
+  });
+
+  it('accepts a Guest with one Booking that meets the rule, and links the Review to it', async () => {
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing);
+    // Newer Bookings that do not meet the rule
+    await seedBooking(listing, checkedIn.user, {
+      tag: 'M',
+      sessionId: listing.pastSessionId,
+      guestName: 'Pim Checked-In',
+      guestContact: '@pim_guest',
+      paymentMethod: 'free',
+      status: 'confirmed',
+    });
+    await seedBooking(listing, checkedIn.user, {
+      tag: 'F',
+      sessionId: listing.futureSessionId,
+      guestName: 'Pim Checked-In',
+      guestContact: '@pim_guest',
+      paymentMethod: 'free',
+      status: 'checked_in',
+    });
+
+    const { eligibility } = await getReviewEligibility(
       listing.listingId,
-      past.user.client,
+      checkedIn.user.client,
     );
-    expect(elig.error).toBeNull();
-    expect(elig.eligibility.canSubmit).toBe(true);
-    expect(elig.eligibility.hasReviewed).toBe(false);
-    expect(elig.eligibility.eligibleBookingId).toBe(past.bookingId);
+    expect(eligibility).toMatchObject({
+      canSubmit: true,
+      eligibleBookingId: checkedIn.bookingId,
+    });
+    const review = await submitFiveStar(listing, checkedIn.user);
+    expect(review.bookingId).toBe(checkedIn.bookingId);
+  });
 
-    const { review, error } = await submitListingReview(
-      listing.listingId,
-      4,
-      'Great studio vibe in Ari, slightly cozy space but lovely glaze options.',
-      past.user.client,
-    );
-
-    expect(error).toBeNull();
-    expect(review).not.toBeNull();
-    expect(review!.rating).toBe(4);
-    expect(review!.reviewerName).toBe('Nont Past Attendee');
-    expect(review!.bookingId).toBe(past.bookingId);
+  it('averages the ratings of two Guests', async () => {
+    const { listing } = await createTwoReviews();
 
     const listingRow = await listingRating(listing.listingId);
     expect(Number(listingRow?.rating_avg)).toBe(4.5);
     expect(listingRow?.review_count).toBe(2);
   });
 
-  // Two reviews in order: 5 stars by a checked-in Guest, then 4 stars by a past attendee
+  // Two reviews in order: 5 stars, then 4 stars, each by a Checked In Guest
   async function createTwoReviews() {
     const listing = await createReviewListing();
-    const checkedIn = await createCheckedInGuest(listing);
-    const checkedInReview = await submitFiveStar(listing, checkedIn.user);
-    const past = await createPastConfirmedGuest(listing);
-    const pastReview = await submitFourStar(listing, past.user);
-    return { listing, checkedIn, checkedInReview, pastReview };
+    const first = await createCheckedInGuest(listing);
+    const firstReview = await submitFiveStar(listing, first.user);
+    const second = await createCheckedInGuest(listing, 'Nont Second Guest');
+    const secondReview = await submitFourStar(listing, second.user);
+    return { listing, first, firstReview, secondReview };
   }
 
   it('lets anon read published listing reviews newest-first and the live rating via fetchPublishedListingBySlug', async () => {
-    const { listing, checkedInReview, pastReview } = await createTwoReviews();
+    const { listing, firstReview, secondReview } = await createTwoReviews();
 
     const { reviews, error } = await fetchListingReviews(
       listing.listingId,
@@ -522,9 +585,9 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     );
     expect(error).toBeNull();
     expect(reviews).toHaveLength(2);
-    expect(reviews[0].id).toBe(pastReview.id);
+    expect(reviews[0].id).toBe(secondReview.id);
     expect(reviews[0].rating).toBe(4);
-    expect(reviews[1].id).toBe(checkedInReview.id);
+    expect(reviews[1].id).toBe(firstReview.id);
     expect(reviews[1].rating).toBe(5);
 
     const bySlug = await fetchListingReviewsBySlug(listing.slug, anonClient);
@@ -560,12 +623,12 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
   });
 
   it('recomputes the rating when an admin deletes a review', async () => {
-    const { listing, pastReview } = await createTwoReviews();
+    const { listing, secondReview } = await createTwoReviews();
 
     const { error: adminDelErr } = await adminClient
       .from('reviews')
       .delete()
-      .eq('id', pastReview.id);
+      .eq('id', secondReview.id);
     expect(adminDelErr).toBeNull();
 
     const afterOneDelete = await listingRating(listing.listingId);

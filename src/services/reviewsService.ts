@@ -34,6 +34,7 @@ export type ReviewEligibilityReason =
   | 'eligible'
   | 'already_reviewed'
   | 'not_signed_in'
+  | 'not_checked_in'
   | 'not_eligible'
   | 'unconfigured';
 
@@ -45,15 +46,18 @@ export interface ReviewEligibility {
   reason: ReviewEligibilityReason;
 }
 
+interface DbEligibilitySession {
+  starts_at: string;
+  ends_at: string;
+  status: string;
+}
+
 interface DbEligibilityBookingRow {
   id: string;
   status: string;
   checked_in_at: string | null;
   created_at: string;
-  session?:
-    | { starts_at: string; ends_at: string }
-    | { starts_at: string; ends_at: string }[]
-    | null;
+  session?: DbEligibilitySession | DbEligibilitySession[] | null;
 }
 
 export function getReviewerInitials(name: string): string {
@@ -194,7 +198,7 @@ export async function getReviewEligibility(
     client
       .from('bookings')
       .select(
-        'id, status, checked_in_at, created_at, session:sessions ( starts_at, ends_at )',
+        'id, status, checked_in_at, created_at, session:sessions ( starts_at, ends_at, status )',
       )
       .eq('listing_id', cleanListingId)
       .eq('guest_user_id', userId)
@@ -244,12 +248,17 @@ export async function getReviewEligibility(
   const nowMs = Date.now();
   const bookingRows = rowsFrom<DbEligibilityBookingRow>(bookingsRes.data);
 
-  // Check-in can come before the start, but a Review cannot
-  const checkedInBooking = bookingRows.find((b) => {
-    if (b.status !== 'checked_in') return false;
-    const sessionObj = Array.isArray(b.session) ? b.session[0] : b.session;
-    return Date.parse(sessionObj?.starts_at ?? '') <= nowMs;
+  // The same rule as submit_listing_review. Check-in can come before the start, but a Review cannot
+  const liveBookings = bookingRows.flatMap((b) => {
+    const session = Array.isArray(b.session) ? b.session[0] : b.session;
+    return session && session.status !== 'cancelled'
+      ? [{ id: b.id, status: b.status, session }]
+      : [];
   });
+  const checkedInBooking = liveBookings.find(
+    (b) =>
+      b.status === 'checked_in' && Date.parse(b.session.starts_at) <= nowMs,
+  );
   if (checkedInBooking) {
     return {
       eligibility: {
@@ -263,26 +272,9 @@ export async function getReviewEligibility(
     };
   }
 
-  const pastConfirmedBooking = bookingRows.find((b) => {
-    if (b.status !== 'confirmed') return false;
-    const sessionObj = Array.isArray(b.session) ? b.session[0] : b.session;
-    if (!sessionObj?.ends_at) return false;
-    const endsAtMs = new Date(sessionObj.ends_at).getTime();
-    return !Number.isNaN(endsAtMs) && endsAtMs <= nowMs;
-  });
-
-  if (pastConfirmedBooking) {
-    return {
-      eligibility: {
-        canSubmit: true,
-        hasReviewed: false,
-        existingReviewId: null,
-        eligibleBookingId: pastConfirmedBooking.id,
-        reason: 'eligible',
-      },
-      error: null,
-    };
-  }
+  const missedCheckIn = liveBookings.some(
+    (b) => b.status === 'confirmed' && Date.parse(b.session.ends_at) <= nowMs,
+  );
 
   return {
     eligibility: {
@@ -290,7 +282,7 @@ export async function getReviewEligibility(
       hasReviewed: false,
       existingReviewId: null,
       eligibleBookingId: null,
-      reason: 'not_eligible',
+      reason: missedCheckIn ? 'not_checked_in' : 'not_eligible',
     },
     error: null,
   };
