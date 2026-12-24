@@ -1,3 +1,5 @@
+import { useLanguage } from '../../i18n/useLanguage';
+import { formatYouthNoteText } from '../../utils/format';
 import type { RefObject } from 'react';
 import { useSelector } from '@tanstack/react-form';
 import { Check, Sparkles } from 'lucide-react';
@@ -50,15 +52,7 @@ export function ListingBasicsSection({
 }: ListingBasicsSectionProps) {
   const { t } = useHostListingTranslation();
   const categoryName = useCategoryLabel();
-  const youthNoteText = (note: string): string => {
-    if (note === 'Adults only (18+)') return t('kids.adultsOnly');
-    if (note === 'Kids welcome') return t('kids.welcome');
-    const ages = /^Ages (\d+)(?:–(\d+)|\+)$/.exec(note);
-    if (!ages) return note;
-    return ages[2]
-      ? t('kids.range', { min: ages[1], max: ages[2] })
-      : t('kids.from', { min: ages[1] });
-  };
+  const language = useLanguage();
   const customCategoriesText = useSelector(
     form.store,
     (state) => state.values.customCategoriesText,
@@ -458,12 +452,13 @@ export function ListingBasicsSection({
                   <p className="mt-0.5 text-[12px] text-muted-foreground">
                     {allowed
                       ? t('kids.note', {
-                          note: youthNoteText(
+                          note: formatYouthNoteText(
                             formatYouthNote(
                               true,
                               youthMinAgeStr,
                               youthMaxAgeStr,
                             ),
+                            language,
                           ),
                         })
                       : t('kids.adultsIntended')}
