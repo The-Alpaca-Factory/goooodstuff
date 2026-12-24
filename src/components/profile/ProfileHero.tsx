@@ -59,7 +59,7 @@ export function ProfileHero({
         {isGuest ? t('hero.browsingAsGuest') : tagline}
       </p>
       {!isGuest && (profile.email || profile.contact) && (
-        <p className="mt-0.5 text-[12px] font-medium text-muted-foreground/85">
+        <p className="mt-0.5 text-[12px] font-medium text-muted-foreground">
           {profile.contact || profile.email}
         </p>
       )}

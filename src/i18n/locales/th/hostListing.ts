@@ -3,6 +3,7 @@ import type { SameKeys } from '../shape';
 
 const th: SameKeys<typeof hostListing> = {
   form: {
+    scrollArea: 'แบบฟอร์มกิจกรรม',
     saveFailed: 'บันทึกกิจกรรมไม่สำเร็จ กรุณาลองอีกครั้ง',
     changesPublished: 'เผยแพร่การแก้ไขกิจกรรมแล้ว',
     publishedToDiscover: 'เผยแพร่กิจกรรมสู่หน้าสำรวจแล้ว',

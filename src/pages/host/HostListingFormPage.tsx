@@ -591,7 +591,11 @@ function ListingFormScreen() {
 
         <div
           ref={scrollAreaRef}
-          className="flex-1 overflow-y-auto px-5 pb-8 pt-5"
+          role="region"
+          aria-label={t('form.scrollArea')}
+          // A keyboard User can scroll a step that has nothing to focus in view
+          tabIndex={0}
+          className="flex-1 overflow-y-auto px-5 pb-8 pt-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
         >
           {/* All 3 steps stay mounted and are hidden via CSS so form.Field preserves values and errors */}
           <div
