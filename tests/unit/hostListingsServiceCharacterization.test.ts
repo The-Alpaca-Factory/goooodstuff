@@ -542,6 +542,90 @@ describe('updateListingWithSessions', () => {
     expect(calls).toHaveLength(1);
   });
 
+  describe('Session times on Save Changes', () => {
+    const save = async (
+      existing: Record<string, unknown>,
+      over: Partial<HostListingInput> = {},
+      rpcErrors: string[] = [],
+    ) => {
+      const errors = [...rpcErrors];
+      const base = updateResponder({
+        existing: ok([existingSession(existing)]),
+      });
+      const { client, calls } = recordingClient((call) => {
+        if (call.target !== 'rpc:host_update_session') return base(call);
+        const error = errors.shift();
+        return error ? fail(error) : undefined;
+      });
+      const res = await updateListingWithSessions(
+        'l1',
+        {
+          ...INPUT,
+          sessions: undefined,
+          slots: { '2026-12-20': ['10:00'] },
+          durationHours: 3,
+          maxGroupSize: 9,
+          ...over,
+        },
+        { client },
+      );
+      return {
+        res,
+        updates: calls
+          .filter((c) => c.target === 'rpc:host_update_session')
+          .map((c) => c.ops[0][1][0]),
+      };
+    };
+    const capacityOnly = { p_session_id: 'ss1', p_capacity: 9 };
+    const withNewTimes = {
+      ...capacityOnly,
+      p_starts_at: '2026-12-20T03:00:00.000Z',
+      p_ends_at: '2026-12-20T06:00:00.000Z',
+    };
+
+    it('keeps the times of a booked Session and writes its Capacity', async () => {
+      const { res, updates } = await save({ booked_seats: 2 });
+      expect(res.error).toBeNull();
+      expect(updates).toEqual([capacityOnly]);
+    });
+
+    it('writes the new end time of a Session with no booked Seats', async () => {
+      const { res, updates } = await save({});
+      expect(res.error).toBeNull();
+      expect(updates).toEqual([withNewTimes]);
+    });
+
+    it('keeps the times of a Session whose new end time would be in the past', async () => {
+      vi.setSystemTime(new Date('2026-12-20T06:00:00.000Z'));
+      const { res, updates } = await save({});
+      expect(res.error).toBeNull();
+      expect(updates).toEqual([capacityOnly]);
+    });
+
+    it.each([
+      'Cannot change the time of a Session with booked seats',
+      'A Session cannot be moved to end in the past',
+    ])('writes only the Capacity after "%s"', async (message) => {
+      const { res, updates } = await save({}, {}, [message]);
+      expect(res.error).toBeNull();
+      expect(updates).toEqual([withNewTimes, capacityOnly]);
+    });
+
+    it('stops on any other error, also on the second try', async () => {
+      const other = await save({}, {}, ['Session not found']);
+      expect(other.res.error).toBe('Session not found');
+      expect(other.updates).toHaveLength(1);
+
+      const again = await save({}, {}, [
+        'Cannot change the time of a Session with booked seats',
+        'Cannot reduce session capacity to 9 because 10 seat(s) are already booked',
+      ]);
+      expect(again.res.listingSaved).toBe(true);
+      expect(again.res.error).toMatch(/already booked/);
+      expect(again.updates).toHaveLength(2);
+    });
+  });
+
   it('rejects removing a booked session before any write', async () => {
     const { client, calls } = recordingClient(
       updateResponder({ existing: ok([existingSession({ booked_seats: 2 })]) }),

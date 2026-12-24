@@ -233,13 +233,11 @@ describe('Listing security guards (#58 safe URLs, #59 server-computed ratings, #
     });
 
     it('still lets the owning Host edit through host_update_session', async () => {
-      const newStarts = '2030-01-11T03:00:00.000Z';
-      const newEnds = '2030-01-11T06:00:00.000Z';
       const { data, error } = await hostUser.client.rpc('host_update_session', {
         p_session_id: sessionId,
         p_capacity: 8,
-        p_starts_at: newStarts,
-        p_ends_at: newEnds,
+        p_starts_at: startsAt,
+        p_ends_at: endsAt,
       });
       expect(error).toBeNull();
       expect(data?.capacity).toBe(8);
@@ -248,8 +246,8 @@ describe('Listing security guards (#58 safe URLs, #59 server-computed ratings, #
       expect(after.capacity).toBe(8);
       expect(after.booked_seats).toBe(2);
       expect(after.status).toBe('open');
-      expect(new Date(after.starts_at).toISOString()).toBe(newStarts);
-      expect(new Date(after.ends_at).toISOString()).toBe(newEnds);
+      expect(new Date(after.starts_at).toISOString()).toBe(startsAt);
+      expect(new Date(after.ends_at).toISOString()).toBe(endsAt);
     });
 
     it('rejects a capacity below booked seats through host_update_session', async () => {

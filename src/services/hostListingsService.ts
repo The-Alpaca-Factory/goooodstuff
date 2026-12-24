@@ -1022,7 +1022,11 @@ export async function createListingWithSessions(
 }
 
 interface SessionPlan {
-  toUpdate: Array<{ existing: DbSessionRow; desired: HostSessionInput }>;
+  toUpdate: Array<{
+    existing: DbSessionRow;
+    desired: HostSessionInput;
+    keepTimes: boolean;
+  }>;
   toInsert: HostSessionInput[];
   toDelete: DbSessionRow[];
 }
@@ -1048,6 +1052,7 @@ function planSessionChanges(
   existingSessions: DbSessionRow[],
   desiredSessions: HostSessionInput[],
   published: PublishedEdit | null,
+  now: Date,
 ): SessionPlanResult {
   const loaded = published?.loadedSessions;
   const loadedIds = new Set(loaded?.map((s) => s.id));
@@ -1097,7 +1102,10 @@ function planSessionChanges(
           error: `Cannot lower capacity to ${desired.capacity} for ${formatDateShort(dateIso, currentLanguage())} at ${time} because ${matched.booked_seats} guest seat(s) are already booked.`,
         };
       }
-      toUpdate.push({ existing: matched, desired });
+      // The database refuses a new time for these, so they keep theirs and take only the Capacity
+      const keepTimes =
+        matched.booked_seats > 0 || new Date(desired.endsAt) <= now;
+      toUpdate.push({ existing: matched, desired, keepTimes });
     } else if (!loadedTimes.has(key) || removedTimes.has(key)) {
       // An untouched loaded time with no Session left was removed elsewhere, so it stays removed
       toInsert.push(desired);
@@ -1145,19 +1153,38 @@ type NewSessions = Pick<
   'insertedSessions' | 'unconfirmedSessions'
 >;
 
+// A Booking made after the read, or a browser clock that is behind, gets one of these
+const REFUSED_NEW_TIME =
+  /Cannot change the time of a Session with booked seats|A Session cannot be moved to end in the past/;
+
 async function applySessionPlan(
   client: DbClient,
   listingId: string,
   { toUpdate, toInsert, toDelete }: SessionPlan,
 ): Promise<NewSessions & { error: string | null }> {
-  for (const { existing, desired } of toUpdate) {
+  for (const { existing, desired, keepTimes } of toUpdate) {
     // No p_status: the database works it out from the mark, booked Seats and Capacity
-    const { error: rpcError } = await client.rpc('host_update_session', {
+    const capacityOnly = {
       p_session_id: existing.id,
       p_capacity: desired.capacity,
-      p_starts_at: desired.startsAt,
-      p_ends_at: desired.endsAt,
-    });
+    };
+    let { error: rpcError } = await client.rpc(
+      'host_update_session',
+      keepTimes
+        ? capacityOnly
+        : {
+            ...capacityOnly,
+            p_starts_at: desired.startsAt,
+            p_ends_at: desired.endsAt,
+          },
+    );
+    // The Listing is saved by now, so the save must not stop here
+    if (!keepTimes && rpcError && REFUSED_NEW_TIME.test(rpcError.message)) {
+      ({ error: rpcError } = await client.rpc(
+        'host_update_session',
+        capacityOnly,
+      ));
+    }
 
     if (rpcError) return { error: formatHostListingError(rpcError.message) };
   }
@@ -1308,6 +1335,7 @@ export async function updateListingWithSessions(
           removedSessionTimes: input.removedSessionTimes,
         }
       : null,
+    now,
   );
   if (planned.error !== null) {
     return { listing: null, error: planned.error };
