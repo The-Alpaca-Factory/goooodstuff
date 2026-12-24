@@ -71,7 +71,6 @@ const account = {
   back: {
     welcome: 'Back to welcome',
     signUp: 'Back to sign up',
-    verification: 'Back to email verification',
     previousStep: 'Back to previous step',
     name: 'Back to your name',
     choosePath: 'Back to choose your path',
@@ -129,6 +128,9 @@ const account = {
     showConfirm: 'Show confirm password',
     saving: 'Saving...',
     continue: 'Continue',
+    code: 'Email code',
+    codeHint:
+      'For your security, enter the 6-digit code that we emailed to {{email}}.',
   },
   verify: {
     title: 'Verify your email',

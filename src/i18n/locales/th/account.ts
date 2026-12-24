@@ -70,7 +70,6 @@ const account: SameKeys<typeof en> = {
   back: {
     welcome: 'กลับไปหน้าแรก',
     signUp: 'กลับไปสมัครสมาชิก',
-    verification: 'กลับไปยืนยันอีเมล',
     previousStep: 'กลับไปขั้นตอนก่อนหน้า',
     name: 'กลับไปกรอกชื่อ',
     choosePath: 'กลับไปเลือกรูปแบบการใช้งาน',
@@ -126,6 +125,8 @@ const account: SameKeys<typeof en> = {
     showConfirm: 'แสดงรหัสผ่านที่ยืนยัน',
     saving: 'กำลังบันทึก...',
     continue: 'ต่อไป',
+    code: 'รหัสจากอีเมล',
+    codeHint: 'เพื่อความปลอดภัย กรอกรหัส 6 หลักที่เราส่งไปที่ {{email}}',
   },
   verify: {
     title: 'ยืนยันอีเมลของคุณ',

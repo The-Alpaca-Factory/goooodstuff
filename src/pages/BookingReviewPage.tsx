@@ -85,25 +85,11 @@ export default function BookingReviewPage() {
   useEffect(() => {
     // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
     if (authLoading) return;
-    // No once-guard: Login can navigate here a second time and bring the handoff code back
-    const resume = resumeCheckout(
-      {
-        pathname: location.pathname,
-        search: location.search,
-        state: location.state,
-      },
-      guestFromState,
-    );
+    // Every navigation re-runs this: Login navigates twice, and React can batch the second with our own replace into the same URL and state
+    const resume = resumeCheckout(location, guestFromState);
     if (!resume) return;
     navigate(resume.to, { replace: true, state: resume.state });
-  }, [
-    authLoading,
-    guestFromState,
-    location.pathname,
-    location.search,
-    location.state,
-    navigate,
-  ]);
+  }, [authLoading, guestFromState, location, navigate]);
 
   const {
     liveListing: listing,

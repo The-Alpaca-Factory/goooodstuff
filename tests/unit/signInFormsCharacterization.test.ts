@@ -231,11 +231,7 @@ describe('OnboardingPage email OTP', () => {
       'a@example.com',
       '123456',
     );
-    expect(
-      container.querySelector(
-        'button[aria-label="Back to email verification"]',
-      ),
-    ).not.toBeNull();
+    expect(container.querySelector('#create-password-new')).not.toBeNull();
   });
 
   it('shows the verify error and stays on verify', async () => {

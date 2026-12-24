@@ -15,6 +15,14 @@ export interface CreatePasswordStepProps {
   onChangePassword: (value: string) => void;
   onChangeConfirmPassword: (value: string) => void;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
+  // Set when the auth server wants an emailed code before it takes a new password
+  emailCode?: {
+    email: string;
+    value: string;
+    statusMessage: string | null;
+    onChange: (value: string) => void;
+    onResend: () => void;
+  };
 }
 
 export function CreatePasswordStep({
@@ -25,6 +33,7 @@ export function CreatePasswordStep({
   onChangePassword,
   onChangeConfirmPassword,
   onSubmit,
+  emailCode,
 }: CreatePasswordStepProps) {
   const { t } = useAccountTranslation();
   const authMessage = useAuthMessage();
@@ -35,7 +44,11 @@ export function CreatePasswordStep({
   const isMatching = passwordsMatch(password, confirmPassword);
   const showMismatch =
     confirmPassword.length > 0 && password !== confirmPassword;
-  const canContinue = rules.isValid && isMatching && !submitting;
+  const canContinue =
+    rules.isValid &&
+    isMatching &&
+    !submitting &&
+    (!emailCode || emailCode.value.length === 6);
 
   const ruleItems = [
     { label: t('password.ruleLength'), met: rules.minLength },
@@ -161,6 +174,54 @@ export function CreatePasswordStep({
               </p>
             )}
           </div>
+
+          {emailCode && (
+            <div>
+              <label
+                htmlFor="create-password-code"
+                className="mb-2 block text-[14px] font-bold text-foreground"
+              >
+                {t('password.code')}
+              </label>
+              <p
+                id="create-password-code-hint"
+                className="mb-2 break-words text-[14px] leading-[1.45] text-muted-foreground"
+              >
+                {t('password.codeHint', { email: emailCode.email })}
+              </p>
+              <input
+                id="create-password-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                value={emailCode.value}
+                onChange={(e) =>
+                  emailCode.onChange(
+                    e.target.value.replace(/\D/g, '').slice(0, 6),
+                  )
+                }
+                aria-describedby="create-password-code-hint"
+                className="h-14 w-full rounded-2xl border border-border bg-card px-3.5 text-[18px] font-semibold tracking-[0.3em] text-foreground transition focus:border-2 focus:border-[var(--ink)]/60 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={emailCode.onResend}
+                className="mt-3 cursor-pointer text-[14px] font-bold text-foreground transition hover:opacity-75 disabled:opacity-50"
+              >
+                {t('verify.resend')}
+              </button>
+              {emailCode.statusMessage && (
+                <p
+                  role="status"
+                  className="mt-2 text-[12.5px] font-medium text-success-foreground"
+                >
+                  {emailCode.statusMessage}
+                </p>
+              )}
+            </div>
+          )}
 
           {error && (
             <p
