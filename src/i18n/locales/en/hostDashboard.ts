@@ -30,14 +30,23 @@ export default {
       '<b>{{title}}</b> in {{neighborhood}} ({{price}}) will be permanently removed from Host Studio.',
     removedDiscover:
       '<b>{{title}}</b> in {{neighborhood}} ({{price}}) will be permanently removed from Host Studio and Discover.',
-    activeGuests_one:
-      'This workshop currently has <b>{{count}} active guest</b> booked. Keep this workshop if you still need to manage guest check-ins.',
-    activeGuests_other:
-      'This workshop currently has <b>{{count}} active guests</b> booked. Keep this workshop if you still need to manage guest check-ins.',
+    blockedTitle: 'You cannot delete this workshop yet',
+    blockedPending_one:
+      '{{count}} booking waits for verification. Approve or reject it first.',
+    blockedPending_other:
+      '{{count}} bookings wait for verification. Approve or reject them first.',
+    blockedRefund_one:
+      'You owe {{count}} refund. Send it and mark it refunded first.',
+    blockedRefund_other:
+      'You owe {{count}} refunds. Send them and mark them refunded first.',
+    blockedUpcoming_one:
+      '{{count}} confirmed booking is for a session that has not ended.',
+    blockedUpcoming_other:
+      '{{count}} confirmed bookings are for sessions that have not ended.',
     undoneDraft:
       'This action cannot be undone. Your draft workshop and saved details will be permanently deleted.',
     undonePublished:
-      'This action cannot be undone. This published workshop and its sessions will be permanently removed.',
+      'This action cannot be undone. This published workshop and its sessions will be removed. Guests keep their past bookings and tickets.',
     confirm: 'DELETE WORKSHOP',
     keep: 'KEEP WORKSHOP',
   },

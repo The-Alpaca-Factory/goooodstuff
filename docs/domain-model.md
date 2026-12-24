@@ -126,15 +126,18 @@ An aggregate is a cluster of data that changes together and has one entry point 
   - Only a **Platform Admin** can move it to **Approved** or **Rejected**.
   - Ownership never transfers.
   - **Host Contact** is hidden from public queries and only readable by the **Studio** owner, a **Platform Admin**, or a **Guest** with a non-rejected **Booking** for that **Studio** (via `get_booking_host_contact`).
+  - The public columns of a **Studio** are readable by everyone while it is **Approved** or has a **Published** **Free Listing**, and always by its owner, a **Platform Admin**, and a signed-in **User** with a **Booking** for it (`my_booked_studio_ids`).
 
 ### Listing
 
 - **Root:** Listing (table `listings`). Belongs to one **Studio**.
-- **Holds:** photos (`images`), title, multi-select **Categories** (`categories`, `custom_categories`) synced with `category` and `custom_category_label`, skill level, free-text IG/FB caption (`about.intro`) with auto-derived `tagline` (≤ 140 chars), optional `highlights` chips, optional `about.takeHome`, kids age-range option (`youth_allowed`, `youth_note`, flat `youth_price = price`), location (`google_maps_url`, `meeting_point`, `meeting_note`, `neighborhood`), price and **Package Options** (`pricing_options`), **Cancellation Policy**, per-**Listing** **Static PromptPay QR**, **Draft**/**Published** status (stored as `'paused'`/`'published'`), and rating summary.
+- **Holds:** photos (`images`), title, multi-select **Categories** (`categories`, `custom_categories`) synced with `category` and `custom_category_label`, skill level, free-text IG/FB caption (`about.intro`) with auto-derived `tagline` (≤ 140 chars), optional `highlights` chips, optional `about.takeHome`, kids age-range option (`youth_allowed`, `youth_note`, flat `youth_price = price`), location (`google_maps_url`, `meeting_point`, `meeting_note`, `neighborhood`), price and **Package Options** (`pricing_options`), **Cancellation Policy**, per-**Listing** **Static PromptPay QR**, **Draft**/**Published** status (stored as `'paused'`/`'published'`, or `'deleted'` for a **Deleted Listing**), and rating summary.
 - **Rules:**
   - Title cannot be empty (required to save a **Draft** or **Publish**), and price (including any **Package Option** price) is never negative. The **Listing** form refuses a price above ฿1,000,000 (form rule only, no database limit).
   - A new **Listing** (or one created via 1-tap Duplicate) starts as a **Draft** (stored as `'paused'` in `listings.status` for backward compatibility) with 0 **Sessions**.
-  - **One-way lifecycle:** **Draft** → **Published**. Once **Published**, a **Listing** cannot revert to **Draft** (`'published'` → `'paused'` is blocked).
+  - **One-way lifecycle:** **Draft** → **Published**. Once **Published**, a **Listing** cannot revert to **Draft** (the database refuses `'published'` → `'paused'` from a signed-in **User**).
+  - **Delete:** refused while the **Listing** has a **Pending Verification** or **Refund Pending** **Booking**, or a **Confirmed** one whose **Session** has not ended. With other **Bookings** it becomes a **Deleted Listing**; with none it is removed. The rule is a delete trigger, so it holds for every client. Deleting a **Studio** or a **User** still removes everything.
+  - **Google Maps links only:** a new or changed map link (also the **Studio** default) must be an `https://` link to `maps.app.goo.gl`, `goo.gl/maps`, `maps.google.com`, `maps.google.co.th`, or `google.com` / `google.co.th` under `/maps`. `getSafeGoogleMapsUrl` and `is_google_maps_url` are the same rule. An older link to another host stays stored and is not shown to **Guests**.
   - **Multi-select categories:** `categories` and `custom_categories` store all selected **Categories** and custom specialties, keeping `category` and `custom_category_label` synced to the first selection; **Discover** and **For You** match any selected entry.
   - **Caption & highlights:** `about.intro` accepts free-text IG/FB captions (preserving line breaks and emojis), from which a single-line plain-text `tagline` (≤ 140 chars) is auto-derived; `highlights` stores quick-tap highlight chips and `about.takeHome` captures what **Guests** take home.
   - **Kids age-range option:** Defaults to off (`youth_allowed = false`, `youth_note = "Adults only (18+)"`). When enabled (`youth_allowed = true`), requires a valid age range (`0 <= min <= max <= 17`), formats `youth_note` (`"Ages X–Y"` or `"Ages X+"`), and uses flat `youth_price = price`. The app shows these generated `youth_note` texts in the **App Language**; other text shows unchanged.
@@ -142,7 +145,7 @@ An aggregate is a cluster of data that changes together and has one entry point 
   - **Per-Listing Static PromptPay QR:** **Static PromptPay QR** is configured per **Listing** only (no **Studio** default QR).
   - **Unapproved Studio ฿0 default & UI lock:** New **Listings** default to ฿0; for **Studios** whose **Verification Status** is not **Approved**, price is locked to ฿0 in the UI in #195 (with the Postgres trigger tracked separately in #327).
   - **1-tap Duplicate:** Clones an existing **Listing** (photos, `"<Title> (Copy)"`, categories, skill level, caption/`about`, highlights, kids option, location/Google Maps link, duration, capacity, pricing, **Cancellation Policy**, and per-**Listing** **Static PromptPay QR**) into a new **Draft** with 0 **Sessions**.
-  - **Publish gate:** Publishing requires ≥ 1 photo, title, ≥ 1 **Category**, non-empty `about.intro`, effective location with an `https://` Google Maps link, valid price ≥ 0, ≥ 1 upcoming **Session**, and—for a **Paid Listing** (base price above ฿0 or at least one paid **Package Option**)—an **Approved** **Studio** with a per-**Listing** **Static PromptPay QR**. A **Free Listing** can be **Published** by any **Studio**.
+  - **Publish gate:** Publishing requires ≥ 1 photo, title, ≥ 1 **Category**, non-empty `about.intro`, effective location with a Google Maps link, valid price ≥ 0, ≥ 1 upcoming **Session**, and—for a **Paid Listing** (base price above ฿0 or at least one paid **Package Option**)—an **Approved** **Studio** with a per-**Listing** **Static PromptPay QR**. A **Free Listing** can be **Published** by any **Studio**.
   - The rating summary is computed from **Reviews**. Nobody edits it by hand.
   - The database adds an entry to `listing_promptpay_qrs` when the effective **Static PromptPay QR** (including the old **Studio** default fallback) or its **PromptPay Target** changes. A change of account name adds none. The history is private; only the opaque ID of the current QR is public.
 
@@ -153,6 +156,7 @@ An aggregate is a cluster of data that changes together and has one entry point 
 - **Rules:**
   - Booked **Seats** never exceed **Capacity**, and **Capacity** is at least 1.
   - It ends after it starts.
+  - A signed-in **User** cannot add a **Session** with booked **Seats**, and cannot add or change a **Session** of a **Deleted Listing**.
   - A **Session** is **Full** for one of two reasons, and **Guests** see "Sold out" for both:
     - **Sold out:** booked **Seats** reach **Capacity**. It is **Open** again when **Seats** are released or **Capacity** is raised.
     - **Marked Full:** the **Host** chose to take no more online **Bookings** (`sessions.host_marked_full`). It stays **Full** until the **Host** reopens it, also when **Seats** are released, **Capacity** is raised or the **Listing** is saved. The **Host** can still add a **Walk-in Guest** while **Seats** are left.
@@ -199,7 +203,7 @@ The **Session** owns the seat count, so every **Booking** command that takes or 
 
 - **Root:** profile (table `profiles`), linked one-to-one to the Supabase Auth user.
 - **Holds:** name, contact, **Interests**, **Favorite Neighborhoods**, admin flag.
-- **Rules:** nobody can grant themselves the admin flag.
+- **Rules:** nobody can grant themselves the admin flag. Only the **User** and a **Platform Admin** can read a profile. A **Host** reads the name, contact and note saved on the **Booking**, and the **Guest**'s account email for each **Booking** of their **Studio** (`booking_guest_email`).
 
 ## 4. Lifecycles
 
@@ -255,6 +259,8 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> Draft: New Listing or 1-tap Duplicate (0 Sessions)
   Draft --> Published: Passes publish validation & publish gate (one-way)
+  Draft --> Deleted: Host deletes it and it has Bookings
+  Published --> Deleted: Host deletes it and only past or closed Bookings exist
 ```
 
 One-way lifecycle: new **Listings** and duplicated **Listings** start as **Draft** (stored as `'paused'` in `listings.status` for backward compatibility) and move to **Published** once they pass publish validation and the publish gate. A **Published** **Listing** cannot revert to **Draft**.

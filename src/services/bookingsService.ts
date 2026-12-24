@@ -71,6 +71,7 @@ export interface DbBookingListingSummary {
   duration_hours: number | string;
   images: unknown;
   google_maps_url?: string | null;
+  status?: string | null;
 }
 
 export interface DbBookingStudioSummary {
@@ -317,7 +318,8 @@ function mapBookingListingFields(
   const meetingPoint = listing?.meeting_point?.trim() || neighborhood;
 
   return {
-    activitySlug: listing?.slug ?? '',
+    // A deleted Listing has no page to link to
+    activitySlug: listing?.status === 'deleted' ? '' : (listing?.slug ?? ''),
     activityTitle: title,
     activityImage: extractCoverImage(listing?.images, category, title),
     category,
@@ -479,7 +481,8 @@ const BOOKING_DETAIL_SELECT = `
     meeting_point,
     duration_hours,
     images,
-    google_maps_url
+    google_maps_url,
+    status
   ),
   studio:studios (
     id,

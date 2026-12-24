@@ -27,16 +27,10 @@ export const OVERDUE_SLIP_THRESHOLD_MS =
 // A slip flagged as fraud is reminded after 1 hour instead of 12
 export const FRAUD_SLIP_THRESHOLD_MS = 60 * 60 * 1000;
 
-export interface DbGuestProfileSummary {
-  id: string;
-  display_name: string | null;
-  email: string | null;
-  contact_phone_or_line: string | null;
-}
-
 export interface DbHostBookingRow extends DbBookingRow {
   overdue_reminder_sent_at?: string | null;
-  guest?: DbGuestProfileSummary | DbGuestProfileSummary[] | null;
+  // The Host cannot read the Guest's profile; the database gives this one value
+  guest_email?: string | null;
 }
 
 export interface HostGuestBooking extends LiveBooking {
@@ -56,6 +50,8 @@ export interface HostListingBookingSummary {
   checkedInSeats: number;
   pendingSlipsCount: number;
   overdueSlipsCount: number;
+  refundPendingCount: number;
+  upcomingConfirmedCount: number;
 }
 
 export interface HostGuestServiceOptions {
@@ -181,12 +177,7 @@ const HOST_BOOKING_SELECT = `
     id,
     name
   ),
-  guest:profiles!bookings_guest_user_id_fkey (
-    id,
-    display_name,
-    email,
-    contact_phone_or_line
-  )
+  guest_email:booking_guest_email
 `;
 
 function isSupabaseClientLike(value: unknown): value is DbClient {
@@ -250,8 +241,7 @@ export function mapDbHostBookingRow(
 ): HostGuestBooking {
   const base = mapDbBookingToLiveBooking(row);
   const session = unwrapJoin(row.session);
-  const guest = unwrapJoin(row.guest);
-  const guestProfileEmail = guest?.email?.trim() || null;
+  const guestProfileEmail = row.guest_email?.trim() || null;
 
   return {
     ...base,
@@ -323,7 +313,9 @@ export async function fetchHostStudioBookingSummaries(
 
   const { data, error } = await client
     .from('bookings')
-    .select('id, listing_id, status, adults, youths, seat_count, created_at')
+    .select(
+      'id, listing_id, status, adults, youths, seat_count, created_at, session:sessions(ends_at)',
+    )
     .eq('studio_id', studioId.trim());
 
   if (error) {
@@ -339,6 +331,7 @@ export async function fetchHostStudioBookingSummaries(
     youths: number;
     seat_count: number | null;
     created_at: string;
+    session?: { ends_at: string } | { ends_at: string }[] | null;
   }>;
 
   for (const row of rows) {
@@ -348,6 +341,8 @@ export async function fetchHostStudioBookingSummaries(
       checkedInSeats: 0,
       pendingSlipsCount: 0,
       overdueSlipsCount: 0,
+      refundPendingCount: 0,
+      upcomingConfirmedCount: 0,
     };
 
     const seats = row.seat_count ?? row.adults + row.youths;
@@ -369,6 +364,14 @@ export async function fetchHostStudioBookingSummaries(
       if (isOverduePendingSlip(row.status, row.created_at, nowMs)) {
         existing.overdueSlipsCount += 1;
       }
+    }
+
+    if (row.status === 'cancelled_refund_pending') {
+      existing.refundPendingCount += 1;
+    }
+    const endsAt = unwrapJoin(row.session)?.ends_at;
+    if (row.status === 'confirmed' && endsAt && Date.parse(endsAt) > nowMs) {
+      existing.upcomingConfirmedCount += 1;
     }
 
     summaries[row.listing_id] = existing;

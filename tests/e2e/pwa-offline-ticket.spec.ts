@@ -150,7 +150,7 @@ test.describe('Offline Tickets (#447)', () => {
         category: 'Craft',
         neighborhood: 'Ari',
         meeting_point: 'Soi Ari 4',
-        google_maps_url: 'https://maps.example.com/offline-ticket',
+        google_maps_url: 'https://maps.app.goo.gl/offline-ticket',
         price: 0,
         duration_hours: 2,
         max_group_size: 10,
@@ -245,7 +245,7 @@ test.describe('Offline Tickets (#447)', () => {
     );
     await expect(
       restarted.getByRole('link', { name: /meeting point map/ }),
-    ).toHaveAttribute('href', 'https://maps.example.com/offline-ticket');
+    ).toHaveAttribute('href', 'https://maps.app.goo.gl/offline-ticket');
     // No horizontal scroll at 390 px
     expect(
       await restarted.evaluate(

@@ -180,5 +180,13 @@ export default {
   checkInTooEarly: 'Check-in opens 12 hours before the Session starts',
   youthNotAllowed: 'This listing does not allow youth guests',
   signInAgain: 'Please sign in again.',
+  deletePending:
+    'You cannot delete this workshop while a Booking waits for verification. Approve or reject it first.',
+  deleteRefund:
+    'You cannot delete this workshop while you owe a Refund. Send it and mark it refunded first.',
+  deleteUpcoming:
+    'You cannot delete this workshop until its Sessions with confirmed Guests have ended.',
+  deleteBusy:
+    'A Booking for this workshop is in progress. Try again in a moment.',
   connection: 'Could not connect. Check your connection and try again.',
 } as const;

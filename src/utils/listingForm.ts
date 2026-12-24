@@ -737,6 +737,7 @@ export function isListingUsingStudioLocation(
   if (listingUrl) {
     return listingUrl === studioUrl;
   }
+  if (listing.googleMapsUrl?.trim()) return false;
   const listingPoint = listing.meetingPoint?.trim() ?? '';
   const studioPoint = studio?.default_meeting_point?.trim() ?? '';
   if (listingPoint && studioPoint && listingPoint !== studioPoint) {

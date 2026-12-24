@@ -489,4 +489,26 @@ describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => 
     expect(publishedDialog?.textContent).toContain('published workshop');
     expect(publishedDialog?.textContent).not.toMatch(/pause/i);
   });
+
+  it('names what blocks a delete and offers no delete button (#693)', async () => {
+    mocks.fetchSummaries.mockResolvedValue({
+      summariesByListingId: {
+        'l-pub': {
+          pendingSlipsCount: 1,
+          refundPendingCount: 2,
+          upcomingConfirmedCount: 1,
+        },
+      },
+      error: null,
+    });
+    await mountDashboard();
+
+    await clickButton('Delete Wheel Throwing');
+    const text = container.querySelector('[role="dialog"]')?.textContent;
+    expect(text).toContain('You cannot delete this workshop yet');
+    expect(text).toContain('1 booking waits for verification');
+    expect(text).toContain('You owe 2 refunds');
+    expect(text).toContain('1 confirmed booking is for a session');
+    expect(text).not.toContain('DELETE WORKSHOP');
+  });
 });
