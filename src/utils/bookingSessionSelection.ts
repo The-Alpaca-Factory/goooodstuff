@@ -4,6 +4,14 @@ export function isSessionOpen(session: Session): boolean {
   return session.status === 'open' && session.remainingSeats > 0;
 }
 
+/** The same dates that the date step offers, so a Full Session still counts */
+export function hasUpcomingDates(listing: Listing): boolean {
+  return (
+    (listing.sessions ?? []).some((s) => s.status !== 'cancelled') ||
+    Object.values(listing.slots).some((times) => times.length > 0)
+  );
+}
+
 /** Session picker for the date step: also falls back to any session on the requested date. */
 export function pickInitialSession(
   sessions: Session[],

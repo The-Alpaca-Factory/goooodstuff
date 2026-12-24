@@ -6,9 +6,10 @@ import type { UserProfile } from '../../types';
 interface ProfileHeroProps {
   profile: UserProfile;
   isGuest?: boolean;
-  upcomingCount: number;
-  savedCount: number;
-  completedCount: number;
+  // null: not loaded, so a dash shows
+  upcomingCount: number | null;
+  savedCount: number | null;
+  completedCount: number | null;
 }
 
 export function ProfileHero({
@@ -58,7 +59,7 @@ export function ProfileHero({
         {isGuest ? t('hero.browsingAsGuest') : tagline}
       </p>
       {!isGuest && (profile.email || profile.contact) && (
-        <p className="mt-0.5 text-[12px] font-medium text-muted-foreground/85">
+        <p className="mt-0.5 text-[12px] font-medium text-muted-foreground">
           {profile.contact || profile.email}
         </p>
       )}
@@ -84,7 +85,7 @@ export function ProfileHero({
           className="rounded-2xl border border-border bg-card px-3 py-3 text-center transition hover:bg-secondary/60"
         >
           <p className="text-[20px] font-bold tabular-nums text-foreground">
-            {upcomingCount}
+            {upcomingCount ?? '–'}
           </p>
           <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {t('hero.upcoming')}
@@ -93,7 +94,7 @@ export function ProfileHero({
 
         <div className="rounded-2xl border border-border bg-card px-3 py-3 text-center">
           <p className="text-[20px] font-bold tabular-nums text-foreground">
-            {savedCount}
+            {savedCount ?? '–'}
           </p>
           <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {t('hero.saved')}
@@ -105,7 +106,7 @@ export function ProfileHero({
           className="rounded-2xl border border-border bg-card px-3 py-3 text-center transition hover:bg-secondary/60"
         >
           <p className="text-[20px] font-bold tabular-nums text-foreground">
-            {completedCount}
+            {completedCount ?? '–'}
           </p>
           <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {t('hero.completed')}

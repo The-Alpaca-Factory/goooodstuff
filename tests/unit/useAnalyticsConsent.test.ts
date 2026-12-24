@@ -14,7 +14,7 @@ vi.mock('../../src/services/analytics', () => ({
 }));
 
 import { useAnalyticsConsent } from '../../src/store/useAnalyticsConsent';
-import type { StoreState } from '../../src/store/storeActionDeps';
+import type { PersistedState } from '../../src/store/persistedState';
 import { createAnalyticsConsent } from '../../src/utils/analyticsConsent';
 import type { AnalyticsConsent } from '../../src/types';
 
@@ -86,8 +86,10 @@ describe('useAnalyticsConsent', () => {
     calls.length = 0;
     act(() => choose(true));
     expect(calls).toEqual(['consent:true', 'pageview:/discover']);
-    const update = setState.mock.calls[0][0] as (s: StoreState) => StoreState;
-    const next = update({ analyticsConsent: null } as StoreState);
+    const update = setState.mock.calls[0][0] as (
+      s: PersistedState,
+    ) => PersistedState;
+    const next = update({ analyticsConsent: null } as PersistedState);
     expect(next.analyticsConsent?.choice).toBe('accepted');
   });
 
@@ -96,7 +98,11 @@ describe('useAnalyticsConsent', () => {
     calls.length = 0;
     act(() => choose(false));
     expect(calls).toEqual(['consent:false']);
-    const update = setState.mock.calls[0][0] as (s: StoreState) => StoreState;
-    expect(update({} as StoreState).analyticsConsent?.choice).toBe('declined');
+    const update = setState.mock.calls[0][0] as (
+      s: PersistedState,
+    ) => PersistedState;
+    expect(update({} as PersistedState).analyticsConsent?.choice).toBe(
+      'declined',
+    );
   });
 });

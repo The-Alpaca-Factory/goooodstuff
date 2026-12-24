@@ -41,6 +41,7 @@ import {
   type RatingOverride,
 } from '../utils/listingRating';
 import { requiresUserSignIn } from '../utils/authStatus';
+import { hasUpcomingDates } from '../utils/bookingSessionSelection';
 import { getListingOrigin, getListingPath } from '../utils/navigation';
 import { buildShareUrl, shareLink } from '../utils/shareLink';
 import { useListingTranslation } from '../i18n/useListingTranslation';
@@ -381,6 +382,7 @@ export default function ListingDetailPage() {
         bookPath={bookPath}
         origin={origin}
         requiresSignIn={requiresSignIn}
+        noDates={!hasUpcomingDates(listing)}
       />
 
       <AboutListingSheet

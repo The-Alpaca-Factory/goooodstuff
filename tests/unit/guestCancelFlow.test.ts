@@ -28,10 +28,8 @@ vi.mock('../../src/components/notifications/NotificationBell', () => ({
 }));
 vi.mock('../../src/store/appStore', () => {
   const value = {
-    bookings: [],
     profile: { isAuthenticated: false },
     showToast: mocks.showToast,
-    getBookingById: () => undefined,
     bookingActions: {
       cancel: async (id: string) => {
         const res = await mocks.guestCancelBooking(id);

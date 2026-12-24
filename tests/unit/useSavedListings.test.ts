@@ -34,7 +34,7 @@ let root: Root;
 let titles: string[];
 
 function Probe({ slugs }: { slugs: string[] }) {
-  titles = useSavedListings(slugs).map((l) => l.title);
+  titles = useSavedListings(slugs).listings.map((l) => l.title);
   return null;
 }
 
