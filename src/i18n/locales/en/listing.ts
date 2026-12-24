@@ -19,6 +19,7 @@ const listing = {
   bookBar: {
     signInToBook: 'SIGN IN TO BOOK',
     bookNow: 'BOOK NOW',
+    noDates: 'No upcoming dates',
   },
   rows: {
     aboutTitle: 'About this listing',

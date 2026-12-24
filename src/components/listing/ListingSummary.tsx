@@ -17,6 +17,7 @@ import {
   getListingPriceSubtext,
 } from '../../utils/format';
 import { isSkillLevel } from '../../utils/skillLevel';
+import { hasUpcomingDates } from '../../utils/bookingSessionSelection';
 import { getSafeGoogleMapsUrl } from '../../utils/studioProfile';
 import type { Listing } from '../../types';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
@@ -235,9 +236,11 @@ export function ListingSummary({
           <p className="mt-1.5 text-[13px] font-semibold leading-snug text-foreground">
             {formatDuration(listing.durationHours, language)}
           </p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
-            {t(`common:timeOfDay.${listing.timeOfDay}`)}
-          </p>
+          {hasUpcomingDates(listing) && (
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {t(`common:timeOfDay.${listing.timeOfDay}`)}
+            </p>
+          )}
         </div>
 
         <div className="rounded-2xl bg-secondary px-3 py-3">
