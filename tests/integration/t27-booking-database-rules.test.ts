@@ -236,4 +236,28 @@ describe('Booking database rules (#692 #694 #695 #697 #699 #701)', () => {
       expect(stored.error).toBeNull();
     });
   });
+
+  describe('#697 youth Seats on a Free Listing', () => {
+    it('refuses them when the Listing does not allow them', async () => {
+      const { sessionId } = await setup();
+      const guest = await newGuest();
+
+      const res = await free(guest, sessionId, { p_youths: 1 });
+
+      expect(res.error?.message).toBe(
+        'This listing does not allow youth guests',
+      );
+      expect(await seats(sessionId)).toBe(0);
+    });
+
+    it('takes them when the Listing allows them', async () => {
+      const { sessionId } = await setup({ youth_allowed: true });
+      const guest = await newGuest();
+
+      const res = await free(guest, sessionId, { p_youths: 1 });
+
+      expect(res.error).toBeNull();
+      expect(await seats(sessionId)).toBe(2);
+    });
+  });
 });

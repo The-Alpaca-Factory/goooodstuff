@@ -98,6 +98,7 @@ begin
     l.status as listing_status,
     l.price as listing_price,
     l.pricing_options,
+    l.youth_allowed,
     l.cancellation_policy,
     st.verification_status
   into v_session
@@ -169,6 +170,9 @@ begin
     end if;
   elsif v_session.listing_price <> 0 then
     raise exception 'Paid listings (price > 0) require PromptPay checkout'
+      using errcode = '22023';
+  elsif v_youths > 0 and not v_session.youth_allowed then
+    raise exception 'This listing does not allow youth guests'
       using errcode = '22023';
   end if;
 

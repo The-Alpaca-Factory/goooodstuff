@@ -56,6 +56,7 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
     'This session is sold out or no longer open': 'sessionSoldOut',
     'This session has already started': 'sessionStarted',
     'Not enough seats left for this session (2 remaining)': 'notEnoughSeats',
+    'This listing does not allow youth guests': 'noYouth',
     'Please select at least one package option.': 'pickPackage',
     'You already have a free booking for this session': 'freeExists',
   },
