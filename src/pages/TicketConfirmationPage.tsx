@@ -37,7 +37,7 @@ import {
   isSlipCheckSettled,
   slipPollDelay,
 } from '../utils/slipPolling';
-import { isLiveBooking } from '../services/bookingDisplay';
+import { isLiveBooking, isSessionCancelled } from '../services/bookingDisplay';
 import { getGuestCancellationEligibility } from '../services/cancellationService';
 import { TicketCard } from '../components/booking/TicketCard';
 import { useGuestCancel } from '../components/booking/useGuestCancel';
@@ -454,6 +454,7 @@ export default function TicketConfirmationPage() {
         <div className="mt-6 space-y-2.5">
           {isSupabaseBooking &&
             live?.dbStatus === 'checked_in' &&
+            !isSessionCancelled(live) &&
             booking.activitySlug && (
               <Link
                 to={`/listings/${booking.activitySlug}`}

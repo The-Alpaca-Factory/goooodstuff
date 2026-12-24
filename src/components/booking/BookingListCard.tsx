@@ -19,6 +19,7 @@ import {
   formatBookingPaymentLabel,
   getBookingStatusDisplay,
   isLiveBooking,
+  isSessionCancelled,
 } from '../../services/bookingDisplay';
 import { getGuestCancellationEligibility } from '../../services/cancellationService';
 import { createListingNavState } from '../../utils/navigation';
@@ -256,7 +257,7 @@ export function BookingListCard({
               </Link>
             )}
           </div>
-          {booking.activitySlug && (
+          {booking.activitySlug && !isSessionCancelled(booking) && (
             <Link
               to={`/listings/${booking.activitySlug}`}
               state={createListingNavState('/bookings')}
