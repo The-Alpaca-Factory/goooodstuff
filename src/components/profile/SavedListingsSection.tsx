@@ -2,6 +2,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { ChevronRight, Compass, Heart, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { LoadingScreen } from '../LoadingScreen';
 import { formatDuration, formatPrice } from '../../utils/format';
 import { createListingNavState } from '../../utils/navigation';
 import type { Listing } from '../../types';
@@ -9,11 +10,17 @@ import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface SavedListingsSectionProps {
   savedListings: Listing[];
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
   onRemove: (slug: string) => void;
 }
 
 export function SavedListingsSection({
   savedListings,
+  loading,
+  failed,
+  onRetry,
   onRemove,
 }: SavedListingsSectionProps) {
   const language = useLanguage();
@@ -32,7 +39,27 @@ export function SavedListingsSection({
         )}
       </div>
 
-      {savedListings.length === 0 ? (
+      {loading ? (
+        <div className="mt-3 flex rounded-3xl border border-border bg-card py-7">
+          <LoadingScreen message={t('saved.loading')} />
+        </div>
+      ) : failed ? (
+        <div
+          role="alert"
+          className="mt-3 rounded-3xl border border-border bg-card px-5 py-7 text-center"
+        >
+          <p className="text-sm font-medium text-foreground">
+            {t('saved.loadFailed')}
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="gs-btn mt-4 bg-brand px-8 text-brand-foreground"
+          >
+            {t('common:retry')}
+          </button>
+        </div>
+      ) : savedListings.length === 0 ? (
         <div className="mt-3 rounded-3xl border border-dashed border-border bg-secondary/40 px-5 py-7 text-center">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-card text-muted-foreground shadow-2xs">
             <Heart size={19} />

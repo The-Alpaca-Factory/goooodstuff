@@ -63,6 +63,8 @@ const profile = {
       'Tap the heart on any experience to keep it handy for the weekend.',
     explore: 'Explore Discover',
     perPerson: '/ person',
+    loading: 'Loading your saved activities…',
+    loadFailed: 'Could not load your saved activities.',
     remove: 'Remove {{title}} from saved',
     removedToast: 'Removed from saved',
   },

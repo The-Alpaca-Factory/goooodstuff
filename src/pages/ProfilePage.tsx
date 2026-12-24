@@ -59,7 +59,7 @@ export default function ProfilePage() {
 
   const bookingCounts = useBookingTabCounts();
 
-  const savedListings = useSavedListings(savedSlugs);
+  const saved = useSavedListings(savedSlugs);
 
   const handleToggleInterest = (category: ListingCategory) => {
     const { exists, next } = toggleInList(profile.interests, category);
@@ -137,7 +137,9 @@ export default function ProfilePage() {
             upcomingCount={
               requiresSignIn ? 0 : (bookingCounts?.upcoming ?? null)
             }
-            savedCount={savedListings.length}
+            savedCount={
+              saved.loading || saved.failed ? null : saved.listings.length
+            }
             completedCount={
               requiresSignIn ? 0 : (bookingCounts?.completed ?? null)
             }
@@ -165,7 +167,10 @@ export default function ProfilePage() {
           />
 
           <SavedListingsSection
-            savedListings={savedListings}
+            savedListings={saved.listings}
+            loading={saved.loading}
+            failed={saved.failed}
+            onRetry={saved.retry}
             onRemove={(slug) => {
               toggleSave(slug);
               showToast(t('saved.removedToast'));
