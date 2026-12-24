@@ -253,26 +253,23 @@ function extractCoverImage(
   return getPresetPhotoForCategory(category, title).url;
 }
 
+// The Session comes first: a booked Session keeps its times when the Host changes the Listing's duration
 function computeDurationLabel(
   durationHoursRaw: number | string | undefined,
   startsAt?: string,
   endsAt?: string,
 ): string {
-  let hours = Number(durationHoursRaw);
-  if ((!hours || Number.isNaN(hours)) && startsAt && endsAt) {
-    const diffMs = new Date(endsAt).getTime() - new Date(startsAt).getTime();
-    if (!Number.isNaN(diffMs) && diffMs > 0) {
-      hours = diffMs / (1000 * 60 * 60);
-    }
-  }
+  const sessionHours =
+    (Date.parse(endsAt ?? '') - Date.parse(startsAt ?? '')) / (1000 * 60 * 60);
+  const hours = sessionHours > 0 ? sessionHours : Number(durationHoursRaw);
   if (!hours || Number.isNaN(hours) || hours <= 0) {
     return '2 hrs';
   }
   if (hours < 1) {
     return `${Math.max(15, Math.round(hours * 60))} min`;
   }
-  if (hours === 1) return '1 hr';
-  return `${Number.isInteger(hours) ? hours : Number(hours.toFixed(1))} hrs`;
+  const rounded = Number(hours.toFixed(1));
+  return rounded === 1 ? '1 hr' : `${rounded} hrs`;
 }
 
 export function mapDbStatusToTabStatus(status: DbBookingStatus): BookingTab {
@@ -304,13 +301,10 @@ type BookingListingFields = Pick<
   | 'mapUrl'
 >;
 
-function mapBookingListingFields(
-  row: DbBookingRow,
-  startsAt: string,
-  endsAt: string,
-): BookingListingFields {
+function mapBookingListingFields(row: DbBookingRow): BookingListingFields {
   const listing = unwrapJoin(row.listing);
   const studio = unwrapJoin(row.studio);
+  const session = unwrapJoin(row.session);
 
   const category = resolveCategory(listing?.category);
   const title = listing?.title?.trim() || 'Local Listing';
@@ -344,8 +338,8 @@ function mapBookingListingFields(
     hostName: studio?.name?.trim() || 'Local Studio',
     durationLabel: computeDurationLabel(
       listing?.duration_hours,
-      startsAt,
-      endsAt,
+      session?.starts_at,
+      session?.ends_at,
     ),
   };
 }
@@ -395,7 +389,7 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
   return {
     id: row.id,
     ticketCode: row.ticket_code,
-    ...mapBookingListingFields(row, startsAt, endsAt),
+    ...mapBookingListingFields(row),
     date: startBangkok.dateIso,
     time: startBangkok.time,
     adults: row.adults,
