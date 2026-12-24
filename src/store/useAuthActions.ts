@@ -19,7 +19,11 @@ export interface AuthActions {
   sendEmailOtp: (email: string, redirectPath?: string | null) => AuthResult;
   verifyEmailOtp: (email: string, token: string) => AuthResult;
   signInWithPassword: (email: string, password: string) => AuthResult;
-  updatePassword: (password: string) => AuthResult;
+  updatePassword: (
+    password: string,
+    code?: string,
+  ) => Promise<{ error: string | null; needsCode?: boolean }>;
+  sendPasswordCode: () => AuthResult;
   sendPasswordResetEmail: (
     email: string,
     redirectPath?: string | null,
@@ -110,11 +114,27 @@ export function useAuthActions(): AuthActions {
         return { error: null };
       },
 
-      async updatePassword(password) {
+      async updatePassword(password, code) {
         const { error } = await supabase.auth.updateUser({
           password,
           data: PASSWORD_SET,
+          ...(code ? { nonce: code } : {}),
         });
+        if (error) {
+          return {
+            error: authErrorText(error),
+            // With secure password change, a sign-in over 24 hours old needs an emailed code
+            needsCode: error.code === 'reauthentication_needed',
+          };
+        }
+        // No auth listener runs when the client failed to load at start-up, so apply the changed User here
+        const { data } = await supabase.auth.getSession();
+        if (data.session) await applySignedInSession(data.session);
+        return { error: null };
+      },
+
+      async sendPasswordCode() {
+        const { error } = await supabase.auth.reauthenticate();
         return { error: error ? authErrorText(error) : null };
       },
 

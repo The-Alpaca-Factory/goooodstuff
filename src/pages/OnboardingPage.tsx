@@ -29,8 +29,13 @@ export function OnboardingPage() {
   const navigate = useNavigate();
   const { user } = useAuthSession();
   const { dbProfile } = useAccount();
-  const { sendEmailOtp, verifyEmailOtp, updatePassword, signInWithGoogle } =
-    useAuthActions();
+  const {
+    sendEmailOtp,
+    verifyEmailOtp,
+    updatePassword,
+    sendPasswordCode,
+    signInWithGoogle,
+  } = useAuthActions();
   const hydratedRef = useRef(false);
 
   const initialDraft = readOnboardingDraft(location.state);
@@ -52,6 +57,8 @@ export function OnboardingPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState<UserRole | null>(null);
+  const [codeNeeded, setCodeNeeded] = useState(false);
+  const [passwordCode, setPasswordCode] = useState('');
 
   const [step, setStep] = useState<FlowStep>(() => {
     if (initialDraft?.step === 'role' && initialDraft.name.trim()) {
@@ -77,6 +84,7 @@ export function OnboardingPage() {
     error,
     setError,
     setOauthError,
+    statusMessage,
     setStatusMessage,
     setSubmitting,
     setGoogleLoading,
@@ -124,9 +132,8 @@ export function OnboardingPage() {
       return;
     }
     if (shownStep === 'password') {
-      // After a reload there is no code to go back to
-      if (otp.sent) setStep('verify');
-      else navigate('/');
+      // The email code already signed the User in, so there is no code step to go back to
+      navigate('/');
       return;
     }
     if (shownStep === 'verify') {
@@ -160,6 +167,23 @@ export function OnboardingPage() {
     if (await otp.verify(email)) setStep('password');
   };
 
+  const requestPasswordCode = async () => {
+    setError(null);
+    setStatusMessage(null);
+    const { error: sendError } = await sendPasswordCode();
+    if (sendError) setError(sendError);
+    return !sendError;
+  };
+
+  const handleResendPasswordCode = async () => {
+    if (await requestPasswordCode()) {
+      setPasswordCode('');
+      setStatusMessage(
+        t('resendInfo', { email: user?.email?.trim() || email.trim() }),
+      );
+    }
+  };
+
   const handleSubmitPassword = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const rules = evaluatePasswordRules(password);
@@ -173,12 +197,23 @@ export function OnboardingPage() {
     }
 
     setError(null);
+    setStatusMessage(null);
     if (user) {
       setSubmitting(true);
-      const { error: passwordError } = await updatePassword(password);
+      const result = await updatePassword(
+        password,
+        codeNeeded ? passwordCode : undefined,
+      );
+      if (result.needsCode) {
+        setCodeNeeded(true);
+        setPasswordCode('');
+        await requestPasswordCode();
+        setSubmitting(false);
+        return;
+      }
       setSubmitting(false);
-      if (passwordError) {
-        setError(passwordError);
+      if (result.error) {
+        setError(result.error);
         return;
       }
     }
@@ -208,9 +243,7 @@ export function OnboardingPage() {
       : shownStep === 'verify'
         ? 'back.signUp'
         : shownStep === 'password'
-          ? otp.sent
-            ? 'back.verification'
-            : 'back.welcome'
+          ? 'back.welcome'
           : shownStep === 'name'
             ? 'back.previousStep'
             : 'back.name',
@@ -269,6 +302,20 @@ export function OnboardingPage() {
             form.clearErrorOnEdit();
           }}
           onSubmit={(e) => void handleSubmitPassword(e)}
+          emailCode={
+            codeNeeded
+              ? {
+                  email: user?.email?.trim() || email.trim(),
+                  value: passwordCode,
+                  statusMessage,
+                  onChange: (value) => {
+                    setPasswordCode(value);
+                    form.clearErrorOnEdit();
+                  },
+                  onResend: () => void handleResendPasswordCode(),
+                }
+              : undefined
+          }
         />
       )}
 

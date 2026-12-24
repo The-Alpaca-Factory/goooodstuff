@@ -94,6 +94,7 @@ type AuthMethod =
   | 'signInWithPassword'
   | 'signInWithOAuth'
   | 'updateUser'
+  | 'reauthenticate'
   | 'resetPasswordForEmail'
   | 'signOut';
 

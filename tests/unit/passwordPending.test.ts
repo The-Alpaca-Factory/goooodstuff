@@ -2,7 +2,7 @@
 import '../../src/i18n/i18n';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 (
@@ -12,8 +12,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   auth: {} as Record<string, unknown>,
   account: {} as Record<string, unknown>,
+  // The saved session, which auth-js changes itself; React only learns of it from an auth event or applySignedInSession
+  saved: null as unknown,
   signInWithOtp: vi.fn(async () => ({ error: null })),
-  updateUser: vi.fn(async () => ({ error: null })),
+  verifyOtp: vi.fn(),
+  updateUser: vi.fn(),
+  reauthenticate: vi.fn(async () => ({ error: null })),
 }));
 vi.mock('../../src/store/auth', () => ({
   useAuthSession: () => mocks.auth,
@@ -23,7 +27,10 @@ vi.mock('../../src/lib/supabase', () => ({
   supabase: {
     auth: {
       signInWithOtp: mocks.signInWithOtp,
+      verifyOtp: mocks.verifyOtp,
       updateUser: mocks.updateUser,
+      reauthenticate: mocks.reauthenticate,
+      getSession: async () => ({ data: { session: mocks.saved } }),
     },
   },
 }));
@@ -45,10 +52,22 @@ const emailUser = (pending: boolean, providers = ['email']) => ({
 let container: HTMLDivElement;
 let root: Root;
 let actions: AuthActions;
+let pathname: string;
 
 function Probe() {
   actions = useAuthActions();
+  pathname = useLocation().pathname;
   return null;
+}
+
+async function applySignedInSession(session: { user: unknown }) {
+  mocks.auth = { authLoading: false, user: session.user };
+}
+
+// auth-js saves the changed User; here no auth event reaches React
+function savePassword() {
+  mocks.saved = { user: emailUser(false) };
+  return { data: {}, error: null };
 }
 
 // history state from before the reload: Login sends an unfinished User to the name step
@@ -59,7 +78,7 @@ async function render(state: unknown = { step: 'name' }) {
         MemoryRouter,
         { initialEntries: [{ pathname: '/onboarding', state }] },
         createElement(SignInSessionProvider, {
-          applySignedInSession: async () => {},
+          applySignedInSession: applySignedInSession as never,
           children: [
             createElement(Probe, { key: 'probe' }),
             createElement(OnboardingPage, { key: 'page' }),
@@ -96,8 +115,10 @@ function type(selector: string, value: string) {
 beforeEach(() => {
   mocks.auth = { authLoading: true, user: null };
   mocks.account = { dbProfile: null };
+  mocks.saved = null;
   mocks.signInWithOtp.mockClear();
-  mocks.updateUser.mockClear();
+  mocks.reauthenticate.mockClear();
+  mocks.updateUser.mockReset().mockImplementation(async () => savePassword());
   container = document.body.appendChild(document.createElement('div'));
   root = createRoot(container);
 });
@@ -145,21 +166,62 @@ describe('a password that a sign-up still has to set (#702)', () => {
     expect(container.querySelector('input')).not.toBeNull();
   });
 
-  it('goes on to the name step once the password is set', async () => {
-    signedIn(emailUser(true));
-    await render();
-    await act(async () => {
+  const submit = () =>
+    act(async () => {
+      container.querySelector('form')!.requestSubmit();
+    });
+
+  const fillPassword = () =>
+    act(async () => {
       type('#create-password-new', 'Abcdefg1');
       type('#create-password-confirm', 'Abcdefg1');
     });
-    mocks.updateUser.mockImplementationOnce(async () => {
-      signedIn(emailUser(false));
-      return { error: null };
-    });
-    await act(async () => {
-      container.querySelector('form')!.requestSubmit();
-    });
+
+  it('goes on to the name step although no auth event reports the change', async () => {
+    signedIn(emailUser(true));
+    await render();
+    await fillPassword();
+    await submit();
     expect(mocks.updateUser).toHaveBeenCalledTimes(1);
     expect(onPasswordStep()).toBe(false);
+  });
+
+  it('asks for an emailed code when the sign-in is too old to set a password', async () => {
+    signedIn(emailUser(true));
+    await render();
+    await fillPassword();
+    mocks.updateUser.mockImplementationOnce(async () => ({
+      data: {},
+      error: { code: 'reauthentication_needed', message: 'reauth' },
+    }));
+    await submit();
+    expect(mocks.reauthenticate).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('nok@goooodstuff.test');
+
+    await act(async () => type('#create-password-code', ' 123456'));
+    await submit();
+    expect(mocks.updateUser).toHaveBeenLastCalledWith({
+      password: 'Abcdefg1',
+      data: { password_pending: false },
+      nonce: '123456',
+    });
+    expect(onPasswordStep()).toBe(false);
+  });
+
+  it('leaves onboarding on Back right after the email code, not to the code step', async () => {
+    mocks.auth = { authLoading: false, user: null };
+    mocks.verifyOtp.mockImplementationOnce(async () => ({
+      data: { session: { user: emailUser(true) } },
+      error: null,
+    }));
+    await render(null);
+    await act(async () => type('input[type=email]', 'nok@goooodstuff.test'));
+    await submit();
+    await act(async () => type('input', '123456'));
+    await submit();
+    expect(onPasswordStep()).toBe(true);
+
+    await act(async () => container.querySelector('button')!.click());
+    expect(pathname).toBe('/');
   });
 });
