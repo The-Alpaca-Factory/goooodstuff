@@ -1,10 +1,10 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { getSupabase, onSupabaseLoaded } from '../lib/supabase';
+import { getSupabase } from '../lib/supabase';
+import { onRecoverySignal } from '../lib/recoverySignals';
 import { isInvalidAuthSessionError } from '../utils/authSessionError';
 import { clearCheckoutSignIn } from '../checkout/checkout';
 import { track } from '../services/analytics';
 import { isEmailLinkSignIn } from '../utils/emailLinkSignIn';
-import { connectivity } from '../lib/connectivity';
 import { readStoredAuthUserId } from '../lib/storedAuthUser';
 
 // Read when the module loads, before supabase-js clears the tokens from the URL
@@ -36,22 +36,7 @@ export const SESSION_WAIT_MS = 3000;
 
 const realEnv: AuthSessionEnv = {
   storedUserId: () => readStoredAuthUserId(),
-  onRetrySignal: (fn) => {
-    const onReturn = () => {
-      if (document.visibilityState === 'visible') fn();
-    };
-    window.addEventListener('online', fn);
-    document.addEventListener('visibilitychange', onReturn);
-    const offReconnect = connectivity.onReconnect(fn);
-    // A query can load the client first
-    const offLoaded = onSupabaseLoaded(fn);
-    return () => {
-      window.removeEventListener('online', fn);
-      document.removeEventListener('visibilitychange', onReturn);
-      offReconnect();
-      offLoaded();
-    };
-  },
+  onRetrySignal: onRecoverySignal,
 };
 
 // Restores the saved session, confirms it with the server and signs out locally when the server rejects it.

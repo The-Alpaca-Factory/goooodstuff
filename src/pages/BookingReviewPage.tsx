@@ -12,6 +12,7 @@ import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { ownProfileName } from '../utils/ownProfileName';
+import { ListingReadFailed } from '../components/listing/ListingReadFailed';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { invalidateListingCache } from '../services/listingPrefetch';
 import {
@@ -103,6 +104,7 @@ export default function BookingReviewPage() {
     liveListing: listing,
     refreshListing,
     fetchingListing,
+    readFailed,
   } = useLiveListing(slug);
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
@@ -264,8 +266,12 @@ export default function BookingReviewPage() {
     return <LoadingScreen message={t('loading.details')} />;
   }
 
+  if (readFailed) {
+    return <ListingReadFailed onRetry={refreshListing} />;
+  }
+
   if (!listing) {
-    return <CheckoutListingNotFound onRetry={() => void refreshListing()} />;
+    return <CheckoutListingNotFound />;
   }
 
   if (ownStudio && ownStudio.id === listing.studioId) {

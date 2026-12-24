@@ -212,12 +212,12 @@ describe('Listing page: a visit waits for its own read when data is stale', () =
     stale();
     m.fetchListing.mockResolvedValueOnce({ listing: null, error: 'boom' });
     await go('/listings/pottery');
-    expect(text()).toContain('Listing not found');
+    expect(text()).toContain("Couldn't connect");
     await go('/away');
     const gate = deferred();
     m.fetchListing.mockReturnValueOnce(gate.promise);
     await go('/listings/pottery');
-    expect(text()).not.toContain('Listing not found');
+    expect(text()).not.toContain("Couldn't connect");
     expect(text()).not.toContain('Signed pottery');
     gate.resolve(listingOf('Retried'));
     await flush();
@@ -283,7 +283,7 @@ describe('Listing page: a visit waits for its own read when data is stale', () =
     expect(container.querySelector('textarea')).toBeNull();
     gate.resolve({ listing: null, error: 'boom' });
     await flush();
-    expect(text()).toContain('Listing not found');
+    expect(text()).toContain("Couldn't connect");
   });
 
   it('shows fresh data at once with no request', async () => {

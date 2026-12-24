@@ -238,20 +238,20 @@ describe('Listing page: 30-second window', () => {
     resetCaches();
     mocks.fetchListing.mockResolvedValueOnce({ listing: null, error: 'boom' });
     await go('/listings/pottery');
-    expect(text()).toContain('Listing not found');
+    expect(text()).toContain("Couldn't connect");
     await go('/away');
     await go('/listings/pottery');
     expect(mocks.fetchListing).toHaveBeenCalledTimes(3);
     expect(text()).toContain('Pottery Night');
   });
 
-  it('shows not found, not the old Listing, when a read after the 30 seconds fails', async () => {
+  it('says it could not connect, without the old Listing, when a read after the 30 seconds fails', async () => {
     await open('/listings/pottery');
     await go('/away');
     vi.setSystemTime(Date.now() + 31_000);
     mocks.fetchListing.mockResolvedValueOnce({ listing: null, error: 'boom' });
     await go('/listings/pottery');
-    expect(text()).toContain('Listing not found');
+    expect(text()).toContain("Couldn't connect");
   });
 
   it('tracks listing_opened once per opened Listing', async () => {
@@ -394,10 +394,10 @@ describe.each([
     expect(text()).toContain('Pottery Newer');
   });
 
-  it('shows Listing not found when the read fails', async () => {
+  it('says it could not connect when the read fails', async () => {
     mocks.fetchListing.mockResolvedValue({ listing: null, error: 'boom' });
     await open(path);
-    expect(text()).toContain('Listing not found');
+    expect(text()).toContain("Couldn't connect");
   });
 });
 
