@@ -95,12 +95,14 @@ export default function HostListingFormPage() {
 function UserListingForms() {
   const { slug } = useParams<{ slug: string }>();
   const saveRunningRef = useRef(false);
+  const fileRefusedRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // A new form per Listing, so an upload that ends late cannot reach the next one
   return (
     <ListingFormScreen
       key={slug ?? ''}
       saveRunningRef={saveRunningRef}
+      fileRefusedRef={fileRefusedRef}
       isSubmitting={isSubmitting}
       setIsSubmitting={setIsSubmitting}
     />
@@ -109,12 +111,14 @@ function UserListingForms() {
 
 interface ListingFormScreenProps {
   saveRunningRef: RefObject<boolean>;
+  fileRefusedRef: RefObject<boolean>;
   isSubmitting: boolean;
   setIsSubmitting: (next: boolean) => void;
 }
 
 function ListingFormScreen({
   saveRunningRef,
+  fileRefusedRef,
   isSubmitting,
   setIsSubmitting,
 }: ListingFormScreenProps) {
@@ -147,7 +151,6 @@ function ListingFormScreen({
 
   const afterSaveRedirectRef = useRef<string | null>(null);
   const saveChangesRef = useRef<HTMLButtonElement>(null);
-  const fileRefusedRef = useRef(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

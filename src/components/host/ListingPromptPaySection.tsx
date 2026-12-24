@@ -1,5 +1,5 @@
 import { useLanguage } from '../../i18n/useLanguage';
-import { useState, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { useSelector } from '@tanstack/react-form';
 import {
   Calendar,
@@ -73,6 +73,10 @@ export function ListingPromptPaySection({
   const pricingSummary = deriveWizardPricingSummary(values);
   const { isPaidListing, basePrice, minPrice, maxPrice, optionCount } =
     pricingSummary;
+  // The hidden uploader keeps its field mounted, so the field's error does not drop by itself
+  useEffect(() => {
+    if (!isPaidListing) clearListingErrors(form, 'promptPayQr');
+  }, [form, isPaidListing]);
 
   const studioName = activeStudio?.name?.trim() || t('location.yourStudio');
   const studioHasDefault = hasStudioDefaultLocation(activeStudio);

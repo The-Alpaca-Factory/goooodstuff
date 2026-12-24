@@ -505,6 +505,26 @@ describe('Listing form: files while a save runs', () => {
     },
   );
 
+  it('reports a file refused on the next Listing while the save still runs', async () => {
+    delayUploads();
+    const endSave = delaySave();
+    mocks.fetchMyListingBySlug.mockImplementation(async (slug: string) => ({
+      listing: makeListing({ slug, id: slug }),
+      studio,
+      error: null,
+    }));
+    await mount('/host/a/edit?step=3');
+    await press('SAVE CHANGES');
+    await act(async () => navigateTo('/host/b/edit?step=3'));
+    await settle();
+    await choosePhotos();
+    await endSave();
+
+    expect(mocks.showToast.mock.calls).toEqual([
+      ['Workshop changes published. The new file was not added.'],
+    ]);
+  });
+
   it('does not report a refused file after a later save', async () => {
     delayUploads();
     const endSave = delaySave();
@@ -633,5 +653,43 @@ describe('Listing form: edits made while an upload runs', () => {
     const alert = container.querySelector('[data-field-error]')!;
     expect(alert.textContent).toContain('Something went wrong');
     expect(alert.closest('[hidden]')).toBeNull();
+  });
+});
+
+describe('Listing form: a QR error when the Listing stops being paid', () => {
+  const mode = (label: string) => press(label);
+  const step3Error = () =>
+    container.querySelector('[aria-label="Step 3 has errors"]');
+
+  async function failToSaveWithoutQr(prepare = async () => {}) {
+    const upload = delayUploads();
+    await edit();
+    await prepare();
+    await chooseQr();
+    await upload.succeed();
+    await press('Remove');
+    await press('SAVE CHANGES');
+    expect(step3Error()).not.toBeNull();
+  }
+
+  const expectNoError = () => {
+    expect(step3Error()).toBeNull();
+    expect(container.textContent).not.toContain('highlighted field');
+  };
+
+  it('clears it when the price is cleared', async () => {
+    await failToSaveWithoutQr();
+    await type('#host-price', '');
+    expectNoError();
+  });
+
+  it('clears it when free packages replace a paid single price', async () => {
+    await failToSaveWithoutQr(async () => {
+      await mode('Package options');
+      await type('#host-package-price-0', '0');
+      await mode('Single price');
+    });
+    await mode('Package options');
+    expectNoError();
   });
 });
