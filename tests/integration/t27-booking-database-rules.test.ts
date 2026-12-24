@@ -11,6 +11,10 @@ import {
   storeSlip,
 } from './helpers/fixtures';
 import { openTransaction } from './helpers/openTransaction';
+import {
+  findBookingForAttempt,
+  type BookingAttempt,
+} from '../../src/services/bookingsService';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -198,6 +202,63 @@ describe('Booking database rules (#692 #694 #695 #697 #699 #701)', () => {
       }
       expect(await seats(plain.sessionId)).toBe(1);
       expect(await seats(packaged.sessionId)).toBe(1);
+    });
+  });
+
+  describe('#480 the Booking found after a lost answer', () => {
+    const attempt = (
+      sessionId: string,
+      paymentMethod: BookingAttempt['paymentMethod'],
+      selectedOptions?: BookingAttempt['selectedOptions'],
+    ): BookingAttempt => ({
+      sessionId,
+      adults: selectedOptions?.reduce((n, o) => n + o.quantity, 0) ?? 1,
+      youths: 0,
+      paymentMethod,
+      selectedOptions,
+      startedAt: new Date().toISOString(),
+    });
+
+    const find = async (guest: TestUserContext, value: BookingAttempt) =>
+      (await findBookingForAttempt(guest.id, value, guest.client)).booking
+        ?.id ?? null;
+
+    it('does not take a paid Booking for a free request, or the reverse', async () => {
+      const paidFirst = await setup(PACKAGE_LISTING);
+      const freeFirst = await setup(PACKAGE_LISTING);
+      const guest = await newGuest();
+      await paid(guest, paidFirst.sessionId, { p_selected_options: FULL });
+      await free(guest, freeFirst.sessionId, { p_selected_options: TASTER });
+
+      expect(
+        await find(guest, attempt(paidFirst.sessionId, 'free', TASTER)),
+      ).toBeNull();
+      expect(
+        await find(guest, attempt(freeFirst.sessionId, 'promptpay', FULL)),
+      ).toBeNull();
+    });
+
+    it('finds the same packages in any order, and no others', async () => {
+      const { sessionId } = await setup(PACKAGE_LISTING);
+      const guest = await newGuest();
+      const made = await paid(guest, sessionId, {
+        p_adults: 2,
+        p_selected_options: [...TASTER, ...FULL],
+      });
+      expect(made.error).toBeNull();
+
+      expect(
+        await find(
+          guest,
+          attempt(sessionId, 'promptpay', [...FULL, ...TASTER]),
+        ),
+      ).toBe(made.data!.id);
+      expect(
+        await find(
+          guest,
+          attempt(sessionId, 'promptpay', [{ id: 'full', quantity: 2 }]),
+        ),
+      ).toBeNull();
     });
   });
 

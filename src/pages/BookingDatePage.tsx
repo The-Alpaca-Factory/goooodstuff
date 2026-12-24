@@ -23,7 +23,11 @@ import { ArrowLeft } from 'lucide-react';
 import { useAuthSession } from '../store/auth';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { BookingCalendar } from '../components/booking/BookingCalendar';
-import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
+import {
+  CheckoutListingNotFound,
+  CheckoutOwnListing,
+} from '../components/booking/CheckoutListingStates';
+import { useOwnDbStudio } from '../store/useMyStudio';
 import { DateFooter } from '../components/booking/DateFooter';
 import { DateGuestsSection } from '../components/booking/DateGuestsSection';
 import { SessionTimePicker } from '../components/booking/SessionTimePicker';
@@ -46,6 +50,7 @@ export default function BookingDatePage() {
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
   const { authLoading, user } = useAuthSession();
+  const ownStudio = useOwnDbStudio();
   const { t } = useBookingTranslation();
 
   const {
@@ -258,6 +263,10 @@ export default function BookingDatePage() {
         </p>
       </CheckoutListingNotFound>
     );
+  }
+
+  if (ownStudio && ownStudio.id === listing.studioId) {
+    return <CheckoutOwnListing slug={listing.slug} />;
   }
 
   if (!hasUpcomingDates(listing)) {

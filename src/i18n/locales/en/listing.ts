@@ -24,6 +24,7 @@ const listing = {
   ownBar: {
     title: 'This is your listing',
     manage: 'MANAGE LISTING',
+    back: 'Back to the listing',
   },
   rows: {
     aboutTitle: 'About this listing',

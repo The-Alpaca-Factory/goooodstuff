@@ -28,7 +28,11 @@ import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { ownProfileName } from '../utils/ownProfileName';
 import { invalidateListingCache } from '../services/listingPrefetch';
-import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
+import {
+  CheckoutListingNotFound,
+  CheckoutOwnListing,
+} from '../components/booking/CheckoutListingStates';
+import { useOwnDbStudio } from '../store/useMyStudio';
 import { FreeListingNotice } from '../components/booking/FreeListingNotice';
 import { PayAlert } from '../components/booking/PayAlert';
 import { PayCancellationNotice } from '../components/booking/PayCancellationNotice';
@@ -120,6 +124,7 @@ export default function BookingPayPage() {
   const [guestFromState] = useState(() => readCheckout(location));
   const { bookingActions, profile, updateProfile, showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
+  const ownStudio = useOwnDbStudio();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
   useEffect(() => {
     // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
@@ -329,6 +334,10 @@ export default function BookingPayPage() {
 
   if (!listing || !order) {
     return <CheckoutListingNotFound onRetry={() => void refreshListing()} />;
+  }
+
+  if (ownStudio && ownStudio.id === listing.studioId) {
+    return <CheckoutOwnListing slug={listing.slug} />;
   }
 
   const pricingOptions = order.listing.pricingOptions ?? [];
@@ -555,6 +564,8 @@ export default function BookingPayPage() {
             sessionId: selectedSession.id,
             adults: effectiveAdults,
             youths: effectiveYouths,
+            paymentMethod: 'promptpay',
+            selectedOptions: selectedOptionInputs,
           },
           user.id,
           async () => {

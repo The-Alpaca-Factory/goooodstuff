@@ -346,6 +346,7 @@ export default function ListingDetailPage() {
 
               {upcomingSessions.length > 0 && (
                 <UpcomingSessions
+                  readOnly={isOwnListing}
                   sessions={upcomingSessions}
                   bookPath={bookPath}
                   origin={origin}

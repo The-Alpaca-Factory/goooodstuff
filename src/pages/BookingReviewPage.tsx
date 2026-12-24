@@ -14,7 +14,11 @@ import { useAuthSession, useAccount } from '../store/auth';
 import { ownProfileName } from '../utils/ownProfileName';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { invalidateListingCache } from '../services/listingPrefetch';
-import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
+import {
+  CheckoutListingNotFound,
+  CheckoutOwnListing,
+} from '../components/booking/CheckoutListingStates';
+import { useOwnDbStudio } from '../store/useMyStudio';
 import { ReviewFooter } from '../components/booking/ReviewFooter';
 import { ReviewGuestDetailsForm } from '../components/booking/ReviewGuestDetailsForm';
 import { useGuestDetailsForm } from '../components/booking/useGuestDetailsForm';
@@ -83,6 +87,7 @@ export default function BookingReviewPage() {
   const [guestFromState] = useState(() => readCheckout(location));
   const { profile, bookingActions, updateProfile, showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
+  const ownStudio = useOwnDbStudio();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
 
   useEffect(() => {
@@ -140,6 +145,12 @@ export default function BookingReviewPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const attemptRef = useRef<AttemptState>({ current: null });
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // The message is last in the scroll area; scrollIntoView would move the app shell too (#718)
+  useEffect(() => {
+    const area = scrollRef.current;
+    if (submitError && area) area.scrollTop = area.scrollHeight;
+  }, [submitError]);
 
   // The submit handler needs values that exist only after the early returns below
   const submitRef = useRef<(values: GuestDetailsValues) => Promise<void>>(
@@ -255,6 +266,10 @@ export default function BookingReviewPage() {
 
   if (!listing) {
     return <CheckoutListingNotFound onRetry={() => void refreshListing()} />;
+  }
+
+  if (ownStudio && ownStudio.id === listing.studioId) {
+    return <CheckoutOwnListing slug={listing.slug} />;
   }
 
   const safeAdults = adults + youths === 0 ? 1 : adults;
@@ -378,6 +393,8 @@ export default function BookingReviewPage() {
         sessionId: selectedSession.id,
         adults: effectiveAdults,
         youths: effectiveYouths,
+        paymentMethod: 'free',
+        selectedOptions: selectedOptionInputs,
       },
       user.id,
       () =>
@@ -528,7 +545,10 @@ export default function BookingReviewPage() {
         </h1>
       </header>
 
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-8 pt-2">
+      <div
+        ref={scrollRef}
+        className="flex-1 space-y-5 overflow-y-auto px-5 pb-8 pt-2"
+      >
         {requiresSignIn && (
           <SignInNotice
             title={t('review.signInTitle')}

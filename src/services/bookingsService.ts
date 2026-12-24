@@ -1,3 +1,4 @@
+import { selectedOptionsKey } from '../utils/bookingOptions';
 import {
   latestSlipCheck,
   type SlipCheckStatus,
@@ -811,6 +812,8 @@ export interface BookingAttempt {
   sessionId: string;
   adults: number;
   youths: number;
+  paymentMethod: 'free' | 'promptpay';
+  selectedOptions?: SelectedBookingOptionInput[];
   startedAt: string;
 }
 
@@ -833,12 +836,15 @@ export async function findBookingForAttempt(
     .eq('session_id', attempt.sessionId)
     .eq('adults', attempt.adults)
     .eq('youths', attempt.youths)
+    .eq('payment_method', attempt.paymentMethod)
     .gte('created_at', since)
-    .order('created_at', { ascending: false })
-    .limit(1);
+    .order('created_at', { ascending: false });
   if (error) return { booking: null, error: error.message };
-  const rows = rowsFrom<DbBookingRow>(data);
-  return { booking: rows[0] ?? null, error: null };
+  const wanted = selectedOptionsKey(attempt.selectedOptions);
+  const booking = rowsFrom<DbBookingRow>(data).find(
+    (row) => selectedOptionsKey(row.selected_options) === wanted,
+  );
+  return { booking: booking ?? null, error: null };
 }
 
 export async function fetchBookingById(

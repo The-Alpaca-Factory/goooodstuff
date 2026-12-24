@@ -28,6 +28,7 @@ import {
 } from '../../utils/format';
 import { isLiveBooking } from '../../services/bookingDisplay';
 import { checkInOpensAt } from '../../utils/checkInWindow';
+import { useRenderAt } from '../booking/useRenderAt';
 import { extractBangkokDateAndTime } from '../../data/listings';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
 import { guestDisplayName } from '../../utils/guestName';
@@ -125,6 +126,7 @@ export function GuestRowCard({
   const isPlainCancelled = status === 'cancelled';
   const opensAt =
     isConfirmed && liveBooking ? checkInOpensAt(liveBooking.startsAt) : null;
+  useRenderAt(opensAt ?? undefined);
   const isInactive = isRejected || isPlainCancelled || isRefunded;
   const refundedTime = formatClockTime(liveBooking?.refundedAt ?? undefined);
 

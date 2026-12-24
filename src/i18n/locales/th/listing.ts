@@ -27,6 +27,7 @@ const listing: SameKeys<typeof en> = {
   ownBar: {
     title: 'นี่คือกิจกรรมของคุณ',
     manage: 'จัดการกิจกรรม',
+    back: 'กลับไปหน้ากิจกรรม',
   },
   rows: {
     aboutTitle: 'เกี่ยวกับกิจกรรมนี้',

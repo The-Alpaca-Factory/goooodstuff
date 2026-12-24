@@ -1,3 +1,4 @@
+import { selectedOptionsKey } from '../../../src/utils/bookingOptions';
 import type {
   BookingActions,
   BookingResult,
@@ -91,6 +92,9 @@ export class InMemoryBookingActions implements BookingActions {
           b.session_id === attempt.sessionId &&
           b.adults === attempt.adults &&
           b.youths === attempt.youths &&
+          b.payment_method === attempt.paymentMethod &&
+          selectedOptionsKey(b.selected_options) ===
+            selectedOptionsKey(attempt.selectedOptions) &&
           Date.parse(b.created_at) >= since,
       ) ?? null;
     return { booking, error: null };
