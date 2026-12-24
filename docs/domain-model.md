@@ -198,7 +198,7 @@ The **Session** owns the seat count, so every **Booking** command that takes or 
 - **Rules:**
   - Rating is 1 to 5 stars and the comment is at most 2,000 characters.
   - One **Review** per **User** per **Listing**.
-  - Only a **Guest** with a **Checked In** **Booking** whose **Session** has started, or a **Confirmed** one whose **Session** has ended, can write a **Review**.
+  - Only a **Guest** with a **Checked In** **Booking** of a **Session** that has started and is not **Cancelled** can write a **Review**.
   - The **Studio** owner cannot review their own **Listing**.
 
 ### User

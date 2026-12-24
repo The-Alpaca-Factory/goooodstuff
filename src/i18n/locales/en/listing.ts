@@ -94,6 +94,7 @@ const listing = {
   reviews: {
     none: 'New · 0 reviews',
     youReviewed: 'You reviewed this listing',
+    checkInFirst: 'The Host has to check you in before you can write a review.',
     loading: 'Loading reviews',
     empty:
       'No reviews yet — Be the first verified guest to share your experience',

@@ -274,6 +274,7 @@ describe('review service results', () => {
       session: {
         starts_at: '2019-12-31T22:00:00Z',
         ends_at: '2020-01-01T00:00:00Z',
+        status: 'open',
       },
     };
     const eligible = await getReviewEligibility(

@@ -494,7 +494,7 @@ describe('Booking database rules (#692 #694 #695 #697 #699 #701)', () => {
       const started = await review();
 
       expect(early.error?.message).toBe(
-        'Only verified guests who have checked in or completed a confirmed session can review this listing',
+        'Only guests who have checked in can review this listing',
       );
       expect(started.error).toBeNull();
     });

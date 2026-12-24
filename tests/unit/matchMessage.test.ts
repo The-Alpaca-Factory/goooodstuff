@@ -149,8 +149,9 @@ const reviewMessages: Keys<typeof review.error> = {
   'Listing not found': 'listingMissing',
   'You have already reviewed this listing': 'already',
   'You cannot review your own listing': 'ownListing',
-  'Only verified guests who have checked in or completed a confirmed session can review this listing':
-    'notEligible',
+  'The Host has to check you in before you can review this listing':
+    'notCheckedIn',
+  'Only guests who have checked in can review this listing': 'notEligible',
 };
 
 // Listed from worker/: the text as written there, what the Guest gets, and its key

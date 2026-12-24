@@ -146,7 +146,7 @@ _Avoid_: Session deletion (a **Session** referenced by any **Booking** cannot be
 A per-**Listing** rule chosen by the **Host**: **Free Cancellation (24h)** (where **Guests** may self-cancel more than 24 hours before a **Session**), **48-hour Reschedule** (non-self-refundable; **Guests** contact the **Host** at least 48 hours before a **Session** to request a reschedule), or **Non-refundable** (cannot be cancelled or refunded once confirmed).
 
 **Review**:
-A verified rating (1–5 stars) and optional comment submitted by a **Guest** for a **Listing** after **Check-in** or after their **Confirmed** **Session** ends (at most one per **User** per **Listing**).
+A verified rating (1–5 stars) and optional comment submitted by a **Guest** for a **Listing** after **Check-in**, once the **Session** has started and only if it is not **Cancelled** (at most one per **User** per **Listing**).
 _Avoid_: Rating (that is one part of a **Review**), Feedback
 
 ### Bookings & Payments
