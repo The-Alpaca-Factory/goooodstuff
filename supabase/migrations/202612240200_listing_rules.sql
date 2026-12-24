@@ -239,10 +239,29 @@ create trigger trg_studios_guard_maps_url
   before insert or update on public.studios
   for each row execute function public.guard_studio_maps_url();
 
--- #700: a Host reads the name, contact and note saved on the Booking, never the Guest's profile
+-- #700: a Host never reads a Guest's profile row
 drop policy if exists profiles_select_authenticated on public.profiles;
 create policy profiles_select_authenticated
   on public.profiles
   for select
   to authenticated
   using ((select auth.uid()) = id or (select public.is_admin()));
+
+-- The one profile value a Host gets: a computed column that trusts only the row's id, because a caller can send any row
+create or replace function public.booking_guest_email(b public.bookings)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.email
+    from public.bookings cur
+    join public.studios s on s.id = cur.studio_id
+    join public.profiles p on p.id = cur.guest_user_id
+   where cur.id = b.id
+     and s.owner_id = auth.uid();
+$$;
+
+revoke all on function public.booking_guest_email(public.bookings) from public, anon;
+grant execute on function public.booking_guest_email(public.bookings) to authenticated, service_role;

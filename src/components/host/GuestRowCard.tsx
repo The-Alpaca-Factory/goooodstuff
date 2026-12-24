@@ -95,6 +95,11 @@ export function GuestRowCard({
     booking.guestPhone?.trim() ||
     booking.guestEmail?.trim() ||
     '';
+  const secondaryEmail =
+    liveBooking?.guestProfileEmail &&
+    liveBooking.guestProfileEmail.toLowerCase() !== contact.toLowerCase()
+      ? liveBooking.guestProfileEmail
+      : null;
   const note = booking.guestNote?.trim() || booking.notes?.trim() || '';
   const isContactEmail = contact.includes('@');
   const checkedInTime = formatClockTime(booking.checkedInAt);
@@ -301,7 +306,7 @@ export function GuestRowCard({
         </span>
       </div>
 
-      {contact && (
+      {(contact || secondaryEmail) && (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[12px] text-muted-foreground">
           {contact && (
             <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -320,6 +325,18 @@ export function GuestRowCard({
               )}
               <span className="truncate font-medium text-foreground/80">
                 {contact}
+              </span>
+            </span>
+          )}
+          {secondaryEmail && (
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Mail
+                size={12}
+                className="shrink-0 text-foreground/60"
+                aria-hidden="true"
+              />
+              <span className="truncate font-medium text-foreground/75">
+                {secondaryEmail}
               </span>
             </span>
           )}
@@ -365,6 +382,11 @@ export function GuestRowCard({
           <p className="mt-1 font-mono text-[13px] font-bold text-foreground">
             {contact || t('row.checkDetails')}
           </p>
+          {secondaryEmail && (
+            <p className="mt-0.5 text-[11px] text-amber-900/80">
+              {secondaryEmail}
+            </p>
+          )}
         </div>
       )}
 

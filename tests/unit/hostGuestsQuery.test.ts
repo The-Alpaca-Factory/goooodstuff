@@ -109,6 +109,7 @@ function guest(
     cancellationPolicySnapshot: 'free_24h',
     transferSlipPath: 'slip.png',
     guestUserId: null,
+    guestProfileEmail: null,
     isOverdueSlip: false,
     overdueReminderSentAt: null,
     seatCount: 2,

@@ -29,10 +29,13 @@ export const FRAUD_SLIP_THRESHOLD_MS = 60 * 60 * 1000;
 
 export interface DbHostBookingRow extends DbBookingRow {
   overdue_reminder_sent_at?: string | null;
+  // The Host cannot read the Guest's profile; the database gives this one value
+  guest_email?: string | null;
 }
 
 export interface HostGuestBooking extends LiveBooking {
   guestUserId: string | null;
+  guestProfileEmail: string | null;
   isOverdueSlip: boolean;
   overdueReminderSentAt: string | null;
   seatCount: number;
@@ -173,7 +176,8 @@ const HOST_BOOKING_SELECT = `
   studio:studios (
     id,
     name
-  )
+  ),
+  guest_email:booking_guest_email
 `;
 
 function isSupabaseClientLike(value: unknown): value is DbClient {
@@ -237,10 +241,13 @@ export function mapDbHostBookingRow(
 ): HostGuestBooking {
   const base = mapDbBookingToLiveBooking(row);
   const session = unwrapJoin(row.session);
+  const guestProfileEmail = row.guest_email?.trim() || null;
 
   return {
     ...base,
+    guestEmail: guestProfileEmail ?? base.guestEmail,
     guestUserId: row.guest_user_id ?? null,
+    guestProfileEmail,
     isOverdueSlip: isOverduePendingSlip(
       row.status,
       row.created_at,

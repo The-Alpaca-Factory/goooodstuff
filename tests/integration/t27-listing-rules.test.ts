@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildGuestListCsv } from '../../src/utils/guestListCsv';
+import { searchGuestBookings } from '../../src/utils/hostGuestsBuckets';
 import {
   createAdminClient,
   createAnonClient,
@@ -417,6 +419,61 @@ describe('#700: a Host cannot read a Guest profile', () => {
       guestName: 'Nok',
       guestContact: '0812345678',
     });
+  });
+
+  const emailOf = (client: typeof admin, bookingId: string) =>
+    client
+      .from('bookings')
+      .select('id, email:booking_guest_email')
+      .eq('id', bookingId);
+
+  it('gives the Studio owner the Guest account email and nothing else', async () => {
+    const s = await setup();
+    const bookingId = await booked(s);
+
+    const owner = await emailOf(s.host.client, bookingId);
+    expect(owner.data).toEqual([{ id: bookingId, email: s.guest.email }]);
+    const list = await fetchListingBookingsForHost(s.listingId, {
+      client: s.host.client,
+    });
+    expect(list.bookings[0]).toMatchObject({
+      guestEmail: s.guest.email,
+      guestProfileEmail: s.guest.email,
+    });
+    expect(searchGuestBookings(list.bookings, s.guest.email)).toHaveLength(1);
+    // The CSV falls back to the email when the Booking has no contact
+    expect(
+      buildGuestListCsv([{ ...list.bookings[0], guestContact: '' }]),
+    ).toContain(s.guest.email);
+
+    // A caller can send any row: only the id counts, and the owner check is on the stored Booking
+    const forged = await setup();
+    const rpc = await forged.host.client.rpc('booking_guest_email', {
+      b: { id: bookingId, studio_id: forged.studioId },
+    });
+    expect(rpc.data).toBeNull();
+  });
+
+  it('gives the email to no other Host, no other Guest, and no Visitor', async () => {
+    const s = await setup();
+    const bookingId = await booked(s);
+    const other = await setup();
+
+    for (const client of [other.host.client, other.guest.client]) {
+      const { data } = await emailOf(client, bookingId);
+      expect(data).toEqual([]);
+      const rpc = await client.rpc('booking_guest_email', {
+        b: { id: bookingId },
+      });
+      expect(rpc.data).toBeNull();
+    }
+    // The Guest reads their own Booking, but the value is for the Host
+    const own = await emailOf(s.guest.client, bookingId);
+    expect(own.data).toEqual([{ id: bookingId, email: null }]);
+    const anon = await createAnonClient().rpc('booking_guest_email', {
+      b: { id: bookingId },
+    });
+    expect(anon.error).not.toBeNull();
   });
 });
 
