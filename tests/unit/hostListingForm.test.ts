@@ -643,7 +643,9 @@ describe('Listing form: validation and step jumping', () => {
     expect(text()).not.toContain(E.qr);
     expect(text()).toContain('Please fix 6 highlighted fields above');
     expect(mocks.createListing).not.toHaveBeenCalled();
-    expect(scrolledTo.length).toBeGreaterThan(0);
+    // Only the form's own area scrolls: scrollIntoView would move the app shell too
+    expect(Element.prototype.scrollTo).toHaveBeenCalled();
+    expect(scrolledTo).toEqual([]);
   });
 
   it('asks for a QR only when publishing a paid Listing on Step 3', async () => {

@@ -1152,7 +1152,13 @@ export function SessionBuilder({
       </div>
 
       {error && (
-        <p className="text-[12px] font-semibold text-destructive">{error}</p>
+        <p
+          role="alert"
+          data-field-error
+          className="text-[12px] font-semibold text-destructive"
+        >
+          {error}
+        </p>
       )}
     </div>
   );

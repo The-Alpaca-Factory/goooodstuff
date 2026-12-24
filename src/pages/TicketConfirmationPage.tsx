@@ -324,7 +324,7 @@ export default function TicketConfirmationPage() {
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-5 pb-8 pt-2">
+      <div className="relative flex-1 overflow-y-auto px-5 pb-8 pt-2">
         <TicketCard booking={booking} offline={fromCopy} />
 
         {savedBooking && <OfflineTicketInfo booking={savedBooking} />}

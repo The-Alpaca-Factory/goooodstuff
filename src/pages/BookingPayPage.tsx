@@ -706,7 +706,7 @@ export default function BookingPayPage() {
         </h1>
       </header>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-1.5">
+      <div className="relative flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-1.5">
         {unavailable && (
           <UnavailableNotice
             reason={unavailable}
