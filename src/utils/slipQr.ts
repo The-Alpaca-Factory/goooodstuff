@@ -66,6 +66,23 @@ interface BarcodeDetectorLike {
 }
 
 const MAX_DECODE_DIMENSION = 2000;
+const DETECT_TIMEOUT_MS = 2000;
+
+// detect() can stay pending for ever (headless Chromium on macOS), so it gets a time limit
+async function detectInTime(
+  detector: BarcodeDetectorLike,
+  bitmap: ImageBitmap,
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<[]>((resolve) => {
+    timer = setTimeout(resolve, DETECT_TIMEOUT_MS, []);
+  });
+  try {
+    return await Promise.race([detector.detect(bitmap), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function decodeWithJsQr(bitmap: ImageBitmap): Promise<string | null> {
   const scale = Math.min(
@@ -100,7 +117,8 @@ export async function decodeSlipQrText(image: Blob): Promise<string | null> {
     ).BarcodeDetector;
     if (Detector) {
       try {
-        const found = await new Detector({ formats: ['qr_code'] }).detect(
+        const found = await detectInTime(
+          new Detector({ formats: ['qr_code'] }),
           bitmap,
         );
         if (found[0]?.rawValue) return found[0].rawValue;
