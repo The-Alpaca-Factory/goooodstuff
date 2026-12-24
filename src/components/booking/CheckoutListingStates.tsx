@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  createListingNavState,
+  getListingOrigin,
+} from '../../utils/navigation';
 import { OfflineScreen } from '../OfflineScreen';
 import { useOnline } from '../../hooks/useConnectivity';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
@@ -35,6 +39,7 @@ export function CheckoutListingNotFound({
 
 export function CheckoutOwnListing({ slug }: { slug: string }) {
   const { t } = useListingTranslation();
+  const origin = getListingOrigin(useLocation().state);
   return (
     <div className="flex flex-1 flex-col items-center justify-center bg-background px-8 text-center">
       <h1 className="gs-title text-3xl text-foreground">{t('ownBar.title')}</h1>
@@ -47,6 +52,7 @@ export function CheckoutOwnListing({ slug }: { slug: string }) {
       <Link
         to={`/listings/${slug}`}
         replace
+        state={createListingNavState(origin)}
         className="mt-4 text-sm font-bold text-foreground underline"
       >
         {t('ownBar.back')}

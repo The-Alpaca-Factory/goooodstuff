@@ -158,6 +158,8 @@ test.describe('Booking rules on screen (#480 #693 #694)', () => {
     browser,
   }) => {
     const page = await openAs(browser, host);
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`/listings/${slug}`);
     const upcoming = page.getByRole('region', { name: 'Upcoming sessions' });
     await expect(page.getByText('This is your listing')).toBeVisible();
@@ -174,6 +176,9 @@ test.describe('Booking rules on screen (#480 #693 #694)', () => {
       ).toBeVisible();
       await expect(page.locator('input[type="file"]')).toHaveCount(0);
     }
+    await page.getByRole('link', { name: 'Back to the listing' }).click();
+    await expect(page).toHaveURL(new RegExp(`/listings/${slug}$`));
+    expect(errors).toEqual([]);
   });
 
   test('a lost answer and a refusal both show the Guest what happened', async ({
