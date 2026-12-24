@@ -17,17 +17,17 @@ export interface AuthSessionHandlers {
   clearAccount: () => void;
   onForcedSignOut: () => void;
   onSettled: () => void;
+  // A new value after each sign-in and sign-out made outside this start-up
+  signInStamp?: () => unknown;
   // A saved session that cannot be refreshed with no connection: the User is not signed out, only without a fresh token
   onOfflineSession?: (userId: string) => void;
-  // Set while the client could not load. The retry answers false when it still cannot; null once connected.
+  // Set while the app could not connect. The retry answers false when the client still cannot load; null once connected.
   onConnectionFailed?: (retry: (() => Promise<boolean>) | null) => void;
 }
 
 export interface AuthSessionEnv {
   storedUserId: () => string | null;
-  // Calls back once when a connection returns
-  onceOnline: (fn: () => void) => () => void;
-  // Calls back each time the client may load now
+  // Calls back each time the client may load, or the server may answer, now
   onRetrySignal?: (fn: () => void) => () => void;
 }
 
@@ -36,13 +36,6 @@ export const SESSION_WAIT_MS = 3000;
 
 const realEnv: AuthSessionEnv = {
   storedUserId: () => readStoredAuthUserId(),
-  onceOnline: (fn) => {
-    const off = connectivity.onReconnect(() => {
-      off();
-      fn();
-    });
-    return off;
-  },
   onRetrySignal: (fn) => {
     const onReturn = () => {
       if (document.visibilityState === 'visible') fn();
@@ -71,7 +64,6 @@ export function startAuthSession(
   let active = true;
   let startupDone = false;
   let unsubscribe: (() => void) | null = null;
-  let stopWaiting: (() => void) | null = null;
   let client: SupabaseClient | null = null;
   let failed = false;
   let stopRetrySignals: (() => void) | null = null;
@@ -85,6 +77,12 @@ export function startAuthSession(
     handlers.onConnectionFailed?.(null);
   };
 
+  const disconnected = () => {
+    failed = true;
+    stopRetrySignals ??= env.onRetrySignal?.(() => void retry()) ?? null;
+    handlers.onConnectionFailed?.(retry);
+  };
+
   const readLater = async (loaded: SupabaseClient) => {
     const { data } = await loaded.auth.getSession();
     if (!active || !data.session) return;
@@ -95,6 +93,7 @@ export function startAuthSession(
 
   const start = () => {
     startupDone = false;
+    const signInAtStart = handlers.signInStamp?.();
     return loadClient()
       .then(async (loaded) => {
         if (!active) return;
@@ -125,6 +124,13 @@ export function startAuthSession(
           }),
         ]).finally(() => clearTimeout(waitTimer));
         if (!active) return;
+        // A sign-in or sign-out during the read is newer than its answer. auth-js holds its events back while it starts, so no event tells this.
+        if (handlers.signInStamp?.() !== signInAtStart) {
+          startupDone = true;
+          connected();
+          handlers.onSettled();
+          return;
+        }
         const initialSession = result?.data.session ?? null;
         // No session and no verdict from the server: a saved session may wait for a connection
         const noVerdict =
@@ -136,9 +142,8 @@ export function startAuthSession(
           handlers.setSession(null);
           handlers.onOfflineSession?.(storedUserId);
           startupDone = true;
+          disconnected();
           handlers.onSettled();
-          // auth-js refreshes by itself when the network returns and reports it as an auth event
-          stopWaiting = env.onceOnline(() => void readLater(loaded));
           return;
         }
         handlers.setSession(initialSession);
@@ -174,11 +179,7 @@ export function startAuthSession(
         // Without the supabase-js chunk there is no verdict from the server, so a saved session stays, as after a stalled refresh
         const storedUserId = client ? null : env.storedUserId();
         if (storedUserId) handlers.onOfflineSession?.(storedUserId);
-        if (!client) {
-          failed = true;
-          stopRetrySignals ??= env.onRetrySignal?.(() => void retry()) ?? null;
-          handlers.onConnectionFailed?.(retry);
-        }
+        if (!client) disconnected();
         // A failed startup settles so the app never hangs on the loader
         startupDone = true;
         handlers.onSettled();
@@ -204,7 +205,6 @@ export function startAuthSession(
 
   return () => {
     active = false;
-    stopWaiting?.();
     stopRetrySignals?.();
     unsubscribe?.();
   };

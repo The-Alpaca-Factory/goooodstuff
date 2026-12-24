@@ -88,6 +88,11 @@ function restoreEmailLinkHash(): void {
 
 let clientPromise: Promise<SupabaseClient> | null = null;
 const loadedListeners = new Set<() => void>();
+let importFailed = false;
+let repeatImport = false;
+
+// True while an import runs that has failed before: main.tsx must not reload the page for it
+export const isRepeatClientImport = () => repeatImport;
 
 export function onSupabaseLoaded(fn: () => void): () => void {
   loadedListeners.add(fn);
@@ -101,6 +106,7 @@ export function getSupabase(): Promise<SupabaseClient> {
   if (clientPromise) return clientPromise;
   // Also before the import: a stale chunk reloads the page, and the URL must still hold the tokens then
   restoreEmailLinkHash();
+  repeatImport = importFailed;
   clientPromise = import('@supabase/supabase-js').then(
     ({ createClient }) => {
       restoreEmailLinkHash();
@@ -117,11 +123,14 @@ export function getSupabase(): Promise<SupabaseClient> {
         },
       });
       emailLinkHash = '';
+      repeatImport = false;
       loadedListeners.forEach((fn) => fn());
       return client;
     },
     (error: unknown) => {
       clientPromise = null;
+      importFailed = true;
+      repeatImport = false;
       throw error;
     },
   );

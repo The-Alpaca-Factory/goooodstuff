@@ -116,7 +116,7 @@ describe('startAuthSession restore', () => {
       handlers,
       () => Promise.reject(new Error('chunk')),
       false,
-      { storedUserId: () => saved, onceOnline: () => () => {} },
+      { storedUserId: () => saved },
     );
     await flush();
     expect(seen).toEqual(log);
@@ -193,7 +193,9 @@ describe('startAuthSession with no connection', () => {
     hang?: boolean;
   }) {
     const onOfflineSession = vi.fn();
+    const onConnectionFailed = vi.fn();
     let online: () => void = () => {};
+    let signIn = {};
     const auth = {
       onAuthStateChange: vi.fn(() => ({
         data: { subscription: { unsubscribe: vi.fn() } },
@@ -213,6 +215,8 @@ describe('startAuthSession with no connection', () => {
       onForcedSignOut: vi.fn(),
       onSettled: vi.fn(),
       onOfflineSession,
+      onConnectionFailed,
+      signInStamp: () => signIn,
     };
     startAuthSession(
       handlers,
@@ -220,13 +224,22 @@ describe('startAuthSession with no connection', () => {
       false,
       {
         storedUserId: () => (opts.stored === undefined ? 'u1' : opts.stored),
-        onceOnline: (fn) => {
+        onRetrySignal: (fn) => {
           online = fn;
           return () => {};
         },
       },
     );
-    return { handlers, onOfflineSession, auth, goOnline: () => online() };
+    return {
+      handlers,
+      onOfflineSession,
+      onConnectionFailed,
+      auth,
+      goOnline: () => online(),
+      signInElsewhere: () => {
+        signIn = {};
+      },
+    };
   }
   const retryable = { name: 'AuthRetryableFetchError', status: 0 };
 
@@ -267,7 +280,44 @@ describe('startAuthSession with no connection', () => {
     t.goOnline();
     await flush();
     expect(t.handlers.setSession).toHaveBeenLastCalledWith(session);
+    expect(t.onConnectionFailed).toHaveBeenLastCalledWith(null);
   });
+
+  it.each([
+    ['answers with no verdict', { error: retryable }],
+    ['does not answer in time', { hang: true }],
+  ])(
+    'says it could not connect when the loaded client %s (#717)',
+    async (_name, opts) => {
+      vi.useFakeTimers();
+      const t = offline(opts);
+      await vi.advanceTimersByTimeAsync(3100);
+      vi.useRealTimers();
+      expect(t.onConnectionFailed).toHaveBeenLastCalledWith(
+        expect.any(Function),
+      );
+    },
+  );
+
+  it.each([
+    ['the read does not answer in time', { hang: true }],
+    ['the read answers that there is no session', { stored: null }],
+  ])(
+    'leaves a sign-in made meanwhile alone when %s (#717)',
+    async (_name, opts) => {
+      vi.useFakeTimers();
+      const t = offline(opts);
+      // auth-js holds its events back while it starts, so only the sign-in itself shows this
+      t.signInElsewhere();
+      await vi.advanceTimersByTimeAsync(3100);
+      vi.useRealTimers();
+      expect(t.handlers.setSession).not.toHaveBeenCalled();
+      expect(t.handlers.clearAccount).not.toHaveBeenCalled();
+      expect(t.onOfflineSession).not.toHaveBeenCalled();
+      expect(t.onConnectionFailed).not.toHaveBeenCalled();
+      expect(t.handlers.onSettled).toHaveBeenCalled();
+    },
+  );
 });
 
 describe('startAuthSession after a failed client load (#717)', () => {
@@ -303,7 +353,6 @@ describe('startAuthSession after a failed client load (#717)', () => {
     };
     const stop = startAuthSession(handlers, loadClient, false, {
       storedUserId: () => (opts.saved === undefined ? 'u1' : opts.saved),
-      onceOnline: () => () => {},
       onRetrySignal: (fn) => {
         signal = fn;
         return () => {

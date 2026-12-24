@@ -122,6 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void offlineBookings.clear();
       },
       onOfflineSession: setOfflineUserId,
+      signInStamp: () => signInRef.current,
       onConnectionFailed: (run) => setConnectRetry(run ? { run } : null),
       onForcedSignOut: () => setForcedSignOutCount((n) => n + 1),
       onSettled: () => setSessionLoading(false),

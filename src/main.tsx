@@ -10,15 +10,16 @@ import { pruneExpiredCheckout } from './checkout/checkout';
 import { startInstallCapture } from './pwa/installState';
 import { captureNotificationOpen } from './pwa/notificationOpen';
 import { reloadOnce } from './pwa/reload';
+import { onPreloadError } from './pwa/preloadError';
 import { connectivity } from './lib/connectivity';
 import { prepareLanguage } from './i18n/boot';
 
-// A deploy removes old hashed chunks, so a stale tab fails to load a lazy page; reload once to get the new build
-// A chunk that fails offline is not a stale deploy; the offline screen reloads once the phone is back
-window.addEventListener('vite:preloadError', () => {
-  if (!navigator.onLine || !connectivity.getSnapshot().online) return;
-  reloadOnce();
-});
+window.addEventListener('vite:preloadError', () =>
+  onPreloadError({
+    online: () => navigator.onLine && connectivity.getSnapshot().online,
+    reload: () => reloadOnce(),
+  }),
+);
 
 if (
   startBootListingFetch(window.location.pathname, import.meta.env.BASE_URL, {
