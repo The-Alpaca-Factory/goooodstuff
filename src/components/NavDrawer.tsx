@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -80,14 +86,55 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const isAdminActive = pathname === '/admin' || pathname.startsWith('/admin/');
   const isAdmin = Boolean(user && dbProfile?.is_admin === true);
 
+  const panelRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const sheetOpen = feedbackOpen || Boolean(install.sheet);
+
+  // Callers pass onClose inline, and a new one must not restart the feedback sheet's focus effect
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  // Links close with onClose alone, so focus does not go back to the old page
+  const dismiss = useCallback(() => {
+    openerRef.current?.focus();
+    onCloseRef.current();
+  }, []);
+  const closeFeedback = useCallback(() => {
+    setFeedbackOpen(false);
+    dismiss();
+  }, [dismiss]);
+
   useEffect(() => {
     if (!open) return;
+    const active = document.activeElement as HTMLElement | null;
+    // StrictMode runs this twice, and the second run finds focus already in the panel
+    if (!panelRef.current?.contains(active)) openerRef.current = active;
+    closeButtonRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || sheetOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') dismiss();
+      if (e.key !== 'Tab' || e.ctrlKey || e.metaKey) return;
+      const items = [
+        ...(panelRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled])',
+        ) ?? []),
+      ];
+      if (items.length === 0) return;
+      // Every Tab is moved by hand: Safari skips links, so it never reaches the last one
+      e.preventDefault();
+      const index = items.indexOf(document.activeElement as HTMLElement);
+      const next =
+        index === -1 && e.shiftKey ? -1 : index + (e.shiftKey ? -1 : 1);
+      items.at(next % items.length)?.focus();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open, sheetOpen, dismiss]);
 
   if (!open) return null;
 
@@ -130,12 +177,16 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
       <div className="relative flex h-full w-full max-w-md overflow-hidden">
         <button
           type="button"
+          tabIndex={-1}
           aria-label={t('closeNavigation')}
-          onClick={onClose}
+          onClick={dismiss}
           className="absolute inset-0 bg-ink/45 backdrop-blur-[2px] transition-opacity"
         />
 
-        <aside className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[310px] flex-col justify-between gap-5 overflow-y-auto bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-2xl">
+        <aside
+          ref={panelRef}
+          className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[310px] flex-col justify-between gap-5 overflow-y-auto bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-2xl"
+        >
           {/* The rows scroll so My Profile stays in view; min-h lets the whole drawer scroll on a very short screen */}
           <div className="-mx-6 min-h-40 flex-1 overflow-y-auto px-6">
             <div className="flex items-start justify-between">
@@ -147,8 +198,9 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 <GooodStuffLogo color="brand" size="sm" showTagline />
               </Link>
               <button
+                ref={closeButtonRef}
                 type="button"
-                onClick={onClose}
+                onClick={dismiss}
                 aria-label={t('close')}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
               >
@@ -200,7 +252,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                   type="button"
                   onClick={() => {
                     install.start();
-                    if (offer === 'native') onClose();
+                    if (offer === 'native') dismiss();
                   }}
                   className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.98]"
                 >
@@ -317,14 +369,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
           </div>
         </aside>
         {install.sheet}
-        {feedbackOpen && (
-          <FeedbackSheet
-            onClose={() => {
-              setFeedbackOpen(false);
-              onClose();
-            }}
-          />
-        )}
+        {feedbackOpen && <FeedbackSheet onClose={closeFeedback} />}
       </div>
     </div>
   );
