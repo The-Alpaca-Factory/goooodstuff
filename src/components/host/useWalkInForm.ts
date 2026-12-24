@@ -11,6 +11,11 @@ import {
   type OptionQuantities,
 } from '../../utils/bookingOptions';
 import { computeBookingTotal } from '../../utils/bookingTotal';
+import {
+  guestContactError,
+  guestNameError,
+  guestNoteError,
+} from '../../utils/guestDetails';
 import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
 import {
   WALK_IN_NAME_ERROR,
@@ -98,7 +103,11 @@ export function useWalkInForm({
     validators: {
       onSubmit: ({ value }) =>
         toFormErrors({
-          guestName: value.guestName.trim() ? undefined : WALK_IN_NAME_ERROR,
+          guestName: value.guestName.trim()
+            ? guestNameError(value.guestName)
+            : WALK_IN_NAME_ERROR,
+          guestContact: guestContactError(value.guestContact),
+          guestNote: guestNoteError(value.guestNote),
         }),
     },
     onSubmit: async ({ value }) => {

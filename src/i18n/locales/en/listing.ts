@@ -21,6 +21,11 @@ const listing = {
     bookNow: 'BOOK NOW',
     noDates: 'No upcoming dates',
   },
+  ownBar: {
+    title: 'This is your listing',
+    manage: 'MANAGE LISTING',
+    back: 'Back to the listing',
+  },
   rows: {
     aboutTitle: 'About this listing',
     whatYouDo: "What you'll do",

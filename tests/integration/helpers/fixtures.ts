@@ -174,3 +174,20 @@ export async function createBookableSession(options: {
   );
   return { studioId, listingId: listing.id, slug: listing.slug, sessionId };
 }
+
+const SLIP_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+// The database refuses a Transfer Slip path with no stored file.
+export async function storeSlip(
+  guest: TestUserContext,
+  path = `${guest.id}/slip-${uniqueSuffix()}.png`,
+): Promise<string> {
+  const { error } = await guest.client.storage
+    .from('transfer-slips')
+    .upload(path, SLIP_PNG, { contentType: 'image/png' });
+  if (error) fail('slip upload', error.message);
+  return path;
+}

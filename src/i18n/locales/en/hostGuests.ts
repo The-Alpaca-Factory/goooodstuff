@@ -140,6 +140,8 @@ export default {
     approve: 'Approve',
     reject: 'Reject',
     checkIn: 'Check In',
+    checkInOpens:
+      'Check-in opens {{date}} at {{time}}, 12 hours before the Session starts',
     rejectedReleased: 'Transfer Slip Rejected · Seats Released',
     markRefunded: 'Mark Refunded',
     refundedNotified: 'Refunded · Guest Notified',

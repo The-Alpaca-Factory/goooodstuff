@@ -9,6 +9,7 @@ import {
   createSession,
   createStudio,
   futureIsoRange,
+  storeSlip,
 } from './helpers/fixtures';
 import {
   BOOKING_RATE_LIMIT_MESSAGE,
@@ -159,18 +160,18 @@ describe('T13 (#26): booking creation rate limit', () => {
   });
 
   describe('free and paid bookings count together', () => {
-    const paidParams = () => ({
+    const paidParams = async () => ({
       sessionId: paidSessionId,
       adults: 1,
       youths: 0,
       guestName: 'Rate Limit Guest',
       guestContact: '081-555-0100',
-      transferSlipPath: `${guestC.id}/slip.png`,
+      transferSlipPath: await storeSlip(guestC),
     });
 
     async function fillToLimitWithOnePaid() {
       await bookFree(guestC, LIMIT - 1);
-      const paid = await createPaidBooking(paidParams(), {
+      const paid = await createPaidBooking(await paidParams(), {
         client: guestC.client,
         notifier: null,
       });
@@ -182,7 +183,7 @@ describe('T13 (#26): booking creation rate limit', () => {
       await fillToLimitWithOnePaid();
 
       const seatsBefore = await seatsBooked(paidSessionId);
-      const blockedPaid = await createPaidBooking(paidParams(), {
+      const blockedPaid = await createPaidBooking(await paidParams(), {
         client: guestC.client,
         notifier: null,
       });

@@ -340,6 +340,9 @@ isOneToOne: false
 "booking_guest_email":
 { Args: { "b": Omit<Database["public"]['Tables']["bookings"]['Row'], Database["public"]['Tables']["bookings"]['ComputedFields']> }; Returns: string
                            },
+"booking_option_quantities":
+{ Args: { "p_options": Json }; Returns: Json
+                           },
 "can_read_payment_qr":
 { Args: { "p_name": string }; Returns: boolean
                            },

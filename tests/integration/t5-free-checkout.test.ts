@@ -608,7 +608,7 @@ describe('T5 (#43): Free Listing (฿0) Instant Checkout, Bookings, Tickets & RL
         .eq('id', first.id);
       expect(updErr).toBeNull();
 
-      const again = await bookFree(guestA, sessionId, 1);
+      const again = await bookFree(guestA, sessionId, 2);
       expect(again.id).toBe(first.id);
 
       const { data: session } = await adminClient

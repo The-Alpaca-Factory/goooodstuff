@@ -6,7 +6,12 @@ import {
 } from '../../src/utils/bookingAttempt';
 import type { DbBookingRow } from '../../src/services/bookingsService';
 
-const key = { sessionId: 's1', adults: 2, youths: 0 };
+const key = {
+  sessionId: 's1',
+  adults: 2,
+  youths: 0,
+  paymentMethod: 'free' as const,
+};
 const row = { id: 'b1' } as DbBookingRow;
 
 function deps(found: DbBookingRow | null = null, failures = { n: 0 }) {
@@ -145,5 +150,20 @@ describe('recoverPaidBooking', () => {
   it('reports no check when none could be queued', async () => {
     const out = await recoverPaidBooking(row, async () => false);
     expect(out.slipCheckQueued).toBe(false);
+  });
+
+  it.each([
+    ['another payment method', { paymentMethod: 'promptpay' as const }],
+    ['other packages', { selectedOptions: [{ id: 'a', quantity: 2 }] }],
+  ])('does not reuse a lost attempt for %s', async (_, change) => {
+    const state: AttemptState = { current: null };
+    const d = deps(row);
+    const lost = async () => {
+      d.failures.n += 1;
+      return { booking: null, error: 'Failed to fetch' };
+    };
+    await runBookingAttempt(state, key, 'u1', lost, d);
+    await runBookingAttempt(state, { ...key, ...change }, 'u1', lost, d);
+    expect(d.findExisting).not.toHaveBeenCalled();
   });
 });

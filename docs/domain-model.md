@@ -172,10 +172,16 @@ The **Session** owns the seat count, so every **Booking** command that takes or 
 - **Root:** Booking (table `bookings`). Points to one **Session** and one **Guest** (or a **Walk-in Guest**).
 - **Holds:** **Adult Seats** and **Youth Seats** (or selected **Package Options**), contact, **Payment Method**, **Transfer Slip** (plus **Slip Check** records in `payment_verifications`), **Booking Status**, **Ticket** code, and **snapshots** of the price, **Booking Total**, selected **Package Options**, and **Cancellation Policy** at booking time. A paid **Booking** also keeps a copy of its **PromptPay Target** in `booking_promptpay_targets`, which only the Worker reads (for **Slip Check**) and no one can change.
 - **Rules:**
-  - At least one **Seat**, and non-empty Guest contact info (phone number or LINE ID).
+  - At least one **Seat**, and non-empty Guest contact info (phone number or LINE ID). A **Walk-in Guest** can have none.
+  - The Guest name and contact are at most 100 characters and the note at most 280. A contact that is given has a letter or a digit in any script. A name from the profile is cut to 100. The rules apply to new values only, so an old **Booking** over a limit can still change status.
+  - The **Studio** owner cannot book their own **Listing**. They add a **Walk-in Guest** to hold a **Seat**.
+  - A **Listing** with **Package Options** takes only a **Booking** that chooses one.
+  - A **Guest** has at most one live **Free** **Booking** per **Session**. A repeat for the same **Seats** and **Package Options** returns it, and a different one is refused. A paid **Booking** does not count.
   - Only a **Published** **Listing** with an **Open** **Session** that has not started can be booked.
   - A **Free Listing** uses the **Free** checkout. A **Paid Listing** uses **PromptPay** with a **Transfer Slip**.
-  - **Youth Seats** only when the **Listing** allows youth (standard checkout without **Package Options**).
+  - **Youth Seats** only when the **Listing** allows youth (standard checkout without **Package Options**), free or paid.
+  - A **Transfer Slip** is accepted only when its file is stored in the private bucket, also for a replacement.
+  - **Check-in** opens 12 hours before the **Session** starts. A **Walk-in Guest** can be checked in when added.
   - One **Pending Verification** **Booking** per **Guest** per **Session**.
   - Price, **Booking Total**, selected **Package Options**, and **Cancellation Policy** are copied when the **Booking** is made. Later edits to the **Listing** do not change existing **Bookings**.
   - The server computes the **Booking Total** when the **Booking** is made.
@@ -190,7 +196,8 @@ The **Session** owns the seat count, so every **Booking** command that takes or 
 - **Rules:**
   - Rating is 1 to 5 stars and the comment is at most 2,000 characters.
   - One **Review** per **User** per **Listing**.
-  - Only a **Guest** with a **Checked In** **Booking**, or a **Confirmed** one whose **Session** has ended, can write a **Review**.
+  - Only a **Guest** with a **Checked In** **Booking** whose **Session** has started, or a **Confirmed** one whose **Session** has ended, can write a **Review**.
+  - The **Studio** owner cannot review their own **Listing**.
 
 ### User
 

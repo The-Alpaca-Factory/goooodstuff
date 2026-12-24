@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { track } from '../services/analytics';
 import {
+  Link,
   useLocation,
   useNavigate,
   useParams,
@@ -13,7 +14,11 @@ import { useAuthSession, useAccount } from '../store/auth';
 import { ownProfileName } from '../utils/ownProfileName';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { invalidateListingCache } from '../services/listingPrefetch';
-import { CheckoutListingNotFound } from '../components/booking/CheckoutListingStates';
+import {
+  CheckoutListingNotFound,
+  CheckoutOwnListing,
+} from '../components/booking/CheckoutListingStates';
+import { useOwnDbStudio } from '../store/useMyStudio';
 import { ReviewFooter } from '../components/booking/ReviewFooter';
 import { ReviewGuestDetailsForm } from '../components/booking/ReviewGuestDetailsForm';
 import { useGuestDetailsForm } from '../components/booking/useGuestDetailsForm';
@@ -34,7 +39,7 @@ import {
 } from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
-import type { GuestDetailsValues } from '../utils/guestDetails';
+import { cutGuestName, type GuestDetailsValues } from '../utils/guestDetails';
 import {
   clampGuestsToSeats,
   computeBookingTotal,
@@ -70,6 +75,8 @@ import {
 const CONFIRM_FAILED =
   'Unable to confirm your booking right now. Please try again.';
 
+const FREE_BOOKING_EXISTS = 'You already have a free booking for this session';
+
 export default function BookingReviewPage() {
   const { slug } = useParams<{ slug: string }>();
   const { t } = useBookingTranslation();
@@ -80,6 +87,7 @@ export default function BookingReviewPage() {
   const [guestFromState] = useState(() => readCheckout(location));
   const { profile, bookingActions, updateProfile, showToast } = useAppStore();
   const { authLoading, user } = useAuthSession();
+  const ownStudio = useOwnDbStudio();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
 
   useEffect(() => {
@@ -137,6 +145,12 @@ export default function BookingReviewPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const attemptRef = useRef<AttemptState>({ current: null });
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // The message is last in the scroll area; scrollIntoView would move the app shell too (#718)
+  useEffect(() => {
+    const area = scrollRef.current;
+    if (submitError && area) area.scrollTop = area.scrollHeight;
+  }, [submitError]);
 
   // The submit handler needs values that exist only after the early returns below
   const submitRef = useRef<(values: GuestDetailsValues) => Promise<void>>(
@@ -144,11 +158,12 @@ export default function BookingReviewPage() {
   );
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
   const [defaultValues] = useState<GuestDetailsValues>(() => ({
-    name:
+    name: cutGuestName(
       guestFromState.name ||
-      dbProfile?.display_name?.trim() ||
-      ownProfileName(profile, user?.id) ||
-      '',
+        dbProfile?.display_name?.trim() ||
+        ownProfileName(profile, user?.id) ||
+        '',
+    ),
     contact:
       guestFromState.contact ||
       resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact),
@@ -170,7 +185,9 @@ export default function BookingReviewPage() {
       !form.getFieldValue('name') &&
       !form.getFieldMeta('name')?.isDirty
     ) {
-      form.setFieldValue('name', dbName, { dontUpdateMeta: true });
+      form.setFieldValue('name', cutGuestName(dbName), {
+        dontUpdateMeta: true,
+      });
     }
   }, [form, dbProfile?.display_name, profile, user?.id]);
 
@@ -249,6 +266,10 @@ export default function BookingReviewPage() {
 
   if (!listing) {
     return <CheckoutListingNotFound onRetry={() => void refreshListing()} />;
+  }
+
+  if (ownStudio && ownStudio.id === listing.studioId) {
+    return <CheckoutOwnListing slug={listing.slug} />;
   }
 
   const safeAdults = adults + youths === 0 ? 1 : adults;
@@ -344,11 +365,12 @@ export default function BookingReviewPage() {
     const trimmedContact = contact.trim();
     setSubmitError(null);
 
-    const resolvedName =
+    const resolvedName = cutGuestName(
       name.trim() ||
-      dbProfile?.display_name?.trim() ||
-      ownProfileName(profile, user?.id) ||
-      'Guest';
+        dbProfile?.display_name?.trim() ||
+        ownProfileName(profile, user?.id) ||
+        'Guest',
+    );
     const trimmedNote = note.trim();
 
     if (!user) {
@@ -371,6 +393,8 @@ export default function BookingReviewPage() {
         sessionId: selectedSession.id,
         adults: effectiveAdults,
         youths: effectiveYouths,
+        paymentMethod: 'free',
+        selectedOptions: selectedOptionInputs,
       },
       user.id,
       () =>
@@ -521,7 +545,10 @@ export default function BookingReviewPage() {
         </h1>
       </header>
 
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-8 pt-2">
+      <div
+        ref={scrollRef}
+        className="flex-1 space-y-5 overflow-y-auto px-5 pb-8 pt-2"
+      >
         {requiresSignIn && (
           <SignInNotice
             title={t('review.signInTitle')}
@@ -595,7 +622,14 @@ export default function BookingReviewPage() {
               className="mt-0.5 shrink-0"
               aria-hidden="true"
             />
-            <span>{bookingErrorText(t, submitError)}</span>
+            <span>
+              {bookingErrorText(t, submitError)}
+              {submitError === FREE_BOOKING_EXISTS && (
+                <Link to="/bookings" className="mt-1 block font-bold underline">
+                  {t('review.viewBookings')}
+                </Link>
+              )}
+            </span>
           </div>
         )}
       </div>

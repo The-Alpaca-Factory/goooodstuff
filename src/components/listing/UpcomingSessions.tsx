@@ -15,6 +15,7 @@ interface UpcomingSessionsProps {
   bookPath: string;
   origin: ListingOrigin;
   requiresSignIn?: boolean;
+  readOnly?: boolean;
 }
 
 export function UpcomingSessions({
@@ -22,6 +23,7 @@ export function UpcomingSessions({
   bookPath,
   origin,
   requiresSignIn = false,
+  readOnly = false,
 }: UpcomingSessionsProps) {
   const { t } = useListingTranslation();
   const language = useLanguage();
@@ -54,10 +56,12 @@ export function UpcomingSessions({
             session.dateIso,
           )}&time=${encodeURIComponent(session.startTime)}`;
 
-          return isFull ? (
+          return isFull || readOnly ? (
             <div
               key={session.id}
-              className="flex items-center justify-between gap-3 rounded-xl bg-secondary/70 px-3.5 py-2.5 opacity-70"
+              className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 ${
+                isFull ? 'bg-secondary/70 opacity-70' : 'border border-border'
+              }`}
             >
               <div>
                 <p className="text-[13px] font-bold text-foreground">
@@ -67,9 +71,19 @@ export function UpcomingSessions({
                   {session.startTime} – {session.endTime}
                 </p>
               </div>
-              <span className="rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
-                {t('sessions.soldOut')}
-              </span>
+              {isFull ? (
+                <span className="rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
+                  {t('sessions.soldOut')}
+                </span>
+              ) : (
+                <span className="text-[11px] font-bold text-muted-foreground">
+                  {t('sessions.seatsLeft', {
+                    count: session.remainingSeats,
+                    remaining: session.remainingSeats,
+                    capacity: session.capacity,
+                  })}
+                </span>
+              )}
             </div>
           ) : (
             <Link

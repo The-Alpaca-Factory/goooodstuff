@@ -102,7 +102,8 @@ function guest(
     sessionId: 's1',
     listingId: 'l1',
     studioId: 'st1',
-    startsAt: '2099-01-01T03:00:00.000Z',
+    // Already started, so Check-in is open
+    startsAt: new Date().toISOString(),
     endsAt: '2099-01-01T05:00:00.000Z',
     dbStatus,
     dbPaymentMethod: 'promptpay',
