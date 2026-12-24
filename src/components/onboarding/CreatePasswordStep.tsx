@@ -20,6 +20,7 @@ export interface CreatePasswordStepProps {
     email: string;
     value: string;
     statusMessage: string | null;
+    resending: boolean;
     onChange: (value: string) => void;
     onResend: () => void;
   };
@@ -206,7 +207,7 @@ export function CreatePasswordStep({
               />
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || emailCode.resending}
                 onClick={emailCode.onResend}
                 className="mt-3 cursor-pointer text-[14px] font-bold text-foreground transition hover:opacity-75 disabled:opacity-50"
               >

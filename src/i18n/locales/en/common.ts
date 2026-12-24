@@ -79,6 +79,10 @@ const common = {
     paused: "You're offline. Actions that need the internet are paused.",
     backOnline: 'Back online',
   },
+  connectionFailed: {
+    title: "Couldn't connect",
+    body: 'Check your connection and try again.',
+  },
   tryAgain: 'Try again',
   close: 'Close',
   back: 'Back',

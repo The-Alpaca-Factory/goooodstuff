@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
+import { ConnectionFailed } from '../components/ConnectionFailed';
 import { OfflineScreen } from '../components/OfflineScreen';
 import { useOnline } from '../hooks/useConnectivity';
 import { useOfflineCopy } from '../hooks/useOfflineCopy';
@@ -83,7 +84,8 @@ export default function TicketConfirmationPage() {
   const navigate = useNavigate();
   const notificationsReturn = getNotificationsReturn(location.state);
   const { showToast } = useAppStore();
-  const { authLoading, user, offlineUserId } = useAuthSession();
+  const { authLoading, user, offlineUserId, connectionFailed } =
+    useAuthSession();
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [copiedContact, setCopiedContact] = useState(false);
@@ -193,6 +195,8 @@ export default function TicketConfirmationPage() {
     return <LoadingScreen message={t('loading.ticket')} />;
   }
 
+  if (!booking && connectionFailed) return <ConnectionFailed />;
+
   if (!authLoading && !user && !booking && !offlineUserId) {
     const returnUrl = `${location.pathname}${location.search}`;
     return (
@@ -225,12 +229,7 @@ export default function TicketConfirmationPage() {
     );
   }
 
-  // Online with a saved session that waits for its refresh: the Ticket is not in the copy, so wait for the session, not a dead Retry
-  if (!booking && !user && offlineUserId && online) {
-    return <LoadingScreen message={t('loading.ticket')} />;
-  }
-
-  if (!booking && ((!user && offlineUserId) || (!online && fetchError))) {
+  if (!booking && !online && fetchError) {
     return (
       <OfflineScreen onRetry={() => void query.refetch()} what="your Ticket" />
     );
