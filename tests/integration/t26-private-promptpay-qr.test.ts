@@ -259,6 +259,44 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
     expect(data.promptpay_id).toMatch(/^x-xxxx-xxxxx-/);
   });
 
+  it.each([
+    ['full-width digits', '１２３４５６７８９０１２３'],
+    ['Persian digits', '۱۲۳۴۵۶۷۸۹۰۱۲۳'],
+    ['Arabic-Indic digits', '١٢٣٤٥٦٧٨٩٠١٢٣'],
+    ['digits from mixed scripts', '1２۳٤๕६７8९0１۲٣'],
+    ['full-width digits with dashes', '１-２３４５-６７８９０-１２-３'],
+    ['Persian digits with spaces', '۱ ۲۳۴۵ ۶۷۸۹۰ ۱۲ ۳'],
+    // Outside the Basic Multilingual Plane
+    ['mathematical digits', '𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗𝟎𝟏𝟐𝟑'],
+  ])('masks a national ID typed in %s', async (_name, typed) => {
+    const guest = await users.createUser({ label: 't26-script' });
+    const { id } = await listing({
+      promptpay_id: typed,
+      promptpay_target_type: null,
+      promptpay_target: null,
+    });
+    const { data } = await details(guest, id);
+    expect(data.promptpay_id).toBe('x-xxxx-xxxxx-12-3');
+    expect(data.promptpay_id_masked).toBe(true);
+  });
+
+  it.each([PHONE, '081-234-5678', '۰۸۱ ۲۳۴ ۵۶۷۸', '０８１２３４５６７８'])(
+    'keeps the phone number %s and the account name as typed',
+    async (typed) => {
+      const guest = await users.createUser({ label: 't26-short' });
+      const { id } = await listing({
+        promptpay_id: typed,
+        promptpay_account_name: 'คุณ Clay ๒ Studio',
+        promptpay_target_type: null,
+        promptpay_target: null,
+      });
+      const { data } = await details(guest, id);
+      expect(data.promptpay_id).toBe(typed);
+      expect(data.promptpay_id_masked).toBe(false);
+      expect(data.account_name).toBe('คุณ Clay ๒ Studio');
+    },
+  );
+
   it('keeps a 15-digit e-wallet ID in full', async () => {
     const guest = await users.createUser({ label: 't26-ewallet' });
     const { id } = await listing(
@@ -566,7 +604,10 @@ describe('T26 (#512): private Static PromptPay QRs', () => {
         const called = await client.rpc('listing_payment_destination', {
           l: { id: listingId, studio_id: studioId },
         });
-        expect(called.error, who).not.toBeNull();
+        // The function grant itself: the column rules would also refuse, later
+        expect(called.error?.message, who).toBe(
+          'permission denied for function listing_payment_destination',
+        );
         const filtered = await client
           .from('listings')
           .select('id')
