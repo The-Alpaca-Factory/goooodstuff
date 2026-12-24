@@ -337,6 +337,9 @@ isOneToOne: false
 "backfill_booking_promptpay_targets":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"booking_option_quantities":
+{ Args: { "p_options": Json }; Returns: Json
+                           },
 "can_read_payment_qr":
 { Args: { "p_name": string }; Returns: boolean
                            },

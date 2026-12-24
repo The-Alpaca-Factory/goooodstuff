@@ -62,6 +62,7 @@ const booking = {
     continue: 'CONTINUE',
   },
   review: {
+    viewBookings: 'View My Bookings',
     back: 'Back to date selection',
     title: 'Review Booking',
     signInTitle: 'Sign in to confirm your booking',
@@ -380,6 +381,7 @@ const booking = {
     cancelled: 'cancelled',
   },
   error: {
+    freeExists: 'You already have a free booking for this session',
     general: 'Something went wrong. Please try again.',
     contactRequired:
       'Please enter your Thai phone number or LINE ID so the Host can reach you.',

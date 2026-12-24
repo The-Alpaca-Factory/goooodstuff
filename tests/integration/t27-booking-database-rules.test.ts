@@ -128,4 +128,70 @@ describe('Booking database rules (#692 #694 #695 #697 #699 #701)', () => {
       expect(b.error).toBeNull();
     });
   });
+
+  describe('#694 an earlier Booking and a free request', () => {
+    it('makes a second Booking after a paid one and takes its Seats', async () => {
+      const { sessionId } = await setup(PACKAGE_LISTING);
+      const guest = await newGuest();
+      const first = await paid(guest, sessionId, { p_selected_options: FULL });
+      expect(first.error).toBeNull();
+
+      const second = await free(guest, sessionId, {
+        p_selected_options: TASTER,
+      });
+
+      expect(second.error).toBeNull();
+      expect(second.data.id).not.toBe(first.data.id);
+      expect(second.data.payment_method).toBe('free');
+      expect(await seats(sessionId)).toBe(2);
+    });
+
+    it('returns the same Booking for an identical repeat, with a changed name or note', async () => {
+      const { sessionId } = await setup(PACKAGE_LISTING);
+      const guest = await newGuest();
+      const first = await free(guest, sessionId, {
+        p_selected_options: TASTER,
+      });
+
+      const repeat = await free(guest, sessionId, {
+        p_selected_options: TASTER,
+        p_guest_name: 'Other name',
+        p_guest_note: 'Other note',
+      });
+
+      expect(repeat.error).toBeNull();
+      expect(repeat.data.id).toBe(first.data.id);
+      expect(await seats(sessionId)).toBe(1);
+    });
+
+    it('refuses a free request for different Seats or packages', async () => {
+      const plain = await setup({ youth_allowed: true });
+      const packaged = await setup({
+        ...PACKAGE_LISTING,
+        pricing_options: [...PACKAGES, { ...PACKAGES[0], id: 'other' }],
+      });
+      const guest = await newGuest();
+      await free(guest, plain.sessionId);
+      await free(guest, packaged.sessionId, { p_selected_options: TASTER });
+
+      const results = [
+        await free(guest, plain.sessionId, { p_adults: 2 }),
+        await free(guest, plain.sessionId, { p_adults: 0, p_youths: 1 }),
+        await free(guest, packaged.sessionId, {
+          p_selected_options: [{ id: 'other', quantity: 1 }],
+        }),
+        await free(guest, packaged.sessionId, {
+          p_selected_options: [{ id: 'taster', quantity: 2 }],
+        }),
+      ];
+
+      for (const res of results) {
+        expect(res.error?.message).toBe(
+          'You already have a free booking for this session',
+        );
+      }
+      expect(await seats(plain.sessionId)).toBe(1);
+      expect(await seats(packaged.sessionId)).toBe(1);
+    });
+  });
 });

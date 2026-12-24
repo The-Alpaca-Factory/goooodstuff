@@ -57,6 +57,7 @@ const bookingFunctions: Record<string, Keys<typeof booking.error>> = {
     'This session has already started': 'sessionStarted',
     'Not enough seats left for this session (2 remaining)': 'notEnoughSeats',
     'Please select at least one package option.': 'pickPackage',
+    'You already have a free booking for this session': 'freeExists',
   },
   create_paid_booking: {
     'Authentication required to create a booking': 'authBook',

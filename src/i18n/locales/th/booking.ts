@@ -63,6 +63,7 @@ const booking: SameKeys<typeof en> = {
     continue: 'ดำเนินการต่อ',
   },
   review: {
+    viewBookings: 'ดูการจองของฉัน',
     back: 'กลับไปเลือกวันที่',
     title: 'ตรวจสอบการจอง',
     signInTitle: 'เข้าสู่ระบบเพื่อยืนยันการจอง',
@@ -363,6 +364,7 @@ const booking: SameKeys<typeof en> = {
     cancelled: 'ยกเลิกแล้ว',
   },
   error: {
+    freeExists: 'คุณมีการจองฟรีสำหรับรอบนี้อยู่แล้ว',
     general: 'เกิดข้อผิดพลาด กรุณาลองอีกครั้ง',
     contactRequired: 'กรุณากรอกเบอร์โทรศัพท์ในไทยหรือ LINE ID เพื่อให้โฮสต์ติดต่อคุณได้',
     noHostQr: 'โฮสต์ยังไม่ได้อัปโหลด QR พร้อมเพย์ กรุณาเลือกกิจกรรมอื่น',

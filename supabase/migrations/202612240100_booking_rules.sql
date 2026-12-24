@@ -1,6 +1,22 @@
 -- Booking rules the database now holds: #692, #694, #695, #697, #699 and #701.
 -- Signatures and grants are unchanged (create or replace), so the live frontend keeps working.
 
+-- Package Option ids and quantities, in one order, to compare two orders (#694).
+create or replace function public.booking_option_quantities(p_options jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = public
+as $$
+  select coalesce(
+           jsonb_agg(jsonb_build_array(trim(o ->> 'id'), o -> 'quantity') order by trim(o ->> 'id')),
+           '[]'::jsonb
+         )
+    from jsonb_array_elements(coalesce(p_options, '[]'::jsonb)) as o
+$$;
+
+revoke all on function public.booking_option_quantities(jsonb) from public, anon, authenticated;
+
 create or replace function public.create_free_booking(
   p_session_id uuid,
   p_adults integer,
@@ -96,17 +112,26 @@ begin
       using errcode = 'P0002';
   end if;
 
-  -- One live (confirmed or checked in) free Booking per Guest per Session: a repeat request returns it and takes no Seats.
+  -- One live free Booking per Guest per Session: an identical repeat returns it and takes no Seats (#480, #694).
   select b.*
     into v_booking
     from public.bookings b
    where b.session_id = p_session_id
      and b.guest_user_id = v_user_id
+     and b.payment_method = 'free'
      and b.status in ('confirmed', 'checked_in')
    order by b.created_at
    limit 1;
 
   if found then
+    -- A package order sets its own Seats, so only the packages are compared then
+    if public.booking_option_quantities(p_selected_options)
+         <> public.booking_option_quantities(v_booking.selected_options)
+       or (not v_has_selected_options
+           and (v_adults, v_youths) <> (v_booking.adults, v_booking.youths)) then
+      raise exception 'You already have a free booking for this session'
+        using errcode = '23505';
+    end if;
     return v_booking;
   end if;
 

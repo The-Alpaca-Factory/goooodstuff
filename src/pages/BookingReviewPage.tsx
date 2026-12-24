@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { track } from '../services/analytics';
 import {
+  Link,
   useLocation,
   useNavigate,
   useParams,
@@ -69,6 +70,8 @@ import {
 
 const CONFIRM_FAILED =
   'Unable to confirm your booking right now. Please try again.';
+
+const FREE_BOOKING_EXISTS = 'You already have a free booking for this session';
 
 export default function BookingReviewPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -609,7 +612,14 @@ export default function BookingReviewPage() {
               className="mt-0.5 shrink-0"
               aria-hidden="true"
             />
-            <span>{bookingErrorText(t, submitError)}</span>
+            <span>
+              {bookingErrorText(t, submitError)}
+              {submitError === FREE_BOOKING_EXISTS && (
+                <Link to="/bookings" className="mt-1 block font-bold underline">
+                  {t('review.viewBookings')}
+                </Link>
+              )}
+            </span>
           </div>
         )}
       </div>
