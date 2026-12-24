@@ -93,6 +93,7 @@ export function PromptPayQrUploader({
 }: PromptPayQrUploaderProps) {
   const { t } = useHostListingTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const accountNameRef = useRef<HTMLInputElement>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [draftAccountName, setDraftAccountName] = useState(
@@ -155,7 +156,8 @@ export function PromptPayQrUploader({
       const qrImageUrl = uploaded.url;
       onChange({
         qrImageUrl,
-        accountName: draftAccountName.trim() || undefined,
+        // The DOM value: the name can change while the upload runs
+        accountName: accountNameRef.current?.value.trim() || undefined,
         ...(target
           ? {
               promptPayTarget: target,
@@ -335,6 +337,7 @@ export function PromptPayQrUploader({
             {t('qr.accountName')}
           </label>
           <input
+            ref={accountNameRef}
             id={accountNameId}
             type="text"
             value={draftAccountName}

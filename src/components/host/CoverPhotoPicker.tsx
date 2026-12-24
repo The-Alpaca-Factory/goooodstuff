@@ -12,7 +12,8 @@ import { hostErrorText } from '../../i18n/hostText';
 
 interface CoverPhotoPickerProps {
   images: ListingImage[];
-  onChange: (images: ListingImage[]) => void;
+  /** An update, not a list: an upload ends after later removes and cover changes */
+  onChange: (update: (current: ListingImage[]) => ListingImage[]) => void;
   onUploadStart: StartUpload;
   isSaving: boolean;
   error?: string;
@@ -39,14 +40,15 @@ export function CoverPhotoPicker({
 
   const handleRemove = (index: number) => {
     setSelectionNotice(null);
-    onChange(images.filter((_, i) => i !== index));
+    onChange((current) => current.filter((_, i) => i !== index));
   };
 
   const handleMakeCover = (index: number) => {
     if (index <= 0 || index >= images.length) return;
-    const chosen = images[index];
-    const rest = images.filter((_, i) => i !== index);
-    onChange([chosen, ...rest]);
+    onChange((current) => [
+      current[index],
+      ...current.filter((_, i) => i !== index),
+    ]);
   };
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -124,7 +126,9 @@ export function CoverPhotoPicker({
       }
 
       if (uploadedImages.length > 0) {
-        onChange([...images, ...uploadedImages].slice(0, MAX_LISTING_PHOTOS));
+        onChange((current) =>
+          [...current, ...uploadedImages].slice(0, MAX_LISTING_PHOTOS),
+        );
       }
 
       if (firstFailure) {
