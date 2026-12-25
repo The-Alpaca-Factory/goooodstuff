@@ -19,6 +19,12 @@ const mocks = vi.hoisted(() => ({
   updateUser: vi.fn(),
   reauthenticate: vi.fn(async () => ({ error: null })),
 }));
+vi.mock('../../src/hooks/useSignInProviders', () => ({
+  useSignInProviders: () => ['google'],
+}));
+vi.mock('../../src/hooks/useExistingAccount', () => ({
+  useExistingAccount: () => ({ pending: false, error: null, start: () => {} }),
+}));
 vi.mock('../../src/store/auth', () => ({
   useAuthSession: () => mocks.auth,
   useAccount: () => mocks.account,

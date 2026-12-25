@@ -24,6 +24,12 @@ const mocks = vi.hoisted(() => ({
   auth: {} as Record<string, unknown>,
 }));
 
+vi.mock('../../src/hooks/useSignInProviders', () => ({
+  useSignInProviders: () => ['google'],
+}));
+vi.mock('../../src/hooks/useExistingAccount', () => ({
+  useExistingAccount: () => ({ pending: false, error: null, start: () => {} }),
+}));
 vi.mock('../../src/services/analytics', () => ({ track: mocks.track }));
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
@@ -449,7 +455,7 @@ describe('HostOnboardingPage email OTP', () => {
     });
     await mount('/onboarding/host', () => createElement(HostOnboardingPage));
     await clickButton('Continue with Google');
-    expect(mocks.signInWithGoogle).toHaveBeenCalledWith();
+    expect(mocks.signInWithGoogle).toHaveBeenCalledWith(undefined);
     expect(alertText()).toBe('Could not complete sign-in. Please try again.');
     const google = [...container.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Continue with Google'),

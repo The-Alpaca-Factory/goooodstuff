@@ -1,7 +1,8 @@
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
-import { LoginGoogleButton } from '../auth/LoginGoogleButton';
+import { SignInButtons } from '../auth/SignInButtons';
+import type { OAuthLoginMethod } from '../../checkout/checkout';
 import { LoginOrDivider } from '../auth/LoginOrDivider';
 import { EXAMPLE_GUEST_EMAIL } from '../../utils/emailContactValidation';
 import { useAccountTranslation } from '../../i18n/useAccountTranslation';
@@ -10,24 +11,26 @@ import { useAuthMessage } from '../../i18n/useAuthMessage';
 export interface SignUpMethodStepProps {
   email: string;
   submitting: boolean;
-  googleLoading: boolean;
+  providers: OAuthLoginMethod[];
+  loadingProvider: OAuthLoginMethod | null;
   error: string | null;
   oauthError: string | null;
   loginHref: string;
   onChangeEmail: (email: string) => void;
-  onGoogleSignUp: () => void;
+  onSelectProvider: (provider: OAuthLoginMethod) => void;
   onSubmitEmail: (e: FormEvent<HTMLFormElement>) => void;
 }
 
 export function SignUpMethodStep({
   email,
   submitting,
-  googleLoading,
+  providers,
+  loadingProvider,
   error,
   oauthError,
   loginHref,
   onChangeEmail,
-  onGoogleSignUp,
+  onSelectProvider,
   onSubmitEmail,
 }: SignUpMethodStepProps) {
   const { t } = useAccountTranslation();
@@ -49,26 +52,13 @@ export function SignUpMethodStep({
         </p>
 
         <div className="mt-6 flex flex-col gap-4">
-          <div>
-            <LoginGoogleButton
-              loading={googleLoading}
-              label={t('signup.google')}
-              onClick={onGoogleSignUp}
-            />
-            {oauthError && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/8 px-3.5 py-2.5 text-[12.5px] font-medium leading-snug text-destructive"
-              >
-                <AlertCircle
-                  size={15}
-                  className="mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
-                <span>{authMessage(oauthError)}</span>
-              </div>
-            )}
-          </div>
+          <SignInButtons
+            providers={providers}
+            loadingProvider={loadingProvider}
+            googleLabel={t('signup.google')}
+            error={oauthError}
+            onSelect={onSelectProvider}
+          />
 
           <LoginOrDivider />
 

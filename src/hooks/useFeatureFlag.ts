@@ -13,8 +13,13 @@ export function useFeatureFlag(key: FeatureFlagKey): boolean {
 
 // Undefined until the Worker answers, for a caller that must tell "off" from "not known yet"
 export function useFeatureFlagAnswer(key: FeatureFlagKey): boolean | undefined {
+  const { data } = useFeatureFlagsQuery();
+  return data ? data[key] === true : undefined;
+}
+
+export function useFeatureFlagsQuery() {
   const { authLoading, user } = useAuthSession();
-  const { data } = useQuery({
+  return useQuery({
     // The key changes on sign-in and sign-out, which refetches the flags for the new User
     queryKey: queryKeys.featureFlags(user?.id ?? null),
     queryFn: () => fetchFeatureFlags(),
@@ -22,5 +27,4 @@ export function useFeatureFlagAnswer(key: FeatureFlagKey): boolean | undefined {
     staleTime: FEATURE_FLAGS_STALE_MS,
     retry: false,
   });
-  return data ? data[key] === true : undefined;
 }

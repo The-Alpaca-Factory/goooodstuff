@@ -14,7 +14,8 @@ const account = {
     linkExpired: 'Email link is invalid or has expired',
     signInCancelled: 'Sign-in was cancelled. You can try again anytime.',
     signInFailed: 'Could not complete sign-in. Please try again.',
-    identityInUse: 'This login already belongs to another account.',
+    identityInUse:
+      'This Facebook or LINE login is already connected to a Goooodstuff account. Use another one.',
     emailInUse: 'This email is already used by another account.',
     emailUnverified:
       'Check your email to confirm your address, then sign in again.',
@@ -64,8 +65,21 @@ const account = {
     forgot: 'Forgot password?',
     noAccount: "Don't have an account yet?",
     signUp: 'Sign up',
-    redirecting: 'Redirecting to Google…',
+    redirecting: 'Redirecting to {{provider}}…',
     or: 'or',
+  },
+  providers: {
+    line: 'Log in with LINE',
+    facebook: 'Continue with Facebook',
+    inAppGoogle: 'To use Google, open this page in Safari or Chrome.',
+  },
+  existingAccount: {
+    action: 'I already have an account',
+    working: 'Please wait…',
+    hint: 'Log in the way you used before. Then connect LINE or Facebook in My Profile.',
+    notEmpty: 'We could not do this now. You can continue with this account.',
+    failed:
+      'We could not do this. Check your connection and try again, or continue with this account.',
   },
   header: {
     progress: 'Sign up progress',

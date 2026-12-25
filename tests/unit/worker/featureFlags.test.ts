@@ -45,6 +45,8 @@ describe('evaluateFlags', () => {
       'schedule-import': true,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
   });
 
@@ -58,7 +60,13 @@ describe('evaluateFlags', () => {
       api_key: 'phc_test',
       distinct_id: 'user-1',
       person_properties: { environment: 'dev' },
-      flag_keys_to_evaluate: ['schedule-import', 'slip-check', 'thai-language'],
+      flag_keys_to_evaluate: [
+        'schedule-import',
+        'slip-check',
+        'thai-language',
+        'line-sign-in',
+        'facebook-sign-in',
+      ],
       geoip_disable: true,
     });
   });
@@ -79,6 +87,8 @@ describe('evaluateFlags', () => {
       'schedule-import': false,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
   });
 
@@ -91,6 +101,8 @@ describe('evaluateFlags', () => {
       'schedule-import': false,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
     expect(doFetch).not.toHaveBeenCalled();
   });
@@ -125,6 +137,8 @@ describe('evaluateFlags', () => {
       'schedule-import': false,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
     const [event] = captureCalls(doFetch);
     expect(event).toMatchObject({
@@ -147,6 +161,8 @@ describe('evaluateFlags', () => {
       'schedule-import': false,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
     expect(captureCalls(doFetch)[0].properties.reason).toBe('network');
   });
@@ -168,6 +184,8 @@ describe('evaluateFlags', () => {
       'schedule-import': false,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
     expect(captureCalls(doFetch)[0].properties.reason).toBe('timeout');
   });
@@ -210,6 +228,8 @@ describe('evaluateFlags', () => {
       'schedule-import': true,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
   });
 
@@ -220,6 +240,8 @@ describe('evaluateFlags', () => {
       'schedule-import': true,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
   });
 
@@ -239,6 +261,8 @@ describe('evaluateFlags', () => {
       'schedule-import': false,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
   });
 });

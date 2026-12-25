@@ -69,6 +69,11 @@
   --destructive: #dc2626;
 
   --promptpay: #113566;
+  /* Fixed by the LINE Login button rules */
+  --line: #06c755;
+  --line-foreground: #ffffff;
+  --line-disabled-border: #e5e5e5;
+  --line-disabled-ink: #1e1e1e;
   --success: #18a832;
   --success-foreground: #117a24;
   --star: #d97706;

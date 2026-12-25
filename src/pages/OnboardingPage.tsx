@@ -11,6 +11,10 @@ import { useAuthActions } from '../store/useAuthActions';
 import type { UserRole } from '../types';
 import { useAuthFormState } from '../hooks/useAuthFormState';
 import { useEmailOtp } from '../hooks/useEmailOtp';
+import { useExistingAccount } from '../hooks/useExistingAccount';
+import { useProviderSignIn } from '../hooks/useProviderSignIn';
+import { useSignInProviders } from '../hooks/useSignInProviders';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
 import { readOnboardingDraft } from '../utils/onboardingDraft';
 import {
@@ -18,6 +22,11 @@ import {
   passwordsMatch,
 } from '../utils/passwordValidation';
 import { isPasswordPending } from '../utils/passwordPending';
+import {
+  getSignInMethod,
+  isSocialOnlyUser,
+  type SignInMethod,
+} from '../utils/signInMethod';
 import { EXAMPLE_GUEST_EMAIL } from '../utils/emailContactValidation';
 import { useAccountTranslation } from '../i18n/useAccountTranslation';
 
@@ -29,20 +38,16 @@ export function OnboardingPage() {
   const navigate = useNavigate();
   const { user } = useAuthSession();
   const { dbProfile } = useAccount();
-  const {
-    sendEmailOtp,
-    verifyEmailOtp,
-    updatePassword,
-    sendPasswordCode,
-    signInWithGoogle,
-  } = useAuthActions();
+  const { sendEmailOtp, verifyEmailOtp, updatePassword, sendPasswordCode } =
+    useAuthActions();
+  const providers = useSignInProviders();
   const hydratedRef = useRef(false);
 
   const initialDraft = readOnboardingDraft(location.state);
   const redirectPath = resolveAuthRedirect(location.search, location.state);
 
-  const [authMethod, setAuthMethod] = useState<'email' | 'google'>(
-    () => initialDraft?.authMethod ?? (user ? 'google' : 'email'),
+  const [authMethod, setAuthMethod] = useState<SignInMethod>(
+    () => initialDraft?.authMethod ?? getSignInMethod(user),
   );
   const [email, setEmail] = useState(
     () =>
@@ -81,15 +86,12 @@ export function OnboardingPage() {
     needsPassword && step !== 'verify' ? 'password' : step;
 
   const form = useAuthFormState();
-  const {
-    error,
-    setError,
-    setOauthError,
-    statusMessage,
-    setStatusMessage,
-    setSubmitting,
-    setGoogleLoading,
-  } = form;
+  const { error, setError, statusMessage, setStatusMessage, setSubmitting } =
+    form;
+  const signInWithProvider = useProviderSignIn(form, redirectPath);
+  const existingAccount = useExistingAccount(redirectPath);
+  const offerExistingAccount =
+    isSocialOnlyUser(user) && dbProfile?.onboarding_completed === false;
   const otp = useEmailOtp({
     form,
     exampleEmail: EXAMPLE_GUEST_EMAIL,
@@ -143,18 +145,6 @@ export function OnboardingPage() {
       return;
     }
     navigate('/discover', { replace: true });
-  };
-
-  const handleGoogleSignUp = async () => {
-    setError(null);
-    setOauthError(null);
-
-    setGoogleLoading(true);
-    const { error: nextOAuthError } = await signInWithGoogle(redirectPath);
-    if (nextOAuthError) {
-      setGoogleLoading(false);
-      setOauthError(nextOAuthError);
-    }
   };
 
   const handleSubmitEmail = async (e: FormEvent<HTMLFormElement>) => {
@@ -257,14 +247,20 @@ export function OnboardingPage() {
       <OnboardingHeader
         onBack={handleBack}
         backLabel={backLabel}
+        backDisabled={existingAccount.pending}
         progressPercent={progressPercent}
       />
 
-      {shownStep === 'signup' && (
+      {shownStep === 'signup' && !providers && (
+        <LoadingScreen message={t('common:loading')} />
+      )}
+
+      {shownStep === 'signup' && providers && (
         <SignUpMethodStep
           email={email}
           submitting={form.submitting}
-          googleLoading={form.googleLoading}
+          providers={providers}
+          loadingProvider={form.loadingProvider}
           error={error}
           oauthError={form.oauthError}
           loginHref={loginHref}
@@ -272,7 +268,7 @@ export function OnboardingPage() {
             setEmail(value);
             form.clearErrorOnEdit();
           }}
-          onGoogleSignUp={() => void handleGoogleSignUp()}
+          onSelectProvider={(provider) => void signInWithProvider(provider)}
           onSubmitEmail={(e) => void handleSubmitEmail(e)}
         />
       )}
@@ -329,6 +325,12 @@ export function OnboardingPage() {
           onChangeName={setName}
           onContinue={() => setStep('role')}
           loginHref={loginHref}
+          // Sign-out ends the offer before the page moves on, so a running delete keeps it
+          existingAccount={
+            offerExistingAccount || existingAccount.pending
+              ? existingAccount
+              : undefined
+          }
         />
       )}
 

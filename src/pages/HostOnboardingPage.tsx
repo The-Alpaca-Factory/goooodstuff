@@ -6,6 +6,8 @@ import { useAppStore } from '../store/appStore';
 import { useAuthFormState } from '../hooks/useAuthFormState';
 import { useHostAccountForm } from '../hooks/useHostAccountForm';
 import { useEmailOtp } from '../hooks/useEmailOtp';
+import { useProviderSignIn } from '../hooks/useProviderSignIn';
+import { useSignInProviders } from '../hooks/useSignInProviders';
 import { useStudioOnboardingForm } from '../hooks/useStudioOnboardingForm';
 import { useAuthSession, useAccount } from '../store/auth';
 import type { StudioAddress } from '../types';
@@ -40,7 +42,8 @@ export function HostOnboardingPage() {
   const { authLoading, user } = useAuthSession();
   const { dbProfile, dbStudio, saveProfileToDb, refreshProfileAndStudio } =
     useAccount();
-  const { sendEmailOtp, verifyEmailOtp, signInWithGoogle } = useAuthActions();
+  const { sendEmailOtp, verifyEmailOtp } = useAuthActions();
+  const providers = useSignInProviders();
 
   const initialDraft = readOnboardingDraft(location.state);
   const initialName =
@@ -66,6 +69,7 @@ export function HostOnboardingPage() {
   } = studio;
 
   const form = useAuthFormState();
+  const signInWithProvider = useProviderSignIn(form);
   const otp = useEmailOtp({
     form,
     exampleEmail: EXAMPLE_HOST_EMAIL,
@@ -140,16 +144,6 @@ export function HostOnboardingPage() {
     showToast(t('host.verifiedToast'));
     if (name.trim()) {
       setStep('studioName');
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    form.setError(null);
-    form.setGoogleLoading(true);
-    const { error } = await signInWithGoogle();
-    form.setGoogleLoading(false);
-    if (error) {
-      form.setError(error);
     }
   };
 
@@ -305,7 +299,7 @@ export function HostOnboardingPage() {
       )}
 
       {step === 'account' &&
-        (authLoading ? (
+        (authLoading || (needsAuthOnStep1 && !providers) ? (
           <LoadingScreen message={t('common:justAMoment')} />
         ) : needsAuthOnStep1 ? (
           <HostEmailAuthStep
@@ -315,7 +309,9 @@ export function HostOnboardingPage() {
             authError={form.error}
             authInfo={form.statusMessage}
             authSubmitting={form.submitting}
-            googleLoading={form.googleLoading}
+            providers={providers ?? []}
+            loadingProvider={form.loadingProvider}
+            oauthError={form.oauthError}
             onAuthEmailChange={(value) => {
               setAuthEmail(value);
               form.clearErrorOnEdit();
@@ -326,8 +322,8 @@ export function HostOnboardingPage() {
             onResendOtp={() => {
               void otp.resend(authEmail);
             }}
-            onGoogleSignIn={() => {
-              void handleGoogleSignIn();
+            onSelectProvider={(provider) => {
+              void signInWithProvider(provider);
             }}
             onChangeEmail={otp.restart}
           />
