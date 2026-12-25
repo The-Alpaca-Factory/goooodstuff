@@ -230,6 +230,7 @@ beforeEach(() => {
   mocks.auth = {
     authLoading: false,
     user: { id: 'u1' },
+    getUserId: () => 'u1',
     dbProfile: null,
     dbStudio: null,
   };
@@ -411,6 +412,15 @@ describe('Listing form: the QR confirmation dialog', () => {
   const waitOutShield = () =>
     act(() => new Promise<void>((r) => setTimeout(r, 450)));
 
+  // The confirmed save does not go through the form, so its own submit flag is off
+  it('disables Back during the confirmed save', async () => {
+    delaySave();
+    await open();
+    expect(labelled('Back to Host Studio').disabled).toBe(false);
+    await press('CONFIRM AND SAVE');
+    expect(labelled('Back to Host Studio').disabled).toBe(true);
+  });
+
   it('returns focus to Save Changes after Cancel', async () => {
     await open();
     await press('CANCEL');
@@ -521,7 +531,7 @@ describe('Listing form: files while a save runs', () => {
     await endSave();
 
     expect(mocks.showToast.mock.calls).toEqual([
-      ['Workshop changes published. The new file was not added.'],
+      ['Clay A was saved. The new file was not added.'],
     ]);
   });
 

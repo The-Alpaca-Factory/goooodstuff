@@ -9,6 +9,8 @@ const th: SameKeys<typeof hostListing> = {
     publishedToDiscover: 'เผยแพร่กิจกรรมสู่หน้าสำรวจแล้ว',
     savedDraft: 'บันทึกกิจกรรมเป็นฉบับร่างแล้ว',
     fileNotAdded: '{{message}} ไฟล์ใหม่ไม่ได้ถูกเพิ่ม',
+    savedAfterClose: 'บันทึก {{title}} แล้ว',
+    notSavedAfterClose: 'บันทึก {{title}} ไม่สำเร็จ',
     notFoundBody: 'ไม่พบกิจกรรมนี้ในโฮสต์สตูดิโอของคุณ อาจถูกลบไปแล้ว',
     loading: 'กำลังโหลดกิจกรรม...',
   },

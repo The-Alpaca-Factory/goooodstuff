@@ -131,7 +131,7 @@ function ListingFormScreen({
   const goToStudio = () =>
     navigate('/host', justOnboarded ? { state: { justOnboarded: true } } : {});
   const { showToast } = useAppStore();
-  const { user, authLoading } = useAuthSession();
+  const { user, authLoading, getUserId } = useAuthSession();
   const dbStudio = useOwnDbStudio();
 
   const isEditMode = Boolean(slug);
@@ -148,6 +148,17 @@ function ListingFormScreen({
   } | null>(null);
 
   const { isUploading, runningRef, startUpload } = useUploadTracker();
+
+  // A save can end after this form closed: then it must not move the Host
+  const openRef = useRef(true);
+  useEffect(() => {
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
+  // Only a save from this form: isSubmitting also covers one from an earlier Listing
+  const [isSavingHere, setIsSavingHere] = useState(false);
 
   const afterSaveRedirectRef = useRef<string | null>(null);
   const saveChangesRef = useRef<HTMLButtonElement>(null);
@@ -306,6 +317,18 @@ function ListingFormScreen({
       ...getSessionHistory(),
     };
 
+    // False when another User is signed in: the message would name the earlier User's Listing
+    const tellClosedSave = (
+      key: 'form.savedAfterClose' | 'form.notSavedAfterClose',
+      fileRefused = false,
+    ) => {
+      if (getUserId() !== userId) return;
+      const message = t(key, {
+        title: values.title.trim() || t('summary.untitled'),
+      });
+      showToast(fileRefused ? t('form.fileNotAdded', { message }) : message);
+    };
+
     const result =
       isEditMode && existingListing?.id
         ? await updateListingWithSessions(existingListing.id, dbInput)
@@ -320,6 +343,7 @@ function ListingFormScreen({
       setSubmitError(
         result.error || 'Unable to save workshop. Please try again.',
       );
+      if (!openRef.current) tellClosedSave('form.notSavedAfterClose');
       return;
     }
 
@@ -366,6 +390,10 @@ function ListingFormScreen({
     }
     if (existingListing?.slug) invalidateListingCache(existingListing.slug);
     if (result.listing.slug) invalidateListingCache(result.listing.slug);
+    if (!openRef.current) {
+      tellClosedSave('form.savedAfterClose', fileRefusedRef.current);
+      return;
+    }
     const savedMessage =
       targetStatus === 'published'
         ? isEditMode
@@ -395,11 +423,13 @@ function ListingFormScreen({
     saveRunningRef.current = true;
     fileRefusedRef.current = false;
     setIsSubmitting(true);
+    setIsSavingHere(true);
     try {
       await persistListing(values, targetStatus);
     } finally {
       saveRunningRef.current = false;
       setIsSubmitting(false);
+      setIsSavingHere(false);
     }
   };
 
@@ -613,6 +643,7 @@ function ListingFormScreen({
           stepErrors={stepErrors}
           onStepChange={handleStepChange}
           onBack={goToStudio}
+          isSaving={isSavingHere || formSubmitting}
         />
 
         <div
