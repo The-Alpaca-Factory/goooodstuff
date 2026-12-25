@@ -28,11 +28,6 @@ const common = {
     'Saphan Khwai': 'Saphan Khwai',
     'Phra Nakhon': 'Phra Nakhon',
   },
-  welcome: {
-    start: 'GET THE GOOOODSTUFF',
-    logIn: 'LOG IN',
-    continueAsGuest: 'Continue as guest',
-  },
   loading: 'Loading...',
   justAMoment: 'Just a moment…',
   errors: {

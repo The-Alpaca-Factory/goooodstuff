@@ -28,7 +28,7 @@ import { UpdateBanner } from './components/UpdateBanner';
 import { ToastHost } from './components/ToastHost';
 import { ListingHeroPlaceholder } from './components/listing/ListingHeroImage';
 import { readInjectedListingHero } from './services/listingHero';
-import WelcomePage from './pages/WelcomePage';
+import LandingPage from './pages/LandingPage';
 import DiscoverPage from './pages/DiscoverPage';
 
 const OnboardingPage = lazyPage(() => import('./pages/OnboardingPage'));
@@ -120,7 +120,7 @@ export default function App() {
               <PageErrorBoundary>
                 <Suspense fallback={<PageFallback />}>
                   <Routes>
-                    <Route path="/" element={<WelcomePage />} />
+                    <Route path="/" element={<LandingPage />} />
                     <Route path="/onboarding" element={<OnboardingPage />} />
                     <Route
                       path="/onboarding/explore"

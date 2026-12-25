@@ -322,3 +322,8 @@
     animation: none;
   }
 }
+
+/* A toast must not sit behind the Discover sign-up bar */
+:has([data-signup-bar]) > [data-toast] {
+  bottom: calc(env(safe-area-inset-bottom) + 8rem);
+}

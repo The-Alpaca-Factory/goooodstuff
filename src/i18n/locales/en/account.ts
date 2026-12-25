@@ -46,7 +46,6 @@ const account = {
     sending: 'SENDING...',
     sendCode: 'SEND CODE',
     backToDiscover: 'Back to Discover',
-    backToWelcome: 'Back to welcome',
     signingIn: 'Signing you in…',
     signInToBook: 'Sign in to book',
     logIn: 'Log in',
@@ -69,7 +68,7 @@ const account = {
     explorerProgress: 'Explorer sign up progress',
   },
   back: {
-    welcome: 'Back to welcome',
+    discover: 'Back to Discover',
     signUp: 'Back to sign up',
     previousStep: 'Back to previous step',
     name: 'Back to your name',

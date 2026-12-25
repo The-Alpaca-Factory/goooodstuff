@@ -126,7 +126,7 @@ export function OnboardingPage() {
     }
     if (shownStep === 'name') {
       if (user) {
-        navigate('/');
+        navigate('/discover', { replace: true });
         return;
       }
       setStep(authMethod === 'email' ? 'password' : 'signup');
@@ -134,7 +134,7 @@ export function OnboardingPage() {
     }
     if (shownStep === 'password') {
       // The email code already signed the User in, so there is no code step to go back to
-      navigate('/');
+      navigate('/discover', { replace: true });
       return;
     }
     if (shownStep === 'verify') {
@@ -142,7 +142,7 @@ export function OnboardingPage() {
       setStep('signup');
       return;
     }
-    navigate('/');
+    navigate('/discover', { replace: true });
   };
 
   const handleGoogleSignUp = async () => {
@@ -242,11 +242,11 @@ export function OnboardingPage() {
 
   const backLabel = t(
     shownStep === 'signup'
-      ? 'back.welcome'
+      ? 'back.discover'
       : shownStep === 'verify'
         ? 'back.signUp'
         : shownStep === 'password'
-          ? 'back.welcome'
+          ? 'back.discover'
           : shownStep === 'name'
             ? 'back.previousStep'
             : 'back.name',

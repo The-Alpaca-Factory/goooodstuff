@@ -10,7 +10,7 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 const INSETS = { top: 47, bottom: 34, left: 0, right: 0 };
 const VIEWPORT_HEIGHT = 844;
-const PUBLIC_ROUTES = ['/', '/onboarding', '/login', '/discover'];
+const PUBLIC_ROUTES = ['/onboarding', '/login', '/discover'];
 
 async function expectInsideInsets(page: Page, name: string) {
   await page.waitForLoadState('networkidle');
@@ -37,7 +37,7 @@ async function expectInsideInsets(page: Page, name: string) {
       }
       const controls = [
         ...document.querySelectorAll(
-          '#root h1, #root button, #root a, #root input',
+          '#root h1, #root button, #root a, #root input, #root [role="img"]',
         ),
       ].filter((el) => el.getBoundingClientRect().width > 0);
       return { intruders: intruders.slice(0, 5), controls: controls.length };
@@ -85,6 +85,20 @@ test.describe('Installed app on a phone with a notch', () => {
       await expectInsideInsets(page, route.replace(/\//g, '-') || '-home');
     });
   }
+
+  test('no content under the safe areas on the Gustav screen', async ({
+    page,
+    context,
+  }) => {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: INSETS });
+    // A paused clock keeps Gustav on screen
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(500);
+    await page.goto('/');
+    await page.getByText('Just a moment…').waitFor();
+    await expectInsideInsets(page, 'gustav');
+  });
 
   test('with zero insets the shell adds no padding', async ({ page }) => {
     await page.goto('/login');

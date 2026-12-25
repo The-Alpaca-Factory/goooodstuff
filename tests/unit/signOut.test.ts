@@ -113,10 +113,10 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const SIGNED_OUT = { path: '/', userId: null, profile: null };
+const SIGNED_OUT = { path: '/discover', userId: null, profile: null };
 
 describe('useSignOut', () => {
-  it('goes to Welcome only after the session is cleared', async () => {
+  it('goes to Discover only after the session is cleared', async () => {
     const cleanup = deferred();
     mocks.cleanupForSignOut.mockReturnValue(cleanup.promise);
     await act(async () => void hook.signOut());
@@ -127,7 +127,7 @@ describe('useSignOut', () => {
     await act(async () => cleanup.resolve());
     expect(screen).toEqual(SIGNED_OUT);
     expect(hook.signingOut).toBe(false);
-    expect(visits).not.toContainEqual({ path: '/', userId: 'u1' });
+    expect(visits).not.toContainEqual({ path: '/discover', userId: 'u1' });
   });
 
   it('ignores a second tap while sign-out is in flight', async () => {

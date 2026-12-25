@@ -31,6 +31,10 @@ _Avoid_: Explorer, Participant, Customer, Attendee
 **Walk-in Guest**:
 A **Guest** added directly to a **Session**'s **Guest List** by a **Host** outside the online checkout flow.
 
+**Gustav**:
+The running cat of the Goooodstuff brand. He is on the loading screen at the root address for about 1 second, once per browser session, before **Discover** opens.
+_Avoid_: Mascot (in issues and code), Welcome screen
+
 **Installed App**:
 The app opened from a home screen icon on a phone, with no browser bar. It opens on **Discover**, and its name, icon and shortcuts come from the web app manifest. A build outside production is named "Goooodstuff Dev".
 _Avoid_: PWA (in UI copy), Native app
