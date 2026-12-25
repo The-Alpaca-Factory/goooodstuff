@@ -156,6 +156,7 @@ An aggregate is a cluster of data that changes together and has one entry point 
 - **Rules:**
   - Booked **Seats** never exceed **Capacity**, and **Capacity** is at least 1.
   - It ends after it starts.
+  - It lasts at least 30 minutes, the minimum of the **Listing** form. The database refuses a shorter new **Session** from a signed-in **User**, and a change of its times that leaves it shorter. An older shorter **Session** keeps working for **Bookings**, **Check-in**, **Capacity**, **Marked Full** and **Session Cancellation**. The service role is not bound.
   - Its start and end time cannot change while it is **Cancelled**, has booked **Seats**, or has a **Pending Verification**, **Confirmed** or **Checked In** **Booking**. A change of time cannot make it end in the past. Saving the same times again is not a change. These rules hold for `host_update_session`, the only way to change a stored **Session** from a client.
   - A **Host** can still change the duration of a **Listing**. The new end time applies only to **Sessions** with no booked **Seats**. A **Session** that cannot change its time for the reason above, and one whose new end time would be in the past, keeps its stored times and can still take a new **Capacity**. The **Listing** can then show a duration that differs from such a **Session**.
   - A signed-in **User** cannot add a **Session** with booked **Seats**, and cannot add or change a **Session** of a **Deleted Listing**.
@@ -198,7 +199,7 @@ The **Session** owns the seat count, so every **Booking** command that takes or 
 - **Rules:**
   - Rating is 1 to 5 stars and the comment is at most 2,000 characters.
   - One **Review** per **User** per **Listing**.
-  - Only a **Guest** with a **Checked In** **Booking** of a **Session** that has started and is not **Cancelled** can write a **Review**.
+  - Only a **Guest** with a **Checked In** **Booking** of a **Session** that has ended and is not **Cancelled** can write a **Review**.
   - The **Studio** owner cannot review their own **Listing**.
 
 ### User

@@ -54,8 +54,8 @@ const eligibility = async (...bookings: unknown[]) =>
   (await getReviewEligibility('l1', client(bookings))).eligibility;
 
 describe('getReviewEligibility matches submit_listing_review (#737)', () => {
-  it('accepts a Checked In Booking of a started Session', async () => {
-    expect(await eligibility(booking('b1', 'checked_in', -1))).toMatchObject({
+  it('accepts a Checked In Booking of an ended Session', async () => {
+    expect(await eligibility(booking('b1', 'checked_in', -5))).toMatchObject({
       canSubmit: true,
       eligibleBookingId: 'b1',
     });
@@ -88,14 +88,21 @@ describe('getReviewEligibility matches submit_listing_review (#737)', () => {
       'checked_in',
       1,
       'open',
-      'not_eligible',
+      'session_not_ended',
+    ],
+    [
+      'a Checked In Booking of a running Session',
+      'checked_in',
+      -1,
+      'open',
+      'session_not_ended',
     ],
     [
       'a Checked In Booking of a Cancelled Session',
       'checked_in',
       -5,
       'cancelled',
-      'not_eligible',
+      'session_cancelled',
     ],
   ] as const)(
     'refuses %s',
@@ -105,6 +112,15 @@ describe('getReviewEligibility matches submit_listing_review (#737)', () => {
       ).toMatchObject({ canSubmit: false, reason });
     },
   );
+
+  it('names the running Session before a missed check-in', async () => {
+    expect(
+      await eligibility(
+        booking('running', 'checked_in', -1),
+        booking('missed', 'confirmed', -5),
+      ),
+    ).toMatchObject({ canSubmit: false, reason: 'session_not_ended' });
+  });
 
   it('takes the Booking that meets the rule when another does not', async () => {
     expect(

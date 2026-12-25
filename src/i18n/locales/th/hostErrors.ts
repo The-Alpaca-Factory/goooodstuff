@@ -119,6 +119,7 @@ const th: SameKeys<typeof hostErrors> = {
   refundStatus:
     'บันทึกการคืนเงินได้เฉพาะการจองที่ยกเลิกและรอคืนเงิน (สถานะปัจจุบัน: {{status}})',
   cancelledSessionMark: 'ทำเครื่องหมายเต็มหรือเปิดรอบที่ถูกยกเลิกไม่ได้',
+  sessionTooShort: 'รอบต้องยาวอย่างน้อย 30 นาที',
   slipVerified: 'ธนาคารยืนยันแล้ว',
   slipVerifiedRef: 'ธนาคารยืนยันแล้ว · อ้างอิง {{ref}}',
   slipPreviousQr: 'จ่ายเข้า QR เดิมของคุณ',

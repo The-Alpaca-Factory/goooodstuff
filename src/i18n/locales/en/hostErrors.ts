@@ -129,6 +129,7 @@ export default {
   refundStatus:
     'Only cancelled bookings pending refund can be marked refunded (current status: {{status}})',
   cancelledSessionMark: 'A Cancelled Session cannot be marked Full or reopened',
+  sessionTooShort: 'A Session must last at least 30 minutes',
   slipVerified: 'Verified by bank',
   slipVerifiedRef: 'Verified by bank · ref {{ref}}',
   slipPreviousQr: 'Paid to your previous QR',

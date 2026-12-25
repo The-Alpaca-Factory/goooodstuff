@@ -120,6 +120,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
   async function createCheckedInGuest(
     listing: ReviewListing,
     name = 'Pim Checked-In',
+    startedHoursAgo = 3,
   ) {
     const user = await newUser('checked-in', name);
     const sessionId = await createSession(
@@ -132,13 +133,17 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       p_booking_id: bookingId,
     });
     if (error) throw new Error(`Host check-in failed: ${error.message}`);
-    // A Review needs a Session that has started
-    const { error: moveError } = await adminClient
-      .from('sessions')
-      .update(futureIsoRange(0, -1))
-      .eq('id', sessionId);
-    if (moveError) throw new Error(`Session move failed: ${moveError.message}`);
+    // The 2-hour Session has ended, unless the caller asks for a later start
+    await moveSession(sessionId, -startedHoursAgo);
     return { user, bookingId, sessionId };
+  }
+
+  async function moveSession(sessionId: string, startHours: number) {
+    const { error } = await adminClient
+      .from('sessions')
+      .update(futureIsoRange(0, startHours))
+      .eq('id', sessionId);
+    if (error) throw new Error(`Session move failed: ${error.message}`);
   }
 
   // Seeds a booking in any status through the service role
@@ -469,10 +474,18 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     expect(listingAfterDup?.review_count).toBe(1);
   });
 
+  const REFUSALS = {
+    not_checked_in:
+      'The Host has to check you in before you can review this listing',
+    session_not_ended: 'The review opens after the Session ends',
+    session_cancelled:
+      'The Host cancelled this Session, so it cannot be reviewed',
+  };
+
   async function expectRefused(
     listing: ReviewListing,
     user: TestUserContext,
-    reason: 'not_checked_in' | 'not_eligible',
+    reason: keyof typeof REFUSALS,
   ) {
     const { eligibility } = await getReviewEligibility(
       listing.listingId,
@@ -486,11 +499,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       user.client,
     );
     expect(res.review).toBeNull();
-    expect(res.error).toBe(
-      reason === 'not_checked_in'
-        ? 'The Host has to check you in before you can review this listing'
-        : 'Only guests who have checked in can review this listing',
-    );
+    expect(res.error).toBe(REFUSALS[reason]);
   }
 
   async function cancelSession(sessionId: string) {
@@ -516,13 +525,48 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     expect(review.bookingId).toBe(past.bookingId);
   });
 
+  it('refuses a Checked In Booking while the Session runs and accepts it after the end', async () => {
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing, undefined, 1);
+    await expectRefused(listing, checkedIn.user, 'session_not_ended');
+
+    await moveSession(checkedIn.sessionId, -3);
+    const review = await submitFiveStar(listing, checkedIn.user);
+    expect(review.bookingId).toBe(checkedIn.bookingId);
+  });
+
   it('refuses a Checked In Booking of a Cancelled Session after the original start', async () => {
     const listing = await createReviewListing();
-    const checkedIn = await createCheckedInGuest(listing);
+    const checkedIn = await createCheckedInGuest(listing, undefined, 1);
     // The Host can cancel only a Session that has not ended
     await cancelSession(checkedIn.sessionId);
+    await moveSession(checkedIn.sessionId, -3);
 
-    await expectRefused(listing, checkedIn.user, 'not_eligible');
+    await expectRefused(listing, checkedIn.user, 'session_cancelled');
+  });
+
+  it('links the Review to the ended Session, not to a newer Booking of a Cancelled one', async () => {
+    const listing = await createReviewListing();
+    const checkedIn = await createCheckedInGuest(listing);
+    const cancelledId = await createSession(
+      hostUser.client,
+      listing.listingId,
+      futureIsoRange(0, 2),
+    );
+    await seedBooking(listing, checkedIn.user, {
+      tag: 'X',
+      sessionId: cancelledId,
+      guestName: 'Pim Checked-In',
+      guestContact: '@pim_guest',
+      paymentMethod: 'free',
+      status: 'checked_in',
+      extra: { checked_in_at: new Date().toISOString() },
+    });
+    await cancelSession(cancelledId);
+    await moveSession(cancelledId, -3);
+
+    const review = await submitFiveStar(listing, checkedIn.user);
+    expect(review.bookingId).toBe(checkedIn.bookingId);
   });
 
   it('accepts a Guest with one Booking that meets the rule, and links the Review to it', async () => {

@@ -929,7 +929,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     // -------------------------------------------------------------------------
     // 6. Host Check-In & Guest Verified 5-Star Review
     // -------------------------------------------------------------------------
-    // Check-in opens 12 hours before the start, and a Review needs a started Session
+    // Check-in opens 12 hours before the start, and a Review needs an ended Session
     const { data: attended, error: attendedError } = await adminClient
       .from('bookings')
       .select('session_id, session:sessions ( starts_at, ends_at )')
@@ -960,6 +960,15 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
         .getByText('Checked In')
         .first(),
     ).toBeVisible();
+
+    const { error: endError } = await adminClient
+      .from('sessions')
+      .update({
+        starts_at: new Date(Date.now() - 7_200_000).toISOString(),
+        ends_at: new Date(Date.now() - 3_600_000).toISOString(),
+      })
+      .eq('id', attended!.session_id);
+    expect(endError).toBeNull();
 
     // Guest visits Listing Review tab and submits verified 5-star review
     await guestPage.goto(`/listings/${createdListingSlug}?tab=review`);
