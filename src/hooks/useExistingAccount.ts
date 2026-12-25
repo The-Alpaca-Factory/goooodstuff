@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { holdCheckout } from '../checkout/checkout';
 import {
@@ -22,6 +22,7 @@ export function useExistingAccount(
   const { signOut } = useAppActions();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<DeleteEmptyUserResult['error']>(null);
+  const inFlight = useRef<Promise<void> | null>(null);
 
   const leave = async () => {
     setPending(true);
@@ -41,5 +42,11 @@ export function useExistingAccount(
     });
   };
 
-  return { pending, error, start: () => void leave() };
+  const start = () => {
+    inFlight.current ??= leave().finally(() => {
+      inFlight.current = null;
+    });
+  };
+
+  return { pending, error, start };
 }

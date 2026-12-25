@@ -21,7 +21,8 @@ export function NameStep({
   existingAccount,
 }: NameStepProps) {
   const { t } = useAccountTranslation();
-  const canContinue = name.trim().length > 0;
+  // The delete of this User may still be running, and it ends on the login page
+  const canContinue = name.trim().length > 0 && !existingAccount?.pending;
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

@@ -329,18 +329,26 @@ test.describe('Sign-in ways (#756)', () => {
     context,
   }) => {
     await answerFlags(context, true);
-    await context.route('**/api/account/delete-empty', (route) =>
-      route.fulfill({
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await context.route('**/api/account/delete-empty', async (route) => {
+      await held;
+      await route.fulfill({
         status: 409,
         json: { ok: false, error: 'user_not_empty' },
-      }),
-    );
+      });
+    });
     const line = await createLineSession('line-refused');
     await page.goto('/discover');
     await arriveSignedIn(page, line.session, '/onboarding');
     await page
       .getByRole('button', { name: 'I already have an account' })
       .click();
+    // Nothing leads away while the delete runs
+    for (const name of ['CONTINUE', 'Back to previous step']) {
+      await expect(page.getByRole('button', { name })).toBeDisabled();
+    }
+    answer();
     await expect(page.getByRole('alert')).toHaveText(
       'We could not do this now. You can continue with this account.',
     );

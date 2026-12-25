@@ -11,13 +11,12 @@ export const SIGN_IN_FLAGS_WAIT_MS = 2000;
 
 // The buttons are chosen once per screen and never change under the reader. Null only on a device's first visit, until the flags answer.
 export function useSignInProviders(): OAuthLoginMethod[] | null {
-  const { data, isError, fetchStatus } = useFeatureFlagsQuery();
+  const { data, isError } = useFeatureFlagsQuery();
   const [chosen, setChosen] = useState(() =>
     data ? listSignInProviders(data) : readRememberedProviders(),
   );
 
-  // Offline pauses the query, so it counts as an answer too
-  if (!chosen && (data || isError || fetchStatus === 'paused')) {
+  if (!chosen && (data || isError)) {
     setChosen(listSignInProviders(data));
   }
 

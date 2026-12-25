@@ -247,6 +247,7 @@ export function OnboardingPage() {
       <OnboardingHeader
         onBack={handleBack}
         backLabel={backLabel}
+        backDisabled={existingAccount.pending}
         progressPercent={progressPercent}
       />
 
@@ -324,7 +325,12 @@ export function OnboardingPage() {
           onChangeName={setName}
           onContinue={() => setStep('role')}
           loginHref={loginHref}
-          existingAccount={offerExistingAccount ? existingAccount : undefined}
+          // Sign-out ends the offer before the page moves on, so a running delete keeps it
+          existingAccount={
+            offerExistingAccount || existingAccount.pending
+              ? existingAccount
+              : undefined
+          }
         />
       )}
 

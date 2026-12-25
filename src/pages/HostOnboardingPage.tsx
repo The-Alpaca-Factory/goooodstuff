@@ -299,7 +299,7 @@ export function HostOnboardingPage() {
       )}
 
       {step === 'account' &&
-        (authLoading || !providers ? (
+        (authLoading || (needsAuthOnStep1 && !providers) ? (
           <LoadingScreen message={t('common:justAMoment')} />
         ) : needsAuthOnStep1 ? (
           <HostEmailAuthStep
@@ -309,7 +309,7 @@ export function HostOnboardingPage() {
             authError={form.error}
             authInfo={form.statusMessage}
             authSubmitting={form.submitting}
-            providers={providers}
+            providers={providers ?? []}
             loadingProvider={form.loadingProvider}
             oauthError={form.oauthError}
             onAuthEmailChange={(value) => {

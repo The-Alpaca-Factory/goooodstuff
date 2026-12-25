@@ -5,6 +5,7 @@ import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 export interface OnboardingHeaderProps {
   onBack: () => void;
   backLabel: string;
+  backDisabled?: boolean;
   progressPercent?: number;
   progressLabel?: string;
 }
@@ -12,6 +13,7 @@ export interface OnboardingHeaderProps {
 export function OnboardingHeader({
   onBack,
   backLabel,
+  backDisabled,
   progressPercent,
   progressLabel,
 }: OnboardingHeaderProps) {
@@ -27,8 +29,9 @@ export function OnboardingHeader({
         <button
           type="button"
           onClick={onBack}
+          disabled={backDisabled}
           aria-label={backLabel}
-          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-secondary/80 active:scale-95"
+          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-secondary/80 enabled:active:scale-95 disabled:cursor-wait disabled:opacity-60"
         >
           <ArrowLeft size={18} strokeWidth={2.2} aria-hidden="true" />
         </button>
