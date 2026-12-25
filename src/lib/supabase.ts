@@ -144,6 +144,7 @@ type AuthMethod =
   | 'verifyOtp'
   | 'signInWithPassword'
   | 'signInWithOAuth'
+  | 'linkIdentity'
   | 'updateUser'
   | 'reauthenticate'
   | 'resetPasswordForEmail'

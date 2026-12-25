@@ -8,8 +8,8 @@ import {
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { parseSafeRedirectPath } from '../utils/navigation';
-import { buildOAuthCallbackUrl } from '../utils/oauthCallback';
-import { beginGoogleSignIn } from '../checkout/checkout';
+import { buildOAuthCallbackUrl, buildReturnUrl } from '../utils/oauthCallback';
+import { beginOAuthSignIn, type OAuthLoginMethod } from '../checkout/checkout';
 import { authErrorText } from '../utils/authErrorText';
 import { PASSWORD_PENDING, PASSWORD_SET } from '../utils/passwordPending';
 
@@ -30,7 +30,16 @@ export interface AuthActions {
   ) => AuthResult;
   verifyPasswordResetCode: (email: string, token: string) => AuthResult;
   signInWithGoogle: (redirectPath?: string | null) => AuthResult;
+  signInWithFacebook: (redirectPath?: string | null) => AuthResult;
+  signInWithLine: (redirectPath?: string | null) => AuthResult;
+  connectProvider: (provider: 'facebook' | 'line') => AuthResult;
 }
+
+const PROVIDERS = {
+  google: 'google',
+  facebook: 'facebook',
+  line: 'custom:line',
+} as const;
 
 type ApplySession = (session: Session) => Promise<void>;
 
@@ -67,6 +76,22 @@ function getOAuthCallbackUrl(redirectPath?: string | null): string {
     import.meta.env.BASE_URL || '/',
     redirectPath,
   );
+}
+
+async function signInWithProvider(
+  method: OAuthLoginMethod,
+  redirectPath?: string | null,
+  queryParams?: Record<string, string>,
+): AuthResult {
+  beginOAuthSignIn(method);
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: PROVIDERS[method],
+    options: {
+      redirectTo: getOAuthCallbackUrl(redirectPath),
+      ...(queryParams ? { queryParams } : {}),
+    },
+  });
+  return { error: error ? authErrorText(error) : null };
 }
 
 export function useAuthActions(): AuthActions {
@@ -158,14 +183,29 @@ export function useAuthActions(): AuthActions {
         return { error: null };
       },
 
-      async signInWithGoogle(redirectPath) {
-        beginGoogleSignIn();
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: getOAuthCallbackUrl(redirectPath),
-            queryParams: { prompt: 'select_account' },
-          },
+      signInWithGoogle: (redirectPath) =>
+        signInWithProvider('google', redirectPath, {
+          prompt: 'select_account',
+        }),
+
+      signInWithFacebook: (redirectPath) =>
+        signInWithProvider('facebook', redirectPath),
+
+      signInWithLine: (redirectPath) =>
+        signInWithProvider('line', redirectPath),
+
+      async connectProvider(provider) {
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        if (!data.session) {
+          return {
+            error: sessionError
+              ? authErrorText(sessionError)
+              : 'Please sign in first to connect this login.',
+          };
+        }
+        const { error } = await supabase.auth.linkIdentity({
+          provider: PROVIDERS[provider],
+          options: { redirectTo: buildReturnUrl(window.location.href) },
         });
         return { error: error ? authErrorText(error) : null };
       },
