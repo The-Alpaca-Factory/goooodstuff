@@ -1,4 +1,5 @@
 import { sanitizeCapture, sanitizeProps } from '../utils/analyticsSanitize';
+import { isHandledError } from '../utils/handledErrors';
 import { scrubDeep } from '../utils/scrubPii';
 import { detectStandalone } from '../pwa/installState';
 
@@ -146,6 +147,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
 
   function captureError(error: unknown, props?: Record<string, unknown>) {
     if (!enabled || !(consented || errorsWithoutConsent)) return;
+    if (isHandledError(error)) return;
     if (client) {
       client.captureException(error, props);
     } else if (loading && queue.length < MAX_QUEUED) {

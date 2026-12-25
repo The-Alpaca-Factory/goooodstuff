@@ -4,6 +4,7 @@ import {
   prepareOutgoingEvent,
   type AnalyticsClient,
 } from '../../src/services/analytics';
+import { markErrorHandled } from '../../src/utils/handledErrors';
 
 function fakeClient() {
   return {
@@ -256,6 +257,19 @@ describe('error capture', () => {
     expect(client.capture).not.toHaveBeenCalled();
     analytics.captureError(new Error('z'));
     expect(client.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips an error that the app already recovered from (#764)', async () => {
+    const { analytics, client, finishLoad } = setup();
+    analytics.setConsent(true);
+    finishLoad();
+    await flush();
+    const recovered = new TypeError('Importing a module script failed.');
+    markErrorHandled(recovered);
+    analytics.captureError(recovered);
+    const other = new TypeError('Importing a module script failed.');
+    analytics.captureError(other);
+    expect(client.captureException.mock.calls).toEqual([[other, undefined]]);
   });
 
   it('does nothing without a key or under webdriver', () => {
