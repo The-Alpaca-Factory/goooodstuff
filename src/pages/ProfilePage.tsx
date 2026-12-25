@@ -13,6 +13,7 @@ import { LoadingScreen } from '../components/LoadingScreen';
 import { ProfileLoadError } from '../components/profile/ProfileLoadError';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { NavDrawer } from '../components/NavDrawer';
+import { AddEmailSection } from '../components/profile/AddEmailSection';
 import { AnalyticsSection } from '../components/profile/AnalyticsSection';
 import { ContactDetailsSection } from '../components/profile/ContactDetailsSection';
 import { NotificationsSection } from '../components/profile/NotificationsSection';
@@ -146,6 +147,8 @@ export default function ProfilePage() {
           />
 
           <LanguageSection />
+
+          <AddEmailSection showToast={showToast} />
 
           <ContactDetailsSection
             profile={profile}
