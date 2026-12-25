@@ -168,17 +168,39 @@ describe('T29 (#737): a Session lasts at least 30 minutes', () => {
     };
   }
 
-  it('refuses a new Listing with a short Session before it writes the Listing', async () => {
-    const title = `Short ${uniqueSuffix()}`;
-    const saved = await createListingWithSessions(listingInput(title, 29), {
-      client: host.client,
+  // A rollback also leaves no row, so the test records the insert itself
+  function watchListingInserts() {
+    const inserts: unknown[] = [];
+    const client = new Proxy(host.client, {
+      get(target, prop) {
+        if (prop !== 'from') {
+          const value = Reflect.get(target, prop, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
+        return (table: string) => {
+          const query = target.from(table);
+          if (table === 'listings') {
+            const insert = query.insert.bind(query);
+            query.insert = ((...args: Parameters<typeof insert>) => {
+              inserts.push(args[0]);
+              return insert(...args);
+            }) as typeof query.insert;
+          }
+          return query;
+        };
+      },
     });
+    return { client, inserts };
+  }
+
+  it('refuses a new Listing with a short Session before it writes the Listing', async () => {
+    const { client, inserts } = watchListingInserts();
+    const saved = await createListingWithSessions(
+      listingInput(`Short ${uniqueSuffix()}`, 29),
+      { client },
+    );
     expect(saved.error).toBe(TOO_SHORT);
-    const { data } = await admin
-      .from('listings')
-      .select('id')
-      .eq('title', title);
-    expect(data).toEqual([]);
+    expect(inserts).toEqual([]);
   });
 
   it('refuses an edit with a short new Session before it writes the Listing', async () => {

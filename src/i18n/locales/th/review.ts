@@ -32,7 +32,7 @@ const review: SameKeys<typeof en> = {
     notCheckedIn: 'โฮสต์ต้องเช็กอินให้คุณก่อน คุณจึงจะรีวิวกิจกรรมนี้ได้',
     notEligible: 'รีวิวได้เฉพาะผู้ที่เช็กอินแล้ว',
     notCreated: 'สร้างรีวิวไม่สำเร็จ',
-    sessionNotEnded: 'รีวิวได้หลังจากรอบกิจกรรมจบแล้ว',
+    sessionNotEnded: 'รีวิวได้หลังจากรอบจบแล้ว',
     sessionCancelled: 'โฮสต์ยกเลิกรอบนี้แล้ว จึงรีวิวไม่ได้',
   },
 };

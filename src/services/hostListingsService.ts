@@ -1173,7 +1173,7 @@ type NewSessions = Pick<
 
 // A Booking made after the read, or a browser clock that is behind, gets one of these
 const REFUSED_NEW_TIME =
-  /Cannot change the time of a (Session with booked seats|Cancelled Session)|A Session cannot be moved to end in the past/;
+  /Cannot change the time of a (Session with booked seats|Cancelled Session)|A Session cannot be moved to end in the past|A Session must last at least 30 minutes/;
 
 async function applySessionPlan(
   client: DbClient,

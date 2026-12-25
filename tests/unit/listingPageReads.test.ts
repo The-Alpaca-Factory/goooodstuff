@@ -356,6 +356,36 @@ describe('Listing page: a visit waits for its own read when data is stale', () =
   });
 });
 
+describe('Listing page: why a Guest cannot write a Review yet', () => {
+  afterEach(() => {
+    auth.dbStudio = null;
+  });
+
+  it.each([
+    ['session_not_ended', 'The review opens after the Session ends.'],
+    ['not_checked_in', 'The Host has to check you in'],
+  ])(
+    '%s shows a note, but not to the Host of the Listing',
+    async (reason, note) => {
+      m.eligibility.mockResolvedValue({
+        eligibility: { canSubmit: false, hasReviewed: false, reason },
+        error: null,
+      });
+      await open('/listings/pottery?tab=review');
+      expect(text()).toContain(note);
+
+      auth.dbStudio = {
+        id: makeWorkshop().studioId!,
+        owner_id: 'u1',
+      } as AuthFakeValue['dbStudio'];
+      await go('/away');
+      await go('/listings/pottery?tab=review');
+      expect(text()).toContain('0 reviews');
+      expect(text()).not.toContain(note);
+    },
+  );
+});
+
 describe('Listing page: a Review submit', () => {
   const newReview = {
     id: 'r2',
