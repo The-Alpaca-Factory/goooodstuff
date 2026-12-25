@@ -1,7 +1,9 @@
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, KeyRound, Loader2, Mail } from 'lucide-react';
-import { GoogleLogo } from '../auth/GoogleLogo';
+import { LoginOrDivider } from '../auth/LoginOrDivider';
+import { SignInButtons } from '../auth/SignInButtons';
+import type { OAuthLoginMethod } from '../../checkout/checkout';
 import { EXAMPLE_HOST_EMAIL } from '../../utils/emailContactValidation';
 import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 import { useAuthMessage } from '../../i18n/useAuthMessage';
@@ -13,13 +15,15 @@ interface HostEmailAuthStepProps {
   authError: string | null;
   authInfo: string | null;
   authSubmitting: boolean;
-  googleLoading: boolean;
+  providers: OAuthLoginMethod[];
+  loadingProvider: OAuthLoginMethod | null;
+  oauthError: string | null;
   onAuthEmailChange: (value: string) => void;
   onOtpCodeChange: (value: string) => void;
   onSendOtp: (e: FormEvent<HTMLFormElement>) => void;
   onVerifyOtp: (e: FormEvent<HTMLFormElement>) => void;
   onResendOtp: () => void;
-  onGoogleSignIn: () => void;
+  onSelectProvider: (provider: OAuthLoginMethod) => void;
   onChangeEmail: () => void;
 }
 
@@ -30,13 +34,15 @@ export function HostEmailAuthStep({
   authError,
   authInfo,
   authSubmitting,
-  googleLoading,
+  providers,
+  loadingProvider,
+  oauthError,
   onAuthEmailChange,
   onOtpCodeChange,
   onSendOtp,
   onVerifyOtp,
   onResendOtp,
-  onGoogleSignIn,
+  onSelectProvider,
   onChangeEmail,
 }: HostEmailAuthStepProps) {
   const { t } = useAccountTranslation();
@@ -51,8 +57,21 @@ export function HostEmailAuthStep({
           {t(otpSent ? 'host.codeBody' : 'host.loginBody')}
         </p>
 
+        {!otpSent && (
+          <div className="mt-6 flex flex-col gap-4">
+            <SignInButtons
+              providers={providers}
+              loadingProvider={loadingProvider}
+              googleLabel={t('host.google')}
+              error={oauthError}
+              onSelect={onSelectProvider}
+            />
+            <LoginOrDivider />
+          </div>
+        )}
+
         {!otpSent ? (
-          <form onSubmit={onSendOtp} noValidate className="mt-6 space-y-4">
+          <form onSubmit={onSendOtp} noValidate className="mt-4 space-y-4">
             <div>
               <label
                 htmlFor="host-auth-email"
@@ -74,7 +93,6 @@ export function HostEmailAuthStep({
                   onChange={(e) => onAuthEmailChange(e.target.value)}
                   placeholder={EXAMPLE_HOST_EMAIL}
                   autoComplete="email"
-                  autoFocus
                   aria-invalid={Boolean(authError)}
                   className={`h-13.5 w-full rounded-2xl border bg-white pl-11 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/75 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground ${
                     authError
@@ -110,34 +128,6 @@ export function HostEmailAuthStep({
                   <ArrowRight size={17} strokeWidth={2.4} />
                 </>
               )}
-            </button>
-
-            <div className="relative py-2">
-              <div
-                className="absolute inset-0 flex items-center"
-                aria-hidden="true"
-              >
-                <div className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-background px-3 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t('login.or')}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={onGoogleSignIn}
-              disabled={googleLoading}
-              className="flex h-13 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-border bg-white px-4 text-[14.5px] font-bold text-foreground transition hover:border-[var(--ink)]/40 active:scale-[0.985] disabled:opacity-50"
-            >
-              {googleLoading ? (
-                <Loader2 size={17} className="animate-spin" />
-              ) : (
-                <GoogleLogo />
-              )}
-              <span>{t('host.google')}</span>
             </button>
           </form>
         ) : (

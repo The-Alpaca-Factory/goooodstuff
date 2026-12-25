@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { AlertCircle, ArrowRight } from 'lucide-react';
+import type { ExistingAccountAction } from '../../hooks/useExistingAccount';
 import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 
 export interface NameStepProps {
@@ -8,6 +9,8 @@ export interface NameStepProps {
   onChangeName: (name: string) => void;
   onContinue: () => void;
   loginHref?: string;
+  // Replaces the log-in link: a signed-in User who follows it comes straight back
+  existingAccount?: ExistingAccountAction;
 }
 
 export function NameStep({
@@ -15,6 +18,7 @@ export function NameStep({
   onChangeName,
   onContinue,
   loginHref = '/login',
+  existingAccount,
 }: NameStepProps) {
   const { t } = useAccountTranslation();
   const canContinue = name.trim().length > 0;
@@ -73,15 +77,51 @@ export function NameStep({
           <ArrowRight size={18} strokeWidth={2.3} aria-hidden="true" />
         </button>
 
-        <p className="mt-3 flex items-center justify-center gap-2 text-center text-[14px] text-muted-foreground">
-          <span>{t('role.haveAccount')}</span>
-          <Link
-            to={loginHref}
-            className="text-[16px] font-bold text-foreground transition hover:opacity-75"
-          >
-            {t('login.logIn')}
-          </Link>
-        </p>
+        {existingAccount ? (
+          <>
+            <button
+              type="button"
+              disabled={existingAccount.pending}
+              onClick={existingAccount.start}
+              className="mt-3 min-h-11 w-full cursor-pointer text-[16px] font-bold text-foreground transition hover:opacity-75 disabled:cursor-wait disabled:opacity-60"
+            >
+              {t(
+                existingAccount.pending
+                  ? 'existingAccount.working'
+                  : 'existingAccount.action',
+              )}
+            </button>
+            {existingAccount.error && (
+              <p
+                role="alert"
+                className="mt-2 flex items-start justify-center gap-2 text-[12.5px] font-medium leading-snug text-destructive"
+              >
+                <AlertCircle
+                  size={15}
+                  className="mt-0.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  {t(
+                    existingAccount.error === 'user_not_empty'
+                      ? 'existingAccount.notEmpty'
+                      : 'existingAccount.failed',
+                  )}
+                </span>
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="mt-3 flex items-center justify-center gap-2 text-center text-[14px] text-muted-foreground">
+            <span>{t('role.haveAccount')}</span>
+            <Link
+              to={loginHref}
+              className="text-[16px] font-bold text-foreground transition hover:opacity-75"
+            >
+              {t('login.logIn')}
+            </Link>
+          </p>
+        )}
       </div>
     </form>
   );

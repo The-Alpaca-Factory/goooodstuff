@@ -55,6 +55,8 @@ describe('GET /api/flags', () => {
       'schedule-import': true,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
     expect(calls[0].distinct_id).toBe('anonymous');
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
@@ -89,6 +91,8 @@ describe('GET /api/flags', () => {
       'schedule-import': false,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
   });
 

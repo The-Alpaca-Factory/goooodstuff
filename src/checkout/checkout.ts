@@ -181,6 +181,21 @@ export function beginOAuthSignIn(
   markOAuthSignInStarted(method, ports.session, ports.now);
 }
 
+// Sign-out clears the Guest's saved details; a Guest who only changes their User keeps them. Call the result after sign-out.
+export function holdCheckout(
+  redirectPath: string | null,
+  ports: CheckoutPorts = {},
+): () => void {
+  const [pathname, query] = (redirectPath ?? '').split('?');
+  const nonce = new URLSearchParams(query).get(GUEST_HANDOFF_PARAM);
+  const guest = readGuestHandoff(pathname, nonce, ports.local, ports.now);
+  return () => {
+    if (nonce) {
+      saveGuestHandoff(pathname, guest, ports.local, ports.now, nonce);
+    }
+  };
+}
+
 // Sign-out or an invalid session: the next person on this device must not see the Guest's details
 export function clearCheckoutSignIn(ports: CheckoutPorts = {}): void {
   clearGuestHandoff(ports.local);

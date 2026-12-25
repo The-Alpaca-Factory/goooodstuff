@@ -23,6 +23,9 @@ const mocks = vi.hoisted(() => ({
   auth: {} as Record<string, unknown>,
 }));
 
+vi.mock('../../src/hooks/useSignInProviders', () => ({
+  useSignInProviders: () => ['google'],
+}));
 vi.mock('../../src/services/analytics', () => ({ track: mocks.track }));
 vi.mock('../../src/services/studioService', () => ({
   submitHostApplication: mocks.submitHostApplication,

@@ -3,6 +3,8 @@ export const FEATURE_FLAG_KEYS = [
   'schedule-import',
   'slip-check',
   'thai-language',
+  'line-sign-in',
+  'facebook-sign-in',
 ] as const;
 
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];

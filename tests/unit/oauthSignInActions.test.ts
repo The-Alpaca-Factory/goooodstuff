@@ -95,7 +95,8 @@ describe('connectProvider', () => {
       error: { code: 'identity_already_exists', message: 'Reworded' },
     });
     expect(await actions.connectProvider('facebook')).toEqual({
-      error: 'This login already belongs to another account.',
+      error:
+        'This Facebook or LINE login is already connected to a Goooodstuff account. Use another one.',
     });
   });
 });

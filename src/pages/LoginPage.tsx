@@ -9,13 +9,15 @@ import {
   Loader2,
   Lock,
 } from 'lucide-react';
-import { LoginGoogleButton } from '../components/auth/LoginGoogleButton';
+import { SignInButtons } from '../components/auth/SignInButtons';
 import { LoginOrDivider } from '../components/auth/LoginOrDivider';
 import { CreatePasswordStep } from '../components/onboarding/CreatePasswordStep';
 import { EmailVerifyStep } from '../components/onboarding/EmailVerifyStep';
 import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 import { useAuthFormState } from '../hooks/useAuthFormState';
 import { useEmailOtp } from '../hooks/useEmailOtp';
+import { useProviderSignIn } from '../hooks/useProviderSignIn';
+import { useSignInProviders } from '../hooks/useSignInProviders';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useAuthActions } from '../store/useAuthActions';
@@ -34,6 +36,7 @@ import {
   resumeAfterSignIn,
 } from '../checkout/checkout';
 import { parseOAuthCallbackError } from '../utils/oauthCallback';
+import { getSignInMethod } from '../utils/signInMethod';
 import { track } from '../services/analytics';
 import { useAccountTranslation } from '../i18n/useAccountTranslation';
 import { useAuthMessage } from '../i18n/useAuthMessage';
@@ -51,8 +54,11 @@ export function LoginPage() {
     sendPasswordResetEmail,
     verifyPasswordResetCode,
     updatePassword,
-    signInWithGoogle,
   } = useAuthActions();
+  const providers = useSignInProviders();
+  const cameFromExistingAccount = Boolean(
+    (location.state as { connectHint?: unknown } | null)?.connectHint,
+  );
 
   const redirectPath = resolveAuthRedirect(location.search, location.state);
   const destination = redirectPath ?? '/discover';
@@ -87,9 +93,9 @@ export function LoginPage() {
     setStatusMessage,
     submitting,
     setSubmitting,
-    googleLoading,
-    setGoogleLoading,
+    loadingProvider,
   } = form;
+  const signInWithProvider = useProviderSignIn(form, redirectPath);
   const otp = useEmailOtp({
     form,
     exampleEmail: EXAMPLE_GUEST_EMAIL,
@@ -130,7 +136,7 @@ export function LoginPage() {
         replace: true,
         state: {
           step: 'name',
-          authMethod: 'google',
+          authMethod: signedInWith ?? getSignInMethod(user),
           name: dbProfile.display_name?.trim() || '',
           email: user.email?.trim() || dbProfile.email?.trim() || '',
         },
@@ -221,18 +227,6 @@ export function LoginPage() {
     showToast(t('passwordChangedToast'));
     // The sign-in effect takes over and goes to the destination
     setChoosingPassword(false);
-  };
-
-  const handleGoogleSignIn = async () => {
-    setError(null);
-    setOauthError(null);
-
-    setGoogleLoading(true);
-    const { error: nextOAuthError } = await signInWithGoogle(redirectPath);
-    if (nextOAuthError) {
-      setGoogleLoading(false);
-      setOauthError(nextOAuthError);
-    }
   };
 
   const isFinishingAuth = authLoading || Boolean(user);
@@ -396,8 +390,10 @@ export function LoginPage() {
         backLabel={t('login.backToDiscover')}
       />
 
-      {isFinishingAuth ? (
-        <LoadingScreen message={t('login.signingIn')} />
+      {isFinishingAuth || !providers ? (
+        <LoadingScreen
+          message={t(isFinishingAuth ? 'login.signingIn' : 'common:loading')}
+        />
       ) : (
         <form
           onSubmit={(e) => void handleLoginSubmit(e)}
@@ -421,27 +417,23 @@ export function LoginPage() {
               </div>
             )}
 
+            {cameFromExistingAccount && (
+              <p
+                role="status"
+                className="mt-4 rounded-2xl border border-border bg-secondary px-3.5 py-2.5 text-[12.5px] font-medium leading-snug text-foreground"
+              >
+                {t('existingAccount.hint')}
+              </p>
+            )}
+
             <div className="mt-6 flex flex-col gap-4">
-              <div>
-                <LoginGoogleButton
-                  loading={googleLoading}
-                  label={t('login.google')}
-                  onClick={() => void handleGoogleSignIn()}
-                />
-                {oauthError && (
-                  <div
-                    role="alert"
-                    className="mt-3 flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/8 px-3.5 py-2.5 text-[12.5px] font-medium leading-snug text-destructive"
-                  >
-                    <AlertCircle
-                      size={15}
-                      className="mt-0.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>{authMessage(oauthError)}</span>
-                  </div>
-                )}
-              </div>
+              <SignInButtons
+                providers={providers}
+                loadingProvider={loadingProvider}
+                googleLabel={t('login.google')}
+                error={oauthError}
+                onSelect={(provider) => void signInWithProvider(provider)}
+              />
 
               <LoginOrDivider />
 

@@ -1,3 +1,5 @@
+import { SIGN_IN_METHODS, type SignInMethod } from './signInMethod';
+
 export type OnboardingEntryStep =
   | 'signup'
   | 'verify'
@@ -10,7 +12,7 @@ export interface OnboardingDraft {
   name: string;
   email: string;
   step?: OnboardingEntryStep;
-  authMethod?: 'email' | 'google';
+  authMethod?: SignInMethod;
 }
 
 const VALID_STEPS = new Set<OnboardingEntryStep>([
@@ -32,10 +34,9 @@ export function readOnboardingDraft(state: unknown): OnboardingDraft | null {
     VALID_STEPS.has(raw.step as OnboardingEntryStep)
       ? (raw.step as OnboardingEntryStep)
       : undefined;
-  const authMethod =
-    raw.authMethod === 'email' || raw.authMethod === 'google'
-      ? raw.authMethod
-      : undefined;
+  const authMethod = SIGN_IN_METHODS.find(
+    (method) => method === raw.authMethod,
+  );
 
   if (!name && !email && !step && !authMethod) return null;
   return {

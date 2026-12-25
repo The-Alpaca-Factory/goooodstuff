@@ -74,16 +74,22 @@ describe('readFeatureFlags', () => {
       'schedule-import': false,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
     expect(readFeatureFlags({ 'schedule-import': true })).toEqual({
       'schedule-import': true,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
     expect(readFeatureFlags(null)).toEqual({
       'schedule-import': false,
       'slip-check': false,
       'thai-language': false,
+      'line-sign-in': false,
+      'facebook-sign-in': false,
     });
   });
 });
