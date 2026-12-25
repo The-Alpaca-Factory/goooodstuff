@@ -23,7 +23,11 @@ const PARAMS = {
   enabled: true,
 };
 
-function fakeApi(existing: string[], writeError?: string) {
+function fakeApi(
+  existing: string[],
+  writeError?: string,
+  providerType = 'oauth2',
+) {
   const requests: { method: string; url: string; body?: unknown }[] = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {
     const method = init.method!;
@@ -34,7 +38,10 @@ function fakeApi(existing: string[], writeError?: string) {
     });
     if (method === 'GET') {
       return Response.json({
-        providers: existing.map((identifier) => ({ identifier })),
+        providers: existing.map((identifier) => ({
+          identifier,
+          provider_type: providerType,
+        })),
       });
     }
     return writeError
@@ -67,6 +74,14 @@ describe('setup-line-provider', () => {
       url: `${BASE}/custom:line`,
       body: PARAMS,
     });
+  });
+
+  it('refuses an OIDC provider, which an update cannot change', async () => {
+    const api = fakeApi(['custom:line'], undefined, 'oidc');
+    await expect(run(ENV, api.fetchImpl)).rejects.toThrow(
+      'custom:line is an oidc provider, not oauth2. Delete it',
+    );
+    expect(api.requests).toHaveLength(1);
   });
 
   it('reports an HTTP error without either secret', async () => {

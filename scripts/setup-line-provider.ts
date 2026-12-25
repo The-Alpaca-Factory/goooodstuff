@@ -58,12 +58,18 @@ export async function setUpLineProvider(
     );
   }
   const params = lineProvider(clientId, clientSecret);
-  const exists = list.data.providers.some(
+  const current = list.data.providers.find(
     (provider) => provider.identifier === IDENTIFIER,
   );
+  if (current && current.provider_type !== 'oauth2') {
+    throw new Error(
+      `${IDENTIFIER} is an ${current.provider_type} provider, not oauth2. Delete it, then run this again.`,
+    );
+  }
+  const exists = Boolean(current);
   let error;
   if (exists) {
-    // The API refuses a change of type or identifier
+    // An update ignores type and identifier, so they are not sent
     const { provider_type: _type, identifier: _id, ...changes } = params;
     ({ error } = await providers.updateProvider(IDENTIFIER, changes));
   } else {
