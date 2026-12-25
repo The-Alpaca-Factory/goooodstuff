@@ -131,11 +131,14 @@ describe('AddEmailSection', () => {
 
   it('says when another User has the address', async () => {
     actions.startEmailChange.mockResolvedValue({
-      error: 'This email is already used by another account.',
+      error:
+        'This email is already used by another account. Sign in to that account, or use another email.',
     });
     mount('');
     await sendCode('taken@example.com');
-    expect(alertText()).toBe('This email is already used by another account.');
+    expect(alertText()).toBe(
+      'This email is already used by another account. Sign in to that account, or use another email.',
+    );
     expect(container.querySelector('#profile-add-email')).not.toBeNull();
   });
 

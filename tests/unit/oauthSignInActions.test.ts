@@ -62,6 +62,7 @@ describe('connectProvider', () => {
   it.each([
     ['facebook', 'facebook'],
     ['line', 'custom:line'],
+    ['google', 'google'],
   ] as const)(
     'connects %s and returns to this page',
     async (name, provider) => {
@@ -73,7 +74,12 @@ describe('connectProvider', () => {
       expect(await actions.connectProvider(name)).toEqual({ error: null });
       expect(mocks.linkIdentity).toHaveBeenCalledWith({
         provider,
-        options: { redirectTo: `${origin()}/profile?tab=a` },
+        options: {
+          redirectTo: `${origin()}/profile?tab=a`,
+          ...(name === 'google'
+            ? { queryParams: { prompt: 'select_account' } }
+            : {}),
+        },
       });
       expect(takeOAuthSignInStarted()).toBeNull();
     },
@@ -96,7 +102,7 @@ describe('connectProvider', () => {
     });
     expect(await actions.connectProvider('facebook')).toEqual({
       error:
-        'This Facebook or LINE login is already connected to a Goooodstuff account. Use another one.',
+        'This login is already connected to an account. Sign in with it to use that account.',
     });
   });
 });

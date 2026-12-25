@@ -21,6 +21,7 @@ import { InterestsSection } from '../components/profile/InterestsSection';
 import { NeighborhoodsSection } from '../components/profile/NeighborhoodsSection';
 import { ProfileHero } from '../components/profile/ProfileHero';
 import { SavedListingsSection } from '../components/profile/SavedListingsSection';
+import { SignInMethodsSection } from '../components/profile/SignInMethodsSection';
 import {
   getCustomSavedAreas,
   removeCustomCategory,
@@ -156,6 +157,8 @@ export default function ProfilePage() {
             updateProfile={updateProfile}
             showToast={showToast}
           />
+
+          <SignInMethodsSection showToast={showToast} />
 
           <InterestsSection
             profile={profile}

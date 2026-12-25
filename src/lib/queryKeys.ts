@@ -37,6 +37,8 @@ export const queryKeys = {
     [...user(userId), 'host', 'guests'] as const,
   adminStudioQueue: (userId: string) =>
     [...user(userId), 'admin', 'studioQueue'] as const,
+  signInIdentities: (userId: string) =>
+    [...user(userId), 'signInIdentities'] as const,
   // A signed link to a Static PromptPay QR image: never persisted or logged
   qrLink: (userId: string, reference: string) =>
     [...user(userId), 'qrLink', reference] as const,

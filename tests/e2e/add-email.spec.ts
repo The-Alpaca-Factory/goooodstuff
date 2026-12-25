@@ -188,7 +188,7 @@ test.describe('Add an email in My Profile (#769)', () => {
     await card.getByLabel('Email').fill(takenEmail);
     await card.getByRole('button', { name: 'Send code' }).click();
     await expect(card.getByRole('alert')).toHaveText(
-      'This email is already used by another account.',
+      'This email is already used by another account. Sign in to that account, or use another email.',
     );
 
     await card.getByLabel('Email').fill(newEmail);

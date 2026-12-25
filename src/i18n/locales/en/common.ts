@@ -64,6 +64,7 @@ const common = {
     reconnect: {
       changeSession: "You're offline. Reconnect to change a Session.",
       signIn: "You're offline. Reconnect to sign in.",
+      connect: "You're offline. Reconnect to connect a sign-in method.",
       publish: "You're offline. Reconnect to save or publish.",
       uploadSlip: "You're offline. Reconnect to upload a slip.",
       cancel: "You're offline. Reconnect to cancel.",

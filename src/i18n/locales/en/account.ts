@@ -15,8 +15,9 @@ const account = {
     signInCancelled: 'Sign-in was cancelled. You can try again anytime.',
     signInFailed: 'Could not complete sign-in. Please try again.',
     identityInUse:
-      'This Facebook or LINE login is already connected to a Goooodstuff account. Use another one.',
-    emailInUse: 'This email is already used by another account.',
+      'This login is already connected to an account. Sign in with it to use that account.',
+    emailInUse:
+      'This email is already used by another account. Sign in to that account, or use another email.',
     emailUnverified:
       'Check your email to confirm your address, then sign in again.',
     signInToConnect: 'Please sign in first to connect this login.',

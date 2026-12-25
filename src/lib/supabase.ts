@@ -140,6 +140,7 @@ export function getSupabase(): Promise<SupabaseClient> {
 
 type AuthMethod =
   | 'getSession'
+  | 'getUser'
   | 'signInWithOtp'
   | 'verifyOtp'
   | 'signInWithPassword'
