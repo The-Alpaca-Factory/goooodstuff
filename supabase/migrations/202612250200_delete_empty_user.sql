@@ -11,7 +11,8 @@ begin
   -- get_payment_details holds this lock while it records a read. It goes first: that function takes it before its key-share lock on the Auth user.
   perform pg_advisory_xact_lock(hashtextextended('payment_details:' || p_user_id::text, 0));
   -- A new Booking, Studio or review takes a key-share lock on the profile, so these locks make it wait, or make us wait and then see it.
-  -- auth.users before profiles is the order Auth takes them in (sync_profile_email), so the two cannot deadlock.
+  -- Auth's order is sessions (token refresh), users, then profiles (sync_profile_email), so follow it to avoid a deadlock.
+  perform 1 from auth.sessions s where s.user_id = p_user_id for update;
   perform 1 from auth.users u where u.id = p_user_id for update;
   if not found then
     return true;

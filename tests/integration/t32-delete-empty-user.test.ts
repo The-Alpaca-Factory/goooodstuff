@@ -277,9 +277,38 @@ describe('T32 (#768): delete an empty User', () => {
       expect(await exists(user.id)).toBe(false);
     });
 
+    const finishOnboarding = (userId: string) =>
+      `update public.profiles set onboarding_completed = true where id = '${userId}'`;
+
+    it('does not deadlock with a token refresh of the same User', async () => {
+      const user = await newUser('race-refresh');
+      // Auth locks the session, then updates the Auth user
+      const tx = await openTransaction(
+        `select 1 from auth.sessions where user_id = '${user.id}' for update`,
+      );
+      try {
+        const pending = Promise.resolve(deleteEmpty(user.id));
+        let blocked = false;
+        for (let i = 0; i < 100 && !blocked; i++) {
+          blocked = await tx.isBlockingSomeone();
+        }
+        expect(blocked).toBe(true);
+        await tx.run(
+          `update auth.users set updated_at = now() where id = '${user.id}'`,
+        );
+        await tx.commit();
+        const result = await pending;
+        expect(result.error).toBeNull();
+        expect(result.data).toBe(true);
+      } finally {
+        await tx.commit();
+      }
+    });
+
     it.each([
       ['Studio', insertStudio, 'studios', 'owner_id'],
       ['Booking', insertBooking, 'bookings', 'guest_user_id'],
+      ['finished onboarding', finishOnboarding, 'profiles', 'id'],
     ])(
       'waits for an uncommitted %s and then refuses',
       async (_name, insert, table, column) => {
