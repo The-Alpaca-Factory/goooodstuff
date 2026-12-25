@@ -58,7 +58,7 @@ test.describe('Password reset with a code (#449)', () => {
   test('the code signs the User in only after a new password is chosen', async ({
     page,
   }) => {
-    // CI runs Supabase without a mail server, so only the send is faked; the code and the password change are real
+    // Only the send is faked; the code and the password change are real
     let sends = 0;
     await page.route('**/auth/v1/recover**', (route) => {
       sends += 1;

@@ -42,6 +42,15 @@ const profile = {
     save: 'Save contact details',
     savedToast: 'Profile details saved',
   },
+  addEmail: {
+    title: 'Add your email',
+    body: 'We use it for your booking confirmations.',
+    email: 'Email',
+    send: 'Send code',
+    sending: 'Sending code…',
+    change: 'Use a different email',
+    added: 'Email added',
+  },
   interests: {
     title: 'Your Interests',
     hint: 'Tap to personalize',

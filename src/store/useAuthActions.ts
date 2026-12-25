@@ -29,6 +29,8 @@ export interface AuthActions {
     redirectPath?: string | null,
   ) => AuthResult;
   verifyPasswordResetCode: (email: string, token: string) => AuthResult;
+  startEmailChange: (email: string) => AuthResult;
+  verifyEmailChange: (email: string, token: string) => AuthResult;
   signInWithGoogle: (redirectPath?: string | null) => AuthResult;
   signInWithFacebook: (redirectPath?: string | null) => AuthResult;
   signInWithLine: (redirectPath?: string | null) => AuthResult;
@@ -179,6 +181,26 @@ export function useAuthActions(): AuthActions {
           type: 'recovery',
         });
         if (error) return { error: authErrorText(error) };
+        if (data.session?.user) await applySignedInSession(data.session);
+        return { error: null };
+      },
+
+      // Also sends a new code when the same address is asked for again
+      async startEmailChange(email) {
+        const { error } = await supabase.auth.updateUser({
+          email: email.trim().toLowerCase(),
+        });
+        return { error: error ? authErrorText(error) : null };
+      },
+
+      async verifyEmailChange(email, token) {
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: email.trim().toLowerCase(),
+          token: token.trim().replace(/\s+/g, ''),
+          type: 'email_change',
+        });
+        if (error) return { error: authErrorText(error) };
+        // Reads the profile again: the database has copied the confirmed address to it
         if (data.session?.user) await applySignedInSession(data.session);
         return { error: null };
       },

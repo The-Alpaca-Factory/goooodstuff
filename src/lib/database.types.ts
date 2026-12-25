@@ -435,6 +435,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"delete_empty_user":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
 "generate_ticket_code":
 { Args: Record<PropertyKey, never>; Returns: string
                            },

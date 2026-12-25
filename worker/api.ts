@@ -12,6 +12,7 @@ import { reportError } from './errorTracking';
 import { ANONYMOUS_DISTINCT_ID, evaluateFlags } from './featureFlags';
 import { handleHealthRequest } from './health';
 import { errorFields, log } from './log';
+import { handleDeleteEmptyUser } from './routes/account';
 import {
   handleBookingLifecycle,
   parseBookingLifecyclePayload,
@@ -270,6 +271,9 @@ export const app = new Hono<ApiEnv>()
     jsonPayload(parseResolveListingVideoPayload),
     (c) => handleResolveListingVideo(c.req.valid('json'), routeContext(c)),
   )
+  .post('/api/account/delete-empty', guard, (c) =>
+    handleDeleteEmptyUser(routeContext(c)),
+  )
   // Public: bots are stopped by the honeypot, the minimum open time, Turnstile and the rate limits
   .post('/api/feedback', jsonBodyWithinLimit, (c) => {
     const waitUntil = (promise: Promise<unknown>) => {
@@ -311,6 +315,7 @@ app.all('/api/push/status', () =>
   apiError('Method not allowed', 405, { Allow: 'GET' }),
 );
 app.all('/api/feedback', methodNotAllowed);
+app.all('/api/account/delete-empty', methodNotAllowed);
 app.all('/api/language', methodNotAllowed);
 app.all('/api/push/subscribe', methodNotAllowed);
 app.all('/api/push/unsubscribe', methodNotAllowed);

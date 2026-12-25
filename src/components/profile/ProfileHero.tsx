@@ -21,6 +21,15 @@ export function ProfileHero({
 }: ProfileHeroProps) {
   const { t } = useProfileTranslation();
   const isHost = !isGuest && profile.role === 'host';
+  // A User can type their email as the contact, so one address must not show twice
+  const contactLines = [
+    ...new Map(
+      [profile.contact, profile.email].flatMap((value) => {
+        const line = value?.trim();
+        return line ? [[line.toLowerCase(), line] as const] : [];
+      }),
+    ),
+  ];
   const roleLabel = t(
     isGuest ? 'hero.roleGuest' : isHost ? 'hero.roleHost' : 'hero.roleExplorer',
   );
@@ -58,11 +67,15 @@ export function ProfileHero({
       <p className="mt-1.5 text-[13px] font-medium text-muted-foreground">
         {isGuest ? t('hero.browsingAsGuest') : tagline}
       </p>
-      {!isGuest && (profile.email || profile.contact) && (
-        <p className="mt-0.5 text-[12px] font-medium text-muted-foreground">
-          {profile.contact || profile.email}
-        </p>
-      )}
+      {!isGuest &&
+        contactLines.map(([key, line]) => (
+          <p
+            key={key}
+            className="mt-0.5 break-all text-[12px] font-medium text-muted-foreground"
+          >
+            {line}
+          </p>
+        ))}
       {profile.studioVerificationStatus && (
         <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[11px] font-bold text-foreground">
           <ShieldCheck

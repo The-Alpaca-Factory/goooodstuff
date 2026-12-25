@@ -35,7 +35,7 @@ jobs:
       - name: Start local Supabase
         env:
           SUPABASE_REALTIME_ENABLED: 'false'
-        run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta
+        run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
