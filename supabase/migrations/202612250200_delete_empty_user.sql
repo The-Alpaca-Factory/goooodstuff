@@ -8,6 +8,8 @@ security definer
 set search_path = public
 as $$
 begin
+  -- get_payment_details holds this lock while it records a read. It goes first: that function takes it before its key-share lock on the Auth user.
+  perform pg_advisory_xact_lock(hashtextextended('payment_details:' || p_user_id::text, 0));
   -- A new Booking, Studio or review takes a key-share lock on the profile, so these locks make it wait, or make us wait and then see it.
   -- auth.users before profiles is the order Auth takes them in (sync_profile_email), so the two cannot deadlock.
   perform 1 from auth.users u where u.id = p_user_id for update;
@@ -23,6 +25,11 @@ begin
      or exists (select 1 from public.bookings b where b.guest_user_id = p_user_id)
      or exists (select 1 from public.studios s where s.owner_id = p_user_id)
      or exists (select 1 from public.reviews r where r.user_id = p_user_id)
+     -- A delete and a new sign-in must not reset the read limit; the window is c_window of get_payment_details
+     or exists (
+       select 1 from public.payment_detail_reads r
+        where r.user_id = p_user_id and r.read_at > now() - interval '1 hour'
+     )
      -- An uploaded file, such as a Transfer Slip, would stay behind with no owner
      or exists (
        select 1 from storage.objects o

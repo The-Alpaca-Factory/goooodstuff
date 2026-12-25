@@ -21,6 +21,8 @@ describe('T32 (#768): delete an empty User', () => {
   const registry = new TestUserRegistry(admin);
   let platformAdmin: TestUserContext;
   let sessionId: string;
+  let listingId: string;
+  let paidListingId: string;
 
   const newUser = (label: string) =>
     registry.createUser({ label: `t32-${label}` });
@@ -60,9 +62,15 @@ describe('T32 (#768): delete an empty User', () => {
       isAdmin: true,
     });
     const host = await newUser('host');
-    ({ sessionId } = await createBookableSession({
+    ({ sessionId, listingId } = await createBookableSession({
       host,
       admin: platformAdmin,
+    }));
+    const paidHost = await newUser('paid-host');
+    ({ listingId: paidListingId } = await createBookableSession({
+      host: paidHost,
+      admin: platformAdmin,
+      listing: { price: 500 },
     }));
   });
 
@@ -140,6 +148,32 @@ describe('T32 (#768): delete an empty User', () => {
     await expectRefused(user.id);
   });
 
+  // Only get_payment_details writes this table, so an aged read is inserted directly
+  const readAt = (userId: string, minutesAgo: number) =>
+    run(`insert into public.payment_detail_reads (user_id, listing_id, read_at)
+         values ('${userId}', '${listingId}', now() - interval '${minutesAgo} minutes')`);
+
+  it('refuses a User with a recent payment detail read, so the limit does not reset', async () => {
+    const user = await newUser('read');
+    const { data, error } = await user.client.rpc('get_payment_details', {
+      p_listing_id: paidListingId,
+    });
+    expect(error).toBeNull();
+    expect(data).not.toBeNull();
+    await expectRefused(user.id);
+
+    const earlier = await newUser('read-59');
+    await readAt(earlier.id, 59);
+    await expectRefused(earlier.id);
+  });
+
+  it('deletes a User whose payment detail read is older than the limit window', async () => {
+    const user = await newUser('read-old');
+    await readAt(user.id, 61);
+    expect((await deleteEmpty(user.id)).data).toBe(true);
+    expect(await exists(user.id)).toBe(false);
+  });
+
   it('lets only the service role run the function', async () => {
     const user = await newUser('rpc');
     const target = await newUser('rpc-target');
@@ -189,7 +223,7 @@ describe('T32 (#768): delete an empty User', () => {
     expect((await call(`Bearer ${token}`)).status).toBe(200);
   });
 
-  describe('at the same moment as a new Booking or Studio', () => {
+  describe('at the same moment as a new row of the User', () => {
     // Starts `second` while `first` is uncommitted, and commits only once `second` waits for it
     async function race<T>(first: string, second: () => PromiseLike<T>) {
       const tx = await openTransaction(first);
@@ -213,6 +247,35 @@ describe('T32 (#768): delete an empty User', () => {
     const insertBooking = (userId: string) =>
       `set local request.jwt.claim.sub = '${userId}';
        select public.create_free_booking('${sessionId}', 1, 0, 'T32 Guest', '0812345678')`;
+
+    const readPayment = (userId: string) =>
+      `set local request.jwt.claim.sub = '${userId}';
+       select public.get_payment_details('${paidListingId}')`;
+
+    it('waits for an uncommitted payment detail read and then refuses', async () => {
+      const user = await newUser('race-read');
+      const result = await race(readPayment(user.id), () =>
+        deleteEmpty(user.id),
+      );
+      expect(result.error).toBeNull();
+      expect(result.data).toBe(false);
+      expect(await exists(user.id)).toBe(true);
+    });
+
+    it('makes a later payment detail read wait and then fail', async () => {
+      const user = await newUser('race-read-late');
+      const result = await race(
+        `select public.delete_empty_user('${user.id}')`,
+        () =>
+          user.client.rpc('get_payment_details', {
+            p_listing_id: paidListingId,
+          }),
+      );
+      // Not a deadlock: the read fails only because the Auth user is gone
+      expect(result.error?.code).toBe('23503');
+      expect(result.data).toBeNull();
+      expect(await exists(user.id)).toBe(false);
+    });
 
     it.each([
       ['Studio', insertStudio, 'studios', 'owner_id'],
