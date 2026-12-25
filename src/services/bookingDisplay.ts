@@ -23,6 +23,11 @@ export function isLiveBooking(booking: Booking): booking is LiveBooking {
   );
 }
 
+// A Cancelled Session cannot be reviewed (#737)
+export function isSessionCancelled(booking: Booking | LiveBooking): boolean {
+  return isLiveBooking(booking) && booking.sessionStatus === 'cancelled';
+}
+
 export function getBookingStatusDisplay(
   booking: Booking | LiveBooking,
 ): BookingStatusDisplay {

@@ -135,6 +135,7 @@ export interface LiveBooking extends Booking {
   startsAt: string;
   endsAt: string;
   dbStatus: DbBookingStatus;
+  sessionStatus?: string | null;
   mapUrl?: string | null;
   guestUserId?: string | null;
   dbPaymentMethod: DbBookingPaymentMethod;
@@ -413,6 +414,7 @@ export function mapDbBookingToLiveBooking(row: DbBookingRow): LiveBooking {
     studioId: row.studio_id,
     startsAt,
     endsAt,
+    ...(session?.status ? { sessionStatus: session.status } : {}),
     dbPaymentMethod: row.payment_method,
     cancellationPolicySnapshot: row.cancellation_policy_snapshot,
     ...mapBookingLifecycleFields(row),
