@@ -392,10 +392,8 @@ export function LoginPage() {
   return (
     <main className="flex min-h-0 flex-1 flex-col bg-background">
       <OnboardingHeader
-        onBack={() => navigate(isBookingRedirect ? '/discover' : '/')}
-        backLabel={t(
-          isBookingRedirect ? 'login.backToDiscover' : 'login.backToWelcome',
-        )}
+        onBack={() => navigate('/discover', { replace: true })}
+        backLabel={t('login.backToDiscover')}
       />
 
       {isFinishingAuth ? (

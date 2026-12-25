@@ -29,11 +29,6 @@ const common: SameKeys<typeof en> = {
     'Saphan Khwai': 'สะพานควาย',
     'Phra Nakhon': 'พระนคร',
   },
-  welcome: {
-    start: 'ค้นหาสิ่งดี ๆ',
-    logIn: 'เข้าสู่ระบบ',
-    continueAsGuest: 'ใช้งานต่อโดยไม่เข้าสู่ระบบ',
-  },
   loading: 'กำลังโหลด...',
   justAMoment: 'รอสักครู่…',
   errors: {

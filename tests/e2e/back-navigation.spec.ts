@@ -183,11 +183,10 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
     await page.goto('/');
     await expect(page).toHaveURL(/\/discover$/);
 
+    await expect(page.locator('[data-signup-bar]')).toHaveCount(0);
+
     await page.goBack();
-    await expect(page).not.toHaveURL(/\/discover$/);
-    await expect(
-      page.getByRole('link', { name: 'GET THE GOOOODSTUFF' }),
-    ).toHaveCount(0);
+    await expect(page).toHaveURL('about:blank');
   });
 
   for (const { name, delayMs, blocked, expired } of [
@@ -210,7 +209,7 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
       expired: false,
     },
   ]) {
-    test(`a signed-in guest sees a loading screen at the root, never Welcome, ${name}`, async ({
+    test(`a signed-in guest sees Gustav at the root and never the sign-up bar, ${name}`, async ({
       page,
       context,
     }) => {
@@ -221,11 +220,11 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
       await context.addInitScript(
         ({ key, serialized }) => {
           window.localStorage.setItem(key, serialized);
-          const seen = window as unknown as { sawWelcome: boolean };
-          seen.sawWelcome = false;
+          const seen = window as unknown as { sawBar: boolean };
+          seen.sawBar = false;
           new MutationObserver(() => {
-            if (document.body?.textContent?.includes('GET THE GOOOODSTUFF')) {
-              seen.sawWelcome = true;
+            if (document.querySelector('[data-signup-bar]')) {
+              seen.sawBar = true;
             }
           }).observe(document, { childList: true, subtree: true });
         },
@@ -242,22 +241,11 @@ test.describe('Back navigation through the booking flow (AGENTS.md rule 5)', () 
       await expect(page).toHaveURL(/\/discover$/);
       expect(
         await page.evaluate(
-          () => (window as unknown as { sawWelcome: boolean }).sawWelcome,
+          () => (window as unknown as { sawBar: boolean }).sawBar,
         ),
       ).toBe(false);
     });
   }
-
-  test('a signed-out visitor who opens the root stays on Welcome', async ({
-    page,
-  }) => {
-    await page.goto('/');
-    await expect(
-      page.getByRole('link', { name: 'GET THE GOOOODSTUFF' }),
-    ).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    await expect(page).toHaveURL(/\/$/);
-  });
 
   test('back from each step returns to the previous step, then to Discover', async ({
     page,

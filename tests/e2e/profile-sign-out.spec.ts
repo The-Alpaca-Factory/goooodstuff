@@ -63,9 +63,10 @@ async function openProfileFromMenu(page: Page) {
   await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible();
 }
 
-async function signOutAndExpectWelcome(page: Page) {
+async function signOutAndExpectDiscover(page: Page) {
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/discover$/);
+  await expect(page.getByText('Just a moment…')).toHaveCount(0);
   await expect
     .poll(() => page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY))
     .toBeNull();
@@ -99,7 +100,7 @@ test.describe('My Profile and Sign out (#659)', () => {
     await expect(
       page.getByText('We could not load your profile.'),
     ).toBeVisible();
-    await signOutAndExpectWelcome(page);
+    await signOutAndExpectDiscover(page);
   });
 
   test('a User can sign out while the profile is still loading', async ({
@@ -108,7 +109,7 @@ test.describe('My Profile and Sign out (#659)', () => {
     await signIn(page, () => new Promise(() => {}));
     await page.goto('/profile');
     await expect(page.getByText('Loading your profile…')).toBeVisible();
-    await signOutAndExpectWelcome(page);
+    await signOutAndExpectDiscover(page);
   });
 
   test('a User can sign out on the offline screen', async ({
@@ -116,12 +117,10 @@ test.describe('My Profile and Sign out (#659)', () => {
     context,
   }) => {
     await signIn(page, failRead);
-    // Welcome loads first: with no service worker, its code cannot be fetched once offline
-    await page.goto('/');
-    await expect(page).toHaveURL(/\/discover$/);
+    await page.goto('/discover');
     await openProfileFromMenu(page);
     await context.setOffline(true);
     await expect(page.getByTestId('offline-screen')).toBeVisible();
-    await signOutAndExpectWelcome(page);
+    await signOutAndExpectDiscover(page);
   });
 });

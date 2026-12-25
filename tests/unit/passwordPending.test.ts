@@ -251,6 +251,6 @@ describe('a password that a sign-up still has to set (#702)', () => {
     expect(onPasswordStep()).toBe(true);
 
     await act(async () => container.querySelector('button')!.click());
-    expect(pathname).toBe('/');
+    expect(pathname).toBe('/discover');
   });
 });
