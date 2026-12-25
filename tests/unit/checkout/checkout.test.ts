@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  beginGoogleSignIn,
+  beginOAuthSignIn,
   beginSignIn,
   beginSignInWithHandoff,
   clearCheckoutSignIn,
@@ -225,7 +225,7 @@ describe('arriving at login while signed in', () => {
         { redirectPath: redirect, sessionKey: 's1', earlierReturn: null },
         ports,
       ),
-    ).toEqual({ kind: 'forward', fromGoogle: false });
+    ).toEqual({ kind: 'forward', signedInWith: null });
     expect(readEarlierSignIn(ports)).toEqual({
       redirectPath: redirect,
       sessionKey: 's1',
@@ -233,7 +233,7 @@ describe('arriving at login while signed in', () => {
   });
 
   it('Google: counted once, within ten minutes of the start', () => {
-    beginGoogleSignIn(ports);
+    beginOAuthSignIn('google', ports);
     const input = {
       redirectPath: redirect,
       sessionKey: 's1',
@@ -241,20 +241,20 @@ describe('arriving at login while signed in', () => {
     };
     expect(resumeAfterSignIn(input, { ...ports, now: T0 + 9 * MIN })).toEqual({
       kind: 'forward',
-      fromGoogle: true,
+      signedInWith: 'google',
     });
     expect(resumeAfterSignIn(input, { ...ports, now: T0 + 9 * MIN })).toEqual({
       kind: 'forward',
-      fromGoogle: false,
+      signedInWith: null,
     });
   });
 
   it('Google: an old marker is cleared and not counted', () => {
-    beginGoogleSignIn(ports);
+    beginOAuthSignIn('google', ports);
     const input = { redirectPath: null, sessionKey: null, earlierReturn: null };
     expect(resumeAfterSignIn(input, { ...ports, now: T0 + 11 * MIN })).toEqual({
       kind: 'forward',
-      fromGoogle: false,
+      signedInWith: null,
     });
     expect(session.length).toBe(0);
   });
@@ -331,7 +331,7 @@ describe('clearing', () => {
       { redirectPath: PAY, sessionKey: 's1', earlierReturn: null },
       ports,
     );
-    beginGoogleSignIn(ports);
+    beginOAuthSignIn('google', ports);
     clearCheckoutSignIn(ports);
     expect(local.length).toBe(0);
     expect(readEarlierSignIn(ports)).toBeNull();

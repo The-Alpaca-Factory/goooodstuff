@@ -157,6 +157,8 @@ describe('a password that a sign-up still has to set (#702)', () => {
 
   it.each([
     ['a Google sign-up', emailUser(true, ['email', 'google']), false],
+    ['a Facebook sign-up', emailUser(true, ['email', 'facebook']), false],
+    ['a LINE sign-up', emailUser(true, ['custom:line']), false],
     ['a User with a password', emailUser(false), false],
     ['a finished onboarding', emailUser(true), true],
   ])('shows no password step to %s', async (_name, user, completed) => {

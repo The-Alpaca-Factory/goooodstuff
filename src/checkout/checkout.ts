@@ -13,9 +13,10 @@ import {
   saveGuestHandoff,
 } from './guestHandoff';
 import {
-  markGoogleSignInStarted,
-  takeGoogleSignInStarted,
-} from './googleSignInMarker';
+  markOAuthSignInStarted,
+  takeOAuthSignInStarted,
+  type OAuthLoginMethod,
+} from './oauthSignInMarker';
 import {
   clearSignInReturn,
   getSessionKey,
@@ -27,7 +28,7 @@ import {
 } from './signInReturn';
 
 export { getSessionKey };
-export type { GuestDetails, SignInReturn };
+export type { GuestDetails, OAuthLoginMethod, SignInReturn };
 
 // Where the Checkout is stored; a port left out uses the real storage or clock, tests pass fakes
 export interface CheckoutPorts {
@@ -55,7 +56,7 @@ export interface CheckoutResume {
 
 export type SignInArrival =
   | { kind: 'back'; to: string }
-  | { kind: 'forward'; fromGoogle: boolean };
+  | { kind: 'forward'; signedInWith: OAuthLoginMethod | null };
 
 // History state first; a handoff code in the URL is the fallback
 export function readCheckout(
@@ -169,12 +170,15 @@ export function resumeAfterSignIn(
   }
   return {
     kind: 'forward',
-    fromGoogle: takeGoogleSignInStarted(ports.session, ports.now),
+    signedInWith: takeOAuthSignInStarted(ports.session, ports.now),
   };
 }
 
-export function beginGoogleSignIn(ports: CheckoutPorts = {}): void {
-  markGoogleSignInStarted(ports.session, ports.now);
+export function beginOAuthSignIn(
+  method: OAuthLoginMethod,
+  ports: CheckoutPorts = {},
+): void {
+  markOAuthSignInStarted(method, ports.session, ports.now);
 }
 
 // Sign-out or an invalid session: the next person on this device must not see the Guest's details

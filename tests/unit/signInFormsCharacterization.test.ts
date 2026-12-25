@@ -293,14 +293,12 @@ describe('OnboardingPage email OTP', () => {
 
   it('shows a Google error and clears it on the next attempt', async () => {
     mocks.signInWithGoogle.mockResolvedValue({
-      error: 'Could not complete Google sign-in. Please try again.',
+      error: 'Could not complete sign-in. Please try again.',
     });
     await mount('/onboarding', () => createElement(OnboardingPage));
     await clickButton('Sign up with Google');
     expect(mocks.signInWithGoogle).toHaveBeenCalledWith(null);
-    expect(alertText()).toBe(
-      'Could not complete Google sign-in. Please try again.',
-    );
+    expect(alertText()).toBe('Could not complete sign-in. Please try again.');
   });
 });
 
@@ -447,18 +445,28 @@ describe('HostOnboardingPage email OTP', () => {
 
   it('shows a Google error and stops loading', async () => {
     mocks.signInWithGoogle.mockResolvedValue({
-      error: 'Could not complete Google sign-in. Please try again.',
+      error: 'Could not complete sign-in. Please try again.',
     });
     await mount('/onboarding/host', () => createElement(HostOnboardingPage));
     await clickButton('Continue with Google');
     expect(mocks.signInWithGoogle).toHaveBeenCalledWith();
-    expect(alertText()).toBe(
-      'Could not complete Google sign-in. Please try again.',
-    );
+    expect(alertText()).toBe('Could not complete sign-in. Please try again.');
     const google = [...container.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Continue with Google'),
     )!;
     expect(google.disabled).toBe(false);
+  });
+});
+
+describe('LoginPage return from a provider', () => {
+  it.each(['facebook', 'line'])('counts a %s login', async (method) => {
+    sessionStorage.setItem(
+      'goooodstuff_google_sign_in_v1',
+      `${Date.now()} ${method}`,
+    );
+    mocks.auth.user = { id: 'u1' };
+    await mount('/login', () => createElement(LoginPage));
+    expect(mocks.track).toHaveBeenCalledWith('login_completed', { method });
   });
 });
 
@@ -521,13 +529,11 @@ describe('LoginPage sign-in errors', () => {
 
   it('shows a Google error', async () => {
     mocks.signInWithGoogle.mockResolvedValue({
-      error: 'Could not complete Google sign-in. Please try again.',
+      error: 'Could not complete sign-in. Please try again.',
     });
     await mount('/login', () => createElement(LoginPage));
     await clickButton('Google');
-    expect(alertText()).toBe(
-      'Could not complete Google sign-in. Please try again.',
-    );
+    expect(alertText()).toBe('Could not complete sign-in. Please try again.');
   });
 
   async function toResetCodeStep(entry = '/login') {
