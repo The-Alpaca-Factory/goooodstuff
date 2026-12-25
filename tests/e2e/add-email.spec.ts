@@ -37,7 +37,7 @@ function removeAuthEmail(userId: string) {
     /^project_id\s*=\s*"([^"]+)"/m.exec(
       readFileSync('supabase/config.toml', 'utf8'),
     )?.[1];
-  execFileSync('docker', [
+  const output = execFileSync('docker', [
     'exec',
     `supabase_db_${projectId}`,
     'psql',
@@ -50,7 +50,12 @@ function removeAuthEmail(userId: string) {
     '-c',
     `update auth.users set email = null where id = '${userId}';
      delete from auth.identities where user_id = '${userId}' and provider = 'email';`,
-  ]);
+  ]).toString();
+  if (!/^UPDATE 1$/m.test(output)) {
+    throw new Error(
+      `The User is not in supabase_db_${projectId}: set SUPABASE_PROJECT_ID to the stack that VITE_SUPABASE_URL points to.`,
+    );
+  }
 }
 
 interface Mail {

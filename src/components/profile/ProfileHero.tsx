@@ -21,6 +21,15 @@ export function ProfileHero({
 }: ProfileHeroProps) {
   const { t } = useProfileTranslation();
   const isHost = !isGuest && profile.role === 'host';
+  // A User can type their email as the contact, so one address must not show twice
+  const contactLines = [
+    ...new Map(
+      [profile.contact, profile.email].flatMap((value) => {
+        const line = value?.trim();
+        return line ? [[line.toLowerCase(), line] as const] : [];
+      }),
+    ),
+  ];
   const roleLabel = t(
     isGuest ? 'hero.roleGuest' : isHost ? 'hero.roleHost' : 'hero.roleExplorer',
   );
@@ -59,9 +68,9 @@ export function ProfileHero({
         {isGuest ? t('hero.browsingAsGuest') : tagline}
       </p>
       {!isGuest &&
-        [profile.contact, profile.email].filter(Boolean).map((line) => (
+        contactLines.map(([key, line]) => (
           <p
-            key={line}
+            key={key}
             className="mt-0.5 break-all text-[12px] font-medium text-muted-foreground"
           >
             {line}
