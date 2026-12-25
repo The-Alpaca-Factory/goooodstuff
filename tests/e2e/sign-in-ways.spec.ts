@@ -240,9 +240,13 @@ test.describe('Sign-in ways (#756)', () => {
       expect(authorize()?.searchParams.get('redirect_to')).toContain(
         '/login?redirect=%2Fbookings',
       );
-      await expect(wayButtons(page)).toHaveCount(3);
-      for (const button of await wayButtons(page).all()) {
-        await expect(button).toBeDisabled();
+      const busy = name.endsWith('LINE') ? 'LINE' : 'Facebook';
+      for (const label of [
+        `Redirecting to ${busy}…`,
+        /with Google$/,
+        busy === 'LINE' ? 'Continue with Facebook' : 'Log in with LINE',
+      ]) {
+        await expect(page.getByRole('button', { name: label })).toBeDisabled();
       }
     });
   }
@@ -371,7 +375,7 @@ test.describe('Sign-in ways (#756)', () => {
     await page.goto('/discover');
     await arriveSignedIn(page, line.session, '/onboarding');
     await page.getByRole('button', { name: 'CONTINUE' }).click();
-    await page.getByRole('button', { name: /I'm here to explore/ }).click();
+    await page.getByRole('radio', { name: /I'm here to explore/ }).click();
     await page.getByRole('button', { name: 'CONTINUE' }).click();
     await page.getByRole('button', { name: /Craft/ }).click();
     await page.getByRole('button', { name: 'CONTINUE' }).click();
@@ -401,9 +405,7 @@ test.describe('Sign-in ways (#756)', () => {
     await page.goto('/discover');
     await arriveSignedIn(page, line.session, '/onboarding');
     await page.getByRole('button', { name: 'CONTINUE' }).click();
-    await page
-      .getByRole('button', { name: /I want to host workshops/ })
-      .click();
+    await page.getByRole('radio', { name: /I want to host workshops/ }).click();
     await page.getByRole('button', { name: 'CONTINUE' }).click();
     await page.locator('input[type="text"]').fill('Mali Studio');
     await page.getByRole('button', { name: 'CONTINUE' }).click();

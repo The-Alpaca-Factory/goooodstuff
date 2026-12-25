@@ -48,7 +48,7 @@ describe('parseOAuthCallbackError', () => {
     [
       'email_exists',
       'server_error',
-      'This email is already used by another account. Sign in to that account, or use another email.',
+      'This email is already used by another account.',
     ],
     [
       'provider_email_needs_verification',

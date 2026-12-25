@@ -14,8 +14,7 @@ const TEXTS: Record<string, string> = {
   email_address_invalid: 'Unable to validate email address: invalid format',
   identity_already_exists:
     'This Facebook or LINE login is already connected to a Goooodstuff account. Use another one.',
-  email_exists:
-    'This email is already used by another account. Sign in to that account, or use another email.',
+  email_exists: 'This email is already used by another account.',
   provider_email_needs_verification:
     'Check your email to confirm your address, then sign in again.',
 };
