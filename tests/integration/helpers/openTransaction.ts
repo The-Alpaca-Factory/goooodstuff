@@ -49,6 +49,7 @@ export async function openTransaction(statement: string) {
   await run(statement);
 
   return {
+    run,
     // True once another backend waits for a lock that this transaction holds
     async isBlockingSomeone(): Promise<boolean> {
       await run('select pg_stat_clear_snapshot()');
