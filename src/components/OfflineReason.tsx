@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 const ACTIONS = {
   'change a Session': 'offline.reconnect.changeSession',
   'sign in': 'offline.reconnect.signIn',
+  'connect a sign-in method': 'offline.reconnect.connect',
   'save or publish': 'offline.reconnect.publish',
   'upload a slip': 'offline.reconnect.uploadSlip',
   cancel: 'offline.reconnect.cancel',

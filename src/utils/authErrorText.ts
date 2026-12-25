@@ -13,8 +13,9 @@ const TEXTS: Record<string, string> = {
     'Password is known to be weak and easy to guess, please choose a different one.',
   email_address_invalid: 'Unable to validate email address: invalid format',
   identity_already_exists:
-    'This Facebook or LINE login is already connected to a Goooodstuff account. Use another one.',
-  email_exists: 'This email is already used by another account.',
+    'This login is already connected to an account. Sign in with it to use that account.',
+  email_exists:
+    'This email is already used by another account. Sign in to that account, or use another email.',
   provider_email_needs_verification:
     'Check your email to confirm your address, then sign in again.',
 };

@@ -34,7 +34,7 @@ export interface AuthActions {
   signInWithGoogle: (redirectPath?: string | null) => AuthResult;
   signInWithFacebook: (redirectPath?: string | null) => AuthResult;
   signInWithLine: (redirectPath?: string | null) => AuthResult;
-  connectProvider: (provider: 'facebook' | 'line') => AuthResult;
+  connectProvider: (provider: OAuthLoginMethod, userId: string) => AuthResult;
 }
 
 const PROVIDERS = {
@@ -42,6 +42,8 @@ const PROVIDERS = {
   facebook: 'facebook',
   line: 'custom:line',
 } as const;
+
+const GOOGLE_PARAMS = { prompt: 'select_account' };
 
 type ApplySession = (session: Session) => Promise<void>;
 
@@ -206,9 +208,7 @@ export function useAuthActions(): AuthActions {
       },
 
       signInWithGoogle: (redirectPath) =>
-        signInWithProvider('google', redirectPath, {
-          prompt: 'select_account',
-        }),
+        signInWithProvider('google', redirectPath, GOOGLE_PARAMS),
 
       signInWithFacebook: (redirectPath) =>
         signInWithProvider('facebook', redirectPath),
@@ -216,9 +216,10 @@ export function useAuthActions(): AuthActions {
       signInWithLine: (redirectPath) =>
         signInWithProvider('line', redirectPath),
 
-      async connectProvider(provider) {
+      async connectProvider(provider, userId) {
         const { data, error: sessionError } = await supabase.auth.getSession();
-        if (!data.session) {
+        // Also another User's session: a tap must never link a provider to them
+        if (data.session?.user.id !== userId) {
           return {
             error: sessionError
               ? authErrorText(sessionError)
@@ -227,7 +228,10 @@ export function useAuthActions(): AuthActions {
         }
         const { error } = await supabase.auth.linkIdentity({
           provider: PROVIDERS[provider],
-          options: { redirectTo: buildReturnUrl(window.location.href) },
+          options: {
+            redirectTo: buildReturnUrl(window.location.href),
+            ...(provider === 'google' ? { queryParams: GOOGLE_PARAMS } : {}),
+          },
         });
         return { error: error ? authErrorText(error) : null };
       },

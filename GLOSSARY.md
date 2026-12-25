@@ -301,6 +301,7 @@ Categories: Craft = งานฝีมือ, Food = อาหาร, Culture = 
 | Slip Check          | การตรวจสลิปอัตโนมัติ |
 | Refund              | การคืนเงิน         |
 | Notification        | การแจ้งเตือน       |
+| Sign-in Method      | ช่องทางเข้าสู่ระบบ   |
 
 | Booking Status       | Thai               |
 | -------------------- | ------------------ |

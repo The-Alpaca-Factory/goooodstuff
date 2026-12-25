@@ -43,12 +43,12 @@ describe('parseOAuthCallbackError', () => {
     [
       'identity_already_exists',
       'server_error',
-      'This Facebook or LINE login is already connected to a Goooodstuff account. Use another one.',
+      'This login is already connected to an account. Sign in with it to use that account.',
     ],
     [
       'email_exists',
       'server_error',
-      'This email is already used by another account.',
+      'This email is already used by another account. Sign in to that account, or use another email.',
     ],
     [
       'provider_email_needs_verification',

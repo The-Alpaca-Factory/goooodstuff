@@ -44,7 +44,8 @@ describe('email change', () => {
       error: { message: 'Reworded by Supabase', code: 'email_exists' },
     });
     expect(await actions.startEmailChange('taken@example.com')).toEqual({
-      error: 'This email is already used by another account.',
+      error:
+        'This email is already used by another account. Sign in to that account, or use another email.',
     });
   });
 
