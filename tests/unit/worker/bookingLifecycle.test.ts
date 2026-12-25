@@ -205,6 +205,73 @@ describe('POST /api/notify/booking-lifecycle', () => {
     expect(JSON.stringify(body)).not.toContain('@');
   });
 
+  it.each([
+    ['slip_uploaded', 'guest', 'pending_verification'],
+    ['guest_cancelled', 'guest', 'cancelled'],
+    ['booking_approved', 'host', 'confirmed'],
+    ['booking_rejected', 'host', 'rejected'],
+    ['session_cancelled', 'host', 'cancelled'],
+    ['booking_refunded', 'host', 'refunded'],
+  ] as const)(
+    'skips %s with a 200 when the recipient has no email',
+    async (event, user, status) => {
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+      const ctx = makeContext({
+        userId: user,
+        userTables: { bookings: [{ ...booking, status }], ...shared },
+        serviceTables: {
+          profiles: [
+            { id: 'host', email: null, display_name: 'Host' },
+            { id: 'guest', email: null },
+          ],
+        },
+        env: { RESEND_API_KEY: 're_x' },
+      });
+      const res = await call(ctx, event);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        ok: true,
+        event,
+        provider: 'skipped',
+        id: null,
+      });
+      expect(info).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(info.mock.calls[0][0] as string)).toEqual({
+        message: 'notification skipped',
+        route: 'booking-lifecycle',
+        event,
+        reason: 'no_recipient_email',
+      });
+      info.mockRestore();
+    },
+  );
+
+  it('skips a Walk-in Guest, who has no User and so no email', async () => {
+    const ctx = makeContext({
+      userId: 'host',
+      userTables: {
+        bookings: [{ ...booking, guest_user_id: null, status: 'confirmed' }],
+        ...shared,
+      },
+      serviceTables,
+    });
+    expect(await (await call(ctx, 'booking_approved')).json()).toMatchObject({
+      provider: 'skipped',
+    });
+  });
+
+  it('returns 500, not a skip, when the recipient cannot be read', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const ctx = makeContext({
+      userId: 'guest',
+      userTables: { bookings: [booking], ...shared },
+      // No email column, so the read fails
+      serviceTables: { profiles: [{ id: 'host', display_name: 'Host' }] },
+    });
+    expect((await call(ctx, 'slip_uploaded')).status).toBe(500);
+    error.mockRestore();
+  });
+
   it('returns 500 when the service role key is not configured', async () => {
     const ctx = makeContext({
       userId: 'guest',

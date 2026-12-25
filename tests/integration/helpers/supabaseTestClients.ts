@@ -110,6 +110,55 @@ export class TestUserRegistry {
     return { id: userId, email, client };
   }
 
+  // A User as LINE sign-in makes one: a phone number and no email
+  async createUserWithoutEmail(label: string): Promise<TestUserContext> {
+    const phone = `+668${crypto.randomInt(10_000_000, 100_000_000)}`;
+    const password = `Test!${crypto.randomBytes(12).toString('hex')}`;
+    const { data: created, error: createError } =
+      await this.adminClient.auth.admin.createUser({
+        phone,
+        password,
+        phone_confirm: true,
+      });
+    if (createError || !created.user) {
+      throw new Error(
+        `Failed to create test user (${label}): ${createError?.message ?? 'unknown error'}`,
+      );
+    }
+    const userId = created.user.id;
+    this.createdUserIds.push(userId);
+
+    const profile = await this.adminClient
+      .from('profiles')
+      .select('email')
+      .eq('id', userId)
+      .single();
+    if (profile.error || profile.data.email !== null) {
+      throw new Error(`Test user (${label}) has no email-less profile`);
+    }
+
+    // Phone sign-in is off in config.toml, so borrow an email to sign in, then clear the profile's copy
+    const email = `itest-${label}-${userId}@goooodstuff.test`;
+    const added = await this.adminClient.auth.admin.updateUserById(userId, {
+      email,
+      email_confirm: true,
+    });
+    const client = createAnonClient();
+    const signedIn = await client.auth.signInWithPassword({ email, password });
+    const cleared = await this.adminClient
+      .from('profiles')
+      .update({ email: null })
+      .eq('id', userId);
+    const error = added.error ?? signedIn.error ?? cleared.error;
+    if (error) {
+      throw new Error(
+        `Failed to sign in test user (${label}): ${error.message}`,
+      );
+    }
+
+    return { id: userId, email: '', client };
+  }
+
   async cleanupAll(): Promise<void> {
     const ids = [...this.createdUserIds].reverse();
     this.createdUserIds.length = 0;

@@ -1,6 +1,7 @@
 import type { Env, RouteContext } from '../types';
 import { apiError, escapeHtml, forbidden, jsonResponse } from '../http';
 import { senderFrom, sendEmail } from '../email';
+import { log } from '../log';
 import { canTrigger, loadCallerIsAdmin } from '../triggerAuth';
 
 export const HOST_VERIFICATION_EVENTS = [
@@ -33,7 +34,8 @@ function buildEmail(
       html: string;
       text: string;
     }
-  | { error: string } {
+  | { error: string }
+  | { skipped: true } {
   const studioName = payload.studioName.trim();
   const ownerName = payload.ownerName?.trim() || 'Host';
   const safeStudio = escapeHtml(studioName);
@@ -78,9 +80,14 @@ function buildEmail(
     };
   }
 
+  const rejectionNote = payload.rejectionNote?.trim();
+  if (payload.event === 'host_rejected' && !rejectionNote) {
+    return { error: 'rejectionNote is required for event "host_rejected".' };
+  }
+
   const ownerEmail = payload.ownerEmail?.trim();
   if (!ownerEmail) {
-    return { error: `ownerEmail is required for event "${payload.event}".` };
+    return { skipped: true };
   }
 
   if (payload.event === 'host_approved') {
@@ -103,11 +110,6 @@ function buildEmail(
     };
   }
 
-  const rejectionNote = payload.rejectionNote?.trim();
-  if (!rejectionNote) {
-    return { error: 'rejectionNote is required for event "host_rejected".' };
-  }
-
   return {
     to: ownerEmail,
     subject: `Action needed for your Goooodstuff Studio "${studioName}"`,
@@ -117,7 +119,7 @@ function buildEmail(
         <p style="margin: 0 0 12px;">Sawasdee ${safeOwnerName},</p>
         <p style="margin: 0 0 12px;">We reviewed <strong>${safeStudio}</strong> and need a few updates before approving Host Verification:</p>
         <blockquote style="margin: 0 0 16px; padding: 12px 16px; background: #fef2f2; border-left: 3px solid #dc2626; border-radius: 8px;">
-          ${escapeHtml(rejectionNote)}
+          ${escapeHtml(rejectionNote!)}
         </blockquote>
         <p style="margin: 0;">Update your Studio details in Host Onboarding and resubmit anytime.</p>
       </div>
@@ -235,16 +237,25 @@ export async function handleHostVerification(
     }
 
     // Admins can read every profile under RLS, so no service role is needed here
-    const [{ data: owner }, { data: privateFields }] = await Promise.all([
-      db
-        .from('profiles')
-        .select('email, display_name')
-        .eq('id', studio.owner_id)
-        .maybeSingle<{ email: string | null; display_name: string | null }>(),
-      db
-        .rpc('get_studio_private_fields', { p_studio_ids: [studio.id] })
-        .maybeSingle<{ rejection_note: string | null }>(),
-    ]);
+    const [{ data: owner, error: ownerError }, { data: privateFields }] =
+      await Promise.all([
+        db
+          .from('profiles')
+          .select('email, display_name')
+          .eq('id', studio.owner_id)
+          .maybeSingle<{ email: string | null; display_name: string | null }>(),
+        db
+          .rpc('get_studio_private_fields', { p_studio_ids: [studio.id] })
+          .maybeSingle<{ rejection_note: string | null }>(),
+      ]);
+    if (ownerError) {
+      log('error', 'recipient read failed', {
+        route: 'host-verification',
+        event: payload.event,
+        code: ownerError.code,
+      });
+      return apiError('Could not read the recipient', 500);
+    }
 
     input = {
       event: payload.event,
@@ -258,6 +269,18 @@ export async function handleHostVerification(
   const email = buildEmail(input, ctx.env);
   if ('error' in email) {
     return apiError(email.error, 400);
+  }
+  if ('skipped' in email) {
+    log('info', 'notification skipped', {
+      route: 'host-verification',
+      event: payload.event,
+      reason: 'no_recipient_email',
+    });
+    return jsonResponse({
+      sent: false,
+      mode: 'skipped',
+      event: payload.event,
+    });
   }
 
   const result = await sendEmail({
