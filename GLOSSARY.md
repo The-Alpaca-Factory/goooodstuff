@@ -12,6 +12,10 @@ This is the ubiquitous language: use these words in conversation, issues, pull r
 A registered person with a single Goooodstuff login who can act as a **Guest**, a **Host**, or both.
 _Avoid_: Account, Member
 
+**Sign-in Method**:
+A way a **User** proves who they are: email, Google, Facebook or LINE. One **User** can have several.
+_Avoid_: linked account, LINE ID (that is a contact handle)
+
 **App Language**:
 The language a person uses the app in, Thai or English. It is the choice the person made on **My Profile**, else the first Thai or English language of the device, else English. Text that a **Host** or **Guest** wrote is not translated.
 _Avoid_: Locale, Profile language, Display language

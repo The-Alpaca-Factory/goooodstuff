@@ -12,7 +12,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 - **Local state**: the `goooodstuff_poc_v1` `localStorage` key will keep only Saved Listings and the analytics consent (#385); everything else is in Supabase
 - **Frontend**: React 19 + TypeScript + Vite + TanStack Form + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
-- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth) + Storage (`listing-covers`, `promptpay-qrs-private`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
+- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth; Facebook and LINE are configured but off) + Storage (`listing-covers`, `promptpay-qrs-private`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
 - **Notifications**: in-app **Notification** rows, and Web Push for **Booking** events (`docs/adr/0016-web-push-direct-from-the-worker.md`). Push is on in dev and off in production, which has no `VAPID_*` Worker secrets yet. The app sends no transactional email: no `RESEND_API_KEY` is set, so the Worker email path only logs a dry run (#595). Supabase Auth sends its own emails (sign-in codes, magic links, password resets) through Brevo SMTP
 - **Testing**: Vitest unit tests (`bun run test`) + Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
@@ -163,6 +163,41 @@ Local development: run `supabase start` or point at a dev project, put the same 
 **Error tracking.** PostHog error tracking (`$exception` events), through the same project and `/ingest` proxy as analytics (ADR 0010). One entry point, `captureException` in `src/services/analytics.ts`. Production sends frontend errors only after the visitor accepts analytics. Dev sends them without consent, with autocapture, pageviews and replay off. No key, or `navigator.webdriver`, means nothing loads. The Worker reports its own errors with `fetch` (`worker/errorTracking.ts`), without consent, because they hold no personal data. It reads `POSTHOG_KEY`, `ENVIRONMENT` and `RELEASE` from the vars that the deploy workflows pass. `src/utils/scrubPii.ts` removes email addresses, Thai phone numbers, URL fragments and auth token params from every `$exception` payload. Events carry `environment` and `release` (the commit SHA) and the Worker's carry `request_id`. The deploy uploads source maps with the PostHog CLI when `POSTHOG_CLI_TOKEN` is set, then deletes every `.map` file before deploy.
 
 **Types.** `worker-configuration.d.ts` is generated from `wrangler.jsonc`. After you change bindings or `secrets.required`, run `bun run cf-typegen` and commit the result.
+
+### Facebook and LINE sign-in
+
+Both are off until their keys exist, and the app has no button for them yet. Each environment uses its own Meta app and LINE channel (ADR 0006). Never commit a key.
+
+| Variable                                    | Value                                            | Read by                          |
+| ------------------------------------------- | ------------------------------------------------ | -------------------------------- |
+| `SUPABASE_AUTH_EXTERNAL_FACEBOOK_CLIENT_ID` | The Meta app ID                                  | `supabase/config.toml`           |
+| `SUPABASE_AUTH_EXTERNAL_FACEBOOK_SECRET`    | The Meta app secret                              | `supabase/config.toml`           |
+| `LINE_CHANNEL_ID`                           | The LINE Login channel ID                        | `scripts/setup-line-provider.ts` |
+| `LINE_CHANNEL_SECRET`                       | The LINE Login channel secret                    | `scripts/setup-line-provider.ts` |
+| `SUPABASE_URL`                              | The project that gets the LINE provider          | `scripts/setup-line-provider.ts` |
+| `SUPABASE_SERVICE_ROLE_KEY`                 | That project's service role key (never `VITE_*`) | `scripts/setup-line-provider.ts` |
+
+In both provider consoles, register `https://<ref>.supabase.co/auth/v1/callback` as the redirect URL.
+
+Manual identity linking, which lets one **User** add a second **Sign-in Method**, is `enable_manual_linking` in `supabase/config.toml`. A hosted project gets it from `supabase config push` or the dashboard.
+
+To turn on **Facebook**:
+
+1. Create a Meta app with Facebook Login and register the redirect URL.
+2. In `supabase/config.toml`, set `enabled = true` for the environment's Facebook block: `[auth.external.facebook]` for local, `[remotes.goooodstuff-dev.auth.external.facebook]` for dev.
+3. Set the two Facebook variables, then run `supabase stop && supabase start` (local) or `supabase config push --remote=<ref>` (hosted). `config push` applies every setting in the file, so read its diff first.
+4. For dev, the drift check also needs the client ID: add it as a secret of the `dev` environment and pass it to the **Check Supabase config drift** step in `deploy-dev.yml`, as for Google. The secret is masked, so pass `masked-not-compared`.
+
+To turn on **LINE** (`docs/adr/0022-line-sign-in-through-custom-oauth2-provider.md`):
+
+1. Create a LINE Login channel for a web app and register the redirect URL.
+2. Run the script with the four variables set in your shell. It creates the `custom:line` provider, or updates it if it exists:
+
+```bash
+node scripts/setup-line-provider.ts
+```
+
+The provider is not part of `config.toml`, so the drift check does not see it.
 
 ### 3. Promote a Platform Admin User (for `/admin` Host Verification)
 

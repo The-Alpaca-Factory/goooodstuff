@@ -21,6 +21,8 @@ flowchart LR
   SlipVerifier["Slip Check provider<br/>(Slip2Go)"]
   Email["Email service"]
   Google["Google sign-in"]
+  Facebook["Facebook sign-in<br/>(not live yet)"]
+  LINE["LINE sign-in<br/>(not live yet)"]
 
   Visitor -- "browses Discover" --> GS
   Guest -- "books Sessions,<br/>uploads Transfer Slips,<br/>writes Reviews" --> GS
@@ -34,6 +36,10 @@ flowchart LR
   GS -- "booking and<br/>verification emails" --> Email
   Guest -- "signs in" --> Google
   Host -- "signs in" --> Google
+  Guest -. "signs in" .-> Facebook
+  Host -. "signs in" .-> Facebook
+  Guest -. "signs in" .-> LINE
+  Host -. "signs in" .-> LINE
 ```
 
 ### The business journey, start to finish
