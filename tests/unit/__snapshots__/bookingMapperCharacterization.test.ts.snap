@@ -127,6 +127,7 @@ exports[`mapDbBookingToLiveBooking > maps a full row 1`] = `
   "refundedAt": null,
   "rejectionReason": null,
   "sessionId": "ss1",
+  "sessionStatus": "open",
   "slipCheck": {
     "amount": 1250,
     "checkedAt": "2026-12-01T00:00:00Z",
