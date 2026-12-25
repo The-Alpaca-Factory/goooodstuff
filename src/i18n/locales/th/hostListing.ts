@@ -72,6 +72,8 @@ const th: SameKeys<typeof hostListing> = {
   },
   kids: {
     title: 'กิจกรรมสำหรับเด็ก',
+    requiredByCategory:
+      'เปิดไว้เพราะเลือกหมวดหมู่สำหรับเด็ก หากต้องการปิด ให้เอาหมวดหมู่นี้ออกก่อน',
     note: '{{note}} · ราคาตั๋วเท่าผู้ใหญ่',
     adultsIntended: 'สำหรับผู้ใหญ่ · 18+',
     minAge: 'อายุต่ำสุด',

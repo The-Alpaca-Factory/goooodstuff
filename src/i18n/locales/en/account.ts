@@ -165,6 +165,7 @@ const account = {
     Wellness: 'Yoga & movement',
     Outdoor: 'Kayaks & nature',
     Social: 'Wine & meetups',
+    Kids: 'Classes for children',
     Other: 'Something unique',
   },
   areas: {

@@ -14,6 +14,7 @@ import {
   hasStudioDefaultLocation,
   hasUpcomingSessionTime,
   isListingUsingStudioLocation,
+  isYouthOptionRequired,
   isWizardPaidPublishBlocked,
   normalizeListingCategories,
   parsePricingOptionsDraft,
@@ -463,6 +464,69 @@ describe('Wizard form builders and submission payload', () => {
     expect(multiCat.categories).toEqual([]);
     expect(multiCat.useStudioLocation).toBe(false);
     expect(multiCat.saveLocationAsStudioDefault).toBe(true);
+  });
+
+  it('requires the youth option only when Kids is picked', () => {
+    expect(isYouthOptionRequired(['Craft', 'Kids'])).toBe(true);
+    expect(isYouthOptionRequired(['Craft'])).toBe(false);
+    expect(isYouthOptionRequired([])).toBe(false);
+  });
+
+  it('turns the youth option on when Kids is the only Studio category', () => {
+    const onlyKids = buildNewWizardFormValues({
+      ...STUDIO_WITH_LOCATION,
+      teaching_categories: ['Kids'],
+    });
+    expect(onlyKids.categories).toEqual(['Kids']);
+    expect(onlyKids.youthAllowed).toBe(true);
+
+    const kidsAndCraft = buildNewWizardFormValues({
+      ...STUDIO_WITH_LOCATION,
+      teaching_categories: ['Craft', 'Kids'],
+    });
+    expect(kidsAndCraft.categories).toEqual([]);
+    expect(kidsAndCraft.youthAllowed).toBe(false);
+  });
+
+  it('turns the youth option on for a stored Kids Listing that has it off', () => {
+    const restored = buildWizardFormValuesFromListing(
+      makeWorkshop({
+        category: 'Craft',
+        categories: ['Craft', 'Kids'],
+        youthAllowed: false,
+      }),
+    );
+    expect(restored.youthAllowed).toBe(true);
+    expect(
+      buildWizardFormValuesFromListing(
+        makeWorkshop({ category: 'Kids', youthAllowed: false }),
+      ).youthAllowed,
+    ).toBe(true);
+    expect(
+      buildWizardFormValuesFromListing(
+        makeWorkshop({ category: 'Craft', youthAllowed: false }),
+      ).youthAllowed,
+    ).toBe(false);
+  });
+
+  it('refuses to publish a Kids Listing without a valid age range', () => {
+    const values: ListingWizardValues = {
+      ...VALID_WIZARD_VALUES,
+      categories: ['Kids'],
+      youthAllowed: true,
+    };
+    expect(validatePublishListing(values).youthMinAgeStr).toBeDefined();
+    expect(
+      validatePublishListing({ ...values, youthMinAgeStr: '18' })
+        .youthMinAgeStr,
+    ).toBeDefined();
+    expect(
+      validatePublishListing({
+        ...values,
+        youthMinAgeStr: '9',
+        youthMaxAgeStr: '6',
+      }).youthMaxAgeStr,
+    ).toBeDefined();
   });
 
   it('preserves line breaks, emojis, flat youth price, and legacy lists on submission', () => {

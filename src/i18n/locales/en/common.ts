@@ -14,6 +14,7 @@ const common = {
     Wellness: 'Wellness',
     Outdoor: 'Outdoor',
     Social: 'Social',
+    Kids: 'Kids',
     Other: 'Other',
   },
   // Keys are the stored neighborhood values.

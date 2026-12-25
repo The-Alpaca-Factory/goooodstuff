@@ -160,6 +160,7 @@ const account: SameKeys<typeof en> = {
     Wellness: 'โยคะและการเคลื่อนไหว',
     Outdoor: 'พายเรือคายัคและธรรมชาติ',
     Social: 'ไวน์และงานพบปะ',
+    Kids: 'คลาสเรียนสำหรับเด็ก',
     Other: 'สิ่งที่ไม่เหมือนใคร',
   },
   areas: {
