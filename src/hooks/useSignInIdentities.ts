@@ -11,6 +11,8 @@ async function readIdentities() {
   return {
     providers: (data.user.identities ?? []).map((i) => i.provider),
     email: data.user.email || null,
+    // A confirmed address signs in by an emailed code, with or without an `email` identity
+    emailConfirmed: Boolean(data.user.email && data.user.email_confirmed_at),
   };
 }
 

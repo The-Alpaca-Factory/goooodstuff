@@ -90,7 +90,10 @@ test.describe('Sign-in methods in My Profile (#770)', () => {
     );
 
   // `provider` makes a User as that provider makes one: its identity only, and no email for LINE
-  async function createSession(role: string, provider?: 'custom:line') {
+  async function createSession(
+    role: string,
+    provider?: 'custom:line' | 'google',
+  ) {
     const email = `e2e-methods-${role}-${token}@goooodstuff.test`;
     const { data, error } = await admin.auth.admin.createUser({
       email,
@@ -107,7 +110,12 @@ test.describe('Sign-in methods in My Profile (#770)', () => {
     const anon = createClient(SUPABASE_URL, ANON_KEY, CLIENT_OPTIONS);
     const signedIn = await anon.auth.signInWithPassword({ email, password });
     if (signedIn.error) throw new Error(`signIn: ${signedIn.error.message}`);
-    if (provider) {
+    if (provider === 'google') {
+      await sql(
+        `update auth.identities set provider = 'google', provider_id = 'google-${id}' where user_id = '${id}';
+         update auth.users set encrypted_password = null, raw_app_meta_data = '{"provider":"google","providers":["google"]}' where id = '${id}'`,
+      );
+    } else if (provider) {
       await sql(
         `update auth.identities set provider = '${provider}', provider_id = '${provider}-${id}' where user_id = '${id}';
          update auth.users set email = null, raw_app_meta_data = '{"provider":"${provider}","providers":["${provider}"]}' where id = '${id}';
@@ -270,6 +278,19 @@ test.describe('Sign-in methods in My Profile (#770)', () => {
       await expect(section(page).getByRole('alert')).toHaveCount(0);
     });
   }
+
+  test('a Google User has email connected, without an email identity', async ({
+    page,
+    context,
+  }) => {
+    await answerFlags(context, BOTH);
+    const user = await createSession('google-only', 'google');
+    await openProfile(page, user.session);
+    await expect(row(page, 'google')).toContainText('Connected');
+    await expect(row(page, 'email')).toContainText('Connected');
+    await expect(connect(page, 'Email')).toHaveCount(0);
+    await shot(page, 'en-google-user');
+  });
 
   test('a LINE User with no email adds one from the list', async ({
     page,

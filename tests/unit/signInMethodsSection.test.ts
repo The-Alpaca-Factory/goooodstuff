@@ -45,10 +45,18 @@ function Where() {
   return null;
 }
 
-function answer(identities: string[], email: string | null) {
+function answer(
+  identities: string[],
+  email: string | null,
+  confirmed = Boolean(email),
+) {
   mocks.getUser.mockResolvedValue({
     data: {
-      user: { email, identities: identities.map((provider) => ({ provider })) },
+      user: {
+        email,
+        email_confirmed_at: confirmed ? '2026-12-25T00:00:00Z' : null,
+        identities: identities.map((provider) => ({ provider })),
+      },
     },
     error: null,
   });
@@ -141,8 +149,15 @@ describe('SignInMethodsSection', () => {
     expect(mocks.getUser).not.toHaveBeenCalled();
   });
 
-  it('shows an address with no email identity as not connected', async () => {
+  it('counts a confirmed address with no email identity', async () => {
     answer(['google'], 'nok@example.com');
+    await mount();
+    expect(row('email')!.textContent).toContain('Connected');
+    expect(connectButton('email')).toBeNull();
+  });
+
+  it('does not count an unconfirmed address', async () => {
+    answer(['google'], 'nok@example.com', false);
     await mount();
     expect(row('email')!.textContent).toContain('Not connected');
     expect(connectButton('email')).toBeNull();

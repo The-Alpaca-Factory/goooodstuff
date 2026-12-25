@@ -234,8 +234,8 @@ function SignInMethods({
   };
 
   const emailStatus = () => {
-    if (data?.providers.includes('email')) return connected;
-    // Auth adds no email identity to an address the User already has
+    if (data?.emailConfirmed) return connected;
+    // Only an unconfirmed address, or one only the profile holds: there is nothing to connect
     if (emailAddress) {
       return (
         <span className="shrink-0 text-[12.5px] font-medium text-muted-foreground">
