@@ -16,6 +16,7 @@ const common: SameKeys<typeof en> = {
     Wellness: 'สุขภาพและการผ่อนคลาย',
     Outdoor: 'กลางแจ้ง',
     Social: 'พบปะสังสรรค์',
+    Kids: 'สำหรับเด็ก',
     Other: 'อื่น ๆ',
   },
   neighborhood: {

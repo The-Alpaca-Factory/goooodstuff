@@ -9,6 +9,7 @@ import {
   HIGHLIGHT_PRESETS,
   SKILL_LEVELS,
   formatYouthNote,
+  isYouthOptionRequired,
   normalizeListingCategories,
 } from '../../utils/listingForm';
 import { parseCustomCategories } from '../../utils/personalization';
@@ -56,6 +57,9 @@ export function ListingBasicsSection({
   const customCategoriesText = useSelector(
     form.store,
     (state) => state.values.customCategoriesText,
+  );
+  const youthRequired = useSelector(form.store, (state) =>
+    isYouthOptionRequired(state.values.categories),
   );
   const youthMinAgeStr = useSelector(
     form.store,
@@ -169,6 +173,11 @@ export function ListingBasicsSection({
                             ? selected.filter((item) => item !== category)
                             : [...selected, category];
                           field.setValue(next, { dontValidate: true });
+                          if (isYouthOptionRequired(next)) {
+                            form.setFieldValue('youthAllowed', true, {
+                              dontValidate: true,
+                            });
+                          }
                           if (next.length > 0 || parsedCustom.length > 0) {
                             clearListingErrors(form, 'categories');
                           }
@@ -463,12 +472,24 @@ export function ListingBasicsSection({
                         })
                       : t('kids.adultsIntended')}
                   </p>
+                  {youthRequired && (
+                    <p
+                      id="host-youth-required"
+                      className="mt-1 text-[12px] font-semibold text-foreground"
+                    >
+                      {t('kids.requiredByCategory')}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={allowed}
                   aria-label={t('kids.title')}
+                  aria-describedby={
+                    youthRequired ? 'host-youth-required' : undefined
+                  }
+                  disabled={youthRequired}
                   onClick={() => {
                     const next = !allowed;
                     field.setValue(next, { dontValidate: true });
@@ -480,7 +501,7 @@ export function ListingBasicsSection({
                       );
                     }
                   }}
-                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                     allowed ? 'bg-brand' : 'bg-border'
                   }`}
                 >

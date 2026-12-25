@@ -260,6 +260,15 @@ describe('getPersonalizationScore', () => {
     expect(result.score).toBe(0);
   });
 
+  it('matches a Kids Listing to a Kids Interest', () => {
+    expect(
+      getPersonalizationScore(
+        makeListing({ category: 'Craft', categories: ['Craft', 'Kids'] }),
+        makeProfile({ interests: ['Kids'] }),
+      ).matchedInterest,
+    ).toBe(true);
+  });
+
   it('matches any category in listing.categories and listing.customCategories', () => {
     const multi = makeListing({
       category: 'Craft',

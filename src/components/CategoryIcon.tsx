@@ -4,6 +4,7 @@ import {
   Mountain,
   Palette,
   Sparkles,
+  ToyBrick,
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -37,6 +38,8 @@ export function CategoryIcon({
       return <Mountain {...props} />;
     case 'Social':
       return <Users {...props} />;
+    case 'Kids':
+      return <ToyBrick {...props} />;
     case 'Other':
       return <Sparkles {...props} />;
   }
