@@ -34,27 +34,27 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_email text := case when new.email_confirmed_at is not null then nullif(new.email, '') end;
 begin
   update public.profiles
-     set email = nullif(new.email, '')
+     set email = v_email
    where id = new.id
-     and email is distinct from nullif(new.email, '');
+     and email is distinct from v_email;
 
   return new;
 end;
 $$;
 
 -- A pending change stays in auth.users.email_change. Auth moves it to email when the User confirms.
+-- Unlinking an identity changes email first and clears email_confirmed_at after, so follow both.
 drop trigger if exists on_auth_user_email_confirmed on auth.users;
 create trigger on_auth_user_email_confirmed
   after update of email, email_confirmed_at on auth.users
   for each row
   when (
-    new.email_confirmed_at is not null
-    and (
-      old.email is distinct from new.email
-      or old.email_confirmed_at is distinct from new.email_confirmed_at
-    )
+    old.email is distinct from new.email
+    or old.email_confirmed_at is distinct from new.email_confirmed_at
   )
   execute function public.sync_profile_email();
 

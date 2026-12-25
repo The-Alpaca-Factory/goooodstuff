@@ -5,6 +5,7 @@ import {
   createAnonClient,
   TestUserRegistry,
 } from './helpers/supabaseTestClients';
+import { openTransaction } from './helpers/openTransaction';
 
 describe('#751: profiles.email follows the confirmed Auth email', () => {
   const admin = createAdminClient();
@@ -54,17 +55,31 @@ describe('#751: profiles.email follows the confirmed Auth email', () => {
   it('keeps the old address until the User confirms the change', async () => {
     const user = await registry.createUser({ label: '751-change' });
     const newEmail = address('changed');
-    const { data: link, error } = await admin.auth.admin.generateLink({
-      type: 'email_change_current',
-      email: user.email,
-      newEmail,
-    });
-    expect(error).toBeNull();
+    const change = async (
+      type: 'email_change_current' | 'email_change_new',
+    ) => {
+      const { data, error } = await admin.auth.admin.generateLink({
+        type,
+        email: user.email,
+        newEmail,
+      });
+      expect(error).toBeNull();
+      return data.properties!;
+    };
+    const current = await change('email_change_current');
+    const next = await change('email_change_new');
     expect(await profileEmail(user.id)).toBe(user.email);
 
     expect(
-      (await confirm(link.properties!.hashed_token, 'email_change')).error,
+      (await confirm(current.hashed_token, 'email_change')).error,
     ).toBeNull();
+    // With enable_confirmations on, the new address must confirm too. With it off, this code is spent.
+    // Auth returns a wrong token_hash for the new address, so use the code.
+    await createAnonClient().auth.verifyOtp({
+      email: newEmail,
+      token: next.email_otp,
+      type: 'email_change',
+    });
 
     const { data } = await admin.auth.admin.getUserById(user.id);
     expect(data.user?.email).toBe(newEmail);
@@ -92,6 +107,21 @@ describe('#751: profiles.email follows the confirmed Auth email', () => {
     });
     expect(update.error).toBeNull();
     expect(await profileEmail(id)).toBe(email);
+  });
+
+  it('clears the address when Auth drops the confirmation', async () => {
+    // unlinkIdentity changes the email first and clears the confirmation after it.
+    const twoSteps = await registry.createUser({ label: '751-unlink' });
+    const oneStep = await registry.createUser({ label: '751-clear' });
+    const steps = await openTransaction(
+      `update auth.users set email = '${address('identity')}' where id = '${twoSteps.id}';
+       update auth.users set email_confirmed_at = null where id = '${twoSteps.id}';
+       update auth.users set email = null, email_confirmed_at = null where id = '${oneStep.id}'`,
+    );
+    await steps.commit();
+
+    expect(await profileEmail(twoSteps.id)).toBeNull();
+    expect(await profileEmail(oneStep.id)).toBeNull();
   });
 
   it('refuses a client write of email', async () => {
