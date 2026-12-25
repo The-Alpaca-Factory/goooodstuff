@@ -120,6 +120,25 @@ test.describe('Landing on Discover (#515)', () => {
     );
   });
 
+  test('blocked browser storage still reaches Discover', async ({ page }) => {
+    await page.addInitScript(() => {
+      for (const name of ['localStorage', 'sessionStorage']) {
+        Object.defineProperty(window, name, {
+          get() {
+            throw new DOMException('blocked', 'SecurityError');
+          },
+        });
+      }
+    });
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/');
+    await expect(page.getByText(GUSTAV)).toBeVisible();
+    await expect(page).toHaveURL(/\/discover$/);
+    await expect(bar(page)).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('a rejected saved session ends on Discover with the bar', async ({
     page,
   }) => {

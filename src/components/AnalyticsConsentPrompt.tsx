@@ -1,4 +1,5 @@
 import { BarChart3 } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { isAnalyticsEnabled } from '../services/analytics';
 import { isConsentPromptOpen } from '../utils/analyticsConsent';
 import { useAppActions, useProfileSlice } from '../store/appStore';
@@ -8,8 +9,15 @@ export function AnalyticsConsentPrompt() {
   const { t } = useTranslation('common');
   const { analyticsConsent } = useProfileSlice();
   const { setAnalyticsChoice } = useAppActions();
+  const { pathname } = useLocation();
 
-  if (!isConsentPromptOpen(isAnalyticsEnabled(), analyticsConsent)) return null;
+  // `/` is the Gustav screen, who shows alone; Discover asks right after
+  if (
+    pathname === '/' ||
+    !isConsentPromptOpen(isAnalyticsEnabled(), analyticsConsent)
+  ) {
+    return null;
+  }
 
   return (
     <section
