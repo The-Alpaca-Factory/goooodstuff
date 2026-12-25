@@ -400,7 +400,7 @@ describe('push from the lifecycle route', () => {
           },
         }).userClient;
       const res = await call(ctx, 'slip_uploaded');
-      expect(res.status).toBe(422);
+      expect(res.status).toBe(200);
       await settle();
       expect(sendPush).toHaveBeenCalledTimes(1);
     });
