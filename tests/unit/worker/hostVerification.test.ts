@@ -182,6 +182,102 @@ describe('POST /api/notify/host-verification', () => {
     expect(res.status).toBe(400);
   });
 
+  it.each(['host_approved', 'host_rejected'] as const)(
+    '%s: skips an owner with no email and logs one info line',
+    async (event) => {
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+      const res = await call(
+        { event, studioId: 's1' },
+        makeContext({
+          userId: 'admin',
+          env: { RESEND_API_KEY: 're_x' },
+          userTables: {
+            studios: [
+              {
+                ...studio,
+                verification_status: event.slice('host_'.length),
+                rejection_note: 'Add photos',
+              },
+            ],
+            profiles: profiles.map((p) =>
+              p.id === 'owner' ? { ...p, email: null } : p,
+            ),
+          },
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        sent: false,
+        mode: 'skipped',
+        event,
+      });
+      expect(info).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(info.mock.calls[0][0] as string)).toEqual({
+        message: 'notification skipped',
+        route: 'host-verification',
+        event,
+        reason: 'no_recipient_email',
+      });
+      info.mockRestore();
+    },
+  );
+
+  it('host_rejected: a missing note stays an error when the owner has no email', async () => {
+    const res = await call(
+      { event: 'host_rejected', studioId: 's1' },
+      makeContext({
+        userId: 'admin',
+        userTables: {
+          studios: [{ ...studio, verification_status: 'rejected' }],
+          profiles: profiles.map((p) => ({ ...p, email: null })),
+        },
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it('host_approved: 500, not a skip, when the owner cannot be read', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await call(
+      { event: 'host_approved', studioId: 's1' },
+      makeContext({
+        userId: 'admin',
+        userTables: {
+          studios: [{ ...studio, verification_status: 'approved' }],
+          // No email column, so the owner read fails while the admin check passes
+          profiles: [{ id: 'admin', display_name: 'Admin', is_admin: true }],
+        },
+      }),
+    );
+    expect(res.status).toBe(500);
+    error.mockRestore();
+  });
+
+  it('host_applied: the admin is still emailed when the Host has no email', async () => {
+    const fetchImpl = vi.fn(
+      async () => new Response(JSON.stringify({ id: 'em_1' })),
+    );
+    const res = await call(
+      { event: 'host_applied', studioId: 's1' },
+      makeContext({
+        userId: 'owner',
+        env: { RESEND_API_KEY: 're_x' },
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        userTables: {
+          studios: [studio],
+          profiles: [{ id: 'owner', email: null, display_name: 'Owner' }],
+        },
+      }),
+    );
+    expect(await res.json()).toMatchObject({ sent: true, mode: 'resend' });
+    const sent = JSON.parse(
+      (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1]
+        .body as string,
+    );
+    expect(sent.to).toEqual(['admin@goooodstuff.th']);
+    expect(sent.text).toContain('Host: Owner\n');
+  });
+
   it('returns a generic 502 when Resend fails and logs the body', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const fetchImpl = (async () =>

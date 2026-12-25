@@ -12,6 +12,10 @@ const TEXTS: Record<string, string> = {
   weak_password:
     'Password is known to be weak and easy to guess, please choose a different one.',
   email_address_invalid: 'Unable to validate email address: invalid format',
+  identity_already_exists: 'This login already belongs to another account.',
+  email_exists: 'This email is already used by another account.',
+  provider_email_needs_verification:
+    'Check your email to confirm your address, then sign in again.',
 };
 
 // These carry a number that says more than their code does

@@ -31,7 +31,7 @@ export type AnalyticsProps = {
   listing_slug?: string;
   platform?: 'tiktok' | 'instagram';
   role?: 'guest' | 'host';
-  method?: 'password' | 'google' | 'email_link';
+  method?: 'password' | 'google' | 'facebook' | 'line' | 'email_link';
   cancelled_by?: 'guest';
   guests_affected?: number;
   // Where a prompt was shown, such as a screen name

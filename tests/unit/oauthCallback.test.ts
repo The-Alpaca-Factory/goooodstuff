@@ -3,6 +3,7 @@ import {
   buildOAuthCallbackUrl,
   parseOAuthCallbackError,
 } from '../../src/utils/oauthCallback';
+import { authMessageKey } from '../../src/utils/authMessageKey';
 
 describe('parseOAuthCallbackError', () => {
   it('returns null when no error params are present', () => {
@@ -11,15 +12,15 @@ describe('parseOAuthCallbackError', () => {
     expect(parseOAuthCallbackError('', '#access_token=abc')).toBeNull();
   });
 
-  it('returns a friendly message when Google sign-in is cancelled', () => {
+  it('returns a friendly message when a sign-in is cancelled', () => {
     expect(
       parseOAuthCallbackError(
         '?error=access_denied&error_description=User+denied+access',
         '',
       ),
-    ).toBe('Google sign-in was cancelled. You can try again anytime.');
+    ).toBe('Sign-in was cancelled. You can try again anytime.');
     expect(parseOAuthCallbackError('', '#error=access_denied')).toBe(
-      'Google sign-in was cancelled. You can try again anytime.',
+      'Sign-in was cancelled. You can try again anytime.',
     );
   });
 
@@ -38,9 +39,32 @@ describe('parseOAuthCallbackError', () => {
     ).toBe('Redirect URL not allowed');
   });
 
+  it.each([
+    [
+      'identity_already_exists',
+      'server_error',
+      'This login already belongs to another account.',
+    ],
+    [
+      'email_exists',
+      'server_error',
+      'This email is already used by another account.',
+    ],
+    [
+      'provider_email_needs_verification',
+      'access_denied',
+      'Check your email to confirm your address, then sign in again.',
+    ],
+  ])('returns the text for %s', (errorCode, error, text) => {
+    const params = `error=${error}&error_code=${errorCode}&error_description=Reworded`;
+    expect(parseOAuthCallbackError(`?${params}`, '')).toBe(text);
+    expect(parseOAuthCallbackError('', `#${params}`)).toBe(text);
+    expect(authMessageKey(text).key).toMatch(/^errors\./);
+  });
+
   it('falls back to a generic message when only error code is present', () => {
     expect(parseOAuthCallbackError('?error=server_error', '')).toBe(
-      'Could not complete Google sign-in. Please try again.',
+      'Could not complete sign-in. Please try again.',
     );
   });
 });

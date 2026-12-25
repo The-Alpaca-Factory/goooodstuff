@@ -474,7 +474,7 @@ describe('Booking database rules (#692 #694 #695 #697 #699 #701)', () => {
       expect(open.data.status).toBe('checked_in');
     });
 
-    it('refuses a Review from a Checked In Guest until the Session starts', async () => {
+    it('refuses a Review from a Checked In Guest until the Session ends', async () => {
       const { host, sessionId, listingId } = await setup();
       const guest = await newGuest();
       await moveSession(sessionId, 2 * HOUR_MS);
@@ -490,13 +490,13 @@ describe('Booking database rules (#692 #694 #695 #697 #699 #701)', () => {
         });
 
       const early = await review();
-      await moveSession(sessionId, -60_000);
-      const started = await review();
+      await moveSession(sessionId, -3 * HOUR_MS);
+      const ended = await review();
 
       expect(early.error?.message).toBe(
-        'Only guests who have checked in can review this listing',
+        'The review opens after the Session ends',
       );
-      expect(started.error).toBeNull();
+      expect(ended.error).toBeNull();
     });
 
     it('keeps an old Booking over the limits able to change status', async () => {

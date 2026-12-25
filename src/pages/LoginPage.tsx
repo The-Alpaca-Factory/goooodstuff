@@ -124,7 +124,7 @@ export function LoginPage() {
       navigate(arrival.to, { replace: true });
       return;
     }
-    const { fromGoogle } = arrival;
+    const { signedInWith } = arrival;
     if (dbProfile && !dbProfile.onboarding_completed) {
       navigate(appendRedirectQuery('/onboarding', redirectPath), {
         replace: true,
@@ -137,7 +137,7 @@ export function LoginPage() {
       });
       return;
     }
-    if (fromGoogle) track('login_completed', { method: 'google' });
+    if (signedInWith) track('login_completed', { method: signedInWith });
     navigate(destination, { replace: true });
   }, [
     authLoading,

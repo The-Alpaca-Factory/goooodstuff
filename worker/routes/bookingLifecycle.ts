@@ -118,7 +118,7 @@ type EmailEvent = Exclude<BookingLifecycleEvent, 'free_booking_confirmed'>;
 function buildEmail(
   event: EmailEvent,
   ctx: BookingContext,
-): BuiltEmail | { error: string } {
+): BuiltEmail | { noEmailFor: 'host' | 'guest' } {
   const b = ctx.booking;
   const rows: Array<[string, string]> = [
     ['Listing', ctx.listingTitle],
@@ -138,9 +138,7 @@ function buildEmail(
   ) => {
     const to = recipient === 'host' ? ctx.hostEmail : ctx.guestEmail;
     if (!to) {
-      return {
-        error: `${recipient === 'host' ? 'Host' : 'Guest'} email unavailable`,
-      };
+      return { noEmailFor: recipient };
     }
     const { subject, heading, intro, cta } = content;
     const { html, text } = layout(heading, intro, rows, cta);
@@ -398,7 +396,8 @@ export async function handleBookingLifecycle(
 
 export type LifecycleSendResult =
   | { ok: true; provider: 'resend' | 'dry-run'; id: string }
-  | { ok: false; status: 422 | 502; error: string };
+  | { ok: true; provider: 'skipped'; id: null }
+  | { ok: false; status: 500 | 502; error: string };
 
 // Shared with the Slip Check queue job, which sends the same emails without a user request
 export async function sendLifecycleEmail(
@@ -414,7 +413,7 @@ export async function sendLifecycleEmail(
   fetchImpl: typeof fetch,
 ): Promise<LifecycleSendResult> {
   const { booking, studio, listing, session } = rows;
-  const [{ data: hostProfile }, { data: guestProfile }] = await Promise.all([
+  const [hostRead, guestRead] = await Promise.all([
     admin
       .from('profiles')
       .select('email, display_name')
@@ -426,8 +425,10 @@ export async function sendLifecycleEmail(
           .select('email')
           .eq('id', booking.guest_user_id)
           .maybeSingle<{ email: string | null }>()
-      : Promise.resolve({ data: null }),
+      : Promise.resolve({ data: null, error: null }),
   ]);
+  const hostProfile = hostRead.data;
+  const guestProfile = guestRead.data;
 
   const email = buildEmail(event, {
     booking,
@@ -441,8 +442,24 @@ export async function sendLifecycleEmail(
     guestEmail: guestProfile?.email ?? null,
   });
 
-  if ('error' in email) {
-    return { ok: false, status: 422, error: email.error };
+  if ('noEmailFor' in email) {
+    // A failed read is not a User without an email
+    const readError = (email.noEmailFor === 'host' ? hostRead : guestRead)
+      .error;
+    if (readError) {
+      log('error', 'recipient read failed', {
+        route: 'booking-lifecycle',
+        event,
+        code: readError.code,
+      });
+      return { ok: false, status: 500, error: 'Could not read the recipient' };
+    }
+    log('info', 'notification skipped', {
+      route: 'booking-lifecycle',
+      event,
+      reason: 'no_recipient_email',
+    });
+    return { ok: true, provider: 'skipped', id: null };
   }
 
   try {

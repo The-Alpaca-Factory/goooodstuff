@@ -31,6 +31,9 @@ const review = {
       'The Host has to check you in before you can review this listing',
     notEligible: 'Only guests who have checked in can review this listing',
     notCreated: 'Review could not be created.',
+    sessionNotEnded: 'The review opens after the Session ends',
+    sessionCancelled:
+      'The Host cancelled this Session, so it cannot be reviewed',
   },
 } as const;
 

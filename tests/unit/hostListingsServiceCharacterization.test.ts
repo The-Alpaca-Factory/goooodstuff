@@ -614,6 +614,8 @@ describe('updateListingWithSessions', () => {
       'Cannot change the time of a Cancelled Session',
       'Cannot change the time of a Session with booked seats',
       'A Session cannot be moved to end in the past',
+      // The database compares microseconds, so an old short Session can look unchanged here
+      'A Session must last at least 30 minutes',
     ])('writes only the Capacity after "%s"', async (message) => {
       const { res, updates } = await save({}, {}, [message]);
       expect(res.error).toBeNull();
