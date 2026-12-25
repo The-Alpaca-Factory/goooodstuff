@@ -46,7 +46,6 @@ const account: SameKeys<typeof en> = {
     sending: 'กำลังส่ง...',
     sendCode: 'ส่งรหัส',
     backToDiscover: 'กลับไปหน้าสำรวจ',
-    backToWelcome: 'กลับไปหน้าแรก',
     signingIn: 'กำลังเข้าสู่ระบบ…',
     signInToBook: 'เข้าสู่ระบบเพื่อจอง',
     logIn: 'เข้าสู่ระบบ',
@@ -68,7 +67,7 @@ const account: SameKeys<typeof en> = {
     explorerProgress: 'ความคืบหน้าการสมัครผู้เข้าร่วม',
   },
   back: {
-    welcome: 'กลับไปหน้าแรก',
+    discover: 'กลับไปหน้าสำรวจ',
     signUp: 'กลับไปสมัครสมาชิก',
     previousStep: 'กลับไปขั้นตอนก่อนหน้า',
     name: 'กลับไปกรอกชื่อ',
@@ -160,6 +159,7 @@ const account: SameKeys<typeof en> = {
     Wellness: 'โยคะและการเคลื่อนไหว',
     Outdoor: 'พายเรือคายัคและธรรมชาติ',
     Social: 'ไวน์และงานพบปะ',
+    Kids: 'คลาสเรียนสำหรับเด็ก',
     Other: 'สิ่งที่ไม่เหมือนใคร',
   },
   areas: {

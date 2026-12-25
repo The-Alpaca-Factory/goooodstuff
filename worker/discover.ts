@@ -283,7 +283,7 @@ export async function fetchLocalizedShell(
     : page;
 }
 
-export async function handleWelcomeRequest(
+export async function handleRootRequest(
   req: Request,
   env: DiscoverEnv,
   ctx: Pick<ExecutionContext, 'waitUntil'>,

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  handleWelcomeRequest,
+  handleRootRequest,
   resetDiscoverCache,
 } from '../../../worker/discover';
 import { handleListingRequest } from '../../../worker/listing';
@@ -62,7 +62,7 @@ const thai = (path: string, headers: Record<string, string> = {}) =>
   });
 
 describe.each([
-  ['Welcome', '/', handleWelcomeRequest],
+  ['Root', '/', handleRootRequest],
   ['Listing', '/listings/pottery', handleListingRequest],
 ])('%s page language', (_name, path, handle) => {
   beforeEach(() => {
@@ -96,19 +96,14 @@ describe('the offline shell', () => {
     ['the precache request', { accept: '*/*', 'sec-fetch-mode': 'cors' }],
     ['a request with no Sec-Fetch-Mode or page Accept', { accept: '*/*' }],
   ])('is plain for %s', async (_name, headers) => {
-    const res = await handleWelcomeRequest(
-      thai('/', headers),
-      env(),
-      ctx,
-      noRows,
-    );
+    const res = await handleRootRequest(thai('/', headers), env(), ctx, noRows);
     expect(await res.text()).toContain('<html lang="en">');
     expect(res.headers.get('vary')).toBeNull();
   });
 
   it('goes by Accept, not Sec-Fetch-Mode, for a page load', async () => {
     const req = thai('/', { 'sec-fetch-mode': 'same-origin' });
-    const res = await handleWelcomeRequest(req, env(), ctx, noRows);
+    const res = await handleRootRequest(req, env(), ctx, noRows);
     expect(await res.text()).toContain('<html lang="th">');
     expect(res.headers.get('vary')).toBe('Cookie, Accept-Language, Accept');
   });

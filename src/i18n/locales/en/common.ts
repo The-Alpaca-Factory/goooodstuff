@@ -14,6 +14,7 @@ const common = {
     Wellness: 'Wellness',
     Outdoor: 'Outdoor',
     Social: 'Social',
+    Kids: 'Kids',
     Other: 'Other',
   },
   // Keys are the stored neighborhood values.
@@ -26,11 +27,6 @@ const common = {
     'Bang Krachao': 'Bang Krachao',
     'Saphan Khwai': 'Saphan Khwai',
     'Phra Nakhon': 'Phra Nakhon',
-  },
-  welcome: {
-    start: 'GET THE GOOOODSTUFF',
-    logIn: 'LOG IN',
-    continueAsGuest: 'Continue as guest',
   },
   loading: 'Loading...',
   justAMoment: 'Just a moment…',

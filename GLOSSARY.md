@@ -31,6 +31,10 @@ _Avoid_: Explorer, Participant, Customer, Attendee
 **Walk-in Guest**:
 A **Guest** added directly to a **Session**'s **Guest List** by a **Host** outside the online checkout flow.
 
+**Gustav**:
+The running cat of the Goooodstuff brand. He is on the loading screen at the root address for about 1 second, once per browser session, before **Discover** opens.
+_Avoid_: Mascot (in issues and code), Welcome screen
+
 **Installed App**:
 The app opened from a home screen icon on a phone, with no browser bar. It opens on **Discover**, and its name, icon and shortcuts come from the web app manifest. A build outside production is named "Goooodstuff Dev".
 _Avoid_: PWA (in UI copy), Native app
@@ -95,7 +99,7 @@ An optional public TikTok video or Instagram Reel that a **Host** embeds on a **
 _Avoid_: Reel (for both platforms), clip, promo video
 
 **Category**:
-The kind of gathering a **Listing** is: Craft, Food, Culture, Wellness, Outdoor, Social or Other. A **Listing** supports multi-select **Categories** (`categories`) and optional custom specialties (`custom_categories`), keeping the primary `category` and `custom_category_label` synced to the first selection.
+The kind of gathering a **Listing** is: Craft, Food, Culture, Wellness, Outdoor, Social, Kids or Other. Kids means the gathering is made for children, and the **Host** picks it; a **Listing** that only accepts children is not Kids. A **Listing** supports multi-select **Categories** (`categories`) and optional custom specialties (`custom_categories`), keeping the primary `category` and `custom_category_label` synced to the first selection.
 _Avoid_: Type, Tag
 
 **Free Listing**:
@@ -263,7 +267,7 @@ Verification Status: Unverified = ยังไม่ได้ตรวจสอ�
 | Published             | เผยแพร่แล้ว         |
 | Review                | รีวิว               |
 
-Categories: Craft = งานฝีมือ, Food = อาหาร, Culture = วัฒนธรรม, Wellness = สุขภาพและการผ่อนคลาย, Outdoor = กลางแจ้ง, Social = พบปะสังสรรค์, Other = อื่น ๆ.
+Categories: Craft = งานฝีมือ, Food = อาหาร, Culture = วัฒนธรรม, Wellness = สุขภาพและการผ่อนคลาย, Outdoor = กลางแจ้ง, Social = พบปะสังสรรค์, Kids = สำหรับเด็ก, Other = อื่น ๆ.
 
 ### Sessions and Seats
 

@@ -14,8 +14,8 @@ export function useSignOut() {
       try {
         await endSession();
       } finally {
-        // Only now: Welcome sends a User who is still signed in to Discover
-        navigate('/', { replace: true });
+        // Only now, so Discover never shows the signed-out User as signed in
+        navigate('/discover', { replace: true });
         inFlight.current = null;
         setSigningOut(false);
       }

@@ -19,6 +19,7 @@ import { useAuthSession } from '../store/auth';
 import { isUserSignedIn } from '../utils/authStatus';
 import { getPersonalizationScore } from '../utils/personalization';
 import { DiscoverScreen } from '../components/discover/DiscoverScreen';
+import { SignUpBar } from '../components/discover/SignUpBar';
 import { EMPTY_SHEET_FILTERS } from '../utils/discoverFilters';
 import { type SheetFilters } from '../utils/discoverFilters';
 import {
@@ -201,6 +202,7 @@ export function DiscoverPage() {
           </Suspense>
         ) : null
       }
+      bottomBar={<SignUpBar />}
       overlays={
         <>
           {drawerOpen && (

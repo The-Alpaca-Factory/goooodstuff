@@ -6,6 +6,7 @@ import {
   buildNewWizardFormValues,
   buildWizardFormValuesFromListing,
   hasStudioDefaultLocation,
+  isYouthOptionRequired,
   normalizeListingCategories,
   validateDraftListing,
   validatePublishListing,
@@ -107,11 +108,12 @@ export function useListingForm({
       const studioCategories = normalizeListingCategories(
         activeStudio.teaching_categories,
       );
-      form.setFieldValue(
-        'categories',
-        studioCategories.length === 1 ? [studioCategories[0]] : [],
-        options,
-      );
+      const categories =
+        studioCategories.length === 1 ? [studioCategories[0]] : [];
+      form.setFieldValue('categories', categories, options);
+      if (isYouthOptionRequired(categories)) {
+        form.setFieldValue('youthAllowed', true, options);
+      }
     }
 
     const studioHasLoc = hasStudioDefaultLocation(activeStudio);

@@ -55,6 +55,12 @@ const discover: SameKeys<typeof en> = {
     reset: 'ล้าง',
     showResults: 'ดูผลลัพธ์ ({{count}})',
   },
+  signUpBar: {
+    title: 'สมัครสมาชิกเพื่อจองกิจกรรม',
+    logIn: 'เข้าสู่ระบบ',
+    signUp: 'สมัครสมาชิก',
+    close: 'ปิด',
+  },
   dates: {
     picker: 'ตัวเลือกวันที่',
     dayLabel_one: '{{date}} มี {{count}} กิจกรรม',

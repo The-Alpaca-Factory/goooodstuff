@@ -298,14 +298,14 @@ test.describe('Push opt-in (#451)', () => {
     // A reload after sign-out must not put the test session back
     await page.evaluate(() => localStorage.setItem('e2e_signed_out', '1'));
     await page.getByRole('button', { name: /^Sign out/ }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/discover$/);
     await expect.poll(async () => (await savedRows()).length).toBe(0);
     expect(
       await page.evaluate(() => localStorage.getItem('e2e_fake_push')),
     ).toBeNull();
   });
 
-  test('sign-out reached through the menu lands on Welcome', async ({
+  test('sign-out reached through the menu lands on Discover', async ({
     page,
   }) => {
     await signInGuest(page);
@@ -317,7 +317,7 @@ test.describe('Push opt-in (#451)', () => {
     );
     await menu.getByRole('link', { name: 'My Profile' }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/discover$/);
     await expect(page.getByRole('button', { name: /^Sign Out/i })).toHaveCount(
       0,
     );

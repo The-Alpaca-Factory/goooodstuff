@@ -53,6 +53,12 @@ const discover = {
     reset: 'Reset',
     showResults: 'Show results ({{count}})',
   },
+  signUpBar: {
+    title: 'Sign up to book a workshop',
+    logIn: 'Log in',
+    signUp: 'Sign up',
+    close: 'Close',
+  },
   dates: {
     picker: 'Date picker',
     dayLabel_one: '{{date}}, {{count}} listings',

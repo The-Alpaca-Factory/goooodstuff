@@ -4,7 +4,7 @@ import { INGEST_PREFIX, handleIngestRequest } from './ingest';
 import {
   DISCOVER_PATH,
   handleDiscoverRequest,
-  handleWelcomeRequest,
+  handleRootRequest,
 } from './discover';
 import { reportError } from './errorTracking';
 import { LISTINGS_PREFIX, handleListingRequest } from './listing';
@@ -20,7 +20,7 @@ function route(req: Request, env: Env, ctx: ExecutionContext) {
     return handleIngestRequest(req);
   }
   if (pathname === '/') {
-    return handleWelcomeRequest(req, env, ctx);
+    return handleRootRequest(req, env, ctx);
   }
   if (pathname === DISCOVER_PATH) {
     return handleDiscoverRequest(req, env, ctx);

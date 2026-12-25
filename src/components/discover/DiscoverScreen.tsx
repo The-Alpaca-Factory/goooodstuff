@@ -41,6 +41,8 @@ export interface DiscoverScreenProps {
   onResetFilters: () => void;
   onRetry: () => void;
   dateStrip?: ReactNode;
+  // Under the list, so the last cards scroll above it
+  bottomBar?: ReactNode;
   overlays?: ReactNode;
 }
 
@@ -74,6 +76,7 @@ export function DiscoverScreen({
   onResetFilters,
   onRetry,
   dateStrip,
+  bottomBar,
   overlays,
 }: DiscoverScreenProps) {
   const allCategoriesActive = selectedCategories.length === 0;
@@ -279,6 +282,7 @@ export function DiscoverScreen({
         )}
       </main>
 
+      {bottomBar}
       {overlays}
     </div>
   );

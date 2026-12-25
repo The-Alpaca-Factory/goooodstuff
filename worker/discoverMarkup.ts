@@ -73,6 +73,10 @@ const ICONS = {
     name: 'lucide-sparkles lucide-stars',
     body: '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle>',
   },
+  ToyBrick: {
+    name: 'lucide-toy-brick',
+    body: '<rect width="18" height="12" x="3" y="8" rx="1"></rect><path d="M10 8V5c0-.6-.4-1-1-1H6a1 1 0 0 0-1 1v3"></path><path d="M19 8V5c0-.6-.4-1-1-1h-3a1 1 0 0 0-1 1v3"></path>',
+  },
   ChevronDown: {
     name: 'lucide-chevron-down',
     body: '<path d="m6 9 6 6 6-6"></path>',
@@ -92,6 +96,7 @@ const CATEGORY_ICON: Record<ListingCategory, IconName> = {
   Wellness: 'Flower2',
   Outdoor: 'Mountain',
   Social: 'Users',
+  Kids: 'ToyBrick',
   Other: 'Sparkles',
 };
 

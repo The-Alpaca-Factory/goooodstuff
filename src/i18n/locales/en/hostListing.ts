@@ -74,6 +74,8 @@ export default {
   },
   kids: {
     title: 'Kids workshop',
+    requiredByCategory:
+      'On because Kids is picked. Remove Kids to turn this off.',
     note: '{{note}} · Same ticket price as adults',
     adultsIntended: 'Intended for adults · 18+',
     minAge: 'Min age',

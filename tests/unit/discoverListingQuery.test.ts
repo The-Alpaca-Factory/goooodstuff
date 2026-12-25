@@ -150,6 +150,19 @@ describe('filterDiscoverListings', () => {
     );
     expect(byCustomSearch.map((l) => l.slug)).toEqual(['multi']);
   });
+
+  it('shows a Kids Listing when the Kids filter is on', () => {
+    const kids = makeWorkshop({
+      slug: 'kids',
+      category: 'Craft',
+      categories: ['Craft', 'Kids'],
+    });
+    const res = filterDiscoverListings([clay, kids], '', null, {
+      ...EMPTY_SHEET_FILTERS,
+      categories: ['Kids'],
+    });
+    expect(res.map((l) => l.slug)).toEqual(['kids']);
+  });
 });
 
 describe('sortDiscoverListings', () => {

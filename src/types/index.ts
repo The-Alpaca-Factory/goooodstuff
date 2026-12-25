@@ -5,6 +5,7 @@ export type ListingCategory =
   | 'Wellness'
   | 'Outdoor'
   | 'Social'
+  | 'Kids'
   | 'Other';
 export type TimeOfDay = 'Morning' | 'Afternoon' | 'Evening';
 

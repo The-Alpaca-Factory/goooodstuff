@@ -1366,6 +1366,13 @@ export function getFirstWizardErrorStep(
   return null;
 }
 
+// A gathering made for children must not read as "Adults only (18+)"
+export function isYouthOptionRequired(
+  categories: readonly ListingCategory[],
+): boolean {
+  return categories.includes('Kids');
+}
+
 export function buildNewWizardFormValues(
   studio?: StudioRow | null,
 ): ListingWizardValues {
@@ -1373,15 +1380,16 @@ export function buildNewWizardFormValues(
     studio?.teaching_categories,
   );
   const studioHasLocation = hasStudioDefaultLocation(studio);
+  const categories = studioCategories.length === 1 ? [studioCategories[0]] : [];
   return {
     images: [],
     title: '',
-    categories: studioCategories.length === 1 ? [studioCategories[0]] : [],
+    categories,
     customCategoriesText: '',
     level: 'Beginner friendly',
     description: '',
     takeHome: '',
-    youthAllowed: false,
+    youthAllowed: isYouthOptionRequired(categories),
     youthMinAgeStr: '',
     youthMaxAgeStr: '',
     highlights: [],
@@ -1439,7 +1447,8 @@ export function buildWizardFormValuesFromListing(
     level: listing.level ?? 'All levels',
     description: listing.about.intro ?? '',
     takeHome: listing.about.takeHome ?? '',
-    youthAllowed: Boolean(listing.youthAllowed),
+    youthAllowed:
+      Boolean(listing.youthAllowed) || isYouthOptionRequired(categories),
     youthMinAgeStr: parsedAges.minAge !== null ? String(parsedAges.minAge) : '',
     youthMaxAgeStr: parsedAges.maxAge !== null ? String(parsedAges.maxAge) : '',
     highlights: [...(listing.highlights ?? [])],

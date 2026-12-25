@@ -12,14 +12,15 @@ export function readStoredAuthUserId(
   supabaseUrl: string = (
     import.meta.env.VITE_SUPABASE_URL as string | undefined
   )?.trim() ?? '',
-  storage: Pick<Storage, 'getItem'> | null = typeof window === 'undefined'
-    ? null
-    : window.localStorage,
+  storage?: Pick<Storage, 'getItem'> | null,
 ): string | null {
   const key = authStorageKey(supabaseUrl);
-  if (!key || !storage) return null;
+  if (!key) return null;
   try {
-    const raw = storage.getItem(key);
+    // Read here: with site data blocked, the localStorage getter itself throws
+    const raw = (
+      storage === undefined ? window.localStorage : storage
+    )?.getItem(key);
     if (!raw) return null;
     const id = (JSON.parse(raw) as { user?: { id?: unknown } } | null)?.user
       ?.id;

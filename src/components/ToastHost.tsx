@@ -7,6 +7,7 @@ export function ToastHost() {
 
   return (
     <div
+      data-toast
       role="status"
       aria-live="polite"
       className="pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] z-50 flex justify-center px-5"

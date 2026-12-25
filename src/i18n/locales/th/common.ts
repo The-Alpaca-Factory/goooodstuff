@@ -16,6 +16,7 @@ const common: SameKeys<typeof en> = {
     Wellness: 'สุขภาพและการผ่อนคลาย',
     Outdoor: 'กลางแจ้ง',
     Social: 'พบปะสังสรรค์',
+    Kids: 'สำหรับเด็ก',
     Other: 'อื่น ๆ',
   },
   neighborhood: {
@@ -27,11 +28,6 @@ const common: SameKeys<typeof en> = {
     'Bang Krachao': 'บางกะเจ้า',
     'Saphan Khwai': 'สะพานควาย',
     'Phra Nakhon': 'พระนคร',
-  },
-  welcome: {
-    start: 'ค้นหาสิ่งดี ๆ',
-    logIn: 'เข้าสู่ระบบ',
-    continueAsGuest: 'ใช้งานต่อโดยไม่เข้าสู่ระบบ',
   },
   loading: 'กำลังโหลด...',
   justAMoment: 'รอสักครู่…',

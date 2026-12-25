@@ -21,6 +21,7 @@ export const ALL_CATEGORIES: ListingCategory[] = [
   'Wellness',
   'Outdoor',
   'Social',
+  'Kids',
 ];
 
 // Discover Listings load from Postgres; these presets only feed the CoverPhotoPicker gallery
