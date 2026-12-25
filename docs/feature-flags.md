@@ -4,8 +4,8 @@ Flags come from PostHog and are evaluated on the Worker only (`docs/adr/0018-fea
 
 | Flag               | Gates                                                                                                  | Targeting                  |
 | ------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------- |
-| `facebook-sign-in` | The Facebook sign-in button (#756). Off everywhere until #755.                                         | none yet                   |
-| `line-sign-in`     | The LINE sign-in button (#756). Off everywhere until #755.                                             | none yet                   |
+| `facebook-sign-in` | The Facebook sign-in button (#756) and Connect in My Profile (#770). Off everywhere until #755.        | none yet                   |
+| `line-sign-in`     | The LINE sign-in button (#756) and Connect in My Profile (#770). Off everywhere until #755.            | none yet                   |
 | `schedule-import`  | The AI Schedule Importer (#589, #590).                                                                 | `environment = dev`        |
 | `slip-check`       | Slip Check (ADR 0011), evaluated for the Guest. Off, or PostHog down, means the Host reviews the slip. | `environment = dev` (#586) |
 
