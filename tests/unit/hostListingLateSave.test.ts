@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { StrictMode, createElement, act } from 'react';
+import { StrictMode, Suspense, act, createElement, lazy } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import {
+  BrowserRouter,
   MemoryRouter,
   Route,
   Routes,
@@ -325,5 +326,166 @@ describe('Listing form: a save that ends after its form closed', () => {
 
     expect(path).toBe('/host/b/edit');
     expect(toasts()).toEqual([]);
+  });
+});
+
+describe('Listing form: a move to a page that is still loading', () => {
+  // The URL changes, but the old form stays on screen until the lazy page arrives
+  const Pending = lazy(() => new Promise<never>(() => {}));
+
+  async function mountBrowser(at: string) {
+    window.history.replaceState(null, '', at);
+    const page = createElement(HostListingFormPage);
+    await act(async () =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(
+            BrowserRouter,
+            null,
+            createElement(Nav),
+            createElement(
+              Suspense,
+              { fallback: 'LOADING' },
+              createElement(
+                Routes,
+                null,
+                createElement(Route, {
+                  path: '/host/:slug/edit',
+                  element: page,
+                }),
+                createElement(Route, {
+                  path: '/slow',
+                  element: createElement(Pending),
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle();
+  }
+
+  const expectStillLoading = () => {
+    expect(window.location.pathname).toBe('/slow');
+    expect(back()).not.toBeNull();
+  };
+
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it.each([
+    ['works', null, 'Clay A was saved'],
+    ['fails', 'Network is down', 'Clay A was not saved'],
+  ])('does not move the Host when the save %s', async (_, error, message) => {
+    const endSave = delaySave();
+    await mountBrowser('/host/a/edit');
+    await press('SAVE CHANGES');
+    await go('/slow');
+    expectStillLoading();
+    await endSave(error);
+
+    expectStillLoading();
+    expect(toasts()).toEqual([message]);
+  });
+
+  it('counts a move made while the form still validates', async () => {
+    const endSave = delaySave();
+    await mountBrowser('/host/a/edit');
+    await act(async () => {
+      button('SAVE CHANGES').click();
+      navigateTo('/slow');
+    });
+    await settle();
+    await endSave();
+
+    expectStillLoading();
+    expect(toasts()).toEqual(['Clay A was saved']);
+  });
+
+  it('does not go to verification after "save draft and verify"', async () => {
+    const endSave = delaySave();
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeListing('a', { status: 'paused', price: 0 }),
+      studio: unverified,
+      error: null,
+    });
+    await mountBrowser('/host/a/edit?step=2');
+    await press('Save draft & verify Studio');
+    await go('/slow');
+    await endSave();
+
+    expectStillLoading();
+    expect(toasts()).toEqual(['Clay A was saved']);
+  });
+});
+
+describe('Listing form: a save that throws', () => {
+  // The form rethrows: collect it, so the test run does not count it as its own error
+  const thrown: unknown[] = [];
+  const collect = (reason: unknown) => thrown.push(reason);
+  let others: NodeJS.UnhandledRejectionListener[];
+
+  beforeEach(() => {
+    thrown.length = 0;
+    others = process.listeners('unhandledRejection');
+    process.removeAllListeners('unhandledRejection');
+    process.on('unhandledRejection', collect);
+  });
+
+  afterEach(() => {
+    process.removeAllListeners('unhandledRejection');
+    others.forEach((listener) => process.on('unhandledRejection', listener));
+  });
+
+  function delayThrow() {
+    let reject: (reason: Error) => void = () => {};
+    mocks.updateListing.mockImplementation(
+      () => new Promise((_, r) => (reject = r)),
+    );
+    return async () => {
+      await act(async () => reject(new Error('offline')));
+      await settle();
+    };
+  }
+
+  it('says the Listing was not saved after the Host left', async () => {
+    const endSave = delayThrow();
+    await mount('/host/a/edit');
+    await press('SAVE CHANGES');
+    await go('/host/b/edit');
+    await endSave();
+
+    expect(path).toBe('/host/b/edit');
+    expect(toasts()).toEqual(['Clay A was not saved']);
+    expect(thrown).toHaveLength(1);
+  });
+
+  it('shows no new toast on the open form', async () => {
+    const endSave = delayThrow();
+    await mount('/host/a/edit');
+    await press('SAVE CHANGES');
+    await endSave();
+
+    expect(path).toBe('/host/a/edit');
+    expect(toasts()).toEqual([]);
+    expect(back().disabled).toBe(false);
+    expect(thrown).toHaveLength(1);
+  });
+
+  it('does not say "not saved" when the cache update throws', async () => {
+    const endSave = delaySave();
+    await mount('/host/a/edit');
+    await press('SAVE CHANGES');
+    await go('/host/b/edit');
+    const cancel = vi
+      .spyOn(client, 'cancelQueries')
+      .mockRejectedValue(new Error('cache'));
+    await endSave();
+
+    expect(cancel).toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
+    expect(thrown).toHaveLength(1);
   });
 });

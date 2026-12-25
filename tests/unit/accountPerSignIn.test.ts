@@ -188,6 +188,19 @@ describe('account reads that belong to an earlier sign-in', () => {
   });
 });
 
+describe('the live User ID', () => {
+  it('follows a User switch and sign-out, also through an old reference', async () => {
+    const { getUserId } = auth;
+    expect(getUserId()).toBeNull();
+    await signIn('A');
+    expect(getUserId()).toBe('A');
+    await signIn('B');
+    expect(getUserId()).toBe('B');
+    await signOutLocally();
+    expect(getUserId()).toBeNull();
+  });
+});
+
 describe('profile status for the signed-in User', () => {
   it('is loading, then ready when the profile arrives', async () => {
     const a = await signIn('A');

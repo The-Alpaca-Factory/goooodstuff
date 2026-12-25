@@ -95,14 +95,12 @@ export default function HostListingFormPage() {
 function UserListingForms() {
   const { slug } = useParams<{ slug: string }>();
   const saveRunningRef = useRef(false);
-  const fileRefusedRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // A new form per Listing, so an upload that ends late cannot reach the next one
   return (
     <ListingFormScreen
       key={slug ?? ''}
       saveRunningRef={saveRunningRef}
-      fileRefusedRef={fileRefusedRef}
       isSubmitting={isSubmitting}
       setIsSubmitting={setIsSubmitting}
     />
@@ -111,14 +109,12 @@ function UserListingForms() {
 
 interface ListingFormScreenProps {
   saveRunningRef: RefObject<boolean>;
-  fileRefusedRef: RefObject<boolean>;
   isSubmitting: boolean;
   setIsSubmitting: (next: boolean) => void;
 }
 
 function ListingFormScreen({
   saveRunningRef,
-  fileRefusedRef,
   isSubmitting,
   setIsSubmitting,
 }: ListingFormScreenProps) {
@@ -148,8 +144,9 @@ function ListingFormScreen({
   } | null>(null);
 
   const { isUploading, runningRef, startUpload } = useUploadTracker();
+  const fileRefusedRef = useRef(false);
 
-  // A save can end after this form closed: then it must not move the Host
+  // A save can end after the Host left this form: then it must not move them
   const openRef = useRef(true);
   useEffect(() => {
     openRef.current = true;
@@ -157,6 +154,13 @@ function ListingFormScreen({
       openRef.current = false;
     };
   }, []);
+  // The URL changes before the form closes while a lazy page loads
+  const savePathRef = useRef('');
+  const noteSavePath = () => {
+    savePathRef.current = window.location.pathname;
+  };
+  const hasLeftForm = () =>
+    !openRef.current || window.location.pathname !== savePathRef.current;
   // Only a save from this form: isSubmitting also covers one from an earlier Listing
   const [isSavingHere, setIsSavingHere] = useState(false);
 
@@ -329,10 +333,16 @@ function ListingFormScreen({
       showToast(fileRefused ? t('form.fileNotAdded', { message }) : message);
     };
 
-    const result =
-      isEditMode && existingListing?.id
-        ? await updateListingWithSessions(existingListing.id, dbInput)
-        : await createListingWithSessions(dbInput);
+    let result;
+    try {
+      result =
+        isEditMode && existingListing?.id
+          ? await updateListingWithSessions(existingListing.id, dbInput)
+          : await createListingWithSessions(dbInput);
+    } catch (error) {
+      if (hasLeftForm()) tellClosedSave('form.notSavedAfterClose');
+      throw error;
+    }
 
     if (result.error || !result.listing) {
       afterSaveRedirectRef.current = null;
@@ -343,7 +353,7 @@ function ListingFormScreen({
       setSubmitError(
         result.error || 'Unable to save workshop. Please try again.',
       );
-      if (!openRef.current) tellClosedSave('form.notSavedAfterClose');
+      if (hasLeftForm()) tellClosedSave('form.notSavedAfterClose');
       return;
     }
 
@@ -390,7 +400,9 @@ function ListingFormScreen({
     }
     if (existingListing?.slug) invalidateListingCache(existingListing.slug);
     if (result.listing.slug) invalidateListingCache(result.listing.slug);
-    if (!openRef.current) {
+    if (hasLeftForm()) {
+      // The Host can come back before the form closes: an old redirect must not wait for them
+      afterSaveRedirectRef.current = null;
       tellClosedSave('form.savedAfterClose', fileRefusedRef.current);
       return;
     }
@@ -588,6 +600,7 @@ function ListingFormScreen({
   );
 
   const handleSubmit = async (targetStatus: ListingStatus) => {
+    noteSavePath();
     setSubmitError(null);
 
     if (
@@ -605,6 +618,7 @@ function ListingFormScreen({
   };
 
   const handleSaveDraftAndVerify = async () => {
+    noteSavePath();
     setSubmitError(null);
     const title = form.state.values.title.trim();
     if (!title) {
