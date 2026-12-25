@@ -10,6 +10,7 @@ interface ListingFormHeaderProps {
   stepErrors: Record<WizardStep, boolean>;
   onStepChange: (step: WizardStep) => void;
   onBack: () => void;
+  isSaving: boolean;
 }
 
 const WIZARD_STEPS = [
@@ -25,6 +26,7 @@ export function ListingFormHeader({
   stepErrors,
   onStepChange,
   onBack,
+  isSaving,
 }: ListingFormHeaderProps) {
   const { t } = useHostListingTranslation();
   const isPublished = isEditMode && listingStatus === 'published';
@@ -35,8 +37,9 @@ export function ListingFormHeader({
         <button
           type="button"
           onClick={onBack}
+          disabled={isSaving}
           aria-label={t('header.back')}
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95 disabled:opacity-40 disabled:hover:bg-card disabled:active:scale-100"
         >
           <ArrowLeft size={18} />
         </button>

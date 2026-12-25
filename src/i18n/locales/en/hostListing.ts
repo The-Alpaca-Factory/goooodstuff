@@ -6,6 +6,8 @@ export default {
     publishedToDiscover: 'Workshop published to Discover',
     savedDraft: 'Workshop saved as draft',
     fileNotAdded: '{{message}}. The new file was not added.',
+    savedAfterClose: '{{title}} was saved',
+    notSavedAfterClose: '{{title}} was not saved',
     notFoundBody:
       "We couldn't find this workshop in your Host Studio. It may have been deleted.",
     loading: 'Loading workshop...',

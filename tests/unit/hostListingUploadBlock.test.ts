@@ -230,6 +230,7 @@ beforeEach(() => {
   mocks.auth = {
     authLoading: false,
     user: { id: 'u1' },
+    getUserId: () => 'u1',
     dbProfile: null,
     dbStudio: null,
   };
@@ -411,6 +412,15 @@ describe('Listing form: the QR confirmation dialog', () => {
   const waitOutShield = () =>
     act(() => new Promise<void>((r) => setTimeout(r, 450)));
 
+  // The confirmed save does not go through the form, so its own submit flag is off
+  it('disables Back during the confirmed save', async () => {
+    delaySave();
+    await open();
+    expect(labelled('Back to Host Studio').disabled).toBe(false);
+    await press('CONFIRM AND SAVE');
+    expect(labelled('Back to Host Studio').disabled).toBe(true);
+  });
+
   it('returns focus to Save Changes after Cancel', async () => {
     await open();
     await press('CANCEL');
@@ -505,7 +515,7 @@ describe('Listing form: files while a save runs', () => {
     },
   );
 
-  it('reports a file refused on the next Listing while the save still runs', async () => {
+  it('keeps a file refused on the next Listing out of the first toast', async () => {
     delayUploads();
     const endSave = delaySave();
     mocks.fetchMyListingBySlug.mockImplementation(async (slug: string) => ({
@@ -520,9 +530,11 @@ describe('Listing form: files while a save runs', () => {
     await choosePhotos();
     await endSave();
 
-    expect(mocks.showToast.mock.calls).toEqual([
-      ['Workshop changes published. The new file was not added.'],
-    ]);
+    expect(mocks.showToast.mock.calls).toEqual([['Clay A was saved']]);
+    // The next Listing still says it, under its own uploader
+    expect(container.textContent).toContain(
+      'Your workshop is saving. Choose the file again after the save.',
+    );
   });
 
   it('does not report a refused file after a later save', async () => {

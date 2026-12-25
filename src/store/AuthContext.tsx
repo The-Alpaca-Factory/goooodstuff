@@ -75,6 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [profileOrder],
   );
 
+  const getUserId = useCallback(() => currentUserIdRef.current, []);
+
   const user = session?.user ?? null;
   useUserQueryCleanup(user, !sessionLoading);
   const queryClient = useQueryClient();
@@ -223,6 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       forcedSignOutCount,
       session,
       user,
+      getUserId,
       offlineUserId,
       connectionFailed,
       retryConnection,
@@ -233,6 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       forcedSignOutCount,
       session,
       user,
+      getUserId,
       offlineUserId,
       connectionFailed,
       retryConnection,
