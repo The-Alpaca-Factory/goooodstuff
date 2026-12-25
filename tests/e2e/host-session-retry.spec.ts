@@ -208,15 +208,17 @@ test.describe('Saving Sessions again in the same form', () => {
   }
 
   async function add(page: Page, iso: string) {
-    const month = new Date(Date.parse(iso) + 7 * HOUR).toLocaleString('en-GB', {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
+    const title = page.getByText(/^[A-Z][a-z]+ \d{4}$/);
+    const shown = new Date(`1 ${await title.innerText()} UTC`);
+    const date = new Date(Date.parse(iso) + 7 * HOUR);
+    const months =
+      (date.getUTCFullYear() - shown.getUTCFullYear()) * 12 +
+      date.getUTCMonth() -
+      shown.getUTCMonth();
+    const arrow = page.getByRole('button', {
+      name: months < 0 ? 'Previous month' : 'Next month',
     });
-    const shown = page.getByText(month, { exact: true });
-    for (let i = 0; i < 3 && !(await shown.isVisible()); i++) {
-      await page.getByRole('button', { name: 'Next month' }).click();
-    }
+    for (let i = 0; i < Math.abs(months); i++) await arrow.click();
     await page
       .getByLabel('Month calendar')
       .getByRole('button', { name: new RegExp(`^${label(iso)}\\b`) })
