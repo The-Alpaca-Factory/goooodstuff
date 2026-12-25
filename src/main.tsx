@@ -13,11 +13,13 @@ import { reloadOnce } from './pwa/reload';
 import { onPreloadError } from './pwa/preloadError';
 import { connectivity } from './lib/connectivity';
 import { prepareLanguage } from './i18n/boot';
+import { errorToReport } from './utils/windowError';
 
-window.addEventListener('vite:preloadError', () =>
+window.addEventListener('vite:preloadError', (e) =>
   onPreloadError({
     online: () => navigator.onLine && connectivity.getSnapshot().online,
     reload: () => reloadOnce(),
+    error: e.payload,
   }),
 );
 
@@ -67,7 +69,10 @@ if (import.meta.env.PROD) {
     { once: true },
   );
 }
-window.addEventListener('error', (e) => captureException(e.error ?? e.message));
+window.addEventListener('error', (e) => {
+  const error = errorToReport(e);
+  if (error !== null) captureException(error);
+});
 window.addEventListener('unhandledrejection', (e) =>
   captureException(e.reason),
 );
