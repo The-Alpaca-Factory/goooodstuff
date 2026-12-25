@@ -5,9 +5,11 @@ import { supabase } from '../lib/supabase';
 import { useRetryOnRecovery } from './useRetryOnRecovery';
 
 // Asks Auth, because the User in a saved session can have old identities or none
-async function readIdentities() {
+async function readIdentities(userId: string) {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) throw error ?? new Error('No User');
+  // The stored session can already belong to another User: their answer must not be saved under this one
+  if (data.user.id !== userId) throw new Error('Another User');
   return {
     providers: (data.user.identities ?? []).map((i) => i.provider),
     email: data.user.email || null,
@@ -19,7 +21,7 @@ async function readIdentities() {
 export function useSignInIdentities(userId: string) {
   const query = useQuery({
     queryKey: queryKeys.signInIdentities(userId),
-    queryFn: readIdentities,
+    queryFn: () => readIdentities(userId),
   });
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);

@@ -61,7 +61,7 @@ const profile = {
     connectLabel: 'Connect {{name}}',
     connectedToast: '{{name}} connected',
     loading: 'Checking your sign-in methods…',
-    loadFailed: 'Could not load your sign-in methods.',
+    loadFailed: 'Could not load your sign-in methods. Please try again.',
     offline: "You're offline. Reconnect to see your sign-in methods.",
     cancelled: 'Connecting was cancelled. You can try again.',
     failed: 'Could not connect. Please try again.',

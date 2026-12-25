@@ -85,12 +85,15 @@ function SignInMethods({
   const { dbProfile } = useAccount();
   const { connectProvider } = useAuthActions();
   const identities = useSignInIdentities(userId);
+  const [pending] = useState(() => readPendingConnect());
+  // Anyone can write a link with an error in it: show one only to the User who started a connect here
   const [callbackError] = useState(() =>
-    parseOAuthCallbackError(location.search, location.hash),
+    pending?.userId === userId
+      ? parseOAuthCallbackError(location.search, location.hash)
+      : null,
   );
   const { oauthError, setOauthError, loadingProvider, setLoadingProvider } =
     useAuthFormState(callbackError);
-  const [pending] = useState(() => readPendingConnect());
   const reported = useRef(false);
   const section = useRef<HTMLElement>(null);
   const inApp = isInAppBrowser(navigator.userAgent);
@@ -129,7 +132,9 @@ function SignInMethods({
     setLoadingProvider(provider);
     markPendingConnect({ userId, provider });
     // On success the page leaves for the provider, so the button stays busy
-    const { error } = await connectProvider(provider);
+    const { error } = await connectProvider(provider, userId).catch(() => ({
+      error: 'Could not complete sign-in. Please try again.',
+    }));
     if (error) {
       clearPendingConnect();
       setLoadingProvider(null);
@@ -149,7 +154,12 @@ function SignInMethods({
   const errorText = (message: string) => {
     const { key } = authMessageKey(message);
     if (key === 'errors.signInCancelled') return t('signInMethods.cancelled');
-    if (key === 'errors.signInFailed' || key === 'common:errors.generic') {
+    // A pattern text holds words of the message, which can come from the URL
+    if (
+      key === 'errors.signInFailed' ||
+      key === 'common:errors.generic' ||
+      key.startsWith('errorPatterns.')
+    ) {
       return t('signInMethods.failed');
     }
     return authMessage(message);

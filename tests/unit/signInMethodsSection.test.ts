@@ -49,10 +49,12 @@ function answer(
   identities: string[],
   email: string | null,
   confirmed = Boolean(email),
+  id = 'u1',
 ) {
   mocks.getUser.mockResolvedValue({
     data: {
       user: {
+        id,
         email,
         email_confirmed_at: confirmed ? '2026-12-25T00:00:00Z' : null,
         identities: identities.map((provider) => ({ provider })),
@@ -172,7 +174,7 @@ describe('SignInMethodsSection', () => {
   it('connects a provider and remembers the try', async () => {
     await mount();
     await act(async () => connectButton('google')!.click());
-    expect(mocks.connectProvider).toHaveBeenCalledWith('google');
+    expect(mocks.connectProvider).toHaveBeenCalledWith('google', 'u1');
     expect(readPendingConnect()).toEqual({ userId: 'u1', provider: 'google' });
     expect(connectButton('google')!.textContent).toBe('Connecting…');
     expect(connectButton('line')!.disabled).toBe(true);
@@ -235,7 +237,45 @@ describe('SignInMethodsSection', () => {
     expect(readPendingConnect()).toBeNull();
   });
 
+  it.each([
+    ['no connect was started', null],
+    ['another User started the connect', 'u2'],
+  ])('removes an error from the URL unseen when %s', async (_name, userId) => {
+    if (userId) markPendingConnect({ userId, provider: 'line' });
+    await mount({
+      url: '/profile?error=server_error&error_code=identity_already_exists',
+    });
+    expect(alertText()).toBe('');
+    expect(search).toBe('');
+  });
+
+  it('never shows words from the URL', async () => {
+    markPendingConnect({ userId: 'u1', provider: 'line' });
+    const words = 'Please enter a valid email address (e.g. CALL 02-000).';
+    await mount({
+      url: `/profile?error=server_error&error_description=${encodeURIComponent(words)}`,
+    });
+    expect(alertText()).toBe('Could not connect. Please try again.');
+  });
+
+  it('does not keep the answer about another User', async () => {
+    answer(['email', 'google'], 'other@example.com', true, 'u2');
+    await mount();
+    expect(rows()).toEqual([]);
+    expect(container.textContent).not.toContain('other@example.com');
+    expect(alertText()).toContain('Could not load your sign-in methods.');
+  });
+
+  it('is usable again after a connect that throws', async () => {
+    mocks.connectProvider.mockRejectedValue(new Error('boom'));
+    await mount();
+    await act(async () => connectButton('line')!.click());
+    expect(alertText()).toBe('Could not connect. Please try again.');
+    expect(connectButton('google')!.disabled).toBe(false);
+  });
+
   it('shows the Thai text for a login in use', async () => {
+    markPendingConnect({ userId: 'u1', provider: 'line' });
     await act(async () => {
       await changeAppLanguage('th');
     });

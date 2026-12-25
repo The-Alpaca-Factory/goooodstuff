@@ -34,7 +34,7 @@ export interface AuthActions {
   signInWithGoogle: (redirectPath?: string | null) => AuthResult;
   signInWithFacebook: (redirectPath?: string | null) => AuthResult;
   signInWithLine: (redirectPath?: string | null) => AuthResult;
-  connectProvider: (provider: OAuthLoginMethod) => AuthResult;
+  connectProvider: (provider: OAuthLoginMethod, userId: string) => AuthResult;
 }
 
 const PROVIDERS = {
@@ -216,9 +216,10 @@ export function useAuthActions(): AuthActions {
       signInWithLine: (redirectPath) =>
         signInWithProvider('line', redirectPath),
 
-      async connectProvider(provider) {
+      async connectProvider(provider, userId) {
         const { data, error: sessionError } = await supabase.auth.getSession();
-        if (!data.session) {
+        // Also another User's session: a tap must never link a provider to them
+        if (data.session?.user.id !== userId) {
           return {
             error: sessionError
               ? authErrorText(sessionError)

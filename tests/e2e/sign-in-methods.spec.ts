@@ -136,6 +136,14 @@ test.describe('Sign-in methods in My Profile (#770)', () => {
     await page.goto('/profile');
   }
 
+  // Stands in for the tap on Connect that left for the provider
+  const startConnect = (page: Page, userId: string) =>
+    page.evaluate(
+      (value) =>
+        window.sessionStorage.setItem('goooodstuff_pending_connect_v1', value),
+      JSON.stringify({ userId, provider: 'line', at: Date.now() }),
+    );
+
   test.beforeAll(() => {
     admin = createClient(SUPABASE_URL, SERVICE_KEY, CLIENT_OPTIONS);
   });
@@ -268,6 +276,7 @@ test.describe('Sign-in methods in My Profile (#770)', () => {
       const user = await createSession(file);
       await openProfile(page, user.session);
       await expect(row(page, 'email')).toBeVisible();
+      await startConnect(page, user.id);
       await page.goto(`/profile?${params}#${params}`);
       await expect(section(page).getByRole('alert')).toHaveText(text);
       await expect(page).toHaveURL(/\/profile$/);
@@ -290,6 +299,20 @@ test.describe('Sign-in methods in My Profile (#770)', () => {
     await expect(row(page, 'email')).toContainText('Connected');
     await expect(connect(page, 'Email')).toHaveCount(0);
     await shot(page, 'en-google-user');
+  });
+
+  test('an error in a link, with no connect started, is removed unseen', async ({
+    page,
+    context,
+  }) => {
+    await answerFlags(context, BOTH);
+    const user = await createSession('crafted');
+    await openProfile(page, user.session);
+    await expect(row(page, 'email')).toBeVisible();
+    await page.goto('/profile?error=access_denied#error=access_denied');
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(row(page, 'email')).toBeVisible();
+    await expect(section(page).getByRole('alert')).toHaveCount(0);
   });
 
   test('a LINE User with no email adds one from the list', async ({
@@ -363,6 +386,7 @@ test.describe('Sign-in methods in My Profile (#770)', () => {
     await expect(row(page, 'email')).toContainText(th.signInMethods.connected);
     await shot(page, 'th-methods');
     const params = 'error=server_error&error_code=identity_already_exists';
+    await startConnect(page, user.id);
     await page.goto(`/profile?${params}#${params}`);
     await expect(section(page).getByRole('alert')).toHaveText(
       'ช่องทางเข้าสู่ระบบนี้เชื่อมต่อกับบัญชีอยู่แล้ว กรุณาเข้าสู่ระบบด้วยช่องทางนี้เพื่อใช้บัญชีดังกล่าว',

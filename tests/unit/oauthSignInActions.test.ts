@@ -28,9 +28,10 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/profile');
   mocks.signInWithOAuth.mockReset().mockResolvedValue({ error: null });
   mocks.linkIdentity.mockReset().mockResolvedValue({ error: null });
-  mocks.getSession
-    .mockReset()
-    .mockResolvedValue({ data: { session: {} }, error: null });
+  mocks.getSession.mockReset().mockResolvedValue({
+    data: { session: { user: { id: 'u1' } } },
+    error: null,
+  });
   renderToStaticMarkup(
     createElement(SignInSessionProvider, {
       applySignedInSession: async () => {},
@@ -71,7 +72,9 @@ describe('connectProvider', () => {
         '',
         '/profile?tab=a&error=server_error&error_code=email_exists&error_description=x#error=server_error',
       );
-      expect(await actions.connectProvider(name)).toEqual({ error: null });
+      expect(await actions.connectProvider(name, 'u1')).toEqual({
+        error: null,
+      });
       expect(mocks.linkIdentity).toHaveBeenCalledWith({
         provider,
         options: {
@@ -90,7 +93,14 @@ describe('connectProvider', () => {
       data: { session: null },
       error: null,
     });
-    expect(await actions.connectProvider('line')).toEqual({
+    expect(await actions.connectProvider('line', 'u1')).toEqual({
+      error: 'Please sign in first to connect this login.',
+    });
+    expect(mocks.linkIdentity).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the stored session is another User', async () => {
+    expect(await actions.connectProvider('line', 'u2')).toEqual({
       error: 'Please sign in first to connect this login.',
     });
     expect(mocks.linkIdentity).not.toHaveBeenCalled();
@@ -100,7 +110,7 @@ describe('connectProvider', () => {
     mocks.linkIdentity.mockResolvedValue({
       error: { code: 'identity_already_exists', message: 'Reworded' },
     });
-    expect(await actions.connectProvider('facebook')).toEqual({
+    expect(await actions.connectProvider('facebook', 'u1')).toEqual({
       error:
         'This login is already connected to an account. Sign in with it to use that account.',
     });
