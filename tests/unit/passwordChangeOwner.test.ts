@@ -352,6 +352,7 @@ describe('a sign-in answer dropped for a newer User (#796)', () => {
     await render();
 
     expect(field('[aria-label="Digit 1 of 6"]')).toBeNull();
+    expect(field('#create-password-new')).toBeNull();
     expect(alertShown()).toBe(false);
     expect(container.innerHTML).not.toContain('a@goooodstuff.test');
   });
