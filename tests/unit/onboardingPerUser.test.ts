@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 (
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   deleteEmptyUser: vi.fn(),
   savedUserId: null as string | null,
+  sendEmailOtp: vi.fn(),
 }));
 
 vi.mock('../../src/lib/storedAuthUser', () => ({
@@ -44,7 +45,7 @@ vi.mock('../../src/store/auth', () => ({
   useAccount: () => mocks.auth,
 }));
 vi.mock('../../src/store/useAuthActions', () => ({
-  useAuthActions: () => ({}),
+  useAuthActions: () => ({ sendEmailOtp: mocks.sendEmailOtp }),
 }));
 
 import GuestOnboardingPage from '../../src/pages/GuestOnboardingPage';
@@ -369,5 +370,131 @@ describe('a visitor who signs in inside the flow', () => {
     signIn('a');
     await render(HostOnboardingPage, visitor);
     expect(input('#onboarding-name')!.value).toBe('Typed Name');
+  });
+});
+
+// The app gives no User while the saved session in storage is dead
+describe('a saved session that never gave a User', () => {
+  async function loadWithSavedA(Page: ComponentType) {
+    mocks.savedUserId = 'a';
+    await render(Page);
+  }
+  const storageCleared = async (Page: ComponentType) => {
+    nobody();
+    await render(Page);
+  };
+
+  it('keeps the typed email when storage is cleared', async () => {
+    await loadWithSavedA(OnboardingPage);
+    await typeInto('input[type="email"]', 'typed@example.com');
+    await storageCleared(OnboardingPage);
+    expect(input('input[type="email"]')!.value).toBe('typed@example.com');
+  });
+
+  it('keeps the typed name when storage is cleared', async () => {
+    await loadWithSavedA(GuestOnboardingPage);
+    await typeInto('#onboarding-name', 'Typed Name');
+    await storageCleared(GuestOnboardingPage);
+    expect(input('#onboarding-name')!.value).toBe('Typed Name');
+  });
+
+  it('stays on the code step when storage is cleared', async () => {
+    mocks.sendEmailOtp.mockResolvedValue({ error: null });
+    await loadWithSavedA(OnboardingPage);
+    await typeInto('input[type="email"]', 'typed@example.com');
+    await act(async () => {
+      input('input[type="email"]')!
+        .closest('form')!
+        .dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        );
+    });
+    expect(input('input[type="email"]')).toBeNull();
+    await storageCleared(OnboardingPage);
+    expect(input('input[type="email"]')).toBeNull();
+    expect(container.textContent).toContain('typed@example.com');
+  });
+
+  it('starts again when another User signs in directly', async () => {
+    await loadWithSavedA(GuestOnboardingPage);
+    await typeInto('#onboarding-name', 'Typed Name');
+    signIn('b');
+    await render(GuestOnboardingPage);
+    expect(input('#onboarding-name')!.value).toBe('');
+  });
+
+  it('keeps the text for a User who signs in after storage is cleared', async () => {
+    await loadWithSavedA(GuestOnboardingPage);
+    await typeInto('#onboarding-name', 'Typed Name');
+    await storageCleared(GuestOnboardingPage);
+    signIn('b', 'Saved Name');
+    await render(GuestOnboardingPage);
+    expect(input('#onboarding-name')!.value).toBe('Typed Name');
+  });
+
+  it('starts again on a sign-out after that User is seen', async () => {
+    await loadWithSavedA(GuestOnboardingPage);
+    signIn('a');
+    await render(GuestOnboardingPage);
+    await typeInto('#onboarding-name', 'Typed by A');
+    await storageCleared(GuestOnboardingPage);
+    expect(input('#onboarding-name')!.value).toBe('');
+  });
+
+  // The Guest page's back button writes the history state
+  const unconfirmed = {
+    step: 'name',
+    name: 'Typed Name',
+    email: '',
+    userId: 'a',
+    unconfirmed: true,
+  };
+
+  it('keeps its history state for a visitor', async () => {
+    await render(OnboardingPage, unconfirmed);
+    expect(input('#onboarding-name')!.value).toBe('Typed Name');
+  });
+
+  it('does not give its history state to another User', async () => {
+    signIn('b');
+    await render(OnboardingPage, unconfirmed);
+    expect(input('#onboarding-name')?.value).not.toBe('Typed Name');
+  });
+
+  async function stateAfterBack() {
+    let state: unknown;
+    const Probe = () => {
+      state = useLocation().state;
+      return null;
+    };
+    await act(async () =>
+      root.render(
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(GuestOnboardingPage),
+          createElement(Probe),
+        ),
+      ),
+    );
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label]')!.click(),
+    );
+    return state;
+  }
+
+  it('marks the history state that it writes', async () => {
+    mocks.savedUserId = 'a';
+    expect(await stateAfterBack()).toMatchObject({
+      userId: 'a',
+      unconfirmed: true,
+    });
+  });
+
+  it('does not mark it after that User is seen', async () => {
+    signIn('a');
+    const state = await stateAfterBack();
+    expect(state).toMatchObject({ userId: 'a' });
+    expect(state).not.toHaveProperty('unconfirmed', true);
   });
 });

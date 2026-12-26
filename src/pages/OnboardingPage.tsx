@@ -37,7 +37,7 @@ type FlowStep = 'signup' | 'verify' | 'password' | 'name' | 'role';
 
 function OnboardingForm({
   draft,
-  ownerId,
+  draftOwner,
   holdThroughSignOut,
 }: OnboardingFormProps) {
   const { t } = useAccountTranslation();
@@ -225,7 +225,7 @@ function OnboardingForm({
         name: name.trim(),
         email: email.trim(),
         authMethod,
-        userId: ownerId ?? undefined,
+        ...draftOwner,
       },
     });
   };

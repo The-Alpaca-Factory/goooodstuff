@@ -36,7 +36,7 @@ import { useAuthMessage } from '../i18n/useAuthMessage';
 
 type HostStep = 'account' | 'studioName' | 'categories' | 'location' | 'done';
 
-function HostOnboardingForm({ draft, ownerId }: OnboardingFormProps) {
+function HostOnboardingForm({ draft, draftOwner }: OnboardingFormProps) {
   const { t } = useAccountTranslation();
   const authMessage = useAuthMessage();
   const navigate = useNavigate();
@@ -102,7 +102,7 @@ function HostOnboardingForm({ draft, ownerId }: OnboardingFormProps) {
           name,
           email,
           authMethod: draft?.authMethod,
-          userId: ownerId ?? undefined,
+          ...draftOwner,
         },
       });
       return;
@@ -117,7 +117,7 @@ function HostOnboardingForm({ draft, ownerId }: OnboardingFormProps) {
             name,
             email,
             authMethod: draft?.authMethod,
-            userId: ownerId ?? undefined,
+            ...draftOwner,
           },
         });
       }

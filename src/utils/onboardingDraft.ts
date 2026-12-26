@@ -15,6 +15,8 @@ export interface OnboardingDraft {
   authMethod?: SignInMethod;
   // The User who typed it; absent for a visitor
   userId?: string;
+  // userId came from a saved session that had not yet given a User
+  unconfirmed?: true;
 }
 
 const VALID_STEPS = new Set<OnboardingEntryStep>([
@@ -49,5 +51,6 @@ export function readOnboardingDraft(state: unknown): OnboardingDraft | null {
     ...(step ? { step } : {}),
     ...(authMethod ? { authMethod } : {}),
     ...(userId ? { userId } : {}),
+    ...(userId && raw.unconfirmed === true ? { unconfirmed: true } : {}),
   };
 }

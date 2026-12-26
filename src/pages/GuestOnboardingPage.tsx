@@ -23,7 +23,7 @@ import { useAccountTranslation } from '../i18n/useAccountTranslation';
 
 type GuestStep = 'name' | 'interests' | 'neighborhoods' | 'celebration';
 
-function GuestOnboardingForm({ draft, ownerId }: OnboardingFormProps) {
+function GuestOnboardingForm({ draft, draftOwner }: OnboardingFormProps) {
   const { t } = useAccountTranslation();
   const location = useLocation();
   const navigate = useNavigate();
@@ -99,7 +99,7 @@ function GuestOnboardingForm({ draft, ownerId }: OnboardingFormProps) {
           name,
           email,
           authMethod: draft?.authMethod,
-          userId: ownerId ?? undefined,
+          ...draftOwner,
         },
       });
       return;
@@ -114,7 +114,7 @@ function GuestOnboardingForm({ draft, ownerId }: OnboardingFormProps) {
             name,
             email,
             authMethod: draft?.authMethod,
-            userId: ownerId ?? undefined,
+            ...draftOwner,
           },
         });
       }
