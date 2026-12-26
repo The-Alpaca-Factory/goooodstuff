@@ -21,8 +21,11 @@ function recordingAnalytics(consented: boolean) {
     opt_in_capturing: vi.fn(),
     opt_out_capturing: vi.fn(),
     captureException: vi.fn(),
+    get_property: vi.fn(),
+    get_distinct_id: vi.fn(() => ''),
   } satisfies AnalyticsClient;
   const analytics = createAnalytics({
+    storedUserId: () => null,
     key: 'phc_test',
     isWebdriver: false,
     origin: 'https://x.dev',

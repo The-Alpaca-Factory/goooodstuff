@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { useAuthSession } from '../store/auth';
 import { clearAppBadge, pushClient } from '../pwa/pushClient';
+import { readStoredAuthUserId } from '../lib/storedAuthUser';
 
 // At start-up: clear the icon badge, and save the subscription again if the push service changed it
 export function PushSync() {
   const { user, authLoading } = useAuthSession();
-  const userId = user?.id ?? null;
+  // A saved session that cannot refresh yet (offline, slow) is not a sign-out
+  const userId = user?.id ?? readStoredAuthUserId();
+  // A new User ID counts at once, not only after that User's account has loaded
+  const known = Boolean(user) || !authLoading;
   const previousUserId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -19,13 +23,13 @@ export function PushSync() {
 
   useEffect(() => {
     // The user id is null while the session loads, which must not wipe a valid subscription
-    if (authLoading) return;
+    if (!known) return;
     // Whatever ended the session, the phone must not keep the old User's subscription
     void pushClient
       .userChanged(previousUserId.current, userId)
       .then(() => pushClient.resync(userId));
     previousUserId.current = userId;
-  }, [userId, authLoading]);
+  }, [userId, known]);
 
   return null;
 }

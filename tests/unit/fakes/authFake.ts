@@ -15,6 +15,8 @@ export function AuthFake({
   value: AuthFakeValue;
   children: ReactNode;
 }) {
+  // Added in place: tests change this object between renders
+  value.getUserId ??= () => value.user?.id ?? null;
   return createElement(
     AuthSessionContext.Provider,
     { value },
