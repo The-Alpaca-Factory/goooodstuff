@@ -21,8 +21,7 @@ const discover: SameKeys<typeof en> = {
   noResultsTitle: 'ไม่พบกิจกรรม',
   noResultsBody: 'ลองล้างตัวกรอง เลือกวันอื่น หรือค้นหาให้กว้างขึ้น',
   noListingsTitle: 'ยังไม่มีกิจกรรมที่เผยแพร่',
-  noListingsBody:
-    'โฮสต์ในกรุงเทพฯ ที่ผ่านการตรวจสอบกำลังเตรียมรอบใหม่ กลับมาดูอีกครั้งเร็ว ๆ นี้',
+  noListingsBody: 'โฮสต์ในกรุงเทพฯ กำลังเตรียมรอบใหม่ กลับมาดูอีกครั้งเร็ว ๆ นี้',
   resetFilters: 'ล้างตัวกรอง',
   forYouBadge: 'สำหรับคุณ',
   newRating: 'ใหม่',

@@ -20,7 +20,7 @@ const discover = {
     'Try clearing a filter, picking another date, or broadening your search.',
   noListingsTitle: 'No published listings yet',
   noListingsBody:
-    'Verified Bangkok hosts are preparing upcoming sessions. Check back soon!',
+    'Bangkok hosts are preparing upcoming sessions. Check back soon!',
   resetFilters: 'Reset filters',
   forYouBadge: 'For you',
   newRating: 'New',

@@ -547,6 +547,9 @@ export function mapDbListingToListing(
     id: row.id,
     studioId: row.studio_id,
     ...(studio?.slug ? { studioSlug: studio.slug } : {}),
+    ...(studio?.verification_status
+      ? { studioVerificationStatus: studio.verification_status }
+      : {}),
     slug: row.slug,
     title: row.title,
     tagline: row.tagline,

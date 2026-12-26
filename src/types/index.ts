@@ -167,6 +167,7 @@ export interface Listing {
   studioId?: string;
   /** The owning Studio's link name; only the detail read carries it */
   studioSlug?: string;
+  studioVerificationStatus?: StudioVerificationStatus;
   slug: string;
   title: string;
   tagline: string;
