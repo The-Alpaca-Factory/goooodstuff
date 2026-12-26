@@ -13,7 +13,7 @@ import {
   visibleDetails,
 } from '../../checkout/checkoutOwner';
 import { readSignOutMark } from '../../checkout/savedDetails';
-import { readStoredAuthUserId } from '../../lib/storedAuthUser';
+import { readSignedInStoredUserId } from '../../lib/staleAuthAnswers';
 import { useAuthSession } from '../../store/auth';
 import type { GuestDetails } from '../../utils/navigation';
 
@@ -21,7 +21,7 @@ import type { GuestDetails } from '../../utils/navigation';
 export function useCheckoutDetails(location: CheckoutLocation) {
   const { authLoading, user } = useAuthSession();
   // No User with a saved session means not read yet, or no connection: not a sign-out
-  const userId = user?.id ?? readStoredAuthUserId();
+  const userId = user?.id ?? readSignedInStoredUserId();
   const [held, setHeld] = useState(() =>
     openCheckout(readCheckout(location), userId, user?.id),
   );

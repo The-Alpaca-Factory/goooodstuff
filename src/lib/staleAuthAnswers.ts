@@ -1,3 +1,5 @@
+import { readStoredAuthUserId } from './storedAuthUser';
+
 // The Auth session a token belongs to. It stays the same across refreshes and is new on each sign-in.
 function sessionOf(token: string): string {
   try {
@@ -170,6 +172,13 @@ let authSaves: boolean | undefined;
 
 // What auth-js decided when the client was made: false means it keeps the session in memory
 export const authSavesSession = () => authSaves ?? storageWorks();
+
+// The saved User, where it stands in for the signed-in one: a session kept in memory leaves an old one, which names nobody.
+// No storage test here: it writes, and these callers run on each read and render.
+export function readSignedInStoredUserId(): string | null {
+  // Until the client is made, nothing is kept in memory, so the saved session is the only identity
+  return authSaves === false ? null : readStoredAuthUserId();
+}
 
 // auth-js saves the session of a sign-in answer itself, so a late one must be stopped here
 export function dropLateSignIns(
