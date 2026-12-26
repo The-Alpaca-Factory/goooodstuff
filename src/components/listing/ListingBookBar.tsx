@@ -8,6 +8,7 @@ import {
 import { beginSignIn } from '../../checkout/checkout';
 import {
   createListingNavState,
+  withOriginParam,
   type ListingOrigin,
 } from '../../utils/navigation';
 import type { Listing } from '../../types';
@@ -32,7 +33,7 @@ export function ListingBookBar({
 }: ListingBookBarProps) {
   const { t } = useListingTranslation();
   const language = useLanguage();
-  const signIn = beginSignIn(bookPath);
+  const signIn = beginSignIn(withOriginParam(bookPath, origin));
   const targetUrl = requiresSignIn ? signIn.to : bookPath;
   const linkState = requiresSignIn
     ? signIn.state
