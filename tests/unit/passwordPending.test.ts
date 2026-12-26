@@ -30,6 +30,7 @@ vi.mock('../../src/store/auth', () => ({
   useAccount: () => mocks.account,
 }));
 vi.mock('../../src/lib/supabase', () => ({
+  getSupabase: async () => undefined,
   supabase: {
     auth: {
       signInWithOtp: mocks.signInWithOtp,

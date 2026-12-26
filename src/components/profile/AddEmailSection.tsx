@@ -44,6 +44,7 @@ function AddEmailCard({
     shortCodeMessage: 'Enter the 6-digit code sent to your email.',
     resendInfo: () => tAccount('resendInfo', { email: address }),
     clearInfoOnResend: true,
+    onOwnerChanged: () => setEmail(''),
   });
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {

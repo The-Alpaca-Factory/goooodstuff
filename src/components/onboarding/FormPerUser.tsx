@@ -13,6 +13,8 @@ export interface OnboardingFormProps {
   draftOwner: Pick<OnboardingDraft, 'userId' | 'unconfirmed'>;
   // For a sign-out that the form itself runs before it leaves the page
   holdThroughSignOut: (hold: boolean) => void;
+  // For a sign-in answer that was dropped, because another User had signed in
+  startAgain: () => void;
 }
 
 // Starts the form again when its User changes or signs out; a visitor who signs in keeps it
@@ -40,6 +42,11 @@ export function FormPerUser({
     [],
   );
 
+  const startAgain = useCallback(
+    () => setOwner((prev) => ({ ...prev, key: prev.key + 1 })),
+    [],
+  );
+
   // Another User ends the hold; only the signed-out state is held
   if (owner.id !== userId && !(owner.held && !userId)) {
     // A saved session that never gave a User may be dead: losing it is no sign-out
@@ -64,6 +71,7 @@ export function FormPerUser({
         unconfirmed: owner.id && !owner.confirmed ? true : undefined,
       }}
       holdThroughSignOut={holdThroughSignOut}
+      startAgain={startAgain}
     />
   );
 }

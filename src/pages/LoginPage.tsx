@@ -119,6 +119,7 @@ export function LoginPage() {
     resendInfo: (address) =>
       t('resendInfo', { email: address.trim().toLowerCase() }),
     clearInfoOnResend: true,
+    onOwnerChanged: () => closeNewPassword(),
   });
 
   useEffect(() => {
@@ -213,8 +214,16 @@ export function LoginPage() {
     setError(null);
 
     setSubmitting(true);
-    const { error: signInError } = await signInWithPassword(email, password);
+    const { error: signInError, ownerChanged } = await signInWithPassword(
+      email,
+      password,
+    );
     setSubmitting(false);
+    if (ownerChanged) {
+      setEmail('');
+      setPassword('');
+      return;
+    }
     if (signInError) {
       setError(signInError);
       return;
