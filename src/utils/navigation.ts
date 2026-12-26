@@ -129,14 +129,12 @@ function readFrom(state: unknown): unknown {
 }
 
 // Back navigation must never loop into a /listings/* or /booking/* step, so fall back to '/discover'.
-// A Checkout step passes its URL search: after sign-in the state is gone and only the URL names the Studio Schedule.
+// A Checkout step passes its URL search: after sign-in the state is gone and only the URL names the origin.
 export function getListingOrigin(state: unknown, search = ''): ListingOrigin {
   const fromState = readFrom(state);
   if (isListingOrigin(fromState)) return fromState;
   const param = new URLSearchParams(search).get(ORIGIN_PARAM);
-  return param && parseStudioOrigin(param)
-    ? (param as StudioScheduleOrigin)
-    : '/discover';
+  return isListingOrigin(param) ? param : '/discover';
 }
 
 // Where to navigate for an origin: a Studio Schedule gets its own origin back in state
@@ -149,9 +147,9 @@ export function getOriginTarget(origin: ListingOrigin) {
   };
 }
 
-// Adds a Studio Schedule origin to a URL that sign-in returns to
+// Adds the origin to a URL that sign-in returns to
 export function withOriginParam(url: string, origin: ListingOrigin): string {
-  if (!parseStudioOrigin(origin)) return url;
+  if (origin === '/discover') return url;
   const [path, query] = url.split('?');
   const params = new URLSearchParams(query);
   params.set(ORIGIN_PARAM, origin);
