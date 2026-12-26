@@ -11,6 +11,7 @@ import { pageTitle } from '../src/utils/pageTitle';
 import { fetchAppShell } from './appShell';
 import {
   fetchLocalizedShell,
+  fetchNotFoundShell,
   pageLanguage,
   plainRequest,
   withLanguage,
@@ -24,8 +25,9 @@ export const STUDIOS_PREFIX = '/studios/';
 // Longer than the listing wait: a crawler keeps what it gets first, and these reads have no cache
 export const STUDIO_TIMEOUT_MS = 1_000;
 
+const STUDIO_PATH = /^\/studios\/([^/]+)\/*$/;
 // Only the characters a slug can hold, so the value is safe in a PostgREST filter
-const STUDIO_PATH = /^\/studios\/([a-z0-9-]+)\/?$/;
+const STUDIO_SLUG = /^[a-z0-9-]+$/;
 
 type StudioEnv = Pick<
   Env,
@@ -52,8 +54,16 @@ const NO_BIO: Record<Language, (name: string, neighborhood: string) => string> =
       `ดูรอบที่กำลังจะถึงของ ${name}${neighborhood ? ` ย่าน${neighborhood}` : ''}`,
   };
 
+// Decoded first, as the router does
 export function matchStudioSlug(pathname: string): string | null {
-  return STUDIO_PATH.exec(pathname)?.[1] ?? null;
+  const segment = STUDIO_PATH.exec(pathname)?.[1];
+  if (!segment) return null;
+  try {
+    const slug = decodeURIComponent(segment);
+    return STUDIO_SLUG.test(slug) ? slug : null;
+  } catch {
+    return null;
+  }
 }
 
 // The anon key, so RLS and column grants decide what can reach the HTML. Null is a Studio the public cannot see.
@@ -116,16 +126,21 @@ export async function handleStudioRequest(
   ctx: Pick<ExecutionContext, 'waitUntil'>,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
-  if (req.method !== 'GET') return fetchAppShell(req, env);
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return fetchAppShell(req, env);
+  }
   const { origin, pathname } = new URL(req.url);
   const slug = matchStudioSlug(pathname);
   const language = pageLanguage(req, env, ctx, fetcher);
   const shell = async () => fetchLocalizedShell(req, env, await language);
-  if (!slug || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return shell();
+  const notFound = async () => fetchNotFoundShell(req, env, await language);
+  // No Studio can have such an address, so no read is needed
+  if (!slug) return notFound();
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return shell();
 
   try {
     const found = await readStudio(env, slug, new Date(), fetcher);
-    if (!found) return shell();
+    if (!found) return await notFound();
     const page = await env.ASSETS.fetch(plainRequest(req));
     if (!page.ok || !page.headers.get('content-type')?.includes('text/html')) {
       return page;

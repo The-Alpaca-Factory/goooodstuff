@@ -39,6 +39,8 @@ describe('isNavigationExcluded', () => {
     expect(isNavigationExcluded('/api/notify', '/')).toBe(true);
     expect(isNavigationExcluded('/ingest/e', '/')).toBe(true);
     expect(isNavigationExcluded('/sw.js', '/')).toBe(true);
+    expect(isNavigationExcluded('/sitemap.xml', '/')).toBe(true);
+    expect(isNavigationExcluded('/robots.txt', '/')).toBe(true);
   });
 
   it('serves pages through the shell fallback', () => {

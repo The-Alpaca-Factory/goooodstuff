@@ -62,6 +62,7 @@ const HostListingFormPage = lazyPage(
   () => import('./pages/host/HostListingFormPage'),
 );
 const HostGuestsPage = lazyPage(() => import('./pages/host/HostGuestsPage'));
+const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'));
 
 function PageFallback() {
   const { pathname } = useLocation();
@@ -187,10 +188,7 @@ export default function App() {
                       element={<HostGuestsPage />}
                     />
                     <Route path="/admin" element={<AdminVerificationPage />} />
-                    <Route
-                      path="*"
-                      element={<Navigate to="/discover" replace />}
-                    />
+                    <Route path="*" element={<NotFoundPage />} />
                   </Routes>
                 </Suspense>
               </PageErrorBoundary>
