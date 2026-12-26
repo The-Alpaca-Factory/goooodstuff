@@ -10,6 +10,7 @@ import { reportError } from './errorTracking';
 import { LISTINGS_PREFIX, handleListingRequest } from './listing';
 import { requestIdFor, runWithRequestId } from './requestId';
 import { handleSlipCheckBatch, type SlipCheckMessage } from './slipCheck';
+import { STUDIOS_PREFIX, handleStudioRequest } from './studio';
 import type { Env } from './types';
 
 const API_PREFIX = '/api/';
@@ -27,6 +28,9 @@ function route(req: Request, env: Env, ctx: ExecutionContext) {
   }
   if (pathname.startsWith(LISTINGS_PREFIX)) {
     return handleListingRequest(req, env, ctx);
+  }
+  if (pathname.startsWith(STUDIOS_PREFIX)) {
+    return handleStudioRequest(req, env, ctx);
   }
   if (pathname.startsWith(API_PREFIX)) {
     return app.fetch(req, env, ctx);
