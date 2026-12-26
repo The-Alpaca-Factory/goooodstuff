@@ -19,7 +19,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../src/store/auth', () => ({
-  useAuthSession: () => ({ authLoading: false, user: mocks.user }),
+  useAuthSession: () => ({
+    authLoading: false,
+    user: mocks.user,
+    getUserId: () => mocks.user.id,
+  }),
 }));
 vi.mock('../../src/store/appStore', () => ({
   useAppActions: () => ({ signOut: mocks.signOut }),

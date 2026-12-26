@@ -12,6 +12,16 @@ export function isSessionOfAnother(ownerId: string): boolean {
   return savedId !== null && savedId !== ownerId;
 }
 
+// currentId is who this tab shows: with site data blocked, storage names nobody
+export function isAnotherUserSignedIn(
+  ownerId: string,
+  currentId: string | null,
+): boolean {
+  return (
+    isSessionOfAnother(ownerId) || (currentId !== null && currentId !== ownerId)
+  );
+}
+
 // The last read of each cache entry: only that one may cancel it
 const lastRead = new WeakMap<object, object>();
 

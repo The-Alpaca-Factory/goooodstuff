@@ -17,7 +17,8 @@ export interface AppActions {
     input: NormalizedStudioProfileInput,
   ) => Promise<{ studio: StudioRow | null; error: string | null }>;
   completeSignUpOnboarding: (input: SignUpOnboardingInput) => void;
-  signOut: () => Promise<void>;
+  // True when another User than ownerId is signed in, so nothing was signed out
+  signOut: (ownerId?: string) => Promise<boolean>;
   setAnalyticsChoice: (accepted: boolean) => void;
   showToast: (msg: string) => void;
   clearToast: () => void;

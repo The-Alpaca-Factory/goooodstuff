@@ -197,11 +197,15 @@ export function useProfileActions({ setState, stateRef }: Params) {
     [user, refreshProfileAndStudio, setState, showToast],
   );
 
-  const signOut = useCallback(async () => {
-    if (user) await signOutAuth();
-    setState((prev) => ({ ...prev, profile: DEFAULT_PROFILE }));
-    showToast(i18n.t('common:signedOut'));
-  }, [user, signOutAuth, showToast, setState]);
+  const signOut = useCallback(
+    async (ownerId?: string) => {
+      if (user && (await signOutAuth(ownerId))) return true;
+      setState((prev) => ({ ...prev, profile: DEFAULT_PROFILE }));
+      showToast(i18n.t('common:signedOut'));
+      return false;
+    },
+    [user, signOutAuth, showToast, setState],
+  );
 
   return {
     updateProfile,

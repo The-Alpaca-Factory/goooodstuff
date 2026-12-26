@@ -38,6 +38,7 @@ import {
   readStoredAuthUserId,
   removeStoredAuthSession,
 } from '../lib/storedAuthUser';
+import { isAnotherUserSignedIn } from '../lib/ownRead';
 import { connectivity } from '../lib/connectivity';
 import { reloadOnce } from '../pwa/reload';
 
@@ -162,43 +163,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [hydrateForUser, changeSession],
   );
 
-  const signOutAuth = useCallback(async () => {
-    // The next person on this tab must not see this Guest's booking details
-    clearCheckoutSignIn();
-    void offlineBookings.clear();
-    // Needs the Auth session, so it runs first. It never throws and waits at most 2 seconds.
-    await import('../pwa/pushClient')
-      .then((m) => m.pushClient.cleanupForSignOut())
-      .catch(() => undefined);
-    let waitOver = false;
-    const endSession = async (): Promise<{ error: unknown }> => {
-      // Refreshes an expired token. signOut must not wait for that: it would then end the session of whoever signed in meanwhile.
-      await supabase.auth.getSession();
-      if (waitOver) return { error: null };
-      // 'local' ends the session on this phone first, even offline. The server revoke after it is best-effort.
-      return supabase.auth.signOut({ scope: 'local' });
-    };
-    try {
-      const { error } = await withTimeout(endSession(), REVOKE_WAIT_MS, {
-        error: 'Sign-out did not finish',
-      });
-      waitOver = true;
-      // A stalled refresh leaves the session saved. Without it auth-js drops the late refresh.
-      if (error && removeStoredAuthSession()) {
-        // With nothing saved, signOut sends no request and only tells the other tabs.
-        // Read first: while auth-js still starts, both calls wait for the stalled refresh, and someone may sign in meanwhile.
-        void (async () => {
-          const { data } = await supabase.auth.getSession();
-          if (!data.session) await supabase.auth.signOut({ scope: 'local' });
-        })().catch(() => undefined);
+  const signOutAuth = useCallback(
+    async (ownerId?: string) => {
+      // With an owner, only that User's session ends: another User can sign in during each wait
+      const anotherSignedIn = () =>
+        ownerId !== undefined &&
+        isAnotherUserSignedIn(ownerId, currentUserIdRef.current);
+      if (anotherSignedIn()) return true;
+      // The next person on this tab must not see this Guest's booking details
+      clearCheckoutSignIn();
+      void offlineBookings.clear();
+      // Needs the Auth session, so it runs first. It never throws and waits at most 2 seconds.
+      await import('../pwa/pushClient')
+        .then((m) =>
+          anotherSignedIn() ? undefined : m.pushClient.cleanupForSignOut(),
+        )
+        .catch(() => undefined);
+      let waitOver = false;
+      const endSession = async (): Promise<{ error: unknown }> => {
+        // Refreshes an expired token. signOut must not wait for that: it would then end the session of whoever signed in meanwhile.
+        await supabase.auth.getSession();
+        if (waitOver || anotherSignedIn()) return { error: null };
+        // 'local' ends the session on this phone first, even offline. The server revoke after it is best-effort.
+        return supabase.auth.signOut({ scope: 'local' });
+      };
+      try {
+        const { error } = await withTimeout(endSession(), REVOKE_WAIT_MS, {
+          error: 'Sign-out did not finish',
+        });
+        waitOver = true;
+        // A stalled refresh leaves the session saved. Without it auth-js drops the late refresh.
+        if (error && !anotherSignedIn() && removeStoredAuthSession()) {
+          // With nothing saved, signOut sends no request and only tells the other tabs.
+          // Read first: while auth-js still starts, both calls wait for the stalled refresh, and someone may sign in meanwhile.
+          void (async () => {
+            const { data } = await supabase.auth.getSession();
+            if (!data.session) await supabase.auth.signOut({ scope: 'local' });
+          })().catch(() => undefined);
+        }
+      } finally {
+        if (!anotherSignedIn()) {
+          changeSession(null);
+          setDbProfile(null);
+          setDbStudio(null);
+          setHydratedUserId(null);
+        }
       }
-    } finally {
-      changeSession(null);
-      setDbProfile(null);
-      setDbStudio(null);
-      setHydratedUserId(null);
-    }
-  }, [changeSession]);
+      return anotherSignedIn();
+    },
+    [changeSession],
+  );
 
   const refreshProfileAndStudio = useCallback(async () => {
     if (!user) return;
