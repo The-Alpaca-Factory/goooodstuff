@@ -287,14 +287,14 @@ isOneToOne: false
                   ]
                 },"studios": {
                   Row: {
-                    "bio": string,"created_at": string,"custom_categories": (string)[],"default_google_maps_url": string | null,"default_meeting_note": string,"default_meeting_point": string,"default_promptpay_account_name": string | null,"default_promptpay_id": string | null,"default_promptpay_qr_url": string | null,"default_promptpay_target": string | null,"default_promptpay_target_type": string | null,"host_contact": string | null,"id": string,"name": string,"owner_id": string,"primary_neighborhood": string,"rejection_note": string | null,"teaching_categories": (string)[],"updated_at": string,"verification_documents": NonNullable<Json>,"verification_link": string | null,"verification_note": string | null,"verification_status": string,"verified_at": string | null
+                    "bio": string,"created_at": string,"custom_categories": (string)[],"default_google_maps_url": string | null,"default_meeting_note": string,"default_meeting_point": string,"default_promptpay_account_name": string | null,"default_promptpay_id": string | null,"default_promptpay_qr_url": string | null,"default_promptpay_target": string | null,"default_promptpay_target_type": string | null,"host_contact": string | null,"id": string,"name": string,"owner_id": string,"primary_neighborhood": string,"rejection_note": string | null,"slug": string,"teaching_categories": (string)[],"updated_at": string,"verification_documents": NonNullable<Json>,"verification_link": string | null,"verification_note": string | null,"verification_status": string,"verified_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bio"?: string,"created_at"?: string,"custom_categories"?: (string)[],"default_google_maps_url"?: string | null,"default_meeting_note"?: string,"default_meeting_point"?: string,"default_promptpay_account_name"?: string | null,"default_promptpay_id"?: string | null,"default_promptpay_qr_url"?: string | null,"default_promptpay_target"?: string | null,"default_promptpay_target_type"?: string | null,"host_contact"?: string | null,"id"?: string,"name": string,"owner_id": string,"primary_neighborhood"?: string,"rejection_note"?: string | null,"teaching_categories"?: (string)[],"updated_at"?: string,"verification_documents"?: NonNullable<Json>,"verification_link"?: string | null,"verification_note"?: string | null,"verification_status"?: string,"verified_at"?: string | null
+                    "bio"?: string,"created_at"?: string,"custom_categories"?: (string)[],"default_google_maps_url"?: string | null,"default_meeting_note"?: string,"default_meeting_point"?: string,"default_promptpay_account_name"?: string | null,"default_promptpay_id"?: string | null,"default_promptpay_qr_url"?: string | null,"default_promptpay_target"?: string | null,"default_promptpay_target_type"?: string | null,"host_contact"?: string | null,"id"?: string,"name": string,"owner_id": string,"primary_neighborhood"?: string,"rejection_note"?: string | null,"slug"?: string,"teaching_categories"?: (string)[],"updated_at"?: string,"verification_documents"?: NonNullable<Json>,"verification_link"?: string | null,"verification_note"?: string | null,"verification_status"?: string,"verified_at"?: string | null
                   }
                   Update: {
-                    "bio"?: string,"created_at"?: string,"custom_categories"?: (string)[],"default_google_maps_url"?: string | null,"default_meeting_note"?: string,"default_meeting_point"?: string,"default_promptpay_account_name"?: string | null,"default_promptpay_id"?: string | null,"default_promptpay_qr_url"?: string | null,"default_promptpay_target"?: string | null,"default_promptpay_target_type"?: string | null,"host_contact"?: string | null,"id"?: string,"name"?: string,"owner_id"?: string,"primary_neighborhood"?: string,"rejection_note"?: string | null,"teaching_categories"?: (string)[],"updated_at"?: string,"verification_documents"?: NonNullable<Json>,"verification_link"?: string | null,"verification_note"?: string | null,"verification_status"?: string,"verified_at"?: string | null
+                    "bio"?: string,"created_at"?: string,"custom_categories"?: (string)[],"default_google_maps_url"?: string | null,"default_meeting_note"?: string,"default_meeting_point"?: string,"default_promptpay_account_name"?: string | null,"default_promptpay_id"?: string | null,"default_promptpay_qr_url"?: string | null,"default_promptpay_target"?: string | null,"default_promptpay_target_type"?: string | null,"host_contact"?: string | null,"id"?: string,"name"?: string,"owner_id"?: string,"primary_neighborhood"?: string,"rejection_note"?: string | null,"slug"?: string,"teaching_categories"?: (string)[],"updated_at"?: string,"verification_documents"?: NonNullable<Json>,"verification_link"?: string | null,"verification_note"?: string | null,"verification_status"?: string,"verified_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -879,6 +879,9 @@ isOneToOne: false
                            },
 "my_booked_studio_ids":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"next_studio_slug":
+{ Args: { "p_name": string }; Returns: string
                            },
 "payment_qr_object_path":
 { Args: { "p_url": string }; Returns: string
