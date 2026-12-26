@@ -100,6 +100,15 @@ export function createAnalytics(deps: AnalyticsDeps) {
     if (c.get_distinct_id() !== current) forget(c);
   }
 
+  function checkIdentity(c: AnalyticsClient) {
+    dropEarlierUser(c);
+    // A User who left and came back in another tab is identified again
+    const back = userId !== null && userId === deps.storedUserId();
+    if (consented && back && c.get_property('$user_state') !== 'identified') {
+      c.identify(userId!);
+    }
+  }
+
   // Events that wait for the SDK would go out under the next identity
   function dropQueuedEvents() {
     queue = queue.filter((item) => 'error' in item);
@@ -177,7 +186,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
     if (!enabled || !(consented || errorsWithoutConsent)) return;
     if (isHandledError(error)) return;
     if (client) {
-      dropEarlierUser(client);
+      checkIdentity(client);
       client.captureException(error, props);
     } else if (loading && queue.length < MAX_QUEUED) {
       queue.push({ error, props });
@@ -187,7 +196,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
   function send(event: string, props?: Record<string, unknown>) {
     if (!enabled || !consented) return;
     if (client) {
-      dropEarlierUser(client);
+      checkIdentity(client);
       client.capture(event, props);
     } else if (loading && queue.length < MAX_QUEUED) {
       queue.push({ event, props });

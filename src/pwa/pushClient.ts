@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import type { InstallPlatform } from './installPlatform';
 import { detectStandalone, getInstallSnapshot } from './installState';
 import { withTimeout } from '../utils/withTimeout';
+import { readStoredAuthUserId } from '../lib/storedAuthUser';
 
 export type PushState =
   | 'unsupported'
@@ -142,6 +143,8 @@ export interface PushDeps {
   api: PushApi;
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
   deviceLabel: () => string | null;
+  // The User of the saved Auth session, which all tabs share
+  storedUserId: () => string | null;
   clearBadge: () => void;
   now: () => number;
 }
@@ -184,6 +187,8 @@ export function createPushClient(deps: PushDeps) {
   let statusPromise: ReturnType<PushApi['status']> | null = null;
   // Goes up at a sign-out or a User change, which ends the work that is under way
   let generation = 0;
+  // The User this tab shows; another tab can be ahead of it
+  let tabUserId: string | null = null;
 
   const emit = (event: PushEvent) => listeners.forEach((l) => l(event));
 
@@ -247,6 +252,13 @@ export function createPushClient(deps: PushDeps) {
 
   function fingerprint(sub: SubscriptionLike, userId: string) {
     return `${userId}|${sub.endpoint}|${sub.toJSON().keys?.auth ?? ''}`;
+  }
+
+  function savedByCurrentUser(userId: string | null): boolean {
+    const owner = readMarkerOwner();
+    return (
+      owner !== null && (owner === userId || owner === deps.storedUserId())
+    );
   }
 
   // The marker goes only when the phone's subscription is gone, so a failed removal runs again at the next start
@@ -371,6 +383,10 @@ export function createPushClient(deps: PushDeps) {
   // Before the Auth session ends: removes the row and the phone's subscription, and waits at most 2 seconds
   async function cleanupForSignOut(): Promise<void> {
     generation += 1;
+    const owner = readMarkerOwner();
+    // This tab is late: the User who is signed in now saved the phone
+    const late = tabUserId !== null && owner !== tabUserId;
+    if (late && owner !== null && owner === deps.storedUserId()) return;
     const work = (async () => {
       if (!deps.supported()) return;
       const remove = async () => {
@@ -397,8 +413,11 @@ export function createPushClient(deps: PushDeps) {
     previousUserId: string | null | undefined,
     userId: string | null,
   ): Promise<void> {
+    tabUserId = userId;
     if (!previousUserId || previousUserId === userId) return;
     generation += 1;
+    // A tab that learns of the change late must leave what the signed-in User saved meanwhile
+    if (savedByCurrentUser(userId)) return;
     // Without a marker the next start would not know to try again
     if (!readMarkerOwner()) writeMarker(`${previousUserId}|`);
     await Promise.all([dropSubscription(), closeShown()]);
@@ -408,9 +427,11 @@ export function createPushClient(deps: PushDeps) {
   // (the session ended while the app was closed), means the subscription is not theirs: drop it and do not save, so the
   // phone never moves to a new User without a tap. The same User whose subscription the push service replaced saves again.
   async function resync(userId: string | null): Promise<void> {
+    tabUserId = userId;
     const marker = deps.storage?.getItem(PUSH_SYNCED_KEY);
     if (!marker) return;
     if (marker.split('|')[0] !== userId) {
+      if (savedByCurrentUser(userId)) return;
       await Promise.all([dropSubscription(), closeShown()]);
       return;
     }
@@ -502,6 +523,7 @@ export const pushClient = createPushClient({
   api: defaultApi,
   storage: safeStorage(),
   deviceLabel,
+  storedUserId: () => readStoredAuthUserId(),
   clearBadge: clearAppBadge,
   now: () => Date.now(),
 });

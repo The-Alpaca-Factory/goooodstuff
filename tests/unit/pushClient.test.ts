@@ -153,6 +153,7 @@ function setup(
     getNotifications: vi.fn(async () => [shown]),
     pushManager: { getSubscription: vi.fn(async () => current), subscribe },
   };
+  const session: { user: string | null } = { user: null };
   const client = createPushClient({
     supported: () => true,
     platform: over.platform ?? (() => 'chromium'),
@@ -169,6 +170,7 @@ function setup(
     },
     deviceLabel: () => 'Test phone',
     clearBadge,
+    storedUserId: () => session.user,
     now: () => 0,
   });
   const events: PushEvent[] = [];
@@ -183,6 +185,7 @@ function setup(
     registration,
     shown,
     clearBadge,
+    session,
   };
 }
 
@@ -633,5 +636,54 @@ describe('shown notifications and the app icon badge (#789)', () => {
     await client.resync('u1');
     expect(shown.close).not.toHaveBeenCalled();
     expect(clearBadge).not.toHaveBeenCalled();
+  });
+});
+
+describe('a tab that learns of a User change late (#789)', () => {
+  async function lateTab() {
+    const sub = fakeSub();
+    const t = setup({ permission: 'granted', existing: sub });
+    await t.client.resync('u1');
+    // In another tab u2 has signed in and turned push on
+    t.session.user = 'u2';
+    t.store.set(PUSH_SYNCED_KEY, 'u2|x|y');
+    return { ...t, sub };
+  }
+
+  it.each([
+    ['a change to u2', (c: Client) => c.userChanged('u1', 'u2')],
+    ['a sign-out of u1', (c: Client) => c.userChanged('u1', null)],
+    ['the start-up sync with nobody', (c: Client) => c.resync(null)],
+    ['the start-up sync with u1', (c: Client) => c.resync('u1')],
+    ['the sign-out button', (c: Client) => c.cleanupForSignOut()],
+  ])('leaves the push of u2 at %s', async (_, late) => {
+    const { client, sub, store, shown, api, clearBadge } = await lateTab();
+    await late(client);
+    expect(sub.unsubscribe).not.toHaveBeenCalled();
+    expect(api.unsubscribe).not.toHaveBeenCalled();
+    expect(shown.close).not.toHaveBeenCalled();
+    expect(clearBadge).not.toHaveBeenCalled();
+    expect(store.get(PUSH_SYNCED_KEY)).toBe('u2|x|y');
+  });
+
+  it('still removes the push of u2 once u2 is signed out too', async () => {
+    const { client, sub, session } = await lateTab();
+    session.user = null;
+    await client.userChanged('u1', null);
+    await client.resync(null);
+    expect(sub.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('removes the push at the sign-out of the User this tab shows', async () => {
+    const sub = fakeSub();
+    const { client, store, session } = setup({
+      permission: 'granted',
+      existing: sub,
+    });
+    session.user = 'u2';
+    await client.resync('u2');
+    store.set(PUSH_SYNCED_KEY, 'u2|x|y');
+    await client.cleanupForSignOut();
+    expect(sub.unsubscribe).toHaveBeenCalled();
   });
 });

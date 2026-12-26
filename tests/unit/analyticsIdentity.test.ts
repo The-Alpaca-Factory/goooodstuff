@@ -139,6 +139,24 @@ describe('the analytics identity of an earlier User (#789)', () => {
     expect(device.sent).toEqual([]);
   });
 
+  it('comes back after another User was signed in for a while', async () => {
+    const device = await deviceOfA();
+    const session = { user: 'A' };
+    const app = start(device, session);
+    app.setConsent(true);
+    app.identify('A');
+    await flush();
+    // Another tab goes to B and back to A; this one never hears of it
+    session.user = 'B';
+    app.track('discover_viewed');
+    session.user = 'A';
+    app.track('slot_chosen');
+    expect(device.sent).toEqual([
+      'discover_viewed as anon-2',
+      'slot_chosen as A',
+    ]);
+  });
+
   it('stays for the same User, also at an offline start', async () => {
     const device = await deviceOfA();
     const app = start(device, { user: 'A' });
