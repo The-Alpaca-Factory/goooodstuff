@@ -714,6 +714,56 @@ describe('updateListingWithSessions', () => {
     expect(removed.seq.at(-1)).toBe('rpc:host_remove_session:args');
   });
 
+  const LIVE_REFUSAL = 'Cannot remove a Session with a live Booking';
+  const three = [
+    existingSession(),
+    existingSession({ id: 'ss2', starts_at: '2026-12-21T03:00:00.000Z' }),
+    existingSession({ id: 'ss3', starts_at: '2026-12-22T03:00:00.000Z' }),
+  ];
+
+  it.each([
+    ['two live Bookings', [fail(LIVE_REFUSAL), fail(LIVE_REFUSAL)]],
+    ['two lost requests', [fail('Failed to fetch'), fail('Failed to fetch')]],
+    ['one of each', [fail(LIVE_REFUSAL), fail('Failed to fetch')]],
+  ])('counts every Session not removed: %s', async (_, remove) => {
+    const { client } = recordingClient(
+      updateResponder({ existing: ok(three), remove }),
+    );
+    const res = await updateListingWithSessions('l1', INPUT, { client });
+    expect(res.error).toBe(
+      'Could not remove 2 sessions. Open the workshop again to check your dates.',
+    );
+  });
+
+  it.each([['Failed to fetch'], [LIVE_REFUSAL]])(
+    'promises no retry for a past date on a first publish: %s',
+    async (message) => {
+      const past = existingSession({
+        id: 'gone',
+        starts_at: '2026-11-20T03:00:00.000Z',
+        ends_at: '2026-11-20T05:00:00.000Z',
+      });
+      const base = updateResponder({
+        existing: ok([existingSession(), past]),
+        remove: [fail(message)],
+      });
+      const { client } = recordingClient((call) =>
+        call.target === 'from:listings' &&
+        call.ops[0]?.[1]?.[0] === 'id, status'
+          ? ok({ id: 'l1', status: 'paused' })
+          : base(call),
+      );
+      const res = await updateListingWithSessions(
+        'l1',
+        { ...INPUT, status: 'published' },
+        { client },
+      );
+      expect(res.error).toBe(
+        'Could not remove the session on Fri 20 Nov 2026 at 10:00. Saving again will not remove it, so the date stays. Your other changes are saved.',
+      );
+    },
+  );
+
   it('removes the other Sessions after one fails, and shows no database text', async () => {
     const existing = [
       existingSession(),

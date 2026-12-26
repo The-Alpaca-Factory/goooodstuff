@@ -174,6 +174,10 @@ export default {
     'This Transfer Slip may have been used for another booking: review it',
   removeLive:
     'Cannot remove the session on {{date}} at {{time}} because it has a live booking. Your other changes are saved. Add the session back before you save again.',
+  removeKept:
+    'Could not remove the session on {{date}} at {{time}}. Saving again will not remove it, so the date stays. Your other changes are saved.',
+  removeSeveral:
+    'Could not remove {{count}} sessions. Open the workshop again to check your dates.',
   removeFailed:
     'Could not remove the session on {{date}} at {{time}}. Your other changes are saved. Save again to try again.',
   nameTooLong: 'Guest name must be 100 characters or fewer',
