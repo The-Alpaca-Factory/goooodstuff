@@ -25,6 +25,7 @@ const th: SameKeys<typeof hostDashboard> = {
     policyNonRefundable: 'ยกเลิก/คืนเงินไม่ได้',
     policyFree24: 'ยกเลิกฟรีก่อนเริ่ม >24 ชม.',
     promptPay: 'QR พร้อมเพย์',
+    shareScheduleNamed: 'แชร์ตารางรอบของ {{title}}',
   },
   delete: {
     dialog: 'ยืนยันการลบกิจกรรม',
@@ -49,6 +50,8 @@ const th: SameKeys<typeof hostDashboard> = {
     confirm: 'ลบกิจกรรม',
     keep: 'เก็บกิจกรรมไว้',
   },
+  linkCopied: 'คัดลอกลิงก์แล้ว',
+  copyToShare: 'คัดลอกลิงก์นี้เพื่อแชร์:',
   completeStep: 'ทำขั้นตอนที่ {{step}} ให้ครบ',
   publishFailed: 'เผยแพร่กิจกรรมไม่สำเร็จ',
   publishedToDiscover: 'เผยแพร่กิจกรรมสู่หน้าสำรวจแล้ว',

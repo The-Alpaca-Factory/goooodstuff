@@ -6,6 +6,7 @@ import { invalidateListingCache } from '../../services/listingPrefetch';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';
 import { useUserChangeKey } from '../../hooks/useUserChangeKey';
+import { useShareSchedule } from '../../hooks/useShareSchedule';
 import { useOwnDbStudio } from '../../store/useMyStudio';
 import {
   hostBookingSummariesQuery,
@@ -44,6 +45,8 @@ import {
 } from '../../utils/hostDashboardMetrics';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
 import type { Listing } from '../../types';
+import { canShareListingSchedule } from '../../utils/listingSchedule';
+import { getListingPath } from '../../utils/navigation';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import { hostErrorText } from '../../i18n/hostText';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';
@@ -79,6 +82,7 @@ export default function HostDashboardPage() {
 function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { showToast } = useAppStore();
   const { t } = useHostDashboardTranslation();
+  const { share, fallback } = useShareSchedule();
   const neighborhoodName = useNeighborhoodLabel();
   const { user, authLoading, getUserId } = useAuthSession();
   const dbStudio = useOwnDbStudio();
@@ -478,6 +482,7 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
                   const isBusy = Boolean(
                     listing.id && busyAction?.id === listing.id,
                   );
+                  const bookPath = getListingPath(listing.slug, 'book');
                   return (
                     <HostListingCard
                       key={listing.id ?? listing.slug}
@@ -491,6 +496,17 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
                       onPublish={(l) => void handlePublishDraft(l)}
                       onDuplicate={(l) => void handleDuplicate(l)}
                       onDelete={setListingToDelete}
+                      onShare={
+                        canShareListingSchedule(
+                          listing,
+                          studio?.verification_status,
+                        )
+                          ? (l) => void share('listing', l.title, bookPath)
+                          : undefined
+                      }
+                      shareFallbackLink={
+                        fallback?.path === bookPath ? fallback.url : null
+                      }
                     />
                   );
                 })}

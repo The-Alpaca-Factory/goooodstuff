@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   sessionError: null as { message: string } | null,
   updateUser: vi.fn(),
   verifyOtp: vi.fn(),
+  signInWithPassword: vi.fn(),
   reauthenticate: vi.fn(),
   showToast: vi.fn(),
   // One object: a new one on every render would re-run the page effects for ever
@@ -40,11 +41,14 @@ vi.mock('../../src/lib/storedAuthUser', () => ({
   readStoredAuthUserId: () => mocks.saved?.user.id ?? null,
 }));
 vi.mock('../../src/lib/supabase', () => ({
+  getSupabase: async () => undefined,
   supabase: {
     auth: {
       resetPasswordForEmail: async () => ({ error: null }),
       updateUser: mocks.updateUser,
       verifyOtp: mocks.verifyOtp,
+      signInWithPassword: mocks.signInWithPassword,
+      signInWithOtp: async () => ({ error: null }),
       reauthenticate: mocks.reauthenticate,
       getSession: async () => ({
         data: { session: mocks.sessionError ? null : mocks.saved },
@@ -56,6 +60,7 @@ vi.mock('../../src/lib/supabase', () => ({
 
 import LoginPage from '../../src/pages/LoginPage';
 import OnboardingPage from '../../src/pages/OnboardingPage';
+import { LATE_SIGN_IN } from '../../src/lib/staleAuthAnswers';
 import {
   SignInSessionProvider,
   useAuthActions,
@@ -302,5 +307,68 @@ describe('the password step of a sign-up (#786)', () => {
     await submit();
     expect(mocks.updateUser).not.toHaveBeenCalled();
     expect(alertShown()).toBe(false);
+  });
+});
+
+describe('a sign-in answer dropped for a newer User (#796)', () => {
+  // The other User signs in while the answer is on its way
+  const late = async () => {
+    signIn('b');
+    mocks.auth = { authLoading: false, user: userOf('b') };
+    return { data: { session: null }, error: { message: LATE_SIGN_IN } };
+  };
+
+  beforeEach(() => {
+    mocks.saved = null;
+    mocks.verifyOtp.mockReset().mockImplementation(late);
+    mocks.signInWithPassword.mockReset().mockImplementation(late);
+  });
+
+  it('clears the log in form and shows no error or toast', async () => {
+    page = LoginPage;
+    await render();
+    await type('#login-email', 'a@goooodstuff.test');
+    await type('#login-password', PASSWORD);
+    await submit();
+    await render();
+
+    expect(alertShown()).toBe(false);
+    expect(mocks.showToast).not.toHaveBeenCalled();
+    expect(container.innerHTML).not.toContain('a@goooodstuff.test');
+  });
+
+  it('closes the reset code screen', async () => {
+    page = LoginPage;
+    await render();
+    await act(async () => {
+      [...container.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('Forgot'))!
+        .click();
+    });
+    await type('#forgot-email', 'a@goooodstuff.test');
+    await submit();
+    await type('[aria-label="Digit 1 of 6"]', '123456');
+    await submit();
+    await render();
+
+    expect(field('[aria-label="Digit 1 of 6"]')).toBeNull();
+    expect(field('#create-password-new')).toBeNull();
+    expect(alertShown()).toBe(false);
+    expect(container.innerHTML).not.toContain('a@goooodstuff.test');
+  });
+
+  it('starts the sign-up form again', async () => {
+    page = OnboardingPage;
+    mocks.account.dbProfile.onboarding_completed = true;
+    await render();
+    await type('input[type="email"]', 'a@goooodstuff.test');
+    await submit();
+    await type('[aria-label="Digit 1 of 6"]', '123456');
+    await submit();
+
+    expect(field('[aria-label="Digit 1 of 6"]')).toBeNull();
+    expect(field('#create-password-new')).toBeNull();
+    expect(alertShown()).toBe(false);
+    expect(container.innerHTML).not.toContain('a@goooodstuff.test');
   });
 });

@@ -259,6 +259,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"saved_listings": {
+                  Row: {
+                    "created_at": string,"listing_slug": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"listing_slug": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"listing_slug"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "saved_listings_listing_slug_fkey"
+      columns: ["listing_slug"]
+isOneToOne: false
+      referencedRelation: "listings"
+      referencedColumns: ["slug"]
+    },{
+      foreignKeyName: "saved_listings_listing_slug_fkey"
+      columns: ["listing_slug"]
+isOneToOne: false
+      referencedRelation: "public_listings"
+      referencedColumns: ["slug"]
+    }
+                  ]
                 },"sessions": {
                   Row: {
                     "booked_seats": number,"cancel_reason": string | null,"capacity": number,"created_at": string,"ends_at": string,"host_marked_full": boolean,"id": string,"listing_id": string,"starts_at": string,"status": string,"updated_at": string

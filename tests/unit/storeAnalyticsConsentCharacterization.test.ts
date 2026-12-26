@@ -13,7 +13,7 @@ vi.mock('../../src/services/analytics', () => ({
   reset: () => calls.push('reset'),
 }));
 
-import { AppStoreProvider } from '../../src/store/AppStoreContext';
+import { AppStoreProvider } from './helpers/appStoreProvider';
 import {
   useAppActions,
   useProfileSlice,

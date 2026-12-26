@@ -2,8 +2,8 @@ import type { SupabaseClient as BaseSupabaseClient } from '@supabase/supabase-js
 import type { Database } from './database.types';
 import { connectivity, reportingFetch } from './connectivity';
 import { nameEmptyErrors } from './nameEmptyErrors';
-import { dropStaleUserAnswers } from './staleAuthAnswers';
-import { readStoredAccessToken } from './storedAuthUser';
+import { dropLateSignIns, dropStaleUserAnswers } from './staleAuthAnswers';
+import { readStoredAccessToken, readStoredAuthUserId } from './storedAuthUser';
 
 type SupabaseClient = BaseSupabaseClient<Database>;
 
@@ -113,8 +113,11 @@ export function getSupabase(): Promise<SupabaseClient> {
       restoreEmailLinkHash();
       const client = createClient<Database>(supabaseUrl, supabaseAnonKey, {
         global: {
-          fetch: dropStaleUserAnswers(nameEmptyErrors(reportingFetch), () =>
-            readStoredAccessToken(supabaseUrl),
+          fetch: dropStaleUserAnswers(
+            dropLateSignIns(nameEmptyErrors(reportingFetch), () =>
+              readStoredAuthUserId(supabaseUrl),
+            ),
+            () => readStoredAccessToken(supabaseUrl),
           ),
         },
         auth: {

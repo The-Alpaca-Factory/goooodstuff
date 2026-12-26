@@ -8,6 +8,7 @@ import { createQueryClient } from '../../src/lib/queryClient';
 import { queryKeys } from '../../src/lib/queryKeys';
 import type { StudioRow } from '../../src/lib/supabase';
 import type { Listing } from '../../src/types';
+import { track } from '../../src/services/analytics';
 import { AuthFake, type AuthFakeValue } from './fakes/authFake';
 import { makeWorkshop } from './fixtures';
 
@@ -511,5 +512,75 @@ describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => 
     expect(text).toContain('You owe 2 refunds');
     expect(text).toContain('1 confirmed booking is for a session');
     expect(text).not.toContain('DELETE WORKSHOP');
+  });
+});
+
+describe('HostDashboardPage: share a Listing schedule (#807)', () => {
+  const label = 'Share the schedule of Wheel Throwing';
+  const url = `${window.location.origin}/listings/wheel-throwing/book`;
+
+  beforeEach(() => {
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [
+        {
+          ...publishedWorkshop,
+          sessions: [{ startsAt: '2099-03-10T07:00:00Z', status: 'open' }],
+        },
+        readyDraftWorkshop,
+      ],
+      error: null,
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function shareWith(stub: Record<string, unknown>) {
+    vi.stubGlobal('navigator', stub);
+    await mountDashboard();
+    await clickButton(label);
+  }
+
+  it('shows one share button, on the Listing with upcoming Sessions', async () => {
+    await mountDashboard();
+    expect(
+      container.querySelectorAll('[aria-label^="Share the schedule"]'),
+    ).toHaveLength(1);
+  });
+
+  it('shares the date step URL with the Listing title', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    await shareWith({ share });
+    expect(share).toHaveBeenCalledWith({ title: 'Wheel Throwing', url });
+    expect(mocks.showToast).not.toHaveBeenCalled();
+    expect(vi.mocked(track)).toHaveBeenCalledWith('schedule_shared', {
+      target: 'listing',
+      result: 'shared',
+    });
+  });
+
+  it('says so when the link is copied', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    await shareWith({ clipboard: { writeText } });
+    expect(writeText).toHaveBeenCalledWith(url);
+    expect(mocks.showToast).toHaveBeenCalledWith('Link copied');
+  });
+
+  it('does nothing when the share sheet is closed', async () => {
+    const share = vi
+      .fn()
+      .mockRejectedValue(new DOMException('closed', 'AbortError'));
+    vi.mocked(track).mockClear();
+    await shareWith({ share });
+    expect(mocks.showToast).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain(url);
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it('shows the link when it cannot be copied', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+    await shareWith({ clipboard: { writeText } });
+    expect(container.textContent).toContain(url);
+    expect(mocks.showToast).not.toHaveBeenCalled();
   });
 });
