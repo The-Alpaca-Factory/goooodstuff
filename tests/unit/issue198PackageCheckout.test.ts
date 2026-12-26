@@ -51,7 +51,11 @@ vi.mock('../../src/services/paymentQrService', async (orig) => ({
   fetchPayerQr: async () => ({ qr: mocks.listing?.promptPayQr, error: null }),
 }));
 vi.mock('../../src/store/auth', () => ({
-  useAuthSession: () => ({ authLoading: false, user: mocks.user }),
+  useAuthSession: () => ({
+    authLoading: false,
+    user: mocks.user,
+    getUserId: () => mocks.user?.id ?? null,
+  }),
   useAccount: () => ({
     dbProfile: {
       id: 'u1',

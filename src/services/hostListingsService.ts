@@ -17,6 +17,7 @@ import {
 } from '../lib/supabase';
 import {
   buildUploadObjectPath,
+  getOwnerError,
   randomShortHex,
   resolveClient,
   sanitizeUploadFilename,
@@ -62,6 +63,8 @@ export type { HostSessionInput };
 export type LoadedSession = Pick<Session, 'id' | 'startsAt'>;
 
 export interface HostListingInput {
+  // The User who pressed save: an inline image is uploaded only for them
+  ownerId: string;
   slug?: string;
   title: string;
   tagline?: string;
@@ -235,6 +238,7 @@ export function dataUrlToBlob(dataUrl: string): {
 }
 
 export async function uploadListingAsset(
+  ownerId: string,
   bucket: ListingAssetBucket,
   fileOrBlob: File | Blob | string,
   filename: string,
@@ -242,17 +246,13 @@ export async function uploadListingAsset(
 ): Promise<UploadListingAssetResult> {
   const client = resolveClient(options);
 
-  const {
-    data: { user },
-    error: authError,
-  } = await getSessionUser(client);
-
-  if (authError || !user) {
-    return {
-      url: null,
-      path: null,
-      error: authError?.message || 'Please sign in before uploading files.',
-    };
+  const ownerError = await getOwnerError(
+    client,
+    ownerId,
+    'Please sign in before uploading files.',
+  );
+  if (ownerError) {
+    return { url: null, path: null, error: ownerError };
   }
 
   let uploadBlob: Blob;
@@ -287,7 +287,7 @@ export async function uploadListingAsset(
     maxStemLength: 48,
     keepRawExtension: true,
   });
-  const objectPath = buildUploadObjectPath(user.id, safeName, 6);
+  const objectPath = buildUploadObjectPath(ownerId, safeName, 6);
 
   const { error: uploadError } = await client.storage
     .from(bucket)
@@ -394,6 +394,7 @@ function isTooShort({ startsAt, endsAt }: HostSessionInput): boolean {
 }
 
 async function resolveImagesForStorage(
+  ownerId: string,
   images: ListingImage[],
   options?: HostListingServiceOptions,
 ): Promise<{ images: ListingImage[]; error: string | null }> {
@@ -405,6 +406,7 @@ async function resolveImagesForStorage(
 
     if (trimmedUrl.startsWith('data:')) {
       const upload = await uploadListingAsset(
+        ownerId,
         'listing-covers',
         trimmedUrl,
         `cover-${i + 1}.jpg`,
@@ -433,6 +435,7 @@ async function resolveImagesForStorage(
 }
 
 async function resolvePromptPayQrForStorage(
+  ownerId: string,
   promptPayQr: PromptPayQrConfig | null | undefined,
   options?: HostListingServiceOptions,
 ): Promise<{ promptPayQr: PromptPayQrConfig | null; error: string | null }> {
@@ -444,6 +447,7 @@ async function resolvePromptPayQrForStorage(
   let finalUrl = rawUrl;
   if (rawUrl.startsWith('data:')) {
     const upload = await uploadListingAsset(
+      ownerId,
       PRIVATE_QR_BUCKET,
       rawUrl,
       'promptpay-qr.png',
@@ -894,12 +898,13 @@ type ListingPayloadResult =
   | { payload: null; error: string };
 
 async function buildPayloadWithUploads(
+  client: DbClient,
   input: HostListingInput,
   options?: HostListingServiceOptions,
 ): Promise<ListingPayloadResult> {
   const [resolvedImagesRes, resolvedQrRes] = await Promise.all([
-    resolveImagesForStorage(input.images, options),
-    resolvePromptPayQrForStorage(input.promptPayQr, options),
+    resolveImagesForStorage(input.ownerId, input.images, options),
+    resolvePromptPayQrForStorage(input.ownerId, input.promptPayQr, options),
   ]);
 
   if (resolvedImagesRes.error) {
@@ -907,6 +912,22 @@ async function buildPayloadWithUploads(
   }
   if (resolvedQrRes.error) {
     return { payload: null, error: resolvedQrRes.error };
+  }
+
+  // The User can change during an upload, and the Listing must not be written then
+  const uploaded = [
+    ...input.images.map((image) => image.url),
+    input.promptPayQr?.qrImageUrl,
+  ].some((url) => url?.trim().startsWith('data:'));
+  if (uploaded) {
+    const ownerError = await getOwnerError(
+      client,
+      input.ownerId,
+      'Please sign in before uploading files.',
+    );
+    if (ownerError) {
+      return { payload: null, error: ownerError };
+    }
   }
 
   return {
@@ -1005,7 +1026,7 @@ export async function createListingWithSessions(
     return { listing: null, error: SESSION_TOO_SHORT };
   }
 
-  const built = await buildPayloadWithUploads(input, options);
+  const built = await buildPayloadWithUploads(client, input, options);
   if (built.error !== null) {
     return { listing: null, error: built.error };
   }
@@ -1426,7 +1447,7 @@ export async function updateListingWithSessions(
     };
   }
 
-  const built = await buildPayloadWithUploads(input, options);
+  const built = await buildPayloadWithUploads(client, input, options);
   if (built.error !== null) {
     return { listing: null, error: built.error };
   }

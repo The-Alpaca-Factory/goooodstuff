@@ -124,7 +124,7 @@ export default function BookingPayPage() {
   const origin = getListingOrigin(location.state);
   const [guestFromState] = useState(() => readCheckout(location));
   const { bookingActions, profile, updateProfile, showToast } = useAppStore();
-  const { authLoading, user } = useAuthSession();
+  const { authLoading, user, getUserId } = useAuthSession();
   const ownStudio = useOwnDbStudio();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
   useEffect(() => {
@@ -184,7 +184,10 @@ export default function BookingPayPage() {
       guestFromState.contact ||
       resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact),
   );
-  const [preparedSlip, setPreparedSlip] = useState<PreparedSlip | null>(null);
+  // No owner when a signed-out Guest picked it
+  const [preparedSlip, setPreparedSlip] = useState<
+    (PreparedSlip & { ownerId: string | null }) | null
+  >(null);
   const [processingSlip, setProcessingSlip] = useState(false);
   const [slipError, setSlipError] = useState<string | null>(null);
   const [slipGate, setSlipGate] = useState<'no_qr' | 'in_use' | null>(null);
@@ -451,15 +454,19 @@ export default function BookingPayPage() {
     setSlipError(null);
     setErrorMsg(null);
     setProcessingSlip(true);
+    const ownerId = user?.id ?? null;
+    const userChanged = () => ownerId !== null && getUserId() !== ownerId;
 
     try {
       const optimized = await compressSlipImage(file);
-      setPreparedSlip(optimized);
+      if (userChanged()) return;
+      setPreparedSlip({ ...optimized, ownerId });
       setSlipGate(null);
       setSlipRefHint(null);
       // The bank reference is sent as a hint whether or not the check is on; the gate UI shows only when it is on
       if (await isSlipCheckEnabled()) {
         const gate = await runSlipGate(file);
+        if (userChanged()) return;
         setSlipRefHint(gate.transRef);
         if (!gate.ok) {
           setSlipGate(gate.reason);
@@ -469,6 +476,7 @@ export default function BookingPayPage() {
         setSlipRefHint(await readSlipRef(file));
       }
     } catch (err) {
+      if (userChanged()) return;
       setSlipError(
         knownBookingError(
           err instanceof Error ? err.message : null,
@@ -487,6 +495,11 @@ export default function BookingPayPage() {
     setSlipError(null);
     setErrorMsg(null);
   };
+
+  // Another User's slip is dropped, so it is never shown to or sent for the next one
+  if (preparedSlip?.ownerId && preparedSlip.ownerId !== user?.id) {
+    handleRemoveSlip();
+  }
 
   // The focused button goes away with the notice, so focus moves on to the QR
   const handlePaidOldQr = () => {
@@ -562,6 +575,7 @@ export default function BookingPayPage() {
 
     submittingRef.current = true;
     cancelListingRead();
+    const ownerId = user?.id ?? '';
 
     const outcome = user
       ? await runBookingAttempt(
@@ -585,6 +599,7 @@ export default function BookingPayPage() {
               };
             }
             return bookingActions.createPaid({
+              ownerId,
               slip: {
                 blob: preparedSlip.blob,
                 filename: preparedSlip.filename,
@@ -616,7 +631,13 @@ export default function BookingPayPage() {
       setUnresolved(attemptRef.current.current !== null);
     }
 
-    if (!outcome) {
+    // With no Booking made, a changed User gets no message about the earlier one
+    const droppedForNewUser =
+      outcome !== null &&
+      outcome.kind !== 'existing' &&
+      !(outcome.kind === 'created' && outcome.result.booking) &&
+      getUserId() !== ownerId;
+    if (!outcome || droppedForNewUser) {
       setIsSubmitting(false);
       submittingRef.current = false;
       return;

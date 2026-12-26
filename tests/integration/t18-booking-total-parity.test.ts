@@ -71,6 +71,7 @@ describe('T18 (#360): Booking Total module matches create_paid_booking', () => {
 
     const guest = await registry.createUser({ label: 't18-guest' });
     const upload = await uploadTransferSlip(
+      guest.id,
       new Blob([TINY_PNG_BYTES], { type: 'image/png' }),
       'slip.png',
       guest.client,

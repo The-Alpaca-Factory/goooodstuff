@@ -22,6 +22,7 @@ const LISTING_ROW = {
 };
 
 const INPUT: HostListingInput = {
+  ownerId: 'u1',
   title: ' Pottery ',
   category: 'Craft',
   neighborhood: ' Ari ',

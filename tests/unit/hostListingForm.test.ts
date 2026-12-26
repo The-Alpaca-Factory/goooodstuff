@@ -765,6 +765,7 @@ describe('Listing form: saving & double-click protection', () => {
     await type(TITLE, '  Matcha Lab ');
     await press('SAVE DRAFT');
     expect(mocks.createListing).toHaveBeenCalledExactlyOnceWith({
+      ownerId: 'u1',
       title: 'Matcha Lab',
       tagline: '',
       category: 'Craft',
@@ -851,6 +852,7 @@ describe('Listing form: saving & double-click protection', () => {
     await type(TITLE, 'Clay A2');
     await press('SAVE CHANGES');
     expect(mocks.updateListing).toHaveBeenCalledExactlyOnceWith('l1', {
+      ownerId: 'u1',
       title: 'Clay A2',
       tagline: 'Clay A intro',
       category: 'Culture',

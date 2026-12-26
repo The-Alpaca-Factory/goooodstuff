@@ -95,6 +95,7 @@ describe('T22 (#559): Notification rows for Booking and Host Verification events
 
   async function bookPaid(user: TestUserContext, sessionId: string) {
     const up = await uploadTransferSlip(
+      user.id,
       new Blob([TINY_PNG_BYTES], { type: 'image/png' }),
       't22.png',
       user.client,

@@ -75,12 +75,14 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
   async function uploadAssets(host: TestUserContext) {
     const cover = await uploadListingAsset(
+      host.id,
       'listing-covers',
       new Blob([TINY_PNG_BYTES], { type: 'image/png' }),
       'studio-cover.png',
       { client: host.client },
     );
     const qr = await uploadListingAsset(
+      host.id,
       'promptpay-qrs-private',
       TINY_PNG_DATA_URL,
       'promptpay-qr.png',
@@ -141,6 +143,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
       });
       const coverBlob = new Blob([TINY_PNG_BYTES], { type: 'image/png' });
       const coverRes = await uploadListingAsset(
+        approvedHost.id,
         'listing-covers',
         coverBlob,
         'studio-cover.png',
@@ -154,6 +157,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       // Upload PromptPay QR from canvas data URL (verifies data: -> Blob conversion)
       const qrRes = await uploadListingAsset(
+        approvedHost.id,
         'promptpay-qrs-private',
         TINY_PNG_DATA_URL,
         'promptpay-qr.png',
@@ -214,6 +218,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       const publishAttempt = await createListingWithSessions(
         {
+          ownerId: pendingHost.id,
           slug: `t4-${runSuffix}-pending-pub`,
           title: 'Unverified Paid Publish Attempt',
           category: 'Craft',
@@ -246,6 +251,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       const freeUnverifiedRes = await createListingWithSessions(
         {
+          ownerId: pendingHost.id,
           slug: `t4-${runSuffix}-unverified-free`,
           title: 'Unverified Studio Free Open Jam',
           category: 'Craft',
@@ -280,6 +286,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       const draftRes = await createListingWithSessions(
         {
+          ownerId: pendingHost.id,
           slug: `t4-${runSuffix}-pending-draft`,
           title: 'Pending Studio Draft Pottery',
           category: 'Craft',
@@ -341,6 +348,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       const freeRes = await createListingWithSessions(
         {
+          ownerId: approvedHost.id,
           slug: `t4-${runSuffix}-free-thai`,
           title: 'เดินถ่ายรูปและปั้นดิน · Free Ari Sketch Walk',
           category: 'Other',
@@ -393,7 +401,11 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
         status: 'published' as const,
       };
       const created = await createListingWithSessions(
-        { ...input, sessions: [{ startsAt, endsAt, capacity: 8 }] },
+        {
+          ownerId: approvedHost.id,
+          ...input,
+          sessions: [{ startsAt, endsAt, capacity: 8 }],
+        },
         { client: approvedHost.client },
       );
       expect(created.error).toBeNull();
@@ -410,6 +422,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
       const saved = await updateListingWithSessions(
         listingId,
         {
+          ownerId: approvedHost.id,
           ...input,
           title: 'Full Session Jam (edited)',
           sessions: [{ startsAt, endsAt, capacity: 8 }],
@@ -446,6 +459,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       const paidNoQrPublish = await createListingWithSessions(
         {
+          ownerId: approvedHost.id,
           slug: `t4-${runSuffix}-paid-no-qr`,
           title: 'Paid Tufting Without QR',
           category: 'Craft',
@@ -478,6 +492,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       const paidDraftRes = await createListingWithSessions(
         {
+          ownerId: approvedHost.id,
           slug: `t4-${runSuffix}-paid-draft`,
           title: 'Paid Draft Without QR',
           category: 'Craft',
@@ -533,6 +548,7 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       const paidPubRes = await createListingWithSessions(
         {
+          ownerId: approvedHost.id,
           slug: `t4-${runSuffix}-paid-with-qr`,
           title: 'Bangkok Stoneware Wheel Lab',
           category: 'Craft',
@@ -779,24 +795,27 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       const lowerCapRes = await updateListingWithSessions(
         listingId,
-        listingUpdate(coverUrl, qrUrl, {
-          maxGroupSize: 2,
-          intro: 'Hands-on wheel throwing.',
-          sessions: [
-            {
-              id: firstSess.id,
-              startsAt: firstSess.starts_at,
-              endsAt: firstSess.ends_at,
-              capacity: 2,
-            },
-            {
-              id: secondSess.id,
-              startsAt: secondSess.starts_at,
-              endsAt: secondSess.ends_at,
-              capacity: 2,
-            },
-          ],
-        }),
+        {
+          ownerId: approvedHost.id,
+          ...listingUpdate(coverUrl, qrUrl, {
+            maxGroupSize: 2,
+            intro: 'Hands-on wheel throwing.',
+            sessions: [
+              {
+                id: firstSess.id,
+                startsAt: firstSess.starts_at,
+                endsAt: firstSess.ends_at,
+                capacity: 2,
+              },
+              {
+                id: secondSess.id,
+                startsAt: secondSess.starts_at,
+                endsAt: secondSess.ends_at,
+                capacity: 2,
+              },
+            ],
+          }),
+        },
         { client: approvedHost.client },
       );
       expect(lowerCapRes.listing).toBeNull();
@@ -815,22 +834,25 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       const removeBookedRes = await updateListingWithSessions(
         listingId,
-        listingUpdate(coverUrl, qrUrl, {
-          maxGroupSize: 6,
-          intro: 'Hands-on wheel throwing.',
-          loadedSessions: [firstSess, secondSess].map((row) => ({
-            id: row.id,
-            startsAt: row.starts_at,
-          })),
-          sessions: [
-            {
-              id: secondSess.id,
-              startsAt: secondSess.starts_at,
-              endsAt: secondSess.ends_at,
-              capacity: 6,
-            },
-          ],
-        }),
+        {
+          ownerId: approvedHost.id,
+          ...listingUpdate(coverUrl, qrUrl, {
+            maxGroupSize: 6,
+            intro: 'Hands-on wheel throwing.',
+            loadedSessions: [firstSess, secondSess].map((row) => ({
+              id: row.id,
+              startsAt: row.starts_at,
+            })),
+            sessions: [
+              {
+                id: secondSess.id,
+                startsAt: secondSess.starts_at,
+                endsAt: secondSess.ends_at,
+                capacity: 6,
+              },
+            ],
+          }),
+        },
         { client: approvedHost.client },
       );
       expect(removeBookedRes.listing).toBeNull();
@@ -860,23 +882,26 @@ describe('T4 (#42): Host Studio Listing & Session lifecycle with Static PromptPa
 
       const validUpdateRes = await updateListingWithSessions(
         listingId,
-        listingUpdate(coverUrl, qrUrl, {
-          title: 'Bangkok Stoneware Wheel Lab (Updated)',
-          maxGroupSize: 5,
-          intro: 'Updated intro.',
-          loadedSessions: [firstSess, secondSess].map((row) => ({
-            id: row.id,
-            startsAt: row.starts_at,
-          })),
-          sessions: [
-            {
-              id: firstSess.id,
-              startsAt: firstSess.starts_at,
-              endsAt: firstSess.ends_at,
-              capacity: 5,
-            },
-          ],
-        }),
+        {
+          ownerId: approvedHost.id,
+          ...listingUpdate(coverUrl, qrUrl, {
+            title: 'Bangkok Stoneware Wheel Lab (Updated)',
+            maxGroupSize: 5,
+            intro: 'Updated intro.',
+            loadedSessions: [firstSess, secondSess].map((row) => ({
+              id: row.id,
+              startsAt: row.starts_at,
+            })),
+            sessions: [
+              {
+                id: firstSess.id,
+                startsAt: firstSess.starts_at,
+                endsAt: firstSess.ends_at,
+                capacity: 5,
+              },
+            ],
+          }),
+        },
         { client: approvedHost.client },
       );
       expect(validUpdateRes.error).toBeNull();

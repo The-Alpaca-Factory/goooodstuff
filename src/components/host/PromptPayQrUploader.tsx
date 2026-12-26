@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { AlertTriangle, QrCode, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { uploadListingAsset } from '../../services/hostListingsService';
+import { useAuthSession } from '../../store/auth';
 import { PRIVATE_QR_BUCKET } from '../../services/paymentQrService';
 import { useQrImageLink } from '../../hooks/useQrImageLink';
 import { QrImage } from '../QrImage';
@@ -92,6 +93,7 @@ export function PromptPayQrUploader({
   hintText,
 }: PromptPayQrUploaderProps) {
   const { t } = useHostListingTranslation();
+  const { user } = useAuthSession();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const accountNameRef = useRef<HTMLInputElement>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -113,6 +115,8 @@ export function PromptPayQrUploader({
   const preview = useQrImageLink(value?.qrImageUrl);
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    // Taken before any wait: this file is only for the User who picked it
+    const ownerId = user?.id ?? '';
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -143,6 +147,7 @@ export function PromptPayQrUploader({
       const target = parsed && 'type' in parsed ? parsed : undefined;
       if (!target) setWarning(UNREADABLE_WARNING);
       const uploaded = await uploadListingAsset(
+        ownerId,
         PRIVATE_QR_BUCKET,
         optimizedDataUrl,
         file.name,

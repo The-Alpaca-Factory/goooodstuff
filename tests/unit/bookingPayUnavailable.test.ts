@@ -27,7 +27,11 @@ vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => mocks.store,
 }));
 vi.mock('../../src/store/auth', () => ({
-  useAuthSession: () => ({ authLoading: false, user: mocks.user }),
+  useAuthSession: () => ({
+    authLoading: false,
+    user: mocks.user,
+    getUserId: () => mocks.user?.id ?? null,
+  }),
   useAccount: () => ({ dbProfile: null, refreshProfileAndStudio: vi.fn() }),
 }));
 vi.mock('../../src/services/listingsService', () => ({
@@ -773,5 +777,74 @@ describe('Pay page: the check on Save QR and Copy ID (#648)', () => {
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(title()).toBeNull();
     expect(submitButton().disabled).toBe(false);
+  });
+});
+
+// #778: a Transfer Slip is only for the User who picked it
+describe('another User signs in on the Pay step', () => {
+  const signIn = async (id: string) => {
+    mocks.user = { id };
+    await comeBack();
+  };
+
+  it('sends the slip with the User who pressed pay', async () => {
+    await render();
+    await startSlip();
+    await submit();
+
+    expect(mocks.createPaid).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: 'u1' }),
+    );
+  });
+
+  it('drops the slip the earlier User picked', async () => {
+    await render();
+    await startSlip();
+    expect(slipPreview()).not.toBeNull();
+    await signIn('u2');
+
+    expect(slipPreview()).toBeNull();
+    expect(submitButton().disabled).toBe(true);
+  });
+
+  it('drops a slip that was still being processed', async () => {
+    const compressing = deferred<typeof prepared>();
+    mocks.compress.mockReturnValue(compressing.promise);
+    await render();
+    await startSlip();
+    await signIn('u2');
+    await act(async () => compressing.resolve(prepared));
+    await settle();
+
+    expect(slipPreview()).toBeNull();
+  });
+
+  it('keeps a slip a signed-out Guest picked before signing in', async () => {
+    mocks.user = null;
+    await render();
+    await startSlip();
+    await signIn('u2');
+
+    expect(slipPreview()).not.toBeNull();
+  });
+
+  it('shows no message about the earlier submit', async () => {
+    const creating = deferred<object>();
+    mocks.createPaid.mockReturnValue(creating.promise);
+    await render();
+    await startSlip();
+    await submit();
+    await signIn('u2');
+    await act(async () =>
+      creating.resolve({
+        booking: null,
+        error: 'Please sign in before uploading a Transfer Slip.',
+        failedAt: 'upload',
+        slipCheckQueued: false,
+      }),
+    );
+    await settle();
+
+    expect(text()).not.toContain('Please sign in before uploading');
   });
 });

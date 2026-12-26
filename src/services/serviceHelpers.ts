@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { DbClient } from '../lib/supabase';
+import { getSessionUser } from '../lib/sessionUser';
 
 export function unwrapJoin<T>(value: T | T[] | null | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
@@ -8,6 +9,20 @@ export function unwrapJoin<T>(value: T | T[] | null | undefined): T | null {
 
 export function resolveClient(options?: { client?: DbClient }): DbClient {
   return options?.client ?? supabase;
+}
+
+// The session is checked because an Admin passes RLS for every User
+export async function getOwnerError(
+  client: DbClient,
+  ownerId: string,
+  signInMessage: string,
+): Promise<string | null> {
+  const {
+    data: { user },
+    error,
+  } = await getSessionUser(client);
+  if (error) return error.message || signInMessage;
+  return user?.id === ownerId ? null : signInMessage;
 }
 
 export function randomShortHex(length = 6): string {

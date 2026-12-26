@@ -52,6 +52,7 @@ describe('T21 (#195): multi-categories, 0-photo drafts, one-way publish lifecycl
     const slug = `t21-${suffix}-bare-draft`;
     const created = await createListingWithSessions(
       {
+        ownerId: host.id,
         slug,
         title: 'Bare Draft Workshop',
         categories: [],
@@ -86,6 +87,7 @@ describe('T21 (#195): multi-categories, 0-photo drafts, one-way publish lifecycl
 
     const published = await createListingWithSessions(
       {
+        ownerId: host.id,
         slug,
         title: 'Stoneware & Matcha',
         categories: ['Craft', 'Food'],
@@ -162,6 +164,7 @@ describe('T21 (#195): multi-categories, 0-photo drafts, one-way publish lifecycl
     const updateBack = await updateListingWithSessions(
       published.listing!.id!,
       {
+        ownerId: host.id,
         title: 'Stoneware & Matcha',
         categories: ['Craft', 'Food'],
         customCategories: ['Wheel Throwing', 'Matcha'],

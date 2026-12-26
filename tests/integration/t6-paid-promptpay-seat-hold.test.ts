@@ -121,6 +121,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
 
   async function uploadSlip(guest: TestUserContext, fileName: string) {
     const upload = await uploadTransferSlip(
+      guest.id,
       makeSlipBlob('image/png'),
       fileName,
       guest.client,
@@ -159,6 +160,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     const guestA = await newGuest('a');
 
     const upload = await uploadTransferSlip(
+      guestA.id,
       makeSlipBlob('image/png'),
       'kplus-slip.png',
       guestA.client,
@@ -255,6 +257,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
     await holdSeats(guestA, paidSessionId, { adults: 2, youths: 1 });
 
     const secondSlip = await uploadTransferSlip(
+      guestA.id,
       makeSlipBlob('image/png'),
       'second-slip.png',
       guestA.client,
@@ -415,6 +418,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
       const guestB = await newGuest('b');
 
       const guestBSlip = await uploadTransferSlip(
+        guestB.id,
         makeSlipBlob('image/png'),
         'unattached-slip.png',
         guestB.client,
@@ -451,11 +455,13 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
 
     const [slipB, slipC] = await Promise.all([
       uploadTransferSlip(
+        guestB.id,
         makeSlipBlob('image/png'),
         'race-b.png',
         guestB.client,
       ),
       uploadTransferSlip(
+        guestC.id,
         makeSlipBlob('image/png'),
         'race-c.png',
         guestC.client,
@@ -526,6 +532,7 @@ describe('T6 (#44): Paid Listing PromptPay Checkout, Private Transfer Slip RLS &
       const guestB = await newGuest('b');
 
       const badMime = await uploadTransferSlip(
+        guestB.id,
         new Blob(['hello world'], { type: 'text/plain' }),
         'not-an-image.txt',
         guestB.client,

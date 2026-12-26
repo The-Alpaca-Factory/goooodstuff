@@ -11,7 +11,7 @@ import {
   buildHostVerificationEmail,
   type HostVerificationEmailPayload,
 } from '../lib/hostVerificationEmail';
-import { resolveClient } from './serviceHelpers';
+import { getOwnerError, resolveClient } from './serviceHelpers';
 import { createApiClient, readSuccess } from '../lib/notificationApi';
 import type { SubmitStudioVerificationInput } from '../types';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
@@ -317,20 +317,6 @@ function validateAndNormalizeStudioWriteFields(
   }
 
   return { fields, error: null };
-}
-
-// The session is checked because an Admin can update every Studio under RLS
-async function getOwnerError(
-  client: DbClient,
-  ownerId: string,
-  signInMessage: string,
-): Promise<string | null> {
-  const {
-    data: { user },
-    error,
-  } = await getSessionUser(client);
-  if (error) return error.message || signInMessage;
-  return user?.id === ownerId ? null : signInMessage;
 }
 
 export async function updateStudioProfile(
