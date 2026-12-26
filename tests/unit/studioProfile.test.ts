@@ -352,6 +352,7 @@ describe('studioService onboarding and profile updates', () => {
     } as unknown as SupabaseClient;
 
     const res = await updateStudioProfile(
+      'user-1',
       {
         name: '   ',
         bio: 'Test',
@@ -365,6 +366,7 @@ describe('studioService onboarding and profile updates', () => {
     expect(getSession).not.toHaveBeenCalled();
 
     const unsafeMapsRes = await updateStudioProfile(
+      'user-1',
       {
         name: 'Ari Clay',
         bio: 'Test',
@@ -418,6 +420,7 @@ describe('studioService onboarding and profile updates', () => {
     } as unknown as SupabaseClient;
 
     const res = await updateStudioProfile(
+      'user-1',
       {
         name: '  Updated Approved Studio  ',
         bio: '  New bio  ',
@@ -488,6 +491,7 @@ describe('studioService onboarding and profile updates', () => {
     } as unknown as SupabaseClient;
 
     const res = await updateStudioProfile(
+      'user-1',
       {
         name: 'Ari Clay Collective',
         bio: 'Sunlit stoneware studio.',
@@ -565,6 +569,7 @@ describe('studioService onboarding and profile updates', () => {
     } as unknown as SupabaseClient;
 
     const res = await submitHostApplication(
+      'user-1',
       {
         name: 'Ari Clay Collective',
         primaryNeighborhood: 'Ari',
@@ -634,6 +639,7 @@ describe('studioService onboarding and profile updates', () => {
     } as unknown as SupabaseClient;
 
     const res = await submitHostApplication(
+      'user-1',
       {
         name: 'Ari Clay Collective',
         primaryNeighborhood: 'Ari',

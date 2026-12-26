@@ -39,7 +39,7 @@ export function HostOnboardingPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { clearToast, showToast } = useAppStore();
-  const { authLoading, user } = useAuthSession();
+  const { authLoading, user, getUserId } = useAuthSession();
   const { dbProfile, dbStudio, saveProfileToDb, refreshProfileAndStudio } =
     useAccount();
   const { sendEmailOtp, verifyEmailOtp } = useAuthActions();
@@ -169,6 +169,7 @@ export function HostOnboardingPage() {
       return;
     }
 
+    const ownerId = user.id;
     setSubmitting(true);
     setSubmitError(null);
 
@@ -187,7 +188,7 @@ export function HostOnboardingPage() {
     }
 
     // The Host cannot act on a failed Admin email; the Studio still appears in the Admin queue
-    const studioRes = await submitHostApplication({
+    const studioRes = await submitHostApplication(ownerId, {
       name: cleanStudioName,
       primaryNeighborhood: primaryArea,
       defaultMeetingPoint: formattedAddress,
@@ -198,14 +199,18 @@ export function HostOnboardingPage() {
     if (studioRes.error || !studioRes.studio) {
       setSubmitting(false);
       setSubmitError(
-        studioRes.error ??
-          'Could not save your Studio Profile. Please try again.',
+        getUserId() !== ownerId
+          ? 'Please sign in first to save your Studio Profile.'
+          : (studioRes.error ??
+              'Could not save your Studio Profile. Please try again.'),
       );
       return;
     }
 
     await refreshProfileAndStudio();
     setSubmitting(false);
+    // Another User must not get the celebration or the event of this sign-up
+    if (getUserId() !== ownerId) return;
     track('signup_completed', { role: 'host' });
     clearToast();
     setStep('done');

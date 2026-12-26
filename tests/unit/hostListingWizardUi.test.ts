@@ -15,6 +15,7 @@ import type { Session, Listing } from '../../src/types';
 const mocks = vi.hoisted(() => ({
   fetchMyStudio: vi.fn(),
   updateStudioProfile: vi.fn(),
+  saveStudioDefaultLocation: vi.fn(),
   fetchMyListingBySlug: vi.fn(),
   createListing: vi.fn(),
   updateListing: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('../../src/services/listingPrefetch', async (orig) => ({
 vi.mock('../../src/services/studioService', () => ({
   fetchMyStudio: mocks.fetchMyStudio,
   updateStudioProfile: mocks.updateStudioProfile,
+  saveStudioDefaultLocation: mocks.saveStudioDefaultLocation,
 }));
 vi.mock('../../src/services/hostListingsService', () => ({
   fetchMyListingBySlug: mocks.fetchMyListingBySlug,
@@ -273,6 +275,9 @@ beforeEach(() => {
   mocks.updateStudioProfile
     .mockReset()
     .mockResolvedValue({ studio: approvedStudio, error: null });
+  mocks.saveStudioDefaultLocation
+    .mockReset()
+    .mockResolvedValue({ studio: approvedStudio, error: null });
   mocks.fetchMyListingBySlug.mockReset();
   mocks.createListing.mockReset().mockResolvedValue({
     listing: makeListing({ slug: 'new-slug' }),
@@ -479,11 +484,16 @@ describe('Step 1: Multi-photo upload, details, kids range, highlights, and Studi
     await type('#host-arrival-directions', 'Ring green bell');
     await press('SAVE DRAFT');
 
-    expect(mocks.updateStudioProfile).toHaveBeenCalledTimes(1);
-    expect(mocks.updateStudioProfile.mock.calls[0]![0]).toMatchObject({
-      defaultGoogleMapsUrl: 'https://maps.app.goo.gl/first',
-      defaultMeetingNote: 'Ring green bell',
-    });
+    expect(mocks.saveStudioDefaultLocation).toHaveBeenCalledExactlyOnceWith(
+      'u1',
+      {
+        googleMapsUrl: 'https://maps.app.goo.gl/first',
+        meetingNote: 'Ring green bell',
+        loadedGoogleMapsUrl:
+          studioWithoutDefaultLocation.default_google_maps_url,
+      },
+    );
+    expect(mocks.updateStudioProfile).not.toHaveBeenCalled();
   });
 });
 

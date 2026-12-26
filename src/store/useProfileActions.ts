@@ -162,7 +162,7 @@ export function useProfileActions({ setState, stateRef }: Params) {
         };
       }
 
-      const res = await updateStudioProfileService({
+      const res = await updateStudioProfileService(user.id, {
         name: normalized.name,
         bio: normalized.bio,
         primaryNeighborhood: normalized.primaryNeighborhood,

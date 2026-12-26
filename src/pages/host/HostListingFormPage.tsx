@@ -30,7 +30,7 @@ import {
   createListingWithSessions,
   updateListingWithSessions,
 } from '../../services/hostListingsService';
-import { updateStudioProfile } from '../../services/studioService';
+import { saveStudioDefaultLocation } from '../../services/studioService';
 import { ConfirmQrChangeModal } from '../../components/host/ConfirmQrChangeModal';
 import { ListingBasicsSection } from '../../components/host/ListingBasicsSection';
 import { ListingFormFooter } from '../../components/host/ListingFormFooter';
@@ -56,7 +56,6 @@ import {
   hasStudioDefaultLocation,
   isWizardPaidPublishBlocked,
   needsUpcomingSession,
-  normalizeListingCategories,
   validateDraftListing,
   validatePublishListing,
   type ListingValidationContext,
@@ -362,27 +361,16 @@ function ListingFormScreen({
       activeStudio &&
       !hasStudioDefaultLocation(activeStudio) &&
       values.saveLocationAsStudioDefault &&
-      safeMapsUrl &&
-      typeof updateStudioProfile === 'function'
+      safeMapsUrl
     ) {
       try {
-        const studioRes = await updateStudioProfile({
-          name: activeStudio.name,
-          bio: activeStudio.bio ?? '',
-          primaryNeighborhood: activeStudio.primary_neighborhood || 'Ari',
-          defaultMeetingPoint: activeStudio.default_meeting_point ?? '',
-          defaultGoogleMapsUrl: safeMapsUrl,
-          defaultMeetingNote:
-            activeStudio.default_meeting_note?.trim() ||
-            values.meetingNote.trim(),
-          hostContact: activeStudio.host_contact ?? null,
-          teachingCategories: normalizeListingCategories(
-            activeStudio.teaching_categories,
-          ),
-          customCategories: activeStudio.custom_categories ?? [],
+        const studioRes = await saveStudioDefaultLocation(userId, {
+          googleMapsUrl: safeMapsUrl,
+          meetingNote: values.meetingNote,
+          loadedGoogleMapsUrl: activeStudio.default_google_maps_url,
         });
-        if (studioRes.studio && user) {
-          await storeSavedStudio(queryClient, user.id, studioRes.studio);
+        if (studioRes.studio) {
+          await storeSavedStudio(queryClient, userId, studioRes.studio);
         }
       } catch {
         // Non-fatal: the workshop itself was saved successfully
