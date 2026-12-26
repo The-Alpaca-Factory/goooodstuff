@@ -4,7 +4,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ListingPolicyAndHost } from '../../src/components/listing/ListingPolicyAndHost';
-import { mapDbListingToListing } from '../../src/services/listingCardMapper';
+import {
+  mapDbListingCardToListing,
+  mapDbListingToListing,
+} from '../../src/services/listingCardMapper';
 import { buildListingBySlugParams } from '../../src/services/listingQuery';
 import type { Listing } from '../../src/types';
 import { makeWorkshop } from './fixtures';
@@ -90,5 +93,34 @@ describe('Listing page link to the Studio Schedule', () => {
       studio: { id: 's1', slug: 'clay-house', name: 'Clay House' },
     } as unknown as Parameters<typeof mapDbListingToListing>[0];
     expect(mapDbListingToListing(row).studioSlug).toBe('clay-house');
+  });
+});
+
+describe('Verified Studio badge', () => {
+  const row = (verification_status?: string) =>
+    ({
+      id: 'l1',
+      studio_id: 's1',
+      slug: 'clay-ari',
+      title: 'Clay',
+      neighborhood: 'Ari',
+      price: 0,
+      images: [],
+      studio: { id: 's1', name: 'Clay House', verification_status },
+    }) as unknown as Parameters<typeof mapDbListingToListing>[0];
+
+  it.each([
+    ['approved', true],
+    ['unverified', false],
+    ['pending', false],
+    ['rejected', false],
+    [undefined, false],
+  ])('with status %s shows the badge: %s', async (status, shown) => {
+    for (const map of [mapDbListingToListing, mapDbListingCardToListing]) {
+      const listing = map(row(status));
+      expect(listing.studioVerificationStatus).toBe(status);
+      await render(listing);
+      expect(container.textContent?.includes('Verified Studio')).toBe(shown);
+    }
   });
 });

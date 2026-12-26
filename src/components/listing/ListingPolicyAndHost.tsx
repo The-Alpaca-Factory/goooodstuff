@@ -41,7 +41,7 @@ export function ListingPolicyAndHost({
           <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
             {t('hostedBy')}
           </p>
-          {listing.studioId && (
+          {listing.studioVerificationStatus === 'approved' && (
             <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-foreground shadow-2xs">
               <BadgeCheck
                 size={13}
