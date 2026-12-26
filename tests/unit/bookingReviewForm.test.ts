@@ -42,6 +42,7 @@ vi.mock('../../src/services/listingPrefetch', () => ({
 vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
 
 import BookingDatePage from '../../src/pages/BookingDatePage';
+import { getGuestDetails, getListingOrigin } from '../../src/utils/navigation';
 import BookingReviewPage from '../../src/pages/BookingReviewPage';
 
 const session: Session = {
@@ -518,9 +519,12 @@ describe('Review Booking: paid Booking', () => {
       adults: '2',
       youth: '1',
     });
-    expect(lastPath?.state).toEqual({
-      from: '/bookings',
-      guest: { name: 'Ann', contact: '081', note: 'Vegan', ownerId: 'u1' },
+    expect(getListingOrigin(lastPath?.state)).toBe('/bookings');
+    expect(getGuestDetails(lastPath?.state)).toEqual({
+      name: 'Ann',
+      contact: '081',
+      note: 'Vegan',
+      ownerId: 'u1',
     });
     expect(mocks.createFree).not.toHaveBeenCalled();
   });
@@ -529,9 +533,10 @@ describe('Review Booking: paid Booking', () => {
     await render();
     await type(CONTACT, '081');
     await clickCta();
-    expect(lastPath?.state).toEqual({
-      from: '/discover',
-      guest: { contact: '081', ownerId: 'u1' },
+    expect(getListingOrigin(lastPath?.state)).toBe('/discover');
+    expect(getGuestDetails(lastPath?.state)).toEqual({
+      contact: '081',
+      ownerId: 'u1',
     });
   });
 
@@ -558,9 +563,10 @@ describe('Review Booking: change the date and come back (#690)', () => {
       container.querySelector<HTMLElement>(selector)!.click(),
     );
     expect(lastPath?.pathname).toBe('/listings/clay-ari/book');
-    expect(lastPath?.state).toEqual({
-      from: '/bookings',
-      guest: { ...guest, ownerId: 'u1' },
+    expect(getListingOrigin(lastPath?.state)).toBe('/bookings');
+    expect(getGuestDetails(lastPath?.state)).toEqual({
+      ...guest,
+      ownerId: 'u1',
     });
     expect(lastPath?.search).not.toMatch(/Ann|081|Vegan/);
 

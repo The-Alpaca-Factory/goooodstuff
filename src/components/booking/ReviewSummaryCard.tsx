@@ -1,5 +1,4 @@
 import { useLanguage } from '../../i18n/useLanguage';
-import { Link } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import {
   formatAdultUnit,
@@ -9,6 +8,7 @@ import {
 } from '../../utils/format';
 import type { Listing, Session } from '../../types';
 import type { ListingNavState } from '../../utils/navigation';
+import { CheckoutStepLink } from './CheckoutStepLink';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { filledText } from './bookingText';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';
@@ -21,7 +21,7 @@ interface ReviewSummaryCardProps {
   isSessionSoldOut: boolean;
   isFreeListing: boolean;
   editUrl: string;
-  navState: ListingNavState;
+  getNavState: () => ListingNavState;
 }
 
 export function ReviewSummaryCard({
@@ -32,7 +32,7 @@ export function ReviewSummaryCard({
   isSessionSoldOut,
   isFreeListing,
   editUrl,
-  navState,
+  getNavState,
 }: ReviewSummaryCardProps) {
   const language = useLanguage();
   const { t } = useBookingTranslation();
@@ -89,15 +89,15 @@ export function ReviewSummaryCard({
             </p>
           )}
         </div>
-        <Link
+        <CheckoutStepLink
           to={editUrl}
-          state={navState}
+          getState={getNavState}
           replace
           className="inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground underline underline-offset-4 transition hover:opacity-75"
         >
           <Pencil size={13} aria-hidden="true" />
           {t('review.edit')}
-        </Link>
+        </CheckoutStepLink>
       </div>
     </section>
   );

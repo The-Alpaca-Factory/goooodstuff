@@ -23,7 +23,7 @@ import {
 } from './auth';
 import { SignInSessionProvider } from './useAuthActions';
 import { startAuthSession } from './authSession';
-import { clearCheckoutSignIn } from '../checkout/checkout';
+import { dropCheckoutOnSignOut } from '../checkout/checkout';
 import {
   confirmDeviceUser,
   readDeviceUser,
@@ -173,7 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAnotherUserSignedIn(ownerId, currentUserIdRef.current);
       if (anotherSignedIn()) return true;
       // The next person on this tab must not see this Guest's booking details
-      clearCheckoutSignIn();
+      dropCheckoutOnSignOut();
       void offlineBookings.clear();
       // Needs the Auth session, so it runs first. It never throws and waits at most 2 seconds.
       await import('../pwa/pushClient')
@@ -213,6 +213,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } finally {
         if (!anotherSignedIn()) {
+          // Again: another tab can save details during the wait, and full storage has room for the mark only now
+          dropCheckoutOnSignOut();
           changeSession(null);
           setDbProfile(null);
           setDbStudio(null);

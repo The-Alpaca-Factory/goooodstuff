@@ -12,6 +12,7 @@ import {
   openCheckout,
   visibleDetails,
 } from '../../checkout/checkoutOwner';
+import { readSignOutMark } from '../../checkout/savedDetails';
 import { readStoredAuthUserId } from '../../lib/storedAuthUser';
 import { useAuthSession } from '../../store/auth';
 import type { GuestDetails } from '../../utils/navigation';
@@ -24,8 +25,20 @@ export function useCheckoutDetails(location: CheckoutLocation) {
   const [held, setHeld] = useState(() =>
     openCheckout(readCheckout(location), userId, user?.id),
   );
-  const next = adoptDetails(followUser(held, userId, user?.id), user?.id);
-  if (next !== held) setHeld(next);
+  const signOutMark = readSignOutMark();
+  const [seenSignOut, setSeenSignOut] = useState(signOutMark);
+  const followed = followUser(held, userId, user?.id);
+  // The earlier User chose to sign out, here or in another tab: nothing is kept for them
+  const choseToLeave =
+    followed.resetCount !== held.resetCount && signOutMark !== seenSignOut;
+  const next = adoptDetails(
+    choseToLeave ? { ...followed, details: {}, leftBy: null } : followed,
+    user?.id,
+  );
+  if (next !== held) {
+    setHeld(next);
+    if (next.ownerId !== held.ownerId) setSeenSignOut(signOutMark);
+  }
   // A tab left open for over an hour must not keep the saved copy until the next start
   useEffect(() => pruneExpiredCheckout(), []);
 

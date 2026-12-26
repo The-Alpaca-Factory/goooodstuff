@@ -1,4 +1,4 @@
-import { getGuestDetails, type GuestDetails } from '../utils/navigation';
+import { parseGuestDetails, type GuestDetails } from '../utils/navigation';
 
 const HANDOFF_KEY = 'goooodstuff_guest_handoff_v2';
 // Query parameter that carries the one-time code back from sign-in
@@ -68,7 +68,7 @@ export function readGuestHandoff(
   if (typeof stored.savedAt !== 'number') return {};
   const age = now - stored.savedAt;
   if (age < 0 || age > GUEST_HANDOFF_TTL_MS) return {};
-  return getGuestDetails({ guest: stored.guest });
+  return parseGuestDetails(stored.guest);
 }
 
 // Drops an expired copy so a booking draft does not stay on a shared device

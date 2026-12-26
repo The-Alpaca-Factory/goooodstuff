@@ -313,7 +313,7 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
     await page.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slugPath()}/pay`));
 
-    // The session ends while the Guest is on Pay; the details stay in history state
+    // The session ends while the Guest is on Pay; the details stay with the history entry
     await page.evaluate((key) => {
       window.localStorage.removeItem(key);
       window.name = 'signed-out';
@@ -340,6 +340,56 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
       GUEST_CONTACT,
     );
     await expect(page.locator('#booking-guest-note')).toHaveValue(GUEST_NOTE);
+  });
+
+  test('after Sign out, no history entry gives the details, nor another tab (#830)', async ({
+    page,
+    context,
+  }) => {
+    await fillReview(page);
+    await page.getByRole('button', { name: 'SIGN IN TO BOOK' }).click();
+    await page.locator('#login-email').fill(guestEmail);
+    await page.locator('#login-password').fill(guestPassword);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expectReviewKept(page);
+    await page.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
+    await expect(page).toHaveURL(new RegExp(`/listings/${slugPath()}/pay`));
+    const held = (tab = page) =>
+      tab.evaluate(() =>
+        JSON.stringify([
+          window.history.state,
+          { ...sessionStorage },
+          { ...localStorage },
+        ]),
+      );
+    expect(await held()).toContain(GUEST_NOTE);
+
+    // The other tab ends on Discover, where no checkout page reads the details: only the app-wide listener removes them
+    const other = await context.newPage();
+    await other.goto(page.url().replace('/pay', '/review'));
+    await other.locator('#booking-guest-contact').fill(GUEST_CONTACT);
+    await other.locator('#booking-guest-note').fill(GUEST_NOTE);
+    await other.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
+    await expect(other).toHaveURL(/\/pay/);
+    await other.goto('/discover');
+    expect(await held(other)).toContain(GUEST_NOTE);
+
+    await page.goto('/profile');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/discover/);
+    await expect.poll(() => held(other)).not.toContain(GUEST_NOTE);
+    for (const step of ['pay', 'review']) {
+      await page.goBack();
+      if (step === 'pay' && !page.url().includes('/pay')) await page.goBack();
+      await expect(page).toHaveURL(
+        new RegExp(`/listings/${slugPath()}/${step}`),
+      );
+      const text = await held();
+      for (const detail of [GUEST_NAME, GUEST_CONTACT, GUEST_NOTE]) {
+        expect(text).not.toContain(detail);
+      }
+    }
+    await expect(page.locator('#booking-guest-note')).toHaveValue('');
   });
 
   test('Review, back to the date step, then Review keeps the details (#690)', async ({

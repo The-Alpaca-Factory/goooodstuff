@@ -39,6 +39,7 @@ vi.mock('../../../src/components/booking/useLiveListing', () => ({
 }));
 vi.mock('../../../src/services/analytics', () => ({ track: vi.fn() }));
 
+import { getGuestDetails } from '../../../src/utils/navigation';
 import BookingPayPage from '../../../src/pages/BookingPayPage';
 import BookingReviewPage from '../../../src/pages/BookingReviewPage';
 
@@ -127,6 +128,9 @@ describe.each([
     // Proves the order happened: the code, the clean URL, then the code again
     expect(urls.slice(0, 3)).toEqual([withCode, clean, withCode]);
     expect(window.location.pathname + window.location.search).toBe(clean);
-    expect(window.history.state.usr.guest).toEqual({ ...GUEST, ownerId: 'u1' });
+    expect(getGuestDetails(window.history.state.usr)).toEqual({
+      ...GUEST,
+      ownerId: 'u1',
+    });
   });
 });
