@@ -109,6 +109,7 @@ export interface SubscriptionLike {
 }
 
 export interface RegistrationLike {
+  getNotifications?(): Promise<{ close(): void }[]>;
   pushManager: {
     getSubscription(): Promise<SubscriptionLike | null>;
     subscribe(options: {
@@ -141,12 +142,16 @@ export interface PushDeps {
   api: PushApi;
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
   deviceLabel: () => string | null;
+  clearBadge: () => void;
   now: () => number;
 }
 
 export type EnableResult =
   | { ok: true }
   | { ok: false; reason: 'denied' | 'dismissed' | 'failed'; message?: string };
+
+// Not 'failed', so the next User sees no error about it
+const STOPPED: EnableResult = { ok: false, reason: 'dismissed' };
 
 function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
   const padded = value.replaceAll('-', '+').replaceAll('_', '/');
@@ -177,6 +182,8 @@ function sameKey(sub: SubscriptionLike, publicKey: string): boolean {
 export function createPushClient(deps: PushDeps) {
   const listeners = new Set<(event: PushEvent) => void>();
   let statusPromise: ReturnType<PushApi['status']> | null = null;
+  // Goes up at a sign-out or a User change, which ends the work that is under way
+  let generation = 0;
 
   const emit = (event: PushEvent) => listeners.forEach((l) => l(event));
 
@@ -208,16 +215,32 @@ export function createPushClient(deps: PushDeps) {
     });
   }
 
-  async function save(sub: SubscriptionLike, userId: string): Promise<number> {
+  function readMarkerOwner(): string | null {
+    try {
+      return deps.storage?.getItem(PUSH_SYNCED_KEY)?.split('|')[0] ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeMarker(value: string) {
+    try {
+      deps.storage?.setItem(PUSH_SYNCED_KEY, value);
+    } catch {
+      // Storage can be blocked; the next start saves again
+    }
+  }
+
+  async function save(
+    sub: SubscriptionLike,
+    userId: string,
+    since: number,
+  ): Promise<number> {
     const body = toBody(sub, deps.deviceLabel());
     if (!body) return 400;
     const status = await deps.api.subscribe(body);
-    if (status >= 200 && status < 300) {
-      try {
-        deps.storage?.setItem(PUSH_SYNCED_KEY, fingerprint(sub, userId));
-      } catch {
-        // Storage can be blocked; the next start saves again
-      }
+    if (status >= 200 && status < 300 && since === generation) {
+      writeMarker(fingerprint(sub, userId));
     }
     return status;
   }
@@ -226,11 +249,52 @@ export function createPushClient(deps: PushDeps) {
     return `${userId}|${sub.endpoint}|${sub.toJSON().keys?.auth ?? ''}`;
   }
 
+  // The marker goes only when the phone's subscription is gone, so a failed removal runs again at the next start
+  async function dropSubscription(): Promise<void> {
+    try {
+      if (deps.supported()) {
+        const reg = await deps.currentRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        if (sub && !(await sub.unsubscribe())) return;
+      }
+      deps.storage?.removeItem(PUSH_SYNCED_KEY);
+    } catch {
+      // The marker stays
+    }
+  }
+
+  // Shown messages can hold Booking details of the earlier User
+  async function closeShown(): Promise<void> {
+    deps.clearBadge();
+    try {
+      const reg = await deps.currentRegistration();
+      (await reg?.getNotifications?.())?.forEach((n) => n.close());
+    } catch {
+      // Nothing to close without a registration
+    }
+  }
+
+  // The User changed while enable() ran: the new subscription must not stay
+  async function abandon(
+    sub: SubscriptionLike,
+    userId: string,
+  ): Promise<EnableResult> {
+    const owner = readMarkerOwner();
+    // Another User saved this phone meanwhile, so the subscription is theirs
+    if (!owner || owner === userId) {
+      writeMarker(`${userId}|`);
+      if (await sub.unsubscribe().catch(() => false)) await dropSubscription();
+    }
+    return STOPPED;
+  }
+
   // Call from a tap only: the permission request opens here
   async function enable(
     surface: string,
     userId: string,
   ): Promise<EnableResult> {
+    const since = generation;
+    const changed = () => since !== generation;
     if (deps.permission() === 'default') {
       emit({ type: 'permission_requested', surface });
     }
@@ -244,6 +308,7 @@ export function createPushClient(deps: PushDeps) {
 
     const { publicKey } = await getStatus();
     const reg = await deps.readyRegistration();
+    if (changed()) return STOPPED;
     if (!publicKey || !reg) {
       return { ok: false, reason: 'failed', message: 'Push is not ready yet.' };
     }
@@ -260,18 +325,22 @@ export function createPushClient(deps: PushDeps) {
         await sub.unsubscribe();
         sub = null;
       }
+      if (changed()) return STOPPED;
       if (!sub) {
         sub = await fresh();
         created = true;
       }
-      let status = await save(sub, userId);
+      if (changed()) return await abandon(sub, userId);
+      let status = await save(sub, userId, since);
       // The push service gave this endpoint to another User: take a new one
-      if (status === 409) {
+      if (status === 409 && !changed()) {
         await sub.unsubscribe();
         sub = await fresh();
         created = true;
-        status = await save(sub, userId);
+        if (changed()) return await abandon(sub, userId);
+        status = await save(sub, userId, since);
       }
+      if (changed()) return await abandon(sub, userId);
       if (status < 200 || status >= 300) {
         if (created) await sub.unsubscribe().catch(() => false);
         return { ok: false, reason: 'failed' };
@@ -301,17 +370,23 @@ export function createPushClient(deps: PushDeps) {
 
   // Before the Auth session ends: removes the row and the phone's subscription, and waits at most 2 seconds
   async function cleanupForSignOut(): Promise<void> {
+    generation += 1;
     const work = (async () => {
       if (!deps.supported()) return;
-      const reg = await deps.currentRegistration();
-      const sub = await reg?.pushManager.getSubscription();
-      if (!sub) return;
-      // Both run at once: an offline or silent Worker must not keep the phone subscribed
-      await Promise.allSettled([
-        deps.api.unsubscribe(sub.endpoint),
-        sub.unsubscribe(),
-      ]);
-      deps.storage?.removeItem(PUSH_SYNCED_KEY);
+      const remove = async () => {
+        const reg = await deps.currentRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        if (!sub) return;
+        // Both run at once: an offline or silent Worker must not keep the phone subscribed
+        const [, removed] = await Promise.allSettled([
+          deps.api.unsubscribe(sub.endpoint),
+          sub.unsubscribe(),
+        ]);
+        if (removed.status === 'fulfilled' && removed.value) {
+          deps.storage?.removeItem(PUSH_SYNCED_KEY);
+        }
+      };
+      await Promise.all([remove(), closeShown()]);
     })();
     await withTimeout(work, SIGN_OUT_CLEANUP_MS, undefined);
   }
@@ -323,15 +398,10 @@ export function createPushClient(deps: PushDeps) {
     userId: string | null,
   ): Promise<void> {
     if (!previousUserId || previousUserId === userId) return;
-    try {
-      deps.storage?.removeItem(PUSH_SYNCED_KEY);
-      if (!deps.supported()) return;
-      const reg = await deps.currentRegistration();
-      const sub = await reg?.pushManager.getSubscription();
-      await sub?.unsubscribe();
-    } catch {
-      // Safe to run again: the next change or sign-out tries once more
-    }
+    generation += 1;
+    // Without a marker the next start would not know to try again
+    if (!readMarkerOwner()) writeMarker(`${previousUserId}|`);
+    await Promise.all([dropSubscription(), closeShown()]);
   }
 
   // At start-up, once the Auth session is known. The marker names the User who saved this phone. Another User, or none
@@ -341,26 +411,20 @@ export function createPushClient(deps: PushDeps) {
     const marker = deps.storage?.getItem(PUSH_SYNCED_KEY);
     if (!marker) return;
     if (marker.split('|')[0] !== userId) {
-      try {
-        if (deps.supported()) {
-          const reg = await deps.currentRegistration();
-          await (await reg?.pushManager.getSubscription())?.unsubscribe();
-        }
-        deps.storage?.removeItem(PUSH_SYNCED_KEY);
-      } catch {
-        // Keep the marker so the next start tries the unsubscribe again
-      }
+      await Promise.all([dropSubscription(), closeShown()]);
       return;
     }
     if (!userId) return;
     if (!deps.supported() || deps.permission() !== 'granted') return;
+    const since = generation;
     const status = await getStatus();
     if (!status.enabled) return;
     const reg = await deps.currentRegistration().catch(() => null);
     const sub = await reg?.pushManager.getSubscription().catch(() => null);
     if (!sub) return;
     if (marker === fingerprint(sub, userId)) return;
-    await save(sub, userId).catch(() => undefined);
+    if (since !== generation) return;
+    await save(sub, userId, since).catch(() => undefined);
   }
 
   return {
@@ -438,6 +502,7 @@ export const pushClient = createPushClient({
   api: defaultApi,
   storage: safeStorage(),
   deviceLabel,
+  clearBadge: clearAppBadge,
   now: () => Date.now(),
 });
 

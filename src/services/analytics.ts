@@ -2,6 +2,7 @@ import { sanitizeCapture, sanitizeProps } from '../utils/analyticsSanitize';
 import { isHandledError } from '../utils/handledErrors';
 import { scrubDeep } from '../utils/scrubPii';
 import { detectStandalone } from '../pwa/installState';
+import { readStoredAuthUserId } from '../lib/storedAuthUser';
 
 export type AnalyticsEvent =
   | 'discover_viewed'
@@ -49,6 +50,8 @@ export interface AnalyticsClient {
   opt_in_capturing: (options?: { captureEventName?: false }) => void;
   opt_out_capturing: () => void;
   captureException: (error: unknown, props?: Record<string, unknown>) => void;
+  get_property: (name: string) => unknown;
+  get_distinct_id: () => string;
 }
 
 export interface AnalyticsDeps {
@@ -57,6 +60,8 @@ export interface AnalyticsDeps {
   // Dev only: errors are sent before consent, nothing else is
   errorsWithoutConsent?: boolean;
   origin: string;
+  // The User of the saved Auth session, or null when nothing is saved
+  storedUserId: () => string | null;
   load: () => Promise<AnalyticsClient>;
 }
 
@@ -78,7 +83,30 @@ export function createAnalytics(deps: AnalyticsDeps) {
 
   const errorsWithoutConsent = enabled && deps.errorsWithoutConsent === true;
 
+  function forget(c: AnalyticsClient) {
+    c.reset();
+    // reset() also clears the stored opt-in, so restore it while consent holds, or always in dev, where errors need no consent
+    if (consented || errorsWithoutConsent) {
+      c.opt_in_capturing({ captureEventName: false });
+    }
+  }
+
+  // PostHog keeps the identity across starts, so its store tells who was identified on this device
+  function dropEarlierUser(
+    c: AnalyticsClient,
+    current = deps.storedUserId() ?? userId,
+  ) {
+    if (c.get_property('$user_state') !== 'identified') return;
+    if (c.get_distinct_id() !== current) forget(c);
+  }
+
+  // Events that wait for the SDK would go out under the next identity
+  function dropQueuedEvents() {
+    queue = queue.filter((item) => 'error' in item);
+  }
+
   function activate(c: AnalyticsClient) {
+    dropEarlierUser(c);
     c.opt_in_capturing({ captureEventName: false });
     if (consented && userId) c.identify(userId);
     for (const item of queue) {
@@ -114,7 +142,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
       consented = false;
       if (errorsWithoutConsent) {
         // Errors keep flowing in dev; before_send drops everything else
-        queue = queue.filter((item) => 'error' in item);
+        dropQueuedEvents();
         if (client) {
           client.reset();
           client.opt_in_capturing({ captureEventName: false });
@@ -149,6 +177,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
     if (!enabled || !(consented || errorsWithoutConsent)) return;
     if (isHandledError(error)) return;
     if (client) {
+      dropEarlierUser(client);
       client.captureException(error, props);
     } else if (loading && queue.length < MAX_QUEUED) {
       queue.push({ error, props });
@@ -158,6 +187,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
   function send(event: string, props?: Record<string, unknown>) {
     if (!enabled || !consented) return;
     if (client) {
+      dropEarlierUser(client);
       client.capture(event, props);
     } else if (loading && queue.length < MAX_QUEUED) {
       queue.push({ event, props });
@@ -175,19 +205,22 @@ export function createAnalytics(deps: AnalyticsDeps) {
   }
 
   function identify(id: string) {
+    const changed = userId !== null && userId !== id;
     userId = id;
-    if (client && consented) client.identify(id);
+    if (changed) dropQueuedEvents();
+    if (!client) return;
+    if (changed) forget(client);
+    else dropEarlierUser(client, id);
+    if (consented) client.identify(id);
   }
 
   function reset() {
-    if (!userId) return;
+    const identified = userId !== null;
     userId = null;
+    if (identified) dropQueuedEvents();
     if (!client) return;
-    client.reset();
-    // reset() also clears the stored opt-in, so restore it while consent holds, or always in dev, where errors need no consent
-    if (consented || errorsWithoutConsent) {
-      client.opt_in_capturing({ captureEventName: false });
-    }
+    if (identified) forget(client);
+    else dropEarlierUser(client);
   }
 
   return {
@@ -283,6 +316,7 @@ const analytics = createAnalytics({
   isWebdriver: typeof navigator !== 'undefined' && navigator.webdriver === true,
   errorsWithoutConsent: POSTHOG_ENV === 'dev',
   origin: typeof window === 'undefined' ? '' : window.location.origin,
+  storedUserId: () => readStoredAuthUserId(),
   load: loadPostHog,
 });
 

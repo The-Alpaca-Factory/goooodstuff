@@ -14,6 +14,8 @@ function fakeClient() {
     opt_in_capturing: vi.fn(),
     opt_out_capturing: vi.fn(),
     captureException: vi.fn(),
+    get_property: vi.fn(),
+    get_distinct_id: vi.fn(() => ''),
   } satisfies AnalyticsClient;
 }
 
@@ -28,6 +30,7 @@ function setup(
   let resolve!: (c: AnalyticsClient) => void;
   const load = vi.fn(() => new Promise<AnalyticsClient>((r) => (resolve = r)));
   const analytics = createAnalytics({
+    storedUserId: () => null,
     key: 'key' in overrides ? overrides.key : 'phc_test',
     isWebdriver: overrides.isWebdriver ?? false,
     errorsWithoutConsent: overrides.errorsWithoutConsent,
@@ -121,6 +124,7 @@ describe('analytics consent', () => {
 
   it('keeps working when PostHog fails to load', async () => {
     const analytics = createAnalytics({
+      storedUserId: () => null,
       key: 'phc_test',
       isWebdriver: false,
       origin: 'https://x.dev',
