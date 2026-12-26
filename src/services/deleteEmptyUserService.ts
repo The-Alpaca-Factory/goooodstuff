@@ -12,7 +12,12 @@ export async function deleteEmptyUser(
   client: DbClient = supabase,
 ): Promise<DeleteEmptyUserResult> {
   try {
-    const ownerError = await getOwnerError(client, ownerId, NOT_OWNER_ERROR);
+    const ownerError = await getOwnerError(
+      client,
+      ownerId,
+      'Please sign in to continue.',
+      NOT_OWNER_ERROR,
+    );
     if (ownerError) {
       return { error: ownerError === NOT_OWNER_ERROR ? 'not_owner' : 'failed' };
     }

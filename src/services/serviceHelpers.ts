@@ -11,21 +11,35 @@ export function resolveClient(options?: { client?: DbClient }): DbClient {
   return options?.client ?? supabase;
 }
 
-// The screen shows nothing for this one: the User who pressed the button is gone
-export const NOT_OWNER_ERROR = 'Sign in again to continue.';
+// The screen shows nothing for this one: another User holds the session now
+export const NOT_OWNER_ERROR = 'The signed-in User changed.';
 
 // The session is checked because an Admin passes RLS for every User
 export async function getOwnerError(
   client: DbClient,
   ownerId: string,
   signInMessage: string,
+  otherUserMessage = signInMessage,
 ): Promise<string | null> {
   const {
     data: { user },
     error,
   } = await getSessionUser(client);
   if (error) return error.message || signInMessage;
-  return user?.id === ownerId ? null : signInMessage;
+  if (!user) return signInMessage;
+  return user.id === ownerId ? null : otherUserMessage;
+}
+
+// For a read stored under a User's ID: true when its data must not be stored there
+export async function isSessionOfAnother(
+  client: DbClient,
+  ownerId: string,
+): Promise<boolean> {
+  const {
+    data: { user },
+    error,
+  } = await getSessionUser(client);
+  return !error && user?.id !== ownerId;
 }
 
 export function randomShortHex(length = 6): string {

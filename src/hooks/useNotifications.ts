@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { useAuthSession } from '../store/auth';
 import { queryKeys } from '../lib/queryKeys';
 import { unwrapService } from '../lib/queryResult';
@@ -13,13 +18,30 @@ import type { NotificationItem } from '../utils/notificationText';
 
 export const UNREAD_COUNT_POLL_MS = 60_000;
 
+// A read made with another User's session is dropped: the cache goes back to what it held, with no error
+function useOwnRead() {
+  const queryClient = useQueryClient();
+  return async <T extends { error: string | null; notOwner?: boolean }>(
+    queryKey: QueryKey,
+    read: Promise<T>,
+  ) => {
+    const data = await unwrapService(read);
+    if (data.notOwner) {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+    }
+    return data;
+  };
+}
+
 export function useNotificationsQuery() {
   const { authLoading, user } = useAuthSession();
   const userId = user?.id ?? null;
+  const ownRead = useOwnRead();
   return useQuery({
     queryKey: queryKeys.userNotifications(userId ?? ''),
-    queryFn: async () =>
-      (await unwrapService(fetchMyNotifications())).notifications,
+    queryFn: async ({ queryKey }) =>
+      (await ownRead(queryKey, fetchMyNotifications(userId ?? '')))
+        .notifications,
     enabled: !authLoading && userId !== null,
     staleTime: 0,
     refetchOnWindowFocus: true,
@@ -30,10 +52,12 @@ export function useNotificationsQuery() {
 export function useUnreadNotificationCount() {
   const { authLoading, user } = useAuthSession();
   const userId = user?.id ?? null;
+  const ownRead = useOwnRead();
   return useQuery({
     queryKey: queryKeys.userUnreadNotificationCount(userId ?? ''),
-    queryFn: async () =>
-      (await unwrapService(fetchUnreadNotificationCount())).count,
+    queryFn: async ({ queryKey }) =>
+      (await ownRead(queryKey, fetchUnreadNotificationCount(userId ?? '')))
+        .count,
     enabled: !authLoading && userId !== null,
     staleTime: 0,
     refetchOnWindowFocus: true,

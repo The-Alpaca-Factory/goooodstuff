@@ -320,7 +320,12 @@ export async function submitListingReview(
     };
   }
 
-  const ownerError = await getOwnerError(client, ownerId, NOT_OWNER_ERROR);
+  const ownerError = await getOwnerError(
+    client,
+    ownerId,
+    'Authentication required to submit a review',
+    NOT_OWNER_ERROR,
+  );
   if (ownerError) {
     return { review: null, error: ownerError };
   }

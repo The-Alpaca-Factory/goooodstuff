@@ -101,13 +101,38 @@ export function startAuthSession(
         });
         unsubscribe = () => subscription.unsubscribe();
 
+        // One limit for all session reads of a start-up. Null when it ran out.
+        let waitLeft = SESSION_WAIT_MS;
+        const readSession = async () => {
+          const read = loaded.auth.getSession();
+          const startedAt = Date.now();
+          let waitTimer: ReturnType<typeof setTimeout> | undefined;
+          // Whatever navigator.onLine says: a weak signal or a captive portal also stalls the refresh
+          return Promise.race([
+            read,
+            new Promise<null>((resolve) => {
+              waitTimer = setTimeout(() => {
+                waitLeft = 0;
+                resolve(null);
+              }, waitLeft);
+            }),
+          ]).finally(() => {
+            clearTimeout(waitTimer);
+            waitLeft = Math.max(0, waitLeft - (Date.now() - startedAt));
+          });
+        };
+
         // Events are ignored until start-up ends, so another tab may have changed the User meanwhile
         const storedUserIsNot = async (userId: string | null) => {
           const storedId = env.storedUserId();
           if (storedId) return storedId !== userId;
+          // auth-js is stalled: settle now, and the later auth event applies
+          if (waitLeft === 0) return false;
           // Also null with blocked storage, where only the client holds the session
-          const { data } = await loaded.auth.getSession();
-          return (data.session?.user.id ?? null) !== userId;
+          const result = await readSession();
+          return (
+            result !== null && (result.data.session?.user.id ?? null) !== userId
+          );
         };
 
         let signInAtRead = signInAtStart;
@@ -116,15 +141,7 @@ export function startAuthSession(
         let rejectedId: string | undefined;
         // One more pass for each User change during start-up
         for (;;) {
-          const read = loaded.auth.getSession();
-          // Whatever navigator.onLine says: a weak signal or a captive portal also stalls the refresh
-          let waitTimer: ReturnType<typeof setTimeout> | undefined;
-          const result = await Promise.race([
-            read,
-            new Promise<null>((resolve) => {
-              waitTimer = setTimeout(() => resolve(null), SESSION_WAIT_MS);
-            }),
-          ]).finally(() => clearTimeout(waitTimer));
+          const result = await readSession();
           if (!active) return;
           // A sign-in or sign-out during the read is newer than its answer. auth-js holds its events back while it starts, so no event tells this.
           if (handlers.signInStamp?.() !== signInAtRead) {

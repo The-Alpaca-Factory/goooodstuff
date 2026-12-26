@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 
 vi.mock('../../src/checkout/checkout', () => ({
@@ -212,5 +212,60 @@ describe('startAuthSession when the stored session changes during start-up (#788
     });
     await flush();
     expect(t.log).toEqual(['setSession:c', 'hydrate:c', 'settled']);
+  });
+});
+
+describe('startAuthSession keeps its 3 s limit when auth-js does not answer (#788)', () => {
+  const never = () => new Promise<never>(() => {});
+
+  async function settlesAtTheLimit(
+    t: ReturnType<typeof setup>,
+    meanwhile: () => void = () => {},
+  ) {
+    await vi.advanceTimersByTimeAsync(1000);
+    meanwhile();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(t.handlers.onSettled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.handlers.onSettled).toHaveBeenCalledTimes(1);
+  }
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('with nothing saved, as on an email-link return', async () => {
+    const t = setup(null);
+    t.auth.getSession.mockImplementation(never);
+    await settlesAtTheLimit(t);
+    expect(t.log).toEqual(['setSession:null', 'clearAccount', 'settled']);
+  });
+
+  it('after a sign-in in this tab and a sign-out in another', async () => {
+    const t = setup(null);
+    t.auth.getSession.mockImplementation(never);
+    await settlesAtTheLimit(t, () => {
+      t.signInHere(sessionOf('b'));
+      t.store(null);
+    });
+    expect(t.log).toEqual(['settled']);
+  });
+
+  it('when another tab signs out during a stalled refresh', async () => {
+    const t = setup(sessionOf('a'));
+    t.auth.getSession.mockImplementation(never);
+    await settlesAtTheLimit(t, () => t.store(null));
+    expect(t.log).toEqual(['setSession:null', 'clearAccount', 'settled']);
+  });
+
+  it('with blocked storage, when only the first read answers', async () => {
+    const t = setup(sessionOf('a'), { blockedStorage: true });
+    t.auth.getSession
+      .mockImplementation(never)
+      .mockImplementationOnce(async () => ({
+        data: { session: sessionOf('a') },
+        error: null,
+      }));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(t.log).toEqual(['setSession:a', 'hydrate:a', 'settled']);
   });
 });
