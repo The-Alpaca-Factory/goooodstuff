@@ -166,13 +166,13 @@ export function startAuthSession(
               loaded.auth.getUser().catch(() => null),
             ]);
             if (!active) return;
-            // The verdict is about the session read above, so it must not end a newer one
+            // The verdict is about the session read above, so it must not end another User's. Nothing saved is no other User: auth-js removes a rejected session itself.
+            const savedId = env.storedUserId();
             if (
               userCheck &&
               isInvalidAuthSessionError(userCheck.error) &&
-              !(await storedUserIsNot(readId))
+              (savedId === null || savedId === readId)
             ) {
-              if (!active) return;
               clearCheckoutSignIn();
               // Local sign-out only clears storage; app state is reset right below either way
               await loaded.auth.signOut({ scope: 'local' }).catch(() => null);

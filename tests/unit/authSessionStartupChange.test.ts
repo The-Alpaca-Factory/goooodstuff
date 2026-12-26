@@ -164,6 +164,22 @@ describe('startAuthSession when the stored session changes during start-up (#788
     expect(t.handlers.setSession).toHaveBeenLastCalledWith(sessionOf('b'));
   });
 
+  it('counts a forced sign-out when auth-js already removed the rejected session', async () => {
+    const t = setup(sessionOf('a'), {
+      userError: invalid,
+      duringCheck: () => t.store(null),
+    });
+    await flush();
+    expect(t.log).toEqual([
+      'setSession:a',
+      'hydrate:a',
+      'setSession:null',
+      'clearAccount',
+      'forced',
+      'settled',
+    ]);
+  });
+
   it('signs out once when the rejected session stays saved', async () => {
     const t = setup(sessionOf('a'), {
       userError: invalid,
