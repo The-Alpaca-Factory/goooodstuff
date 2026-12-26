@@ -16,6 +16,8 @@ export interface HeldCheckout {
   confirmed: boolean;
   // Goes up each time the earlier User's details are dropped
   resetCount: number;
+  // The confirmed User who left at that reset
+  leftBy?: string | null;
 }
 
 function defaultStorage(): Storage | null {
@@ -121,7 +123,8 @@ export function followUser(
   // A saved session that never gave a User may be dead: the fields stay, and still belong to that User
   if (userId === null && !held.confirmed) return held;
   return {
-    details: {},
+    details: isCarried(held.details) ? held.details : {},
+    leftBy: held.confirmed ? held.ownerId : null,
     ownerId: userId,
     confirmed,
     resetCount: held.resetCount + 1,
@@ -146,4 +149,37 @@ export function stampDetails(
   }
   if (record) details.epoch = record.epoch;
   return ownerId ? { ...details, ownerId, unconfirmed: true } : details;
+}
+
+// A confirmed User's details may travel on unseen, because only that User can read them
+const isCarried = ({ ownerId, unconfirmed }: GuestDetails) =>
+  Boolean(ownerId) && !unconfirmed;
+
+// Keeps what the User who just left had in the open fields, for that User only
+export function keepForLeaver(
+  held: HeldCheckout,
+  fields: GuestDetails,
+): HeldCheckout {
+  const { leftBy, details } = held;
+  const { name, contact, note } = fields;
+  if (!leftBy || (!name && !contact && !note)) return held;
+  const earlier = details.ownerId === leftBy ? details : {};
+  return {
+    ...held,
+    details: { ...earlier, ...fields, ownerId: leftBy },
+  };
+}
+
+// What goes on to the next step, history and sign-in: the page's own details, else the unseen ones
+export function detailsToPass(
+  fields: GuestDetails,
+  shown: GuestDetails,
+  held: HeldCheckout,
+): GuestDetails {
+  const stamped = stampDetails(fields, held);
+  const keepUnseen =
+    Object.keys(stamped).length === 0 &&
+    Object.keys(shown).length === 0 &&
+    isCarried(held.details);
+  return keepUnseen ? held.details : stamped;
 }

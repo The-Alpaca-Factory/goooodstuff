@@ -292,7 +292,7 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
   // Google sign-in needs a real Google account, so it is not run here. It uses the same redirect path
   // with the saved Checkout, which the two tests above cover.
 
-  test('a session that ends on Pay drops the name and note (#784)', async ({
+  test('Back after signing in from Pay keeps name and note', async ({
     page,
     context,
   }) => {
@@ -313,7 +313,7 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
     await page.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slugPath()}/pay`));
 
-    // The session ends while the Guest is on Pay, which counts as a sign-out
+    // The session ends while the Guest is on Pay; the details stay in history state
     await page.evaluate((key) => {
       window.localStorage.removeItem(key);
       window.name = 'signed-out';
@@ -335,10 +335,11 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
 
     await page.getByRole('button', { name: 'Back to review' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slugPath()}/review`));
-    await expect(page.locator('#booking-guest-name')).toHaveValue(
-      'Checkout guest',
+    await expect(page.locator('#booking-guest-name')).toHaveValue(GUEST_NAME);
+    await expect(page.locator('#booking-guest-contact')).toHaveValue(
+      GUEST_CONTACT,
     );
-    await expect(page.locator('#booking-guest-note')).toHaveValue('');
+    await expect(page.locator('#booking-guest-note')).toHaveValue(GUEST_NOTE);
   });
 
   test('Review, back to the date step, then Review keeps the details (#690)', async ({

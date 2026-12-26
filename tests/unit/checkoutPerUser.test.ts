@@ -465,6 +465,123 @@ describe('A restored tab after the session ended unseen (#784)', () => {
   });
 });
 
+describe('A confirmed User whose session ends (#784)', () => {
+  const typed = ['Typed', '0833333333', 'Nuts'];
+  const bensOwn = ['Ben', '0822222222', ''];
+  const signedOut = () => {
+    mocks.userId = null;
+    mocks.storedId = null;
+    mocks.dbProfile = null;
+  };
+
+  it.each([
+    ['a', A, typed],
+    ['b', B, bensOwn],
+  ])(
+    'carries unseen details from Pay, then %s signs in',
+    async (id, db, shown) => {
+      mocks.listing = paid();
+      signedOut();
+      await open('pay', owned);
+      await press(/back to review/i);
+      expect(lastState).toMatchObject(owned);
+      await reopen('review', lastState);
+      expect(values()).toEqual(['', '', '']);
+      await becomes(id, db);
+      expect(values()).toEqual(shown);
+    },
+  );
+
+  it('keeps what was typed in the open fields of Review', async () => {
+    await open('review');
+    await typeAll();
+    await becomes(null);
+    expect(values()).toEqual(['', '', '']);
+    await press(/back to date/i);
+    const older = lastState;
+    expect(older).toMatchObject(owned);
+    await reopen('review', older);
+    await becomes('a', A);
+    expect(values()).toEqual(typed);
+  });
+
+  it('keeps the contact typed on Pay with the carried name and note', async () => {
+    mocks.listing = paid();
+    mocks.dbProfile = { display_name: 'Ann' };
+    await open('pay', { guest: { name: 'Typed', note: 'Nuts', ownerId: 'a' } });
+    await type('#pay-guest-contact', '0833333333');
+    await becomes(null);
+    expect(payContact()).toBe('');
+    await press(/back to review/i);
+    expect(lastState).toMatchObject(owned);
+  });
+
+  it('lets the User who is there replace the unseen details', async () => {
+    mocks.listing = paid();
+    signedOut();
+    await open('pay', owned);
+    await type('#pay-guest-contact', '0899999999');
+    await press(/back to review/i);
+    expect(JSON.stringify(lastState)).toContain('0899999999');
+    expect(JSON.stringify(lastState)).not.toContain('Typed');
+  });
+
+  it.each([
+    ['visitor', { name: 'Typed', epoch: 'old' }],
+    ['unconfirmed', { name: 'Typed', ownerId: 'a', unconfirmed: true }],
+  ])('never carries %s details that are hidden', async (_, guest) => {
+    mocks.listing = paid();
+    mocks.userId = 'b';
+    mocks.storedId = 'b';
+    mocks.dbProfile = {};
+    await open('pay', { guest });
+    await press(/back to review/i);
+    expect(JSON.stringify(lastState)).not.toContain('Typed');
+  });
+
+  it('gives them to nobody else through an account change', async () => {
+    const path = '/listings/clay-ari/review';
+    saveGuestHandoff(path, owned.guest, localStorage, Date.now(), 'n1');
+    // B signs in, then takes the way back to their other account
+    confirmDeviceUser('b');
+    const restore = holdCheckout(`${path}?handoff=n1`);
+    signOutDeviceUser('b');
+    localStorage.removeItem('goooodstuff_guest_handoff_v2');
+    restore();
+    expect(readGuestHandoff(path, 'n1')).toEqual({});
+    mocks.userId = 'c';
+    mocks.storedId = 'c';
+    mocks.dbProfile = {};
+    await open('review', owned);
+    expect(values()).toEqual(['', '', '']);
+    await press(/back to date/i);
+    const passed = lastState;
+    // Still A's, so A alone gets them
+    expect(passed).toMatchObject(owned);
+    await reopen('review', passed);
+    await becomes('a', A);
+    expect(values()).toEqual(typed);
+  });
+
+  it('marks a visitor handoff with the User who resumes it', async () => {
+    const guest = stampDetails(
+      { name: 'Typed' },
+      { ownerId: null, confirmed: false },
+    );
+    saveGuestHandoff(
+      '/listings/clay-ari/review',
+      guest,
+      localStorage,
+      Date.now(),
+      'n1',
+    );
+    await open('review', undefined, '&handoff=n1');
+    expect(lastState).toMatchObject({
+      guest: { name: 'Typed', ownerId: 'a' },
+    });
+  });
+});
+
 describe('While auth loads with only a saved session (#784)', () => {
   const visitor = { ownerId: null, confirmed: false };
   const unconfirmed = () =>

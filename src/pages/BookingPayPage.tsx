@@ -127,6 +127,7 @@ export default function BookingPayPage() {
     waiting: detailsWaiting,
     resetCount,
     stamp,
+    keep,
   } = useCheckoutDetails(location);
   const { bookingActions, profile, updateProfile, showToast } = useAppStore();
   const { authLoading, user, getUserId } = useAuthSession();
@@ -136,10 +137,10 @@ export default function BookingPayPage() {
     // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
     if (authLoading) return;
     // Every navigation re-runs this: Login navigates twice, and React can batch the second with our own replace into the same URL and state
-    const resume = resumeCheckout(location, guestFromState);
+    const resume = resumeCheckout(location, stamp(guestFromState));
     if (!resume) return;
     navigate(resume.to, { replace: true, state: resume.state });
-  }, [authLoading, guestFromState, location, navigate]);
+  }, [authLoading, guestFromState, location, navigate, stamp]);
 
   const {
     liveListing: listing,
@@ -220,6 +221,7 @@ export default function BookingPayPage() {
   const [contactResetCount, setContactResetCount] = useState(resetCount);
   if (contactResetCount !== resetCount) {
     setContactResetCount(resetCount);
+    keep({ contact: guestContact.trim() || undefined });
     setGuestContact('');
     setErrorMsg(null);
   }

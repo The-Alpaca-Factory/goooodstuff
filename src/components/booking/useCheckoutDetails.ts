@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { readCheckout, type CheckoutLocation } from '../../checkout/checkout';
 import {
+  detailsToPass,
   followUser,
+  keepForLeaver,
   openCheckout,
-  stampDetails,
   visibleDetails,
 } from '../../checkout/checkoutOwner';
 import { readStoredAuthUserId } from '../../lib/storedAuthUser';
@@ -23,10 +24,13 @@ export function useCheckoutDetails(location: CheckoutLocation) {
 
   // A saved session may be dead, and its sign-out is recorded only when auth settles
   const waiting = authLoading && !user;
+  const guest = waiting ? {} : visibleDetails(next.details, userId);
   return {
     waiting,
-    guest: waiting ? {} : visibleDetails(next.details, userId),
+    guest,
     resetCount: next.resetCount,
-    stamp: (fields: GuestDetails) => stampDetails(fields, next),
+    stamp: (fields: GuestDetails) => detailsToPass(fields, guest, next),
+    keep: (fields: GuestDetails) =>
+      setHeld((current) => keepForLeaver(current, fields)),
   };
 }
