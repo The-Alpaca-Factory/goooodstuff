@@ -53,6 +53,7 @@ const approvedStudio = {
   id: 's1',
   owner_id: 'u1',
   name: 'Ari Clay Studio',
+  slug: 'ari-clay-studio',
   bio: 'Clay studio',
   primary_neighborhood: 'Ari',
   verification_status: 'approved',
@@ -564,6 +565,10 @@ describe('HostDashboardPage: share a Listing schedule (#807)', () => {
     await shareWith({ clipboard: { writeText } });
     expect(writeText).toHaveBeenCalledWith(url);
     expect(mocks.showToast).toHaveBeenCalledWith('Link copied');
+    expect(vi.mocked(track)).toHaveBeenCalledWith('schedule_shared', {
+      target: 'listing',
+      result: 'copied',
+    });
   });
 
   it('does nothing when the share sheet is closed', async () => {
@@ -582,5 +587,91 @@ describe('HostDashboardPage: share a Listing schedule (#807)', () => {
     await shareWith({ clipboard: { writeText } });
     expect(container.textContent).toContain(url);
     expect(mocks.showToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
+  const label = 'Share the Studio Schedule';
+  const url = `${window.location.origin}/studios/ari-clay-studio`;
+  const paidWorkshop: Listing = { ...publishedWorkshop, price: 900 };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  const shareButton = () =>
+    container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
+
+  async function mountWith(listings: Listing[], studio = approvedStudio) {
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio,
+      listings,
+      error: null,
+    });
+    await mountDashboard();
+  }
+
+  it.each([
+    ['a Free Listing while approved', publishedWorkshop, approvedStudio],
+    ['a Free Listing while unverified', publishedWorkshop, unverifiedStudio],
+    ['a Paid Listing while approved', paidWorkshop, approvedStudio],
+  ])('shows the icon with %s', async (_name, listing, studio) => {
+    await mountWith([listing], studio);
+    expect(shareButton()).not.toBeNull();
+  });
+
+  it.each([
+    ['only Drafts', [readyDraftWorkshop], approvedStudio],
+    ['no Listings', [], approvedStudio],
+    ['only Paid Listings while not approved', [paidWorkshop], unverifiedStudio],
+  ])('hides the icon with %s', async (_name, listings, studio) => {
+    await mountWith(listings, studio);
+    expect(container.querySelector('a[href="/host/studio"]')).not.toBeNull();
+    expect(shareButton()).toBeNull();
+  });
+
+  it('shares the Studio Schedule URL with the Studio name and stays on Host Studio', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { share });
+    await mountWith([publishedWorkshop]);
+    expect(shareButton()?.closest('a')).toBeNull();
+
+    await clickButton(label);
+
+    expect(share).toHaveBeenCalledWith({ title: 'Ari Clay Studio', url });
+    expect(vi.mocked(track)).toHaveBeenCalledWith('schedule_shared', {
+      target: 'studio',
+      result: 'shared',
+    });
+    expect(currentLocation).toBe('/host');
+  });
+
+  it('copies the URL when there is no share sheet', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await mountWith([publishedWorkshop]);
+
+    await clickButton(label);
+
+    expect(writeText).toHaveBeenCalledWith(url);
+    expect(mocks.showToast).toHaveBeenCalledWith('Link copied');
+  });
+
+  it('shows the URL when it cannot be copied', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await mountWith([publishedWorkshop]);
+
+    await clickButton(label);
+
+    expect(container.textContent).toContain(url);
+  });
+
+  it('opens the Studio profile from the rest of the card', async () => {
+    await mountWith([publishedWorkshop]);
+    await act(async () =>
+      container
+        .querySelector<HTMLAnchorElement>('a[href="/host/studio"]')
+        ?.click(),
+    );
+    expect(currentLocation).toBe('/host/studio');
   });
 });

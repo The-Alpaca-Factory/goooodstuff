@@ -22,6 +22,7 @@ import {
   type HostGuestMetrics,
 } from '../../utils/hostDashboardMetrics';
 import { CategoryIcon } from '../CategoryIcon';
+import { ShareFallbackLink } from './ShareFallbackLink';
 import type { Listing } from '../../types';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import {
@@ -234,14 +235,7 @@ export function HostListingCard({
         )}
       </div>
 
-      {shareFallbackLink && (
-        <div className="mt-2 rounded-2xl border border-border bg-background p-3 text-sm">
-          <p className="text-muted-foreground">{t('copyToShare')}</p>
-          <p className="mt-1 select-all break-all font-medium text-ink">
-            {shareFallbackLink}
-          </p>
-        </div>
-      )}
+      {shareFallbackLink && <ShareFallbackLink url={shareFallbackLink} />}
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-border/70 pt-2">
         <Link
