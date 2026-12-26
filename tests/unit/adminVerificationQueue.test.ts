@@ -150,6 +150,20 @@ afterEach(async () => {
 });
 
 describe('Host Verification queue', () => {
+  it('stores nothing with another User’s session and stays loading', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co');
+    localStorage.setItem('sb-x-auth-token', '{"user":{"id":"u2"}}');
+    mocks.listStudioApplications.mockResolvedValue(ok([app('a', 'pending')]));
+    await mount();
+    expect(mocks.listStudioApplications).toHaveBeenCalled();
+    expect(
+      client.getQueryData(['user', 'u1', 'admin', 'studioQueue']),
+    ).toBeUndefined();
+    expect(text()).toContain('Loading Studio applications');
+    localStorage.clear();
+    vi.unstubAllEnvs();
+  });
+
   it('sends no request and shows the restricted screen to a non-admin', async () => {
     setAuth({ dbProfile: { is_admin: false } });
     await mount();

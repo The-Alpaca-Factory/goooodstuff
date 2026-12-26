@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthSession } from '../store/auth';
 import { queryKeys } from '../lib/queryKeys';
 import { unwrapService } from '../lib/queryResult';
+import { ownRead } from '../lib/ownRead';
 import {
   fetchBookingById,
   fetchBookingHostContact,
@@ -20,8 +21,10 @@ export function useMyBookingsQuery() {
   const userId = user?.id ?? null;
   return useQuery({
     queryKey: queryKeys.userBookings(userId ?? ''),
-    queryFn: async () => {
-      const { bookings } = await unwrapService(fetchMyBookings());
+    queryFn: async (context) => {
+      const { bookings } = await unwrapService(
+        ownRead(context, () => fetchMyBookings()),
+      );
       if (userId) void saveBookingListOffline(userId, bookings);
       return bookings;
     },
@@ -52,9 +55,9 @@ export function useBookingQuery(
   const { refetchInterval } = options;
   const query = useQuery({
     queryKey: queryKeys.userBooking(userId ?? '', bookingId ?? ''),
-    queryFn: async () => {
+    queryFn: async (context) => {
       const { booking } = await unwrapService(
-        fetchBookingById(bookingId ?? ''),
+        ownRead(context, () => fetchBookingById(bookingId ?? '')),
       );
       if (userId && bookingId) {
         void saveBookingOffline(userId, bookingId, booking);
@@ -103,9 +106,9 @@ export function useBookingHostContactQuery(
   const userId = user?.id ?? null;
   return useQuery({
     queryKey: queryKeys.bookingHostContact(userId ?? '', bookingId ?? ''),
-    queryFn: async () => {
-      const { hostContact, error } = await fetchBookingHostContact(
-        bookingId ?? '',
+    queryFn: async (context) => {
+      const { hostContact, error } = await ownRead(context, () =>
+        fetchBookingHostContact(bookingId ?? ''),
       );
       if (error) return null;
       return hostContact;

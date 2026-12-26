@@ -13,6 +13,7 @@ import {
 import type { DbBookingRow } from '../../services/bookingsService';
 import { queryKeys } from '../../lib/queryKeys';
 import { unwrapService } from '../../lib/queryResult';
+import { ownRead } from '../../lib/ownRead';
 import type { Session } from '../../types';
 
 interface LiveListOptions {
@@ -39,7 +40,8 @@ export function useHostGuestsLiveList({
 
   const listingQuery = useQuery<ListingData>({
     queryKey: listingKey,
-    queryFn: () => unwrapService(fetchMyListingBySlug(slug ?? '')),
+    queryFn: (context) =>
+      unwrapService(ownRead(context, () => fetchMyListingBySlug(slug ?? ''))),
     enabled: listingEnabled,
     staleTime: 0,
   });
@@ -52,7 +54,10 @@ export function useHostGuestsLiveList({
   );
   const bookingsQuery = useQuery<BookingsData>({
     queryKey: bookingsKey,
-    queryFn: () => unwrapService(fetchListingBookingsForHost(listingId ?? '')),
+    queryFn: (context) =>
+      unwrapService(
+        ownRead(context, () => fetchListingBookingsForHost(listingId ?? '')),
+      ),
     enabled: listingEnabled && Boolean(listingId),
     staleTime: 0,
   });

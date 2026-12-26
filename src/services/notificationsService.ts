@@ -1,11 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { DbClient } from '../lib/supabase';
-import {
-  getOwnerError,
-  isSessionOfAnother,
-  NOT_OWNER_ERROR,
-  unwrapJoin,
-} from './serviceHelpers';
+import { getOwnerError, NOT_OWNER_ERROR, unwrapJoin } from './serviceHelpers';
 import { rowsFrom, type Result } from './typedSupabase';
 import type { NotificationItem } from '../utils/notificationText';
 
@@ -60,19 +55,14 @@ export function mapNotificationRow(row: DbNotificationRow): NotificationItem {
 }
 
 export async function fetchMyNotifications(
-  ownerId: string,
   client: DbClient = supabase,
-): Promise<Result<{ notifications: NotificationItem[]; notOwner?: boolean }>> {
+): Promise<Result<{ notifications: NotificationItem[] }>> {
   const { data, error } = await client
     .from('notifications')
     .select(NOTIFICATION_SELECT)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(NOTIFICATION_LIST_LIMIT);
-  // Checked after the answer, so a normal read starts as soon as before
-  if (await isSessionOfAnother(client, ownerId)) {
-    return { notifications: [], error: null, notOwner: true };
-  }
   if (error) return { notifications: [], error: error.message };
   return {
     notifications: rowsFrom<DbNotificationRow>(data).map(mapNotificationRow),
@@ -81,16 +71,12 @@ export async function fetchMyNotifications(
 }
 
 export async function fetchUnreadNotificationCount(
-  ownerId: string,
   client: DbClient = supabase,
-): Promise<Result<{ count: number; notOwner?: boolean }>> {
+): Promise<Result<{ count: number }>> {
   const { count, error } = await client
     .from('notifications')
     .select('id', { count: 'exact', head: true })
     .is('read_at', null);
-  if (await isSessionOfAnother(client, ownerId)) {
-    return { count: 0, error: null, notOwner: true };
-  }
   if (error) return { count: 0, error: error.message };
   return { count: count ?? 0, error: null };
 }

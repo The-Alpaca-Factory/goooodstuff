@@ -6,6 +6,7 @@ import { clearCheckoutSignIn } from '../checkout/checkout';
 import { track } from '../services/analytics';
 import { isEmailLinkSignIn } from '../utils/emailLinkSignIn';
 import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { waitForStoredAuthUser } from '../lib/storedAuthWait';
 
 // Read when the module loads, before supabase-js clears the tokens from the URL
 const OPENED_FROM_EMAIL_LINK =
@@ -29,6 +30,7 @@ export interface AuthSessionHandlers {
 
 export interface AuthSessionEnv {
   storedUserId: () => string | null;
+  waitForStoredUser?: typeof waitForStoredAuthUser;
   // Calls back each time the client may load, or the server may answer, now
   onRetrySignal?: (fn: () => void) => () => void;
 }
@@ -38,6 +40,7 @@ export const SESSION_WAIT_MS = 3000;
 
 const realEnv: AuthSessionEnv = {
   storedUserId: () => readStoredAuthUserId(),
+  waitForStoredUser: waitForStoredAuthUser,
   onRetrySignal: onRecoverySignal,
 };
 
@@ -78,6 +81,38 @@ export function startAuthSession(
     void handlers.hydrate(data.session.user.id);
   };
 
+  let cancelWait: (() => void) | null = null;
+
+  const applyEvent = (session: Session | null) => {
+    handlers.setSession(session);
+    connected();
+    if (session?.user) {
+      void handlers.hydrate(session.user.id);
+    } else {
+      handlers.clearAccount();
+    }
+    handlers.onSettled();
+  };
+
+  // A new User is published only once storage holds their session, so no read of theirs starts with the earlier token
+  const onAuthEvent = (session: Session | null) => {
+    // The latest event wins over one that still waits
+    cancelWait?.();
+    cancelWait = null;
+    const nextId = session?.user?.id;
+    if (nextId && nextId !== handlers.userId?.()) {
+      const stamp = handlers.signInStamp?.();
+      cancelWait =
+        env.waitForStoredUser?.(nextId, () => {
+          cancelWait = null;
+          // A sign-in or sign-out made meanwhile without an event is newer
+          if (handlers.signInStamp?.() === stamp) applyEvent(session);
+        }) ?? null;
+      if (cancelWait) return;
+    }
+    applyEvent(session);
+  };
+
   const start = () => {
     startupDone = false;
     const signInAtStart = handlers.signInStamp?.();
@@ -90,14 +125,7 @@ export function startAuthSession(
         } = loaded.auth.onAuthStateChange((_event, nextSession) => {
           // auth-js emits INITIAL_SESSION and SIGNED_IN while it restores the session; the start-up path owns that session so authLoading waits for the server check.
           if (!active || !startupDone) return;
-          handlers.setSession(nextSession ?? null);
-          connected();
-          if (nextSession?.user) {
-            void handlers.hydrate(nextSession.user.id);
-          } else {
-            handlers.clearAccount();
-          }
-          handlers.onSettled();
+          onAuthEvent(nextSession ?? null);
         });
         unsubscribe = () => subscription.unsubscribe();
 
@@ -243,6 +271,7 @@ export function startAuthSession(
 
   return () => {
     active = false;
+    cancelWait?.();
     stopRetrySignals?.();
     unsubscribe?.();
   };

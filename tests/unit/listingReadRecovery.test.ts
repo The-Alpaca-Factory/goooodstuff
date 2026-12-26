@@ -364,3 +364,13 @@ describe('Listing page: a failed Reviews read (#727)', () => {
     expect(text()).toContain('Lovely class');
   });
 });
+
+it('stores no review eligibility from another User’s session (#801)', async () => {
+  localStorage.setItem('sb-x-auth-token', '{"user":{"id":"u2"}}');
+  await open('/listings/pottery');
+  expect(m.eligibility).toHaveBeenCalled();
+  expect(
+    queryClient.getQueryData(['user', 'u1', 'reviewEligibility', 'l1']),
+  ).toBeUndefined();
+  localStorage.clear();
+});

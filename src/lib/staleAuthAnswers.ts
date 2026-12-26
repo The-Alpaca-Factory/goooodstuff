@@ -66,7 +66,7 @@ function isSignInRequest(url: URL): boolean {
 }
 
 // The write test of auth-js: when it fails, auth-js keeps the session in memory
-function storageWorks(): boolean {
+export function storageWorks(): boolean {
   try {
     window.localStorage.setItem('gs-storage-test', '1');
     window.localStorage.removeItem('gs-storage-test');

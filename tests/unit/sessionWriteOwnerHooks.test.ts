@@ -12,7 +12,6 @@ import { createQueryClient } from '../../src/lib/queryClient';
 
 const mocks = vi.hoisted(() => ({
   user: { id: 'u1' },
-  fetchUnreadNotificationCount: vi.fn(),
   markNotificationRead: vi.fn(async () => ({ error: null })),
   markAllNotificationsRead: vi.fn(async () => ({ error: null })),
   deleteEmptyUser: vi.fn(),
@@ -27,7 +26,6 @@ vi.mock('../../src/store/appStore', () => ({
 }));
 vi.mock('../../src/checkout/checkout', () => ({ holdCheckout: vi.fn() }));
 vi.mock('../../src/services/notificationsService', () => ({
-  fetchUnreadNotificationCount: mocks.fetchUnreadNotificationCount,
   markNotificationRead: mocks.markNotificationRead,
   markAllNotificationsRead: mocks.markAllNotificationsRead,
 }));
@@ -35,7 +33,7 @@ vi.mock('../../src/services/deleteEmptyUserService', () => ({
   deleteEmptyUser: mocks.deleteEmptyUser,
 }));
 
-const { useMarkNotificationsRead, useUnreadNotificationCount } =
+const { useMarkNotificationsRead } =
   await import('../../src/hooks/useNotifications');
 const { useExistingAccount } =
   await import('../../src/hooks/useExistingAccount');
@@ -90,31 +88,6 @@ describe('the User who pressed the button (#788)', () => {
       expect(write).toHaveBeenCalledWith(...args);
     },
   );
-
-  it('stores nothing from a read with another User’s session', async () => {
-    mocks.user = { id: 'u1' };
-    mocks.fetchUnreadNotificationCount.mockResolvedValueOnce({
-      count: 2,
-      error: null,
-    });
-    const hook = await renderHook(() => useUnreadNotificationCount());
-    await act(flush);
-    expect(hook.value.data).toBe(2);
-
-    mocks.fetchUnreadNotificationCount.mockResolvedValue({
-      count: 9,
-      error: null,
-      notOwner: true,
-    });
-    await act(async () => {
-      await hook.value.refetch();
-      await flush();
-    });
-    expect(mocks.fetchUnreadNotificationCount).toHaveBeenLastCalledWith('u1');
-    expect(hook.value.data).toBe(2);
-    expect(hook.value.isError).toBe(false);
-    expect(hook.value.fetchStatus).toBe('idle');
-  });
 
   it('removes no User and shows no error when the session is another User’s', async () => {
     mocks.user = { id: 'u1' };

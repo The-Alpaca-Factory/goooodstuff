@@ -9,6 +9,7 @@ import {
   listingReviewsQueryOptions,
 } from '../services/listingPrefetch';
 import { queryKeys } from '../lib/queryKeys';
+import { ownRead } from '../lib/ownRead';
 import { unwrapService } from '../lib/queryResult';
 import { NOT_OWNER_ERROR } from '../services/serviceHelpers';
 import {
@@ -149,7 +150,10 @@ export default function ListingDetailPage() {
   const eligibilityKey = queryKeys.reviewEligibility(userId, listingId ?? '');
   const eligibilityQuery = useQuery({
     queryKey: eligibilityKey,
-    queryFn: () => unwrapService(getReviewEligibility(listingId ?? '')),
+    queryFn: (context) =>
+      unwrapService(
+        ownRead(context, () => getReviewEligibility(listingId ?? '')),
+      ),
     enabled: Boolean(listingId && userId),
     // Read on every visit, as before: a Review or a Booking elsewhere changes the answer
     gcTime: 0,

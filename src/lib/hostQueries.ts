@@ -5,6 +5,7 @@ import {
 } from '@tanstack/react-query';
 import { queryKeys } from './queryKeys';
 import { unwrapService } from './queryResult';
+import { ownRead } from './ownRead';
 import type { StudioRow } from './supabase';
 import { fetchHostStudioBookingSummaries } from '../services/hostGuestsService';
 import {
@@ -26,14 +27,16 @@ export type HostListingData = Omit<FetchMyListingResult, 'error'>;
 export const hostStudioQuery = (userId: string) =>
   queryOptions({
     queryKey: queryKeys.hostStudio(userId),
-    queryFn: () => unwrapService(fetchMyStudio()),
+    queryFn: (context) =>
+      unwrapService(ownRead(context, () => fetchMyStudio())),
     staleTime: 0,
   });
 
 export const hostListingsQuery = (userId: string) =>
   queryOptions({
     queryKey: queryKeys.hostListings(userId),
-    queryFn: () => unwrapService(fetchMyStudioListings()),
+    queryFn: (context) =>
+      unwrapService(ownRead(context, () => fetchMyStudioListings())),
     staleTime: 0,
   });
 
@@ -41,14 +44,18 @@ export const hostListingsQuery = (userId: string) =>
 export const hostListingQuery = (userId: string, slug: string) =>
   queryOptions({
     queryKey: queryKeys.hostListing(userId, slug),
-    queryFn: () => unwrapService(fetchMyListingBySlug(slug)),
+    queryFn: (context) =>
+      unwrapService(ownRead(context, () => fetchMyListingBySlug(slug))),
     staleTime: 0,
   });
 
 export const hostBookingSummariesQuery = (userId: string, studioId: string) =>
   queryOptions({
     queryKey: queryKeys.hostBookingSummaries(userId, studioId),
-    queryFn: () => unwrapService(fetchHostStudioBookingSummaries(studioId)),
+    queryFn: (context) =>
+      unwrapService(
+        ownRead(context, () => fetchHostStudioBookingSummaries(studioId)),
+      ),
     staleTime: 0,
   });
 
