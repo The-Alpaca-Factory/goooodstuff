@@ -55,7 +55,7 @@ describe('#752: Users with no email', () => {
     studioIds.push(studioId);
 
     const request = { verificationLink: 'https://instagram.com/phoneonly' };
-    const submitted = await submitStudioVerification(request, asHost);
+    const submitted = await submitStudioVerification(host.id, request, asHost);
     expect(submitted.error).toBeNull();
     expect(submitted.notification.sent).toBe(true);
 
@@ -63,7 +63,7 @@ describe('#752: Users with no email', () => {
     expect(rejected.error).toBeNull();
     expect(rejected.notification).toEqual({ sent: false, mode: 'skipped' });
 
-    await submitStudioVerification(request, asHost);
+    await submitStudioVerification(host.id, request, asHost);
     const approved = await approveStudio(studioId, asAdmin);
     expect(approved.error).toBeNull();
     expect(approved.notification).toEqual({ sent: false, mode: 'skipped' });

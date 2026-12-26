@@ -306,6 +306,7 @@ describe('submitStudioVerification service', () => {
     const client = makeFakeSupabaseClient(state);
 
     const res = await submitStudioVerification(
+      'user-1',
       {
         verificationLink: ' https://instagram.com/ariclay ',
         verificationNote: '  Open weekends  ',
@@ -355,6 +356,7 @@ describe('submitStudioVerification service', () => {
     const client = makeFakeSupabaseClient(state);
 
     const res = await submitStudioVerification(
+      'user-1',
       { verificationLink: 'https://facebook.com/ariclay' },
       {
         client,
@@ -383,6 +385,7 @@ describe('submitStudioVerification service', () => {
       listFilters: [],
     };
     const noUserRes = await submitStudioVerification(
+      'user-1',
       { verificationLink: 'https://instagram.com/ariclay' },
       {
         client: makeFakeSupabaseClient(noUserState),
@@ -400,6 +403,7 @@ describe('submitStudioVerification service', () => {
       listFilters: [],
     };
     const noStudioRes = await submitStudioVerification(
+      'user-1',
       { verificationLink: 'https://instagram.com/ariclay' },
       {
         client: makeFakeSupabaseClient(noStudioState),
@@ -417,6 +421,7 @@ describe('submitStudioVerification service', () => {
       listFilters: [],
     };
     const approvedRes = await submitStudioVerification(
+      'user-1',
       { verificationLink: 'https://instagram.com/ariclay' },
       {
         client: makeFakeSupabaseClient(approvedState),
@@ -435,6 +440,7 @@ describe('submitStudioVerification service', () => {
       listFilters: [],
     };
     const pendingRes = await submitStudioVerification(
+      'user-1',
       { verificationLink: 'https://instagram.com/ariclay' },
       {
         client: makeFakeSupabaseClient(pendingState),

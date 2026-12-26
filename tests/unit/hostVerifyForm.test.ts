@@ -330,11 +330,14 @@ describe('Host Verification form: submitting', () => {
     await type(LINK, ' https://good.example.com ');
     await type(NOTE, '  Hello  ');
     await submit();
-    expect(mocks.submitStudioVerification).toHaveBeenCalledExactlyOnceWith({
-      verificationLink: 'https://good.example.com',
-      verificationNote: 'Hello',
-      contact: '@ariclay',
-    });
+    expect(mocks.submitStudioVerification).toHaveBeenCalledExactlyOnceWith(
+      'u1',
+      {
+        verificationLink: 'https://good.example.com',
+        verificationNote: 'Hello',
+        contact: '@ariclay',
+      },
+    );
     expect(mocks.refreshProfileAndStudio).toHaveBeenCalledTimes(1);
     expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(
       'Studio submitted for Host Verification',
@@ -351,6 +354,7 @@ describe('Host Verification form: submitting', () => {
     await type(NOTE, '   ');
     await submit();
     expect(mocks.submitStudioVerification).toHaveBeenCalledWith(
+      'u1',
       expect.objectContaining({ verificationNote: null }),
     );
   });

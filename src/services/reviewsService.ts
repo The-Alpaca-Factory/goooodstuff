@@ -1,4 +1,5 @@
 import { getSessionUser } from '../lib/sessionUser';
+import { getOwnerError, NOT_OWNER_ERROR } from './serviceHelpers';
 import { supabase } from '../lib/supabase';
 import { REVIEW_COLUMNS } from './listingQuery';
 import type { ListingReview } from '../types';
@@ -296,6 +297,7 @@ export async function getReviewEligibility(
 }
 
 export async function submitListingReview(
+  ownerId: string,
   listingId: string,
   rating: number,
   comment = '',
@@ -316,6 +318,16 @@ export async function submitListingReview(
       review: null,
       error: 'Please choose a rating between 1 and 5 stars.',
     };
+  }
+
+  const ownerError = await getOwnerError(
+    client,
+    ownerId,
+    'Authentication required to submit a review',
+    NOT_OWNER_ERROR,
+  );
+  if (ownerError) {
+    return { review: null, error: ownerError };
   }
 
   const { data, error } = await client.rpc('submit_listing_review', {

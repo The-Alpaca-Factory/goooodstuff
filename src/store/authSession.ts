@@ -19,6 +19,8 @@ export interface AuthSessionHandlers {
   onSettled: () => void;
   // A new value after each sign-in and sign-out made outside this start-up
   signInStamp?: () => unknown;
+  // The User the tab shows now
+  userId?: () => string | null;
   // A saved session that cannot be refreshed with no connection: the User is not signed out, only without a fresh token
   onOfflineSession?: (userId: string) => void;
   // Set while the app could not connect. The retry answers false when the client still cannot load; null once connected.
@@ -99,60 +101,111 @@ export function startAuthSession(
         });
         unsubscribe = () => subscription.unsubscribe();
 
-        const read = loaded.auth.getSession();
-        // Whatever navigator.onLine says: a weak signal or a captive portal also stalls the refresh
-        let waitTimer: ReturnType<typeof setTimeout> | undefined;
-        const result = await Promise.race([
-          read,
-          new Promise<null>((resolve) => {
-            waitTimer = setTimeout(() => resolve(null), SESSION_WAIT_MS);
-          }),
-        ]).finally(() => clearTimeout(waitTimer));
-        if (!active) return;
-        // A sign-in or sign-out during the read is newer than its answer. auth-js holds its events back while it starts, so no event tells this.
-        if (handlers.signInStamp?.() !== signInAtStart) {
-          startupDone = true;
-          connected();
-          handlers.onSettled();
-          return;
-        }
-        const initialSession = result?.data.session ?? null;
-        // No session and no verdict from the server: a saved session may wait for a connection
-        const noVerdict =
-          !initialSession &&
-          (result === null ||
-            (result.error != null && !isInvalidAuthSessionError(result.error)));
-        const storedUserId = noVerdict ? env.storedUserId() : null;
-        if (storedUserId) {
-          handlers.setSession(null);
-          handlers.onOfflineSession?.(storedUserId);
-          startupDone = true;
-          disconnected();
-          handlers.onSettled();
-          return;
-        }
-        handlers.setSession(initialSession);
-        connected();
-        if (initialSession?.user) {
-          if (openedFromEmailLink)
-            track('login_completed', { method: 'email_link' });
-          const [, userCheck] = await Promise.all([
-            handlers.hydrate(initialSession.user.id),
-            // A failed check (offline) keeps the session; only an invalid-session error signs out
-            loaded.auth.getUser().catch(() => null),
-          ]);
+        // One limit for all session reads of a start-up. Null when it ran out.
+        let waitLeft = SESSION_WAIT_MS;
+        const readSession = async () => {
+          const read = loaded.auth.getSession();
+          const startedAt = Date.now();
+          let waitTimer: ReturnType<typeof setTimeout> | undefined;
+          // Whatever navigator.onLine says: a weak signal or a captive portal also stalls the refresh
+          return Promise.race([
+            read,
+            new Promise<null>((resolve) => {
+              waitTimer = setTimeout(() => {
+                waitLeft = 0;
+                resolve(null);
+              }, waitLeft);
+            }),
+          ]).finally(() => {
+            clearTimeout(waitTimer);
+            waitLeft = Math.max(0, waitLeft - (Date.now() - startedAt));
+          });
+        };
+
+        // Events are ignored until start-up ends, so another tab may have changed the User meanwhile
+        const storedUserIsNot = async (userId: string | null) => {
+          const storedId = env.storedUserId();
+          if (storedId) return storedId !== userId;
+          // auth-js is stalled: settle now, and the later auth event applies
+          if (waitLeft === 0) return false;
+          // Also null with blocked storage, where only the client holds the session
+          const result = await readSession();
+          return (
+            result !== null && (result.data.session?.user.id ?? null) !== userId
+          );
+        };
+
+        let signInAtRead = signInAtStart;
+        let shownId: string | null | undefined;
+        // A rejected session that stays saved must not be taken again
+        let rejectedId: string | undefined;
+        // One more pass for each User change during start-up
+        for (;;) {
+          const result = await readSession();
           if (!active) return;
-          if (userCheck && isInvalidAuthSessionError(userCheck.error)) {
-            clearCheckoutSignIn();
-            // Local sign-out only clears storage; app state is reset right below either way
-            await loaded.auth.signOut({ scope: 'local' }).catch(() => null);
+          // A sign-in or sign-out during the read is newer than its answer. auth-js holds its events back while it starts, so no event tells this.
+          if (handlers.signInStamp?.() !== signInAtRead) {
+            connected();
+            shownId = handlers.userId?.();
+            if (shownId === undefined || !(await storedUserIsNot(shownId)))
+              break;
             if (!active) return;
-            handlers.setSession(null);
-            handlers.clearAccount();
-            handlers.onForcedSignOut();
+            signInAtRead = handlers.signInStamp?.();
+            continue;
           }
-        } else {
-          handlers.clearAccount();
+          const session = result?.data.session ?? null;
+          // No session and no verdict from the server: a saved session may wait for a connection
+          const noVerdict =
+            !session &&
+            (result === null ||
+              (result.error != null &&
+                !isInvalidAuthSessionError(result.error)));
+          const storedUserId = noVerdict ? env.storedUserId() : null;
+          if (storedUserId) {
+            handlers.setSession(null);
+            handlers.onOfflineSession?.(storedUserId);
+            startupDone = true;
+            disconnected();
+            handlers.onSettled();
+            return;
+          }
+          const readId = session?.user?.id ?? null;
+          if (readId === shownId || (readId && readId === rejectedId)) break;
+          shownId = readId;
+          handlers.setSession(session);
+          connected();
+          if (session?.user) {
+            if (openedFromEmailLink && signInAtRead === signInAtStart)
+              track('login_completed', { method: 'email_link' });
+            const [, userCheck] = await Promise.all([
+              handlers.hydrate(session.user.id),
+              // A failed check (offline) keeps the session; only an invalid-session error signs out
+              loaded.auth.getUser().catch(() => null),
+            ]);
+            if (!active) return;
+            // The verdict is about the session read above, so it must not end another User's. Nothing saved is no other User: auth-js removes a rejected session itself.
+            const savedId = env.storedUserId();
+            if (
+              userCheck &&
+              isInvalidAuthSessionError(userCheck.error) &&
+              (savedId === null || savedId === readId)
+            ) {
+              clearCheckoutSignIn();
+              // Local sign-out only clears storage; app state is reset right below either way
+              await loaded.auth.signOut({ scope: 'local' }).catch(() => null);
+              if (!active) return;
+              handlers.setSession(null);
+              handlers.clearAccount();
+              handlers.onForcedSignOut();
+              rejectedId = session.user.id;
+              shownId = null;
+            }
+          } else {
+            handlers.clearAccount();
+          }
+          if (!(await storedUserIsNot(shownId))) break;
+          if (!active) return;
+          signInAtRead = handlers.signInStamp?.();
         }
         if (active) {
           startupDone = true;

@@ -55,6 +55,7 @@ vi.mock('../../src/services/reviewsService', async (orig) => ({
   submitListingReview: mocks.submitReview,
 }));
 
+import { NOT_OWNER_ERROR } from '../../src/services/serviceHelpers';
 import ListingDetailPage from '../../src/pages/ListingDetailPage';
 import BookingDatePage from '../../src/pages/BookingDatePage';
 import BookingReviewPage from '../../src/pages/BookingReviewPage';
@@ -569,6 +570,32 @@ describe('Listing page: Review', () => {
     expect(
       queryClient.getQueryCache().findAll({ queryKey: ['user', 'u1'] }),
     ).toHaveLength(0);
+  });
+
+  it('shows no toast when the submit is refused for another User', async () => {
+    mocks.submitReview.mockResolvedValue({
+      review: null,
+      error: NOT_OWNER_ERROR,
+    });
+    mocks.eligibility.mockResolvedValue({
+      eligibility: { canSubmit: true, hasReviewed: false },
+      error: null,
+    });
+    await open('/listings/pottery?tab=review');
+    const star = container.querySelector(
+      '[aria-label="Rate 4 out of 5 stars"]',
+    ) as HTMLElement;
+    await act(async () => star.click());
+    await act(async () => {
+      container
+        .querySelector('form')!
+        .dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        );
+    });
+    await flush();
+    expect(mocks.submitReview).toHaveBeenCalledWith('u1', 'l1', 4, '');
+    expect(mocks.showToast).not.toHaveBeenCalled();
   });
 
   it('keeps the form when the submit fails', async () => {

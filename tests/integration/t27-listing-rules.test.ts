@@ -202,7 +202,10 @@ describe('#693: deleting a Listing keeps its Bookings', () => {
       hostName: 'Unapproved Lab',
       mapUrl: mapsUrl,
     });
-    const { notifications } = await fetchMyNotifications(guest.client);
+    const { notifications } = await fetchMyNotifications(
+      guest.id,
+      guest.client,
+    );
     expect(notifications[0]?.studioName).toBe('Unapproved Lab');
 
     for (const client of [stranger.client, createAnonClient()]) {
