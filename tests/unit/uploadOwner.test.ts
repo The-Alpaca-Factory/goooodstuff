@@ -282,8 +282,11 @@ describe('a Listing save with an inline image', () => {
   const database = (userId: string) =>
     recordingClient((call) => {
       if (call.target === 'from:studios') return ok({ id: 's1' });
-      if (call.target === 'from:listings') return fail('stop after the write');
-      return ok([]);
+      if (call.target !== 'from:listings') return ok([]);
+      if (call.ops.some(([op]) => op === 'insert' || op === 'update')) {
+        return fail('stop after the write');
+      }
+      return ok({ id: 'l1', status: 'paused' });
     }, userId);
   const withStorage = (client: object) =>
     Object.assign(client, {
