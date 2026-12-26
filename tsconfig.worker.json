@@ -42,6 +42,7 @@
     "src/utils/listingSort.ts",
     "src/utils/listingVideo.ts",
     "src/utils/navigation.ts",
+    "src/checkout/savedDetails.ts",
     "src/data/listings.ts",
     "src/utils/slipCheck.ts",
     "src/utils/url.ts",

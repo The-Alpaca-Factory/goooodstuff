@@ -73,7 +73,10 @@ vi.mock('../../src/lib/supabase', () => ({
   getSupabase: vi.fn(),
 }));
 
-import { holdCheckout } from '../../src/checkout/checkout';
+import {
+  dropCheckoutOnSignOut,
+  holdCheckout,
+} from '../../src/checkout/checkout';
 import {
   confirmDeviceUser,
   signOutDeviceUser,
@@ -87,6 +90,7 @@ import {
 import BookingPayPage from '../../src/pages/BookingPayPage';
 import BookingReviewPage from '../../src/pages/BookingReviewPage';
 import { createSupabaseBookingActions } from '../../src/services/bookingActions';
+import { getGuestDetails } from '../../src/utils/navigation';
 
 const session: Session = {
   id: 's1',
@@ -218,6 +222,8 @@ async function press(label: RegExp) {
   await act(async () => button.click());
 }
 
+const carriedOn = () => getGuestDetails(lastState);
+
 const owned = {
   guest: {
     name: 'Typed',
@@ -229,6 +235,7 @@ const owned = {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -489,7 +496,7 @@ describe('A confirmed User whose session ends (#784)', () => {
       signedOut();
       await open('pay', owned);
       await press(/back to review/i);
-      expect(lastState).toMatchObject(owned);
+      expect(carriedOn()).toMatchObject(owned.guest);
       await reopen('review', lastState);
       expect(values()).toEqual(['', '', '']);
       await becomes(id, db);
@@ -504,7 +511,7 @@ describe('A confirmed User whose session ends (#784)', () => {
     expect(values()).toEqual(['', '', '']);
     await press(/back to date/i);
     const older = lastState;
-    expect(older).toMatchObject(owned);
+    expect(getGuestDetails(older)).toMatchObject(owned.guest);
     await reopen('review', older);
     await becomes('a', A);
     expect(values()).toEqual(typed);
@@ -518,7 +525,7 @@ describe('A confirmed User whose session ends (#784)', () => {
     await becomes(null);
     expect(payContact()).toBe('');
     await press(/back to review/i);
-    expect(lastState).toMatchObject(owned);
+    expect(carriedOn()).toMatchObject(owned.guest);
   });
 
   it.each([
@@ -531,7 +538,7 @@ describe('A confirmed User whose session ends (#784)', () => {
     mocks.dbProfile = {};
     await open('pay', { guest });
     await press(/back to review/i);
-    expect(JSON.stringify(lastState)).not.toContain('Typed');
+    expect(JSON.stringify(carriedOn())).not.toContain('Typed');
   });
 
   it('gives them to nobody else through an account change', async () => {
@@ -551,7 +558,7 @@ describe('A confirmed User whose session ends (#784)', () => {
     await open('review', owned);
     expect(values()).toEqual(['', '', '']);
     await press(/back to date/i);
-    expect(JSON.stringify(lastState)).not.toContain('Typed');
+    expect(JSON.stringify(carriedOn())).not.toContain('Typed');
     // The first entry is still A's, so A alone gets them
     await reopen('review', owned);
     await becomes('a', A);
@@ -571,9 +578,7 @@ describe('A confirmed User whose session ends (#784)', () => {
       'n1',
     );
     await open('review', undefined, '&handoff=n1');
-    expect(lastState).toMatchObject({
-      guest: { name: 'Typed', ownerId: 'a' },
-    });
+    expect(carriedOn()).toMatchObject({ name: 'Typed', ownerId: 'a' });
   });
 });
 
@@ -629,7 +634,7 @@ describe('Details typed beside the unseen ones (#784)', () => {
     await typeAfterSessionEnd();
     await becomes(id, db);
     await press(/back to review/i);
-    expect(JSON.stringify(lastState).includes('Nuts')).toBe(id === 'a');
+    expect(JSON.stringify(carriedOn()).includes('Nuts')).toBe(id === 'a');
     await reopen('review', lastState);
     expect(values()).toEqual(shown);
   });
@@ -657,7 +662,7 @@ describe('Details typed beside the unseen ones (#784)', () => {
     await open('pay', undefined, copy + code);
     await becomes(id, db);
     await press(/back to review/i);
-    expect(JSON.stringify(lastState).includes('Nuts')).toBe(id === 'a');
+    expect(JSON.stringify(carriedOn()).includes('Nuts')).toBe(id === 'a');
     await reopen('review', lastState);
     expect(values()).toEqual(shown);
   });
@@ -702,8 +707,10 @@ describe('Details typed beside the unseen ones (#784)', () => {
     await open('pay', { guest });
     await becomes(null);
     await press(/back to review/i);
-    expect(lastState).toMatchObject({
-      guest: { name: 'Typed', note: 'Nuts', ownerId: 'a' },
+    expect(carriedOn()).toMatchObject({
+      name: 'Typed',
+      note: 'Nuts',
+      ownerId: 'a',
     });
   });
 });
@@ -781,7 +788,7 @@ describe('While auth loads with only a saved session (#784)', () => {
     await settle();
     expect(payContact()).toBeUndefined();
     await press(/back to review/i);
-    expect(JSON.stringify(lastState)).toContain('0833333333');
+    expect(JSON.stringify(carriedOn())).toContain('0833333333');
   });
 
   it('shows the Pay contact field after settling with nothing carried', async () => {
@@ -824,8 +831,8 @@ describe('Details of an earlier User in history (#784)', () => {
     await open('pay', owned);
     expect(payContact()).toBe('0822222222');
     await press(/back to review/i);
-    expect(JSON.stringify(lastState)).not.toContain('Typed');
-    expect(JSON.stringify(lastState)).not.toContain('Nuts');
+    expect(JSON.stringify(carriedOn())).not.toContain('Typed');
+    expect(JSON.stringify(carriedOn())).not.toContain('Nuts');
   });
 });
 
@@ -911,5 +918,70 @@ describe('Free Booking during a User change (#784)', () => {
     expect(result.booking).toBeNull();
     expect(result.error).toBeTruthy();
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('History state holds no details (#830)', () => {
+  const inTab = () => {
+    const saved = Object.values({ ...sessionStorage }).join();
+    return `${JSON.stringify(lastState)} ${saved}`;
+  };
+
+  async function pressLink(selector: string) {
+    const el = container.querySelector(selector) as HTMLElement;
+    await act(async () => el.click());
+  }
+
+  it('from Review to Pay, and nothing is left after a chosen sign-out', async () => {
+    mocks.listing = paid();
+    await open('review');
+    await typeAll();
+    await press(/back to date/i);
+    expect(JSON.stringify(lastState)).not.toMatch(/Typed|0833333333|Nuts/);
+    const entry = lastState;
+    await reopen('review', entry);
+    expect(values()).toEqual(['Typed', '0833333333', 'Nuts']);
+    act(() => root.unmount());
+    root = createRoot(container);
+    dropCheckoutOnSignOut();
+    await becomes(null);
+    await reopen('review', entry);
+    expect(values()).toEqual(['', '', '']);
+    expect(inTab()).not.toMatch(/Typed|0833333333|Nuts/);
+    await becomes('a', A);
+    expect(values()).toEqual(['Ann', '0811111111', '']);
+  });
+
+  it('saves nothing while someone types, only when they move on', async () => {
+    await open('review');
+    await typeAll();
+    expect(sessionStorage.length).toBe(0);
+    await pressLink('a[href*="/book?"]');
+    expect(carriedOn()).toMatchObject(owned.guest);
+    expect(JSON.stringify(lastState)).not.toContain('Typed');
+  });
+
+  it('an open page saves nothing of a User who chose to sign out', async () => {
+    await open('review', owned);
+    await type('#booking-guest-note', 'Shellfish');
+    // In another tab
+    dropCheckoutOnSignOut();
+    await becomes(null);
+    await press(/back to date/i);
+    expect(carriedOn()).toEqual({});
+    expect(inTab()).not.toMatch(/Typed|0833333333|Nuts|Shellfish/);
+  });
+
+  it('an earlier chosen sign-out does not count for a session that ends later', async () => {
+    mocks.userId = null;
+    mocks.storedId = null;
+    mocks.dbProfile = null;
+    await open('review');
+    dropCheckoutOnSignOut();
+    await becomes('a', A);
+    await typeAll();
+    await becomes(null);
+    await press(/back to date/i);
+    expect(carriedOn()).toMatchObject(owned.guest);
   });
 });

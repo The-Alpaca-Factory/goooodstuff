@@ -1,15 +1,15 @@
-import { Link } from 'react-router-dom';
 import type { ListingNavState } from '../../utils/navigation';
+import { CheckoutStepLink } from './CheckoutStepLink';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface FreeListingNoticeProps {
   reviewUrl: string;
-  navState: ListingNavState;
+  getNavState: () => ListingNavState;
 }
 
 export function FreeListingNotice({
   reviewUrl,
-  navState,
+  getNavState,
 }: FreeListingNoticeProps) {
   const { t } = useBookingTranslation();
   return (
@@ -20,13 +20,13 @@ export function FreeListingNotice({
       <p className="mt-1 text-[12px] text-muted-foreground">
         {t('pay.freeBody')}
       </p>
-      <Link
+      <CheckoutStepLink
         to={reviewUrl}
-        state={navState}
+        getState={getNavState}
         className="gs-btn mt-3 w-full bg-brand px-4 text-brand-foreground"
       >
         {t('pay.freeCta')}
-      </Link>
+      </CheckoutStepLink>
     </div>
   );
 }

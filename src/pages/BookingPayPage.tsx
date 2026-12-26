@@ -449,10 +449,11 @@ export default function BookingPayPage() {
     navigate(signIn.to, { state: signIn.state });
   };
   // Going back to Review keeps the details the Guest entered
-  const reviewNavState = createListingNavState(
-    origin,
-    stamp(updateCheckout(guestFromState, guestContact)),
-  );
+  const reviewNavState = () =>
+    createListingNavState(
+      origin,
+      stamp(updateCheckout(guestFromState, guestContact)),
+    );
 
   // No Session or time in it, so the date step opens on one that can be booked
   const chooseParams = new URLSearchParams({
@@ -564,7 +565,7 @@ export default function BookingPayPage() {
     if (isFreeCheckout && !unresolved) {
       navigate(`/listings/${listing.slug}/review?${reviewParams.toString()}`, {
         replace: true,
-        state: reviewNavState,
+        state: reviewNavState(),
       });
       return;
     }
@@ -751,7 +752,7 @@ export default function BookingPayPage() {
               `/listings/${listing.slug}/review?${reviewParams.toString()}`,
               {
                 replace: true,
-                state: reviewNavState,
+                state: reviewNavState(),
               },
             )
           }
@@ -801,7 +802,7 @@ export default function BookingPayPage() {
                 unavailable === 'order' ? reviewParams : chooseParams;
               navigate(`/listings/${listing.slug}/book?${params.toString()}`, {
                 replace: true,
-                state: reviewNavState,
+                state: reviewNavState(),
               });
             }}
           />
@@ -822,7 +823,7 @@ export default function BookingPayPage() {
             {isFreeCheckout && (
               <FreeListingNotice
                 reviewUrl={`/listings/${listing.slug}/review?${reviewParams.toString()}`}
-                navState={reviewNavState}
+                getNavState={reviewNavState}
               />
             )}
 

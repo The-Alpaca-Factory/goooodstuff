@@ -313,7 +313,7 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
     await page.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slugPath()}/pay`));
 
-    // The session ends while the Guest is on Pay; the details stay in history state
+    // The session ends while the Guest is on Pay; the details stay with the history entry
     await page.evaluate((key) => {
       window.localStorage.removeItem(key);
       window.name = 'signed-out';
@@ -340,6 +340,44 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
       GUEST_CONTACT,
     );
     await expect(page.locator('#booking-guest-note')).toHaveValue(GUEST_NOTE);
+  });
+
+  test('after Sign out, no history entry gives the details (#830)', async ({
+    page,
+  }) => {
+    await fillReview(page);
+    await page.getByRole('button', { name: 'SIGN IN TO BOOK' }).click();
+    await page.locator('#login-email').fill(guestEmail);
+    await page.locator('#login-password').fill(guestPassword);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expectReviewKept(page);
+    await page.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
+    await expect(page).toHaveURL(new RegExp(`/listings/${slugPath()}/pay`));
+    const held = () =>
+      page.evaluate(() =>
+        JSON.stringify([
+          window.history.state,
+          { ...sessionStorage },
+          { ...localStorage },
+        ]),
+      );
+    expect(await held()).toContain(GUEST_NOTE);
+
+    await page.goto('/profile');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/discover/);
+    for (const step of ['pay', 'review']) {
+      await page.goBack();
+      if (step === 'pay' && !page.url().includes('/pay')) await page.goBack();
+      await expect(page).toHaveURL(
+        new RegExp(`/listings/${slugPath()}/${step}`),
+      );
+      const text = await held();
+      for (const detail of [GUEST_NAME, GUEST_CONTACT, GUEST_NOTE]) {
+        expect(text).not.toContain(detail);
+      }
+    }
+    await expect(page.locator('#booking-guest-note')).toHaveValue('');
   });
 
   test('Review, back to the date step, then Review keeps the details (#690)', async ({

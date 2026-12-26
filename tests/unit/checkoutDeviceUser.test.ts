@@ -48,6 +48,10 @@ import { createQueryClient } from '../../src/lib/queryClient';
 import { AuthProvider } from '../../src/store/AuthContext';
 import { useAuthSession } from '../../src/store/auth';
 import { saveGuestHandoff } from '../../src/checkout/guestHandoff';
+import {
+  createListingNavState,
+  getGuestDetails,
+} from '../../src/utils/navigation';
 
 let root: Root;
 let signOutAuth: () => Promise<void>;
@@ -103,6 +107,28 @@ describe('sign-out chosen in the app (#784)', () => {
     expect(localStorage.getItem('goooodstuff_guest_handoff_v2')).not.toBeNull();
     await act(() => signOutAuth());
     expect(localStorage.getItem('goooodstuff_guest_handoff_v2')).toBeNull();
+  });
+
+  it('removes the details behind each history entry (#830)', async () => {
+    const state = createListingNavState('/discover', {
+      name: 'Ann',
+      ownerId: 'a',
+    });
+    await act(() => signOutAuth());
+    expect(getGuestDetails(state)).toEqual({});
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('Ann');
+  });
+
+  it('keeps them when the session ends by itself (#830)', async () => {
+    const guest = { name: 'Ann', ownerId: 'a' };
+    const state = createListingNavState('/discover', guest);
+    await act(async () => {
+      handlers().setSession({ user: { id: 'a' } } as never);
+      handlers().setSession(null);
+      handlers().clearAccount();
+      handlers().onSettled();
+    });
+    expect(getGuestDetails(state)).toEqual(guest);
   });
 });
 

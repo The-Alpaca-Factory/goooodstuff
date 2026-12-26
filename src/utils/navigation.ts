@@ -1,3 +1,5 @@
+import { readDetails, saveDetails } from '../checkout/savedDetails';
+
 type TabOrigin = '/discover' | '/profile' | '/bookings' | '/host';
 
 // Where the Back control of a Studio Schedule can go; a Listing path carries its own tab as `?from=`
@@ -22,8 +24,8 @@ export interface GuestDetails {
 
 export interface ListingNavState {
   from?: ListingOrigin;
-  // Kept in history state, not the URL, so the Guest's personal data stays out of history, logs and shared links
-  guest?: GuestDetails;
+  // Finds the Guest's details in this tab's storage, so no personal data is in the URL or in history state
+  guestKey?: string;
 }
 
 const MAX_GUEST_FIELD = 1000;
@@ -35,8 +37,15 @@ function readGuestField(value: unknown): string | undefined {
 }
 
 export function getGuestDetails(state: unknown): GuestDetails {
-  if (!state || typeof state !== 'object' || !('guest' in state)) return {};
-  const guest = (state as { guest?: unknown }).guest;
+  if (!state || typeof state !== 'object') return {};
+  // `guest` in history state is from the version before `guestKey`
+  const { guest, guestKey } = state as { guest?: unknown; guestKey?: unknown };
+  return parseGuestDetails(
+    typeof guestKey === 'string' ? readDetails(guestKey) : guest,
+  );
+}
+
+export function parseGuestDetails(guest: unknown): GuestDetails {
   if (!guest || typeof guest !== 'object') return {};
   const raw = guest as Record<string, unknown>;
   const details: GuestDetails = {};
@@ -51,7 +60,7 @@ export function getGuestDetails(state: unknown): GuestDetails {
   if (ownerId) details.ownerId = ownerId;
   if (ownerId && raw.unconfirmed === true) details.unconfirmed = true;
   if (epoch) details.epoch = epoch;
-  const unseen = raw.unseen ? getGuestDetails({ guest: raw.unseen }) : {};
+  const unseen = parseGuestDetails(raw.unseen);
   if (unseen.ownerId && !unseen.unconfirmed) details.unseen = unseen;
   return details;
 }
@@ -203,11 +212,13 @@ export function getListingScheduleLink(
   };
 }
 
+// With details, call it from an event or an effect, not during a render: it saves them
 export function createListingNavState(
   from: ListingOrigin,
   guest?: GuestDetails,
 ): ListingNavState {
-  return guest ? { from, guest } : { from };
+  const guestKey = guest && saveDetails(guest);
+  return guestKey ? { from, guestKey } : { from };
 }
 
 export function getListingPath(slug: string, sub?: string): string {

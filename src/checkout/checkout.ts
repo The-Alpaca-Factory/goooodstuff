@@ -25,6 +25,7 @@ import {
   takeOAuthSignInStarted,
   type OAuthLoginMethod,
 } from './oauthSignInMarker';
+import { dropAfterOtherSignOut, dropDetailsOnSignOut } from './savedDetails';
 import {
   clearSignInReturn,
   getSessionKey,
@@ -66,7 +67,7 @@ export type SignInArrival =
   | { kind: 'back'; to: string }
   | { kind: 'forward'; signedInWith: OAuthLoginMethod | null };
 
-// History state first; a handoff code in the URL is the fallback
+// The history entry first; a handoff code in the URL is the fallback
 export function readCheckout(
   location: CheckoutLocation,
   ports: CheckoutPorts = {},
@@ -139,7 +140,7 @@ export function saveCheckoutInHistory(
   };
 }
 
-// After sign-in the Review or Pay URL may carry a handoff code: drop it, clear the copy, keep the details in history state
+// After sign-in the Review or Pay URL may carry a handoff code: drop it, clear the copy, keep the details with the history entry
 export function resumeCheckout(
   location: Required<CheckoutLocation>,
   guest: GuestDetails,
@@ -227,6 +228,19 @@ export function holdCheckout(
       nonce,
     );
   };
+}
+
+// A sign-out that the User chose. A session that ends by itself keeps the details for its owner.
+export function dropCheckoutOnSignOut(ports: CheckoutPorts = {}): void {
+  clearCheckoutSignIn(ports);
+  dropDetailsOnSignOut();
+}
+
+// The first check is for a tab that was closed or asleep at the sign-out
+export function watchCheckoutSignOut(): () => void {
+  dropAfterOtherSignOut();
+  window.addEventListener('storage', dropAfterOtherSignOut);
+  return () => window.removeEventListener('storage', dropAfterOtherSignOut);
 }
 
 // Sign-out or an invalid session: the next person on this device must not see the Guest's details
