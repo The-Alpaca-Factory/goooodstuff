@@ -55,8 +55,20 @@ async function setup() {
     setSession,
     show,
     signOutElsewhere: () => listener('SIGNED_OUT', null),
+    refreshed: () => listener('TOKEN_REFRESHED', sessionOf('a')),
+    // The next read of the client stays open until `answer`
+    slowRead: () => {
+      let answer: (a: Answer) => void = () => {};
+      auth.getSession.mockReturnValueOnce(
+        new Promise<Answer>((r) => (answer = r)),
+      );
+      return (a: Answer) => answer(a);
+    },
   };
 }
+
+const old: Answer = { data: { session: sessionOf('a') }, error: null };
+const failed: Answer = { data: { session: null }, error: { status: 0 } };
 
 describe('a session kept in memory', () => {
   it('ends when another tab signs the same User out', async () => {
@@ -68,15 +80,13 @@ describe('a session kept in memory', () => {
 
   it.each<[string, Answer]>([
     ['the newer session', { data: { session: sessionOf('b') }, error: null }],
-    ['an error', { data: { session: null }, error: { status: 0 } }],
+    ['the old session', old],
+    ['an error', failed],
   ])(
     'keeps a sign-in made while a slow read ran, which answers with %s (#823)',
     async (_name, answer) => {
       const t = await setup();
-      let resolve: (a: Answer) => void = () => {};
-      t.auth.getSession.mockReturnValueOnce(
-        new Promise<Answer>((r) => (resolve = r)),
-      );
+      const resolve = t.slowRead();
       t.signOutElsewhere();
       await flush();
       t.show(sessionOf('b'));
@@ -86,4 +96,47 @@ describe('a session kept in memory', () => {
       expect(t.setSession).not.toHaveBeenCalled();
     },
   );
+
+  // Such as a sign-out that did not wait for a stalled refresh: nothing else ends the session in memory
+  it.each<[string, Answer]>([
+    ['the old session', old],
+    ['an error', failed],
+  ])(
+    'still ends the session after a sign-out in this tab, when the slow read answers with %s (#823)',
+    async (_name, answer) => {
+      const t = await setup();
+      const resolve = t.slowRead();
+      t.signOutElsewhere();
+      await flush();
+      t.show(null);
+      resolve(answer);
+      await flush();
+      expect(t.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+      expect(t.setSession).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps a sign-in that the tab does not show yet, after a sign-out in this tab (#823)', async () => {
+    const t = await setup();
+    const resolve = t.slowRead();
+    t.signOutElsewhere();
+    await flush();
+    t.show(null);
+    resolve({ data: { session: sessionOf('b') }, error: null });
+    await flush();
+    expect(t.auth.signOut).not.toHaveBeenCalled();
+    expect(t.setSession).not.toHaveBeenCalled();
+  });
+
+  it('does not show the old session again after a sign-out in this tab (#823)', async () => {
+    const t = await setup();
+    const resolve = t.slowRead();
+    t.refreshed();
+    await flush();
+    t.show(null);
+    resolve(old);
+    await flush();
+    expect(t.auth.signOut).not.toHaveBeenCalled();
+    expect(t.setSession).not.toHaveBeenCalled();
+  });
 });
