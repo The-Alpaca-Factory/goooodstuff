@@ -169,25 +169,20 @@ test.describe('Saving Sessions again in the same form', () => {
     return { id, slug, sessions, saved };
   }
 
-  // Deleting a Session with a cancelled Booking fails on the foreign key, after the other writes
-  async function cancelledBooking(sessionId: string) {
+  async function bookAndCancel(sessionId: string) {
     const guest = await createUser('retry-guest');
-    const { data, error } = await guest.client.rpc('create_free_booking', {
+    const booked = await guest.client.rpc('create_free_booking', {
       p_session_id: sessionId,
       p_adults: 1,
       p_youths: 0,
       p_guest_name: 'Guest',
       p_guest_contact: '081-000-0000',
     });
-    if (error) throw new Error(error.message);
-    await admin
-      .from('bookings')
-      .update({ status: 'cancelled' })
-      .eq('id', (data as { id: string }).id);
-    await admin
-      .from('sessions')
-      .update({ booked_seats: 0, status: 'open' })
-      .eq('id', sessionId);
+    if (booked.error) throw new Error(booked.error.message);
+    const cancelled = await guest.client.rpc('guest_cancel_booking', {
+      p_booking_id: (booked.data as { id: string }).id,
+    });
+    if (cancelled.error) throw new Error(cancelled.error.message);
   }
 
   const errors: string[] = [];
@@ -251,7 +246,9 @@ test.describe('Saving Sessions again in the same form', () => {
 
   const failed = async (page: Page) => {
     await save(page);
-    await expect(page.getByText(/past or cancelled bookings/)).toBeVisible();
+    await expect(
+      page.getByText(/Could not remove the session on/),
+    ).toBeVisible();
   };
 
   test('the Host can change or remove a date that a failed save added', async ({
@@ -259,8 +256,10 @@ test.describe('Saving Sessions again in the same form', () => {
   }) => {
     const [a, b, c, d] = [at(3), at(4), at(6), at(7)];
     const listing = await createListing([a, b]);
-    await cancelledBooking((await listing.sessions())[0].id);
     const page = await open(browser, listing.slug);
+    // Sessions are removed last, so a lost removal leaves a save that failed part way
+    const removeRoute = '**/rest/v1/rpc/host_remove_session*';
+    await page.route(removeRoute, (route) => route.abort());
 
     await remove(page, a);
     await add(page, c);
@@ -271,12 +270,33 @@ test.describe('Saving Sessions again in the same form', () => {
     await remove(page, c);
     await page.getByRole('button', { name: 'Decrease capacity' }).click();
     await add(page, a);
+    await page.unroute(removeRoute);
     await saved(page);
 
     expect(await listing.saved()).toEqual([
       [a, 5],
       [b, 5],
       [d, 5],
+    ]);
+    await page.context().close();
+  });
+
+  test('the Host can remove a date that has only a cancelled Booking', async ({
+    browser,
+  }) => {
+    const [a, b, c] = [at(3), at(4), at(6)];
+    const listing = await createListing([a, b]);
+    await bookAndCancel((await listing.sessions())[0].id);
+    const page = await open(browser, listing.slug);
+
+    await remove(page, a);
+    await add(page, c);
+    await saved(page);
+
+    expect((await listing.sessions()).map((s) => s.status)).toEqual([
+      'cancelled',
+      'open',
+      'open',
     ]);
     await page.context().close();
   });

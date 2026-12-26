@@ -171,7 +171,11 @@ An aggregate is a cluster of data that changes together and has one entry point 
     - **Marked Full:** the **Host** chose to take no more online **Bookings** (`sessions.host_marked_full`). It stays **Full** until the **Host** reopens it, also when **Seats** are released, **Capacity** is raised or the **Listing** is saved. The **Host** can still add a **Walk-in Guest** while **Seats** are left.
   - A **Host** can mark an **Open** or a sold-out **Session**, and reopen it. A reopened **Session** with no **Seats** left stays **Full** as sold out. A **Cancelled** **Session** cannot be marked or reopened: it stays **Cancelled** for every status a client sends.
   - **Capacity** cannot drop below the booked **Seats**.
-  - A **Session** referenced by any **Booking** cannot be deleted (`on delete restrict`); cancel it instead (**Session Cancellation**, reason required).
+  - A **Session** referenced by any **Booking** cannot be deleted (`on delete restrict`).
+  - A **Host** removes a date from the **Listing** form with `host_remove_session`, which decides under a lock on the **Session**:
+    - No **Booking**: the **Session** is deleted.
+    - Only ended **Bookings** (**Cancelled**, **Refund Pending**, **Refunded** or **Rejected**): it is marked **Cancelled**, with no reason. No **Booking** changes and no **Notification** is written. This is not a **Session Cancellation**. A **Refund Pending** **Booking** can still be marked **Refunded**, and the **Host** can add the same date and time again as a new **Session**.
+    - Booked **Seats**, or a **Pending Verification**, **Confirmed** or **Checked In** **Booking**: it is refused. The form refuses this before it writes anything when it can see it.
   - Saving a **Published** **Listing** never changes or deletes a **Session** that has started. It deletes only upcoming **Sessions** that the form loaded and the **Host** then removed. Publishing or editing a **Published** **Listing** cannot add a **Session** that has already started.
 
 The **Session** owns the seat count, so every **Booking** command that takes or releases **Seats** also updates its **Session** in the same transaction.
@@ -260,6 +264,8 @@ stateDiagram-v2
   Full --> Open: the Host reopens it and Seats are left
   Open --> Cancelled: Session Cancellation
   Full --> Cancelled: Session Cancellation
+  Open --> Cancelled: removed with only ended Bookings
+  Full --> Cancelled: removed with only ended Bookings
 ```
 
 ### Listing
@@ -318,6 +324,7 @@ Events are named in the past tense. No email goes out: the Worker builds one, bu
 | Mark a **Refund** sent                           | `host_mark_booking_refunded` RPC                                                                             |
 | Read **Studio** **Host Contact**                 | `get_booking_host_contact` RPC                                                                               |
 | Edit a **Session**                               | `host_update_session` RPC                                                                                    |
+| Remove a **Session**                             | `host_remove_session` RPC                                                                                    |
 | Mark a **Session** **Full**, or reopen it        | `host_set_session_full` RPC                                                                                  |
 | Write a **Review**                               | `submit_listing_review` RPC                                                                                  |
 | Publish a **Listing**                            | `enforce_listing_publish_gate` trigger, `validatePublishListing`                                             |

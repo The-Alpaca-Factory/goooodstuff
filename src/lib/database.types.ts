@@ -801,6 +801,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"host_remove_session":
+{ Args: { "p_session_id": string }; Returns: string
+                           },
 "host_set_session_full":
 { Args: { "p_marked_full": boolean,"p_session_id": string }; Returns: {
               "booked_seats": number,

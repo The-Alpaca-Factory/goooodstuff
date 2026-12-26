@@ -1175,6 +1175,15 @@ type NewSessions = Pick<
 const REFUSED_NEW_TIME =
   /Cannot change the time of a (Session with booked seats|Cancelled Session)|A Session cannot be moved to end in the past|A Session must last at least 30 minutes/;
 
+function describeRemoveError(row: DbSessionRow, rawMessage: string): string {
+  const { dateIso, time } = extractBangkokDateAndTime(row.starts_at);
+  const session = `${formatDateShort(dateIso, currentLanguage())} at ${time}`;
+  // A Booking made during the save
+  return rawMessage.includes('with a live Booking')
+    ? `Cannot remove the session on ${session} because it has a live booking. Your other changes are saved. Add the session back before you save again.`
+    : `Could not remove the session on ${session}. Your other changes are saved. Save again to try again.`;
+}
+
 async function applySessionPlan(
   client: DbClient,
   listingId: string,
@@ -1234,25 +1243,15 @@ async function applySessionPlan(
     );
   }
 
-  if (toDelete.length > 0) {
-    const { error: deleteError } = await client
-      .from('sessions')
-      .delete()
-      .in(
-        'id',
-        toDelete.map((s) => s.id),
-      );
-
-    if (deleteError) {
-      // Sessions are deleted last, so the rest of the edit is saved by now
-      return {
-        error: deleteError.message.includes('bookings_session_id_fkey')
-          ? 'Cannot remove a session that has past or cancelled bookings. Your other changes are saved. Add the session back before you save again.'
-          : formatHostListingError(deleteError.message),
-        insertedSessions,
-      };
-    }
+  // A refused Session does not stop the others, so "your other changes are saved" stays true
+  let removeError: string | null = null;
+  for (const row of toDelete) {
+    const { error } = await client.rpc('host_remove_session', {
+      p_session_id: row.id,
+    });
+    if (error) removeError ??= describeRemoveError(row, error.message);
   }
+  if (removeError !== null) return { error: removeError, insertedSessions };
 
   return { error: null, insertedSessions };
 }
