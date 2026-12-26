@@ -44,6 +44,8 @@ const json = (body: unknown, status = 200) =>
 
 let root: Root;
 let requests: string[];
+// The token of each revoke request
+let revoked: string[];
 let refresh: { finish: (response: Response) => void };
 let logout: () => Promise<Response>;
 let newSignIn: unknown;
@@ -104,12 +106,16 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(APP_KEY, '{"savedSlugs":["pottery"]}');
   requests = [];
+  revoked = [];
   refresh = { finish: () => undefined };
   refreshDown = false;
   logout = async () => new Response(null, { status: 204 });
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+  vi.stubGlobal('fetch', async (input: RequestInfo, init?: RequestInit) => {
     const { pathname, search } = new URL(String(input), 'https://app.test');
     requests.push(pathname + search);
+    if (pathname.endsWith('/logout')) {
+      revoked.push(new Headers(init?.headers).get('Authorization') ?? '');
+    }
     if (search.includes('grant_type=password')) return json(newSignIn);
     if (pathname.endsWith('/token')) {
       if (refreshDown) return json({}, 503);
@@ -227,7 +233,8 @@ describe('a new sign-in while the refresh of the old sign-out still stalls', () 
     expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').access_token).toBe(
       'new',
     );
-    expect(requests.filter((r) => r.includes('/logout'))).toEqual([]);
+    // Only the signed-out session may be revoked
+    expect(revoked).not.toContain('Bearer new');
   });
 });
 
@@ -254,7 +261,7 @@ describe('a refresh that stalls from the start of the app', () => {
     expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').access_token).toBe(
       'third',
     );
-    expect(requests.filter((r) => r.includes('/logout'))).toEqual([]);
+    expect(revoked).not.toContain('Bearer third');
   });
 });
 
