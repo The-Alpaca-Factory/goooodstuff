@@ -169,7 +169,7 @@ describe('ListingDetail IG caption, highlights, packages, Maps, and policy', () 
             onOpenAbout: vi.fn(),
             onOpenReviews: vi.fn(),
           }),
-          createElement(ListingPolicyAndHost, { listing }),
+          createElement(ListingPolicyAndHost, { listing, origin: '/discover' }),
           createElement(ListingBookBar, {
             price: listing.price,
             pricingOptions: listing.pricingOptions,

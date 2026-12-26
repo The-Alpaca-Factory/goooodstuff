@@ -1,6 +1,6 @@
 type TabOrigin = '/discover' | '/profile' | '/bookings' | '/host';
 
-// Where the Back control of a Studio Schedule can go
+// Where the Back control of a Studio Schedule can go; a Listing path carries its own tab as `?from=`
 export type ScheduleOrigin = TabOrigin | `/listings/${string}`;
 
 // A Studio Schedule path carries its own origin as `?from=`, so one string survives the Checkout and sign-in
@@ -67,27 +67,49 @@ const STUDIO_PATH = /^\/studios\/[a-z0-9-]+$/;
 const LISTING_PATH = /^\/listings\/[A-Za-z0-9_-]+$/;
 const ORIGIN_PARAM = 'from';
 
+function isTabOrigin(value: unknown): value is TabOrigin {
+  return typeof value === 'string' && VALID_ORIGINS.has(value);
+}
+
+// One path and at most one `?from=`, so origins never nest deeper than schedule, Listing, tab
+function parsePathOrigin<T extends string>(
+  value: string,
+  pattern: RegExp,
+  isBack: (back: unknown) => back is T,
+) {
+  const [path, query, ...rest] = value.split('?');
+  if (!pattern.test(path) || rest.length > 0) return null;
+  if (query === undefined) return { path, back: null };
+  const params = new URLSearchParams(query);
+  const back = params.get(ORIGIN_PARAM);
+  if ([...params.keys()].length !== 1 || !isBack(back)) return null;
+  return { path, back };
+}
+
+function parseListingBack(value: string) {
+  return parsePathOrigin(value, LISTING_PATH, isTabOrigin);
+}
+
 function isScheduleOrigin(value: unknown): value is ScheduleOrigin {
   return (
-    typeof value === 'string' &&
-    (VALID_ORIGINS.has(value) || LISTING_PATH.test(value))
+    isTabOrigin(value) ||
+    (typeof value === 'string' && parseListingBack(value) !== null)
   );
 }
 
 function parseStudioOrigin(value: string) {
-  const [path, query, ...rest] = value.split('?');
-  if (!STUDIO_PATH.test(path) || rest.length > 0) return null;
-  if (query === undefined) return { path, back: null };
-  const params = new URLSearchParams(query);
-  const back = params.get(ORIGIN_PARAM);
-  if ([...params.keys()].length !== 1 || !isScheduleOrigin(back)) return null;
-  return { path, back };
+  return parsePathOrigin(value, STUDIO_PATH, isScheduleOrigin);
+}
+
+function withOrigin(path: string, back: string): string {
+  if (back === '/discover') return path;
+  return `${path}?${new URLSearchParams({ [ORIGIN_PARAM]: back }).toString()}`;
 }
 
 function isListingOrigin(value: unknown): value is ListingOrigin {
   return (
     typeof value === 'string' &&
-    (VALID_ORIGINS.has(value) || parseStudioOrigin(value) !== null)
+    (isTabOrigin(value) || parseStudioOrigin(value) !== null)
   );
 }
 
@@ -135,9 +157,7 @@ export function createStudioScheduleOrigin(
   slug: string,
   back: ScheduleOrigin,
 ): StudioScheduleOrigin {
-  const path = getStudioSchedulePath(slug);
-  if (back === '/discover') return path;
-  return `${path}?${new URLSearchParams({ [ORIGIN_PARAM]: back }).toString()}` as StudioScheduleOrigin;
+  return withOrigin(getStudioSchedulePath(slug), back) as StudioScheduleOrigin;
 }
 
 export function createScheduleNavState(from: ScheduleOrigin) {
@@ -147,6 +167,40 @@ export function createScheduleNavState(from: ScheduleOrigin) {
 export function getScheduleOrigin(state: unknown): ScheduleOrigin {
   const from = readFrom(state);
   return isScheduleOrigin(from) ? from : '/discover';
+}
+
+// Where the Back control of a Studio Schedule goes: a Listing gets its own tab back in state
+export function getScheduleTarget(origin: ScheduleOrigin) {
+  const listing = parseListingBack(origin);
+  if (!listing) return { to: origin as string, state: null };
+  return {
+    to: listing.path,
+    state: listing.back ? createListingNavState(listing.back) : null,
+  };
+}
+
+// A Listing opened from a Studio Schedule keeps only the tab behind it, so schedules never stack
+function getTabBehind(origin: ListingOrigin): TabOrigin {
+  if (isTabOrigin(origin)) return origin;
+  const back = parseStudioOrigin(origin)?.back;
+  if (!back) return '/discover';
+  if (isTabOrigin(back)) return back;
+  return parseListingBack(back)?.back ?? '/discover';
+}
+
+export function getListingScheduleLink(
+  studioSlug: string,
+  listingSlug: string,
+  listingOrigin: ListingOrigin,
+) {
+  const back = withOrigin(
+    getListingPath(listingSlug),
+    getTabBehind(listingOrigin),
+  ) as ScheduleOrigin;
+  return {
+    to: getStudioSchedulePath(studioSlug),
+    state: createScheduleNavState(back),
+  };
 }
 
 export function createListingNavState(

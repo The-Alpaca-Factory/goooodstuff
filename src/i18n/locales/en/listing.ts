@@ -45,6 +45,7 @@ const listing = {
   policy: 'Cancellation policy',
   hostedBy: 'Hosted by',
   verifiedStudio: 'Verified Studio',
+  seeAllSessions: 'See all sessions',
   defaults: {
     hostName: 'Local Studio',
     hostBio: 'Independent Bangkok host sharing hands-on sessions in {{area}}.',

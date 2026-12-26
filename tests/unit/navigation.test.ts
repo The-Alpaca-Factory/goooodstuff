@@ -6,7 +6,9 @@ import {
   getListingOrigin,
   createStudioScheduleOrigin,
   getOriginTarget,
+  getListingScheduleLink,
   getScheduleOrigin,
+  getScheduleTarget,
   getStudioSchedulePath,
   withOriginParam,
   parseSafeRedirectPath,
@@ -203,5 +205,68 @@ describe('Studio Schedule origins', () => {
     const search = marked.slice(marked.indexOf('?'));
     expect(getListingOrigin(null, search)).toBe(fromListing);
     expect(new URLSearchParams(search).get('sessionId')).toBe('s1');
+  });
+});
+
+describe('Listing page, Studio Schedule and back', () => {
+  const link = (origin: Parameters<typeof getListingScheduleLink>[2]) =>
+    getListingScheduleLink('clay-house', 'wheel-1', origin);
+
+  it.each(['/discover', '/bookings', '/profile', '/host'] as const)(
+    'returns to the Listing and then to %s',
+    (tab) => {
+      const { to, state } = link(tab);
+      expect(to).toBe('/studios/clay-house');
+
+      // Schedule, date step and Back keep the whole chain
+      const fromSchedule = createStudioScheduleOrigin(
+        'clay-house',
+        getScheduleOrigin(state),
+      );
+      const search = `?from=${encodeURIComponent(fromSchedule)}`;
+      const reopened = getOriginTarget(getListingOrigin(null, search));
+      expect(reopened.to).toBe('/studios/clay-house');
+
+      const back = getScheduleTarget(getScheduleOrigin(reopened.state));
+      expect(back.to).toBe('/listings/wheel-1');
+      expect(getListingOrigin(back.state)).toBe(tab);
+    },
+  );
+
+  it('keeps only the tab behind an earlier Studio Schedule', () => {
+    const first = link('/bookings').state.from;
+    const stacked = createStudioScheduleOrigin('clay-house', first);
+    expect(link(stacked).state.from).toBe(first);
+    expect(link(createStudioScheduleOrigin('other', '/host')).state.from).toBe(
+      link('/host').state.from,
+    );
+    expect(link(getStudioSchedulePath('other')).state.from).toBe(
+      '/listings/wheel-1',
+    );
+  });
+
+  it('gives a tab no state', () => {
+    expect(getScheduleTarget('/host')).toEqual({ to: '/host', state: null });
+  });
+
+  const listingBack = (from: string) =>
+    `/listings/a?${new URLSearchParams({ from }).toString()}`;
+
+  it.each([
+    listingBack(''),
+    listingBack('/admin'),
+    listingBack('//evil.example'),
+    listingBack('https://evil.example'),
+    listingBack('/studios/b'),
+    listingBack('/listings/b'),
+    listingBack('/listings/b?from=%2Fhost'),
+    `${listingBack('/host')}&x=1`,
+    `${listingBack('/host')}?from=%2Fhost`,
+    '/listings/a?x=1',
+    '/listings/a/book?from=%2Fhost',
+  ])('refuses the schedule origin %s', (from) => {
+    expect(getScheduleOrigin({ from })).toBe('/discover');
+    const studio = `/studios/s?${new URLSearchParams({ from }).toString()}`;
+    expect(getListingOrigin({ from: studio })).toBe('/discover');
   });
 });

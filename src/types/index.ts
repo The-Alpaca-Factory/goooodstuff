@@ -165,6 +165,8 @@ export interface Listing {
   id?: string;
   /** Owning Studio UUID when loaded from Supabase */
   studioId?: string;
+  /** The owning Studio's link name; only the detail read carries it */
+  studioSlug?: string;
   slug: string;
   title: string;
   tagline: string;

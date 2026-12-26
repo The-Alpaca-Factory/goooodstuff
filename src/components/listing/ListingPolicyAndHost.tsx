@@ -1,11 +1,25 @@
-import { BadgeCheck, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, ChevronRight, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { Listing } from '../../types';
+import {
+  getListingScheduleLink,
+  type ListingOrigin,
+} from '../../utils/navigation';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 import { useListingDefaults } from '../../i18n/useListingDefaults';
 
-export function ListingPolicyAndHost({ listing }: { listing: Listing }) {
+export function ListingPolicyAndHost({
+  listing,
+  origin,
+}: {
+  listing: Listing;
+  origin: ListingOrigin;
+}) {
   const { t } = useListingTranslation();
   const { hostName, hostBio } = useListingDefaults(listing);
+  const schedule = listing.studioSlug
+    ? getListingScheduleLink(listing.studioSlug, listing.slug, origin)
+    : null;
   return (
     <>
       <div className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-3.5">
@@ -42,6 +56,16 @@ export function ListingPolicyAndHost({ listing }: { listing: Listing }) {
         <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
           {hostBio}
         </p>
+        {schedule && (
+          <Link
+            to={schedule.to}
+            state={schedule.state}
+            className="-mb-2 mt-1 inline-flex min-h-10 items-center gap-1 text-[13px] font-bold text-foreground underline"
+          >
+            {t('seeAllSessions')}
+            <ChevronRight size={14} aria-hidden="true" />
+          </Link>
+        )}
       </div>
     </>
   );

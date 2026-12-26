@@ -49,7 +49,7 @@ export function ScheduleSessionRow({
         <span className="block text-[14px] font-bold">
           {session.startTime} · {formatDuration(hours, language)}
         </span>
-        <span className="line-clamp-2 block break-words text-[13px] font-medium">
+        <span className="line-clamp-2 break-words text-[13px] font-medium">
           {listing.title}
         </span>
         <span className="block text-[12px] text-muted-foreground">

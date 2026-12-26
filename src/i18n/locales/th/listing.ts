@@ -48,6 +48,7 @@ const listing: SameKeys<typeof en> = {
   policy: 'นโยบายการยกเลิก',
   hostedBy: 'จัดโดย',
   verifiedStudio: 'สตูดิโอผ่านการตรวจสอบ',
+  seeAllSessions: 'ดูรอบทั้งหมด',
   defaults: {
     hostName: 'สตูดิโอในพื้นที่',
     hostBio: 'โฮสต์อิสระในกรุงเทพฯ จัดกิจกรรมลงมือทำในย่าน{{area}}',
