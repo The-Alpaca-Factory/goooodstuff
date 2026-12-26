@@ -14,23 +14,37 @@ import { authErrorText } from '../utils/authErrorText';
 import { PASSWORD_PENDING, PASSWORD_SET } from '../utils/passwordPending';
 
 type AuthResult = Promise<{ error: string | null }>;
+// ownerChanged: the signed-in User is not the one who started the change, so the screen drops what they typed
+type ChangeResult = Promise<{ error: string | null; ownerChanged?: true }>;
 
 export interface AuthActions {
   sendEmailOtp: (email: string, redirectPath?: string | null) => AuthResult;
   verifyEmailOtp: (email: string, token: string) => AuthResult;
   signInWithPassword: (email: string, password: string) => AuthResult;
   updatePassword: (
+    userId: string,
     password: string,
     code?: string,
-  ) => Promise<{ error: string | null; needsCode?: boolean }>;
-  sendPasswordCode: () => AuthResult;
+  ) => Promise<{
+    error: string | null;
+    needsCode?: boolean;
+    ownerChanged?: true;
+  }>;
+  sendPasswordCode: (userId: string) => ChangeResult;
   sendPasswordResetEmail: (
     email: string,
     redirectPath?: string | null,
   ) => AuthResult;
-  verifyPasswordResetCode: (email: string, token: string) => AuthResult;
-  startEmailChange: (email: string) => AuthResult;
-  verifyEmailChange: (email: string, token: string) => AuthResult;
+  verifyPasswordResetCode: (
+    email: string,
+    token: string,
+  ) => Promise<{ error: string | null; userId?: string }>;
+  startEmailChange: (userId: string, email: string) => ChangeResult;
+  verifyEmailChange: (
+    userId: string,
+    email: string,
+    token: string,
+  ) => ChangeResult;
   signInWithGoogle: (redirectPath?: string | null) => AuthResult;
   signInWithFacebook: (redirectPath?: string | null) => AuthResult;
   signInWithLine: (redirectPath?: string | null) => AuthResult;
@@ -98,6 +112,17 @@ async function signInWithProvider(
   return { error: error ? authErrorText(error) : null };
 }
 
+// Run right before each change: auth-js sends it with whatever session is saved by then
+async function getChangeError(
+  userId: string,
+): Promise<{ error: string; ownerChanged?: true } | null> {
+  const { data, error } = await supabase.auth.getSession();
+  if (data.session?.user.id === userId) return null;
+  // A failed refresh says nothing about who is signed in
+  if (error) return { error: authErrorText(error) };
+  return { error: 'The signed-in User changed.', ownerChanged: true };
+}
+
 export function useAuthActions(): AuthActions {
   const applySignedInSession = useContext(SignInSessionContext);
   if (!applySignedInSession) {
@@ -143,13 +168,18 @@ export function useAuthActions(): AuthActions {
         return { error: null };
       },
 
-      async updatePassword(password, code) {
+      async updatePassword(userId, password, code) {
+        const refused = await getChangeError(userId);
+        if (refused) return refused;
         const { error } = await supabase.auth.updateUser({
           password,
           data: PASSWORD_SET,
           ...(code ? { nonce: code } : {}),
         });
         if (error) {
+          // The User can change while the request runs, and then its answer is dropped
+          const changed = await getChangeError(userId);
+          if (changed?.ownerChanged) return changed;
           return {
             error: authErrorText(error),
             // With secure password change, a sign-in over 24 hours old needs an emailed code
@@ -158,11 +188,15 @@ export function useAuthActions(): AuthActions {
         }
         // No auth listener runs when the client failed to load at start-up, so apply the changed User here
         const { data } = await supabase.auth.getSession();
-        if (data.session) await applySignedInSession(data.session);
+        if (data.session?.user.id === userId) {
+          await applySignedInSession(data.session);
+        }
         return { error: null };
       },
 
-      async sendPasswordCode() {
+      async sendPasswordCode(userId) {
+        const refused = await getChangeError(userId);
+        if (refused) return refused;
         const { error } = await supabase.auth.reauthenticate();
         return { error: error ? authErrorText(error) : null };
       },
@@ -184,18 +218,23 @@ export function useAuthActions(): AuthActions {
         });
         if (error) return { error: authErrorText(error) };
         if (data.session?.user) await applySignedInSession(data.session);
-        return { error: null };
+        return { error: null, userId: data.session?.user.id };
       },
 
       // Also sends a new code when the same address is asked for again
-      async startEmailChange(email) {
+      async startEmailChange(userId, email) {
+        const refused = await getChangeError(userId);
+        if (refused) return refused;
         const { error } = await supabase.auth.updateUser({
           email: email.trim().toLowerCase(),
         });
         return { error: error ? authErrorText(error) : null };
       },
 
-      async verifyEmailChange(email, token) {
+      async verifyEmailChange(userId, email, token) {
+        // The answer is a session of the starting User: it must not replace another User's
+        const refused = await getChangeError(userId);
+        if (refused) return refused;
         const { data, error } = await supabase.auth.verifyOtp({
           email: email.trim().toLowerCase(),
           token: token.trim().replace(/\s+/g, ''),

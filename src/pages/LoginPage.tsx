@@ -1,4 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -21,6 +27,7 @@ import { useSignInProviders } from '../hooks/useSignInProviders';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useAuthActions } from '../store/useAuthActions';
+import { readStoredAuthUserId } from '../lib/storedAuthUser';
 import {
   EXAMPLE_GUEST_EMAIL,
   validateEmailAddress,
@@ -81,6 +88,8 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  // Who entered the reset code: the new password is for this User only
+  const resetOwnerRef = useRef<string | null>(null);
   const form = useAuthFormState(
     parseOAuthCallbackError(location.search, location.hash),
   );
@@ -100,7 +109,11 @@ export function LoginPage() {
     form,
     exampleEmail: EXAMPLE_GUEST_EMAIL,
     sendOtp: (address) => sendPasswordResetEmail(address, redirectPath),
-    verifyOtp: verifyPasswordResetCode,
+    verifyOtp: async (address, code) => {
+      const result = await verifyPasswordResetCode(address, code);
+      resetOwnerRef.current = result.userId ?? null;
+      return result;
+    },
     trimCode: true,
     shortCodeMessage: 'Enter the 6-digit code sent to your email.',
     resendInfo: (address) =>
@@ -157,6 +170,28 @@ export function LoginPage() {
     sessionKey,
     choosingPassword,
   ]);
+
+  const { setCode } = otp;
+  const closeNewPassword = useCallback(() => {
+    resetOwnerRef.current = null;
+    setChoosingPassword(false);
+    setView('login');
+    setNewPassword('');
+    setConfirmPassword('');
+    setEmail('');
+    setPassword('');
+    setCode('');
+    setError(null);
+    setStatusMessage(null);
+    setSubmitting(false);
+  }, [setCode, setError, setStatusMessage, setSubmitting]);
+
+  useEffect(() => {
+    const owner = resetOwnerRef.current;
+    if (view !== 'new-password' || !owner) return;
+    // No User with a saved session is a slow or failed refresh, not a sign-out
+    if ((user?.id ?? readStoredAuthUserId()) !== owner) closeNewPassword();
+  }, [user, view, closeNewPassword]);
 
   const canSubmitLogin = Boolean(
     email.trim() && password.length > 0 && !submitting,
@@ -217,9 +252,20 @@ export function LoginPage() {
       return;
     }
 
+    const owner = resetOwnerRef.current;
+    if (!owner) return;
     setError(null);
     setSubmitting(true);
-    const { error: passwordError } = await updatePassword(newPassword);
+    const { error: passwordError, ownerChanged } = await updatePassword(
+      owner,
+      newPassword,
+    );
+    // The screen closed while the request ran
+    if (resetOwnerRef.current !== owner) return;
+    if (ownerChanged) {
+      closeNewPassword();
+      return;
+    }
     setSubmitting(false);
     if (passwordError) {
       setError(passwordError);
