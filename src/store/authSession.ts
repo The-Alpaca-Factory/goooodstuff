@@ -5,10 +5,8 @@ import { isInvalidAuthSessionError } from '../utils/authSessionError';
 import { clearCheckoutSignIn } from '../checkout/checkout';
 import { track } from '../services/analytics';
 import { isEmailLinkSignIn } from '../utils/emailLinkSignIn';
-import {
-  readStoredAuthUserId,
-  waitForStoredAuthUser,
-} from '../lib/storedAuthUser';
+import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { waitForStoredAuthUser } from '../lib/storedAuthWait';
 
 // Read when the module loads, before supabase-js clears the tokens from the URL
 const OPENED_FROM_EMAIL_LINK =

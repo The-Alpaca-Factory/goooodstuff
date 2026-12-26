@@ -9,7 +9,7 @@ vi.mock('../../src/checkout/checkout', () => ({
 vi.hoisted(() => vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co'));
 
 const { startAuthSession } = await import('../../src/store/authSession');
-const { STORAGE_SYNC_WAIT_MS } = await import('../../src/lib/storedAuthUser');
+const { STORAGE_SYNC_WAIT_MS } = await import('../../src/lib/storedAuthWait');
 
 const sessionOf = (id: string) => ({ user: { id } }) as unknown as Session;
 const KEY = 'sb-x-auth-token';
