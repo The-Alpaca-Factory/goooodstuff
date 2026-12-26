@@ -67,3 +67,32 @@ it('signs in with site data blocked, and keeps the newer sign-in of the tab (#79
   expect((await next).error).toBeNull();
   expect(await current()).toBe('a');
 });
+
+it('does not sign the User in again after a sign-out in the same tab (#796)', async () => {
+  const { getSupabase } = await import('../../src/lib/supabase');
+  const { auth } = await getSupabase();
+  const verify = (type: 'email' | 'email_change') =>
+    auth.verifyOtp({ email: 'a@b.test', token: '123456', type });
+  const current = async () => (await auth.getSession()).data.session?.user.id;
+  const ask = async (type: 'email' | 'email_change') => {
+    const asked = answers.length;
+    const result = verify(type);
+    await vi.waitFor(() => expect(answers).toHaveLength(asked + 1));
+    return { result, answer: () => answers[asked](answerFor('a')) };
+  };
+
+  const first = await ask('email');
+  first.answer();
+  await first.result;
+  const change = await ask('email_change');
+  await auth.signOut({ scope: 'local' });
+  change.answer();
+
+  expect((await change.result).error).not.toBeNull();
+  expect(await current()).toBeUndefined();
+
+  const next = await ask('email');
+  next.answer();
+  expect((await next.result).error).toBeNull();
+  expect(await current()).toBe('a');
+});

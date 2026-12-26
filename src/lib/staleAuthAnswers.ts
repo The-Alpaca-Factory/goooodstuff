@@ -87,6 +87,13 @@ export function dropLateSignIns(
   let lastSignedIn: string | null = null;
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
+    // A sign-out in this tab ends what it keeps in memory
+    if (
+      url.pathname.endsWith('/auth/v1/logout') &&
+      url.searchParams.get('scope') !== 'others'
+    ) {
+      lastSignedIn = null;
+    }
     if (!isSignInRequest(url)) return doFetch(input, init);
     const signedInUser = () => (saves ? savedUserId() : lastSignedIn);
     const before = signedInUser();
