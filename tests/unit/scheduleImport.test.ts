@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import {
+  normalizeTime,
+  normalizeTitle,
+  parseScheduleReading,
+  scheduleImageCrops,
+  toDrafts,
+  toGregorianYear,
+  type ScheduleReading,
+} from '../../src/utils/scheduleImport.ts';
+
+type Entry = ScheduleReading['entries'][number];
+
+const entry = (values: Partial<Entry>): Entry => ({
+  title: 'Clay Night',
+  times: ['18:00'],
+  dates: [],
+  weekdays: [],
+  timeUnclear: false,
+  ...values,
+});
+
+const reading = (values: Partial<ScheduleReading>): ScheduleReading => ({
+  month: null,
+  year: null,
+  entries: [],
+  closed: [],
+  titlesWithoutTime: [],
+  ...values,
+});
+
+const dates = (value: ScheduleReading, today: string) =>
+  toDrafts(value, today).sessions.map((session) => session.date);
+
+describe('toDrafts', () => {
+  it('expands a weekly pattern over the named month without closed days', () => {
+    const value = reading({
+      month: 12,
+      entries: [entry({ weekdays: ['mon', 'tue'] })],
+      closed: ['mon', '12-08'],
+    });
+    expect(dates(value, '2026-11-30')).toEqual([
+      '2026-12-01',
+      '2026-12-15',
+      '2026-12-22',
+      '2026-12-29',
+    ]);
+  });
+
+  it('expands a pattern over four weeks when no month is named', () => {
+    const value = reading({ entries: [entry({ weekdays: ['sat'] })] });
+    expect(dates(value, '2026-12-21')).toEqual([
+      '2026-12-26',
+      '2027-01-02',
+      '2027-01-09',
+      '2027-01-16',
+    ]);
+  });
+
+  it('lets a listed date win over the pattern and closed days', () => {
+    const value = reading({
+      month: 12,
+      entries: [
+        entry({ weekdays: ['thu'] }),
+        entry({
+          title: 'Festive',
+          times: ['10:00'],
+          dates: ['12-07', '12-10'],
+        }),
+      ],
+      closed: ['mon'],
+    });
+    const sessions = toDrafts(value, '2026-11-30').sessions;
+    expect(
+      sessions.filter((s) => s.date <= '2026-12-10').map((s) => s.title),
+    ).toEqual(['Clay Night', 'Festive', 'Festive']);
+  });
+
+  it('marks a wrong printed weekday, a relative date and an unclear time', () => {
+    const value = reading({
+      entries: [
+        entry({ dates: ['12-10 fri'] }),
+        entry({ dates: ['tomorrow'] }),
+        entry({ dates: ['12-11 fri'], timeUnclear: true }),
+        entry({ dates: ['12-12 sat'] }),
+      ],
+    });
+    expect(toDrafts(value, '2026-12-01').sessions.map((s) => s.reason)).toEqual(
+      [
+        'relative date',
+        'weekday does not match the date',
+        'AM or PM not clear',
+        null,
+      ],
+    );
+  });
+
+  it('reads a Buddhist year and takes the next year after New Year', () => {
+    const value = reading({
+      entries: [entry({ dates: ['2570-03-01', '01-02'] })],
+    });
+    expect(dates(value, '2026-12-20')).toEqual(['2027-01-02', '2027-03-01']);
+  });
+
+  it('drops past, impossible and repeated dates', () => {
+    const value = reading({
+      entries: [
+        entry({ dates: ['12-01', '12-32', '12-20', '12-20'] }),
+        entry({ title: 'Clay Nights', dates: ['12-20'] }),
+      ],
+    });
+    expect(dates(value, '2026-12-10')).toEqual(['2026-12-20']);
+  });
+
+  it('treats weekday names in dates as a weekly entry', () => {
+    const value = reading({
+      month: 12,
+      entries: [entry({ dates: ['thu'], weekdays: ['thu'] })],
+    });
+    expect(dates(value, '2026-12-20')).toEqual(['2026-12-24', '2026-12-31']);
+  });
+
+  it('reports a title with no start time and imports nothing for it', () => {
+    const value = reading({
+      entries: [entry({ title: 'Open Studio', times: [], dates: ['12-20'] })],
+      titlesWithoutTime: ['Flower Workshop'],
+    });
+    expect(toDrafts(value, '2026-12-10')).toEqual({
+      sessions: [],
+      titlesWithoutTime: ['Flower Workshop', 'Open Studio'],
+    });
+  });
+});
+
+describe('schedule reading helpers', () => {
+  it('normalizes times, years and titles', () => {
+    expect(['9.00', '12;00', '24:00', '7 pm'].map(normalizeTime)).toEqual([
+      '09:00',
+      '12:00',
+      null,
+      null,
+    ]);
+    expect([2569, 69, 26, 2026].map(toGregorianYear)).toEqual([
+      2026, 2026, 2026, 2026,
+    ]);
+    expect(normalizeTitle('D.I.Y Tea & Cookies')).toBe(
+      normalizeTitle('DIY Tea and Cookie'),
+    );
+  });
+
+  it('reads JSON inside a code fence and rejects other answers', () => {
+    expect(parseScheduleReading('```json\n{"entries":[]}\n```')).toEqual(
+      reading({}),
+    );
+    expect(parseScheduleReading('no schedule')).toBeNull();
+    expect(parseScheduleReading('{"entries": 1}')).toBeNull();
+  });
+
+  it('cuts a tall image into overlapping strips, at most six', () => {
+    expect(scheduleImageCrops(1000, 400)).toHaveLength(1);
+    const crops = scheduleImageCrops(738, 1600);
+    expect(crops).toHaveLength(6);
+    expect(crops[1].top).toBe(0);
+    expect(crops[5].top + crops[5].height).toBe(1600);
+    expect(scheduleImageCrops(100, 1600)).toHaveLength(7);
+  });
+});
