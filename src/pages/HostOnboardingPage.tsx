@@ -36,7 +36,11 @@ import { useAuthMessage } from '../i18n/useAuthMessage';
 
 type HostStep = 'account' | 'studioName' | 'categories' | 'location' | 'done';
 
-function HostOnboardingForm({ draft, draftOwner }: OnboardingFormProps) {
+function HostOnboardingForm({
+  draft,
+  draftOwner,
+  startAgain,
+}: OnboardingFormProps) {
   const { t } = useAccountTranslation();
   const authMessage = useAuthMessage();
   const navigate = useNavigate();
@@ -83,6 +87,7 @@ function HostOnboardingForm({ draft, draftOwner }: OnboardingFormProps) {
     resendInfo: (address) =>
       t('hostResendInfo', { email: address.trim().toLowerCase() }),
     clearInfoOnResend: false,
+    onOwnerChanged: startAgain,
   });
 
   const [submitting, setSubmitting] = useState(false);

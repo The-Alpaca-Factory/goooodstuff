@@ -2,7 +2,7 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppStoreProvider } from '../../src/store/AppStoreContext';
+import { AppStoreProvider } from './helpers/appStoreProvider';
 import { useToast } from '../../src/store/toast';
 import { ToastProvider } from '../../src/store/ToastContext';
 import i18n from '../../src/i18n/i18n';

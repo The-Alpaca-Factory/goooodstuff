@@ -2,7 +2,8 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AppStoreProvider } from '../../src/store/AppStoreContext';
+import { AppStoreProvider } from './helpers/appStoreProvider';
+import { savedDevice } from '../../src/store/savedDevice';
 import { useAppActions, useProfileSlice } from '../../src/store/appStore';
 import { STORAGE_KEY } from '../../src/store/persistedState';
 import { ToastProvider } from '../../src/store/ToastContext';
@@ -82,7 +83,7 @@ afterEach(() => {
 });
 
 describe('account fields in the app store', () => {
-  it('clears every account field on sign-out and keeps Saved Listings and consent', () => {
+  it('clears every account field on sign-out, hides the Saved Listings and keeps consent', () => {
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -109,7 +110,9 @@ describe('account fields in the app store', () => {
     expect(profile.interests).not.toEqual(['Food']);
     const persisted = stored();
     expect(JSON.stringify(persisted.profile)).not.toMatch(/Nok|Studio A|Bio A/);
-    expect(persisted.savedSlugs).toEqual(['pottery-ari']);
+    // Not yet in the account (the write fails here): kept for User A only
+    expect(persisted.savedSlugs).toEqual([]);
+    expect(savedDevice.read().claimed).toEqual({ A: ['pottery-ari'] });
     expect(persisted.analyticsConsent).toBeTruthy();
   });
 

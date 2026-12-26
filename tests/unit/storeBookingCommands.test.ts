@@ -2,7 +2,7 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AppStoreProvider } from '../../src/store/AppStoreContext';
+import { AppStoreProvider } from './helpers/appStoreProvider';
 import {
   useAppStore,
   type AppStoreContextValue,

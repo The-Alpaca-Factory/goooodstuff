@@ -14,7 +14,7 @@ vi.mock('../../src/services/analytics', () => ({
   isAnalyticsEnabled: () => true,
 }));
 
-import { AppStoreProvider } from '../../src/store/AppStoreContext';
+import { AppStoreProvider } from './helpers/appStoreProvider';
 import { useAppActions } from '../../src/store/appStore';
 import { AuthFake } from './fakes/authFake';
 import type { AuthFakeValue as AuthContextValue } from './fakes/authFake';

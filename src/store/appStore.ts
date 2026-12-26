@@ -26,6 +26,9 @@ export interface AppActions {
 export interface SavedSlice {
   savedSlugs: string[];
   isSaved: (slug: string) => boolean;
+  // Not 'ready' while the account's list is unread: savedSlugs can then be partial
+  savedStatus: 'ready' | 'loading' | 'failed';
+  retrySaved: () => void;
 }
 
 export interface ProfileSlice {
