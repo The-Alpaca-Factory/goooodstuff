@@ -36,6 +36,7 @@ import { offlineBookings } from '../lib/offlineBookings';
 import { withTimeout } from '../utils/withTimeout';
 import {
   announceSignOut,
+  readStoredAuthUserId,
   removeStoredAuthSession,
 } from '../lib/storedAuthUser';
 import { isAnotherUserSignedIn } from '../lib/ownRead';
@@ -154,7 +155,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (
           recorded &&
           !currentUserIdRef.current &&
-          !readSignedInStoredUserId()
+          !readSignedInStoredUserId() &&
+          // A tab with no User hears of a sign-in in another tab: that record is not a sign-out
+          readStoredAuthUserId() !== recorded
         ) {
           signOutDeviceUser(recorded);
         }

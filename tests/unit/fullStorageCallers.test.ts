@@ -134,27 +134,48 @@ describe('with full storage and an old saved session of another User', () => {
     expect(store.saved.savedSlugs).toEqual(['pottery']);
   });
 
-  it('records a sign-out that ended while the app was closed', async () => {
+  // The record was written while the storage still had room
+  async function settleWithRecord() {
     await makeClient(true);
     const { confirmDeviceUser, readDeviceUser } =
       await import('../../src/checkout/checkoutOwner');
     const { AuthProvider } = await import('../../src/store/AuthContext');
-    // The device record was written while the storage still had room
     Storage.prototype.setItem = original;
     vi.restoreAllMocks();
-    confirmDeviceUser('me');
-    await act(async () =>
-      root.render(
-        createElement(
-          QueryClientProvider,
-          { client: new QueryClient() },
-          createElement(AuthProvider, null),
+    return async (recorded: string, saved: string | null) => {
+      if (saved === null) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, JSON.stringify({ user: { id: saved } }));
+      confirmDeviceUser(recorded);
+      await act(async () =>
+        root.render(
+          createElement(
+            QueryClientProvider,
+            { client: new QueryClient() },
+            createElement(AuthProvider, null),
+          ),
         ),
-      ),
-    );
-    const handlers = m.handlers as AuthSessionHandlers;
-    await act(async () => handlers.onSettled());
-    expect(readDeviceUser()).toBeNull();
+      );
+      const handlers = m.handlers as AuthSessionHandlers;
+      await act(async () => handlers.onSettled());
+      return readDeviceUser();
+    };
+  }
+
+  it.each([
+    ['nothing is saved', null],
+    ['an old session of another User is saved', 'other'],
+  ])(
+    'records a sign-out that ended while the app was closed, when %s',
+    async (_name, saved) => {
+      const settleWith = await settleWithRecord();
+      expect(await settleWith('me', saved)).toBeNull();
+    },
+  );
+
+  // This tab has no User; a Guest then signs in in another tab, which saves the session and the record
+  it('keeps the record of a User whose session is saved', async () => {
+    const settleWith = await settleWithRecord();
+    expect(await settleWith('guest', 'guest')).toBe('guest');
   });
 
   it('keeps what a visitor typed in the onboarding form', async () => {
