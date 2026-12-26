@@ -13,7 +13,13 @@ import {
   readGuestHandoff,
   saveGuestHandoff,
 } from './guestHandoff';
-import { readDeviceUser, stampDetails, visibleDetails } from './checkoutOwner';
+import {
+  hiddenDetails,
+  readDeviceUser,
+  stampDetails,
+  visibleDetails,
+  withHidden,
+} from './checkoutOwner';
 import {
   markOAuthSignInStarted,
   takeOAuthSignInStarted,
@@ -201,18 +207,25 @@ export function holdCheckout(
 ): () => void {
   const [pathname, query] = (redirectPath ?? '').split('?');
   const nonce = new URLSearchParams(query).get(GUEST_HANDOFF_PARAM);
-  // Only what the leaving User may see goes on
-  const { name, contact, note } = visibleDetails(
-    readGuestHandoff(pathname, nonce, ports.local, ports.now),
-    readDeviceUser(ports.local),
-    ports.local,
-  );
+  const held = readGuestHandoff(pathname, nonce, ports.local, ports.now);
+  const leaver = readDeviceUser(ports.local);
+  // Only what the leaving User may see goes on as visible
+  const { name, contact, note } = visibleDetails(held, leaver, ports.local);
+  // Another owner's hidden details travel on as they are, for that owner only
+  const hidden = hiddenDetails(held);
+  const unseen = hidden?.ownerId === leaver ? undefined : hidden;
   return () => {
     if (!nonce) return;
     // Without the leaving User's ownerId, so their other account can read what they could see
     const visitor = { ownerId: null, confirmed: false };
     const guest = stampDetails({ name, contact, note }, visitor, ports.local);
-    saveGuestHandoff(pathname, guest, ports.local, ports.now, nonce);
+    saveGuestHandoff(
+      pathname,
+      unseen ? withHidden(guest, unseen) : guest,
+      ports.local,
+      ports.now,
+      nonce,
+    );
   };
 }
 

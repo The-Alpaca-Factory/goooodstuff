@@ -388,7 +388,7 @@ describe('Details signed out, then signed in (#784)', () => {
     expect(visibleDetails(saved(), 'old').name).toBe('Typed');
   });
 
-  it('does not pass hidden details on through an account change', () => {
+  it('passes hidden details on to their owner only (#803)', () => {
     confirmDeviceUser('a');
     signOutDeviceUser('a');
     confirmDeviceUser('empty');
@@ -398,8 +398,13 @@ describe('Details signed out, then signed in (#784)', () => {
     signOutDeviceUser('empty');
     localStorage.removeItem('goooodstuff_guest_handoff_v2');
     restore();
+    expect(saved()).toEqual({ name: 'Typed', ownerId: 'a' });
     confirmDeviceUser('c');
-    expect(saved()).toEqual({});
+    expect(visibleDetails(saved(), 'c')).toEqual({});
+    expect(visibleDetails(saved(), 'a')).toEqual({
+      name: 'Typed',
+      ownerId: 'a',
+    });
   });
 
   it('keeps the epoch when a second tab repeats a step', () => {
@@ -538,7 +543,8 @@ describe('A confirmed User whose session ends (#784)', () => {
     signOutDeviceUser('b');
     localStorage.removeItem('goooodstuff_guest_handoff_v2');
     restore();
-    expect(readGuestHandoff(path, 'n1')).toEqual({});
+    // Still A's only
+    expect(readGuestHandoff(path, 'n1')).toEqual(owned.guest);
     mocks.userId = 'c';
     mocks.storedId = 'c';
     mocks.dbProfile = {};
@@ -626,6 +632,53 @@ describe('Details typed beside the unseen ones (#784)', () => {
     expect(JSON.stringify(lastState).includes('Nuts')).toBe(id === 'a');
     await reopen('review', lastState);
     expect(values()).toEqual(shown);
+  });
+
+  // A signs in the wrong way, which makes an empty User, then takes “I already have an account”
+  async function changeAccount() {
+    await typeAfterSessionEnd();
+    await press(/sign in/i);
+    const code = nonce();
+    act(() => root.unmount());
+    root = createRoot(container);
+    confirmDeviceUser('empty');
+    const restore = holdCheckout(`/listings/clay-ari/pay?handoff=${code}`);
+    signOutDeviceUser('empty');
+    localStorage.removeItem('goooodstuff_guest_handoff_v2');
+    restore();
+    return code;
+  }
+
+  it.each([
+    ['a', A, merged],
+    ['b', B, bens],
+  ])('through an account change, then %s (#803)', async (id, db, shown) => {
+    const code = await changeAccount();
+    await open('pay', undefined, copy + code);
+    await becomes(id, db);
+    await press(/back to review/i);
+    expect(JSON.stringify(lastState).includes('Nuts')).toBe(id === 'a');
+    await reopen('review', lastState);
+    expect(values()).toEqual(shown);
+  });
+
+  it('keeps what the owner typed over what is hidden, field by field', () => {
+    const typed = { name: 'New', contact: '0899999999', note: 'New note' };
+    const unseen = { ...owned.guest };
+    expect(visibleDetails({ ...typed, unseen }, 'a')).toEqual({
+      ...typed,
+      ownerId: 'a',
+    });
+    expect(visibleDetails({ name: 'New', unseen }, 'a')).toEqual({
+      ...unseen,
+      name: 'New',
+    });
+  });
+
+  it('shows the typed contact to the owner who opens the page signed in', async () => {
+    const guest = { contact: '0899999999', unseen: owned.guest };
+    await open('review', { guest });
+    expect(values()).toEqual(['Typed', '0899999999', 'Nuts']);
   });
 
   it('leaves a field empty that the person saw and emptied', async () => {

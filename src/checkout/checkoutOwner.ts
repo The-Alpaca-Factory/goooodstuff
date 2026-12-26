@@ -171,6 +171,16 @@ export function stampDetails(
 const isCarried = ({ ownerId, unconfirmed }: GuestDetails) =>
   Boolean(ownerId) && !unconfirmed;
 
+export const hiddenDetails = (details: GuestDetails) =>
+  details.unseen ?? (isCarried(details) ? details : undefined);
+
+export function withHidden(
+  stamped: GuestDetails,
+  unseen: GuestDetails,
+): GuestDetails {
+  return Object.keys(stamped).length === 0 ? unseen : { ...stamped, unseen };
+}
+
 // Keeps what the User who just left had in the open fields, for that User only
 export function keepForLeaver(
   held: HeldCheckout,
@@ -208,7 +218,7 @@ export function detailsToPass(
 ): GuestDetails {
   const stamped = stampDetails(fields, held);
   const { details } = held;
-  const hidden = details.unseen ?? (isCarried(details) ? details : undefined);
+  const hidden = hiddenDetails(details);
   // Hidden details wait only while nobody is signed in
   if (!hidden || userId) return stamped;
   const unseen = { ...hidden };
@@ -216,5 +226,5 @@ export function detailsToPass(
   for (const field of ['name', 'contact', 'note'] as const) {
     if (shown[field] && !fields[field]) delete unseen[field];
   }
-  return Object.keys(stamped).length === 0 ? unseen : { ...stamped, unseen };
+  return withHidden(stamped, unseen);
 }
