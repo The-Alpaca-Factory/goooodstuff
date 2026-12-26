@@ -1,0 +1,283 @@
+import { describe, expect, it } from 'vitest';
+import {
+  cellLines,
+  COVERED,
+  IMAGE_HEIGHT,
+  layoutScheduleImages,
+  type DrawOp,
+  type ScheduleImageInput,
+} from '../../src/utils/scheduleImage';
+import {
+  wrapAddress,
+  wrapText,
+  type FontSpec,
+  type Measure,
+} from '../../src/utils/scheduleImageText';
+import type { ScheduleDay } from '../../src/utils/scheduleText';
+
+// Half the font size for each character
+const measure: Measure = (text, font) => [...text].length * font.size * 0.5;
+
+const day = (
+  dateIso: string,
+  times: string[] = ['10:00'],
+  title = 'Wheel Throwing',
+  full = false,
+): ScheduleDay => ({
+  dateIso,
+  label: dateIso,
+  sessions: times.map((time) => ({
+    id: `${dateIso} ${time}`,
+    time,
+    title,
+    full,
+  })),
+});
+
+const input = (
+  days: ScheduleDay[],
+  overrides: Partial<ScheduleImageInput> = {},
+): ScheduleImageInput => ({
+  design: 'list',
+  studioName: 'Clay House',
+  neighborhood: 'Ari',
+  address: 'goooodstuff.com/studios/clay-house',
+  range: { from: '2027-01-01', to: '2027-01-31' },
+  days,
+  language: 'en',
+  labels: { full: 'Full', more: '+# more' },
+  ...overrides,
+});
+
+type TextOp = Extract<DrawOp, { kind: 'text' }>;
+const texts = (ops: DrawOp[]) =>
+  ops.filter((op): op is TextOp => op.kind === 'text');
+const words = (ops: DrawOp[]) => texts(ops).map((op) => op.text);
+const january = (n: number) => `2027-01-${String(n).padStart(2, '0')}`;
+
+function expectInside(ops: DrawOp[]) {
+  for (const op of texts(ops)) {
+    expect(op.y - op.font.size / 2).toBeGreaterThanOrEqual(COVERED);
+    expect(op.y + op.font.size / 2).toBeLessThanOrEqual(IMAGE_HEIGHT - COVERED);
+    const width = measure(op.text, op.font);
+    const left =
+      op.align === 'center'
+        ? op.x - width / 2
+        : op.align === 'right'
+          ? op.x - width
+          : op.x;
+    expect(left).toBeGreaterThanOrEqual(60);
+    expect(left + width).toBeLessThanOrEqual(1000);
+  }
+}
+
+describe('the list images (#848)', () => {
+  it('puts the eight days of the approved design on one image', () => {
+    const days = [3, 4, 10, 11, 17, 18, 24, 31].map((n, i) =>
+      day(january(n), i === 0 || i === 2 ? ['10:00', '14:00'] : ['10:00']),
+    );
+    const pages = layoutScheduleImages(input(days), measure);
+    expect(pages).toHaveLength(1);
+    expect(words(pages[0].ops)).toContain('January');
+    expect(words(pages[0].ops)).not.toContain('1/1');
+    expectInside(pages[0].ops);
+  });
+
+  it('gives a busy month several images with every Session on exactly one', () => {
+    const days = Array.from({ length: 31 }, (_, i) =>
+      day(january(i + 1), ['09:00', '13:00', '17:00']),
+    );
+    const pages = layoutScheduleImages(input(days), measure);
+    expect(pages.length).toBeGreaterThan(1);
+    pages.forEach((page, i) => {
+      expect(words(page.ops)).toContain(`${i + 1}/${pages.length}`);
+      expectInside(page.ops);
+    });
+    const ids = pages.flatMap((page) => page.sessionIds);
+    expect(ids).toEqual(
+      days.flatMap((d) => d.sessions.map((session) => session.id)),
+    );
+    // No day is split
+    const dates = pages.map(
+      (page) => new Set(page.sessionIds.map((id) => id.slice(0, 10))),
+    );
+    expect(dates.reduce((sum, set) => sum + set.size, 0)).toBe(31);
+  });
+
+  it('splits only a day that is too long for one image', () => {
+    const times = Array.from({ length: 40 }, (_, i) => `t${i}`);
+    const long = day(january(2), times);
+    const pages = layoutScheduleImages(
+      input([day(january(1)), long, day(january(3))]),
+      measure,
+    );
+    expect(pages[0].sessionIds).toEqual([`${january(1)} 10:00`]);
+    expect(pages.length).toBeGreaterThan(2);
+    expect(pages.flatMap((page) => page.sessionIds)).toHaveLength(42);
+    pages.forEach((page) => expectInside(page.ops));
+  });
+
+  it('keeps very long names inside, and the whole address', () => {
+    const address = `goooodstuff-dev.a-very-long-account-name.workers.dev/studios/${'very-long-studio-'.repeat(3)}name`;
+    const [page] = layoutScheduleImages(
+      input([day(january(1), ['10:00'], 'Pottery '.repeat(60), true)], {
+        studioName: 'The Very Long Pottery and Ceramics Studio '.repeat(4),
+        address,
+      }),
+      measure,
+    );
+    expectInside(page.ops);
+    expect(words(page.ops).join('')).toContain(address);
+    expect(words(page.ops).some((text) => text.endsWith('… · Full'))).toBe(
+      true,
+    );
+  });
+
+  it('shows the dates, and the month of each day, when they cross months', () => {
+    const [page] = layoutScheduleImages(
+      input([day('2027-02-06')], {
+        range: { from: '2027-01-15', to: '2027-02-14' },
+      }),
+      measure,
+    );
+    expect(words(page.ops)).toContain('15 Jan – 14 Feb');
+    expect(words(page.ops)).toContain('Sat · Feb');
+  });
+
+  it('gives no image when there is no Session', () => {
+    expect(layoutScheduleImages(input([]), measure)).toEqual([]);
+    expect(
+      layoutScheduleImages(input([], { design: 'calendar' }), measure),
+    ).toEqual([]);
+  });
+});
+
+describe('the calendar images (#848)', () => {
+  const calendar = (
+    days: ScheduleDay[],
+    from = '2027-01-01',
+    to = '2027-01-31',
+  ) =>
+    layoutScheduleImages(
+      input(days, { design: 'calendar', range: { from, to } }),
+      measure,
+    );
+
+  it('gives one image for each month of the range', () => {
+    const pages = calendar(
+      [day('2027-01-16'), day('2027-02-06')],
+      '2027-01-15',
+      '2027-02-14',
+    );
+    expect(pages).toHaveLength(2);
+    expect(words(pages[0].ops)).toContain('15–31 Jan');
+    expect(words(pages[1].ops)).toContain('1–14 Feb');
+    expect(pages.map((page) => page.sessionIds)).toEqual([
+      ['2027-01-16 10:00'],
+      ['2027-02-06 10:00'],
+    ]);
+    // Days outside the range are dim
+    const alpha = (text: string) =>
+      texts(pages[0].ops).find((op) => op.text === text)?.alpha;
+    expect(alpha('14')).toBe(0.2);
+    expect(alpha('15')).toBe(0.52);
+    expect(alpha('16')).toBe(1);
+  });
+
+  it('crosses a year', () => {
+    const pages = calendar([day('2027-01-02')], '2026-12-01', '2027-01-31');
+    expect(pages.map((page) => page.ops).map(words)[0]).toContain('December');
+    expect(words(pages[1].ops)).toContain('January');
+  });
+
+  it('counts the times that do not fit', () => {
+    const [page] = calendar([
+      day(january(2), ['09:00', '11:00', '13:00', '15:00', '17:00']),
+    ]);
+    expect(words(page.ops)).toEqual(
+      expect.arrayContaining(['09:00', '11:00', '+3 more']),
+    );
+    expect(words(page.ops)).not.toContain('13:00');
+    expect(page.alt).toContain('17:00');
+  });
+
+  it('keeps a month of six weeks above the footer', () => {
+    // 1 May 2027 is a Saturday
+    const [page] = calendar(
+      [day('2027-05-31', ['09:00', '11:00', '13:00'])],
+      '2027-05-01',
+      '2027-05-31',
+    );
+    expectInside(page.ops);
+    expect(words(page.ops)).toContain('13:00');
+  });
+
+  it('shows a time once, Full only when all of its Sessions are', () => {
+    const session = (time: string, full: boolean) => ({
+      id: time,
+      time,
+      title: 'x',
+      full,
+    });
+    expect(
+      cellLines(
+        [
+          session('10:00', true),
+          session('10:00', false),
+          session('14:00', true),
+        ],
+        3,
+        { full: 'Full', more: '+# more' },
+      ),
+    ).toEqual([
+      { text: '10:00', full: false },
+      { text: 'Full', full: true },
+    ]);
+  });
+});
+
+describe('text wrapping (#848)', () => {
+  const font: FontSpec = { family: 'sans', weight: 400, size: 20 };
+  const thai = 'เวิร์กช็อปปั้นเซรามิกสำหรับผู้เริ่มต้นพร้อมเคลือบสีธรรมชาติที่บ้านดินของเรา';
+
+  it('breaks Thai between words, never before a mark', () => {
+    const lines = wrapText(measure, thai, font, 200, 10);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join('')).toBe(thai);
+    const boundaries = new Set(
+      [...new Intl.Segmenter('th', { granularity: 'word' }).segment(thai)].map(
+        (part) => part.index,
+      ),
+    );
+    let index = 0;
+    for (const line of lines) {
+      expect(boundaries).toContain(index);
+      expect(line).not.toMatch(/^\p{M}|^[ะาำๅๆฯ]|[เ-ไ]$/u);
+      expect(measure(line, font)).toBeLessThanOrEqual(200);
+      index += line.length;
+    }
+  });
+
+  it('breaks a word that is wider than the line between clusters', () => {
+    for (const line of wrapText(measure, 'ที่'.repeat(30), font, 100, 40)) {
+      expect(line).not.toMatch(/^\p{M}/u);
+      expect(measure(line, font)).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('ends a cut text with an ellipsis and keeps the suffix', () => {
+    const lines = wrapText(measure, thai, font, 200, 2, '· เต็มแล้ว');
+    expect(lines).toHaveLength(2);
+    expect(lines[1].endsWith('… · เต็มแล้ว')).toBe(true);
+    expect(measure(lines[1], font)).toBeLessThanOrEqual(200);
+  });
+
+  it('breaks an address without losing a character', () => {
+    const address = 'example.com/studios/a-long-studio-name';
+    const lines = wrapAddress(measure, address, font, 120);
+    expect(lines.join('')).toBe(address);
+    lines.forEach((line) =>
+      expect(measure(line, font)).toBeLessThanOrEqual(120),
+    );
+  });
+});

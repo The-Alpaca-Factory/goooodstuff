@@ -116,6 +116,20 @@ export function formatWeekday(day: number, language: Language): string {
   return TEXT[language].weekdays[day];
 }
 
+export function formatMonthName(
+  monthIndex: number,
+  language: Language,
+): string {
+  return TEXT[language].monthsLong[monthIndex];
+}
+
+export function formatMonthShort(
+  monthIndex: number,
+  language: Language,
+): string {
+  return TEXT[language].months[monthIndex];
+}
+
 export function formatMonthTitle(
   year: number,
   monthIndex: number,

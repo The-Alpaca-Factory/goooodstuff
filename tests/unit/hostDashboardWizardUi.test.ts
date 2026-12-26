@@ -661,7 +661,7 @@ describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
     expect(dialog?.textContent).toContain('Share your schedule');
     expect(dialog?.textContent).toContain('Share link');
     expect(dialog?.textContent).toContain('Copy as text');
-    expect(dialog?.textContent).not.toContain('Make an image');
+    expect(dialog?.textContent).toContain('Make an image');
     expect(share).not.toHaveBeenCalled();
   });
 

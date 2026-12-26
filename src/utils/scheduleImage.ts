@@ -1,0 +1,593 @@
+import type { Language } from '../i18n/language';
+import {
+  formatDayMonth,
+  formatDayRange,
+  formatMonthName,
+  formatWeekday,
+  formatMonthShort,
+  parseIsoDate,
+  toIsoDate,
+} from './format';
+import type { ScheduleDay, ScheduleRange } from './scheduleText';
+import {
+  fitFont,
+  wrapAddress,
+  wrapText,
+  type FontSpec,
+  type Measure,
+} from './scheduleImageText';
+
+export type ScheduleImageDesign = 'list' | 'calendar';
+
+export interface ScheduleImageInput {
+  design: ScheduleImageDesign;
+  studioName: string;
+  neighborhood: string;
+  // The Studio Schedule address without its protocol
+  address: string;
+  range: ScheduleRange;
+  days: ScheduleDay[];
+  language: Language;
+  // `more` has # where the number goes
+  labels: { full: string; more: string };
+}
+
+// The --story-* tokens of src/index.css
+export type ColorToken =
+  | 'background'
+  | 'ink'
+  | 'ink-foreground'
+  | 'brand'
+  | 'brand-foreground'
+  | 'muted-foreground'
+  | 'border';
+
+export type DrawOp =
+  | {
+      kind: 'rect';
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      radius?: number;
+      color: ColorToken;
+      alpha?: number;
+    }
+  | {
+      kind: 'text';
+      text: string;
+      x: number;
+      // The middle of the line
+      y: number;
+      font: FontSpec;
+      color: ColorToken;
+      alpha?: number;
+      align?: 'left' | 'center' | 'right';
+    };
+
+export interface ImagePage {
+  ops: DrawOp[];
+  // The text alternative of the image
+  alt: string;
+  sessionIds: string[];
+}
+
+export const IMAGE_WIDTH = 1080;
+export const IMAGE_HEIGHT = 1920;
+// Instagram covers this much at the top and at the bottom
+export const COVERED = 230;
+
+const LEFT = 80;
+const RIGHT = IMAGE_WIDTH - LEFT;
+const CONTENT = RIGHT - LEFT;
+const BOTTOM = IMAGE_HEIGHT - COVERED;
+
+const TITLE: FontSpec = { family: 'display', weight: 400, size: 116 };
+const STUDIO: FontSpec = { family: 'sans', weight: 600, size: 40 };
+const FOOTER: FontSpec = { family: 'sans', weight: 600, size: 32 };
+const LOGO: FontSpec = { family: 'logo', weight: 700, size: 54 };
+const STUDIO_PITCH = 52;
+const FOOTER_PITCH = 42;
+
+interface Theme {
+  background: ColorToken;
+  title: ColorToken;
+  studio: ColorToken;
+  footer: ColorToken;
+}
+
+const THEMES: Record<ScheduleImageDesign, Theme> = {
+  list: {
+    background: 'background',
+    title: 'ink',
+    studio: 'muted-foreground',
+    footer: 'ink',
+  },
+  calendar: {
+    background: 'ink',
+    title: 'brand',
+    studio: 'ink-foreground',
+    footer: 'ink-foreground',
+  },
+};
+
+function isWholeMonth(from: string, to: string): boolean {
+  const [year, month] = from.split('-').map(Number);
+  return (
+    from.endsWith('-01') &&
+    to === toIsoDate(year, month - 1, new Date(year, month, 0).getDate())
+  );
+}
+
+function periodTitle(from: string, to: string, language: Language): string {
+  return isWholeMonth(from, to)
+    ? formatMonthName(Number(from.slice(5, 7)) - 1, language)
+    : formatDayRange(from, to, language);
+}
+
+interface Frame {
+  studioLines: string[];
+  addressLines: string[];
+  // Where the header ends and the footer starts
+  top: number;
+  footerTop: number;
+}
+
+function frame(input: ScheduleImageInput, measure: Measure): Frame {
+  const studio = [input.studioName, input.neighborhood]
+    .filter(Boolean)
+    .join(' · ');
+  const studioLines = wrapText(measure, studio, STUDIO, CONTENT, 3);
+  const addressLines = wrapAddress(
+    measure,
+    input.address,
+    FOOTER,
+    CONTENT - measure('Goooodstuff', LOGO) - 48,
+  );
+  return {
+    studioLines,
+    addressLines,
+    top: 364 + studioLines.length * STUDIO_PITCH,
+    footerTop: BOTTOM - Math.max(70, addressLines.length * FOOTER_PITCH),
+  };
+}
+
+function frameOps(
+  input: ScheduleImageInput,
+  measure: Measure,
+  { studioLines, addressLines, footerTop }: Frame,
+  title: string,
+  mark: string,
+): DrawOp[] {
+  const theme = THEMES[input.design];
+  const ops: DrawOp[] = [
+    {
+      kind: 'rect',
+      x: 0,
+      y: 0,
+      width: IMAGE_WIDTH,
+      height: IMAGE_HEIGHT,
+      color: theme.background,
+    },
+  ];
+  if (input.design === 'list') {
+    ops.push({
+      kind: 'rect',
+      x: 0,
+      y: 0,
+      width: IMAGE_WIDTH,
+      height: 26,
+      color: 'brand',
+    });
+  }
+  ops.push({
+    kind: 'text',
+    text: title,
+    x: LEFT,
+    y: 288,
+    font: fitFont(measure, title, TITLE, CONTENT - (mark ? 130 : 0)),
+    color: theme.title,
+  });
+  if (mark) {
+    ops.push({
+      kind: 'text',
+      text: mark,
+      x: RIGHT,
+      y: 300,
+      font: STUDIO,
+      color: theme.studio,
+      align: 'right',
+    });
+  }
+  studioLines.forEach((text, i) =>
+    ops.push({
+      kind: 'text',
+      text,
+      x: LEFT,
+      y: 390 + i * STUDIO_PITCH,
+      font: STUDIO,
+      color: theme.studio,
+    }),
+  );
+  const footerMiddle = (footerTop + BOTTOM) / 2;
+  addressLines.forEach((text, i) =>
+    ops.push({
+      kind: 'text',
+      text,
+      x: LEFT,
+      y: footerMiddle + (i - (addressLines.length - 1) / 2) * FOOTER_PITCH,
+      font: FOOTER,
+      color: theme.footer,
+    }),
+  );
+  ops.push({
+    kind: 'text',
+    text: 'Goooodstuff',
+    x: RIGHT,
+    y: footerMiddle,
+    font: LOGO,
+    color: theme.footer,
+    align: 'right',
+  });
+  return ops;
+}
+
+function altText(
+  input: ScheduleImageInput,
+  title: string,
+  days: string[],
+): string {
+  return [
+    title,
+    [input.studioName, input.neighborhood].filter(Boolean).join(' · '),
+    ...days,
+    input.address,
+  ].join('. ');
+}
+
+// ---- Day list
+
+// Between the Studio line and the first day
+const LIST_GAP = 36;
+const DAY_PADDING = 16;
+const DAY_BLOCK = 110;
+const SESSION_GAP = 10;
+const SESSION_PITCH = 46;
+const WRAPPED_PITCH = 44;
+const TITLE_X = 367;
+const WEEKDAY: FontSpec = { family: 'sans', weight: 600, size: 28 };
+const DAY_NUMBER: FontSpec = { family: 'display', weight: 400, size: 74 };
+const TIME: FontSpec = { family: 'sans', weight: 700, size: 35 };
+const SESSION: FontSpec = { family: 'sans', weight: 400, size: 35 };
+
+interface Row {
+  id: string;
+  time: string;
+  title: string;
+  lines: string[];
+  full: boolean;
+}
+
+interface Block {
+  day: ScheduleDay;
+  rows: Row[];
+}
+
+const rowHeight = (row: Row) =>
+  SESSION_PITCH + (row.lines.length - 1) * WRAPPED_PITCH;
+
+const sessionsHeight = (rows: Row[]) =>
+  rows.reduce((sum, row) => sum + rowHeight(row), 0) +
+  SESSION_GAP * (rows.length - 1);
+
+// The top rule, the padding and the taller of the date and the Sessions
+const blockHeight = (rows: Row[]) =>
+  2 + DAY_PADDING * 2 + Math.max(DAY_BLOCK, sessionsHeight(rows));
+
+// A day moves whole to the next image, and splits only when no image can hold it
+function paginate(blocks: Block[], space: number): Block[][] {
+  const pages: Block[][] = [[]];
+  let used = 0;
+  const next = () => {
+    pages.push([]);
+    used = 0;
+  };
+  for (const block of blocks) {
+    let { rows } = block;
+    if (used > 0 && used + blockHeight(rows) > space) next();
+    while (blockHeight(rows) > space - used && rows.length > 1) {
+      let count = 1;
+      while (blockHeight(rows.slice(0, count + 1)) <= space - used) count += 1;
+      pages[pages.length - 1].push({ ...block, rows: rows.slice(0, count) });
+      rows = rows.slice(count);
+      next();
+    }
+    pages[pages.length - 1].push({ ...block, rows });
+    used += blockHeight(rows);
+  }
+  return pages;
+}
+
+function listPages(input: ScheduleImageInput, measure: Measure): ImagePage[] {
+  const { range, language, labels, days } = input;
+  const layout = frame(input, measure);
+  const blocks = days.map((day) => ({
+    day,
+    rows: day.sessions.map((session) => ({
+      id: session.id,
+      time: session.time,
+      title: session.title,
+      full: session.full,
+      lines: wrapText(
+        measure,
+        session.title,
+        SESSION,
+        RIGHT - TITLE_X,
+        3,
+        session.full ? `· ${labels.full}` : '',
+      ),
+    })),
+  }));
+  const listTop = layout.top + LIST_GAP;
+  const pages = paginate(blocks, layout.footerTop - 12 - listTop);
+  const title = periodTitle(range.from, range.to, language);
+  // A day number alone is not enough when the dates cross months
+  const showMonth = range.from.slice(0, 7) !== range.to.slice(0, 7);
+
+  return pages.map((page, index) => {
+    const mark = pages.length > 1 ? `${index + 1}/${pages.length}` : '';
+    const ops = frameOps(input, measure, layout, title, mark);
+    let y = listTop;
+    for (const { day, rows } of page) {
+      const height = blockHeight(rows);
+      const content = y + 2 + DAY_PADDING;
+      ops.push({
+        kind: 'rect',
+        x: LEFT,
+        y,
+        width: CONTENT,
+        height: 2,
+        color: 'border',
+      });
+      const date = parseIsoDate(day.dateIso)!;
+      const weekday = [
+        formatWeekday(date.getDay(), language),
+        ...(showMonth ? [formatMonthShort(date.getMonth(), language)] : []),
+      ].join(' · ');
+      ops.push(
+        {
+          kind: 'text',
+          text: weekday,
+          x: 140,
+          y: content + 18,
+          font: fitFont(measure, weekday, WEEKDAY, 140),
+          color: 'muted-foreground',
+          align: 'center',
+        },
+        {
+          kind: 'text',
+          text: String(date.getDate()),
+          x: 140,
+          y: content + 73,
+          font: DAY_NUMBER,
+          color: 'ink',
+          align: 'center',
+        },
+      );
+      let line =
+        content +
+        (height - 2 - DAY_PADDING * 2 - sessionsHeight(rows)) / 2 +
+        SESSION_PITCH / 2;
+      for (const row of rows) {
+        const alpha = row.full ? 0.45 : 1;
+        ops.push({
+          kind: 'text',
+          text: row.time,
+          x: 236,
+          y: line,
+          font: TIME,
+          color: 'ink',
+          alpha,
+        });
+        row.lines.forEach((text, i) =>
+          ops.push({
+            kind: 'text',
+            text,
+            x: TITLE_X,
+            y: line + i * WRAPPED_PITCH,
+            font: SESSION,
+            color: 'ink',
+            alpha,
+          }),
+        );
+        line += rowHeight(row) + SESSION_GAP;
+      }
+      y += height;
+    }
+    return {
+      ops,
+      alt: altText(
+        input,
+        mark ? `${title} (${mark})` : title,
+        page.map(
+          ({ day, rows }) =>
+            `${day.label}: ${rows
+              .map(
+                (row) =>
+                  `${row.time} ${row.title}${row.full ? ` (${labels.full})` : ''}`,
+              )
+              .join(', ')}`,
+        ),
+      ),
+      sessionIds: page.flatMap(({ rows }) => rows.map((row) => row.id)),
+    };
+  });
+}
+
+// ---- Month calendar
+
+const CELL_GAP = 10;
+const CELL_WIDTH = (CONTENT - CELL_GAP * 6) / 7;
+const CELL_HEIGHT = 182;
+const WEEKDAY_HEAD: FontSpec = { family: 'sans', weight: 600, size: 26 };
+const CELL_NUMBER: FontSpec = { family: 'display', weight: 400, size: 50 };
+const CELL_TIME: FontSpec = { family: 'sans', weight: 700, size: 26 };
+
+export interface CellLine {
+  text: string;
+  full: boolean;
+}
+
+// One line for each time, and the last one counts the times that do not fit
+export function cellLines(
+  sessions: ScheduleDay['sessions'],
+  maxLines: number,
+  labels: ScheduleImageInput['labels'],
+): CellLine[] {
+  const times = new Map<string, boolean>();
+  for (const { time, full } of sessions) {
+    times.set(time, full && (times.get(time) ?? true));
+  }
+  const lines = [...times].map(([time, full]) => ({
+    text: full ? labels.full : time,
+    full,
+  }));
+  if (lines.length <= maxLines) return lines;
+  const shown = lines.slice(0, maxLines - 1);
+  const count = String(lines.length - shown.length);
+  return [...shown, { text: labels.more.replace('#', count), full: false }];
+}
+
+function monthsOf({ from, to }: ScheduleRange): string[] {
+  const months: string[] = [];
+  let [year, month] = from.split('-').map(Number);
+  for (;;) {
+    const key = toIsoDate(year, month - 1, 1).slice(0, 7);
+    if (key > to.slice(0, 7)) return months;
+    months.push(key);
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+}
+
+function calendarPage(
+  input: ScheduleImageInput,
+  measure: Measure,
+  monthKey: string,
+): ImagePage {
+  const { range, language, labels } = input;
+  const [year, month] = monthKey.split('-').map(Number);
+  const lastDate = new Date(year, month, 0).getDate();
+  const first = toIsoDate(year, month - 1, 1);
+  const last = toIsoDate(year, month - 1, lastDate);
+  const title = periodTitle(
+    range.from > first ? range.from : first,
+    range.to < last ? range.to : last,
+    language,
+  );
+  const layout = frame(input, measure);
+  const ops = frameOps(input, measure, layout, title, '');
+
+  const offset = new Date(year, month - 1, 1).getDay();
+  const rows = Math.ceil((offset + lastDate) / 7);
+  const gridTop = layout.top + 88;
+  const height = Math.min(
+    CELL_HEIGHT,
+    Math.floor(
+      (layout.footerTop - 24 - gridTop - CELL_GAP * (rows - 1)) / rows,
+    ),
+  );
+  const columnX = (column: number) => LEFT + column * (CELL_WIDTH + CELL_GAP);
+
+  for (let column = 0; column < 7; column += 1) {
+    ops.push({
+      kind: 'text',
+      text: formatWeekday(column, language),
+      x: columnX(column) + CELL_WIDTH / 2,
+      y: layout.top + 61,
+      font: WEEKDAY_HEAD,
+      color: 'ink-foreground',
+      alpha: 0.52,
+      align: 'center',
+    });
+  }
+
+  const days = new Map(input.days.map((day) => [day.dateIso, day]));
+  const sessionIds: string[] = [];
+  const altDays: string[] = [];
+  const maxLines = Math.floor((height - 60) / 37);
+
+  for (let date = 1; date <= lastDate; date += 1) {
+    const iso = toIsoDate(year, month - 1, date);
+    const column = (offset + date - 1) % 7;
+    const x = columnX(column);
+    const y =
+      gridTop + Math.floor((offset + date - 1) / 7) * (height + CELL_GAP);
+    const center = x + CELL_WIDTH / 2;
+    const inRange = iso >= range.from && iso <= range.to;
+    const day = inRange ? days.get(iso) : undefined;
+    if (inRange) {
+      ops.push({
+        kind: 'rect',
+        x,
+        y,
+        width: CELL_WIDTH,
+        height,
+        radius: 20,
+        color: day ? 'brand' : 'ink-foreground',
+        alpha: day ? 1 : 0.07,
+      });
+    }
+    ops.push({
+      kind: 'text',
+      text: String(date),
+      x: center,
+      y: y + 37,
+      font: CELL_NUMBER,
+      color: day ? 'brand-foreground' : 'ink-foreground',
+      alpha: day ? 1 : inRange ? 0.52 : 0.2,
+      align: 'center',
+    });
+    if (!day) continue;
+    const lines = cellLines(day.sessions, maxLines, labels);
+    // Three lines start higher and sit closer, to stay inside the cell
+    const [start, pitch] = lines.length > 2 ? [84, 35] : [87, 42];
+    lines.forEach(({ text, full }, i) =>
+      ops.push({
+        kind: 'text',
+        text,
+        x: center,
+        y: y + start + i * pitch,
+        font: fitFont(measure, text, CELL_TIME, CELL_WIDTH - 8),
+        color: 'brand-foreground',
+        alpha: full ? 0.45 : 1,
+        align: 'center',
+      }),
+    );
+    sessionIds.push(...day.sessions.map((session) => session.id));
+    altDays.push(
+      `${formatDayMonth(iso, language)}: ${day.sessions
+        .map(
+          (session) =>
+            `${session.time}${session.full ? ` (${labels.full})` : ''}`,
+        )
+        .join(', ')}`,
+    );
+  }
+
+  return { ops, alt: altText(input, title, altDays), sessionIds };
+}
+
+// What goes on each image; no Sessions gives no image
+export function layoutScheduleImages(
+  input: ScheduleImageInput,
+  measure: Measure,
+): ImagePage[] {
+  if (input.days.length === 0) return [];
+  return input.design === 'list'
+    ? listPages(input, measure)
+    : monthsOf(input.range).map((month) => calendarPage(input, measure, month));
+}
