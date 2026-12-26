@@ -51,6 +51,7 @@ export default {
     confirm: 'DELETE WORKSHOP',
     keep: 'KEEP WORKSHOP',
   },
+  shareStudioSchedule: 'Share the Studio Schedule',
   linkCopied: 'Link copied',
   copyToShare: 'Copy this link to share:',
   completeStep: 'Complete Step {{step}}',

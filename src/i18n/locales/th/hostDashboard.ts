@@ -50,6 +50,7 @@ const th: SameKeys<typeof hostDashboard> = {
     confirm: 'ลบกิจกรรม',
     keep: 'เก็บกิจกรรมไว้',
   },
+  shareStudioSchedule: 'แชร์ตารางรอบของสตูดิโอ',
   linkCopied: 'คัดลอกลิงก์แล้ว',
   copyToShare: 'คัดลอกลิงก์นี้เพื่อแชร์:',
   completeStep: 'ทำขั้นตอนที่ {{step}} ให้ครบ',

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
+import { ChevronRight, Menu, Plus, Share2, Store } from 'lucide-react';
 import { invalidateListingCache } from '../../services/listingPrefetch';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';
@@ -23,6 +23,7 @@ import {
 import { NavDrawer } from '../../components/NavDrawer';
 import { DeleteListingModal } from '../../components/host/DeleteListingModal';
 import { HostListingCard } from '../../components/host/HostListingCard';
+import { ShareFallbackLink } from '../../components/host/ShareFallbackLink';
 import {
   ActionErrorNotice,
   HostFirstListingPrompt,
@@ -45,8 +46,11 @@ import {
 } from '../../utils/hostDashboardMetrics';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
 import type { Listing } from '../../types';
-import { canShareListingSchedule } from '../../utils/listingSchedule';
-import { getListingPath } from '../../utils/navigation';
+import {
+  canShareListingSchedule,
+  canShareStudioSchedule,
+} from '../../utils/listingSchedule';
+import { getListingPath, getStudioSchedulePath } from '../../utils/navigation';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import { hostErrorText } from '../../i18n/hostText';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';
@@ -303,6 +307,11 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
   const studioNeighborhood = studio?.primary_neighborhood;
   const effectiveStatus = studio?.verification_status ?? 'unverified';
   const statusBadge = getStatusBadgeConfig(effectiveStatus);
+  const studioSchedulePath =
+    studio?.slug &&
+    canShareStudioSchedule(dbListings, studio.verification_status)
+      ? getStudioSchedulePath(studio.slug)
+      : null;
 
   return (
     <>
@@ -332,44 +341,64 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
 
       {isDashboardReady && (
         <div className="shrink-0 px-5 pb-2.5">
-          <Link
-            to="/host/studio"
-            className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-2.5 transition hover:bg-secondary/50 active:scale-[0.99]"
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
-                <Store size={17} strokeWidth={2} aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13.5px] font-bold text-foreground">
-                  {studioDisplayName}
-                </p>
-                <p className="truncate text-[11.5px] font-medium text-muted-foreground">
-                  {hasStudio
-                    ? t('studioLine', {
-                        neighborhood: studioNeighborhood
-                          ? neighborhoodName(studioNeighborhood)
-                          : t('bangkok'),
-                      })
-                    : t('setUpStudio')}
-                </p>
+          {/* The Link's overlay makes the whole card open the profile, so the share button is its sibling */}
+          <div className="relative flex items-center gap-1.5 rounded-2xl border border-border bg-card px-3.5 py-2.5 transition hover:bg-secondary/50 has-[a:active]:scale-[0.99]">
+            <Link
+              to="/host/studio"
+              className="flex min-w-0 flex-1 items-center justify-between gap-3 after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ink"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
+                  <Store size={17} strokeWidth={2} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13.5px] font-bold text-foreground">
+                    {studioDisplayName}
+                  </p>
+                  <p className="truncate text-[11.5px] font-medium text-muted-foreground">
+                    {hasStudio
+                      ? t('studioLine', {
+                          neighborhood: studioNeighborhood
+                            ? neighborhoodName(studioNeighborhood)
+                            : t('bangkok'),
+                        })
+                      : t('setUpStudio')}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
               {hasStudio && (
                 <span
-                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${statusBadge.className}`}
+                  className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${statusBadge.className}`}
                 >
                   {t(`host:status.${effectiveStatus}`)}
                 </span>
               )}
-              <ChevronRight
-                size={16}
-                className="text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
-          </Link>
+            </Link>
+            {studioSchedulePath && (
+              <button
+                type="button"
+                onClick={() =>
+                  void share(
+                    'studio',
+                    studioDisplayName ?? '',
+                    studioSchedulePath,
+                  )
+                }
+                aria-label={t('shareStudioSchedule')}
+                className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
+              >
+                <Share2 size={14} aria-hidden="true" />
+              </button>
+            )}
+            <ChevronRight
+              size={16}
+              className="shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
+          {studioSchedulePath && fallback?.path === studioSchedulePath && (
+            <ShareFallbackLink url={fallback.url} />
+          )}
         </div>
       )}
 
