@@ -241,3 +241,26 @@ describe('hydrating a signed-in User', () => {
     expect(store?.profile.email).not.toBe('panisara@example.com');
   });
 });
+
+describe('Profile page for a User who is offline with an expired token', () => {
+  const offline = () =>
+    ({
+      ...makeAuth('ready', null),
+      user: null,
+      offlineUserId: 'u1',
+      signOutAuth: vi.fn(async () => false),
+    }) as unknown as AuthFakeValue;
+  const button = () =>
+    [...container.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Sign out',
+    );
+
+  it('offers Sign out, not sign-in, and ends the session', async () => {
+    const auth = offline();
+    mount(auth);
+    expect(button()).toBeDefined();
+    expect(container.querySelector('a[href^="/login?redirect"]')).toBeNull();
+    await act(async () => button()!.click());
+    expect(auth.signOutAuth).toHaveBeenCalledTimes(1);
+  });
+});

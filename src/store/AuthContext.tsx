@@ -35,6 +35,7 @@ import { createProfileReadOrder } from './profileReadOrder';
 import { offlineBookings } from '../lib/offlineBookings';
 import { withTimeout } from '../utils/withTimeout';
 import {
+  announceSignOut,
   readStoredAuthUserId,
   removeStoredAuthSession,
 } from '../lib/storedAuthUser';
@@ -198,6 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // With blocked storage the session is in memory, so only the late refresh itself can be stopped
           const ended = endOpenRefreshes();
           const removed = removeStoredAuthSession();
+          if (removed) announceSignOut();
           // With nothing saved, signOut sends no request and only tells the other tabs.
           // Read first: it waits for the stalled refresh, and someone may sign in meanwhile.
           void (async () => {
@@ -215,11 +217,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setDbProfile(null);
           setDbStudio(null);
           setHydratedUserId(null);
+          // An offline User has no session here for changeSession to end
+          if (offlineUserId) signOutDeviceUser(offlineUserId);
+          setOfflineUserId(null);
         }
       }
       return anotherSignedIn();
     },
-    [changeSession],
+    [changeSession, offlineUserId],
   );
 
   const refreshProfileAndStudio = useCallback(async () => {

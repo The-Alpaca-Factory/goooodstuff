@@ -51,6 +51,9 @@ let logout: () => Promise<Response>;
 let newSignIn: unknown;
 let refreshDown: boolean;
 let userId: string | null;
+let offlineUserId: string | null;
+// No connection: every request fails
+let offline: boolean;
 let signOut: () => Promise<void>;
 let signIn: (
   email: string,
@@ -71,6 +74,7 @@ async function openApp() {
   function Probe() {
     const auth = useAuthSession();
     userId = auth.user?.id ?? null;
+    offlineUserId = auth.offlineUserId;
     signOut = auth.signOutAuth;
     signIn = useAuthActions().signInWithPassword;
     return null;
@@ -109,10 +113,12 @@ beforeEach(() => {
   revoked = [];
   refresh = { finish: () => undefined };
   refreshDown = false;
+  offline = false;
   logout = async () => new Response(null, { status: 204 });
   vi.stubGlobal('fetch', async (input: RequestInfo, init?: RequestInit) => {
     const { pathname, search } = new URL(String(input), 'https://app.test');
     requests.push(pathname + search);
+    if (offline) throw new TypeError('Failed to fetch');
     if (pathname.endsWith('/logout')) {
       revoked.push(new Headers(init?.headers).get('Authorization') ?? '');
     }
@@ -298,5 +304,101 @@ describe('sign-out with a valid token', () => {
     await act(async () => signOut());
     expect(savedKeys()).toEqual([]);
     expect(userId).toBeNull();
+  });
+});
+
+describe('sign-out of an offline User', () => {
+  // The app opens with an expired token and no connection
+  async function openOffline() {
+    store('u1', -60);
+    offline = true;
+    await openApp();
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    // The first load of supabase-js can take a while
+    await vi.waitFor(async () => {
+      await settle();
+      expect(offlineUserId).toBe('u1');
+    });
+  }
+
+  async function reconnect() {
+    offline = false;
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    await settle();
+  }
+
+  it('ends the session, the Tickets and the checkout owner at once', async () => {
+    const { offlineBookings } = await import('../../src/lib/offlineBookings');
+    const { confirmDeviceUser, readDeviceUser } =
+      await import('../../src/checkout/checkoutOwner');
+    const clear = vi.spyOn(offlineBookings, 'clear');
+    confirmDeviceUser('u1');
+    await openOffline();
+    await signOutAndWait();
+    expect(offlineUserId).toBeNull();
+    expect(savedKeys()).toEqual([]);
+    expect(clear).toHaveBeenCalled();
+    expect(readDeviceUser()).toBeNull();
+  });
+
+  it('stays signed out when the connection returns', async () => {
+    await openOffline();
+    await signOutAndWait();
+    await reconnect();
+    expect(userId).toBeNull();
+    expect(offlineUserId).toBeNull();
+    expect(savedKeys()).toEqual([]);
+  });
+
+  it('tells the other tabs', async () => {
+    const events: string[] = [];
+    const otherTab = new BroadcastChannel(KEY);
+    otherTab.onmessage = ({ data }) => events.push(data.event);
+    try {
+      await openOffline();
+      await signOutAndWait();
+      await act(() => vi.advanceTimersByTimeAsync(90_000));
+      await settle();
+      expect(events).toContain('SIGNED_OUT');
+    } finally {
+      otherTab.close();
+    }
+  });
+
+  it('tells the other tabs while the refresh from the start still hangs', async () => {
+    const events: string[] = [];
+    const otherTab = new BroadcastChannel(KEY);
+    otherTab.onmessage = ({ data }) => events.push(data.event);
+    try {
+      store('u1', -60);
+      await openApp();
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      await vi.waitFor(async () => {
+        await settle();
+        expect(offlineUserId).toBe('u1');
+      });
+      await signOutAndWait();
+      await vi.waitFor(() => expect(events).toContain('SIGNED_OUT'));
+    } finally {
+      otherTab.close();
+    }
+  });
+
+  it('stays signed out when a refresh from before answers late', async () => {
+    store('u1', -60);
+    await openApp();
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    await vi.waitFor(async () => {
+      await settle();
+      expect(offlineUserId).toBe('u1');
+    });
+    await signOutAndWait();
+    expect(offlineUserId).toBeNull();
+    refresh.finish(json(sessionFor('u1', 3600)));
+    await settle();
+    expect(userId).toBeNull();
+    expect(offlineUserId).toBeNull();
+    expect(savedKeys()).toEqual([]);
   });
 });
