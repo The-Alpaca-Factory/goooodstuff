@@ -7,6 +7,9 @@ vi.mock('../../src/checkout/checkout', () => ({
   clearCheckoutSignIn: vi.fn(),
 }));
 
+vi.hoisted(() => vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co'));
+
+const { storageWorks } = await import('../../src/lib/staleAuthAnswers');
 const { startAuthSession, SESSION_WAIT_MS } =
   await import('../../src/store/authSession');
 
@@ -25,6 +28,9 @@ async function setup({
 }: Options = {}) {
   let saved: string | null = 'a';
   let shown: string | null = null;
+  let signIn = {};
+  let finishWait: () => void = () => {};
+  const ownSession = vi.fn(() => keepsOwnSession || !storageWorks());
   let listener: (e: string, s: Session | null) => void = () => {};
   let retrySignal: () => void = () => {};
   const getSession = vi.fn((): Promise<unknown> => {
@@ -42,6 +48,7 @@ async function setup({
       shown = s?.user.id ?? null;
     }),
     userId: () => shown,
+    signInStamp: () => signIn,
     hydrate: vi.fn(async () => {}),
     clearAccount: vi.fn(),
     onForcedSignOut: vi.fn(),
@@ -68,7 +75,12 @@ async function setup({
     false,
     {
       storedUserId: () => saved,
-      keepsOwnSession: () => keepsOwnSession,
+      keepsOwnSession: ownSession,
+      waitForStoredUser: (id: string, done: () => void) => {
+        if (saved === id) return null;
+        finishWait = done;
+        return () => {};
+      },
       onRetrySignal: (fn) => {
         retrySignal = fn;
         return () => {};
@@ -82,14 +94,21 @@ async function setup({
     stop,
     save: (id: string | null) => (saved = id),
     // Another tab's write reaching this tab
-    storageEvent: () => window.dispatchEvent(new StorageEvent('storage')),
+    storageEvent: (key: string | null = 'sb-x-auth-token') =>
+      window.dispatchEvent(new StorageEvent('storage', { key })),
+    ownSession,
+    finishWait: () => finishWait(),
+    changeUser: () => (signIn = {}),
     fire: (e: string, s: Session | null) => listener(e, s),
     comeBack: () => retrySignal(),
   };
 }
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe('a refresh that fails after start-up (#797)', () => {
   it.each(['hangs', 'fails'] as const)(
@@ -240,6 +259,88 @@ describe('a late INITIAL_SESSION (#797)', () => {
     expect(t.handlers.setSession).toHaveBeenLastCalledWith(sessionOf('a'));
     expect(t.handlers.onOfflineSession).not.toHaveBeenCalled();
     expect(t.handlers.onConnectionFailed).not.toHaveBeenCalled();
+    expect(t.handlers.clearAccount).not.toHaveBeenCalled();
+  });
+});
+
+describe('storage events between waiting tabs (#797)', () => {
+  // A write here reaches the other tab as an event, which would answer with its own write
+  it.each([
+    ['the saved session', 'sb-x-auth-token'],
+    ['an unrelated key', 'unrelated'],
+    ['a clear', null],
+  ])('writes nothing for %s while a User is saved', async (_name, key) => {
+    const t = await setup();
+    t.ownSession.mockClear();
+    const set = vi.spyOn(Storage.prototype, 'setItem');
+    const remove = vi.spyOn(Storage.prototype, 'removeItem');
+    t.storageEvent(key);
+    expect(t.ownSession).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('ignores another key even with nothing saved', async () => {
+    const t = await setup();
+    t.save(null);
+    t.ownSession.mockClear();
+    t.storageEvent('gsst-0.10.2');
+    expect(t.ownSession).not.toHaveBeenCalled();
+    expect(t.handlers.clearAccount).not.toHaveBeenCalled();
+  });
+
+  it('clears when all of storage is cleared', async () => {
+    const t = await setup();
+    t.save(null);
+    t.storageEvent(null);
+    expect(t.handlers.clearAccount).toHaveBeenCalled();
+  });
+});
+
+describe('a removal while another sign-in waits for storage (#797)', () => {
+  async function signingIn() {
+    const t = await setup();
+    t.fire('SIGNED_IN', sessionOf('b'));
+    t.save(null);
+    return t;
+  }
+
+  it('does not cancel that sign-in', async () => {
+    const t = await signingIn();
+    t.storageEvent();
+    t.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    t.comeBack();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.handlers.clearAccount).not.toHaveBeenCalled();
+    t.finishWait();
+    expect(t.handlers.setSession).toHaveBeenLastCalledWith(sessionOf('b'));
+    expect(t.handlers.onConnectionFailed).toHaveBeenLastCalledWith(null);
+  });
+
+  it('clears again once a wait that applied nothing is over', async () => {
+    const t = await signingIn();
+    t.changeUser();
+    t.finishWait();
+    t.storageEvent();
+    expect(t.handlers.clearAccount).toHaveBeenCalled();
+  });
+});
+
+describe('what a failed refresh leaves behind (#797)', () => {
+  it('keeps the User when a retry has no verdict and nothing is saved', async () => {
+    const t = await setup({ read: 'fails' });
+    t.save(null);
+    t.comeBack();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.handlers.clearAccount).not.toHaveBeenCalled();
+  });
+
+  it('forgets an ended User once a session arrives', async () => {
+    const t = await setup();
+    t.fire('SIGNED_OUT', null);
+    t.fire('SIGNED_IN', sessionOf('a'));
+    t.handlers.clearAccount.mockClear();
+    t.fire('INITIAL_SESSION', null);
     expect(t.handlers.clearAccount).not.toHaveBeenCalled();
   });
 });

@@ -9,7 +9,7 @@ import { isInvalidAuthSessionError } from '../utils/authSessionError';
 import { clearCheckoutSignIn } from '../checkout/checkout';
 import { track } from '../services/analytics';
 import { isEmailLinkSignIn } from '../utils/emailLinkSignIn';
-import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { authStorageKey, readStoredAuthUserId } from '../lib/storedAuthUser';
 import { waitForStoredAuthUser } from '../lib/storedAuthWait';
 import { storageWorks } from '../lib/staleAuthAnswers';
 
@@ -78,15 +78,22 @@ export function startAuthSession(
     stopDropWatch = null;
   };
 
-  // With blocked storage, nothing saved says nothing about the session
+  // True while another User's sign-in waits for storage, which may drop the earlier session first
+  let signInWaits = false;
+
+  // Read first: keepsOwnSession() writes to storage. With blocked storage, nothing saved says nothing.
   const sessionDropped = () =>
-    !(env.keepsOwnSession?.() ?? false) && !env.storedUserId();
+    !signInWaits && !env.storedUserId() && !(env.keepsOwnSession?.() ?? false);
 
   // While a saved session waits for a connection, another tab can remove it with no auth event here
   const watchDrop = () => {
     if (stopDropWatch || typeof window === 'undefined') return;
-    const onStorage = () => {
-      if (!sessionDropped()) return;
+    const sessionKey = authStorageKey(
+      (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '',
+    );
+    const onStorage = ({ key }: StorageEvent) => {
+      // A null key: everything was cleared. A write made in answer to another key can bounce between tabs for ever.
+      if ((key !== null && key !== sessionKey) || !sessionDropped()) return;
       unwatchDrop();
       if (client) return onAuthEvent(null);
       // Without a client, the retry stays on offer
@@ -153,6 +160,7 @@ export function startAuthSession(
     if (!nextId || nextId !== awaitedId || nextId !== handlers.userId?.()) {
       cancelWait?.();
       cancelWait = null;
+      signInWaits = false;
     }
     if (nextId && nextId !== handlers.userId?.()) {
       const stamp = handlers.signInStamp?.();
@@ -161,6 +169,7 @@ export function startAuthSession(
         env.waitForStoredUser?.(
           nextId,
           () => {
+            signInWaits = false;
             // A sign-in or sign-out made meanwhile without an event is newer
             if (handlers.signInStamp?.() === stamp) applyEvent(session);
           },
@@ -169,7 +178,10 @@ export function startAuthSession(
               handlers.onLateStoredUser?.(nextId);
           },
         ) ?? null;
-      if (cancelWait) return;
+      if (cancelWait) {
+        signInWaits = true;
+        return;
+      }
     }
     applyEvent(session);
   };
