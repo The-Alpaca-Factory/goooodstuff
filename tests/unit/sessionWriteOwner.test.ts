@@ -7,12 +7,8 @@ const { submitStudioVerification } =
   await import('../../src/services/studioService');
 const { submitListingReview } =
   await import('../../src/services/reviewsService');
-const {
-  markNotificationRead,
-  markAllNotificationsRead,
-  fetchMyNotifications,
-  fetchUnreadNotificationCount,
-} = await import('../../src/services/notificationsService');
+const { markNotificationRead, markAllNotificationsRead } =
+  await import('../../src/services/notificationsService');
 const { NOT_OWNER_ERROR } = await import('../../src/services/serviceHelpers');
 
 // The session is User B's; User A pressed the button
@@ -70,51 +66,19 @@ describe('a write of another User is refused (#788)', () => {
   });
 });
 
-// The read is answered, then the session is checked
-function readerWithSession(userId: string | null) {
-  const answer = {
-    data: [],
-    count: 3,
-    error: null,
-    order: () => answer,
-    limit: () => answer,
-    is: () => answer,
-  };
+function clientOfNobody() {
   return {
     rpc: vi.fn(),
-    from: () => ({ select: () => answer }),
+    from: vi.fn(),
     auth: {
-      getSession: async () => ({
-        data: { session: userId ? { user: { id: userId } } : null },
-        error: null,
-      }),
+      getSession: async () => ({ data: { session: null }, error: null }),
     },
   } as unknown as DbClient;
 }
 
-describe('a notification read with another User’s session (#788)', () => {
-  it('is marked so that nothing is stored', async () => {
-    const client = readerWithSession('b');
-    expect(await fetchMyNotifications('a', client)).toMatchObject({
-      notOwner: true,
-      error: null,
-    });
-    expect(await fetchUnreadNotificationCount('a', client)).toMatchObject({
-      notOwner: true,
-      error: null,
-    });
-  });
-
-  it('is a normal read for its owner', async () => {
-    expect(
-      await fetchUnreadNotificationCount('a', readerWithSession('a')),
-    ).toEqual({ count: 3, error: null });
-  });
-});
-
 describe('a write with nobody signed in (#788)', () => {
   it('gives the sign-in message, not the silent one', async () => {
-    const client = readerWithSession(null);
+    const client = clientOfNobody();
     expect((await submitListingReview('a', 'l1', 5, '', client)).error).toBe(
       'Authentication required to submit a review',
     );

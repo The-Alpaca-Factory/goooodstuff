@@ -1,7 +1,12 @@
 import { useCallback } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  type QueryFunctionContext,
+} from '@tanstack/react-query';
 import { getSupabase } from '../lib/supabase';
 import { queryKeys } from '../lib/queryKeys';
+import { ownRead } from '../lib/ownRead';
 import { createQrLink, qrObjectPath } from '../services/paymentQrService';
 import { useAuthSession } from '../store/auth';
 
@@ -17,8 +22,10 @@ export function useQrImageLink(reference: string | undefined) {
   const options = useCallback(
     (value: string) => ({
       queryKey: queryKeys.qrLink(userId, value),
-      queryFn: async () => {
-        const link = await createQrLink(await getSupabase(), value);
+      queryFn: async (context: QueryFunctionContext) => {
+        const link = await ownRead(context, async () =>
+          createQrLink(await getSupabase(), value),
+        );
         if (!link) throw new Error('No link for this PromptPay QR');
         return link;
       },

@@ -226,3 +226,23 @@ describe('saving the offline copy', () => {
     expect(empty).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('a Host Contact read with another User’s session (#801)', () => {
+  it('keeps the contact that the copy held', async () => {
+    const { store, contact, get } = setup();
+    const save = () =>
+      sync.saveBookingListOffline('u1', [live('a')], store, contact, () => NOW);
+    await save();
+    sync.resetHostContactThrottle();
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co');
+    vi.stubGlobal('window', {
+      localStorage: { getItem: () => '{"user":{"id":"u2"}}' },
+    });
+    contact.mockResolvedValueOnce({ hostContact: null as never, error: null });
+    await save();
+    expect(contact).toHaveBeenCalledTimes(2);
+    expect(get()!.bookings[0].hostContact).toBe('line-a');
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+});

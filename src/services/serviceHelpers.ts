@@ -30,18 +30,6 @@ export async function getOwnerError(
   return user.id === ownerId ? null : otherUserMessage;
 }
 
-// For a read stored under a User's ID: true when its data must not be stored there
-export async function isSessionOfAnother(
-  client: DbClient,
-  ownerId: string,
-): Promise<boolean> {
-  const {
-    data: { user },
-    error,
-  } = await getSessionUser(client);
-  return !error && user?.id !== ownerId;
-}
-
 export function randomShortHex(length = 6): string {
   if (
     typeof crypto !== 'undefined' &&

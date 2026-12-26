@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { FeatureFlagKey } from '../lib/featureFlags';
 import { queryKeys } from '../lib/queryKeys';
+import { ownRead } from '../lib/ownRead';
 import { fetchFeatureFlags } from '../services/featureFlagsService';
 import { useAuthSession } from '../store/auth';
 
@@ -22,7 +23,7 @@ export function useFeatureFlagsQuery() {
   return useQuery({
     // The key changes on sign-in and sign-out, which refetches the flags for the new User
     queryKey: queryKeys.featureFlags(user?.id ?? null),
-    queryFn: () => fetchFeatureFlags(),
+    queryFn: (context) => ownRead(context, () => fetchFeatureFlags()),
     enabled: !authLoading,
     staleTime: FEATURE_FLAGS_STALE_MS,
     retry: false,

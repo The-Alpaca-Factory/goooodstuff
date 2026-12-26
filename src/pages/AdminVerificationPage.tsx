@@ -14,6 +14,7 @@ import {
 import { useAuthSession, useAccount } from '../store/auth';
 import { useAppStore } from '../store/appStore';
 import { queryKeys } from '../lib/queryKeys';
+import { ownRead } from '../lib/ownRead';
 import { unwrapService } from '../lib/queryResult';
 import type { StudioVerificationStatus } from '../lib/supabase';
 import {
@@ -62,9 +63,10 @@ function UserVerificationQueue() {
   const queueKey = queryKeys.adminStudioQueue(user?.id ?? '');
   const queue = useQuery({
     queryKey: queueKey,
-    queryFn: async () =>
+    queryFn: async (context) =>
       filterAdminQueueApplications(
-        (await unwrapService(listStudioApplications())).applications,
+        (await unwrapService(ownRead(context, () => listStudioApplications())))
+          .applications,
       ),
     enabled: !authLoading && isAdmin,
     staleTime: 0,
@@ -275,7 +277,9 @@ function UserVerificationQueue() {
               </div>
             )}
 
-            {loading && applications.length === 0 ? (
+            {/* No data and no error: also a dropped first read, which is not fetching */}
+            {(loading && applications.length === 0) ||
+            (queue.data === undefined && !loadError) ? (
               <div className="mt-10 flex flex-col items-center justify-center py-8 text-center">
                 <Loader2
                   size={26}

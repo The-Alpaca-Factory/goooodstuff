@@ -6,6 +6,7 @@ import {
   type OfflineBooking,
   type OfflineBookingsStore,
 } from '../lib/offlineBookings';
+import { isSessionOfAnother } from '../lib/ownRead';
 import { fetchBookingHostContact, type LiveBooking } from './bookingsService';
 
 type LoadHostContact = (
@@ -124,7 +125,8 @@ async function withHostContacts(
       if (!recent) {
         try {
           const read = await loadContact(booking.id);
-          if (!read.error) {
+          // Another User's session answers for its own access, so keep the owner's contact
+          if (!read.error && !isSessionOfAnother(userId)) {
             contact = read.hostContact;
             contactReadAt.set(booking.id, now);
           }
