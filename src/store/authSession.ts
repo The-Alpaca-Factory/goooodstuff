@@ -83,6 +83,13 @@ export function startAuthSession(
     handlers.onConnectionFailed?.(retry);
   };
 
+  // A saved session with no verdict from the server waits for a connection
+  const keepOffline = (userId: string) => {
+    handlers.setSession(null);
+    handlers.onOfflineSession?.(userId);
+    disconnected();
+  };
+
   const readLater = async (loaded: SupabaseClient) => {
     const { data } = await loaded.auth.getSession();
     if (!active || !data.session) return;
@@ -162,7 +169,16 @@ export function startAuthSession(
         } = loaded.auth.onAuthStateChange((event, nextSession) => {
           // auth-js emits INITIAL_SESSION and SIGNED_IN while it restores the session; the start-up path owns that session so authLoading waits for the server check.
           if (!active || !startupDone) return;
-          if (!keepsOwnSession) return onAuthEvent(nextSession ?? null);
+          if (!keepsOwnSession) {
+            // auth-js also sends this when its refresh fails; it removes the saved session when the session has ended
+            const savedId =
+              event === 'INITIAL_SESSION' && !nextSession
+                ? env.storedUserId()
+                : null;
+            if (!savedId) return onAuthEvent(nextSession ?? null);
+            if (savedId !== handlers.userId?.()) keepOffline(savedId);
+            return;
+          }
           // Outside the callback: an auth call inside it can wait on the auth-js lock
           setTimeout(() => {
             void followOwnSession(loaded, event).catch(() => undefined);
@@ -231,10 +247,8 @@ export function startAuthSession(
                 !isInvalidAuthSessionError(result.error)));
           const storedUserId = noVerdict ? env.storedUserId() : null;
           if (storedUserId) {
-            handlers.setSession(null);
-            handlers.onOfflineSession?.(storedUserId);
             startupDone = true;
-            disconnected();
+            keepOffline(storedUserId);
             handlers.onSettled();
             return;
           }
