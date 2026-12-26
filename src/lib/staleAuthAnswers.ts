@@ -65,11 +65,13 @@ function isSignInRequest(url: URL): boolean {
   );
 }
 
-// The write test of auth-js: when it fails, auth-js keeps the session in memory
+// The write test of auth-js, at its size: when it fails, auth-js keeps the session in memory.
+// Not larger: after a yes, auth-js stays on localStorage even when a new session does not fit.
 export function storageWorks(): boolean {
   try {
-    window.localStorage.setItem('gs-storage-test', '1');
-    window.localStorage.removeItem('gs-storage-test');
+    const key = `gsst-${Math.random()}${Math.random()}`;
+    window.localStorage.setItem(key, key);
+    window.localStorage.removeItem(key);
     return true;
   } catch {
     return false;
