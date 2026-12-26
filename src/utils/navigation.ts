@@ -8,6 +8,8 @@ export interface GuestDetails {
   ownerId?: string;
   unconfirmed?: boolean;
   epoch?: string;
+  // A confirmed User's hidden details, kept beside what was typed since; merged for that User only
+  unseen?: GuestDetails;
 }
 
 export interface ListingNavState {
@@ -41,6 +43,8 @@ export function getGuestDetails(state: unknown): GuestDetails {
   if (ownerId) details.ownerId = ownerId;
   if (ownerId && raw.unconfirmed === true) details.unconfirmed = true;
   if (epoch) details.epoch = epoch;
+  const unseen = raw.unseen ? getGuestDetails({ guest: raw.unseen }) : {};
+  if (unseen.ownerId && !unseen.unconfirmed) details.unseen = unseen;
   return details;
 }
 

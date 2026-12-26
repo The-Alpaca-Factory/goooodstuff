@@ -105,3 +105,32 @@ describe('sign-out chosen in the app (#784)', () => {
     expect(localStorage.getItem('goooodstuff_guest_handoff_v2')).toBeNull();
   });
 });
+
+describe('the recorded User follows the session (#784)', () => {
+  const record = () =>
+    JSON.parse(localStorage.getItem('goooodstuff_checkout_user')!) as {
+      userId: string | null;
+      epoch: string;
+    };
+  const session = (id: string | null) =>
+    act(async () =>
+      handlers().setSession(id ? ({ user: { id } } as never) : null),
+    );
+
+  it('records each sign-in and sign-out, with a new epoch', async () => {
+    localStorage.clear();
+    await session('a');
+    const first = record();
+    expect(first.userId).toBe('a');
+    await session(null);
+    const out = record();
+    expect(out.userId).toBeNull();
+    expect(out.epoch).not.toBe(first.epoch);
+    await session('b');
+    // Nobody was recorded, so what a visitor typed meanwhile stays theirs
+    expect(record()).toEqual({ userId: 'b', epoch: out.epoch });
+    await session('a');
+    expect(record().userId).toBe('a');
+    expect(record().epoch).not.toBe(out.epoch);
+  });
+});

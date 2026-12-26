@@ -77,9 +77,25 @@ export function readDeviceUser(
 }
 
 export function visibleDetails(
-  details: GuestDetails,
+  { unseen, ...details }: GuestDetails,
   userId: string | null,
   storage: Storage | null = defaultStorage(),
+): GuestDetails {
+  const typed = visibleTyped(details, userId, storage);
+  if (!unseen || unseen.ownerId !== userId) return typed;
+  // Back with their owner: what was typed since wins, field by field
+  return {
+    name: typed.name ?? unseen.name,
+    contact: typed.contact ?? unseen.contact,
+    note: typed.note ?? unseen.note,
+    ownerId: unseen.ownerId,
+  };
+}
+
+function visibleTyped(
+  details: GuestDetails,
+  userId: string | null,
+  storage: Storage | null,
 ): GuestDetails {
   const { ownerId, unconfirmed, epoch } = details;
   if (ownerId) {
@@ -170,16 +186,35 @@ export function keepForLeaver(
   };
 }
 
-// What goes on to the next step, history and sign-in: the page's own details, else the unseen ones
+// Once confirmed, what the User sees is marked as theirs, so it outlasts a session that ends
+export function adoptDetails(
+  held: HeldCheckout,
+  sessionUserId: string | undefined,
+): HeldCheckout {
+  const { details, ownerId } = held;
+  if (!ownerId || ownerId !== sessionUserId) return held;
+  if (details.ownerId === ownerId && !details.unconfirmed) return held;
+  const { name, contact, note } = visibleDetails(details, ownerId);
+  if (!name && !contact && !note) return held;
+  return { ...held, details: { name, contact, note, ownerId } };
+}
+
+// What goes on to the next step, history and sign-in; userId is null while auth has not settled
 export function detailsToPass(
   fields: GuestDetails,
   shown: GuestDetails,
   held: HeldCheckout,
+  userId: string | null,
 ): GuestDetails {
   const stamped = stampDetails(fields, held);
-  const keepUnseen =
-    Object.keys(stamped).length === 0 &&
-    Object.keys(shown).length === 0 &&
-    isCarried(held.details);
-  return keepUnseen ? held.details : stamped;
+  const { details } = held;
+  const hidden = details.unseen ?? (isCarried(details) ? details : undefined);
+  // Hidden details wait only while nobody is signed in
+  if (!hidden || userId) return stamped;
+  const unseen = { ...hidden };
+  // A field the person could see and then emptied stays empty
+  for (const field of ['name', 'contact', 'note'] as const) {
+    if (shown[field] && !fields[field]) delete unseen[field];
+  }
+  return Object.keys(stamped).length === 0 ? unseen : { ...stamped, unseen };
 }

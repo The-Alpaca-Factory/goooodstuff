@@ -5,6 +5,7 @@ import {
   type CheckoutLocation,
 } from '../../checkout/checkout';
 import {
+  adoptDetails,
   detailsToPass,
   followUser,
   keepForLeaver,
@@ -23,7 +24,7 @@ export function useCheckoutDetails(location: CheckoutLocation) {
   const [held, setHeld] = useState(() =>
     openCheckout(readCheckout(location), userId, user?.id),
   );
-  const next = followUser(held, userId, user?.id);
+  const next = adoptDetails(followUser(held, userId, user?.id), user?.id);
   if (next !== held) setHeld(next);
   // A tab left open for over an hour must not keep the saved copy until the next start
   useEffect(() => pruneExpiredCheckout(), []);
@@ -35,7 +36,8 @@ export function useCheckoutDetails(location: CheckoutLocation) {
     waiting,
     guest,
     resetCount: next.resetCount,
-    stamp: (fields: GuestDetails) => detailsToPass(fields, guest, next),
+    stamp: (fields: GuestDetails) =>
+      detailsToPass(fields, guest, next, waiting ? null : userId),
     keep: (fields: GuestDetails) =>
       setHeld((current) => keepForLeaver(current, fields)),
   };

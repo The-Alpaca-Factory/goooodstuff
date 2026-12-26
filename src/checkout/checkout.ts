@@ -197,6 +197,7 @@ export function holdCheckout(
   );
   return () => {
     if (!nonce) return;
+    // Without the leaving User's ownerId, so their other account can read what they could see
     const visitor = { ownerId: null, confirmed: false };
     const guest = stampDetails({ name, contact, note }, visitor, ports.local);
     saveGuestHandoff(pathname, guest, ports.local, ports.now, nonce);

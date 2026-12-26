@@ -516,16 +516,6 @@ describe('A confirmed User whose session ends (#784)', () => {
     expect(lastState).toMatchObject(owned);
   });
 
-  it('lets the User who is there replace the unseen details', async () => {
-    mocks.listing = paid();
-    signedOut();
-    await open('pay', owned);
-    await type('#pay-guest-contact', '0899999999');
-    await press(/back to review/i);
-    expect(JSON.stringify(lastState)).toContain('0899999999');
-    expect(JSON.stringify(lastState)).not.toContain('Typed');
-  });
-
   it.each([
     ['visitor', { name: 'Typed', epoch: 'old' }],
     ['unconfirmed', { name: 'Typed', ownerId: 'a', unconfirmed: true }],
@@ -555,10 +545,9 @@ describe('A confirmed User whose session ends (#784)', () => {
     await open('review', owned);
     expect(values()).toEqual(['', '', '']);
     await press(/back to date/i);
-    const passed = lastState;
-    // Still A's, so A alone gets them
-    expect(passed).toMatchObject(owned);
-    await reopen('review', passed);
+    expect(JSON.stringify(lastState)).not.toContain('Typed');
+    // The first entry is still A's, so A alone gets them
+    await reopen('review', owned);
     await becomes('a', A);
     expect(values()).toEqual(typed);
   });
@@ -578,6 +567,90 @@ describe('A confirmed User whose session ends (#784)', () => {
     await open('review', undefined, '&handoff=n1');
     expect(lastState).toMatchObject({
       guest: { name: 'Typed', ownerId: 'a' },
+    });
+  });
+});
+
+describe('Details typed beside the unseen ones (#784)', () => {
+  const copy = '&handoff=';
+  const nonce = () =>
+    JSON.parse(localStorage.getItem('goooodstuff_guest_handoff_v2')!)
+      .nonce as string;
+
+  // A's session has ended and the page was loaded again: A types the contact once more
+  async function typeAfterSessionEnd() {
+    mocks.listing = paid();
+    mocks.userId = null;
+    mocks.storedId = null;
+    mocks.dbProfile = null;
+    await open('pay', owned);
+    expect(payContact()).toBe('');
+    await type('#pay-guest-contact', '0899999999');
+  }
+
+  const merged = ['Typed', '0899999999', 'Nuts'];
+  const bens = ['Ben', '0899999999', ''];
+
+  it.each([
+    ['a', A, merged],
+    ['b', B, bens],
+  ])('through the sign-in copy, then %s', async (id, db, shown) => {
+    await typeAfterSessionEnd();
+    await press(/sign in/i);
+    await reopen('pay', undefined, copy + nonce());
+    await becomes(id, db);
+    await press(/back to review/i);
+    await reopen('review', lastState);
+    expect(values()).toEqual(shown);
+  });
+
+  it.each([
+    ['a', A, merged],
+    ['b', B, bens],
+  ])('through history, then %s', async (id, db, shown) => {
+    await typeAfterSessionEnd();
+    await press(/back to review/i);
+    await reopen('review', lastState);
+    expect(values()).toEqual(['', '0899999999', '']);
+    await becomes(id, db);
+    expect(values()).toEqual(shown);
+  });
+
+  it.each([
+    ['a', A, merged],
+    ['b', B, bens],
+  ])('on the open page, then %s', async (id, db, shown) => {
+    await typeAfterSessionEnd();
+    await becomes(id, db);
+    await press(/back to review/i);
+    expect(JSON.stringify(lastState).includes('Nuts')).toBe(id === 'a');
+    await reopen('review', lastState);
+    expect(values()).toEqual(shown);
+  });
+
+  it('leaves a field empty that the person saw and emptied', async () => {
+    mocks.userId = null;
+    mocks.storedId = null;
+    mocks.dbProfile = null;
+    const visitor = { ownerId: null, confirmed: false };
+    const typedSince = stampDetails({ contact: '0899999999' }, visitor);
+    await open('review', { guest: { ...typedSince, unseen: owned.guest } });
+    await type('#booking-guest-contact', '');
+    await press(/back to date/i);
+    await reopen('review', lastState);
+    await becomes('a', {});
+    expect(values()).toEqual(['Typed', '', 'Nuts']);
+  });
+
+  it('keeps the name and note when a session ends on Pay after they were adopted', async () => {
+    mocks.listing = paid();
+    const visitor = { ownerId: null, confirmed: false };
+    const guest = stampDetails({ name: 'Typed', note: 'Nuts' }, visitor);
+    await open('pay', { guest });
+    await becomes(null);
+    await press(/back to review/i);
+    expect(lastState).toMatchObject({
+      guest: { name: 'Typed', note: 'Nuts', ownerId: 'a' },
     });
   });
 });
@@ -705,9 +778,9 @@ describe('Details of an earlier User in history (#784)', () => {
 
 describe('Hidden details at sign-in (#784)', () => {
   it.each([
-    ['of another User', { ...owned.guest }],
-    ['of an earlier visitor', { name: 'Typed', note: 'Nuts', epoch: 'old' }],
-  ])('%s are never written to the saved copy', async (_, guest) => {
+    ['another User', { ...owned.guest }, 'a'],
+    ['an earlier visitor', { name: 'Typed', note: 'Nuts', epoch: 'old' }, null],
+  ])('of %s are never written as the typed ones', async (_, guest, owner) => {
     mocks.listing = paid();
     mocks.userId = null;
     mocks.storedId = null;
@@ -715,10 +788,15 @@ describe('Hidden details at sign-in (#784)', () => {
     await open('pay', { guest });
     await type('#pay-guest-contact', '0899999999');
     await press(/sign in/i);
-    const copy = localStorage.getItem('goooodstuff_guest_handoff_v2');
-    expect(copy).toContain('0899999999');
-    expect(copy).not.toContain('Typed');
-    expect(copy).not.toContain('Nuts');
+    const { unseen, ...typed } = JSON.parse(
+      localStorage.getItem('goooodstuff_guest_handoff_v2')!,
+    ).guest;
+    expect(typed).toEqual({
+      contact: '0899999999',
+      epoch: expect.any(String),
+    });
+    // Only a confirmed User's go along, still marked as theirs
+    expect(unseen?.ownerId ?? null).toBe(owner);
   });
 });
 
