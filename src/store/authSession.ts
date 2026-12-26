@@ -69,8 +69,37 @@ export function startAuthSession(
   let stopRetrySignals: (() => void) | null = null;
   let attempt: Promise<boolean> | null = null;
 
+  let stopDropWatch: (() => void) | null = null;
+  // The User whose session this tab's storage may still hold after SIGNED_OUT
+  let endedId: string | null = null;
+
+  const unwatchDrop = () => {
+    stopDropWatch?.();
+    stopDropWatch = null;
+  };
+
+  // With blocked storage, nothing saved says nothing about the session
+  const sessionDropped = () =>
+    !(env.keepsOwnSession?.() ?? false) && !env.storedUserId();
+
+  // While a saved session waits for a connection, another tab can remove it with no auth event here
+  const watchDrop = () => {
+    if (stopDropWatch || typeof window === 'undefined') return;
+    const onStorage = () => {
+      if (!sessionDropped()) return;
+      unwatchDrop();
+      if (client) return onAuthEvent(null);
+      // Without a client, the retry stays on offer
+      handlers.setSession(null);
+      handlers.clearAccount();
+    };
+    window.addEventListener('storage', onStorage);
+    stopDropWatch = () => window.removeEventListener('storage', onStorage);
+  };
+
   const connected = () => {
     if (!failed) return;
+    unwatchDrop();
     failed = false;
     stopRetrySignals?.();
     stopRetrySignals = null;
@@ -88,11 +117,16 @@ export function startAuthSession(
     handlers.setSession(null);
     handlers.onOfflineSession?.(userId);
     disconnected();
+    watchDrop();
   };
 
   const readLater = async (loaded: SupabaseClient) => {
-    const { data } = await loaded.auth.getSession();
-    if (!active || !data.session) return;
+    const { data, error } = await loaded.auth.getSession();
+    if (!active) return;
+    if (!data.session) {
+      if (!error && sessionDropped()) onAuthEvent(null);
+      return;
+    }
     handlers.setSession(data.session);
     connected();
     void handlers.hydrate(data.session.user.id);
@@ -179,12 +213,16 @@ export function startAuthSession(
           // auth-js emits INITIAL_SESSION and SIGNED_IN while it restores the session; the start-up path owns that session so authLoading waits for the server check.
           if (!active || !startupDone) return;
           if (!keepsOwnSession) {
+            if (event === 'SIGNED_OUT') endedId = env.storedUserId();
+            else if (nextSession) endedId = null;
             // auth-js also sends this when its refresh fails; it removes the saved session when the session has ended
             const savedId =
               event === 'INITIAL_SESSION' && !nextSession
                 ? env.storedUserId()
                 : null;
-            if (!savedId) return onAuthEvent(nextSession ?? null);
+            if (!savedId || savedId === endedId) {
+              return onAuthEvent(nextSession ?? null);
+            }
             if (savedId !== handlers.userId?.()) keepOffline(savedId);
             return;
           }
@@ -310,6 +348,7 @@ export function startAuthSession(
         const storedUserId = client ? null : env.storedUserId();
         if (storedUserId) handlers.onOfflineSession?.(storedUserId);
         if (!client) disconnected();
+        if (storedUserId) watchDrop();
         // A failed startup settles so the app never hangs on the loader
         startupDone = true;
         handlers.onSettled();
@@ -337,6 +376,7 @@ export function startAuthSession(
     active = false;
     cancelWait?.();
     stopRetrySignals?.();
+    unwatchDrop();
     unsubscribe?.();
   };
 }
