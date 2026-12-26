@@ -9,8 +9,10 @@ import { useAuthSession, useAccount } from '../store/auth';
 import { ALL_CATEGORIES } from '../data/listings';
 import type { ListingCategory } from '../types';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
-import { FormPerUser } from '../components/onboarding/FormPerUser';
-import type { OnboardingDraft } from '../utils/onboardingDraft';
+import {
+  FormPerUser,
+  type OnboardingFormProps,
+} from '../components/onboarding/FormPerUser';
 import { NameStep } from '../components/onboarding/NameStep';
 import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 import { InterestsStep } from '../components/onboarding/InterestsStep';
@@ -21,7 +23,7 @@ import { useAccountTranslation } from '../i18n/useAccountTranslation';
 
 type GuestStep = 'name' | 'interests' | 'neighborhoods' | 'celebration';
 
-function GuestOnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
+function GuestOnboardingForm({ draft, ownerId }: OnboardingFormProps) {
   const { t } = useAccountTranslation();
   const location = useLocation();
   const navigate = useNavigate();
@@ -97,7 +99,7 @@ function GuestOnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
           name,
           email,
           authMethod: draft?.authMethod,
-          userId: user?.id,
+          userId: ownerId ?? undefined,
         },
       });
       return;
@@ -112,7 +114,7 @@ function GuestOnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
             name,
             email,
             authMethod: draft?.authMethod,
-            userId: user?.id,
+            userId: ownerId ?? undefined,
           },
         });
       }

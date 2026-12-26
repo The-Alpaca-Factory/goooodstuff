@@ -14,8 +14,10 @@ import type { StudioAddress } from '../types';
 import { useAuthActions } from '../store/useAuthActions';
 import { submitHostApplication } from '../services/studioService';
 import { getHostFirstName } from '../utils/hostOnboardingSummary';
-import { FormPerUser } from '../components/onboarding/FormPerUser';
-import type { OnboardingDraft } from '../utils/onboardingDraft';
+import {
+  FormPerUser,
+  type OnboardingFormProps,
+} from '../components/onboarding/FormPerUser';
 import {
   derivePrimaryAreaFromAddress,
   formatStudioAddress,
@@ -34,7 +36,7 @@ import { useAuthMessage } from '../i18n/useAuthMessage';
 
 type HostStep = 'account' | 'studioName' | 'categories' | 'location' | 'done';
 
-function HostOnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
+function HostOnboardingForm({ draft, ownerId }: OnboardingFormProps) {
   const { t } = useAccountTranslation();
   const authMessage = useAuthMessage();
   const navigate = useNavigate();
@@ -100,7 +102,7 @@ function HostOnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
           name,
           email,
           authMethod: draft?.authMethod,
-          userId: user?.id,
+          userId: ownerId ?? undefined,
         },
       });
       return;
@@ -115,7 +117,7 @@ function HostOnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
             name,
             email,
             authMethod: draft?.authMethod,
-            userId: user?.id,
+            userId: ownerId ?? undefined,
           },
         });
       }

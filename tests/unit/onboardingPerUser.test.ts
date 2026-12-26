@@ -8,7 +8,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const mocks = vi.hoisted(() => ({ auth: {} as Record<string, unknown> }));
+const mocks = vi.hoisted(() => ({
+  auth: {} as Record<string, unknown>,
+  signOut: vi.fn(),
+  deleteEmptyUser: vi.fn(),
+}));
+
+vi.mock('../../src/services/deleteEmptyUserService', () => ({
+  deleteEmptyUser: mocks.deleteEmptyUser,
+}));
 
 vi.mock('../../src/hooks/useSignInProviders', () => ({
   useSignInProviders: () => ['google'],
@@ -21,7 +29,7 @@ vi.mock('../../src/store/appStore', () => {
   const store = () => ({
     showToast: vi.fn(),
     clearToast: vi.fn(),
-    signOut: vi.fn(),
+    signOut: mocks.signOut,
     completeSignUpOnboarding: vi.fn(),
   });
   return { useAppStore: store, useAppActions: store };
@@ -54,12 +62,18 @@ async function render(Page: ComponentType, state?: unknown) {
 }
 
 const nobody = () => {
-  Object.assign(mocks.auth, { user: null, dbProfile: null, dbStudio: null });
+  Object.assign(mocks.auth, {
+    user: null,
+    offlineUserId: null,
+    dbProfile: null,
+    dbStudio: null,
+  });
 };
 
 const signIn = (id: string, displayName = '') => {
   Object.assign(mocks.auth, {
     user: { id, email: `${id}@example.com` },
+    offlineUserId: null,
     dbProfile: { display_name: displayName },
     dbStudio: null,
   });
@@ -188,7 +202,124 @@ describe('history state of the same User', () => {
     await render(OnboardingPage, draftOfA);
     nobody();
     await render(OnboardingPage, draftOfA);
-    expect(container.innerHTML).not.toContain('a@example.com');
+    expect(input('#onboarding-name')?.value).not.toBe('Name of A');
+  });
+});
+
+describe('a saved session that cannot refresh yet', () => {
+  const offline = (id: string | null) => {
+    nobody();
+    Object.assign(mocks.auth, { authLoading: false, offlineUserId: id });
+  };
+
+  async function reloadAsA() {
+    mocks.auth.authLoading = true;
+    await render(OnboardingPage, draftOfA);
+    offline('a');
+    await render(OnboardingPage, draftOfA);
+  }
+
+  it('keeps the history state of that User after a reload', async () => {
+    await reloadAsA();
+    expect(input('#onboarding-name')!.value).toBe('Name of A');
+    signIn('a');
+    await render(OnboardingPage, draftOfA);
+    expect(input('#onboarding-name')!.value).toBe('Name of A');
+  });
+
+  it('keeps the typed text when the session goes offline', async () => {
+    signIn('a');
+    await render(OnboardingPage);
+    await typeInto('#onboarding-name', 'Typed by A');
+    offline('a');
+    await render(OnboardingPage);
+    expect(input('#onboarding-name')!.value).toBe('Typed by A');
+  });
+
+  it('drops the text on a real sign-out', async () => {
+    await reloadAsA();
+    offline(null);
+    await render(OnboardingPage, draftOfA);
+    expect(input('#onboarding-name')?.value).not.toBe('Name of A');
+  });
+
+  it('drops the history state of another User', async () => {
+    mocks.auth.authLoading = true;
+    await render(OnboardingPage, draftOfA);
+    offline('b');
+    await render(OnboardingPage, draftOfA);
+    expect(input('#onboarding-name')?.value).not.toBe('Name of A');
+  });
+
+  it('gives a way back while the session is not read yet', async () => {
+    mocks.auth.authLoading = true;
+    await render(OnboardingPage, draftOfA);
+    expect(container.querySelector('button[aria-label]')).not.toBeNull();
+  });
+});
+
+describe('“I already have an account”', () => {
+  const button = (text: string) =>
+    [...container.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes(text),
+    );
+
+  let endSignOut: (error?: Error) => void;
+
+  beforeEach(() => {
+    mocks.deleteEmptyUser.mockReset().mockResolvedValue({ error: null });
+    // As auth-js does: the local session ends before the call returns
+    mocks.signOut.mockReset().mockImplementation(() => {
+      nobody();
+      return new Promise<void>((resolve, reject) => {
+        endSignOut = (error) => (error ? reject(error) : resolve());
+      });
+    });
+  });
+
+  async function start() {
+    signIn('a');
+    Object.assign(mocks.auth.user as object, {
+      app_metadata: { providers: ['facebook'] },
+    });
+    Object.assign(mocks.auth.dbProfile as object, {
+      onboarding_completed: false,
+    });
+    await render(OnboardingPage);
+    await typeInto('#onboarding-name', 'Typed by A');
+    await act(async () => button('I already have an account')!.click());
+    await render(OnboardingPage);
+  }
+
+  it('keeps the waiting state while the sign-out runs', async () => {
+    await start();
+    expect(button('Please wait')).toBeDefined();
+    expect(container.querySelector('input[type="email"]')).toBeNull();
+    await act(async () => endSignOut());
+    expect(button('Please wait')).toBeDefined();
+  });
+
+  it('does not keep the text when another User signs in', async () => {
+    await start();
+    signIn('b');
+    await render(OnboardingPage);
+    expect(input('#onboarding-name')!.value).toBe('');
+  });
+
+  it('starts again when the sign-out fails', async () => {
+    await start();
+    await act(async () => endSignOut(new Error('no connection')));
+    await render(OnboardingPage);
+    expect(button('Please wait')).toBeUndefined();
+    expect(container.querySelector('input[type="email"]')).not.toBeNull();
+  });
+
+  it('starts again on a sign-out after the delete failed', async () => {
+    mocks.deleteEmptyUser.mockResolvedValue({ error: 'failed' });
+    await start();
+    nobody();
+    await render(OnboardingPage);
+    expect(container.querySelector('input[type="email"]')).not.toBeNull();
   });
 });
 

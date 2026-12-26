@@ -16,8 +16,10 @@ import { useProviderSignIn } from '../hooks/useProviderSignIn';
 import { useSignInProviders } from '../hooks/useSignInProviders';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
-import { FormPerUser } from '../components/onboarding/FormPerUser';
-import type { OnboardingDraft } from '../utils/onboardingDraft';
+import {
+  FormPerUser,
+  type OnboardingFormProps,
+} from '../components/onboarding/FormPerUser';
 import {
   evaluatePasswordRules,
   passwordsMatch,
@@ -33,7 +35,11 @@ import { useAccountTranslation } from '../i18n/useAccountTranslation';
 
 type FlowStep = 'signup' | 'verify' | 'password' | 'name' | 'role';
 
-function OnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
+function OnboardingForm({
+  draft,
+  ownerId,
+  holdThroughSignOut,
+}: OnboardingFormProps) {
   const { t } = useAccountTranslation();
   const location = useLocation();
   const navigate = useNavigate();
@@ -85,7 +91,7 @@ function OnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
   const { error, setError, statusMessage, setStatusMessage, setSubmitting } =
     form;
   const signInWithProvider = useProviderSignIn(form, redirectPath);
-  const existingAccount = useExistingAccount(redirectPath);
+  const existingAccount = useExistingAccount(redirectPath, holdThroughSignOut);
   const offerExistingAccount =
     isSocialOnlyUser(user) && dbProfile?.onboarding_completed === false;
   const otp = useEmailOtp({
@@ -219,7 +225,7 @@ function OnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
         name: name.trim(),
         email: email.trim(),
         authMethod,
-        userId: user?.id,
+        userId: ownerId ?? undefined,
       },
     });
   };
@@ -322,7 +328,7 @@ function OnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
           onChangeName={setName}
           onContinue={() => setStep('role')}
           loginHref={loginHref}
-          // Sign-out ends the offer before the page moves on, so a running delete keeps it
+          // Sign-out ends the offer before the page moves on; the held form and this keep it
           existingAccount={
             offerExistingAccount || existingAccount.pending
               ? existingAccount
