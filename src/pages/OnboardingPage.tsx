@@ -16,7 +16,8 @@ import { useProviderSignIn } from '../hooks/useProviderSignIn';
 import { useSignInProviders } from '../hooks/useSignInProviders';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
-import { readOnboardingDraft } from '../utils/onboardingDraft';
+import { FormPerUser } from '../components/onboarding/FormPerUser';
+import type { OnboardingDraft } from '../utils/onboardingDraft';
 import {
   evaluatePasswordRules,
   passwordsMatch,
@@ -32,7 +33,7 @@ import { useAccountTranslation } from '../i18n/useAccountTranslation';
 
 type FlowStep = 'signup' | 'verify' | 'password' | 'name' | 'role';
 
-export function OnboardingPage() {
+function OnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
   const { t } = useAccountTranslation();
   const location = useLocation();
   const navigate = useNavigate();
@@ -43,21 +44,16 @@ export function OnboardingPage() {
   const providers = useSignInProviders();
   const hydratedRef = useRef(false);
 
-  const initialDraft = readOnboardingDraft(location.state);
   const redirectPath = resolveAuthRedirect(location.search, location.state);
 
   const [authMethod, setAuthMethod] = useState<SignInMethod>(
-    () => initialDraft?.authMethod ?? getSignInMethod(user),
+    () => draft?.authMethod ?? getSignInMethod(user),
   );
   const [email, setEmail] = useState(
-    () =>
-      initialDraft?.email ||
-      user?.email?.trim() ||
-      dbProfile?.email?.trim() ||
-      '',
+    () => draft?.email || user?.email?.trim() || dbProfile?.email?.trim() || '',
   );
   const [name, setName] = useState(
-    () => initialDraft?.name || dbProfile?.display_name?.trim() || '',
+    () => draft?.name || dbProfile?.display_name?.trim() || '',
   );
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -67,10 +63,10 @@ export function OnboardingPage() {
   const [resendingCode, setResendingCode] = useState(false);
 
   const [step, setStep] = useState<FlowStep>(() => {
-    if (initialDraft?.step === 'role' && initialDraft.name.trim()) {
+    if (draft?.step === 'role' && draft.name.trim()) {
       return 'role';
     }
-    if (initialDraft?.step === 'name' || initialDraft?.step === 'account') {
+    if (draft?.step === 'name' || draft?.step === 'account') {
       return 'name';
     }
     if (user) {
@@ -223,6 +219,7 @@ export function OnboardingPage() {
         name: name.trim(),
         email: email.trim(),
         authMethod,
+        userId: user?.id,
       },
     });
   };
@@ -345,6 +342,10 @@ export function OnboardingPage() {
       )}
     </div>
   );
+}
+
+export function OnboardingPage() {
+  return <FormPerUser form={OnboardingForm} />;
 }
 
 export default OnboardingPage;

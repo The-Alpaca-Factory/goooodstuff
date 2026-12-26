@@ -13,6 +13,8 @@ export interface OnboardingDraft {
   email: string;
   step?: OnboardingEntryStep;
   authMethod?: SignInMethod;
+  // The User who typed it; absent for a visitor
+  userId?: string;
 }
 
 const VALID_STEPS = new Set<OnboardingEntryStep>([
@@ -38,11 +40,14 @@ export function readOnboardingDraft(state: unknown): OnboardingDraft | null {
     (method) => method === raw.authMethod,
   );
 
+  const userId = typeof raw.userId === 'string' ? raw.userId : undefined;
+
   if (!name && !email && !step && !authMethod) return null;
   return {
     name,
     email,
     ...(step ? { step } : {}),
     ...(authMethod ? { authMethod } : {}),
+    ...(userId ? { userId } : {}),
   };
 }

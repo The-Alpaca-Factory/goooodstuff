@@ -9,7 +9,8 @@ import { useAuthSession, useAccount } from '../store/auth';
 import { ALL_CATEGORIES } from '../data/listings';
 import type { ListingCategory } from '../types';
 import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
-import { readOnboardingDraft } from '../utils/onboardingDraft';
+import { FormPerUser } from '../components/onboarding/FormPerUser';
+import type { OnboardingDraft } from '../utils/onboardingDraft';
 import { NameStep } from '../components/onboarding/NameStep';
 import { OnboardingHeader } from '../components/onboarding/OnboardingHeader';
 import { InterestsStep } from '../components/onboarding/InterestsStep';
@@ -20,7 +21,7 @@ import { useAccountTranslation } from '../i18n/useAccountTranslation';
 
 type GuestStep = 'name' | 'interests' | 'neighborhoods' | 'celebration';
 
-export function GuestOnboardingPage() {
+function GuestOnboardingForm({ draft }: { draft: OnboardingDraft | null }) {
   const { t } = useAccountTranslation();
   const location = useLocation();
   const navigate = useNavigate();
@@ -29,13 +30,12 @@ export function GuestOnboardingPage() {
   const { dbProfile } = useAccount();
   const hydratedFromDbRef = useRef(false);
 
-  const initialDraft = readOnboardingDraft(location.state);
   const redirectPath = resolveAuthRedirect(location.search, null);
 
   const initialName =
-    initialDraft?.name?.trim() || dbProfile?.display_name?.trim() || '';
+    draft?.name?.trim() || dbProfile?.display_name?.trim() || '';
   const initialEmail =
-    initialDraft?.email?.trim() ||
+    draft?.email?.trim() ||
     user?.email?.trim() ||
     dbProfile?.email?.trim() ||
     '';
@@ -96,7 +96,8 @@ export function GuestOnboardingPage() {
           step: 'name',
           name,
           email,
-          authMethod: initialDraft?.authMethod,
+          authMethod: draft?.authMethod,
+          userId: user?.id,
         },
       });
       return;
@@ -110,7 +111,8 @@ export function GuestOnboardingPage() {
             step: 'role',
             name,
             email,
-            authMethod: initialDraft?.authMethod,
+            authMethod: draft?.authMethod,
+            userId: user?.id,
           },
         });
       }
@@ -245,6 +247,10 @@ export function GuestOnboardingPage() {
       )}
     </div>
   );
+}
+
+export function GuestOnboardingPage() {
+  return <FormPerUser form={GuestOnboardingForm} />;
 }
 
 export default GuestOnboardingPage;

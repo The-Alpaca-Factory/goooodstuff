@@ -139,6 +139,7 @@ export function LoginPage() {
           authMethod: signedInWith ?? getSignInMethod(user),
           name: dbProfile.display_name?.trim() || '',
           email: user.email?.trim() || dbProfile.email?.trim() || '',
+          userId: user.id,
         },
       });
       return;
