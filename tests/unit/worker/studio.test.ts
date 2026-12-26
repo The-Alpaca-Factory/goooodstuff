@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearFeatureFlagCache } from '../../../worker/featureFlags';
-import { shortenText } from '../../../worker/preview';
+import { buildPreviewTags, shortenText } from '../../../worker/preview';
 import {
   STUDIO_TIMEOUT_MS,
   handleStudioRequest,
@@ -235,23 +236,45 @@ describe('handleStudioRequest', () => {
     }
   });
 
-  it('makes a bundled cover absolute and falls back to the app image', async () => {
-    const bundled = await open(
+  it('keeps a cover photo and gives no size for it', async () => {
+    const { html } = await open(
       supabase(
         [STUDIO],
         [listing('a', '/images/a.webp', '2099-01-01T00:00:00Z')],
       ),
     );
-    expect(meta(bundled.html, 'og:image')).toBe(
-      'https://example.test/images/a.webp',
-    );
-    for (const listings of [
-      [],
+    expect(meta(html, 'og:image')).toBe('https://example.test/images/a.webp');
+    expect(html).not.toContain('og:image:width');
+    expect(html).not.toContain('og:image:height');
+  });
+
+  it.each([
+    ['there is no upcoming Session', []],
+    [
+      'the cover is a data: URL',
       [listing('a', 'data:image/png;base64,AAAA', '2099-01-01T00:00:00Z')],
-    ]) {
-      const { html } = await open(supabase([STUDIO], listings));
-      expect(meta(html, 'og:image')).toBe(
-        'https://example.test/icons/icon-512.png',
+    ],
+  ])('uses the brand image with its size when %s', async (_, listings) => {
+    const { html } = await open(supabase([STUDIO], listings));
+    expect(meta(html, 'og:image')).toBe(
+      'https://example.test/images/preview-default.png',
+    );
+    expect(meta(html, 'og:image:width')).toBe('1200');
+    expect(meta(html, 'og:image:height')).toBe('630');
+  });
+
+  it('ships the brand image at the size the tags give', () => {
+    const png = readFileSync('public/images/preview-default.png');
+    // The PNG header holds the width at byte 16 and the height at byte 20
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(png.byteLength).toBeLessThan(300 * 1024);
+  });
+
+  it('gives no size when only one side is known', () => {
+    const preview = { title: 't', description: 'd', url: 'u', image: 'i' };
+    for (const size of [{ imageWidth: 1200 }, { imageHeight: 630 }]) {
+      expect(buildPreviewTags({ ...preview, ...size })).not.toContain(
+        'og:image:',
       );
     }
   });

@@ -5,6 +5,8 @@ export interface PagePreview {
   url: string;
   // Absolute: crawlers do not resolve a relative image
   image: string;
+  imageWidth?: number;
+  imageHeight?: number;
 }
 
 const DESCRIPTION_MAX = 160;
@@ -36,6 +38,7 @@ export function shortenText(value: string): string {
 export function buildPreviewTags(preview: PagePreview): string {
   const title = escapeHtml(preview.title);
   const description = escapeHtml(preview.description);
+  const { imageWidth, imageHeight } = preview;
   return [
     `<title>${title}</title>`,
     `<meta name="description" content="${description}">`,
@@ -45,6 +48,12 @@ export function buildPreviewTags(preview: PagePreview): string {
     `<meta property="og:description" content="${description}">`,
     `<meta property="og:url" content="${escapeHtml(preview.url)}">`,
     `<meta property="og:image" content="${escapeHtml(preview.image)}">`,
+    ...(imageWidth && imageHeight
+      ? [
+          `<meta property="og:image:width" content="${imageWidth}">`,
+          `<meta property="og:image:height" content="${imageHeight}">`,
+        ]
+      : []),
     `<meta name="twitter:card" content="summary_large_image">`,
   ].join('');
 }
