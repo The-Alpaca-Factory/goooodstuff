@@ -43,6 +43,7 @@ vi.mock('../../src/store/auth', () => {
   const value = {
     authLoading: false,
     user: { id: 'u1' },
+    getUserId: () => 'u1',
   };
   return { useAuthSession: () => value };
 });

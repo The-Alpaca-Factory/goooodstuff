@@ -42,7 +42,11 @@ vi.mock('../../src/store/appStore', () => {
   return { useAppStore: () => value };
 });
 vi.mock('../../src/store/auth', () => ({
-  useAuthSession: () => ({ authLoading: false, user: mocks.user }),
+  useAuthSession: () => ({
+    authLoading: false,
+    user: mocks.user,
+    getUserId: () => mocks.user?.id ?? null,
+  }),
 }));
 vi.mock('../../src/services/bookingsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/bookingsService')>()),
