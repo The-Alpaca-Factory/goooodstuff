@@ -12,6 +12,7 @@ import {
   fetchMyStudio,
   listStudioApplications,
   rejectStudio,
+  saveStudioDefaultLocation,
   submitHostApplication,
   submitStudioVerification,
   updateStudioProfile,
@@ -136,6 +137,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
 
     it('creates a new Studio as unverified via submitHostApplication without sending email', async () => {
       const submitRes = await submitHostApplication(
+        hostA.id,
         {
           name: 'Ari Clay Collective · สตูดิโอดินเผา',
           bio: 'Small-group stoneware wheel-throwing in a sunlit Ari shophouse.',
@@ -248,6 +250,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
 
     it('creates an unverified Studio for a second Host and moves it to pending with an admin alert', async () => {
       const submitB = await submitHostApplication(
+        hostB.id,
         {
           name: 'Thonglor Matcha Lab',
           bio: 'Whisking ceremonial matcha.',
@@ -415,6 +418,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     it('rejects an empty Studio name when updating an approved Studio profile', async () => {
       await createStudio(hostA, { approvedBy: adminUser });
       const emptyNameUpdate = await updateStudioProfile(
+        hostA.id,
         {
           name: '   ',
           bio: 'Updated bio',
@@ -434,6 +438,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
       const hostAStudio = await fetchMyStudio({ client: hostA.client });
 
       const profileUpdateRes = await updateStudioProfile(
+        hostA.id,
         {
           name: 'Ari Clay Collective · Studio',
           bio: 'Sunlit stoneware studio near BTS Ari Exit 3.',
@@ -458,6 +463,69 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
         verified_at: hostAStudio.studio?.verified_at,
       });
       expect(mockEmail.sentMessages).toHaveLength(0);
+    });
+  });
+
+  describe('Default location from a Listing save', () => {
+    const maps = 'https://maps.app.goo.gl/from-the-listing';
+    const read = async (studioId: string) =>
+      (
+        await adminClient
+          .from('studios')
+          .select('bio, default_google_maps_url, default_meeting_note')
+          .eq('id', studioId)
+          .single()
+      ).data;
+
+    it('fills the empty link and note, and replaces neither later', async () => {
+      const studioId = await createStudio(hostA, {
+        overrides: { bio: 'Kept bio' },
+      });
+      const first = await saveStudioDefaultLocation(
+        hostA.id,
+        { googleMapsUrl: maps, meetingNote: 'Ring the bell' },
+        { client: hostA.client },
+      );
+      expect(first.error).toBeNull();
+      await saveStudioDefaultLocation(
+        hostA.id,
+        { googleMapsUrl: `${maps}-2`, meetingNote: 'Other note' },
+        { client: hostA.client },
+      );
+      expect(await read(studioId)).toEqual({
+        bio: 'Kept bio',
+        default_google_maps_url: maps,
+        default_meeting_note: 'Ring the bell',
+      });
+    });
+
+    it('keeps a note that is there and saves the link', async () => {
+      const studioId = await createStudio(hostA, {
+        overrides: { default_meeting_note: 'Second floor' },
+      });
+      await saveStudioDefaultLocation(
+        hostA.id,
+        { googleMapsUrl: maps, meetingNote: 'Ring the bell' },
+        { client: hostA.client },
+      );
+      expect(await read(studioId)).toMatchObject({
+        default_google_maps_url: maps,
+        default_meeting_note: 'Second floor',
+      });
+    });
+
+    it('writes nothing for another User, an Admin included', async () => {
+      const studioId = await createStudio(hostA);
+      const before = await read(studioId);
+      for (const other of [hostB, adminUser]) {
+        const res = await saveStudioDefaultLocation(
+          hostA.id,
+          { googleMapsUrl: maps, meetingNote: 'Not mine' },
+          { client: other.client },
+        );
+        expect(res.error).toMatch(/sign in/);
+      }
+      expect(await read(studioId)).toEqual(before);
     });
   });
 
@@ -514,6 +582,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     it('lets a rejected Host update Studio details via submitHostApplication without a verification email', async () => {
       await createRejectedStudio(hostB, HOST_B_STUDIO, note);
       const updateRes = await submitHostApplication(
+        hostB.id,
         {
           name: 'Thonglor Matcha Atelier',
           bio: 'Intimate 6-seat ceremonial Uji matcha & wagashi workshop, 5 min walk from BTS Thong Lo (Soi 13).',

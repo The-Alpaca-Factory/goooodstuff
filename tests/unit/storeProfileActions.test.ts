@@ -250,6 +250,7 @@ describe('updateStudioProfile', () => {
     });
     expect(result).toEqual({ studio, error: null });
     expect(updateStudioProfileService).toHaveBeenCalledWith(
+      'u1',
       expect.objectContaining({
         name: 'Ari Clay',
         bio: 'Wheel throwing',

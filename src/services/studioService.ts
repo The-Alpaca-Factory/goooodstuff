@@ -319,7 +319,22 @@ function validateAndNormalizeStudioWriteFields(
   return { fields, error: null };
 }
 
+// The session is checked because an Admin can update every Studio under RLS
+async function getOwnerError(
+  client: DbClient,
+  ownerId: string,
+  signInMessage: string,
+): Promise<string | null> {
+  const {
+    data: { user },
+    error,
+  } = await getSessionUser(client);
+  if (error) return error.message || signInMessage;
+  return user?.id === ownerId ? null : signInMessage;
+}
+
 export async function updateStudioProfile(
+  ownerId: string,
   input: UpdateStudioProfileInput,
   options?: StudioServiceOptions,
 ): Promise<UpdateStudioProfileResult> {
@@ -330,24 +345,20 @@ export async function updateStudioProfile(
     return { studio: null, error: validated.error };
   }
 
-  const {
-    data: { user },
-    error: authError,
-  } = await getSessionUser(client);
-
-  if (authError || !user) {
-    return {
-      studio: null,
-      error:
-        authError?.message || 'Please sign in to update your Studio profile.',
-    };
+  const ownerError = await getOwnerError(
+    client,
+    ownerId,
+    'Please sign in to update your Studio profile.',
+  );
+  if (ownerError) {
+    return { studio: null, error: ownerError };
   }
 
   // verification_status is omitted so approved/pending/rejected status stays intact
   const { data, error } = await client
     .from('studios')
     .update(validated.fields)
-    .eq('owner_id', user.id)
+    .eq('owner_id', ownerId)
     .select(STUDIO_PUBLIC_COLUMNS)
     .maybeSingle<StudioPublicRow>();
 
@@ -366,7 +377,59 @@ export async function updateStudioProfile(
   return { studio: withPrivate.row, error: withPrivate.error };
 }
 
+// Fills only what is empty at the time of the write, so a value added elsewhere stays
+export async function saveStudioDefaultLocation(
+  ownerId: string,
+  input: { googleMapsUrl: string; meetingNote: string },
+  options?: StudioServiceOptions,
+): Promise<UpdateStudioProfileResult> {
+  const client = resolveClient(options);
+
+  const googleMapsUrl = getSafeGoogleMapsUrl(input.googleMapsUrl);
+  if (!googleMapsUrl) {
+    return { studio: null, error: 'Enter a valid https:// Google Maps link.' };
+  }
+
+  const ownerError = await getOwnerError(
+    client,
+    ownerId,
+    'Please sign in to update your Studio profile.',
+  );
+  if (ownerError) {
+    return { studio: null, error: ownerError };
+  }
+
+  const meetingNote = input.meetingNote.trim();
+  const write = (withNote: boolean) => {
+    const query = client
+      .from('studios')
+      .update({
+        default_google_maps_url: googleMapsUrl,
+        ...(withNote ? { default_meeting_note: meetingNote } : {}),
+      })
+      .eq('owner_id', ownerId)
+      .or('default_google_maps_url.is.null,default_google_maps_url.eq.""');
+    return (withNote ? query.eq('default_meeting_note', '') : query)
+      .select(STUDIO_PUBLIC_COLUMNS)
+      .maybeSingle<StudioPublicRow>();
+  };
+
+  let res = await write(Boolean(meetingNote));
+  // No match with a note: the Studio may already have one, so write the link alone
+  if (meetingNote && !res.error && !res.data) {
+    res = await write(false);
+  }
+
+  if (res.error) {
+    return { studio: null, error: res.error.message };
+  }
+
+  const withPrivate = await attachStudioPrivateFieldsToOne(client, res.data);
+  return { studio: withPrivate.row, error: withPrivate.error };
+}
+
 export async function submitHostApplication(
+  ownerId: string,
   input: SubmitHostApplicationInput,
   options?: StudioServiceOptions,
 ): Promise<SubmitHostApplicationResult> {
@@ -382,25 +445,24 @@ export async function submitHostApplication(
     };
   }
 
-  const {
-    data: { user },
-    error: authError,
-  } = await getSessionUser(client);
-
-  if (authError || !user) {
+  const ownerError = await getOwnerError(
+    client,
+    ownerId,
+    'Please sign in to save your Studio profile.',
+  );
+  if (ownerError) {
     return {
       studio: null,
       isUpdate: false,
       notification: { sent: false, mode: 'skipped' },
-      error:
-        authError?.message || 'Please sign in to save your Studio profile.',
+      error: ownerError,
     };
   }
 
   const existingStudioRes = await client
     .from('studios')
     .select('id')
-    .eq('owner_id', user.id)
+    .eq('owner_id', ownerId)
     .maybeSingle<Pick<StudioRow, 'id'>>();
 
   if (existingStudioRes.error) {
@@ -418,7 +480,7 @@ export async function submitHostApplication(
     const { data, error } = await client
       .from('studios')
       .update(validated.fields)
-      .eq('owner_id', user.id)
+      .eq('owner_id', ownerId)
       .select(STUDIO_PUBLIC_COLUMNS)
       .single<StudioPublicRow>();
 
@@ -443,7 +505,7 @@ export async function submitHostApplication(
   const { data, error } = await client
     .from('studios')
     .insert({
-      owner_id: user.id,
+      owner_id: ownerId,
       bio: validated.fields.bio ?? '',
       ...validated.fields,
       verification_status: 'unverified',

@@ -42,6 +42,7 @@ describe('#752: Users with no email', () => {
     const asAdmin = { client: admin.client, emailTransport: mail.transport };
 
     const application = await submitHostApplication(
+      host.id,
       {
         name: 'Phone Only Studio',
         primaryNeighborhood: 'Ari',

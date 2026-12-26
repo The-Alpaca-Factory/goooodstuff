@@ -137,6 +137,7 @@ beforeEach(() => {
   Object.assign(mocks.auth, {
     authLoading: false,
     user: { id: 'u1', email: 'ploy@example.com' },
+    getUserId: () => 'u1',
     dbProfile: profile,
     dbStudio: studioRow,
     sendEmailOtp: vi.fn(),
@@ -205,7 +206,7 @@ describe('HostOnboardingPage Studio hydration', () => {
           new Event('submit', { bubbles: true, cancelable: true }),
         );
     });
-    expect(mocks.submitHostApplication).toHaveBeenCalledWith({
+    expect(mocks.submitHostApplication).toHaveBeenCalledWith('u1', {
       name: 'Clay House',
       primaryNeighborhood: derivePrimaryAreaFromAddress(address),
       defaultMeetingPoint: formatStudioAddress(address),
