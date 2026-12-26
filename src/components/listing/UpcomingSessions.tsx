@@ -5,6 +5,7 @@ import { formatDateShort } from '../../utils/format';
 import { beginSignIn } from '../../checkout/checkout';
 import {
   createListingNavState,
+  withOriginParam,
   type ListingOrigin,
 } from '../../utils/navigation';
 import type { Listing } from '../../types';
@@ -56,6 +57,8 @@ export function UpcomingSessions({
             session.dateIso,
           )}&time=${encodeURIComponent(session.startTime)}`;
 
+          const signIn = beginSignIn(withOriginParam(sessionBookUrl, origin));
+
           return isFull || readOnly ? (
             <div
               key={session.id}
@@ -88,13 +91,9 @@ export function UpcomingSessions({
           ) : (
             <Link
               key={session.id}
-              to={
-                requiresSignIn ? beginSignIn(sessionBookUrl).to : sessionBookUrl
-              }
+              to={requiresSignIn ? signIn.to : sessionBookUrl}
               state={
-                requiresSignIn
-                  ? beginSignIn(sessionBookUrl).state
-                  : createListingNavState(origin)
+                requiresSignIn ? signIn.state : createListingNavState(origin)
               }
               className="flex items-center justify-between gap-3 rounded-xl border border-border bg-white px-3.5 py-2.5 transition hover:border-[var(--ink)]/40 active:scale-[0.99]"
             >
