@@ -29,6 +29,7 @@ export type AnalyticsEvent =
   | 'notification_opened'
   | 'app_update_applied'
   | 'schedule_shared'
+  | 'schedule_text_copied'
   | 'studio_schedule_viewed';
 
 export type AnalyticsProps = {
