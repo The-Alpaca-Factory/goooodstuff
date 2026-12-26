@@ -13,6 +13,7 @@ import type { Session } from '../../src/types';
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mocks = vi.hoisted(() => ({
+  authLoading: false,
   userId: null as string | null,
   storedId: null as string | null,
   dbProfile: null as Record<string, unknown> | null,
@@ -34,7 +35,7 @@ vi.mock('../../src/store/appStore', () => ({
 }));
 vi.mock('../../src/store/auth', () => ({
   useAuthSession: () => ({
-    authLoading: false,
+    authLoading: mocks.authLoading,
     user: mocks.userId ? { id: mocks.userId } : null,
     getUserId: () => mocks.userId,
   }),
@@ -232,6 +233,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   lastState = null;
+  mocks.authLoading = false;
   mocks.userId = 'a';
   mocks.storedId = 'a';
   mocks.dbProfile = A;
@@ -415,6 +417,51 @@ describe('Details signed out, then signed in (#784)', () => {
   it('loads visitor details when storage is blocked', () => {
     const details = stampDetails({ name: 'Typed' }, visitor, null);
     expect(visibleDetails(details, 'b', null).name).toBe('Typed');
+  });
+});
+
+describe('A restored tab after the session ended unseen (#784)', () => {
+  const visitor = { ownerId: null, confirmed: false };
+
+  beforeEach(() => {
+    mocks.userId = null;
+    mocks.storedId = null;
+    mocks.dbProfile = null;
+    mocks.authLoading = true;
+  });
+
+  // AuthContext ends the recorded User in the same step that auth settles
+  async function settle() {
+    signOutDeviceUser('a');
+    mocks.authLoading = false;
+    await render();
+  }
+
+  it('never fills the fields with details from before the sign-out', async () => {
+    const guest = stampDetails({ name: 'Typed', note: 'Nuts' }, visitor);
+    confirmDeviceUser('a');
+    await open('review', { guest });
+    expect(values()).toEqual(['', '', '']);
+    await settle();
+    expect(values()).toEqual(['', '', '']);
+  });
+
+  it('keeps what is typed on the open page', async () => {
+    confirmDeviceUser('a');
+    await open('review');
+    await type('#booking-guest-name', 'Typed');
+    await settle();
+    expect(values()).toEqual(['Typed', '', '']);
+    await press(/back to date/i);
+    await reopen('review', lastState);
+    expect(values()).toEqual(['Typed', '', '']);
+  });
+
+  it('loads details that are still valid once auth settles', async () => {
+    const guest = stampDetails({ name: 'Typed' }, visitor);
+    await open('review', { guest });
+    await settle();
+    expect(values()).toEqual(['Typed', '', '']);
   });
 });
 

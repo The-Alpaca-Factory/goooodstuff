@@ -12,7 +12,7 @@ import type { GuestDetails } from '../../utils/navigation';
 
 // The name, contact and note carried into this step, only for the User they belong to
 export function useCheckoutDetails(location: CheckoutLocation) {
-  const { user } = useAuthSession();
+  const { authLoading, user } = useAuthSession();
   // No User with a saved session means not read yet, or no connection: not a sign-out
   const userId = user?.id ?? readStoredAuthUserId();
   const [held, setHeld] = useState(() =>
@@ -22,7 +22,8 @@ export function useCheckoutDetails(location: CheckoutLocation) {
   if (next !== held) setHeld(next);
 
   return {
-    guest: visibleDetails(next.details, userId),
+    // Not before auth settles: the sign-out of a session that has ended is not recorded yet
+    guest: authLoading && !userId ? {} : visibleDetails(next.details, userId),
     resetCount: next.resetCount,
     stamp: (fields: GuestDetails) => stampDetails(fields, next),
   };
