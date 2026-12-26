@@ -32,6 +32,7 @@ import type {
 
 export interface DbStudioSummary {
   id: string;
+  slug?: string | null;
   name: string;
   bio: string;
   primary_neighborhood: string;
@@ -545,6 +546,7 @@ export function mapDbListingToListing(
   return {
     id: row.id,
     studioId: row.studio_id,
+    ...(studio?.slug ? { studioSlug: studio.slug } : {}),
     slug: row.slug,
     title: row.title,
     tagline: row.tagline,

@@ -230,4 +230,26 @@ test.describe('Studio Schedule (#806)', () => {
     await page.getByRole('button', { name: 'Back to listing details' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${listingSlug}$`));
   });
+
+  test('See all sessions on the Listing page, and Back to where the visit began', async ({
+    page,
+  }) => {
+    const listing = new RegExp(`/listings/${listingSlug}$`);
+    const schedule = new RegExp(`/studios/${studioSlug}$`);
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+
+    await page.goto('/discover');
+    await page.getByRole('link', { name: new RegExp(title) }).click();
+    await page.getByRole('link', { name: 'See all sessions' }).click();
+    await expect(page).toHaveURL(schedule);
+    await page
+      .getByRole('link', { name: new RegExp(title) })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Back to the schedule' }).click();
+    await back.click();
+    await expect(page).toHaveURL(listing);
+    await page.getByRole('button', { name: 'Go back' }).click();
+    await expect(page).toHaveURL(/\/discover$/);
+  });
 });

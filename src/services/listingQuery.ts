@@ -34,6 +34,7 @@ export const LISTING_PUBLIC_SELECT = `
   updated_at,
   studio:studios!inner (
     id,
+    slug,
     name,
     bio,
     primary_neighborhood,

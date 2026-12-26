@@ -20,6 +20,7 @@ import { formatDateShort } from '../utils/format';
 import {
   createStudioScheduleOrigin,
   getScheduleOrigin,
+  getScheduleTarget,
   getStudioSchedulePath,
 } from '../utils/navigation';
 import { scheduleEndDate } from '../utils/scheduleWindows';
@@ -113,13 +114,17 @@ function StudioSchedule({ slug }: { slug: string }) {
 
   const { studio } = data;
   const origin = createStudioScheduleOrigin(studio.slug, back);
+  const handleBack = () => {
+    const target = getScheduleTarget(back);
+    navigate(target.to, { replace: true, state: target.state });
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <header className="flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
         <button
           type="button"
-          onClick={() => navigate(back, { replace: true })}
+          onClick={handleBack}
           aria-label={t('back')}
           className={ROUND_BUTTON}
         >

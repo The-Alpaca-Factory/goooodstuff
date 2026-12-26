@@ -407,7 +407,7 @@ export default function ListingDetailPage() {
                 onOpenReviews={() => setActiveTab('review')}
               />
 
-              <ListingPolicyAndHost listing={listing} />
+              <ListingPolicyAndHost listing={listing} origin={origin} />
             </div>
           ) : (
             <div className="mt-5">
