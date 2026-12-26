@@ -1,10 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import type { DbClient } from '../../src/lib/supabase';
 import {
   buildListingBySlugParams,
   fetchPublishedListingBySlug,
-  LISTING_PUBLIC_SELECT,
 } from '../../src/services/listingsService';
 import {
   buildReviewsBySlugParams,
@@ -85,13 +84,10 @@ async function captureSupabaseUrl(
 
 describe('plain fetch builders', () => {
   it('builds the same listing URL as supabase-js', async () => {
+    // Both filter on the time of the read
+    vi.useFakeTimers({ toFake: ['Date'] });
     const real = await captureSupabaseUrl((c) =>
-      c
-        .from('listings')
-        .select(LISTING_PUBLIC_SELECT)
-        .eq('slug', 'pottery')
-        .eq('status', 'published')
-        .maybeSingle(),
+      fetchPublishedListingBySlug('pottery', c),
     );
     const plain = new URL(
       buildPlainRestUrl(
@@ -100,9 +96,11 @@ describe('plain fetch builders', () => {
         buildListingBySlugParams('pottery'),
       ),
     );
+    vi.useRealTimers();
     expect(plain.pathname).toBe(real.pathname);
     expect(plain.searchParams.get('apikey')).toBe('anon-key');
     plain.searchParams.delete('apikey');
+    expect(plain.searchParams.get('sessions.order')).toBe('starts_at.asc');
     expect([...plain.searchParams].sort()).toEqual(
       [...real.searchParams].sort(),
     );
@@ -134,16 +132,16 @@ describe('plain loaders', () => {
       fetchImpl: () => json([row]),
     });
     const early = await loaders.earlyListing('pottery');
+    const query = {
+      select: () => query,
+      eq: () => query,
+      gte: () => query,
+      neq: () => query,
+      order: () => query,
+      maybeSingle: () => Promise.resolve({ data: row, error: null }),
+    };
     const viaClient = await fetchPublishedListingBySlug('pottery', {
-      from: () => ({
-        select: () => ({
-          eq: () => ({
-            eq: () => ({
-              maybeSingle: () => Promise.resolve({ data: row, error: null }),
-            }),
-          }),
-        }),
-      }),
+      from: () => query,
     } as unknown as DbClient);
     expect(early?.listing?.slug).toBe(row.slug);
     expect(early?.listing).toEqual({

@@ -78,22 +78,36 @@ describe('pickInitialSession', () => {
   const open20 = makeSession({ id: 'open20' });
 
   it('returns null without sessions', () => {
-    expect(pickInitialSession([], params(''))).toBeNull();
+    expect(pickInitialSession([], params('')).session).toBeNull();
   });
 
   it('prefers an open session on the requested date', () => {
     expect(
-      pickInitialSession([sold, open22, open20], params('date=2026-08-22')),
+      pickInitialSession([sold, open22, open20], params('date=2026-08-22'))
+        .session,
     ).toBe(open22);
   });
 
   it('falls back to any session on the date, then the first open session', () => {
-    expect(pickInitialSession([sold, open20], params('date=2026-08-22'))).toBe(
-      sold,
-    );
-    expect(pickInitialSession([sold, open20], params('date=2030-01-01'))).toBe(
-      open20,
-    );
+    expect(
+      pickInitialSession([sold, open20], params('date=2026-08-22')).session,
+    ).toBe(sold);
+    expect(
+      pickInitialSession([sold, open20], params('date=2030-01-01')).session,
+    ).toBe(open20);
+  });
+
+  it('takes the requested Session, also when it is Full', () => {
+    expect(
+      pickInitialSession([open20, sold], params(`sessionId=${sold.id}`)),
+    ).toEqual({ session: sold, requestedGone: false });
+  });
+
+  it('chooses nothing when the requested Session is gone', () => {
+    const gone = { session: null, requestedGone: true };
+    const link = params('sessionId=gone&date=2026-08-22');
+    expect(pickInitialSession([sold, open20], link)).toEqual(gone);
+    expect(pickInitialSession([], link)).toEqual(gone);
   });
 });
 

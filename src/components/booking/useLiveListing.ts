@@ -20,8 +20,12 @@ let nextReadId = 0;
 // Each opened step has its own read key: a read that another screen started cannot be joined, and an old answer cannot be shown.
 export function useLiveListing(
   slug: string | undefined,
-  // Only the Pay step asks: each Listing it opens counts against the User's hourly limit
-  { withPayment = false }: { withPayment?: boolean } = {},
+  {
+    // Only the Pay step asks: each Listing it opens counts against the User's hourly limit
+    withPayment = false,
+    // The Session in the step's link, read even when the Listing read does not hold it
+    sessionId,
+  }: { withPayment?: boolean; sessionId?: string | null } = {},
 ) {
   const [readId] = useState(() => (nextReadId += 1));
   const queryClient = useQueryClient();
@@ -42,6 +46,7 @@ export function useLiveListing(
         slug ?? '',
         undefined,
         abort?.signal,
+        sessionId,
       );
       const shown = queryClient.getQueryData<LiveRead | null>(context.queryKey);
       if (error) throw new Error(error);
