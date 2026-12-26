@@ -17,7 +17,8 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL?.trim() ?? '';
 const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
 const STORAGE_KEY = `sb-${new URL(SUPABASE_URL || 'http://x').hostname.split('.')[0]}-auth-token`;
-const APP_KEY = 'goooodstuff_poc_v1';
+// Another User's Saved Listings that still wait on this device: an update must keep them
+const APP_KEY = 'goooodstuff_saved_move_v1';
 const RELEASE_B = 'bbbbbbb1234567';
 
 const CLIENT_OPTIONS = {
@@ -155,7 +156,9 @@ test.describe('Service worker update (#445)', () => {
     await expect(page.getByTestId('release-id')).toHaveText('dev', {
       timeout: 30_000,
     });
-    const saved = JSON.stringify({ savedSlugs: ['kept-listing'] });
+    const saved = JSON.stringify({
+      claimed: { 'another-user': ['kept-listing'] },
+    });
     await page.evaluate(
       ([k, v]) => localStorage.setItem(k, v),
       [APP_KEY, saved],
@@ -184,7 +187,9 @@ test.describe('Service worker update (#445)', () => {
     await page.waitForTimeout(2000);
     expect(loads).toBe(1);
     const after = await page.evaluate((k) => localStorage.getItem(k), APP_KEY);
-    expect(JSON.parse(after ?? '{}').savedSlugs).toEqual(['kept-listing']);
+    expect(JSON.parse(after ?? '{}').claimed).toEqual({
+      'another-user': ['kept-listing'],
+    });
   });
 
   test('stays silent during Checkout and shows the message afterwards', async ({

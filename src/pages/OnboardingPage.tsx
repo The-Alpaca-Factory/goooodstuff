@@ -11,7 +11,7 @@ import { useAuthActions } from '../store/useAuthActions';
 import type { UserRole } from '../types';
 import { useAuthFormState } from '../hooks/useAuthFormState';
 import { useEmailOtp } from '../hooks/useEmailOtp';
-import { useExistingAccount } from '../hooks/useExistingAccount';
+import { useExistingAccountKeepingSaved } from '../hooks/useExistingAccountKeepingSaved';
 import { useProviderSignIn } from '../hooks/useProviderSignIn';
 import { useSignInProviders } from '../hooks/useSignInProviders';
 import { LoadingScreen } from '../components/LoadingScreen';
@@ -92,7 +92,10 @@ function OnboardingForm({
   const { error, setError, statusMessage, setStatusMessage, setSubmitting } =
     form;
   const signInWithProvider = useProviderSignIn(form, redirectPath);
-  const existingAccount = useExistingAccount(redirectPath, holdThroughSignOut);
+  const existingAccount = useExistingAccountKeepingSaved(
+    redirectPath,
+    holdThroughSignOut,
+  );
   const offerExistingAccount =
     isSocialOnlyUser(user) && dbProfile?.onboarding_completed === false;
   const otp = useEmailOtp({

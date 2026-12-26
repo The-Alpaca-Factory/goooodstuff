@@ -38,6 +38,8 @@ export default function ProfilePage() {
     analyticsConsent,
     setAnalyticsChoice,
     savedSlugs,
+    savedStatus,
+    retrySaved,
     toggleSave,
     updateProfile,
     showToast,
@@ -67,7 +69,7 @@ export default function ProfilePage() {
 
   const bookingCounts = useBookingTabCounts();
 
-  const saved = useSavedListings(savedSlugs);
+  const saved = useSavedListings(savedSlugs, savedStatus, retrySaved);
 
   const handleToggleInterest = (category: ListingCategory) => {
     const { exists, next } = toggleInList(profile.interests, category);

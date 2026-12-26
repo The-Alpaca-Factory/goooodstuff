@@ -10,6 +10,7 @@ import {
   discoverListingsQueryOptions,
   savedListingsQueryOptions,
 } from '../services/listingCardQueries';
+import type { SavedSlice } from '../store/appStore';
 import type { Listing } from '../types';
 
 type SavedData = { listings: Listing[] };
@@ -48,7 +49,12 @@ function pickCached(client: QueryClient, slugs: string[]): SavedData {
 
 // The Saved Listings in saved order. Reads the Discover list from the cache and requests only what it lacks.
 // `loading` and `failed` are true only while there is nothing to show.
-export function useSavedListings(savedSlugs: string[]): {
+// An unread account list shows no cards: a partial list must not look complete.
+export function useSavedListings(
+  savedSlugs: string[],
+  status: SavedSlice['savedStatus'] = 'ready',
+  retryList?: () => void,
+): {
   listings: Listing[];
   loading: boolean;
   failed: boolean;
@@ -113,11 +119,17 @@ export function useSavedListings(savedSlugs: string[]): {
 
   const nothingToShow = listings.length === 0 && savedSlugs.length > 0;
   const { refetch } = saved;
-  const retry = useCallback(() => void refetch(), [refetch]);
+  const retry = useCallback(() => {
+    retryList?.();
+    void refetch();
+  }, [retryList, refetch]);
+  const unread = status !== 'ready';
   return {
-    listings,
-    loading: nothingToShow && !answered && !saved.isError,
-    failed: nothingToShow && saved.isError,
+    listings: unread ? [] : listings,
+    loading:
+      status === 'loading' ||
+      (!unread && nothingToShow && !answered && !saved.isError),
+    failed: status === 'failed' || (!unread && nothingToShow && saved.isError),
     retry,
   };
 }
