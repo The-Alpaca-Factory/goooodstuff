@@ -36,6 +36,7 @@ import {
 } from '../components/admin/adminErrorKey';
 import { useAdminTranslation } from '../i18n/useAdminTranslation';
 import { useUserChangeKey } from '../hooks/useUserChangeKey';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 export function AdminVerificationPage() {
   return <UserVerificationQueue key={useUserChangeKey()} />;
@@ -43,6 +44,7 @@ export function AdminVerificationPage() {
 
 function UserVerificationQueue() {
   const { t } = useAdminTranslation();
+  usePageTitle(t('title'));
   const { authLoading, user, getUserId } = useAuthSession();
   const { dbProfile } = useAccount();
   const { showToast } = useAppStore();

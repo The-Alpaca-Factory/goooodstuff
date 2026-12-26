@@ -20,11 +20,13 @@ import { NeighborhoodsStep } from '../components/onboarding/NeighborhoodsStep';
 import { CelebrationStep } from '../components/onboarding/CelebrationStep';
 import { track } from '../services/analytics';
 import { useAccountTranslation } from '../i18n/useAccountTranslation';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 type GuestStep = 'name' | 'interests' | 'neighborhoods' | 'celebration';
 
 function GuestOnboardingForm({ draft, draftOwner }: OnboardingFormProps) {
   const { t } = useAccountTranslation();
+  usePageTitle(t('login.signUp'));
   const location = useLocation();
   const navigate = useNavigate();
   const { completeSignUpOnboarding, clearToast, showToast } = useAppStore();

@@ -2,7 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /onboarding
 Disallow: /login
-Disallow: /listings/*/book
 Disallow: /listings/*/review
 Disallow: /listings/*/pay
 Disallow: /booking/

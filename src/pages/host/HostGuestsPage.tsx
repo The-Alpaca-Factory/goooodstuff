@@ -46,6 +46,7 @@ import type {
 } from '../../utils/hostGuestsBuckets';
 import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 import { hostErrorText } from '../../i18n/hostText';
+import { usePageTitle } from '../../hooks/usePageTitle';
 
 export default function HostGuestsPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -210,6 +211,14 @@ export default function HostGuestsPage() {
       },
     );
   };
+
+  usePageTitle(
+    (() => {
+      if (!authLoading && !user) return t('signInTitle');
+      if (authLoading || loadingLive) return null;
+      return t(listing ? 'title' : 'host:workshopNotFound');
+    })(),
+  );
 
   if (!authLoading && !user) {
     return <GuestsSignInRequired />;

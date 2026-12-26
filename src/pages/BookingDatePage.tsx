@@ -48,6 +48,7 @@ import {
   pickInitialSession,
 } from '../utils/bookingSessionSelection';
 import { useBookingTranslation } from '../i18n/useBookingTranslation';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 export default function BookingDatePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -257,6 +258,12 @@ export default function BookingDatePage() {
         : clamped;
     });
   }, [hasPricingOptions, pricingOptions, maxSelectableSeats]);
+
+  usePageTitle(
+    readFailed || (fetchingListing && !listing)
+      ? null
+      : t(!listing ? 'listingMissing.title' : 'date.title'),
+  );
 
   if (fetchingListing && !listing) {
     return <LoadingScreen message={t('loading.sessions')} />;

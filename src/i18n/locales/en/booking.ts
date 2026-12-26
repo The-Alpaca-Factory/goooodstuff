@@ -221,6 +221,7 @@ const booking = {
     receiver: 'Paid to a different PromptPay than your QR',
   },
   ticket: {
+    pageTitle: 'Ticket',
     headerGoing: "You're going!",
     headerCheckedIn: 'Checked-In Ticket',
     headerPending: 'Pending Host Verification',

@@ -13,12 +13,14 @@ import {
   hasSessionFlag,
   setSessionFlag,
 } from '../utils/sessionFlag';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 export const GUSTAV_MS = 1000;
 
 export function LandingPage() {
   const { authLoading, user } = useAuthSession();
   const { t } = useTranslation();
+  usePageTitle(null);
   const queryClient = useQueryClient();
   const [seen] = useState(() => hasSessionFlag(GUSTAV_SEEN));
   const [minOver, setMinOver] = useState(false);

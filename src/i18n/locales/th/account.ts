@@ -40,6 +40,7 @@ const account: SameKeys<typeof en> = {
   resendInfo: 'ส่งรหัส 6 หลักใหม่ไปที่ {{email}} แล้ว',
   hostSendInfo: 'ส่งรหัสยืนยัน 6 หลักไปที่ {{email}} แล้ว',
   hostResendInfo: 'ส่งรหัสใหม่ไปที่ {{email}} แล้ว',
+  hostSignUp: 'สมัครเป็นโฮสต์',
   login: {
     skipPassword: 'ข้ามและใช้รหัสผ่านเดิม',
     backToReset: 'กลับไปรีเซ็ตรหัสผ่าน',

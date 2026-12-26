@@ -11,6 +11,7 @@ import {
   buildDiscoverListingsParams,
 } from '../src/services/listingCardQuery';
 import { appShellUrl, fetchAppShell } from './appShell';
+import { withBrandPreview } from './brandPreview';
 import { renderDiscoverFirstScreen } from './discoverMarkup';
 import { ANONYMOUS_DISTINCT_ID, evaluateFlags } from './featureFlags';
 import { errorFields, log } from './log';
@@ -173,29 +174,6 @@ async function loadRows(
   }
 }
 
-// Rows already in memory, never waiting on Supabase: an empty cache starts a background refresh and returns null.
-export function peekRows(
-  env: DiscoverEnv,
-  ctx: Pick<ExecutionContext, 'waitUntil'>,
-  fetcher: typeof fetch = fetch,
-): unknown[] | null {
-  const ttl = listingsTtlMs(env);
-  const age =
-    memory && memory.key === env.SUPABASE_URL
-      ? Date.now() - memory.fetchedAt
-      : Infinity;
-  if (memory && age < ttl) return memory.rows;
-  if (refreshing)
-    return age < ttl + LISTINGS_MAX_STALE_MS ? memory!.rows : null;
-  refreshing = true;
-  ctx.waitUntil(
-    refreshRows(env, ctx, fetcher).finally(() => {
-      refreshing = false;
-    }),
-  );
-  return memory && age < ttl + LISTINGS_MAX_STALE_MS ? memory.rows : null;
-}
-
 // `<` and friends are escaped so a title such as "</script>" cannot end the data block.
 const SCRIPT_UNSAFE = new RegExp('[<>&\\u2028\\u2029]', 'g');
 
@@ -289,15 +267,23 @@ export async function handleRootRequest(
   ctx: Pick<ExecutionContext, 'waitUntil'>,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
-  // The service worker saves this address as its offline shell, which must stay plain: its fetch asks for */*, a page load for text/html.
+  if (req.method !== 'GET') return fetchAppShell(req, env);
+  // The service worker saves this address as its offline shell, so that answer has no language and no Vary (ADR 0020).
+  // Its fetch asks for */*, as some preview crawlers do, and a page load asks for text/html.
   // Accept rather than Sec-Fetch-Mode, which older Safari does not send.
   const isPageLoad = req.headers.get('accept')?.includes('text/html');
-  if (req.method !== 'GET' || !isPageLoad) return fetchAppShell(req, env);
-  const page = await fetchLocalizedShell(
-    req,
-    env,
-    await pageLanguage(req, env, ctx, fetcher),
-  );
+  if (!isPageLoad) {
+    const plain = await env.ASSETS.fetch(plainRequest(req));
+    return withBrandPreview(plain, req, 'en');
+  }
+  const [shell, language] = await Promise.all([
+    env.ASSETS.fetch(plainRequest(req)),
+    pageLanguage(req, env, ctx, fetcher),
+  ]);
+  if (!shell.ok || !shell.headers.get('content-type')?.includes('text/html')) {
+    return shell;
+  }
+  const page = withBrandPreview(withLanguage(shell, language), req, language);
   const res = new Response(page.body, page);
   res.headers.append('Vary', 'Accept');
   return res;
@@ -309,8 +295,10 @@ export async function handleDiscoverRequest(
   ctx: Pick<ExecutionContext, 'waitUntil'>,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
-  if (req.method !== 'GET' || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-    return fetchAppShell(req, env);
+  if (req.method !== 'GET') return fetchAppShell(req, env);
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+    const plain = await env.ASSETS.fetch(plainRequest(req));
+    return withBrandPreview(plain, req, 'en');
   }
 
   let page: Response;
@@ -327,28 +315,34 @@ export async function handleDiscoverRequest(
       reason: 'load_error',
       ...errorFields(error),
     });
-    return fetchAppShell(req, env);
+    return withBrandPreview(
+      await env.ASSETS.fetch(plainRequest(req)),
+      req,
+      'en',
+    );
   }
 
   if (!page.ok || !page.headers.get('content-type')?.includes('text/html')) {
     return page;
   }
+  const plain = () =>
+    withBrandPreview(withLanguage(page, language), req, language);
   if (!rows) {
     log('warn', 'discover first screen skipped', { reason: 'no_rows' });
-    return withLanguage(page, language);
+    return plain();
   }
 
   let markup: string;
   try {
     const listings = mapPublishedListingRows(rows, new Date());
-    if (listings.length === 0) return withLanguage(page, language);
+    if (listings.length === 0) return plain();
     markup = renderDiscoverFirstScreen(listings, language);
   } catch (error) {
     log('error', 'discover first screen skipped', {
       reason: 'render_error',
       ...errorFields(error),
     });
-    return withLanguage(page, language);
+    return plain();
   }
 
   const data = `<script type="application/json" id="${INJECTED_LISTINGS_ELEMENT_ID}">${serializeForScript(rows)}</script>`;
@@ -364,7 +358,7 @@ export async function handleDiscoverRequest(
         el.after(data, { html: true });
       },
     })
-    .transform(withLanguage(page, language));
+    .transform(plain());
 
   const headers = new Headers(rewritten.headers);
   headers.delete('etag');

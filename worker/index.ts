@@ -9,6 +9,7 @@ import {
 import { reportError } from './errorTracking';
 import { LISTINGS_PREFIX, handleListingRequest } from './listing';
 import { requestIdFor, runWithRequestId } from './requestId';
+import { withRobotsRule } from './robots';
 import { handleSlipCheckBatch, type SlipCheckMessage } from './slipCheck';
 import { STUDIOS_PREFIX, handleStudioRequest } from './studio';
 import type { Env } from './types';
@@ -23,7 +24,7 @@ function route(req: Request, env: Env, ctx: ExecutionContext) {
   if (pathname === '/') {
     return handleRootRequest(req, env, ctx);
   }
-  if (pathname === DISCOVER_PATH) {
+  if (pathname === DISCOVER_PATH || pathname === `${DISCOVER_PATH}/`) {
     return handleDiscoverRequest(req, env, ctx);
   }
   if (pathname.startsWith(LISTINGS_PREFIX)) {
@@ -43,7 +44,7 @@ export default {
   fetch: (req, env, ctx) =>
     runWithRequestId(requestIdFor(req), async () => {
       try {
-        return await route(req, env, ctx);
+        return withRobotsRule(req, env, await route(req, env, ctx));
       } catch (error) {
         reportError(env, ctx, error);
         throw error;

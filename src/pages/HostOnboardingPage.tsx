@@ -33,6 +33,7 @@ import { track } from '../services/analytics';
 import { EXAMPLE_HOST_EMAIL } from '../utils/emailContactValidation';
 import { useAccountTranslation } from '../i18n/useAccountTranslation';
 import { useAuthMessage } from '../i18n/useAuthMessage';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 type HostStep = 'account' | 'studioName' | 'categories' | 'location' | 'done';
 
@@ -42,6 +43,7 @@ function HostOnboardingForm({
   startAgain,
 }: OnboardingFormProps) {
   const { t } = useAccountTranslation();
+  usePageTitle(t('hostSignUp'));
   const authMessage = useAuthMessage();
   const navigate = useNavigate();
   const { clearToast, showToast } = useAppStore();
