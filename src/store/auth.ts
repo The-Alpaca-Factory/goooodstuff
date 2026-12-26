@@ -15,7 +15,8 @@ export interface AuthSessionValue {
   // The app could not connect and no User is restored: screens must not say that there is no data
   connectionFailed: boolean;
   retryConnection: () => Promise<void>;
-  signOutAuth: () => Promise<void>;
+  // With an owner, ends only that User's session. True when another User keeps theirs
+  signOutAuth: (ownerId?: string) => Promise<boolean>;
 }
 
 export type ProfileStatus = 'loading' | 'ready' | 'failed';
