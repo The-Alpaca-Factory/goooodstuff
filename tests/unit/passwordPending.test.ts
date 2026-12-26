@@ -100,6 +100,7 @@ const onPasswordStep = () =>
 
 function signedIn(user: unknown, onboardingCompleted = false) {
   mocks.auth = { authLoading: false, user };
+  mocks.saved = { user };
   mocks.account = {
     dbProfile: {
       display_name: 'Nok',
@@ -137,9 +138,10 @@ afterEach(() => {
 describe('a password that a sign-up still has to set (#702)', () => {
   it('is marked by the email code request and cleared by a new password', async () => {
     await render();
+    mocks.saved = { user: emailUser(true) };
     await act(async () => {
       await actions.sendEmailOtp(' Nok@Goooodstuff.test ');
-      await actions.updatePassword('Abcdefg1');
+      await actions.updatePassword('u1', 'Abcdefg1');
     });
     expect(mocks.signInWithOtp).toHaveBeenCalledWith({
       email: 'nok@goooodstuff.test',

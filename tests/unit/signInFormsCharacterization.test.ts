@@ -559,7 +559,7 @@ describe('LoginPage sign-in errors', () => {
         session: { access_token: 'token' },
         dbProfile: { onboarding_completed: true },
       });
-      return { error: null };
+      return { error: null, userId: 'u1' };
     });
   }
 
@@ -610,7 +610,7 @@ describe('LoginPage sign-in errors', () => {
     expect(lastLocation.pathname).toBe('/login');
 
     await chooseNewPassword('NewPassw0rd');
-    expect(mocks.updatePassword).toHaveBeenCalledWith('NewPassw0rd');
+    expect(mocks.updatePassword).toHaveBeenCalledWith('u1', 'NewPassw0rd');
     expect(mocks.showToast).toHaveBeenCalledWith(
       'Password changed. You are signed in.',
     );
