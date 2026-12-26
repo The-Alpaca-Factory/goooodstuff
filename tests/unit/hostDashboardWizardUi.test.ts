@@ -199,7 +199,8 @@ function deferred<T>() {
 }
 
 function findButton(label: string): HTMLButtonElement | undefined {
-  return [...container.querySelectorAll('button')].find((b) => {
+  // The body, not the container: the share sheet is a portal
+  return [...document.body.querySelectorAll('button')].find((b) => {
     const aria = b.getAttribute('aria-label') ?? '';
     const txt = b.textContent ?? '';
     return aria === label || txt.includes(label);
@@ -590,6 +591,11 @@ describe('HostDashboardPage: share a Listing schedule (#807)', () => {
   });
 });
 
+async function shareStudioLink() {
+  await clickButton('Share the Studio Schedule');
+  await clickButton('Share link');
+}
+
 describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
   const label = 'Share the Studio Schedule';
   const url = `${window.location.origin}/studios/ari-clay-studio`;
@@ -634,7 +640,7 @@ describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
     await mountWith([publishedWorkshop]);
     expect(shareButton()?.closest('a')).toBeNull();
 
-    await clickButton(label);
+    await shareStudioLink();
 
     expect(share).toHaveBeenCalledWith({ title: 'Ari Clay Studio', url });
     expect(vi.mocked(track)).toHaveBeenCalledWith('schedule_shared', {
@@ -644,12 +650,27 @@ describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
     expect(currentLocation).toBe('/host');
   });
 
+  it('opens a menu first and shares nothing yet (#847)', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { share });
+    await mountWith([publishedWorkshop]);
+
+    await clickButton(label);
+
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('Share your schedule');
+    expect(dialog?.textContent).toContain('Share link');
+    expect(dialog?.textContent).toContain('Copy as text');
+    expect(dialog?.textContent).not.toContain('Make an image');
+    expect(share).not.toHaveBeenCalled();
+  });
+
   it('copies the URL when there is no share sheet', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     await mountWith([publishedWorkshop]);
 
-    await clickButton(label);
+    await shareStudioLink();
 
     expect(writeText).toHaveBeenCalledWith(url);
     expect(mocks.showToast).toHaveBeenCalledWith('Link copied');
@@ -660,7 +681,7 @@ describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     await mountWith([publishedWorkshop]);
 
-    await clickButton(label);
+    await shareStudioLink();
 
     expect(container.textContent).toContain(url);
   });

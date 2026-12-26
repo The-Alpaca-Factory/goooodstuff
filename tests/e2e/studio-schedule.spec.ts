@@ -257,4 +257,50 @@ test.describe('Studio Schedule (#806)', () => {
     await page.getByRole('button', { name: 'Go back' }).click();
     await expect(page).toHaveURL(/\/discover$/);
   });
+
+  test('the Host copies the schedule as text (#847)', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/login');
+    await page.locator('#login-email').fill(hostEmail);
+    await page.locator('#login-password').fill(password);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+    await page.goto('/host');
+
+    await page
+      .getByRole('button', { name: 'Share the Studio Schedule' })
+      .click();
+    const sheet = page.getByRole('dialog', { name: 'Share your schedule' });
+    await expect(
+      sheet.getByRole('button', { name: /^Share link/ }),
+    ).toBeVisible();
+    await sheet.getByRole('button', { name: /^Copy as text/ }).click();
+
+    const text = page.getByRole('region', { name: 'Text preview' });
+    await expect(text).toContainText(title);
+    // Bangkok dates, far enough to include the Session 45 days ahead
+    await page
+      .getByLabel('To', { exact: true })
+      .fill(
+        new Date(Date.now() + 46 * DAY_MS + DAY_MS * (7 / 24))
+          .toISOString()
+          .slice(0, 10),
+      );
+    await expect(text.getByText(title)).toContainText('(Full)');
+    await page.getByRole('button', { name: 'Copy', exact: true }).click();
+    await expect(page.getByText('Text copied')).toBeVisible();
+
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied.split(title)).toHaveLength(5);
+    expect(copied).not.toContain(draftTitle);
+    expect(copied).toContain(`/studios/${studioSlug}`);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Share the Studio Schedule' }),
+    ).toBeFocused();
+  });
 });
