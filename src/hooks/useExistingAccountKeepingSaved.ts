@@ -18,7 +18,7 @@ export function useExistingAccountKeepingSaved(
   const inFlight = useRef(false);
   const leaving = useRef<{ userId: string; slugs: string[] } | null>(null);
 
-  // Only after the deletion: on the device earlier, a failed one would leave the list to the next person
+  // Only after the deletion and the sign-out: earlier, a failed one or a User of another tab would get the list
   const moveToDevice = () => {
     if (!leaving.current) return;
     const { userId, slugs } = leaving.current;
@@ -27,7 +27,7 @@ export function useExistingAccountKeepingSaved(
       return {
         saved: union(state.saved, slugs, waiting),
         claimed,
-        // The session is still here: without this, the move would take the list straight back
+        // A session that could not end must not take the list straight back
         deletedUserId: userId,
       };
     });

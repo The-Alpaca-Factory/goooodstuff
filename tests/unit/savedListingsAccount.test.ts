@@ -84,6 +84,7 @@ function auth(
     forcedSignOutCount: 0,
     user: id ? users[id] : null,
     offlineUserId: null,
+    getUserId: () => id,
     dbProfile: null,
     dbStudio: null,
     retryConnection: async () => {},
@@ -483,9 +484,12 @@ describe('“I already have an account”', () => {
       return { error: null };
     });
     await tab.leaveForOlderAccount();
-    // Not claimed back by the User who is gone, before or after the sign-out ends
-    expect(onDevice()).toEqual(['clay']);
+    // Not while the deleted User is signed in: a User of another tab could claim it
+    expect(onDevice()).toEqual([]);
     await act(async () => endSignOut());
+    await flush();
+    // Not claimed back by the User who is gone
+    expect(onDevice()).toEqual(['clay']);
     await tab.render(auth(null));
     expect(onDevice()).toEqual(['clay']);
     expect(claimed()).toEqual({});
@@ -520,6 +524,22 @@ describe('“I already have an account”', () => {
     });
     await tab.leaveForOlderAccount();
     expect(onDevice()).toEqual([]);
+    await tab.leaveForOlderAccount();
+    await act(async () => endSignOut());
+    await flush();
+    expect(onDevice()).toEqual(['clay']);
+  });
+
+  it('takes the list to the device when the sign-out throws', async () => {
+    server.lists.A = ['clay'];
+    deletion.run.mockResolvedValue({ error: null });
+    const tab = await openTab(
+      auth('A', {
+        signOutAuth: async () => {
+          throw new Error('no connection');
+        },
+      }),
+    );
     await tab.leaveForOlderAccount();
     expect(onDevice()).toEqual(['clay']);
   });
