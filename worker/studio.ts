@@ -15,7 +15,7 @@ import {
   withLanguage,
 } from './discover';
 import { errorFields, log } from './log';
-import { shortenText, withPreview } from './preview';
+import { shortenText, withPreview, type PagePreview } from './preview';
 import type { Env } from './types';
 
 export const STUDIOS_PREFIX = '/studios/';
@@ -23,7 +23,12 @@ export const STUDIOS_PREFIX = '/studios/';
 // Longer than the listing wait: a crawler keeps what it gets first, and these reads have no cache
 export const STUDIO_TIMEOUT_MS = 1_000;
 
-const FALLBACK_IMAGE = '/icons/icon-512.png';
+// Under /images/, which the service worker does not precache
+const FALLBACK_IMAGE = {
+  path: '/images/preview-default.png',
+  width: 1200,
+  height: 630,
+};
 
 // Only the characters a slug can hold, so the value is safe in a PostgREST filter
 const STUDIO_PATH = /^\/studios\/([a-z0-9-]+)\/?$/;
@@ -112,9 +117,18 @@ async function readStudio(
 }
 
 // A crawler cannot open a data: URL
-function absoluteImage(cover: string | null, origin: string): string {
-  if (cover && !cover.startsWith('data:')) return new URL(cover, origin).href;
-  return new URL(FALLBACK_IMAGE, origin).href;
+function previewImage(
+  cover: string | null,
+  origin: string,
+): Pick<PagePreview, 'image' | 'imageWidth' | 'imageHeight'> {
+  if (cover && !cover.startsWith('data:')) {
+    return { image: new URL(cover, origin).href };
+  }
+  return {
+    image: new URL(FALLBACK_IMAGE.path, origin).href,
+    imageWidth: FALLBACK_IMAGE.width,
+    imageHeight: FALLBACK_IMAGE.height,
+  };
 }
 
 export async function handleStudioRequest(
@@ -149,7 +163,7 @@ export async function handleStudioRequest(
         studio.bio?.trim() || NO_BIO[lang](studio.name, neighborhood),
       ),
       url: new URL(`${STUDIOS_PREFIX}${studio.slug}`, origin).href,
-      image: absoluteImage(cover, origin),
+      ...previewImage(cover, origin),
     });
   } catch (error) {
     log('warn', 'studio preview skipped', errorFields(error));
