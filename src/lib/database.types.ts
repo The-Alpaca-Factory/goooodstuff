@@ -961,7 +961,7 @@ isOneToOne: false
 { Args: { "p_auth": string,"p_device_label"?: string,"p_endpoint": string,"p_p256dh": string }; Returns: undefined
                            },
 "settle_ai_credit":
-{ Args: { "p_neurons_used": number,"p_reservation_id": string,"p_spend_credit": boolean }; Returns: number
+{ Args: { "p_neurons_used"?: number,"p_reservation_id": string,"p_spend_credit": boolean }; Returns: number
                            },
 "settle_ai_credit_at":
 { Args: { "p_neurons_used": number,"p_now": string,"p_reservation_id": string,"p_spend_credit": boolean }; Returns: number

@@ -48,7 +48,7 @@ const settleAt = async (
 ) =>
   Number(
     await sql(
-      `select public.settle_ai_credit_at('${id}', ${used}, ${spend}, '${at}')`,
+      `select public.settle_ai_credit_at('${id}', ${spend}, ${used}, '${at}')`,
     ),
   );
 
@@ -78,7 +78,7 @@ const attempts = (
         v_at := timestamptz '${from}' + i * interval '10 minutes';
         select reservation_id into v_id
           from public.reserve_ai_credit_at('${userId}', ${NEURONS}, ${BUDGET}, v_at);
-        perform public.settle_ai_credit_at(v_id, 10, ${spend}, v_at);
+        perform public.settle_ai_credit_at(v_id, ${spend}, 10, v_at);
       end loop;
     end $$`);
 
@@ -262,6 +262,62 @@ describe('T36 (#588): AI Credits, attempt limits and the Neuron budget', () => {
       reserveAt(second.id, `${year}-07-10T23:59:59Z`, 1, 1000),
     ).rejects.toThrow(/ai_budget_exhausted/);
     await reserveAt(second.id, `${year}-07-11T00:00:00Z`, 1000, 1000);
+  });
+
+  it('counts a call that crosses 00:00 UTC on the new day too', async () => {
+    const [first, second] = [await newHost(), await newHost()];
+    const year = fakeYear();
+    const refused = (at: string, neurons: number) =>
+      expect(reserveAt(second.id, at, neurons, 1000)).rejects.toThrow(
+        /ai_budget_exhausted/,
+      );
+
+    // In flight at the reset, until it expires
+    await reserveAt(first.id, `${year}-07-10T23:59:59Z`, 600, 1000);
+    await refused(`${year}-07-10T23:59:59Z`, 401);
+    await refused(`${year}-07-11T00:00:00Z`, 401);
+    await reserveAt(second.id, `${year}-07-11T00:05:00Z`, 1000, 1000);
+
+    // Settled after the reset: the Neurons used count on both days
+    const { id } = await reserveAt(
+      first.id,
+      `${year}-08-10T23:59:00Z`,
+      600,
+      1000,
+    );
+    await settleAt(id, `${year}-08-11T00:00:30Z`, true, 500);
+    await refused(`${year}-08-10T23:59:30Z`, 501);
+    await refused(`${year}-08-11T00:10:00Z`, 501);
+    await reserveAt(second.id, `${year}-08-11T00:10:00Z`, 500, 1000);
+  });
+
+  it('keeps the reservation counted when a settle leaves out the usage', async () => {
+    const host = await newHost();
+    // Far above what the other tests reserve today
+    const huge = 1_000_000_000;
+    const { data } = await reserve(host.id, huge, 2 * huge);
+    const id = data![0].reservation_id;
+    try {
+      const settled = await admin.rpc('settle_ai_credit', {
+        p_reservation_id: id,
+        p_spend_credit: false,
+      });
+      expect(settled.error).toBeNull();
+      const next = await reserve(host.id, NEURONS, huge);
+      expect(next.error?.message).toBe('ai_budget_exhausted');
+    } finally {
+      // Today's budget on a reused database must not stay used up
+      await sql(`delete from public.ai_credit_ledger where id = '${id}'`);
+    }
+  });
+
+  it('shows no credits without an approved Studio', async () => {
+    const noStudio = await registry.createUser({ label: 't36-user' });
+    for (const user of [noStudio, await newHost(false)]) {
+      const { data, error } = await user.client.rpc('my_ai_credits');
+      expect(error).toBeNull();
+      expect(data).toEqual([]);
+    }
   });
 
   it('returns the credit of an unsettled reservation, but keeps its Neurons', async () => {

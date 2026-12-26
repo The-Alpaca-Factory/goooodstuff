@@ -48,6 +48,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- Changing this re-reads past months, so it also changes the grants left
   with allowance as (select 10 as monthly),
   held as (
     select date_trunc('month', created_at at time zone 'Asia/Bangkok') as month, count(*) as credits
@@ -143,14 +144,22 @@ begin
       using errcode = 'PT429', hint = 'Too many attempts. Try again in a minute.';
   end if;
 
-  -- The budget day is the UTC day, when the Cloudflare allowance resets
+  -- The budget day is the UTC day, when the Cloudflare allowance resets. Which day a call that
+  -- crosses the reset is billed to is not known, so it counts on both.
   v_day_start := date_trunc('day', v_now, 'UTC');
   select coalesce(sum(coalesce(l.neurons_used, l.neurons_reserved)), 0)
     into v_used
     from public.ai_credit_ledger l
    where l.kind = 'attempt'
-     and l.created_at >= v_day_start
-     and l.created_at < v_day_start + interval '24 hours';
+     and l.created_at < v_day_start + interval '24 hours'
+     and (
+       l.created_at >= v_day_start
+       -- Still in flight at the reset, or settled after it. No call lasts a day.
+       or (
+         l.created_at >= v_day_start - interval '24 hours'
+         and (l.settled_at >= v_day_start or (l.settled_at is null and l.expires_at > v_now))
+       )
+     );
 
   if v_used + p_reserve_neurons > p_daily_neuron_budget then
     raise exception 'ai_budget_exhausted'
@@ -169,8 +178,8 @@ $$;
 -- p_now is for tests only, as above
 create or replace function public.settle_ai_credit_at(
   p_reservation_id uuid,
-  p_neurons_used numeric,
   p_spend_credit boolean,
+  p_neurons_used numeric,
   p_now timestamptz
 )
 returns integer
@@ -224,17 +233,18 @@ as $$
   select * from public.reserve_ai_credit_at(p_user_id, p_reserve_neurons, p_daily_neuron_budget, null);
 $$;
 
+-- Leave p_neurons_used out when the usage is unknown: the reservation then stays counted
 create or replace function public.settle_ai_credit(
   p_reservation_id uuid,
-  p_neurons_used numeric,
-  p_spend_credit boolean
+  p_spend_credit boolean,
+  p_neurons_used numeric default null
 )
 returns integer
 language sql
 security definer
 set search_path = public
 as $$
-  select public.settle_ai_credit_at(p_reservation_id, p_neurons_used, p_spend_credit, null);
+  select public.settle_ai_credit_at(p_reservation_id, p_spend_credit, p_neurons_used, null);
 $$;
 
 create or replace function public.my_ai_credits()
@@ -244,15 +254,19 @@ stable
 security definer
 set search_path = public
 as $$
-  select * from public.ai_credit_balance(auth.uid(), now()) where auth.uid() is not null;
+  select * from public.ai_credit_balance(auth.uid(), now())
+   where exists (
+     select 1 from public.studios s
+      where s.owner_id = auth.uid() and s.verification_status = 'approved'
+   );
 $$;
 
 revoke all on function public.ai_credit_balance(uuid, timestamptz) from public, anon, authenticated, service_role;
 revoke all on function public.reserve_ai_credit_at(uuid, numeric, numeric, timestamptz) from public, anon, authenticated, service_role;
-revoke all on function public.settle_ai_credit_at(uuid, numeric, boolean, timestamptz) from public, anon, authenticated, service_role;
+revoke all on function public.settle_ai_credit_at(uuid, boolean, numeric, timestamptz) from public, anon, authenticated, service_role;
 revoke all on function public.reserve_ai_credit(uuid, numeric, numeric) from public, anon, authenticated;
-revoke all on function public.settle_ai_credit(uuid, numeric, boolean) from public, anon, authenticated;
+revoke all on function public.settle_ai_credit(uuid, boolean, numeric) from public, anon, authenticated;
 grant execute on function public.reserve_ai_credit(uuid, numeric, numeric) to service_role;
-grant execute on function public.settle_ai_credit(uuid, numeric, boolean) to service_role;
+grant execute on function public.settle_ai_credit(uuid, boolean, numeric) to service_role;
 revoke all on function public.my_ai_credits() from public, anon;
 grant execute on function public.my_ai_credits() to authenticated;
