@@ -6,8 +6,7 @@ import {
 import { isUserScopedKey, userIdOfKey } from './queryKeys';
 import { readStoredAuthUserId } from './storedAuthUser';
 
-// Nobody signed in is not another User: that read ends as it always did.
-// Reads storage, not getSession, so it never waits for, or starts, a token refresh.
+// False with nobody signed in. Reads storage: getSession could wait for, or start, a token refresh.
 export function isSessionOfAnother(ownerId: string): boolean {
   const savedId = readStoredAuthUserId();
   return savedId !== null && savedId !== ownerId;
