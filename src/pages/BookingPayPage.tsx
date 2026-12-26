@@ -184,10 +184,9 @@ export default function BookingPayPage() {
       guestFromState.contact ||
       resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact),
   );
-  // No owner when a signed-out Guest picked it
-  const [preparedSlip, setPreparedSlip] = useState<
-    (PreparedSlip & { ownerId: string | null }) | null
-  >(null);
+  const [preparedSlip, setPreparedSlip] = useState<PreparedSlip | null>(null);
+  // Who the picked slip is for; null while a signed-out Guest has picked it
+  const [slipOwnerId, setSlipOwnerId] = useState<string | null>(null);
   const [processingSlip, setProcessingSlip] = useState(false);
   const [slipError, setSlipError] = useState<string | null>(null);
   const [slipGate, setSlipGate] = useState<'no_qr' | 'in_use' | null>(null);
@@ -454,19 +453,16 @@ export default function BookingPayPage() {
     setSlipError(null);
     setErrorMsg(null);
     setProcessingSlip(true);
-    const ownerId = user?.id ?? null;
-    const userChanged = () => ownerId !== null && getUserId() !== ownerId;
+    setSlipOwnerId(user?.id ?? null);
 
     try {
       const optimized = await compressSlipImage(file);
-      if (userChanged()) return;
-      setPreparedSlip({ ...optimized, ownerId });
+      setPreparedSlip(optimized);
       setSlipGate(null);
       setSlipRefHint(null);
       // The bank reference is sent as a hint whether or not the check is on; the gate UI shows only when it is on
       if (await isSlipCheckEnabled()) {
         const gate = await runSlipGate(file);
-        if (userChanged()) return;
         setSlipRefHint(gate.transRef);
         if (!gate.ok) {
           setSlipGate(gate.reason);
@@ -476,7 +472,6 @@ export default function BookingPayPage() {
         setSlipRefHint(await readSlipRef(file));
       }
     } catch (err) {
-      if (userChanged()) return;
       setSlipError(
         knownBookingError(
           err instanceof Error ? err.message : null,
@@ -496,8 +491,16 @@ export default function BookingPayPage() {
     setErrorMsg(null);
   };
 
-  // Another User's slip is dropped, so it is never shown to or sent for the next one
-  if (preparedSlip?.ownerId && preparedSlip.ownerId !== user?.id) {
+  // A slip picked while signed out is for the first User who signs in
+  if (!slipOwnerId && user && (processingSlip || preparedSlip || slipError)) {
+    setSlipOwnerId(user.id);
+  }
+  // Checked on each render, so a result that arrives after the User changed is dropped too
+  if (
+    slipOwnerId &&
+    slipOwnerId !== user?.id &&
+    (preparedSlip || slipRefHint || slipGate || slipError)
+  ) {
     handleRemoveSlip();
   }
 

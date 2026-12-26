@@ -819,13 +819,63 @@ describe('another User signs in on the Pay step', () => {
     expect(slipPreview()).toBeNull();
   });
 
-  it('keeps a slip a signed-out Guest picked before signing in', async () => {
+  it('gives a slip a signed-out Guest picked to the first User who signs in', async () => {
     mocks.user = null;
     await render();
     await startSlip();
-    await signIn('u2');
-
+    await signIn('u1');
     expect(slipPreview()).not.toBeNull();
+    await submit();
+    expect(mocks.createPaid).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: 'u1' }),
+    );
+
+    await signIn('u2');
+    expect(slipPreview()).toBeNull();
+    expect(submitButton().disabled).toBe(true);
+  });
+
+  it('drops that slip when the first User signs out', async () => {
+    mocks.user = null;
+    await render();
+    await startSlip();
+    await signIn('u1');
+    mocks.user = null;
+    await comeBack();
+
+    expect(slipPreview()).toBeNull();
+  });
+
+  describe('a sign-in while the slip is still being processed', () => {
+    const pickSignedOut = async () => {
+      const compressing = deferred<typeof prepared>();
+      mocks.compress.mockReturnValue(compressing.promise);
+      mocks.user = null;
+      await render();
+      await startSlip();
+      return async () => {
+        await act(async () => compressing.resolve(prepared));
+        await settle();
+      };
+    };
+
+    it('keeps the slip for that User', async () => {
+      const finish = await pickSignedOut();
+      await signIn('u1');
+      await finish();
+
+      expect(slipPreview()).not.toBeNull();
+    });
+
+    it('does not leave it for the next User', async () => {
+      const finish = await pickSignedOut();
+      await signIn('u1');
+      await signIn('u2');
+      await finish();
+
+      expect(slipPreview()).toBeNull();
+      expect(submitButton().disabled).toBe(true);
+    });
   });
 
   it('shows no message about the earlier submit', async () => {
