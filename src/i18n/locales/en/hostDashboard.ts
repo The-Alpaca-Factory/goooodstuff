@@ -22,6 +22,7 @@ export default {
     policyNonRefundable: 'Non-refundable',
     policyFree24: '24h free cancel',
     promptPay: 'PromptPay QR',
+    shareScheduleNamed: 'Share the schedule of {{title}}',
   },
   delete: {
     dialog: 'Delete workshop confirmation',
@@ -50,6 +51,8 @@ export default {
     confirm: 'DELETE WORKSHOP',
     keep: 'KEEP WORKSHOP',
   },
+  linkCopied: 'Link copied',
+  copyToShare: 'Copy this link to share:',
   completeStep: 'Complete Step {{step}}',
   publishFailed: 'Unable to publish workshop.',
   publishedToDiscover: 'Workshop published to Discover',

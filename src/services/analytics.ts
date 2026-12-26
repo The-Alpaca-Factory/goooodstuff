@@ -27,7 +27,8 @@ export type AnalyticsEvent =
   | 'push_prompt_allowed'
   | 'push_prompt_blocked'
   | 'notification_opened'
-  | 'app_update_applied';
+  | 'app_update_applied'
+  | 'schedule_shared';
 
 export type AnalyticsProps = {
   listing_slug?: string;
@@ -41,6 +42,8 @@ export type AnalyticsProps = {
   offer?: 'native' | 'ios' | 'in-app';
   // The kind of notification (a plain name); never an endpoint, ID or text
   notification_kind?: string;
+  target?: 'studio' | 'listing';
+  result?: 'shared' | 'copied';
 };
 
 export interface AnalyticsClient {

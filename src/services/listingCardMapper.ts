@@ -648,7 +648,10 @@ function extractStudio<T>(studio: T | T[] | null | undefined): T | null {
 
 export function isPubliclyVisibleListingRow(
   row: Pick<DbListingRow, 'status' | 'price' | 'pricing_options'> & {
-    studio?: DbStudioCardSummary | DbStudioCardSummary[] | null;
+    studio?:
+      | Pick<DbStudioCardSummary, 'verification_status'>
+      | Pick<DbStudioCardSummary, 'verification_status'>[]
+      | null;
   },
 ): boolean {
   const studio = extractStudio(row.studio);
