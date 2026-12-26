@@ -128,7 +128,7 @@ A **Listing** a **Host** deleted while it had **Bookings**. It is gone from **Di
 _Avoid_: Archived, Hidden Listing
 
 **Session**:
-A specific scheduled occurrence (date, start time, duration, and **Capacity**) of a **Listing** that **Guests** book into. A **Session** is **Open**, **Full** or **Cancelled**. It is **Full** because it is sold out (no **Seats** left; it reopens when **Seats** are released or **Capacity** is raised) or because the **Host** marked it Full (it stays **Full** until the **Host** reopens it). **Guests** see "Sold out" for both.
+A specific scheduled occurrence (date, start time, duration, and **Capacity**) of a **Listing** that **Guests** book into. A **Session** is **Open**, **Full** or **Cancelled**. It is **Full** because it is sold out (no **Seats** left; it reopens when **Seats** are released or **Capacity** is raised) or because the **Host** marked it Full (it stays **Full** until the **Host** reopens it). **Guests** see "Sold out" for both. A **Session** also becomes **Cancelled** when the **Host** removes its date and it has only ended **Bookings**.
 _Avoid_: Slot, Time slot, Instance
 
 **Capacity**:
@@ -148,7 +148,7 @@ _Avoid_: Child ticket, Kid seat
 
 **Session Cancellation**:
 A **Host** cancelling a whole **Session** with a reason. Every upcoming **Booking** in it is cancelled.
-_Avoid_: Session deletion (a **Session** referenced by any **Booking** cannot be deleted)
+_Avoid_: Session deletion (a **Session** referenced by any **Booking** cannot be deleted); removing a date with only ended **Bookings**, which cancels no **Booking**
 
 **Cancellation Policy**:
 A per-**Listing** rule chosen by the **Host**: **Free Cancellation (24h)** (where **Guests** may self-cancel more than 24 hours before a **Session**), **48-hour Reschedule** (non-self-refundable; **Guests** contact the **Host** at least 48 hours before a **Session** to request a reschedule), or **Non-refundable** (cannot be cancelled or refunded once confirmed).

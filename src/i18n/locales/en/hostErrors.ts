@@ -172,8 +172,14 @@ export default {
   seatsRemaining: 'Only {{count}} seats remaining for this session.',
   slipMaybeReused:
     'This Transfer Slip may have been used for another booking: review it',
-  sessionHasBookings:
-    'Cannot remove a session that has past or cancelled bookings. Your other changes are saved. Add the session back before you save again.',
+  removeLive:
+    'Cannot remove the session on {{date}} at {{time}} because it has a live booking. Your other changes are saved. Add the session back before you save again.',
+  removeKept:
+    'Could not remove the session on {{date}} at {{time}}. Saving again will not remove it, so the date stays. Your other changes are saved.',
+  removeSeveral:
+    'Could not remove {{count}} sessions. Open the workshop again to check your dates.',
+  removeFailed:
+    'Could not remove the session on {{date}} at {{time}}. Your other changes are saved. Save again to try again.',
   nameTooLong: 'Guest name must be 100 characters or fewer',
   contactTooLong: 'Guest contact must be 100 characters or fewer',
   contactUnusable: 'Guest contact must include a letter or a number',

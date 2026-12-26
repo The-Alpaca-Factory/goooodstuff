@@ -1175,10 +1175,36 @@ type NewSessions = Pick<
 const REFUSED_NEW_TIME =
   /Cannot change the time of a (Session with booked seats|Cancelled Session)|A Session cannot be moved to end in the past|A Session must last at least 30 minutes/;
 
+interface FailedRemoval {
+  row: DbSessionRow;
+  message: string;
+}
+
+// No claim about other changes or a retry for several: each one can have failed for its own reason
+function describeRemoveError(
+  [first, ...rest]: [FailedRemoval, ...FailedRemoval[]],
+  publishes: boolean,
+): string {
+  if (rest.length > 0) {
+    return `Could not remove ${rest.length + 1} sessions. Open the workshop again to check your dates.`;
+  }
+  const { dateIso, time } = extractBangkokDateAndTime(first.row.starts_at);
+  const session = `${formatDateShort(dateIso, currentLanguage())} at ${time}`;
+  // No later save of a Published Listing removes a started Session
+  if (publishes && Date.parse(first.row.starts_at) < Date.now()) {
+    return `Could not remove the session on ${session}. Saving again will not remove it, so the date stays. Your other changes are saved.`;
+  }
+  // A Booking made during the save
+  return first.message.includes('with a live Booking')
+    ? `Cannot remove the session on ${session} because it has a live booking. Your other changes are saved. Add the session back before you save again.`
+    : `Could not remove the session on ${session}. Your other changes are saved. Save again to try again.`;
+}
+
 async function applySessionPlan(
   client: DbClient,
   listingId: string,
   { toUpdate, toInsert, toDelete }: SessionPlan,
+  publishes: boolean,
 ): Promise<NewSessions & { error: string | null }> {
   for (const { existing, desired, keepTimes } of toUpdate) {
     // No p_status: the database works it out from the mark, booked Seats and Capacity
@@ -1234,24 +1260,20 @@ async function applySessionPlan(
     );
   }
 
-  if (toDelete.length > 0) {
-    const { error: deleteError } = await client
-      .from('sessions')
-      .delete()
-      .in(
-        'id',
-        toDelete.map((s) => s.id),
-      );
-
-    if (deleteError) {
-      // Sessions are deleted last, so the rest of the edit is saved by now
-      return {
-        error: deleteError.message.includes('bookings_session_id_fkey')
-          ? 'Cannot remove a session that has past or cancelled bookings. Your other changes are saved. Add the session back before you save again.'
-          : formatHostListingError(deleteError.message),
-        insertedSessions,
-      };
-    }
+  // One failure does not stop the other removals
+  const failed: FailedRemoval[] = [];
+  for (const row of toDelete) {
+    const { error } = await client.rpc('host_remove_session', {
+      p_session_id: row.id,
+    });
+    if (error) failed.push({ row, message: error.message });
+  }
+  const [first, ...rest] = failed;
+  if (first) {
+    return {
+      error: describeRemoveError([first, ...rest], publishes),
+      insertedSessions,
+    };
   }
 
   return { error: null, insertedSessions };
@@ -1418,6 +1440,7 @@ export async function updateListingWithSessions(
     client,
     listingId,
     planned.plan,
+    input.status === 'published',
   );
   if (sessionsError !== null) {
     return {

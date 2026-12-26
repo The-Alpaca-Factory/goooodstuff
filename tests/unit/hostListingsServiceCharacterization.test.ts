@@ -316,9 +316,11 @@ function updateResponder(
     update?: Outcome;
     rpc?: Outcome;
     sessions?: Outcome[];
+    remove?: Outcome[];
   } = {},
 ) {
   const sessionWrites = [...(o.sessions ?? [])];
+  const removals = [...(o.remove ?? [])];
   return (call: RecordedCall): Outcome | undefined => {
     const first = call.ops[0]?.[0];
     if (call.target === 'rpc:get_host_payment_details') return ok([]);
@@ -332,6 +334,7 @@ function updateResponder(
       return ok(LISTING_ROW);
     }
     if (call.target === 'rpc:host_update_session') return o.rpc;
+    if (call.target === 'rpc:host_remove_session') return removals.shift();
     if (call.target === 'from:sessions') return sessionWrites.shift();
     return undefined;
   };
@@ -389,7 +392,7 @@ describe('updateListingWithSessions', () => {
       'from:listings:update.eq.select.maybeSingle',
       'rpc:host_update_session:args',
       'from:sessions:insert',
-      'from:sessions:delete.in',
+      'rpc:host_remove_session:args',
       'from:listings:select.eq.neq.maybeSingle',
       'rpc:get_host_payment_details:args',
     ]);
@@ -429,10 +432,7 @@ describe('updateListingWithSessions', () => {
         ],
       ],
     ]);
-    expect(calls[4].ops).toStrictEqual([
-      ['delete', []],
-      ['in', ['id', ['ss2']]],
-    ]);
+    expect(calls[4].ops[0][1]).toEqual([{ p_session_id: 'ss2' }]);
     expect(calls[5].ops).toStrictEqual(LISTING_FETCH);
   });
 
@@ -703,16 +703,88 @@ describe('updateListingWithSessions', () => {
     const insert = await run({ sessions: [fail('ins failed')] });
     expect(insert.res.error).toBe('ins failed');
     expect(insert.seq.at(-1)).toBe('from:sessions:insert');
-    const del = await run({
-      sessions: [
-        ok(),
-        fail('Cannot delete a session that already has bookings'),
-      ],
+    const removed = await run({
+      remove: [fail('Cannot remove a Session with a live Booking')],
     });
-    expect(del.res.error).toBe(
-      'Cannot delete a session that already has bookings',
+    expect(removed.res.listingSaved).toBe(true);
+    expect(removed.res.insertedSessions).toHaveLength(1);
+    expect(removed.res.error).toBe(
+      'Cannot remove the session on Fri 25 Dec 2026 at 10:00 because it has a live booking. Your other changes are saved. Add the session back before you save again.',
     );
-    expect(del.seq.at(-1)).toBe('from:sessions:delete.in');
+    expect(removed.seq.at(-1)).toBe('rpc:host_remove_session:args');
+  });
+
+  const LIVE_REFUSAL = 'Cannot remove a Session with a live Booking';
+  const three = [
+    existingSession(),
+    existingSession({ id: 'ss2', starts_at: '2026-12-21T03:00:00.000Z' }),
+    existingSession({ id: 'ss3', starts_at: '2026-12-22T03:00:00.000Z' }),
+  ];
+
+  it.each([
+    ['two live Bookings', [fail(LIVE_REFUSAL), fail(LIVE_REFUSAL)]],
+    ['two lost requests', [fail('Failed to fetch'), fail('Failed to fetch')]],
+    ['one of each', [fail(LIVE_REFUSAL), fail('Failed to fetch')]],
+  ])('counts every Session not removed: %s', async (_, remove) => {
+    const { client } = recordingClient(
+      updateResponder({ existing: ok(three), remove }),
+    );
+    const res = await updateListingWithSessions('l1', INPUT, { client });
+    expect(res.error).toBe(
+      'Could not remove 2 sessions. Open the workshop again to check your dates.',
+    );
+  });
+
+  it.each([['Failed to fetch'], [LIVE_REFUSAL]])(
+    'promises no retry for a past date on a first publish: %s',
+    async (message) => {
+      const past = existingSession({
+        id: 'gone',
+        starts_at: '2026-11-20T03:00:00.000Z',
+        ends_at: '2026-11-20T05:00:00.000Z',
+      });
+      const base = updateResponder({
+        existing: ok([existingSession(), past]),
+        remove: [fail(message)],
+      });
+      const { client } = recordingClient((call) =>
+        call.target === 'from:listings' &&
+        call.ops[0]?.[1]?.[0] === 'id, status'
+          ? ok({ id: 'l1', status: 'paused' })
+          : base(call),
+      );
+      const res = await updateListingWithSessions(
+        'l1',
+        { ...INPUT, status: 'published' },
+        { client },
+      );
+      expect(res.error).toBe(
+        'Could not remove the session on Fri 20 Nov 2026 at 10:00. Saving again will not remove it, so the date stays. Your other changes are saved.',
+      );
+    },
+  );
+
+  it('removes the other Sessions after one fails, and shows no database text', async () => {
+    const existing = [
+      existingSession(),
+      existingSession({ id: 'ss2', starts_at: '2026-12-21T03:00:00.000Z' }),
+      existingSession({ id: 'ss3', starts_at: '2026-12-22T03:00:00.000Z' }),
+    ];
+    const { client, calls } = recordingClient(
+      updateResponder({
+        existing: ok(existing),
+        remove: [fail('canceling statement due to lock timeout'), ok()],
+      }),
+    );
+    const res = await updateListingWithSessions('l1', INPUT, { client });
+    expect(res.error).toBe(
+      'Could not remove the session on Mon 21 Dec 2026 at 10:00. Your other changes are saved. Save again to try again.',
+    );
+    expect(
+      calls
+        .filter((c) => c.target === 'rpc:host_remove_session')
+        .map((c) => c.ops[0][1]),
+    ).toEqual([[{ p_session_id: 'ss2' }], [{ p_session_id: 'ss3' }]]);
   });
 
   it('uploads fail before the listing update', async () => {
@@ -787,7 +859,7 @@ describe('updateListingWithSessions with only past Sessions', () => {
     });
     expect(res.error).toBeNull();
     expect(seq).toContain('from:sessions:insert');
-    expect(seq).not.toContain('from:sessions:delete.in');
+    expect(seq).not.toContain('rpc:host_remove_session:args');
     expect(calls.some((c) => c.target === 'rpc:host_update_session')).toBe(
       false,
     );
@@ -895,9 +967,8 @@ describe('updateListingWithSessions on a Published Listing', () => {
         (args) => args[0] as { starts_at: string }[],
       ),
       deleted: calls
-        .filter((c) => c.target === 'from:sessions')
-        .flatMap((c) => c.ops.filter(([name]) => name === 'in'))
-        .flatMap(([, args]) => args[1] as string[]),
+        .filter((c) => c.target === 'rpc:host_remove_session')
+        .map((c) => (c.ops[0][1][0] as { p_session_id: string }).p_session_id),
       calls,
     };
   };
@@ -1083,7 +1154,7 @@ describe('updateListingWithSessions that fails part way', () => {
   });
 
   it('returns the Sessions it inserted when the delete fails', async () => {
-    const { res, ids } = await save({ sessions: [ok(), fail('fk')] });
+    const { res, ids } = await save({ remove: [fail('fk')] });
     expect(res.listingSaved).toBe(true);
     expect(res.insertedSessions).toMatchObject([
       {

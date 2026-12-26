@@ -22,6 +22,32 @@ describe('hostErrorText in Thai', () => {
     ).toBe(th.deleteBooked.replace('{{booked}}', '3'));
   });
 
+  it.each([
+    [
+      'Cannot remove the session on Fri 25 Dec 2026 at 10:00 because it has a live booking. Your other changes are saved. Add the session back before you save again.',
+      th.removeLive,
+    ],
+    [
+      'Could not remove the session on Fri 25 Dec 2026 at 10:00. Your other changes are saved. Save again to try again.',
+      th.removeFailed,
+    ],
+    [
+      'Could not remove the session on Fri 25 Dec 2026 at 10:00. Saving again will not remove it, so the date stays. Your other changes are saved.',
+      th.removeKept,
+    ],
+    [
+      'Could not remove 2 sessions. Open the workshop again to check your dates.',
+      th.removeSeveral,
+    ],
+  ])('translates a Session that was not removed: %s', (message, expected) => {
+    expect(hostErrorText(message)).toBe(
+      expected
+        .replace('{{date}}', 'Fri 25 Dec 2026')
+        .replace('{{time}}', '10:00')
+        .replace('{{count}}', '2'),
+    );
+  });
+
   it('never shows an unknown message', () => {
     expect(hostErrorText('duplicate key value violates constraint')).toBe(
       th.general,
