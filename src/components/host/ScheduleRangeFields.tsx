@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
-import { maxScheduleEnd, type ScheduleRange } from '../../utils/scheduleText';
+import {
+  isDate,
+  maxScheduleEnd,
+  maxScheduleStart,
+  type ScheduleRange,
+} from '../../utils/scheduleText';
 
 interface ScheduleRangeFieldsProps {
   today: string;
@@ -16,7 +21,11 @@ export function ScheduleRangeFields({
   onPick,
 }: ScheduleRangeFieldsProps) {
   const { t } = useHostDashboardTranslation();
-  const [editing, setEditing] = useState<keyof ScheduleRange | null>(null);
+  // What the focused field shows: it can be empty or half typed, and `picked` keeps only dates
+  const [draft, setDraft] = useState<{
+    name: keyof ScheduleRange;
+    value: string;
+  } | null>(null);
 
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -31,15 +40,21 @@ export function ScheduleRangeFields({
           <input
             type="date"
             min={name === 'from' ? today : range.from}
-            max={name === 'to' ? maxScheduleEnd(range.from) : undefined}
-            // A half-typed date stays as typed; the limits apply to it on blur
-            value={
-              editing === name ? (picked[name] ?? range[name]) : range[name]
+            max={
+              name === 'to'
+                ? maxScheduleEnd(range.from)
+                : maxScheduleStart(today)
             }
-            onFocus={() => setEditing(name)}
-            onChange={(e) => onPick({ ...picked, [name]: e.target.value })}
+            // The limits apply to the field on blur
+            value={draft?.name === name ? draft.value : range[name]}
+            onFocus={() => setDraft({ name, value: range[name] })}
+            onChange={(e) => {
+              const { value } = e.target;
+              setDraft({ name, value });
+              if (isDate(value)) onPick({ ...picked, [name]: value });
+            }}
             onBlur={() => {
-              setEditing(null);
+              setDraft(null);
               onPick(range);
             }}
             className="w-full min-w-0 bg-transparent text-[13px] font-bold text-foreground outline-none"

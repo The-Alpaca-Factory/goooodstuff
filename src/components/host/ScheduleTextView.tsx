@@ -5,11 +5,22 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { track } from '../../services/analytics';
 import { copyTextToClipboard } from '../../utils/browserActions';
 import { getStudioSchedulePath } from '../../utils/navigation';
-import { buildScheduleText, groupScheduleDays } from '../../utils/scheduleText';
+import {
+  buildScheduleText,
+  groupScheduleDays,
+  type ScheduleRange,
+} from '../../utils/scheduleText';
 import { buildShareUrl } from '../../utils/shareLink';
 import { ScheduleRangeFields } from './ScheduleRangeFields';
 
-export function ScheduleTextView({ slug }: { slug: string }) {
+export function ScheduleTextView({
+  slug,
+  onFocusLost,
+}: {
+  slug: string;
+  // Called before the focused button goes away or turns off
+  onFocusLost: () => void;
+}) {
   const { t } = useHostDashboardTranslation();
   const language = useLanguage();
   const {
@@ -18,13 +29,17 @@ export function ScheduleTextView({ slug }: { slug: string }) {
     retry,
     retrying,
     now,
+    setNow,
     today,
     range,
+    rangeAt,
     picked,
     setPicked,
   } = useScheduleRange(slug);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const [copy, setCopy] = useState<{ text: string; ok: boolean } | null>(null);
+  const [copy, setCopy] = useState<(ScheduleRange & { ok: boolean }) | null>(
+    null,
+  );
 
   if (failed) {
     return (
@@ -34,7 +49,10 @@ export function ScheduleTextView({ slug }: { slug: string }) {
         </p>
         <button
           type="button"
-          onClick={() => void retry()}
+          onClick={() => {
+            onFocusLost();
+            void retry();
+          }}
           disabled={retrying}
           className="gs-btn mt-4 w-full bg-ink px-6 text-ink-foreground"
         >
@@ -52,35 +70,56 @@ export function ScheduleTextView({ slug }: { slug: string }) {
     );
   }
 
-  const days = groupScheduleDays(schedule, range, language, now);
-  const text = days.length
-    ? buildScheduleText({
-        studioName: schedule.studio.name,
-        range,
-        days,
-        url: buildShareUrl(
-          getStudioSchedulePath(schedule.studio.slug),
-          window.location.origin,
-          import.meta.env.BASE_URL,
-        ),
-        language,
-        labels: {
-          full: t('scheduleShare.full'),
-          book: t('scheduleShare.book'),
-        },
-      })
-    : null;
-  const result = copy && copy.text === text ? copy : null;
+  const textFor = (dates: ScheduleRange, at: Date) => {
+    const days = groupScheduleDays(schedule, dates, language, at);
+    if (days.length === 0) return null;
+    return buildScheduleText({
+      studioName: schedule.studio.name,
+      range: dates,
+      days,
+      url: buildShareUrl(
+        getStudioSchedulePath(schedule.studio.slug),
+        window.location.origin,
+        import.meta.env.BASE_URL,
+      ),
+      language,
+      labels: {
+        full: t('scheduleShare.full'),
+        book: t('scheduleShare.book'),
+      },
+    });
+  };
+  const text = textFor(range, now);
+  const result =
+    copy && copy.from === range.from && copy.to === range.to ? copy : null;
 
   const handleCopy = async () => {
-    if (!text) return;
+    // A Session can have started since the last render
+    const at = new Date();
+    const dates = rangeAt(at)!;
+    const fresh = textFor(dates, at);
+    setNow(at);
     setCopy(null);
+    if (!fresh) {
+      onFocusLost();
+      return;
+    }
     // The write must start directly after the tap, or Safari refuses it
-    const ok = await copyTextToClipboard(text);
+    const ok = await copyTextToClipboard(fresh);
     // The fallback copy takes the focus out of the sheet
     buttonRef.current?.focus();
-    setCopy({ text, ok });
+    setCopy({ ...dates, ok });
     if (ok) track('schedule_text_copied', { target: 'studio' });
+  };
+
+  const handlePick = (next: Partial<ScheduleRange>) => {
+    if (
+      (next.from ?? range.from) !== range.from ||
+      (next.to ?? range.to) !== range.to
+    ) {
+      setCopy(null);
+    }
+    setPicked(next);
   };
 
   return (
@@ -89,7 +128,7 @@ export function ScheduleTextView({ slug }: { slug: string }) {
         today={today}
         range={range}
         picked={picked}
-        onPick={setPicked}
+        onPick={handlePick}
       />
       <div
         role="region"

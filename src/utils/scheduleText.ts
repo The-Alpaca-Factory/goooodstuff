@@ -11,6 +11,7 @@ import {
 import { addDays } from './scheduleWindows';
 
 const MAX_MONTHS = 3;
+const MAX_YEARS_AHEAD = 2;
 
 // Bangkok dates, both ends included
 export interface ScheduleRange {
@@ -100,10 +101,15 @@ export function maxScheduleEnd(from: string): string {
   return day > lastDay ? iso : addDays(iso, -1);
 }
 
-function isDate(value: string | undefined): value is string {
+export function isDate(value: string | undefined): value is string {
   return Boolean(
     value && /^\d{4}-\d{2}-\d{2}$/.test(value) && parseIsoDate(value),
   );
+}
+
+// A far year, such as 9999, breaks the date arithmetic
+export function maxScheduleStart(today: string): string {
+  return `${Number(today.slice(0, 4)) + MAX_YEARS_AHEAD}-12-31`;
 }
 
 // From is not in the past, To is not before From, and the range is at most 3 months
@@ -113,10 +119,38 @@ export function clampScheduleRange(
   today: string,
 ): ScheduleRange {
   const wanted = isDate(picked.from) ? picked.from : fallback.from;
-  const from = wanted < today ? today : wanted;
+  const latest = maxScheduleStart(today);
+  const from = wanted < today ? today : wanted > latest ? latest : wanted;
   const max = maxScheduleEnd(from);
   const end = isDate(picked.to) ? picked.to : fallback.to;
   return { from, to: end < from ? from : end > max ? max : end };
+}
+
+// The first dates stay as filled when the screen opened, until all of them are past
+export function resolveScheduleRange(
+  schedule: StudioSchedule,
+  picked: Partial<ScheduleRange>,
+  openedAt: Date,
+  now: Date,
+): ScheduleRange {
+  const today = getBangkokDateIso(now);
+  const opened = defaultScheduleRange(schedule, openedAt);
+  const fallback =
+    opened.to < today ? defaultScheduleRange(schedule, now) : opened;
+  return clampScheduleRange(picked, fallback, today);
+}
+
+// When a Session starts or the Bangkok date changes, whichever comes first
+export function nextScheduleChange(
+  schedule: StudioSchedule,
+  now: Date,
+): number {
+  const tomorrow = addDays(getBangkokDateIso(now), 1);
+  const next = upcomingSessions(schedule, now)[0]?.session.startsAt;
+  return Math.min(
+    Date.parse(`${tomorrow}T00:00:00+07:00`),
+    next ? Date.parse(next) : Infinity,
+  );
 }
 
 export function buildScheduleText({

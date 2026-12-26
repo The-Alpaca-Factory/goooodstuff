@@ -104,6 +104,40 @@ afterEach(async () => {
   await changeAppLanguage('en');
 });
 
+function setDate(input: HTMLInputElement, value: string) {
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )!.set!;
+  act(() => {
+    input.focus();
+    setValue.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+const at = (time: string) => new Date(`2027-01-02T${time}+07:00`);
+
+const twoSessions = {
+  ...data,
+  listings: [
+    makeWorkshop({
+      title: 'Wheel Throwing',
+      sessions: ['10:00', '14:00'].map(
+        (time) =>
+          ({
+            id: time,
+            startsAt: at(`${time}:00`).toISOString(),
+            dateIso: '2027-01-02',
+            startTime: time,
+            status: 'open',
+            remainingSeats: 3,
+          }) as never,
+      ),
+    }),
+  ],
+};
+
 const inputs = () => [
   ...dialog().querySelectorAll<HTMLInputElement>('input[type="date"]'),
 ];
@@ -166,18 +200,102 @@ Book: ${window.location.origin}/studios/clay-house`;
   it('turns Copy off when the range has no Session', async () => {
     await mount();
     await press('Copy as text');
-    const [, to] = inputs();
-    const setValue = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      'value',
-    )!.set!;
-    act(() => {
-      to.focus();
-      setValue.call(to, '2027-01-01');
-      to.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    setDate(inputs()[1], '2027-01-01');
     expect(dialog().textContent).toContain('No Sessions on these dates.');
     expect(button('Copy').disabled).toBe(true);
+  });
+
+  it('copies only what has not started at the time of the tap', async () => {
+    vi.setSystemTime(at('09:59:00'));
+    mocks.fetch.mockResolvedValue(twoSessions);
+    await mount();
+    await press('Copy as text');
+    vi.setSystemTime(at('10:01:00'));
+    await press('Copy');
+    expect(mocks.copy.mock.calls[0][0]).not.toContain('10:00');
+    expect(mocks.copy.mock.calls[0][0]).toContain('14:00');
+    expect(dialog().textContent).toContain('Text copied');
+  });
+
+  it('copies nothing when the last Session has started', async () => {
+    vi.setSystemTime(at('09:59:00'));
+    await mount();
+    await press('Copy as text');
+    vi.setSystemTime(at('10:01:00'));
+    await press('Copy');
+    expect(mocks.copy).not.toHaveBeenCalled();
+    expect(dialog().textContent).toContain('No Sessions on these dates.');
+    expect(dialog().contains(document.activeElement)).toBe(true);
+  });
+
+  it('drops a started Session when the page shows again', async () => {
+    vi.setSystemTime(at('09:59:00'));
+    await mount();
+    await press('Copy as text');
+    vi.setSystemTime(at('10:01:00'));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(dialog().textContent).toContain('No Sessions on these dates.');
+  });
+
+  it('drops a Session at its start and moves From at Bangkok midnight', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-02T09:59:00+07:00'));
+    mocks.fetch.mockResolvedValue(twoSessions);
+    const step = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    await mount();
+    await act(async () => button('Copy as text').click());
+    await step(100);
+    const preview = () => dialog().querySelector('.select-all')?.textContent;
+    expect(preview()).toContain('10:00');
+    await step(61_000);
+    expect(preview()).not.toContain('10:00');
+    expect(preview()).toContain('14:00');
+    expect(inputs()[0].value).toBe('2027-01-02');
+    // One step for each timer: the next one is set after a render
+    await step(4 * 60 * 60 * 1000);
+    await step(10 * 60 * 60 * 1000);
+    expect(inputs()[0].value).toBe('2027-01-03');
+  });
+
+  it('keeps the confirmation until the dates change', async () => {
+    await mount();
+    await press('Copy as text');
+    await press('Copy');
+    expect(dialog().textContent).toContain('Text copied');
+    setDate(inputs()[1], '2027-01-20');
+    expect(dialog().textContent).not.toContain('Text copied');
+  });
+
+  it('keeps the last picked date when a field is cleared', async () => {
+    await mount();
+    await press('Copy as text');
+    const [from, to] = inputs();
+    setDate(from, '2027-01-02');
+    setDate(to, '2027-01-20');
+    setDate(from, '');
+    act(() => from.blur());
+    expect(inputs().map((input) => input.value)).toEqual([
+      '2027-01-02',
+      '2027-01-20',
+    ]);
+  });
+
+  it('limits a From far in the future', async () => {
+    await mount();
+    await press('Copy as text');
+    const [from] = inputs();
+    expect(from.max).toBe('2028-12-31');
+    setDate(from, '9999-12-31');
+    act(() => from.blur());
+    expect(inputs().map((input) => input.value)).toEqual([
+      '2028-12-31',
+      '2028-12-31',
+    ]);
   });
 
   it.each([
@@ -192,6 +310,7 @@ Book: ${window.location.origin}/studios/clay-house`;
     );
     expect(dialog().textContent).not.toContain('No Sessions');
     await press('Try again');
+    expect(document.activeElement?.textContent).toBe('Schedule as text');
     expect(dialog().textContent).toContain('10:00 Wheel Throwing');
   });
 

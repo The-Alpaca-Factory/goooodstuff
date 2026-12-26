@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
@@ -23,6 +23,7 @@ export function ScheduleShareSheet({
   const panelRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [view, setView] = useState<'menu' | 'text'>('menu');
+  const focusTitle = useCallback(() => titleRef.current?.focus(), []);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -137,7 +138,7 @@ export function ScheduleShareSheet({
               ))}
             </ul>
           ) : (
-            <ScheduleTextView slug={slug} />
+            <ScheduleTextView slug={slug} onFocusLost={focusTitle} />
           )}
         </div>
       </div>

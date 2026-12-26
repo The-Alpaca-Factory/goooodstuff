@@ -155,6 +155,13 @@ describe('clampScheduleRange', () => {
     expect(maxScheduleEnd('2026-11-30')).toBe('2027-02-28');
   });
 
+  it('limits a From far in the future', () => {
+    expect(clamp('9999-12-31')).toEqual({
+      from: '2028-12-31',
+      to: '2028-12-31',
+    });
+  });
+
   it('uses the fallback for an empty field', () => {
     expect(clamp('', '')).toEqual(fallback);
   });

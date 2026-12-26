@@ -1,11 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getBangkokDateIso } from '../data/listings';
 import { queryKeys } from '../lib/queryKeys';
 import { fetchStudioSchedule } from '../services/studioScheduleService';
 import {
-  clampScheduleRange,
-  defaultScheduleRange,
+  nextScheduleChange,
+  resolveScheduleRange,
   type ScheduleRange,
 } from '../utils/scheduleText';
 import { useRetryOnRecovery } from './useRetryOnRecovery';
@@ -27,11 +27,29 @@ export function useScheduleRange(slug: string) {
     query.isFetchedAfterMount && !failed ? (query.data ?? null) : null;
 
   const [picked, setPicked] = useState<Partial<ScheduleRange>>({});
-  const now = new Date();
-  const today = getBangkokDateIso(now);
-  const range = schedule
-    ? clampScheduleRange(picked, defaultScheduleRange(schedule, now), today)
-    : null;
+  const [openedAt] = useState(() => new Date());
+  const [now, setNow] = useState(openedAt);
+
+  useEffect(() => {
+    if (!schedule) return;
+    // A little late, because a timer can fire early
+    const delay = nextScheduleChange(schedule, now) - Date.now() + 50;
+    const timer = setTimeout(() => setNow(new Date()), Math.max(0, delay));
+    return () => clearTimeout(timer);
+  }, [schedule, now]);
+
+  // Timers sleep while the page is in the background
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setNow(new Date());
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+
+  // `at` lets a tap read the dates of that moment, ahead of the next render
+  const rangeAt = (at: Date) =>
+    schedule ? resolveScheduleRange(schedule, picked, openedAt, at) : null;
 
   return {
     schedule,
@@ -39,8 +57,10 @@ export function useScheduleRange(slug: string) {
     retry,
     retrying: query.isFetching,
     now,
-    today,
-    range,
+    setNow,
+    today: getBangkokDateIso(now),
+    range: rangeAt(now),
+    rangeAt,
     picked,
     setPicked,
   };
