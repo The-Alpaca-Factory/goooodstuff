@@ -9,7 +9,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 ## Tech Stack
 
 - **Package manager**: Bun (Bun installs packages and runs scripts; `tsc` and `vite` still run on Node.js)
-- **Local state**: the `goooodstuff_poc_v1` `localStorage` key will keep only a visitor's Saved Listings and the analytics consent (#385); everything else, including a signed-in User's Saved Listings (`saved_listings`), is in Supabase. `goooodstuff_saved_move_v1` holds saved slugs that are on their way from the device to an account (`docs/adr/0023-saved-listings-in-the-account.md`)
+- **Local state**: the `goooodstuff_poc_v1` `localStorage` key will keep only a visitor's Saved Listings and the analytics consent (#385); everything else, including a signed-in User's Saved Listings (`saved_listings`), is in Supabase. `goooodstuff_saved_move_v1` holds the device's Saved Listings, also those on their way to an account; `savedSlugs` in the first key is a copy for a rollback (`docs/adr/0023-saved-listings-in-the-account.md`)
 - **Frontend**: React 19 + TypeScript + Vite + TanStack Form + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
 - **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth; Facebook and LINE are configured but off) + Storage (`listing-covers`, `promptpay-qrs-private`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`

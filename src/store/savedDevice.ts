@@ -1,6 +1,7 @@
 import { STORAGE_KEY } from './persistedState';
 
-// A second key: a tab with an older frontend rewrites STORAGE_KEY and would drop these fields
+// A second key: a tab with an older frontend rewrites STORAGE_KEY from memory, which would drop these fields
+// or give a moved list to the next User. STORAGE_KEY keeps a copy of `saved` for a rollback.
 export const SAVED_MOVE_KEY = 'goooodstuff_saved_move_v1';
 
 export interface SavedDeviceState {
@@ -43,7 +44,10 @@ function parse(main: string | null, move: string | null): SavedDeviceState {
     if (list.length > 0) claimed[userId] = list;
   }
   return {
-    saved: slugList(parseObject(main).savedSlugs),
+    // The old key counts only until this key holds the list
+    saved: slugList(
+      Array.isArray(extra.saved) ? extra.saved : parseObject(main).savedSlugs,
+    ),
     claimed,
     deletedUserId:
       typeof extra.deletedUserId === 'string' ? extra.deletedUserId : null,
@@ -58,7 +62,6 @@ function readRaw(key: string): string | null {
   }
 }
 
-const EMPTY_MOVE = JSON.stringify({ claimed: {}, deletedUserId: null });
 const listeners = new Set<() => void>();
 // The last value that storage refused, so the tab keeps what is on screen
 let unsaved: SavedDeviceState | null = null;
@@ -81,37 +84,44 @@ function read(): SavedDeviceState {
 // Reads storage again for each change, so a change of another tab stays. False when storage refused.
 function write(
   change: (state: SavedDeviceState) => Partial<SavedDeviceState>,
+  // For a claim: a list that storage still shows to everyone must not also go to an account
+  { onlyIfStored = false } = {},
 ): boolean {
   const before = read();
   const next = { ...before, ...change(before) };
-  let stored = true;
   try {
-    const storage = window.localStorage;
-    // The claim goes first: a stop between the two writes then leaves a copy, not a loss
-    const move = JSON.stringify({
-      // No User ID stays behind once its list has moved
-      claimed: Object.fromEntries(
-        Object.entries(next.claimed).filter(([, slugs]) => slugs.length > 0),
-      ),
-      deletedUserId: next.deletedUserId,
-    });
-    if (storage.getItem(SAVED_MOVE_KEY) !== null || move !== EMPTY_MOVE) {
-      storage.setItem(SAVED_MOVE_KEY, move);
-    }
-    storage.setItem(
+    window.localStorage.setItem(
+      SAVED_MOVE_KEY,
+      JSON.stringify({
+        saved: next.saved,
+        // No User ID stays behind once its list has moved
+        claimed: Object.fromEntries(
+          Object.entries(next.claimed).filter(([, slugs]) => slugs.length > 0),
+        ),
+        deletedUserId: next.deletedUserId,
+      }),
+    );
+  } catch {
+    const kept = parse(readRaw(STORAGE_KEY), readRaw(SAVED_MOVE_KEY)).saved;
+    if (onlyIfStored && kept.length > 0) return false;
+    unsaved = next;
+    listeners.forEach((listener) => listener());
+    return false;
+  }
+  unsaved = null;
+  try {
+    window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        ...parseObject(storage.getItem(STORAGE_KEY)),
+        ...parseObject(window.localStorage.getItem(STORAGE_KEY)),
         savedSlugs: next.saved,
       }),
     );
-    unsaved = null;
   } catch {
-    unsaved = next;
-    stored = false;
+    // Only the copy for a rollback: the list itself is stored
   }
   listeners.forEach((listener) => listener());
-  return stored;
+  return true;
 }
 
 function subscribe(listener: () => void): () => void {

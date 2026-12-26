@@ -53,7 +53,10 @@ export function useExistingAccountKeepingSaved(
       .then(({ slugs, error }) => {
         if (error) setReadFailed(true);
         else {
-          leaving.current = { userId: user.id, slugs };
+          // After a lost answer, the deleted User reads as an empty list: keep the first copy
+          const earlier =
+            leaving.current?.userId === user.id ? leaving.current.slugs : [];
+          leaving.current = { userId: user.id, slugs: union(earlier, slugs) };
           action.start();
         }
         setReading(false);

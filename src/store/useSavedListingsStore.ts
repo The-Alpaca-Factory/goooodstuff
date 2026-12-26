@@ -87,8 +87,8 @@ export function useSavedListingsStore(): {
   );
 
   const writeDevice = useCallback(
-    (change: Parameters<typeof savedDevice.write>[0]) => {
-      if (!savedDevice.write(change)) showToast(i18n.t('common:storageFull'));
+    (...args: Parameters<typeof savedDevice.write>) => {
+      if (!savedDevice.write(...args)) showToast(i18n.t('common:storageFull'));
     },
     [showToast],
   );
@@ -99,14 +99,17 @@ export function useSavedListingsStore(): {
     if (!confirmedId) return;
     const { saved, claimed, deletedUserId } = savedDevice.read();
     if (saved.length === 0 || deletedUserId === confirmedId) return;
-    writeDevice(() => ({
-      saved: [],
-      claimed: {
-        ...claimed,
-        [confirmedId]: union(claimed[confirmedId] ?? [], saved),
-      },
-      deletedUserId: null,
-    }));
+    writeDevice(
+      () => ({
+        saved: [],
+        claimed: {
+          ...claimed,
+          [confirmedId]: union(claimed[confirmedId] ?? [], saved),
+        },
+        deletedUserId: null,
+      }),
+      { onlyIfStored: true },
+    );
   }, [confirmedId, device, writeDevice]);
 
   const [moveFailed, setMoveFailed] = useState(false);
@@ -220,7 +223,13 @@ export function useSavedListingsStore(): {
         if (error) {
           settle();
           if (latest.current.userId === owner) {
-            showToast(i18n.t('common:savedSyncFailed'));
+            showToast(
+              i18n.t(
+                error === 'gone'
+                  ? 'common:savedGone'
+                  : 'common:savedSyncFailed',
+              ),
+            );
           }
           return;
         }

@@ -10,7 +10,7 @@ import { AppStoreProvider } from '../../src/store/AppStoreContext';
 import { useSavedSlice, useAppActions } from '../../src/store/appStore';
 import { useToast } from '../../src/store/toast';
 import { ToastProvider } from '../../src/store/ToastContext';
-import { savedDevice } from '../../src/store/savedDevice';
+import { savedDevice, SAVED_MOVE_KEY } from '../../src/store/savedDevice';
 import { STORAGE_KEY } from '../../src/store/persistedState';
 import { useExistingAccountKeepingSaved } from '../../src/hooks/useExistingAccountKeepingSaved';
 import { AuthFake, type AuthFakeValue } from './fakes/authFake';
@@ -173,14 +173,28 @@ async function openTab(value: AuthFakeValue): Promise<Tab> {
   };
 }
 
-// What another tab does: writes the device list and tells this tab
-async function otherTabSaves(slugs: string[]) {
+async function tellThisTab() {
+  await act(async () => window.dispatchEvent(new Event('storage')));
+  await flush();
+}
+
+// What a tab with the frontend from before this change does: it writes only the old key
+async function oldTabSaves(slugs: string[]) {
   window.localStorage.setItem(
     STORAGE_KEY,
     JSON.stringify({ savedSlugs: slugs }),
   );
-  await act(async () => window.dispatchEvent(new Event('storage')));
-  await flush();
+  await tellThisTab();
+}
+
+// What another tab of this version does
+async function otherTabSaves(slugs: string[]) {
+  const move = JSON.parse(window.localStorage.getItem(SAVED_MOVE_KEY) ?? '{}');
+  window.localStorage.setItem(
+    SAVED_MOVE_KEY,
+    JSON.stringify({ ...move, saved: slugs }),
+  );
+  await tellThisTab();
 }
 
 const onDevice = () => savedDevice.read().saved;
@@ -318,7 +332,78 @@ describe('a sign-out and a User change', () => {
   });
 });
 
+describe('a tab with the older frontend', () => {
+  it('moves a list from before this change', async () => {
+    await oldTabSaves(['clay']);
+    await openTab(auth('A'));
+    expect(server.lists.A).toEqual(['clay']);
+  });
+
+  it('cannot give a moved list to the next person', async () => {
+    await oldTabSaves(['clay', 'soap']);
+    const tab = await openTab(auth('A'));
+    await tab.toggle('soap');
+    await tab.render(auth(null));
+    // It writes its whole list from memory
+    await oldTabSaves(['clay', 'soap']);
+    expect(tab.saved()).toEqual([]);
+    await tab.render(auth('B'));
+    expect(tab.saved()).toEqual([]);
+    expect(server.lists).toEqual({ A: ['clay'] });
+  });
+});
+
+describe('storage that refuses a write', () => {
+  const refuse = (...keys: string[]) => {
+    const setItem = Storage.prototype.setItem;
+    return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key,
+      value,
+    ) {
+      if (keys.includes(key)) throw new Error('full');
+      setItem.call(this, key, value);
+    });
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // Drops what the tab kept in memory
+    savedDevice.write(() => ({ saved: [], claimed: {} }));
+  });
+
+  it('keeps a list on the device, unmoved, when the claim cannot be stored', async () => {
+    await oldTabSaves(['clay']);
+    refuse(SAVED_MOVE_KEY);
+    const tab = await openTab(auth('A'));
+    expect(server.adds).toEqual([]);
+    expect(tab.saved()).toEqual(['clay']);
+    vi.restoreAllMocks();
+    tab.close();
+    await openTab(auth('A'));
+    expect(server.adds).toEqual([['clay']]);
+  });
+
+  it('still moves once when only the copy for a rollback cannot be written', async () => {
+    await oldTabSaves(['clay']);
+    refuse(STORAGE_KEY);
+    const tab = await openTab(auth('A'));
+    tab.close();
+    await openTab(auth('A'));
+    expect(server.adds).toEqual([['clay']]);
+    expect(claimed()).toEqual({});
+    expect(onDevice()).toEqual([]);
+  });
+});
+
 describe('the heart of a signed-in User', () => {
+  it('says so when the Listing was deleted meanwhile', async () => {
+    const tab = await openTab(auth('A'));
+    server.gone.add('clay');
+    await tab.toggle('clay');
+    expect(tab.saved()).toEqual([]);
+    expect(tab.toast()).toBe('This activity is no longer available.');
+  });
+
   it('changes at once, before the account answers', async () => {
     const tab = await openTab(auth('A'));
     holdWrites();
@@ -424,6 +509,19 @@ describe('“I already have an account”', () => {
     expect(tab.saved()).toEqual([]);
     await tab.render(auth('B'));
     expect(server.lists.B).toBeUndefined();
+  });
+
+  it('keeps the list when the answer of the deletion is lost and the User tries again', async () => {
+    server.lists.A = ['clay'];
+    const tab = await openTab(signingOut());
+    deletion.run.mockImplementationOnce(async () => {
+      delete server.lists.A;
+      return { error: 'failed' };
+    });
+    await tab.leaveForOlderAccount();
+    expect(onDevice()).toEqual([]);
+    await tab.leaveForOlderAccount();
+    expect(onDevice()).toEqual(['clay']);
   });
 
   it('does not delete the User when the list cannot be read', async () => {

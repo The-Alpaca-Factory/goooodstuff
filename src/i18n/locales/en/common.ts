@@ -7,6 +7,7 @@ const common = {
   signedOut: 'Signed out',
   retry: 'Retry',
   syncFailed: 'Could not sync profile changes — please retry',
+  savedGone: 'This activity is no longer available.',
   savedSyncFailed: 'Could not update your saved activities — please retry',
   savedUnconfirmed:
     'Your sign-in is not confirmed yet. Check your connection and try again.',
