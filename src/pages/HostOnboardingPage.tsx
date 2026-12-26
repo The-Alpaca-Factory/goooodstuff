@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthFormState } from '../hooks/useAuthFormState';
@@ -14,7 +14,10 @@ import type { StudioAddress } from '../types';
 import { useAuthActions } from '../store/useAuthActions';
 import { submitHostApplication } from '../services/studioService';
 import { getHostFirstName } from '../utils/hostOnboardingSummary';
-import { readOnboardingDraft } from '../utils/onboardingDraft';
+import {
+  FormPerUser,
+  type OnboardingFormProps,
+} from '../components/onboarding/FormPerUser';
 import {
   derivePrimaryAreaFromAddress,
   formatStudioAddress,
@@ -33,10 +36,9 @@ import { useAuthMessage } from '../i18n/useAuthMessage';
 
 type HostStep = 'account' | 'studioName' | 'categories' | 'location' | 'done';
 
-export function HostOnboardingPage() {
+function HostOnboardingForm({ draft, draftOwner }: OnboardingFormProps) {
   const { t } = useAccountTranslation();
   const authMessage = useAuthMessage();
-  const location = useLocation();
   const navigate = useNavigate();
   const { clearToast, showToast } = useAppStore();
   const { authLoading, user, getUserId } = useAuthSession();
@@ -45,11 +47,10 @@ export function HostOnboardingPage() {
   const { sendEmailOtp, verifyEmailOtp } = useAuthActions();
   const providers = useSignInProviders();
 
-  const initialDraft = readOnboardingDraft(location.state);
   const initialName =
-    initialDraft?.name?.trim() || dbProfile?.display_name?.trim() || '';
+    draft?.name?.trim() || dbProfile?.display_name?.trim() || '';
   const initialEmail =
-    initialDraft?.email?.trim() ||
+    draft?.email?.trim() ||
     user?.email?.trim() ||
     dbProfile?.email?.trim() ||
     '';
@@ -100,7 +101,8 @@ export function HostOnboardingPage() {
           step: 'role',
           name,
           email,
-          authMethod: initialDraft?.authMethod,
+          authMethod: draft?.authMethod,
+          ...draftOwner,
         },
       });
       return;
@@ -114,7 +116,8 @@ export function HostOnboardingPage() {
             step: 'role',
             name,
             email,
-            authMethod: initialDraft?.authMethod,
+            authMethod: draft?.authMethod,
+            ...draftOwner,
           },
         });
       }
@@ -372,6 +375,10 @@ export function HostOnboardingPage() {
       )}
     </div>
   );
+}
+
+export function HostOnboardingPage() {
+  return <FormPerUser form={HostOnboardingForm} />;
 }
 
 export default HostOnboardingPage;

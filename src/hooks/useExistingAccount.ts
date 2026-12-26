@@ -17,6 +17,8 @@ export interface ExistingAccountAction {
 // For a new LINE or Facebook User who already has an older one: remove the empty User and log in the old way
 export function useExistingAccount(
   redirectPath: string | null,
+  // The page must stay as it is while this action signs the User out
+  holdThroughSignOut: (hold: boolean) => void,
 ): ExistingAccountAction {
   const navigate = useNavigate();
   const { signOut } = useAppActions();
@@ -24,18 +26,30 @@ export function useExistingAccount(
   const [error, setError] = useState<DeleteEmptyUserResult['error']>(null);
   const inFlight = useRef<Promise<void> | null>(null);
 
+  const fail = (reason: DeleteEmptyUserResult['error']) => {
+    holdThroughSignOut(false);
+    setPending(false);
+    setError(reason);
+  };
+
   const leave = async () => {
     setPending(true);
     setError(null);
+    holdThroughSignOut(true);
     const result = await deleteEmptyUser();
     if (result.error) {
-      setPending(false);
-      setError(result.error);
+      fail(result.error);
       return;
     }
     const restoreCheckout = holdCheckout(redirectPath);
-    await signOut();
-    restoreCheckout();
+    try {
+      await signOut();
+    } catch {
+      fail('failed');
+      return;
+    } finally {
+      restoreCheckout();
+    }
     navigate(appendRedirectQuery('/login', redirectPath), {
       replace: true,
       state: { connectHint: true },

@@ -36,3 +36,13 @@ describe('readOnboardingDraft', () => {
     });
   });
 });
+
+describe('readOnboardingDraft owner', () => {
+  it('reads the User who typed the draft', () => {
+    expect(readOnboardingDraft({ name: 'Mint', userId: 'u1' })).toEqual({
+      name: 'Mint',
+      email: '',
+      userId: 'u1',
+    });
+  });
+});
