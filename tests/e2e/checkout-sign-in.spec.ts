@@ -342,8 +342,9 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
     await expect(page.locator('#booking-guest-note')).toHaveValue(GUEST_NOTE);
   });
 
-  test('after Sign out, no history entry gives the details (#830)', async ({
+  test('after Sign out, no history entry gives the details, nor another tab (#830)', async ({
     page,
+    context,
   }) => {
     await fillReview(page);
     await page.getByRole('button', { name: 'SIGN IN TO BOOK' }).click();
@@ -353,8 +354,8 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
     await expectReviewKept(page);
     await page.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
     await expect(page).toHaveURL(new RegExp(`/listings/${slugPath()}/pay`));
-    const held = () =>
-      page.evaluate(() =>
+    const held = (tab = page) =>
+      tab.evaluate(() =>
         JSON.stringify([
           window.history.state,
           { ...sessionStorage },
@@ -363,9 +364,20 @@ test.describe('Checkout survives sign-in and Back (#389)', () => {
       );
     expect(await held()).toContain(GUEST_NOTE);
 
+    // The other tab ends on Discover, where no checkout page reads the details: only the app-wide listener removes them
+    const other = await context.newPage();
+    await other.goto(page.url().replace('/pay', '/review'));
+    await other.locator('#booking-guest-contact').fill(GUEST_CONTACT);
+    await other.locator('#booking-guest-note').fill(GUEST_NOTE);
+    await other.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
+    await expect(other).toHaveURL(/\/pay/);
+    await other.goto('/discover');
+    expect(await held(other)).toContain(GUEST_NOTE);
+
     await page.goto('/profile');
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/discover/);
+    await expect.poll(() => held(other)).not.toContain(GUEST_NOTE);
     for (const step of ['pay', 'review']) {
       await page.goBack();
       if (step === 'pay' && !page.url().includes('/pay')) await page.goBack();

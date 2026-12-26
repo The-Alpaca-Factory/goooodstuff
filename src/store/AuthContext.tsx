@@ -203,6 +203,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } finally {
         if (!anotherSignedIn()) {
+          // Again: another tab can save details during the wait, and full storage has room for the mark only now
+          dropCheckoutOnSignOut();
           changeSession(null);
           setDbProfile(null);
           setDbStudio(null);
