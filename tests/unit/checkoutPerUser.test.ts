@@ -465,6 +465,86 @@ describe('A restored tab after the session ended unseen (#784)', () => {
   });
 });
 
+describe('While auth loads with only a saved session (#784)', () => {
+  const visitor = { ownerId: null, confirmed: false };
+  const unconfirmed = () =>
+    stampDetails(
+      { name: 'Typed', contact: '0833333333' },
+      { ownerId: 'a', confirmed: false },
+    );
+  const carried = () =>
+    stampDetails({ name: 'Typed', contact: '0833333333' }, visitor);
+
+  beforeEach(() => {
+    mocks.userId = null;
+    mocks.storedId = 'a';
+    mocks.dbProfile = null;
+    mocks.authLoading = true;
+  });
+
+  const loaded = async () => {
+    mocks.authLoading = false;
+    await becomes('a', A);
+  };
+  // Over 3 seconds: auth settles with the User still known only from storage
+  const slow = async () => {
+    mocks.authLoading = false;
+    await render();
+  };
+
+  it.each([
+    ['session restored', loaded],
+    ['slow refresh', slow],
+  ])('fills Review once auth settles: %s', async (_, settle) => {
+    await open('review', { guest: carried() });
+    expect(values()).toEqual(['', '', '']);
+    await settle();
+    expect(values()).toEqual(['Typed', '0833333333', '']);
+  });
+
+  it('does not overwrite what is typed meanwhile', async () => {
+    await open('review', { guest: carried() });
+    await type('#booking-guest-name', 'Now');
+    await loaded();
+    expect(values()).toEqual(['Now', '0833333333', '']);
+  });
+
+  it.each([
+    ['session restored', loaded],
+    ['slow refresh', slow],
+  ])('never shows the Pay contact field: %s', async (_, settle) => {
+    mocks.listing = paid();
+    await open('pay', { guest: carried() });
+    expect(payContact()).toBeUndefined();
+    await settle();
+    expect(payContact()).toBeUndefined();
+    await press(/back to review/i);
+    expect(JSON.stringify(lastState)).toContain('0833333333');
+  });
+
+  it('shows the Pay contact field after settling with nothing carried', async () => {
+    mocks.listing = paid();
+    await open('pay');
+    expect(payContact()).toBeUndefined();
+    await loaded();
+    expect(payContact()).toBe('0811111111');
+  });
+
+  it.each([
+    ['visitor', carried],
+    ['unconfirmed', unconfirmed],
+  ])('never fills %s details of a dead session', async (_, details) => {
+    confirmDeviceUser('a');
+    const guest = details();
+    await open('review', { guest });
+    expect(values()).toEqual(['', '', '']);
+    mocks.storedId = null;
+    signOutDeviceUser('a');
+    await slow();
+    expect(values()).toEqual(['', '', '']);
+  });
+});
+
 describe('Details of an earlier User in history (#784)', () => {
   it.each(['b', null])('are not shown on Review to %s', async (userId) => {
     mocks.userId = userId;

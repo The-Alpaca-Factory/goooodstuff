@@ -21,9 +21,11 @@ export function useCheckoutDetails(location: CheckoutLocation) {
   const next = followUser(held, userId, user?.id);
   if (next !== held) setHeld(next);
 
+  // A saved session may be dead, and its sign-out is recorded only when auth settles
+  const waiting = authLoading && !user;
   return {
-    // Not before auth settles: the sign-out of a session that has ended is not recorded yet
-    guest: authLoading && !userId ? {} : visibleDetails(next.details, userId),
+    waiting,
+    guest: waiting ? {} : visibleDetails(next.details, userId),
     resetCount: next.resetCount,
     stamp: (fields: GuestDetails) => stampDetails(fields, next),
   };

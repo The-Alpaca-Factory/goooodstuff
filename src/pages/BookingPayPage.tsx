@@ -124,6 +124,7 @@ export default function BookingPayPage() {
   const origin = getListingOrigin(location.state);
   const {
     guest: guestFromState,
+    waiting: detailsWaiting,
     resetCount,
     stamp,
   } = useCheckoutDetails(location);
@@ -854,7 +855,7 @@ export default function BookingPayPage() {
               cancellationPolicyCode={listing.cancellationPolicyCode}
             />
 
-            {!guestFromState.contact && (
+            {!detailsWaiting && !guestFromState.contact && (
               <PayContactField
                 value={guestContact}
                 onChange={(value) => {
