@@ -12,18 +12,24 @@ export function hasUpcomingDates(listing: Listing): boolean {
   );
 }
 
-/** Session picker for the date step: also falls back to any session on the requested date. */
+/** Session picker for the date step. A requested Session that is gone is never replaced by another. */
 export function pickInitialSession(
+  sessions: Session[],
+  params: URLSearchParams,
+): { session: Session | null; requestedGone: boolean } {
+  const paramSessionId = params.get('sessionId');
+  if (paramSessionId) {
+    const matched = sessions.find((s) => s.id === paramSessionId) ?? null;
+    return { session: matched, requestedGone: !matched };
+  }
+  return { session: pickByDateAndTime(sessions, params), requestedGone: false };
+}
+
+function pickByDateAndTime(
   sessions: Session[],
   params: URLSearchParams,
 ): Session | null {
   if (sessions.length === 0) return null;
-  const paramSessionId = params.get('sessionId');
-  if (paramSessionId) {
-    const matched = sessions.find((s) => s.id === paramSessionId);
-    if (matched) return matched;
-  }
-
   const paramDate = params.get('date');
   const paramTime = params.get('time');
   if (paramDate && paramTime) {
