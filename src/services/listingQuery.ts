@@ -1,4 +1,7 @@
 // Dependency-free: main.tsx imports this at boot, so it must not pull in supabase-js, mappers or services.
+export const SESSION_PUBLIC_COLUMNS =
+  'id, listing_id, starts_at, ends_at, capacity, booked_seats, status, cancel_reason';
+
 export const LISTING_PUBLIC_SELECT = `
   id,
   studio_id,
@@ -42,16 +45,7 @@ export const LISTING_PUBLIC_SELECT = `
     default_meeting_point,
     default_google_maps_url
   ),
-  sessions (
-    id,
-    listing_id,
-    starts_at,
-    ends_at,
-    capacity,
-    booked_seats,
-    status,
-    cancel_reason
-  )
+  sessions (${SESSION_PUBLIC_COLUMNS})
 `;
 
 export const REVIEW_COLUMNS =
@@ -62,6 +56,10 @@ export function buildListingBySlugParams(slug: string): URLSearchParams {
   params.set('select', LISTING_PUBLIC_SELECT.replace(/\s+/g, ''));
   params.set('slug', `eq.${slug.trim()}`);
   params.set('status', 'eq.published');
+  // As fetchPublishedListingBySlug: past Sessions would use up the row limit
+  params.set('sessions.starts_at', `gte.${new Date().toISOString()}`);
+  params.set('sessions.status', 'neq.cancelled');
+  params.set('sessions.order', 'starts_at.asc');
   return params;
 }
 

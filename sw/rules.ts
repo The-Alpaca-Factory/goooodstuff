@@ -18,5 +18,5 @@ export function isNavigationExcluded(pathname: string, base: string): boolean {
   const path = pathname.startsWith(base)
     ? pathname.slice(base.length - 1)
     : pathname;
-  return /^\/(api|ingest|sw\.js)(\/|$)/.test(path);
+  return /^\/(api|ingest|sw\.js|sitemap\.xml|robots\.txt)(\/|$)/.test(path);
 }

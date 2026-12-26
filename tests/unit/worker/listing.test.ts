@@ -245,7 +245,7 @@ describe('handleListingRequest', () => {
     expect(meta(html, 'og:title')).toContain('&quot;&gt;&lt;script&gt;');
   });
 
-  it.each<[string, unknown[] | (() => Promise<Response>)]>([
+  it.each<[string, unknown[] | (() => Promise<Response>), number?]>([
     ['an unknown or deleted Listing', []],
     ['a Draft', [photoRow({ status: 'draft' })]],
     [
@@ -263,10 +263,11 @@ describe('handleListingRequest', () => {
         throw new Error('down');
       },
     ],
-  ])('gives the brand card for %s', async (_name, rows) => {
+  ])('gives the brand card for %s', async (name, rows) => {
+    const failed = name === 'a failed read' || name === 'a network error';
     for (const path of ['/listings/pottery', '/listings/pottery/book']) {
       const { res, html } = await open(rows, path);
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(failed ? 200 : 404);
       expect(meta(html, 'og:title')).toBe(BRAND);
       expect(meta(html, 'og:image')).toBe(BRAND_IMAGE);
       expect(meta(html, 'og:url')).toBe(`https://example.test${path}`);
@@ -292,6 +293,7 @@ describe('handleListingRequest', () => {
       ctx(),
       fetcher,
     );
+    expect(res.status).toBe(200);
     expect(meta(await res.text(), 'og:title')).toBe(BRAND);
     expect(Date.now() - started).toBeGreaterThanOrEqual(
       LISTING_TIMEOUT_MS - 50,
@@ -311,9 +313,57 @@ describe('handleListingRequest', () => {
     expect(html).toBe(PAGE);
   });
 
+  it('answers HEAD with the same status', async () => {
+    for (const [rows, status] of [
+      [[photoRow()], 200],
+      [[], 404],
+    ] as const) {
+      const res = await handleListingRequest(
+        new Request('https://example.test/listings/pottery', {
+          method: 'HEAD',
+        }),
+        env(),
+        ctx(),
+        async () => json(rows),
+      );
+      expect(res.status).toBe(status);
+    }
+  });
+
+  it('gives a 404 for an address under /listings/ that has no screen', async () => {
+    for (const path of [
+      '/listings',
+      '/listings/',
+      '/listings/pottery/nope',
+      '/listings/%E0%A4%A',
+    ]) {
+      const { res, html, fetcher } = await open([photoRow()], path);
+      expect(res.status, path).toBe(404);
+      expect(html).toBe(PAGE);
+      expect(fetcher).not.toHaveBeenCalled();
+    }
+  });
+
+  it('trims the slug as the app does', async () => {
+    const { fetcher } = await open([photoRow()], '/listings/pottery%20');
+    expect(String(fetcher.mock.calls[0][0])).toContain('slug=eq.pottery');
+    expect(String(fetcher.mock.calls[0][0])).not.toContain('pottery+');
+  });
+
+  it('keeps 200 with no Supabase settings', async () => {
+    const res = await handleListingRequest(
+      request('/listings/pottery'),
+      { ...env(), SUPABASE_URL: '' },
+      ctx(),
+      vi.fn(),
+    );
+    expect(res.status).toBe(200);
+  });
+
   it('keeps /review and /pay plain, without a read', async () => {
     for (const path of ['/listings/pottery/review', '/listings/pottery/pay']) {
-      const { html, fetcher } = await open([photoRow()], path);
+      const { res, html, fetcher } = await open([photoRow()], path);
+      expect(res.status).toBe(200);
       expect(html).toBe(PAGE);
       expect(fetcher).not.toHaveBeenCalled();
     }

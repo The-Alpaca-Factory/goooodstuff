@@ -11,7 +11,7 @@
     // A path with no file goes to the Worker, which returns the app for a client route and a 404 for a missing file (worker/appShell.ts). The "single-page-application" setting would answer a missing script with HTML that _headers caches for a year (#613).
     "not_found_handling": "none",
     "binding": "ASSETS",
-    // /ingest/* proxies PostHog. /api/*, /, /discover, /listings/* and /studios/* run the Worker first (language, ADR 0020; first cards or hero preload, ADR 0009; link preview, #810 and #828); for every other path a static asset comes first.
+    // /ingest/* proxies PostHog. /api/*, /, /discover, /listings/* and /studios/* run the Worker first (language, ADR 0020; first cards or hero preload, ADR 0009; link preview, #810 and #828). /sitemap.xml and /robots.txt are written for the request's host (#829). For every other path a static asset comes first.
     "run_worker_first": [
       "/",
       "/api/*",
@@ -19,6 +19,8 @@
       "/listings/*",
       "/studios/*",
       "/ingest/*",
+      "/sitemap.xml",
+      "/robots.txt",
     ],
   },
   // No placement hint: with "aws:ap-southeast-1" the rate limiter never returned 429 on dev (#146).

@@ -19,10 +19,12 @@ import {
   LISTING_HERO_SIZES,
   getActivityImageSrcSet,
 } from '../src/utils/responsiveImage';
-import { fetchAppShell } from './appShell';
+import { isAppRoute } from './appRoutes';
+import { asNotFound, fetchAppShell } from './appShell';
 import { withBrandPreview } from './brandPreview';
 import {
   fetchLocalizedShell,
+  fetchNotFoundShell,
   pageLanguage,
   plainRequest,
   serializeForScript,
@@ -81,7 +83,8 @@ async function readListing(
   const base = env.SUPABASE_URL.trim().replace(/\/+$/, '');
   const params = new URLSearchParams({
     select: LISTING_CARD_COLUMNS.replace(/\s+/g, ''),
-    slug: `eq.${slug}`,
+    // Trimmed as the app trims it
+    slug: `eq.${slug.trim()}`,
   });
   const res = await fetcher(
     `${base}/rest/v1/${PUBLIC_LISTINGS_VIEW}?${params}`,
@@ -191,20 +194,28 @@ export async function handleListingRequest(
   ctx: Pick<ExecutionContext, 'waitUntil'>,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
-  if (req.method !== 'GET') return fetchAppShell(req, env);
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return fetchAppShell(req, env);
+  }
   const { origin, pathname } = new URL(req.url);
   const match = matchListingPath(pathname);
   const language = pageLanguage(req, env, ctx, fetcher);
-  if (!match) return fetchLocalizedShell(req, env, await language);
+  if (!match) {
+    // A card path with no slug has an encoding that names no Listing
+    return isAppRoute(pathname) && !LISTING_PATH.test(pathname)
+      ? fetchLocalizedShell(req, env, await language)
+      : fetchNotFoundShell(req, env, await language);
+  }
   const { slug, dateStep } = match;
 
+  // Undefined is a read that gave no answer, so it can never make a 404
   const read =
     env.SUPABASE_URL && env.SUPABASE_ANON_KEY
       ? readListing(env, slug, fetcher).catch((error: unknown) => {
           log('warn', 'listing preview skipped', errorFields(error));
-          return null;
+          return undefined;
         })
-      : null;
+      : undefined;
   const [page, lang, found] = await Promise.all([
     env.ASSETS.fetch(plainRequest(req)),
     language,
@@ -214,15 +225,16 @@ export async function handleListingRequest(
     return page;
   }
 
+  const status = (res: Response) => (found === null ? asNotFound(res) : res);
   try {
     const localized = withLanguage(page, lang);
-    if (!found) return withBrandPreview(localized, req, lang);
+    if (!found) return status(withBrandPreview(localized, req, lang));
     return withPreview(
       dateStep ? localized : withHero(localized, slug, found.listing),
       listingPreview(found, dateStep, origin, lang),
     );
   } catch (error) {
     log('error', 'listing preview skipped', errorFields(error));
-    return fetchLocalizedShell(req, env, lang);
+    return status(await fetchLocalizedShell(req, env, lang));
   }
 }
