@@ -2,6 +2,7 @@
 // Saved Listings in the User's account: the move at sign-in, a User change and failed writes (#799).
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../src/lib/queryClient';
@@ -57,16 +58,9 @@ vi.mock('../../src/services/savedListingsService', () => ({
   },
 }));
 
-const existing = vi.hoisted(() => ({
-  start: vi.fn(),
-  error: null as string | null,
-}));
-vi.mock('../../src/hooks/useExistingAccount', () => ({
-  useExistingAccount: () => ({
-    pending: false,
-    error: existing.error,
-    start: existing.start,
-  }),
+const deletion = vi.hoisted(() => ({ run: vi.fn() }));
+vi.mock('../../src/services/deleteEmptyUserService', () => ({
+  deleteEmptyUser: () => deletion.run(),
 }));
 
 const storedSession = vi.hoisted(() => ({ userId: null as string | null }));
@@ -138,15 +132,19 @@ async function openTab(value: AuthFakeValue): Promise<Tab> {
     await act(async () =>
       root.render(
         createElement(
-          AuthFake,
-          { value: next },
+          MemoryRouter,
+          null,
           createElement(
-            ToastProvider,
-            null,
+            AuthFake,
+            { value: next },
             createElement(
-              QueryClientProvider,
-              { client },
-              createElement(AppStoreProvider, null, createElement(Reader)),
+              ToastProvider,
+              null,
+              createElement(
+                QueryClientProvider,
+                { client },
+                createElement(AppStoreProvider, null, createElement(Reader)),
+              ),
             ),
           ),
         ),
@@ -195,7 +193,7 @@ function holdWrites() {
 
 beforeEach(() => {
   window.localStorage.clear();
-  savedDevice.write(() => ({ saved: [], claimed: {}, handover: null }));
+  savedDevice.write(() => ({ saved: [], claimed: {}, deletedUserId: null }));
   window.localStorage.clear();
   Object.assign(server, {
     lists: {},
@@ -205,8 +203,7 @@ beforeEach(() => {
     hold: null,
     adds: [],
   });
-  existing.start.mockReset();
-  existing.error = null;
+  deletion.run.mockReset().mockResolvedValue({ error: null });
 });
 
 afterEach(() => {
@@ -384,34 +381,55 @@ describe('the heart of a signed-in User', () => {
 });
 
 describe('“I already have an account”', () => {
+  // The sign-out stays open, so the deleted User is still signed in on this device
+  let endSignOut = () => {};
+  const signingOut = () =>
+    auth('A', {
+      signOutAuth: () => new Promise<void>((resolve) => (endSignOut = resolve)),
+    });
+
   it('takes the list to the older account', async () => {
     server.lists.A = ['clay'];
-    const tab = await openTab(auth('A'));
+    const tab = await openTab(signingOut());
+    deletion.run.mockImplementation(async () => {
+      expect(onDevice()).toEqual([]);
+      // The empty User is deleted, with its rows
+      delete server.lists.A;
+      return { error: null };
+    });
     await tab.leaveForOlderAccount();
-    expect(existing.start).toHaveBeenCalledTimes(1);
-    // The empty User is deleted, with its rows
-    delete server.lists.A;
+    // Not claimed back by the User who is gone, before or after the sign-out ends
+    expect(onDevice()).toEqual(['clay']);
+    await act(async () => endSignOut());
     await tab.render(auth(null));
+    expect(onDevice()).toEqual(['clay']);
+    expect(claimed()).toEqual({});
     expect(tab.saved()).toEqual(['clay']);
     await tab.render(auth('B'));
     expect(server.lists.B).toEqual(['clay']);
-    expect(savedDevice.read().handover).toBeNull();
+    expect(server.lists.A).toBeUndefined();
+  });
+
+  it.each([
+    ['a network error', 'failed'],
+    ['a User who is not empty', 'user_not_empty'],
+  ])('leaves nothing on the device after %s', async (_name, error) => {
+    server.lists.A = ['clay'];
+    deletion.run.mockResolvedValue({ error });
+    const tab = await openTab(signingOut());
+    await tab.leaveForOlderAccount();
+    expect(deletion.run).toHaveBeenCalledTimes(1);
+    expect(onDevice()).toEqual([]);
+    await tab.render(auth(null));
+    expect(tab.saved()).toEqual([]);
+    await tab.render(auth('B'));
+    expect(server.lists.B).toBeUndefined();
   });
 
   it('does not delete the User when the list cannot be read', async () => {
-    const tab = await openTab(auth('A'));
+    const tab = await openTab(signingOut());
     server.readDown = true;
     await tab.leaveForOlderAccount();
-    expect(existing.start).not.toHaveBeenCalled();
-  });
-
-  it('leaves nothing on the device when the User is not empty', async () => {
-    server.lists.A = ['clay'];
-    const tab = await openTab(auth('A'));
-    await tab.leaveForOlderAccount();
-    existing.error = 'user_not_empty';
-    await tab.render(auth('A'));
-    await tab.render(auth(null));
-    expect(tab.saved()).toEqual([]);
+    expect(deletion.run).not.toHaveBeenCalled();
   });
 });

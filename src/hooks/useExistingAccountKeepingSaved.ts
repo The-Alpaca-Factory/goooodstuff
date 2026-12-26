@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { fetchSavedSlugs } from '../services/savedListingsService';
 import { useAuthSession } from '../store/auth';
 import { savedDevice, union } from '../store/savedDevice';
@@ -7,43 +7,37 @@ import {
   type ExistingAccountAction,
 } from './useExistingAccount';
 
-// Deleting the empty User also deletes its Saved Listings, so they first go back to the device for the older account
+// Deleting the empty User also deletes its Saved Listings, so they go back to the device for the older account
 export function useExistingAccountKeepingSaved(
   redirectPath: string | null,
   holdThroughSignOut: (hold: boolean) => void,
 ): ExistingAccountAction {
-  const action = useExistingAccount(redirectPath, holdThroughSignOut);
   const { user } = useAuthSession();
-  const [keeping, setKeeping] = useState(false);
-  const [keepFailed, setKeepFailed] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [readFailed, setReadFailed] = useState(false);
   const inFlight = useRef(false);
-  const undo = useRef<(() => void) | null>(null);
+  const leaving = useRef<{ userId: string; slugs: string[] } | null>(null);
 
-  const keep = async (userId: string): Promise<boolean> => {
-    const account = await fetchSavedSlugs(userId);
-    if (account.error) return false;
-    const { claimed, saved } = savedDevice.read();
-    const waiting = claimed[userId] ?? [];
-    const slugs = union(account.slugs, waiting, saved);
-    if (slugs.length === 0) return true;
-    const stored = savedDevice.write((state) => ({
-      handover: { from: userId, slugs },
-      claimed: { ...state.claimed, [userId]: [] },
-    }));
-    // The User was not deleted, so the account still has the list
-    undo.current = () => {
-      savedDevice.write((state) => ({
-        handover: null,
-        claimed: { ...state.claimed, [userId]: waiting },
-      }));
-    };
-    if (!stored) undo.current();
-    return stored;
+  // Only after the deletion: on the device earlier, a failed one would leave the list to the next person
+  const moveToDevice = () => {
+    if (!leaving.current) return;
+    const { userId, slugs } = leaving.current;
+    savedDevice.write((state) => {
+      const { [userId]: waiting = [], ...claimed } = state.claimed;
+      return {
+        saved: union(state.saved, slugs, waiting),
+        claimed,
+        // The session is still here: without this, the move would take the list straight back
+        deletedUserId: userId,
+      };
+    });
   };
 
-  useEffect(() => {
-    if (action.error === 'user_not_empty') undo.current?.();
-  }, [action.error]);
+  const action = useExistingAccount(
+    redirectPath,
+    holdThroughSignOut,
+    moveToDevice,
+  );
 
   const start = () => {
     if (inFlight.current) return;
@@ -52,21 +46,24 @@ export function useExistingAccountKeepingSaved(
       return;
     }
     inFlight.current = true;
-    setKeeping(true);
-    setKeepFailed(false);
-    void keep(user.id)
-      .catch(() => false)
-      .then((kept) => {
-        if (kept) action.start();
-        else setKeepFailed(true);
-        setKeeping(false);
+    setReading(true);
+    setReadFailed(false);
+    void fetchSavedSlugs(user.id)
+      .catch(() => ({ slugs: [], error: 'failed' }))
+      .then(({ slugs, error }) => {
+        if (error) setReadFailed(true);
+        else {
+          leaving.current = { userId: user.id, slugs };
+          action.start();
+        }
+        setReading(false);
         inFlight.current = false;
       });
   };
 
   return {
-    pending: keeping || action.pending,
-    error: keepFailed ? 'failed' : action.error,
+    pending: reading || action.pending,
+    error: readFailed ? 'failed' : action.error,
     start,
   };
 }

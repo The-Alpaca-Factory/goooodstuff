@@ -19,6 +19,8 @@ export function useExistingAccount(
   redirectPath: string | null,
   // The page must stay as it is while this action signs the User out
   holdThroughSignOut: (hold: boolean) => void,
+  // Runs only after the User is deleted, just before the sign-out
+  beforeSignOut?: () => void,
 ): ExistingAccountAction {
   const navigate = useNavigate();
   const { signOut } = useAppActions();
@@ -43,6 +45,7 @@ export function useExistingAccount(
     }
     const restoreCheckout = holdCheckout(redirectPath);
     try {
+      beforeSignOut?.();
       await signOut();
     } catch {
       fail('failed');

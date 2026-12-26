@@ -95,30 +95,17 @@ export function useSavedListingsStore(): {
 
   // Only a confirmed User claims the device's list: a saved session may be dead
   const confirmedId = authLoading ? null : userId;
-  const startedRef = useRef(new Set<string>());
   useEffect(() => {
     if (!confirmedId) return;
-    // A handover to this same User is left from a move to another account that did not finish
-    if (!startedRef.current.has(confirmedId)) {
-      startedRef.current.add(confirmedId);
-      if (savedDevice.read().handover?.from === confirmedId) {
-        writeDevice(() => ({ handover: null }));
-      }
-    }
-    const { saved, claimed, handover } = savedDevice.read();
-    const taken = handover && handover.from !== confirmedId ? handover : null;
-    if (saved.length === 0 && !taken) return;
+    const { saved, claimed, deletedUserId } = savedDevice.read();
+    if (saved.length === 0 || deletedUserId === confirmedId) return;
     writeDevice(() => ({
       saved: [],
       claimed: {
         ...claimed,
-        [confirmedId]: union(
-          claimed[confirmedId] ?? [],
-          saved,
-          taken?.slugs ?? [],
-        ),
+        [confirmedId]: union(claimed[confirmedId] ?? [], saved),
       },
-      ...(taken ? { handover: null } : {}),
+      deletedUserId: null,
     }));
   }, [confirmedId, device, writeDevice]);
 
@@ -168,11 +155,8 @@ export function useSavedListingsStore(): {
           (userId && account.data?.slugs) || [],
           device.claimed[ownerId] ?? [],
           device.saved,
-          device.handover && device.handover.from !== ownerId
-            ? device.handover.slugs
-            : [],
         )
-      : union(device.saved, device.handover?.slugs ?? []),
+      : device.saved,
   );
   const savedSlugs = useMemo(() => {
     const list = JSON.parse(listKey) as string[];
@@ -198,13 +182,6 @@ export function useSavedListingsStore(): {
           saved: saved
             ? union(state.saved, [slug])
             : without(state.saved, [slug]),
-          handover:
-            state.handover && !saved
-              ? {
-                  ...state.handover,
-                  slugs: without(state.handover.slugs, [slug]),
-                }
-              : state.handover,
         }));
         return;
       }

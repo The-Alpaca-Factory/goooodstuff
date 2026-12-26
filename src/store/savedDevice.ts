@@ -8,8 +8,8 @@ export interface SavedDeviceState {
   saved: string[];
   // Claimed by a User and not yet in their account: hidden from everyone else
   claimed: Record<string, string[]>;
-  // Copied from a User who leaves for an older account, for whoever is signed in next
-  handover: { from: string; slugs: string[] } | null;
+  // Deleted by "I already have an account": it claims nothing while its session is still here
+  deletedUserId: string | null;
 }
 
 export function union(...lists: (readonly string[])[]): string[] {
@@ -42,14 +42,11 @@ function parse(main: string | null, move: string | null): SavedDeviceState {
     const list = slugList(slugs);
     if (list.length > 0) claimed[userId] = list;
   }
-  const handover = extra.handover as { from?: unknown; slugs?: unknown } | null;
   return {
     saved: slugList(parseObject(main).savedSlugs),
     claimed,
-    handover:
-      typeof handover?.from === 'string'
-        ? { from: handover.from, slugs: slugList(handover.slugs) }
-        : null,
+    deletedUserId:
+      typeof extra.deletedUserId === 'string' ? extra.deletedUserId : null,
   };
 }
 
@@ -61,7 +58,7 @@ function readRaw(key: string): string | null {
   }
 }
 
-const EMPTY_MOVE = JSON.stringify({ claimed: {}, handover: null });
+const EMPTY_MOVE = JSON.stringify({ claimed: {}, deletedUserId: null });
 const listeners = new Set<() => void>();
 // The last value that storage refused, so the tab keeps what is on screen
 let unsaved: SavedDeviceState | null = null;
@@ -96,7 +93,7 @@ function write(
       claimed: Object.fromEntries(
         Object.entries(next.claimed).filter(([, slugs]) => slugs.length > 0),
       ),
-      handover: next.handover,
+      deletedUserId: next.deletedUserId,
     });
     if (storage.getItem(SAVED_MOVE_KEY) !== null || move !== EMPTY_MOVE) {
       storage.setItem(SAVED_MOVE_KEY, move);
