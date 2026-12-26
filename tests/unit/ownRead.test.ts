@@ -3,6 +3,7 @@ import { isCancelledError, QueryObserver } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isSessionOfAnother, ownRead } from '../../src/lib/ownRead';
 import { createQueryClient } from '../../src/lib/queryClient';
+import { rereadUserQueries } from '../../src/store/useUserQueryCleanup';
 import { queryKeys } from '../../src/lib/queryKeys';
 
 vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co');
@@ -170,5 +171,48 @@ describe('ownRead (#801)', () => {
         queryFn: (context) => ownRead(context, async () => 'flags'),
       }),
     ).toBe('flags');
+  });
+});
+
+describe('storage that names the User late (#812)', () => {
+  // Each read waits for its own answer, so the older one can end last
+  function reads() {
+    const answers: ((value: string) => void)[] = [];
+    const read = () =>
+      new Promise<string>((resolve) => void answers.push(resolve));
+    const client = createQueryClient();
+    const queryKey = queryKeys.userBookings('b');
+    const observer = new QueryObserver(client, {
+      queryKey,
+      queryFn: (context) => ownRead(context, read),
+    });
+    const stop = observer.subscribe(() => undefined);
+    const answer = async (index: number, value: string) => {
+      answers[index](value);
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    return { client, queryKey, answers, answer, stop };
+  }
+
+  it('reads again, although the dropped read is still in flight', async () => {
+    const t = reads();
+    save('b');
+    void rereadUserQueries(t.client, 'b');
+    await vi.waitFor(() => expect(t.answers).toHaveLength(2));
+    await t.answer(1, 'mine');
+    expect(t.client.getQueryData(t.queryKey)).toBe('mine');
+    t.stop();
+  });
+
+  it('a late dropped read does not cancel the newer one', async () => {
+    const t = reads();
+    save('b');
+    void rereadUserQueries(t.client, 'b');
+    await vi.waitFor(() => expect(t.answers).toHaveLength(2));
+    await t.answer(0, 'old');
+    expect(t.client.getQueryState(t.queryKey)?.fetchStatus).toBe('fetching');
+    await t.answer(1, 'mine');
+    expect(t.client.getQueryData(t.queryKey)).toBe('mine');
+    t.stop();
   });
 });

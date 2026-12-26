@@ -30,7 +30,7 @@ import {
   signOutDeviceUser,
 } from '../checkout/checkoutOwner';
 import { invalidateHostStudioReads } from '../lib/hostQueries';
-import { useUserQueryCleanup } from './useUserQueryCleanup';
+import { rereadUserQueries, useUserQueryCleanup } from './useUserQueryCleanup';
 import { createProfileReadOrder } from './profileReadOrder';
 import { offlineBookings } from '../lib/offlineBookings';
 import { withTimeout } from '../utils/withTimeout';
@@ -137,6 +137,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onOfflineSession: setOfflineUserId,
       signInStamp: () => signInRef.current,
       userId: getUserId,
+      onLateStoredUser: (userId) => {
+        void hydrateForUser(userId).catch(() => undefined);
+        void rereadUserQueries(queryClient, userId);
+      },
       onConnectionFailed: (run) => setConnectRetry(run ? { run } : null),
       onForcedSignOut: () => setForcedSignOutCount((n) => n + 1),
       onSettled: () => {
@@ -148,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSessionLoading(false);
       },
     });
-  }, [hydrateForUser, changeSession, getUserId]);
+  }, [hydrateForUser, changeSession, getUserId, queryClient]);
 
   const applySignedInSession = useCallback(
     async (nextSession: Session) => {

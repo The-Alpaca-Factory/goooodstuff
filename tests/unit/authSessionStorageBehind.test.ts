@@ -55,6 +55,7 @@ async function setup(first: string | null) {
       clearAccount: vi.fn(),
       onForcedSignOut: vi.fn(),
       onSettled: vi.fn(),
+      onLateStoredUser: (id) => void log.push(`late:${id}`),
       signInStamp: () => signIn,
       userId: () => shown,
     },
@@ -161,6 +162,39 @@ describe('an auth message that is ahead of storage (#802)', () => {
     t.stop();
     arrive('b');
     await wait();
+    expect(t.log).toEqual([]);
+  });
+
+  it('tells once when storage arrives after the limit', async () => {
+    const t = await setup('a');
+    t.message('b');
+    await vi.advanceTimersByTimeAsync(1500);
+    t.log.length = 0;
+    arrive('b');
+    arrive('b');
+    expect(t.log).toEqual(['late:b']);
+  });
+
+  it('keeps watching through a later event of the same User', async () => {
+    const t = await setup('a');
+    t.message('b');
+    await wait();
+    t.message('b');
+    t.log.length = 0;
+    arrive('b');
+    expect(t.log).toEqual(['late:b']);
+  });
+
+  it.each([
+    ['a sign-out', null],
+    ['another User', 'c'],
+  ])('stops watching after %s', async (_name, next) => {
+    const t = await setup('a');
+    t.message('b');
+    await wait();
+    t.message(next);
+    t.log.length = 0;
+    arrive('b');
     expect(t.log).toEqual([]);
   });
 

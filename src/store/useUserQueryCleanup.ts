@@ -17,6 +17,19 @@ function removeUserQueriesExcept(
   client.removeQueries(filters);
 }
 
+// Cancels first: a read in flight with no data yet would be joined, not started again
+export async function rereadUserQueries(
+  client: QueryClient,
+  userId: string,
+): Promise<void> {
+  const filters = {
+    predicate: (query: { queryKey: readonly unknown[] }) =>
+      isUserScopedKey(query.queryKey) && userIdOfKey(query.queryKey) === userId,
+  };
+  await client.cancelQueries(filters);
+  await client.invalidateQueries(filters);
+}
+
 // Watching the User ID covers sign-out, forced sign-out and a User change.
 // A new User object with the same ID (tab return, token refresh) refreshes that User's data, as the old page loaders did.
 // An owner sees more of a Listing than a Visitor, so a change of ID also refreshes the public Listing data. Restoring a saved session is not a change: it would send a second request on a direct link.

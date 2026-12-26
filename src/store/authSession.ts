@@ -1,4 +1,8 @@
-import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import type {
+  AuthChangeEvent,
+  Session,
+  SupabaseClient,
+} from '@supabase/supabase-js';
 import { getSupabase } from '../lib/supabase';
 import { onRecoverySignal } from '../lib/recoverySignals';
 import { isInvalidAuthSessionError } from '../utils/authSessionError';
@@ -7,6 +11,7 @@ import { track } from '../services/analytics';
 import { isEmailLinkSignIn } from '../utils/emailLinkSignIn';
 import { readStoredAuthUserId } from '../lib/storedAuthUser';
 import { waitForStoredAuthUser } from '../lib/storedAuthWait';
+import { storageWorks } from '../lib/staleAuthAnswers';
 
 // Read when the module loads, before supabase-js clears the tokens from the URL
 const OPENED_FROM_EMAIL_LINK =
@@ -22,6 +27,8 @@ export interface AuthSessionHandlers {
   signInStamp?: () => unknown;
   // The User the tab shows now
   userId?: () => string | null;
+  // Storage named the shown User only after the wait ended, so their reads so far did not use their session
+  onLateStoredUser?: (userId: string) => void;
   // A saved session that cannot be refreshed with no connection: the User is not signed out, only without a fresh token
   onOfflineSession?: (userId: string) => void;
   // Set while the app could not connect. The retry answers false when the client still cannot load; null once connected.
@@ -31,6 +38,8 @@ export interface AuthSessionHandlers {
 export interface AuthSessionEnv {
   storedUserId: () => string | null;
   waitForStoredUser?: typeof waitForStoredAuthUser;
+  // True when auth-js keeps the session in this tab's memory
+  keepsOwnSession?: () => boolean;
   // Calls back each time the client may load, or the server may answer, now
   onRetrySignal?: (fn: () => void) => () => void;
 }
@@ -41,6 +50,7 @@ export const SESSION_WAIT_MS = 3000;
 const realEnv: AuthSessionEnv = {
   storedUserId: () => readStoredAuthUserId(),
   waitForStoredUser: waitForStoredAuthUser,
+  keepsOwnSession: () => typeof window !== 'undefined' && !storageWorks(),
   onRetrySignal: onRecoverySignal,
 };
 
@@ -82,6 +92,7 @@ export function startAuthSession(
   };
 
   let cancelWait: (() => void) | null = null;
+  let awaitedId: string | null = null;
 
   const applyEvent = (session: Session | null) => {
     handlers.setSession(session);
@@ -96,21 +107,46 @@ export function startAuthSession(
 
   // A new User is published only once storage holds their session, so no read of theirs starts with the earlier token
   const onAuthEvent = (session: Session | null) => {
-    // The latest event wins over one that still waits
-    cancelWait?.();
-    cancelWait = null;
     const nextId = session?.user?.id;
+    // The latest event wins over one that still waits, but one of the shown User keeps the watch for their late storage
+    if (!nextId || nextId !== awaitedId || nextId !== handlers.userId?.()) {
+      cancelWait?.();
+      cancelWait = null;
+    }
     if (nextId && nextId !== handlers.userId?.()) {
       const stamp = handlers.signInStamp?.();
+      awaitedId = nextId;
       cancelWait =
-        env.waitForStoredUser?.(nextId, () => {
-          cancelWait = null;
-          // A sign-in or sign-out made meanwhile without an event is newer
-          if (handlers.signInStamp?.() === stamp) applyEvent(session);
-        }) ?? null;
+        env.waitForStoredUser?.(
+          nextId,
+          () => {
+            // A sign-in or sign-out made meanwhile without an event is newer
+            if (handlers.signInStamp?.() === stamp) applyEvent(session);
+          },
+          () => {
+            if (handlers.userId?.() === nextId)
+              handlers.onLateStoredUser?.(nextId);
+          },
+        ) ?? null;
       if (cancelWait) return;
     }
     applyEvent(session);
+  };
+
+  // With the session in memory, another tab's auth message carries that tab's session and changes nothing in this client
+  const followOwnSession = async (
+    loaded: SupabaseClient,
+    event: AuthChangeEvent,
+  ) => {
+    const { data, error } = await loaded.auth.getSession();
+    if (!active) return;
+    // A session still held after a sign-out means another tab signed out: end it here too, which sends SIGNED_OUT again
+    if (event === 'SIGNED_OUT' && (data.session || error)) {
+      await loaded.auth.signOut({ scope: 'local' });
+      return;
+    }
+    // A failed refresh is not a sign-out
+    if (!error) onAuthEvent(data.session);
   };
 
   const start = () => {
@@ -120,12 +156,17 @@ export function startAuthSession(
       .then(async (loaded) => {
         if (!active) return;
         client = loaded;
+        const keepsOwnSession = env.keepsOwnSession?.() ?? false;
         const {
           data: { subscription },
-        } = loaded.auth.onAuthStateChange((_event, nextSession) => {
+        } = loaded.auth.onAuthStateChange((event, nextSession) => {
           // auth-js emits INITIAL_SESSION and SIGNED_IN while it restores the session; the start-up path owns that session so authLoading waits for the server check.
           if (!active || !startupDone) return;
-          onAuthEvent(nextSession ?? null);
+          if (!keepsOwnSession) return onAuthEvent(nextSession ?? null);
+          // Outside the callback: an auth call inside it can wait on the auth-js lock
+          setTimeout(() => {
+            void followOwnSession(loaded, event).catch(() => undefined);
+          }, 0);
         });
         unsubscribe = () => subscription.unsubscribe();
 
