@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Where the saved User stands in for the signed-in User, it counts only when auth-js saves its session (#842).
-import { act, createElement, type ReactNode } from 'react';
+import { act, createElement, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +18,18 @@ const m = vi.hoisted(() => ({
   resync: vi.fn(async () => undefined),
   showToast: vi.fn(),
   handlers: null as unknown,
+  posthog: {
+    init: vi.fn(),
+    opt_in_capturing: vi.fn(),
+    get_property: () => 'identified',
+    get_distinct_id: () => 'me',
+    reset: vi.fn(),
+    identify: vi.fn(),
+    capture: vi.fn(),
+  },
 }));
+vi.mock('posthog-js/no-external', () => ({ default: m.posthog }));
+vi.mock('posthog-js/dist/web-vitals', () => ({}));
 vi.mock('../../src/store/authSession', () => ({
   startAuthSession: (handlers: unknown) => {
     m.handlers = handlers;
@@ -146,11 +157,127 @@ describe('with full storage and an old saved session of another User', () => {
     expect(readDeviceUser()).toBeNull();
   });
 
+  it('keeps what a visitor typed in the onboarding form', async () => {
+    await makeClient(true);
+    const { FormPerUser } =
+      await import('../../src/components/onboarding/FormPerUser');
+    const { MemoryRouter } = await import('react-router-dom');
+    let mounts = 0;
+    const Form = () => {
+      useState(() => (mounts += 1));
+      return null;
+    };
+    const Probe = () =>
+      createElement(MemoryRouter, {
+        children: createElement(FormPerUser, { form: Form }),
+      });
+    await render(visitor, Probe);
+    await render(signedIn, Probe);
+    expect(mounts).toBe(1);
+  });
+
+  it('keeps the checkout details that a visitor typed', async () => {
+    await makeClient(true);
+    const { useCheckoutDetails } =
+      await import('../../src/components/booking/useCheckoutDetails');
+    let resets = -1;
+    const location = { pathname: '/listings/pottery/book', state: null };
+    const Probe = () => {
+      resets = useCheckoutDetails(location as never).resetCount;
+      return null;
+    };
+    await render(visitor, Probe);
+    await render(signedIn, Probe);
+    expect(resets).toBe(0);
+  });
+
+  it('keeps the signed-in User identified in analytics', async () => {
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
+    await makeClient(true);
+    const analytics = await import('../../src/services/analytics');
+    analytics.identify('me');
+    analytics.setAnalyticsConsent(true);
+    await vi.waitFor(() => expect(m.posthog.init).toHaveBeenCalled());
+    await vi.waitFor(() => expect(m.posthog.identify).toHaveBeenCalled());
+    analytics.track('login_completed', { method: 'password' });
+    expect(m.posthog.reset).not.toHaveBeenCalled();
+  });
+
+  it('sends a sign-in when the saved session changes while the client loads', async () => {
+    await makeClient(true);
+    const signInWithPassword = vi.fn(async () => ({
+      data: { session: null },
+      error: null,
+    }));
+    vi.doMock('../../src/lib/supabase', () => ({
+      // Another tab saves its session meanwhile: the storage has room again
+      getSupabase: async () => {
+        Storage.prototype.setItem = original;
+        vi.restoreAllMocks();
+        localStorage.setItem(KEY, JSON.stringify({ user: { id: 'third' } }));
+      },
+      supabase: { auth: { signInWithPassword } },
+    }));
+    const { SignInSessionProvider, useAuthActions } =
+      await import('../../src/store/useAuthActions');
+    let actions!: ReturnType<typeof useAuthActions>;
+    const Probe = () => {
+      actions = useAuthActions();
+      return null;
+    };
+    await act(async () =>
+      root.render(
+        createElement(SignInSessionProvider, {
+          applySignedInSession: vi.fn(),
+          children: createElement(Probe),
+        }),
+      ),
+    );
+    await act(
+      async () => void (await actions.signInWithPassword('a@b.c', 'x')),
+    );
+    vi.doUnmock('../../src/lib/supabase');
+    expect(signInWithPassword).toHaveBeenCalled();
+  });
+
   it('does not wait for storage to name a new User', async () => {
     await makeClient(true);
     const { waitForStoredAuthUser } =
       await import('../../src/lib/storedAuthWait');
     expect(waitForStoredAuthUser('me', () => undefined)).toBeNull();
+  });
+});
+
+// The wired push client: with push unsupported here, dropping shows as a removed marker
+describe('the push subscription with full storage at start', () => {
+  const MARKER = 'goooodstuff_push_synced_v1';
+  const open = async (markerOwner: string) => {
+    localStorage.setItem(MARKER, `${markerOwner}|endpoint|auth`);
+    await makeClient(true);
+    const actual = await vi.importActual<
+      typeof import('../../src/pwa/pushClient')
+    >('../../src/pwa/pushClient');
+    return actual.pushClient;
+  };
+  const kept = () => localStorage.getItem(MARKER) !== null;
+
+  // makeClient saves the session of `other`: here it is the User's own, which the tab cannot read
+  it('stays for the User of the saved session, in a tab with no User', async () => {
+    const pushClient = await open('other');
+    await pushClient.resync(null);
+    expect(kept()).toBe(true);
+  });
+
+  it('goes when another User saved it', async () => {
+    const pushClient = await open('someone');
+    await pushClient.resync(null);
+    expect(kept()).toBe(false);
+  });
+
+  it('goes when the tab has a User who is not the one of the old saved session', async () => {
+    const pushClient = await open('other');
+    await pushClient.resync('me');
+    expect(kept()).toBe(false);
   });
 });
 

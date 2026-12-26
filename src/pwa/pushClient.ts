@@ -4,6 +4,7 @@ import type { InstallPlatform } from './installPlatform';
 import { detectStandalone, getInstallSnapshot } from './installState';
 import { withTimeout } from '../utils/withTimeout';
 import { readSignedInStoredUserId } from '../lib/staleAuthAnswers';
+import { readStoredAuthUserId } from '../lib/storedAuthUser';
 
 export type PushState =
   | 'unsupported'
@@ -145,6 +146,8 @@ export interface PushDeps {
   deviceLabel: () => string | null;
   // The User of the saved Auth session, which all tabs share
   storedUserId: () => string | null;
+  // The saved session's User, also when auth-js keeps this tab's session in memory and does not read it
+  savedUserId?: () => string | null;
   clearBadge: () => void;
   now: () => number;
 }
@@ -430,8 +433,11 @@ export function createPushClient(deps: PushDeps) {
     tabUserId = userId;
     const marker = deps.storage?.getItem(PUSH_SYNCED_KEY);
     if (!marker) return;
-    if (marker.split('|')[0] !== userId) {
-      if (savedByCurrentUser(userId)) return;
+    const owner = marker.split('|')[0];
+    if (owner !== userId) {
+      // With full storage at start the tab has no User, and the saved session can still be this one's
+      const unread = userId === null && owner === deps.savedUserId?.();
+      if (unread || savedByCurrentUser(userId)) return;
       await Promise.all([dropSubscription(), closeShown()]);
       return;
     }
@@ -524,6 +530,7 @@ export const pushClient = createPushClient({
   storage: safeStorage(),
   deviceLabel,
   storedUserId: () => readSignedInStoredUserId(),
+  savedUserId: () => readStoredAuthUserId(),
   clearBadge: clearAppBadge,
   now: () => Date.now(),
 });
