@@ -30,6 +30,7 @@ import {
 import { VerifiedStatusCard } from '../../components/host/verify/VerifiedStatusCard';
 import { useHostStudioTranslation } from '../../i18n/useHostStudioTranslation';
 import { hostErrorText } from '../../i18n/hostText';
+import { usePageTitle } from '../../hooks/usePageTitle';
 
 // One form per User: typed text, errors and the loaded Studio never carry over to the next User
 export function HostVerifyPage() {
@@ -43,6 +44,7 @@ function HostVerifyForm() {
   const { dbProfile, refreshProfileAndStudio } = useAccount();
   const queryClient = useQueryClient();
   const { t } = useHostStudioTranslation();
+  usePageTitle(t('verification.title'));
 
   const {
     studio: activeStudio,

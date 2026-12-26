@@ -56,6 +56,7 @@ import {
 import { buildShareUrl, shareLink } from '../utils/shareLink';
 import { useListingTranslation } from '../i18n/useListingTranslation';
 import { useListingCategoryLabel } from '../i18n/useLabels';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 type DetailTab = 'detail' | 'review';
 
@@ -252,6 +253,11 @@ export default function ListingDetailPage() {
       return { error: null };
     },
     [userId, listingId, listingSlug, eligibilityKey, queryClient, showToast],
+  );
+
+  usePageTitle(
+    listing?.title ??
+      (listingLoading || readFailed ? null : t('notFound.title')),
   );
 
   if (!listing && listingLoading) {

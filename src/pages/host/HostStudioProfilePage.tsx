@@ -39,6 +39,7 @@ import {
 import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
 import { useHostStudioTranslation } from '../../i18n/useHostStudioTranslation';
 import { hostErrorText } from '../../i18n/hostText';
+import { usePageTitle } from '../../hooks/usePageTitle';
 
 interface StudioProfilePageValues extends StudioProfileFormValues {
   isOtherNeighborhood: boolean;
@@ -69,6 +70,7 @@ function StudioProfileForm() {
   const dbStudio = useOwnDbStudio();
   const queryClient = useQueryClient();
   const { t } = useHostStudioTranslation();
+  usePageTitle(t('profile.title'));
 
   const profileRef = useRef(profile);
   profileRef.current = profile;

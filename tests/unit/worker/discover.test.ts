@@ -8,67 +8,10 @@ import {
 } from '../../../worker/discover';
 import { clearFeatureFlagCache } from '../../../worker/featureFlags';
 import { INJECTED_LISTINGS_ELEMENT_ID } from '../../../src/services/listingCardQuery';
+import { FakeHTMLRewriter } from './htmlRewriter';
 
 const PAGE =
-  '<!doctype html><html><head><meta charset="UTF-8" /><script data-early-listings>window.__earlyListings=1</script></head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>';
-
-// Node has no HTMLRewriter; this stand-in covers the two selectors the Worker uses.
-class FakeHTMLRewriter {
-  private handlers: Array<[string, { element(el: unknown): void }]> = [];
-  on(selector: string, handler: { element(el: unknown): void }) {
-    this.handlers.push([selector, handler]);
-    return this;
-  }
-  transform(res: Response): Response {
-    const handlers = this.handlers;
-    const body = res.text().then((text) => {
-      let out = text;
-      for (const [selector, handler] of handlers) {
-        if (selector === 'script[data-early-listings]') {
-          handler.element({
-            remove: () => {
-              out = out.replace(
-                /<script data-early-listings>.*?<\/script>/,
-                '',
-              );
-            },
-          });
-        } else if (selector === 'html') {
-          handler.element({
-            setAttribute: (name: string, value: string) => {
-              out = out.replace('<html>', `<html ${name}="${value}">`);
-            },
-          });
-        } else {
-          handler.element({
-            setInnerContent: (html: string) => {
-              out = out.replace(
-                '<div id="root"></div>',
-                `<div id="root">${html}</div>`,
-              );
-            },
-            after: (html: string) => {
-              out = out.replace(
-                '</div><script type="module"',
-                `</div>${html}<script type="module"`,
-              );
-            },
-          });
-        }
-      }
-      return out;
-    });
-    return new Response(
-      new ReadableStream({
-        async start(controller) {
-          controller.enqueue(new TextEncoder().encode(await body));
-          controller.close();
-        },
-      }),
-      res,
-    );
-  }
-}
+  '<!doctype html><html><head><meta charset="UTF-8" /><title>Goooodstuff</title><script data-early-listings>window.__earlyListings=1</script></head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>';
 
 function row(slug: string, title = `Title ${slug}`) {
   return {
@@ -132,6 +75,13 @@ function jsonResponse(body: unknown, status = 200) {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+// No first cards, only the brand card in place of the title
+function expectPlain(html: string) {
+  expect(html).toContain('<div id="root"></div>');
+  expect(html).not.toContain(INJECTED_LISTINGS_ELEMENT_ID);
+  expect(html).toContain('property="og:image"');
 }
 
 describe('handleDiscoverRequest', () => {
@@ -240,14 +190,14 @@ describe('handleDiscoverRequest', () => {
       const res = await handleDiscoverRequest(request(), env(), ctx, async () =>
         make(),
       );
-      expect(await res.text()).toBe(PAGE);
+      expectPlain(await res.text());
       expect(res.headers.get('x-first-screen')).toBeNull();
     }
     resetDiscoverCache();
     const res = await handleDiscoverRequest(request(), env(), ctx, async () => {
       throw new Error('network down');
     });
-    expect(await res.text()).toBe(PAGE);
+    expectPlain(await res.text());
   });
 
   it('serves the plain page when every row is hidden from the public', async () => {
@@ -255,7 +205,7 @@ describe('handleDiscoverRequest', () => {
     const res = await handleDiscoverRequest(request(), env(), ctx, async () =>
       jsonResponse([hidden]),
     );
-    expect(await res.text()).toBe(PAGE);
+    expectPlain(await res.text());
   });
 
   it('serves the plain page after the timeout, then uses the rows the late request fills in', async () => {
@@ -266,7 +216,7 @@ describe('handleDiscoverRequest', () => {
     );
     const first = handleDiscoverRequest(request(), env(), ctx, fetcher);
     await vi.advanceTimersByTimeAsync(LISTINGS_TIMEOUT_MS + 1);
-    expect(await (await first).text()).toBe(PAGE);
+    expectPlain(await (await first).text());
 
     release(jsonResponse([row('a')]));
     await vi.advanceTimersByTimeAsync(1);
@@ -417,7 +367,7 @@ describe('stale rows', () => {
     );
     const pending = handleDiscoverRequest(request(), env(), ctx, fetcher);
     await vi.advanceTimersByTimeAsync(LISTINGS_TIMEOUT_MS + 1);
-    expect(await (await pending).text()).toBe(PAGE);
+    expectPlain(await (await pending).text());
     release(jsonResponse([row('a')]));
   });
 
@@ -431,7 +381,7 @@ describe('stale rows', () => {
     const res = await handleDiscoverRequest(request(), e, ctx, async () =>
       jsonResponse([row('a')]),
     );
-    expect(await res.text()).toBe(PAGE);
+    expectPlain(await res.text());
   });
 });
 

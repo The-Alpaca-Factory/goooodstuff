@@ -32,6 +32,7 @@
     "src/i18n/locales/en/discover.ts",
     "src/i18n/locales/th/discover.ts",
     "src/utils/neighborhoodLabel.ts",
+    "src/utils/pageTitle.ts",
     "src/pwa/notificationKinds.ts",
     "src/services/listingCardMapper.ts",
     "src/services/listingCardQuery.ts",

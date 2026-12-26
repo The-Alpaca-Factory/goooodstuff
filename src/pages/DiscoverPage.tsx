@@ -29,6 +29,8 @@ import {
 } from '../utils/discoverListingQuery';
 import type { Listing, ListingCategory, SortOption } from '../types';
 import { lazyPage } from '../i18n/lazyPage';
+import { useDiscoverTranslation } from '../i18n/useDiscoverTranslation';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const NavDrawer = lazyPage<
   ComponentProps<typeof import('../components/NavDrawer').NavDrawer>
@@ -50,6 +52,8 @@ const NO_LISTINGS: Listing[] = [];
 
 export function DiscoverPage() {
   const language = useLanguage();
+  const { t } = useDiscoverTranslation();
+  usePageTitle(t('title'));
   const categoryLabel = useCategoryLabel();
   const discover = useQuery(discoverListingsQueryOptions());
   const allListings = discover.data?.listings ?? NO_LISTINGS;

@@ -52,6 +52,7 @@ import {
 import type { Booking } from '../types';
 import { useBookingTranslation } from '../i18n/useBookingTranslation';
 import { eligibilityText } from '../components/booking/bookingText';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 function headerTitleKey(booking: Booking | LiveBooking) {
   if (isLiveBooking(booking)) {
@@ -187,6 +188,17 @@ export default function TicketConfirmationPage() {
   const booking: Booking | LiveBooking | undefined =
     liveBooking ??
     (savedBooking ? fromOfflineBooking(savedBooking) : undefined);
+
+  usePageTitle(
+    (() => {
+      if (booking) return t('ticket.pageTitle');
+      if (authLoading || loadingLive || (wantCopy && offlineCopy.loading))
+        return null;
+      if (connectionFailed) return null;
+      if (!user && !offlineUserId) return t('ticket.signInTitle');
+      return !online && fetchError ? null : t('ticket.notFoundTitle');
+    })(),
+  );
 
   if (
     (authLoading || loadingLive || (wantCopy && offlineCopy.loading)) &&

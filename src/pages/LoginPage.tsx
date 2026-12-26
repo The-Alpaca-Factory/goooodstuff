@@ -47,6 +47,7 @@ import { getSignInMethod } from '../utils/signInMethod';
 import { track } from '../services/analytics';
 import { useAccountTranslation } from '../i18n/useAccountTranslation';
 import { useAuthMessage } from '../i18n/useAuthMessage';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 export function LoginPage() {
   const { t } = useAccountTranslation();
@@ -286,6 +287,8 @@ export function LoginPage() {
   };
 
   const isFinishingAuth = authLoading || Boolean(user);
+
+  usePageTitle(t(view === 'login' ? 'login.logIn' : 'login.resetTitle'));
 
   if (view === 'new-password' && choosingPassword) {
     return (
