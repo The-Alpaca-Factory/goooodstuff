@@ -24,6 +24,7 @@ import {
 } from '../components/booking/OfflineBookings';
 import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { requiresUserSignIn } from '../utils/authStatus';
+import { useUserChangeKey } from '../hooks/useUserChangeKey';
 import { countBookingsByTab, filterBookingsByTab } from '../utils/bookingsList';
 import type { Booking, BookingTab } from '../types';
 import { useBookingTranslation } from '../i18n/useBookingTranslation';
@@ -33,13 +34,25 @@ const TABS: BookingTab[] = ['upcoming', 'completed', 'cancelled'];
 const EMPTY_BOOKINGS: LiveBooking[] = [];
 
 export default function BookingsPage() {
+  const userKey = useUserChangeKey();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-background">
+      <UserBookings key={userKey} onOpenMenu={() => setDrawerOpen(true)} />
+      {/* Outside the key: a visitor's feedback text must survive a sign-in */}
+      <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+    </div>
+  );
+}
+
+function UserBookings({ onOpenMenu }: { onOpenMenu: () => void }) {
   const navigate = useNavigate();
   const { t } = useBookingTranslation();
   const { authLoading, user, offlineUserId, connectionFailed } =
     useAuthSession();
 
   const [activeTab, setActiveTab] = useState<BookingTab>('upcoming');
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState<
     Booking | LiveBooking | null
   >(null);
@@ -91,7 +104,7 @@ export default function BookingsPage() {
     !connectionFailed;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
+    <>
       <header className="relative flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
         <button
           type="button"
@@ -110,7 +123,7 @@ export default function BookingsPage() {
           <NotificationBell from="/bookings" />
           <button
             type="button"
-            onClick={() => setDrawerOpen(true)}
+            onClick={onOpenMenu}
             aria-label={t('common:openMenu')}
             className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
           >
@@ -203,8 +216,6 @@ export default function BookingsPage() {
         )}
       </div>
 
-      <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
-
       <CancelBookingModal
         booking={bookingToCancel}
         isSubmitting={cancelling}
@@ -217,6 +228,6 @@ export default function BookingsPage() {
         }}
         onConfirm={confirmCancel}
       />
-    </div>
+    </>
   );
 }

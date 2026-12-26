@@ -30,6 +30,7 @@ import {
 import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
 import { useInstall } from '../pwa/useInstall';
+import { useUserChangeKey } from '../hooks/useUserChangeKey';
 import { useInstallAction } from './install/useInstallAction';
 import { FeedbackSheet } from './feedback/FeedbackSheet';
 
@@ -76,7 +77,10 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { dbProfile } = useAccount();
   const { offer } = useInstall();
   const install = useInstallAction(offer, 'menu');
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const userKey = useUserChangeKey();
+  // Holds the key it opened under, so another User or a sign-out closes the sheet and drops its text
+  const [feedbackKey, setFeedbackKey] = useState<number | null>(null);
+  const feedbackOpen = feedbackKey === userKey;
   const { t } = useTranslation(['menu', 'common']);
 
   const signedIn = isUserSignedIn({
@@ -102,7 +106,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
     onCloseRef.current();
   }, []);
   const closeFeedback = useCallback(() => {
-    setFeedbackOpen(false);
+    setFeedbackKey(null);
     dismiss();
   }, [dismiss]);
 
@@ -241,7 +245,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               })}
               <button
                 type="button"
-                onClick={() => setFeedbackOpen(true)}
+                onClick={() => setFeedbackKey(userKey)}
                 className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.98]"
               >
                 <MessageSquare size={19} strokeWidth={2} />

@@ -160,17 +160,19 @@ function OnboardingForm({
     if (await otp.verify(email)) setStep('password');
   };
 
-  const requestPasswordCode = async () => {
+  const requestPasswordCode = async (userId: string) => {
     setError(null);
     setStatusMessage(null);
-    const { error: sendError } = await sendPasswordCode();
-    if (sendError) setError(sendError);
+    const { error: sendError, ownerChanged } = await sendPasswordCode(userId);
+    // FormPerUser starts the form again for the new User, so they get no message
+    if (sendError && !ownerChanged) setError(sendError);
     return !sendError;
   };
 
   const handleResendPasswordCode = async () => {
+    if (!user) return;
     setResendingCode(true);
-    if (await requestPasswordCode()) {
+    if (await requestPasswordCode(user.id)) {
       setPasswordCode('');
       setStatusMessage(
         t('resendInfo', { email: user?.email?.trim() || email.trim() }),
@@ -196,13 +198,18 @@ function OnboardingForm({
     if (user) {
       setSubmitting(true);
       const result = await updatePassword(
+        user.id,
         password,
         codeNeeded ? passwordCode : undefined,
       );
+      if (result.ownerChanged) {
+        setSubmitting(false);
+        return;
+      }
       if (result.needsCode) {
         setCodeNeeded(true);
         setPasswordCode('');
-        await requestPasswordCode();
+        await requestPasswordCode(user.id);
         setSubmitting(false);
         return;
       }

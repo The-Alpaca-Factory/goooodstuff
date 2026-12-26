@@ -223,6 +223,7 @@ beforeEach(() => {
     offlineUserId: null,
     session: null,
     user: { id: 'u1' },
+    getUserId: () => 'u1',
     dbProfile: null,
     dbStudio: approvedStudio,
     refreshProfileAndStudio: vi.fn(),
