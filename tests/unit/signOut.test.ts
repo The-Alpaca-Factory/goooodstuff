@@ -178,7 +178,9 @@ describe('useSignOut', () => {
       localStorage.setItem('sb-other-auth-token', '{}');
       mocks.signOut.mockImplementation(answer);
       await act(async () => hook.signOut());
-      expect(Object.keys(localStorage)).toEqual(['sb-other-auth-token']);
+      expect(
+        Object.keys(localStorage).filter((key) => key.startsWith('sb-')),
+      ).toEqual(['sb-other-auth-token']);
       expect(screen).toEqual(SIGNED_OUT);
     },
   );

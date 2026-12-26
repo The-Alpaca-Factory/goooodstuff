@@ -15,6 +15,11 @@ vi.mock('../../src/pwa/pushClient', () => ({
   clearAppBadge: vi.fn(),
 }));
 
+vi.mock('../../src/lib/storedAuthUser', () => ({
+  readStoredAuthUserId: vi.fn(() => null),
+}));
+
+const { readStoredAuthUserId } = await import('../../src/lib/storedAuthUser');
 const { PushSync } = await import('../../src/components/PushSync');
 
 let root: Root;
@@ -31,6 +36,7 @@ function mount(userId: string | null, authLoading: boolean) {
 }
 
 beforeEach(() => {
+  vi.mocked(readStoredAuthUserId).mockReturnValue(null);
   userChanged.mockClear();
   resync.mockClear();
   container = document.createElement('div');
@@ -59,5 +65,20 @@ describe('PushSync', () => {
     mount('B', false);
     mount('A', false);
     expect(userChanged).toHaveBeenLastCalledWith('B', 'A');
+  });
+
+  it('treats a saved session that cannot refresh as the same User (#789)', async () => {
+    mount('A', false);
+    vi.mocked(readStoredAuthUserId).mockReturnValue('A');
+    mount(null, false);
+    await act(async () => undefined);
+    expect(userChanged).not.toHaveBeenCalledWith('A', null);
+    expect(resync).not.toHaveBeenCalledWith(null);
+  });
+
+  it('acts on a new User before that account has loaded (#789)', () => {
+    mount('A', false);
+    mount('B', true);
+    expect(userChanged).toHaveBeenLastCalledWith('A', 'B');
   });
 });

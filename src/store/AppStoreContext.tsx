@@ -58,8 +58,11 @@ export function AppStoreProvider({
   const { showToast, clearToast } = useToastActions();
   const isFirstPersistRef = useRef(true);
 
+  const toldSignOutCount = useRef(0);
   useEffect(() => {
-    if (forcedSignOutCount > 0) {
+    // showToast is new for each User, so the count alone must not repeat the message
+    if (forcedSignOutCount > toldSignOutCount.current) {
+      toldSignOutCount.current = forcedSignOutCount;
       showToast(i18n.t('common:signedOutExpired'));
     }
   }, [forcedSignOutCount, showToast]);

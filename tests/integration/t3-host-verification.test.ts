@@ -185,6 +185,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
     it('rejects an invalid verification link before touching the DB', async () => {
       await createStudio(hostA);
       const invalidVerifyRes = await submitStudioVerification(
+        hostA.id,
         { verificationLink: 'javascript:alert(1)' },
         hostDeps(hostA),
       );
@@ -198,6 +199,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
         overrides: HOST_A_STUDIO,
       });
       const verifyResA = await submitStudioVerification(
+        hostA.id,
         {
           verificationLink: 'https://instagram.com/ariclaycollective',
           verificationNote: 'Open Sat-Sun near BTS Ari',
@@ -265,6 +267,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
 
       mockEmail.clear();
       const verifyResB = await submitStudioVerification(
+        hostB.id,
         { verificationLink: 'https://instagram.com/thonglormatchalab' },
         hostDeps(hostB),
       );
@@ -645,6 +648,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
         note,
       );
       const resubmitB = await submitStudioVerification(
+        hostB.id,
         {
           verificationLink: 'https://instagram.com/thonglormatcha_atelier',
           verificationNote: 'Updated bio and landmark near BTS Thong Lo',

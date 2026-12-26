@@ -87,7 +87,7 @@ describe('holdCheckout', () => {
     const search = state.from.slice(state.from.indexOf('?'));
     expect(
       readCheckout({ pathname: location.pathname, search }, ports),
-    ).toEqual(guest);
+    ).toEqual({ ...guest, epoch: expect.any(String) });
   });
 });
 

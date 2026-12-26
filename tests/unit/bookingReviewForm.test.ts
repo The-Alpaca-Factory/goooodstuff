@@ -181,7 +181,11 @@ beforeEach(() => {
   mocks.updateProfile.mockReset();
   mocks.refreshListing.mockReset();
   mocks.invalidate.mockReset();
-  mocks.auth = { authLoading: false, user: { id: 'u1' } };
+  mocks.auth = {
+    authLoading: false,
+    user: { id: 'u1' },
+    getUserId: () => 'u1',
+  };
   setListing();
   setStore();
   setAccount();
@@ -428,6 +432,7 @@ describe('Review Booking: free Booking', () => {
     await type(NOTE, '  Vegan  ');
     await clickCta();
     expect(mocks.createFree).toHaveBeenCalledExactlyOnceWith({
+      ownerId: 'u1',
       sessionId: 's1',
       adults: 2,
       youths: 1,
@@ -515,7 +520,7 @@ describe('Review Booking: paid Booking', () => {
     });
     expect(lastPath?.state).toEqual({
       from: '/bookings',
-      guest: { name: 'Ann', contact: '081', note: 'Vegan' },
+      guest: { name: 'Ann', contact: '081', note: 'Vegan', ownerId: 'u1' },
     });
     expect(mocks.createFree).not.toHaveBeenCalled();
   });
@@ -526,7 +531,7 @@ describe('Review Booking: paid Booking', () => {
     await clickCta();
     expect(lastPath?.state).toEqual({
       from: '/discover',
-      guest: { contact: '081' },
+      guest: { contact: '081', ownerId: 'u1' },
     });
   });
 
@@ -553,7 +558,10 @@ describe('Review Booking: change the date and come back (#690)', () => {
       container.querySelector<HTMLElement>(selector)!.click(),
     );
     expect(lastPath?.pathname).toBe('/listings/clay-ari/book');
-    expect(lastPath?.state).toEqual({ from: '/bookings', guest });
+    expect(lastPath?.state).toEqual({
+      from: '/bookings',
+      guest: { ...guest, ownerId: 'u1' },
+    });
     expect(lastPath?.search).not.toMatch(/Ann|081|Vegan/);
 
     const next = [...container.querySelectorAll('button')].find((b) =>

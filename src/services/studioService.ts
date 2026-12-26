@@ -633,6 +633,7 @@ async function saveVerificationRequest(
 }
 
 export async function submitStudioVerification(
+  ownerId: string,
   input: SubmitStudioVerificationInput,
   options?: StudioServiceOptions,
 ): Promise<SubmitStudioVerificationResult> {
@@ -643,19 +644,19 @@ export async function submitStudioVerification(
     return verificationFailure(validated.error);
   }
 
+  const ownerError = await getOwnerError(
+    client,
+    ownerId,
+    'Please sign in to submit your Studio for verification.',
+  );
+  if (ownerError) {
+    return verificationFailure(ownerError);
+  }
   const {
     data: { user },
-    error: authError,
   } = await getSessionUser(client);
 
-  if (authError || !user) {
-    return verificationFailure(
-      authError?.message ||
-        'Please sign in to submit your Studio for verification.',
-    );
-  }
-
-  const loaded = await loadVerifiableStudio(client, user.id);
+  const loaded = await loadVerifiableStudio(client, ownerId);
   if (loaded.error !== null) {
     return verificationFailure(loaded.error);
   }
@@ -663,7 +664,7 @@ export async function submitStudioVerification(
 
   const saved = await saveVerificationRequest(
     client,
-    user.id,
+    ownerId,
     existing.id,
     validated,
   );
@@ -674,7 +675,7 @@ export async function submitStudioVerification(
 
   const withPrivate = await attachStudioPrivateFieldsToOne(client, savedStudio);
 
-  const ownerEmail = loaded.profile?.email ?? user.email ?? null;
+  const ownerEmail = loaded.profile?.email ?? user?.email ?? null;
   const ownerName = loaded.profile?.display_name?.trim() || undefined;
 
   const notification = await dispatchHostVerificationNotification(

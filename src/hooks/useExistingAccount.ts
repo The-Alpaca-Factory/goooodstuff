@@ -6,11 +6,17 @@ import {
   type DeleteEmptyUserResult,
 } from '../services/deleteEmptyUserService';
 import { useAppActions } from '../store/appStore';
+import { useAuthSession } from '../store/auth';
 import { appendRedirectQuery } from '../utils/navigation';
+
+type ExistingAccountError = Exclude<
+  DeleteEmptyUserResult['error'],
+  'not_owner'
+>;
 
 export interface ExistingAccountAction {
   pending: boolean;
-  error: DeleteEmptyUserResult['error'];
+  error: ExistingAccountError;
   start: () => void;
 }
 
@@ -24,11 +30,12 @@ export function useExistingAccount(
 ): ExistingAccountAction {
   const navigate = useNavigate();
   const { signOut } = useAppActions();
+  const { user } = useAuthSession();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<DeleteEmptyUserResult['error']>(null);
+  const [error, setError] = useState<ExistingAccountError>(null);
   const inFlight = useRef<Promise<void> | null>(null);
 
-  const fail = (reason: DeleteEmptyUserResult['error']) => {
+  const fail = (reason: ExistingAccountError) => {
     holdThroughSignOut(false);
     setPending(false);
     setError(reason);
@@ -38,9 +45,10 @@ export function useExistingAccount(
     setPending(true);
     setError(null);
     holdThroughSignOut(true);
-    const result = await deleteEmptyUser();
+    const result = await deleteEmptyUser(user?.id ?? '');
     if (result.error) {
-      fail(result.error);
+      // 'not_owner' shows nothing: the User in front of the screen did not ask
+      fail(result.error === 'not_owner' ? null : result.error);
       return;
     }
     const restoreCheckout = holdCheckout(redirectPath);

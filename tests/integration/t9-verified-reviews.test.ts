@@ -205,6 +205,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
 
   async function submitFiveStar(listing: ReviewListing, user: TestUserContext) {
     const res = await submitListingReview(
+      user.id,
       listing.listingId,
       5,
       'Great session',
@@ -216,6 +217,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
 
   async function submitFourStar(listing: ReviewListing, user: TestUserContext) {
     const res = await submitListingReview(
+      user.id,
       listing.listingId,
       4,
       'Great studio vibe in Ari, slightly cozy space but lovely glaze options.',
@@ -243,11 +245,10 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     expect(eligRes.eligibility.canSubmit).toBe(false);
     expect(eligRes.eligibility.reason).toBe('not_signed_in');
 
-    const { review, error } = await submitListingReview(
-      listingId,
-      5,
-      'Should not work',
-      anonClient,
+    // The service refuses a signed-out caller itself, so ask the database directly
+    const { data: review, error } = await anonClient.rpc(
+      'submit_listing_review',
+      { p_listing_id: listingId, p_rating: 5, p_comment: 'Should not work' },
     );
     expect(review).toBeNull();
     expect(error).toBeTruthy();
@@ -337,6 +338,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
       );
 
       const res = await submitListingReview(
+        user.id,
         listing.listingId,
         5,
         `Attempt by ${label}`,
@@ -421,6 +423,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     const thaiEnglishComment =
       'สนุกมากครับ! The host explained every step clearly and my matcha bowl turned out gorgeous.';
     const { review, error } = await submitListingReview(
+      checkedIn.user.id,
       listing.listingId,
       5,
       thaiEnglishComment,
@@ -461,6 +464,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     await submitFiveStar(listing, checkedIn.user);
 
     const dupRes = await submitListingReview(
+      checkedIn.user.id,
       listing.listingId,
       4,
       'Trying to review twice',
@@ -493,6 +497,7 @@ describe('T9 (#47): Verified-attendee Reviews & live Listing ratings', () => {
     );
     expect(eligibility).toMatchObject({ canSubmit: false, reason });
     const res = await submitListingReview(
+      user.id,
       listing.listingId,
       5,
       'Should not work',
