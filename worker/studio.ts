@@ -7,6 +7,7 @@ import {
 } from '../src/services/listingCardQuery';
 import { mapPublishedListingRows } from '../src/services/listingCardMapper';
 import { neighborhoodLabel } from '../src/utils/neighborhoodLabel';
+import { pageTitle } from '../src/utils/pageTitle';
 import { fetchAppShell } from './appShell';
 import {
   fetchLocalizedShell,
@@ -15,20 +16,13 @@ import {
   withLanguage,
 } from './discover';
 import { errorFields, log } from './log';
-import { shortenText, withPreview, type PagePreview } from './preview';
+import { previewImage, shortenText, withPreview } from './preview';
 import type { Env } from './types';
 
 export const STUDIOS_PREFIX = '/studios/';
 
 // Longer than the listing wait: a crawler keeps what it gets first, and these reads have no cache
 export const STUDIO_TIMEOUT_MS = 1_000;
-
-// Under /images/, which the service worker does not precache
-const FALLBACK_IMAGE = {
-  path: '/images/preview-default.png',
-  width: 1200,
-  height: 630,
-};
 
 // Only the characters a slug can hold, so the value is safe in a PostgREST filter
 const STUDIO_PATH = /^\/studios\/([a-z0-9-]+)\/?$/;
@@ -116,21 +110,6 @@ async function readStudio(
   return { studio, cover };
 }
 
-// A crawler cannot open a data: URL
-function previewImage(
-  cover: string | null,
-  origin: string,
-): Pick<PagePreview, 'image' | 'imageWidth' | 'imageHeight'> {
-  if (cover && !cover.startsWith('data:')) {
-    return { image: new URL(cover, origin).href };
-  }
-  return {
-    image: new URL(FALLBACK_IMAGE.path, origin).href,
-    imageWidth: FALLBACK_IMAGE.width,
-    imageHeight: FALLBACK_IMAGE.height,
-  };
-}
-
 export async function handleStudioRequest(
   req: Request,
   env: StudioEnv,
@@ -158,7 +137,7 @@ export async function handleStudioRequest(
       (lang === 'th' ? thCommon : enCommon).neighborhood,
     );
     return withPreview(withLanguage(page, lang), {
-      title: `${studio.name} | Goooodstuff`,
+      title: pageTitle(studio.name),
       description: shortenText(
         studio.bio?.trim() || NO_BIO[lang](studio.name, neighborhood),
       ),

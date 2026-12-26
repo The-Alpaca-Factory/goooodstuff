@@ -109,6 +109,7 @@ import {
   knownBookingError,
   filledText,
 } from '../components/booking/bookingText';
+import { usePageTitle } from '../hooks/usePageTitle';
 const SUBMIT_FAILED =
   'Unable to submit your Transfer Slip right now. Please try again.';
 
@@ -353,6 +354,12 @@ export default function BookingPayPage() {
     }
     wasUnavailableRef.current = Boolean(unavailable);
   }, [unavailable]);
+
+  usePageTitle(
+    readFailed || (fetchingListing && !listing)
+      ? null
+      : t(!listing || !order ? 'listingMissing.title' : 'pay.title'),
+  );
 
   if (fetchingListing && !listing) {
     return <LoadingScreen message={t('loading.pay')} />;

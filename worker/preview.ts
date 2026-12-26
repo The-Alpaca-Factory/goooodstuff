@@ -9,6 +9,13 @@ export interface PagePreview {
   imageHeight?: number;
 }
 
+// Under /images/, which the service worker does not precache
+const BRAND_IMAGE = {
+  path: '/images/preview-default.png',
+  width: 1200,
+  height: 630,
+};
+
 const DESCRIPTION_MAX = 160;
 // A bio has no length limit, and splitting a huge one into graphemes takes most of a second
 const RAW_TEXT_MAX = 4000;
@@ -33,6 +40,21 @@ export function shortenText(value: string): string {
   const cut = chars.slice(0, DESCRIPTION_MAX - 1).join('');
   const space = cut.lastIndexOf(' ');
   return `${(space > cut.length * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+// The cover photo when a crawler can open it (not a data: URL), else the brand image
+export function previewImage(
+  cover: string | null,
+  origin: string,
+): Pick<PagePreview, 'image' | 'imageWidth' | 'imageHeight'> {
+  if (cover && !cover.startsWith('data:') && URL.canParse(cover, origin)) {
+    return { image: new URL(cover, origin).href };
+  }
+  return {
+    image: new URL(BRAND_IMAGE.path, origin).href,
+    imageWidth: BRAND_IMAGE.width,
+    imageHeight: BRAND_IMAGE.height,
+  };
 }
 
 export function buildPreviewTags(preview: PagePreview): string {

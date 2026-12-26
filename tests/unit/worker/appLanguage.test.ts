@@ -5,38 +5,7 @@ import {
 } from '../../../worker/discover';
 import { handleListingRequest } from '../../../worker/listing';
 import { clearFeatureFlagCache } from '../../../worker/featureFlags';
-
-// Node has no HTMLRewriter; this stand-in covers setting `lang` on `<html>`.
-class FakeHTMLRewriter {
-  private lang = '';
-  on(selector: string, handler: { element(el: unknown): void }) {
-    if (selector === 'html') {
-      handler.element({
-        setAttribute: (_name: string, value: string) => {
-          this.lang = value;
-        },
-      });
-    }
-    return this;
-  }
-  transform(res: Response): Response {
-    const lang = this.lang;
-    return new Response(
-      new ReadableStream({
-        async start(controller) {
-          const text = await res.text();
-          controller.enqueue(
-            new TextEncoder().encode(
-              lang ? text.replace('lang="en"', `lang="${lang}"`) : text,
-            ),
-          );
-          controller.close();
-        },
-      }),
-      { status: res.status, headers: res.headers },
-    );
-  }
-}
+import { FakeHTMLRewriter } from './htmlRewriter';
 
 const PAGE = '<html lang="en"><head></head><body></body></html>';
 const env = (flags = 'thai-language=true') => ({

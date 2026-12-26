@@ -31,6 +31,7 @@ import {
 import { getReleaseId } from '../pwa/release';
 import type { ListingCategory } from '../types';
 import { useNeighborhoodLabel } from '../i18n/useLabels';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 export default function ProfilePage() {
   const {
@@ -50,6 +51,7 @@ export default function ProfilePage() {
   const { signOut, signingOut } = useSignOut();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { t } = useProfileTranslation();
+  usePageTitle(t('common:myProfile'));
   const areaName = useNeighborhoodLabel();
 
   // Before the first session read, only the saved session tells whose the stored profile is

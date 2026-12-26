@@ -1,58 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetDiscoverCache } from '../../../worker/discover';
+import { clearFeatureFlagCache } from '../../../worker/featureFlags';
 import {
   buildHeroPreload,
+  LISTING_TIMEOUT_MS,
   handleListingRequest,
-  matchListingSlug,
+  matchListingPath,
 } from '../../../worker/listing';
 import {
   LISTING_HERO_SIZES,
   getActivityImageSrcSet,
 } from '../../../src/utils/responsiveImage';
+import { FakeHTMLRewriter } from './htmlRewriter';
 
 const PAGE =
-  '<!doctype html><html><head><meta charset="UTF-8" /></head><body><div id="root"></div></body></html>';
-
-class FakeHTMLRewriter {
-  private append = '';
-  private root = '';
-  private after = '';
-  on(selector: string, handler: { element(el: unknown): void }) {
-    handler.element({
-      append: (html: string) => {
-        this.append += html;
-      },
-      setInnerContent: (html: string) => {
-        this.root = html;
-      },
-      after: (html: string) => {
-        this.after = html;
-      },
-    });
-    void selector;
-    return this;
-  }
-  transform(res: Response): Response {
-    const extra = this.append;
-    const root = this.root;
-    const after = this.after;
-    return new Response(
-      new ReadableStream({
-        async start(controller) {
-          const text = (await res.text())
-            .replace('</head>', `${extra}</head>`)
-            .replace(
-              '<div id="root"></div>',
-              `<div id="root">${root}</div>${after}`,
-            );
-          controller.enqueue(new TextEncoder().encode(text));
-          controller.close();
-        },
-      }),
-      { status: res.status, headers: res.headers },
-    );
-  }
-}
+  '<!doctype html><html><head><meta charset="UTF-8" /><meta name="description" content="Global" /><title>Goooodstuff</title></head><body><div id="root"></div></body></html>';
 
 function row(slug: string, url = '/images/activities/pottery-1.webp') {
   return {
@@ -114,16 +75,29 @@ const json = (body: unknown) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-describe('matchListingSlug', () => {
-  it('matches only the detail page', () => {
-    expect(matchListingSlug('/listings/pottery')).toBe('pottery');
-    expect(matchListingSlug('/listings/pottery/')).toBe('pottery');
-    expect(matchListingSlug('/listings/a%20b')).toBe('a b');
-    expect(matchListingSlug('/listings/pottery/book')).toBeNull();
-    expect(matchListingSlug('/listings/')).toBeNull();
-    expect(matchListingSlug('/listings')).toBeNull();
-    expect(matchListingSlug('/discover')).toBeNull();
-    expect(matchListingSlug('/listings/%E0%A4%A')).toBeNull();
+describe('matchListingPath', () => {
+  it('matches the detail page and the date step', () => {
+    const detail = { slug: 'pottery', dateStep: false };
+    expect(matchListingPath('/listings/pottery')).toEqual(detail);
+    expect(matchListingPath('/listings/pottery/')).toEqual(detail);
+    expect(matchListingPath('/listings/pottery/book')).toEqual({
+      slug: 'pottery',
+      dateStep: true,
+    });
+    expect(matchListingPath('/listings/a%20b')?.slug).toBe('a b');
+  });
+
+  it('matches nothing else', () => {
+    for (const path of [
+      '/listings/pottery/review',
+      '/listings/pottery/pay',
+      '/listings/',
+      '/listings',
+      '/discover',
+      '/listings/%E0%A4%A',
+    ]) {
+      expect(matchListingPath(path), path).toBeNull();
+    }
   });
 });
 
@@ -145,56 +119,186 @@ describe('buildHeroPreload', () => {
   });
 });
 
+const meta = (html: string, key: string) =>
+  new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)">`).exec(
+    html,
+  )?.[1];
+
+const BRAND = 'Goooodstuff — Go Out. Find Out.';
+const BRAND_IMAGE = 'https://example.test/images/preview-default.png';
+
+function photoRow(extra: Record<string, unknown> = {}) {
+  return {
+    ...row(
+      'pottery',
+      'https://proj.supabase.co/storage/v1/object/public/listing-covers/a.jpg',
+    ),
+    title: 'Pottery class',
+    tagline: 'Make a cup',
+    ...extra,
+  };
+}
+
+async function open(
+  rows: unknown[] | (() => Promise<Response>),
+  path = '/listings/pottery',
+  { headers = {}, flags = '' } = {},
+) {
+  const fetcher = vi.fn<typeof fetch>(async () =>
+    typeof rows === 'function' ? rows() : json(rows),
+  );
+  const res = await handleListingRequest(
+    new Request(`https://example.test${path}`, { headers }),
+    { ...env(), FLAG_OVERRIDES: flags },
+    ctx(),
+    fetcher,
+  );
+  return { res, html: await res.text(), fetcher };
+}
+
 describe('handleListingRequest', () => {
   beforeEach(() => {
-    resetDiscoverCache();
+    clearFeatureFlagCache();
     vi.stubGlobal('HTMLRewriter', FakeHTMLRewriter);
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('passes through on a cold cache and warms it for the next request', async () => {
-    const fetcher = vi.fn(async () => json([row('pottery')]));
-    const c = ctx();
-    const e = env();
-    const first = await handleListingRequest(
-      request('/listings/pottery'),
-      e,
-      c,
-      fetcher,
-    );
-    expect(await first.text()).toBe(PAGE);
-    await Promise.all(c.pending);
-
-    const second = await handleListingRequest(
-      request('/listings/pottery'),
-      e,
-      c,
-      fetcher,
-    );
-    const html = await second.text();
+  it('writes the card and the hero on the first request', async () => {
+    const { res, html, fetcher } = await open([photoRow()]);
+    expect(meta(html, 'og:title')).toBe('Pottery class | Goooodstuff');
+    expect(meta(html, 'og:description')).toBe('฿900 · Ari · Make a cup');
+    expect(meta(html, 'og:url')).toBe('https://example.test/listings/pottery');
+    expect(meta(html, 'og:image')).toContain('/listing-covers/a.jpg');
+    expect(html).not.toContain('og:image:width');
+    expect(html.match(/<title>/g)).toHaveLength(1);
+    expect(html.match(/name="description"/g)).toHaveLength(1);
     expect(html).toContain('rel="preload" as="image"');
-    expect(html).toMatch(
-      /<div id="root"><div[^>]*><img src="\/images\/activities\/pottery-1.webp"/,
-    );
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(html).toMatch(/<div id="root"><div[^>]*><img src=/);
+    expect(res.headers.get('etag')).toBeNull();
+
+    const [url, init] = fetcher.mock.calls[0];
+    expect(String(url)).toContain('/rest/v1/public_listings?');
+    expect(String(url)).toContain('slug=eq.pottery');
+    expect(init?.headers).toMatchObject({ apikey: 'anon-key' });
   });
 
-  it('serves the page unchanged when the slug is unknown or Supabase is empty', async () => {
-    const fetcher = vi.fn(async () => json([row('pottery')]));
-    const c = ctx();
-    const e = env();
-    await handleListingRequest(request('/listings/pottery'), e, c, fetcher);
-    await Promise.all(c.pending);
+  it('gives the date step its own words and address, and no hero', async () => {
+    const { html } = await open([photoRow()], '/listings/pottery/book');
+    expect(meta(html, 'og:title')).toBe('Pottery class | Goooodstuff');
+    expect(meta(html, 'og:description')).toBe('Pick a date · ฿900 · Ari');
+    expect(meta(html, 'og:url')).toBe(
+      'https://example.test/listings/pottery/book',
+    );
+    expect(html).not.toContain('rel="preload"');
+  });
+
+  it.each([
+    ['a Free Listing', { price: 0 }, 'Free · Ari · Make a cup'],
+    [
+      'Package Options',
+      {
+        pricing_options: [
+          { id: 'a', name: 'One', price: 700, seatsPerUnit: 1 },
+          { id: 'b', name: 'Two', price: 1200, seatsPerUnit: 2 },
+        ],
+      },
+      'From ฿700 · Ari · Make a cup',
+    ],
+    ['empty parts', { neighborhood: '', tagline: ' ' }, '฿900'],
+  ])('labels %s like a Listing card', async (_name, extra, text) => {
+    const { html } = await open([photoRow(extra)]);
+    expect(meta(html, 'og:description')).toBe(text);
+  });
+
+  it('writes Thai for a Thai reader while the flag is on', async () => {
+    const thai = {
+      headers: { 'accept-language': 'th' },
+      flags: 'thai-language=true',
+    };
+    const detail = await open(
+      [photoRow({ price: 0 })],
+      '/listings/pottery',
+      thai,
+    );
+    expect(detail.html).toContain('lang="th"');
+    expect(meta(detail.html, 'og:description')).toBe('ฟรี · อารีย์ · Make a cup');
+    const book = await open([photoRow()], '/listings/pottery/book', thai);
+    expect(meta(book.html, 'og:description')).toMatch(/^เลือกวันที่ · ฿900/);
+  });
+
+  it.each([
+    ['no photo', []],
+    ['a data: photo', [{ url: 'data:image/png;base64,AAAA' }]],
+  ])('uses the brand image for %s', async (_name, images) => {
+    const { html } = await open([photoRow({ images })]);
+    expect(meta(html, 'og:title')).toBe('Pottery class | Goooodstuff');
+    expect(meta(html, 'og:image')).toBe(BRAND_IMAGE);
+    expect(meta(html, 'og:image:width')).toBe('1200');
+  });
+
+  it('escapes Host text', async () => {
+    const { html } = await open([
+      photoRow({ title: '"><script>x</script>', tagline: '</title>' }),
+    ]);
+    expect(html).not.toContain('<script>x');
+    expect(html.match(/<\/title>/g)).toHaveLength(1);
+    expect(meta(html, 'og:title')).toContain('&quot;&gt;&lt;script&gt;');
+  });
+
+  it.each<[string, unknown[] | (() => Promise<Response>)]>([
+    ['an unknown or deleted Listing', []],
+    ['a Draft', [photoRow({ status: 'draft' })]],
+    [
+      'a Paid Listing of a Studio that is not Approved',
+      [
+        photoRow({
+          studio: { id: 's1', name: 'S', verification_status: 'pending' },
+        }),
+      ],
+    ],
+    ['a failed read', async () => new Response('no', { status: 500 })],
+    [
+      'a network error',
+      async () => {
+        throw new Error('down');
+      },
+    ],
+  ])('gives the brand card for %s', async (_name, rows) => {
+    for (const path of ['/listings/pottery', '/listings/pottery/book']) {
+      const { res, html } = await open(rows, path);
+      expect(res.status).toBe(200);
+      expect(meta(html, 'og:title')).toBe(BRAND);
+      expect(meta(html, 'og:image')).toBe(BRAND_IMAGE);
+      expect(meta(html, 'og:url')).toBe(`https://example.test${path}`);
+      for (const secret of ['Pottery class', 'Make a cup', '900', 'a.jpg']) {
+        expect(html).not.toContain(secret);
+      }
+    }
+  });
+
+  it('gives the brand card when the read is too slow', async () => {
+    const fetcher = vi.fn<typeof fetch>(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason as Error),
+          );
+        }),
+    );
+    const started = Date.now();
     const res = await handleListingRequest(
-      request('/listings/nope'),
-      e,
-      c,
+      request('/listings/pottery'),
+      env(),
+      ctx(),
       fetcher,
     );
-    expect(await res.text()).toBe(PAGE);
+    expect(meta(await res.text(), 'og:title')).toBe(BRAND);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(
+      LISTING_TIMEOUT_MS - 50,
+    );
   });
 
-  it('serves the plain request when the rewrite throws', async () => {
+  it('serves the plain page when the rewrite throws', async () => {
     vi.stubGlobal(
       'HTMLRewriter',
       class {
@@ -203,30 +307,15 @@ describe('handleListingRequest', () => {
         }
       },
     );
-    const fetcher = vi.fn(async () => json([row('pottery')]));
-    const c = ctx();
-    const e = env();
-    await handleListingRequest(request('/listings/pottery'), e, c, fetcher);
-    await Promise.all(c.pending);
-    const res = await handleListingRequest(
-      request('/listings/pottery'),
-      e,
-      c,
-      fetcher,
-    );
-    expect(await res.text()).toBe(PAGE);
+    const { html } = await open([photoRow()]);
+    expect(html).toBe(PAGE);
   });
-});
 
-describe('handleListingRequest sub-routes', () => {
-  it('hands other /listings paths to the assets', async () => {
-    const e = env();
-    const res = await handleListingRequest(
-      request('/listings/pottery/book'),
-      e,
-      ctx(),
-    );
-    expect(await res.text()).toBe(PAGE);
-    expect(e.ASSETS.fetch).toHaveBeenCalledTimes(1);
+  it('keeps /review and /pay plain, without a read', async () => {
+    for (const path of ['/listings/pottery/review', '/listings/pottery/pay']) {
+      const { html, fetcher } = await open([photoRow()], path);
+      expect(html).toBe(PAGE);
+      expect(fetcher).not.toHaveBeenCalled();
+    }
   });
 });

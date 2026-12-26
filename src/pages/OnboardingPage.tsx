@@ -32,6 +32,7 @@ import {
 } from '../utils/signInMethod';
 import { EXAMPLE_GUEST_EMAIL } from '../utils/emailContactValidation';
 import { useAccountTranslation } from '../i18n/useAccountTranslation';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 type FlowStep = 'signup' | 'verify' | 'password' | 'name' | 'role';
 
@@ -42,6 +43,7 @@ function OnboardingForm({
   startAgain,
 }: OnboardingFormProps) {
   const { t } = useAccountTranslation();
+  usePageTitle(t('login.signUp'));
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuthSession();

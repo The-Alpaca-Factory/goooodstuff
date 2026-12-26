@@ -71,6 +71,7 @@ import type {
   StudioVerificationStatus,
 } from '../../types';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
+import { usePageTitle } from '../../hooks/usePageTitle';
 
 function parseInitialStep(search: string, state: unknown): WizardStep {
   const param = new URLSearchParams(search).get('step');
@@ -551,6 +552,12 @@ function ListingFormScreen({
     existingListing?.status,
   );
   const lockedSessionKeys = getStartedSessionKeys(loadedListing);
+
+  usePageTitle(
+    isEditMode && !loadingInitial && !existingListing?.isHostCreated
+      ? t('host:workshopNotFound')
+      : t(isEditMode ? 'header.edit' : 'header.new'),
+  );
 
   if (studioGate === 'onboard') {
     return <Navigate to="/onboarding/host" replace />;

@@ -54,6 +54,7 @@ import { getListingPath, getStudioSchedulePath } from '../../utils/navigation';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import { hostErrorText } from '../../i18n/hostText';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';
+import { usePageTitle } from '../../hooks/usePageTitle';
 
 interface DashboardErrorState {
   message: string;
@@ -86,6 +87,7 @@ export default function HostDashboardPage() {
 function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { showToast } = useAppStore();
   const { t } = useHostDashboardTranslation();
+  usePageTitle(t('title'));
   const { share, fallback } = useShareSchedule();
   const neighborhoodName = useNeighborhoodLabel();
   const { user, authLoading, getUserId } = useAuthSession();

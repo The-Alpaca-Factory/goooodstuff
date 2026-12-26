@@ -212,6 +212,7 @@ const booking: SameKeys<typeof en> = {
     receiver: 'โอนเข้าพร้อมเพย์ที่ไม่ตรงกับ QR',
   },
   ticket: {
+    pageTitle: 'ตั๋ว',
     headerGoing: 'ไว้เจอกัน!',
     headerCheckedIn: 'ตั๋วที่เช็กอินแล้ว',
     headerPending: 'รอตรวจสอบสลิป',

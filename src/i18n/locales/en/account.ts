@@ -41,6 +41,7 @@ const account = {
   resendInfo: 'A new 6-digit code was sent to {{email}}.',
   hostSendInfo: 'We sent a 6-digit verification code to {{email}}.',
   hostResendInfo: 'New code sent to {{email}}.',
+  hostSignUp: 'Host sign up',
   login: {
     skipPassword: 'Skip and keep the old password',
     backToReset: 'Back to reset password',

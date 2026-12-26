@@ -22,10 +22,12 @@ import {
 } from '../utils/notificationText';
 import { useNotificationsTranslation } from '../i18n/useNotificationsTranslation';
 import english from '../i18n/locales/en/notifications';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 export default function NotificationsPage() {
   const language = useLanguage();
   const { t } = useNotificationsTranslation();
+  usePageTitle(t('common:notifications'));
   const location = useLocation();
   const { authLoading, user } = useAuthSession();
   const navigate = useNavigate();

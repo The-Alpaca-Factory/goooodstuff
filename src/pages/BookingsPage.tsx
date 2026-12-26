@@ -28,6 +28,7 @@ import { useUserChangeKey } from '../hooks/useUserChangeKey';
 import { countBookingsByTab, filterBookingsByTab } from '../utils/bookingsList';
 import type { Booking, BookingTab } from '../types';
 import { useBookingTranslation } from '../i18n/useBookingTranslation';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const TABS: BookingTab[] = ['upcoming', 'completed', 'cancelled'];
 
@@ -49,6 +50,7 @@ export default function BookingsPage() {
 function UserBookings({ onOpenMenu }: { onOpenMenu: () => void }) {
   const navigate = useNavigate();
   const { t } = useBookingTranslation();
+  usePageTitle(t('bookings.title'));
   const { authLoading, user, offlineUserId, connectionFailed } =
     useAuthSession();
 

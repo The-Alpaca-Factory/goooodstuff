@@ -24,6 +24,7 @@ import {
   getStudioSchedulePath,
 } from '../utils/navigation';
 import { scheduleEndDate } from '../utils/scheduleWindows';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const ROUND_BUTTON =
   'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95';
@@ -80,6 +81,10 @@ function StudioSchedule({ slug }: { slug: string }) {
   );
   const shown = entries.filter(({ session }) => session.dateIso < endDate);
   const days = [...new Set(shown.map(({ session }) => session.dateIso))];
+
+  usePageTitle(
+    readFailed || isPending ? null : (data?.studio.name ?? t('notFound')),
+  );
 
   if (readFailed) {
     return online ? (

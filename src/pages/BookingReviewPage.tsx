@@ -72,6 +72,7 @@ import {
   bookingErrorText,
   knownBookingError,
 } from '../components/booking/bookingText';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const CONFIRM_FAILED =
   'Unable to confirm your booking right now. Please try again.';
@@ -287,6 +288,12 @@ export default function BookingReviewPage() {
     setYouths(next.youths);
     setAdults(next.adults);
   }, [hasPricingOptions, listingLoaded, maxGuests, adults, youths]);
+
+  usePageTitle(
+    readFailed || (fetchingListing && !listing)
+      ? null
+      : t(!listing ? 'listingMissing.title' : 'review.title'),
+  );
 
   if (fetchingListing && !listing) {
     return <LoadingScreen message={t('loading.details')} />;

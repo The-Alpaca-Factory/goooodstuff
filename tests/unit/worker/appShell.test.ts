@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../../worker/index';
+import { FakeHTMLRewriter } from './htmlRewriter';
 
 type WorkerEnv = Parameters<typeof worker.fetch>[1];
 
@@ -33,6 +34,9 @@ function setup() {
 }
 
 describe('paths with no matching static asset (#613)', () => {
+  beforeEach(() => vi.stubGlobal('HTMLRewriter', FakeHTMLRewriter));
+  afterEach(() => vi.unstubAllGlobals());
+
   it.each([
     '/assets/index-old.js',
     '/assets/index-old.css',
