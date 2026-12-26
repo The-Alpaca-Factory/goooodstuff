@@ -110,12 +110,16 @@ describe('AddEmailSection', () => {
   it('sends a code, then confirms it', async () => {
     mount('');
     await sendCode('New@Example.com');
-    expect(actions.startEmailChange).toHaveBeenCalledWith('New@Example.com');
+    expect(actions.startEmailChange).toHaveBeenCalledWith(
+      'u1',
+      'New@Example.com',
+    );
     expect(container.textContent).toContain('new@example.com');
 
     type('input[aria-label="Digit 1 of 6"]', '123456');
     await submit();
     expect(actions.verifyEmailChange).toHaveBeenCalledWith(
+      'u1',
       'New@Example.com',
       '123456',
     );

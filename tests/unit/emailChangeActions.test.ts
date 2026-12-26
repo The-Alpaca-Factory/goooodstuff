@@ -3,7 +3,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const auth = vi.hoisted(() => ({ updateUser: vi.fn(), verifyOtp: vi.fn() }));
+const auth = vi.hoisted(() => ({
+  updateUser: vi.fn(),
+  verifyOtp: vi.fn(),
+  getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }),
+}));
 vi.mock('../../src/lib/supabase', () => ({ supabase: { auth } }));
 
 import {
@@ -33,7 +37,7 @@ beforeEach(() => {
 
 describe('email change', () => {
   it('starts the change with the cleaned address', async () => {
-    expect(await actions.startEmailChange(' New@Example.com ')).toEqual({
+    expect(await actions.startEmailChange('u1', ' New@Example.com ')).toEqual({
       error: null,
     });
     expect(auth.updateUser).toHaveBeenCalledWith({ email: 'new@example.com' });
@@ -43,7 +47,7 @@ describe('email change', () => {
     auth.updateUser.mockResolvedValue({
       error: { message: 'Reworded by Supabase', code: 'email_exists' },
     });
-    expect(await actions.startEmailChange('taken@example.com')).toEqual({
+    expect(await actions.startEmailChange('u1', 'taken@example.com')).toEqual({
       error:
         'This email is already used by another account. Sign in to that account, or use another email.',
     });
@@ -53,7 +57,7 @@ describe('email change', () => {
     const session = { user: { id: 'u1', email: 'new@example.com' } };
     auth.verifyOtp.mockResolvedValue({ data: { session }, error: null });
     expect(
-      await actions.verifyEmailChange('New@Example.com', '123 456'),
+      await actions.verifyEmailChange('u1', 'New@Example.com', '123 456'),
     ).toEqual({ error: null });
     expect(auth.verifyOtp).toHaveBeenCalledWith({
       email: 'new@example.com',
@@ -69,7 +73,7 @@ describe('email change', () => {
       error: { message: 'x', code: 'otp_expired' },
     });
     expect(
-      await actions.verifyEmailChange('new@example.com', '000000'),
+      await actions.verifyEmailChange('u1', 'new@example.com', '000000'),
     ).toEqual({ error: 'Token has expired or is invalid' });
     expect(applySignedInSession).not.toHaveBeenCalled();
   });

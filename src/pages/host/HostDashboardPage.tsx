@@ -5,6 +5,7 @@ import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
 import { invalidateListingCache } from '../../services/listingPrefetch';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';
+import { useUserChangeKey } from '../../hooks/useUserChangeKey';
 import { useOwnDbStudio } from '../../store/useMyStudio';
 import {
   hostBookingSummariesQuery,
@@ -63,10 +64,23 @@ interface BusyListingAction {
 }
 
 export default function HostDashboardPage() {
+  const userKey = useUserChangeKey();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-background">
+      <UserDashboard key={userKey} onOpenMenu={() => setDrawerOpen(true)} />
+      {/* Outside the key: a visitor's feedback text must survive a sign-in */}
+      <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+    </div>
+  );
+}
+
+function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { showToast } = useAppStore();
   const { t } = useHostDashboardTranslation();
   const neighborhoodName = useNeighborhoodLabel();
-  const { user, authLoading } = useAuthSession();
+  const { user, authLoading, getUserId } = useAuthSession();
   const dbStudio = useOwnDbStudio();
   const location = useLocation();
   const navigate = useNavigate();
@@ -76,7 +90,6 @@ export default function HostDashboardPage() {
     ),
   );
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [filter, setFilter] = useState<HostStatusFilter>('all');
   const [listingToDelete, setListingToDelete] = useState<Listing | null>(null);
 
@@ -161,6 +174,8 @@ export default function HostDashboardPage() {
     }
 
     setBusyAction({ id: listing.id, action: 'publish' });
+    const startedBy = getUserId();
+    const userChanged = () => getUserId() !== startedBy;
     try {
       const { listing: updated, error } = await toggleListingStatus(
         listing.id,
@@ -168,6 +183,7 @@ export default function HostDashboardPage() {
       );
 
       if (error || !updated) {
+        if (userChanged()) return;
         const msg = error || 'Unable to publish workshop.';
         setActionError({ message: msg, fallback: 'publishFailed' });
         showToast(hostErrorText(msg, t('publishFailed')));
@@ -176,8 +192,10 @@ export default function HostDashboardPage() {
 
       await storeSavedListing(queryClient, userId, updated, listing.slug);
       invalidateListingCache(listing.slug);
+      if (userChanged()) return;
       showToast(t('publishedToDiscover'));
     } catch (err) {
+      if (userChanged()) return;
       const msg =
         err instanceof Error ? err.message : 'Unable to publish workshop.';
       setActionError({ message: msg, fallback: 'publishFailed' });
@@ -192,6 +210,8 @@ export default function HostDashboardPage() {
     if (!listing.id) return;
 
     setBusyAction({ id: listing.id, action: 'duplicate' });
+    const startedBy = getUserId();
+    const userChanged = () => getUserId() !== startedBy;
     try {
       const { listing: duplicated, error } = await duplicateListing(
         listing.id,
@@ -202,6 +222,7 @@ export default function HostDashboardPage() {
       );
 
       if (error || !duplicated) {
+        if (userChanged()) return;
         const msg = error || 'Unable to duplicate workshop.';
         setActionError({ message: msg, fallback: 'duplicateFailed' });
         showToast(hostErrorText(msg, t('duplicateFailed')));
@@ -211,8 +232,10 @@ export default function HostDashboardPage() {
       if (userId) {
         await storeDuplicatedListing(queryClient, userId, duplicated);
       }
+      if (userChanged()) return;
       navigate(`/host/${duplicated.slug}/edit?step=2`);
     } catch (err) {
+      if (userChanged()) return;
       const msg =
         err instanceof Error ? err.message : 'Unable to duplicate workshop.';
       setActionError({ message: msg, fallback: 'duplicateFailed' });
@@ -229,10 +252,13 @@ export default function HostDashboardPage() {
     if (!target?.id) return;
 
     setBusyAction({ id: target.id, action: 'delete' });
+    const startedBy = getUserId();
+    const userChanged = () => getUserId() !== startedBy;
     try {
       const { error } = await deleteListing(target.id);
 
       if (error) {
+        if (userChanged()) return;
         setActionError({ message: error, fallback: 'deleteFailed' });
         showToast(hostErrorText(error, t('deleteFailed')));
         return;
@@ -240,8 +266,10 @@ export default function HostDashboardPage() {
 
       await storeDeletedListing(queryClient, userId, target);
       invalidateListingCache(slug);
+      if (userChanged()) return;
       showToast(t('deleted'));
     } catch (err) {
+      if (userChanged()) return;
       const msg =
         err instanceof Error ? err.message : 'Unable to delete workshop.';
       setActionError({ message: msg, fallback: 'deleteFailed' });
@@ -273,11 +301,11 @@ export default function HostDashboardPage() {
   const statusBadge = getStatusBadgeConfig(effectiveStatus);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
+    <>
       <header className="relative flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
         <button
           type="button"
-          onClick={() => setDrawerOpen(true)}
+          onClick={onOpenMenu}
           aria-label={t('openMenu')}
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
@@ -472,8 +500,6 @@ export default function HostDashboardPage() {
         </>
       )}
 
-      <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
-
       <DeleteListingModal
         listing={listingToDelete}
         blockers={
@@ -484,6 +510,6 @@ export default function HostDashboardPage() {
         onClose={() => setListingToDelete(null)}
         onConfirm={(s) => void handleConfirmDelete(s)}
       />
-    </div>
+    </>
   );
 }

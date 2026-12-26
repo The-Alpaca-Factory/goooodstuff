@@ -20,10 +20,13 @@ export function AddEmailSection({ showToast }: AddEmailSectionProps) {
   // The saved session can be older than an address added on another device; the profile is read from the database
   if (!user || user.email || dbProfile?.email) return null;
   // Keyed: a typed address and code must not pass to another User
-  return <AddEmailCard key={user.id} showToast={showToast} />;
+  return <AddEmailCard key={user.id} userId={user.id} showToast={showToast} />;
 }
 
-function AddEmailCard({ showToast }: AddEmailSectionProps) {
+function AddEmailCard({
+  userId,
+  showToast,
+}: AddEmailSectionProps & { userId: string }) {
   const { t } = useProfileTranslation();
   const { t: tAccount } = useAccountTranslation();
   const authMessage = useAuthMessage();
@@ -35,8 +38,8 @@ function AddEmailCard({ showToast }: AddEmailSectionProps) {
   const otp = useEmailOtp({
     form,
     exampleEmail: EXAMPLE_GUEST_EMAIL,
-    sendOtp: startEmailChange,
-    verifyOtp: verifyEmailChange,
+    sendOtp: (value) => startEmailChange(userId, value),
+    verifyOtp: (value, code) => verifyEmailChange(userId, value, code),
     trimCode: true,
     shortCodeMessage: 'Enter the 6-digit code sent to your email.',
     resendInfo: () => tAccount('resendInfo', { email: address }),

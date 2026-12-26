@@ -34,10 +34,15 @@ import {
   type AdminErrorKey,
 } from '../components/admin/adminErrorKey';
 import { useAdminTranslation } from '../i18n/useAdminTranslation';
+import { useUserChangeKey } from '../hooks/useUserChangeKey';
 
 export function AdminVerificationPage() {
+  return <UserVerificationQueue key={useUserChangeKey()} />;
+}
+
+function UserVerificationQueue() {
   const { t } = useAdminTranslation();
-  const { authLoading, user } = useAuthSession();
+  const { authLoading, user, getUserId } = useAuthSession();
   const { dbProfile } = useAccount();
   const { showToast } = useAppStore();
 
@@ -104,6 +109,7 @@ export function AdminVerificationPage() {
   const handleApprove = async (studio: StudioApplication) => {
     if (busyStudioId) return;
     setBusyStudioId(studio.id);
+    const startedBy = getUserId();
     const {
       studio: updated,
       error,
@@ -112,11 +118,13 @@ export function AdminVerificationPage() {
     setBusyStudioId(null);
 
     if (error || !updated) {
+      if (getUserId() !== startedBy) return;
       showToast(t(adminErrorKey(error, 'error.approveFailed')));
       return;
     }
 
     await storeUpdatedStudio(updated);
+    if (getUserId() !== startedBy) return;
     if (rejectingStudioId === studio.id) {
       setRejectingStudioId(null);
       setRejectionDraft('');
@@ -151,6 +159,7 @@ export function AdminVerificationPage() {
 
     setRejectionError(null);
     setBusyStudioId(studio.id);
+    const startedBy = getUserId();
     const {
       studio: updated,
       error,
@@ -164,6 +173,7 @@ export function AdminVerificationPage() {
     }
 
     await storeUpdatedStudio(updated);
+    if (getUserId() !== startedBy) return;
     setRejectingStudioId(null);
     setRejectionDraft('');
     setRejectionError(null);
