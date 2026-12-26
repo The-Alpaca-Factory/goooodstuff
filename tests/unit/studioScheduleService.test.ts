@@ -13,12 +13,10 @@ const answers = vi.hoisted(() => ({
 
 vi.mock('../../src/lib/supabase', () => {
   const chain = (table: string) => {
-    let from = 0;
     const query: Record<string, unknown> = {
-      range: (start: number) => ((from = start), query),
+      // The last call of a paged read, so it answers
+      range: (from: number) => Promise.resolve(answers.read(table, from)),
       maybeSingle: () => Promise.resolve(answers.read(table, 0)),
-      then: (resolve: (value: unknown) => unknown) =>
-        Promise.resolve(answers.read(table, from)).then(resolve),
     };
     for (const name of ['select', 'eq', 'neq', 'gt', 'order']) {
       query[name] = () => query;
@@ -50,7 +48,11 @@ const listing = (over: Record<string, unknown> = {}) => ({
   images: [],
   category: 'Craft',
   neighborhood: 'Ari',
-  studio: { id: 'studio-1', name: 'Clay House', verification_status: 'pending' },
+  studio: {
+    id: 'studio-1',
+    name: 'Clay House',
+    verification_status: 'pending',
+  },
   ...over,
 });
 

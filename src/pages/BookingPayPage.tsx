@@ -397,9 +397,7 @@ export default function BookingPayPage() {
     hasSupabaseUser: Boolean(user),
   });
   const currentUrl = `${location.pathname}${location.search}`;
-  const loginRedirectUrl = beginSignIn(
-    withOriginParam(currentUrl, origin),
-  ).to;
+  const loginRedirectUrl = beginSignIn(withOriginParam(currentUrl, origin)).to;
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
   const encodedOptions = isPackageOrder

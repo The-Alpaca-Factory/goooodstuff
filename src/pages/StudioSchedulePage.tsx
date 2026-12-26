@@ -51,10 +51,7 @@ function StudioSchedule({ slug }: { slug: string }) {
   });
   // Saved data stays on screen when a later read fails
   const readFailed = isError && data === undefined;
-  const retry = useCallback(
-    () => refetch({ cancelRefetch: false }),
-    [refetch],
-  );
+  const retry = useCallback(() => refetch({ cancelRefetch: false }), [refetch]);
   useRetryOnRecovery(readFailed, retry);
 
   const foundSlug = data?.studio.slug;

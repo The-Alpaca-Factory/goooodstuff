@@ -126,7 +126,10 @@ export function saveCheckoutInHistory(
   const query = params.toString();
   return {
     to: `${location.pathname}${query ? `?${query}` : ''}`,
-    state: createListingNavState(getListingOrigin(location.state, location.search), guest),
+    state: createListingNavState(
+      getListingOrigin(location.state, location.search),
+      guest,
+    ),
   };
 }
 
@@ -145,7 +148,10 @@ export function resumeCheckout(
     to: `${location.pathname}${query ? `?${query}` : ''}`,
     state:
       Object.keys(guest).length > 0
-        ? createListingNavState(getListingOrigin(location.state, location.search), guest)
+        ? createListingNavState(
+            getListingOrigin(location.state, location.search),
+            guest,
+          )
         : location.state,
   };
 }
