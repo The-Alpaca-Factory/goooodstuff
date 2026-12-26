@@ -44,6 +44,7 @@ const booking: SameKeys<typeof en> = {
     daySessions_one: '{{date}} — ว่าง {{count}} รอบ',
     daySessions_other: '{{date}} — ว่าง {{count}} รอบ',
     availableTimes: 'เวลาที่เลือกได้',
+    sessionGone: 'รอบนี้จองไม่ได้แล้ว กรุณาเลือกวันอื่น',
     noDatesTitle: 'ยังไม่มีรอบที่กำลังจะมาถึง',
     noDatesBody: 'ตอนนี้กิจกรรมนี้ยังไม่มีรอบให้จอง',
     backToListing: 'กลับไปหน้ากิจกรรม',

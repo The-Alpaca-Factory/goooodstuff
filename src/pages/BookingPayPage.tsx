@@ -158,7 +158,10 @@ export default function BookingPayPage() {
     fetchingListing,
     readFailed,
     paymentError,
-  } = useLiveListing(slug, { withPayment: true });
+  } = useLiveListing(slug, {
+    withPayment: true,
+    sessionId: searchParams.get('sessionId'),
+  });
   const latestQr = safeQr(listing);
   const {
     shownQr: staticPromptPay,

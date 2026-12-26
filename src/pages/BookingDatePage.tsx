@@ -31,6 +31,7 @@ import {
 import { useOwnDbStudio } from '../store/useMyStudio';
 import { DateFooter } from '../components/booking/DateFooter';
 import { DateGuestsSection } from '../components/booking/DateGuestsSection';
+import { SessionGoneNotice } from '../components/booking/SessionGoneNotice';
 import { SessionTimePicker } from '../components/booking/SessionTimePicker';
 import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
@@ -65,7 +66,7 @@ export default function BookingDatePage() {
     fetchingListing,
     readFailed,
     refreshListing,
-  } = useLiveListing(slug);
+  } = useLiveListing(slug, { sessionId: searchParams.get('sessionId') });
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
     [listing],
@@ -82,13 +83,13 @@ export default function BookingDatePage() {
       .sort();
   }, [listing, hasLiveSessions, sessions]);
 
-  const initialSession = useMemo<Session | null>(
+  const { session: initialSession, requestedGone } = useMemo(
     () => pickInitialSession(sessions, searchParams),
     [sessions, searchParams],
   );
 
   const initialDate = useMemo(() => {
-    if (!listing) return '';
+    if (!listing || requestedGone) return '';
     if (initialSession) return initialSession.dateIso;
 
     const paramDate = searchParams.get('date');
@@ -99,7 +100,7 @@ export default function BookingDatePage() {
       return listing.defaultDate;
     }
     return availableDateKeys[0] ?? '';
-  }, [listing, initialSession, searchParams, availableDateKeys]);
+  }, [listing, initialSession, requestedGone, searchParams, availableDateKeys]);
 
   const initialTime = useMemo(() => {
     if (!listing || !initialDate) return '';
@@ -214,6 +215,7 @@ export default function BookingDatePage() {
       const byId = sessions.find((s) => s.id === selectedSessionId);
       if (byId) return byId;
     }
+    if (requestedGone) return null;
     return (
       sessionsForDate.find(
         (s) => s.startTime === selectedTime && isSessionOpen(s),
@@ -228,7 +230,10 @@ export default function BookingDatePage() {
     selectedSessionId,
     sessionsForDate,
     selectedTime,
+    requestedGone,
   ]);
+  // Until the Guest taps a Session, the step has none
+  const sessionGone = requestedGone && !selectedSession;
 
   const maxSelectableSeats = useMemo(() => {
     if (!listing) return 1;
@@ -290,6 +295,7 @@ export default function BookingDatePage() {
   if (!hasUpcomingDates(listing)) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center bg-background px-8 text-center">
+        {requestedGone && <SessionGoneNotice className="mb-6" />}
         <h1 className="gs-title text-3xl text-foreground">
           {t('date.noDatesTitle')}
         </h1>
@@ -318,6 +324,7 @@ export default function BookingDatePage() {
 
   const handleSelectDate = (isoDate: string) => {
     setSelectedDate(isoDate);
+    if (sessionGone) return;
     if (hasLiveSessions) {
       const nextSessions = sessions.filter((s) => s.dateIso === isoDate);
       const preferred =
@@ -452,6 +459,8 @@ export default function BookingDatePage() {
       </header>
 
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-3">
+        {sessionGone && <SessionGoneNotice />}
+
         {requiresSignIn && (
           <SignInNotice
             title={t('date.signInTitle')}
@@ -474,16 +483,18 @@ export default function BookingDatePage() {
           onSelectDate={handleSelectDate}
         />
 
-        <SessionTimePicker
-          selectedDate={selectedDate}
-          hasLiveSessions={hasLiveSessions}
-          sessionsForDate={sessionsForDate}
-          selectedSession={selectedSession}
-          onSelectSession={handleSelectSession}
-          sessionStartTimes={sessionStartTimes}
-          selectedTime={selectedTime}
-          onSelectTime={setSelectedTime}
-        />
+        {(selectedDate || !sessionGone) && (
+          <SessionTimePicker
+            selectedDate={selectedDate}
+            hasLiveSessions={hasLiveSessions}
+            sessionsForDate={sessionsForDate}
+            selectedSession={selectedSession}
+            onSelectSession={handleSelectSession}
+            sessionStartTimes={sessionStartTimes}
+            selectedTime={selectedTime}
+            onSelectTime={setSelectedTime}
+          />
+        )}
 
         <DateGuestsSection
           listing={listing}
@@ -506,7 +517,7 @@ export default function BookingDatePage() {
         adults={hasPricingOptions ? totalSeats : party.adults}
         youths={hasPricingOptions ? 0 : party.youths}
         selectedOptions={resolvedSelectedOptions}
-        requiresSignIn={requiresSignIn}
+        requiresSignIn={requiresSignIn && !sessionGone}
         canContinue={canContinue}
         onContinue={handleContinue}
       />

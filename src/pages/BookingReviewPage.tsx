@@ -111,7 +111,7 @@ export default function BookingReviewPage() {
     refreshListing,
     fetchingListing,
     readFailed,
-  } = useLiveListing(slug);
+  } = useLiveListing(slug, { sessionId: searchParams.get('sessionId') });
   const sessions = useMemo(
     () => (listing?.sessions ?? []).filter((s) => s.status !== 'cancelled'),
     [listing],

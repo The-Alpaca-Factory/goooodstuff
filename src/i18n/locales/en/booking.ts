@@ -42,6 +42,7 @@ const booking = {
     daySessions_one: '{{date}} — {{count}} available session',
     daySessions_other: '{{date}} — {{count}} available sessions',
     availableTimes: 'Available times',
+    sessionGone: 'That session is no longer available. Pick another date.',
     noDatesTitle: 'No upcoming dates',
     noDatesBody: 'This activity has no Session to book right now.',
     backToListing: 'Back to the listing',
