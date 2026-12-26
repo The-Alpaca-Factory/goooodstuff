@@ -151,6 +151,7 @@ describe('T29 (#737): a Session lasts at least 30 minutes', () => {
   function listingInput(title: string, minutes: number): HostListingInput {
     const times = range(minutes);
     return {
+      ownerId: host.id,
       title,
       category: 'Craft',
       neighborhood: 'Ari',

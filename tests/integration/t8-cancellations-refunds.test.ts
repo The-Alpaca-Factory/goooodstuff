@@ -147,6 +147,7 @@ describe('T8 (#46): Guest Self-Cancellation, Host Session Cancellation & Refund 
 
   async function uploadSlipFor(user: TestUserContext, filename: string) {
     const res = await uploadTransferSlip(
+      user.id,
       makeSlipBlob('image/png'),
       filename,
       user.client,

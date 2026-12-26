@@ -1488,7 +1488,7 @@ export function buildWizardSubmissionInput(
   values: ListingWizardValues,
   targetStatus: ListingStatus,
   studio?: StudioLocationSource | null,
-): HostListingInput {
+): Omit<HostListingInput, 'ownerId'> {
   const categories = normalizeListingCategories(values.categories);
   const customCategories = parseCustomCategories(values.customCategoriesText);
   const { category, customCategoryLabel } = syncPrimaryCategory(

@@ -19,6 +19,7 @@ import {
   buildUploadObjectPath,
   sanitizeUploadFilename,
   unwrapJoin,
+  getOwnerError,
 } from './serviceHelpers';
 import { migrateLegacyActivityImageUrl } from '../utils/url';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
@@ -572,22 +573,18 @@ function formatTransferSlipError(raw: string): string {
 }
 
 export async function uploadTransferSlip(
+  ownerId: string,
   fileOrBlob: File | Blob | string,
   filename: string,
   client: DbClient = supabase,
 ): Promise<UploadTransferSlipResult> {
-  const {
-    data: { user },
-    error: authError,
-  } = await getSessionUser(client);
-
-  if (authError || !user) {
-    return {
-      path: null,
-      error:
-        authError?.message ||
-        'Please sign in before uploading a Transfer Slip.',
-    };
+  const ownerError = await getOwnerError(
+    client,
+    ownerId,
+    'Please sign in before uploading a Transfer Slip.',
+  );
+  if (ownerError) {
+    return { path: null, error: ownerError };
   }
 
   let uploadBlob: Blob;
@@ -637,7 +634,7 @@ export async function uploadTransferSlip(
     maxStemLength: 40,
     keepRawExtension: false,
   });
-  const objectPath = buildUploadObjectPath(user.id, safeName, 12);
+  const objectPath = buildUploadObjectPath(ownerId, safeName, 12);
 
   const { error: uploadError } = await client.storage
     .from(TRANSFER_SLIPS_BUCKET)

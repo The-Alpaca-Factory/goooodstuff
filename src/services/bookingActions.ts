@@ -24,6 +24,8 @@ export interface CreatePaidBookingInput extends Omit<
   'transferSlipPath'
 > {
   slip: { blob: Blob; filename: string };
+  // The User who pressed pay: the Transfer Slip is uploaded only for them
+  ownerId: string;
 }
 
 export type CreatePaidBookingOutcome = BookingResult & {
@@ -49,8 +51,12 @@ export function createSupabaseBookingActions(): BookingActions {
 
     findExisting: (userId, attempt) => findBookingForAttempt(userId, attempt),
 
-    async createPaid({ slip, ...params }) {
-      const upload = await uploadTransferSlip(slip.blob, slip.filename);
+    async createPaid({ slip, ownerId, ...params }) {
+      const upload = await uploadTransferSlip(
+        ownerId,
+        slip.blob,
+        slip.filename,
+      );
       if (upload.error || !upload.path) {
         return {
           booking: null,

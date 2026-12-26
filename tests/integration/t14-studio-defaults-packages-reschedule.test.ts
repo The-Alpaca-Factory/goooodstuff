@@ -156,7 +156,12 @@ describe('T14 (#193): Studio Defaults, Package Options, Reschedule 48h & Booked-
   });
 
   async function uploadSlip(guest: TestUserContext, name: string) {
-    const res = await uploadTransferSlip(makeSlipBlob(), name, guest.client);
+    const res = await uploadTransferSlip(
+      guest.id,
+      makeSlipBlob(),
+      name,
+      guest.client,
+    );
     expect(res.error).toBeNull();
     uploadedSlipPaths.push(res.path!);
     return res.path!;

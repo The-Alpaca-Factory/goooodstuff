@@ -314,6 +314,7 @@ describe('T24 (#617): Sessions the Host marked Full', () => {
       capacity: number,
     ): Promise<{ input: HostListingInput; id: string; sessionId: string }> {
       const input: HostListingInput = {
+        ownerId: host.id,
         slug: `t24-${uniqueSuffix()}`,
         title: 'Marked Full Jam',
         category: 'Craft',

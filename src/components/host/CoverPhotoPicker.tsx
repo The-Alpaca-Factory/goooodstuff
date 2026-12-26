@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { AlertCircle, ImagePlus, Loader2, Star, Upload, X } from 'lucide-react';
 import { uploadListingAsset } from '../../services/hostListingsService';
+import { useAuthSession } from '../../store/auth';
 import type { ListingImage } from '../../types';
 import {
   compressListingPhotoToDataUrl,
@@ -32,6 +33,7 @@ export function CoverPhotoPicker({
   const [skippedCount, setSkippedCount] = useState(0);
 
   const { t } = useHostListingTranslation();
+  const { user } = useAuthSession();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const remainingSlots = Math.max(0, MAX_LISTING_PHOTOS - images.length);
@@ -52,6 +54,8 @@ export function CoverPhotoPicker({
   };
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    // Taken before any wait: these files are only for the User who picked them
+    const ownerId = user?.id ?? '';
     const selectedFiles = Array.from(e.target.files ?? []);
     e.target.value = '';
     if (selectedFiles.length === 0) return;
@@ -102,6 +106,7 @@ export function CoverPhotoPicker({
         try {
           const dataUrl = await compressListingPhotoToDataUrl(file);
           const uploaded = await uploadListingAsset(
+            ownerId,
             'listing-covers',
             dataUrl,
             file.name,

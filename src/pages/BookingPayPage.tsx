@@ -124,7 +124,7 @@ export default function BookingPayPage() {
   const origin = getListingOrigin(location.state);
   const [guestFromState] = useState(() => readCheckout(location));
   const { bookingActions, profile, updateProfile, showToast } = useAppStore();
-  const { authLoading, user } = useAuthSession();
+  const { authLoading, user, getUserId } = useAuthSession();
   const ownStudio = useOwnDbStudio();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
   useEffect(() => {
@@ -185,6 +185,8 @@ export default function BookingPayPage() {
       resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact),
   );
   const [preparedSlip, setPreparedSlip] = useState<PreparedSlip | null>(null);
+  // Who the picked slip is for; null while a signed-out Guest has picked it
+  const [slipOwnerId, setSlipOwnerId] = useState<string | null>(null);
   const [processingSlip, setProcessingSlip] = useState(false);
   const [slipError, setSlipError] = useState<string | null>(null);
   const [slipGate, setSlipGate] = useState<'no_qr' | 'in_use' | null>(null);
@@ -451,6 +453,7 @@ export default function BookingPayPage() {
     setSlipError(null);
     setErrorMsg(null);
     setProcessingSlip(true);
+    setSlipOwnerId(user?.id ?? null);
 
     try {
       const optimized = await compressSlipImage(file);
@@ -487,6 +490,19 @@ export default function BookingPayPage() {
     setSlipError(null);
     setErrorMsg(null);
   };
+
+  // A slip picked while signed out is for the first User who signs in
+  if (!slipOwnerId && user && (processingSlip || preparedSlip || slipError)) {
+    setSlipOwnerId(user.id);
+  }
+  // Checked on each render, so a result that arrives after the User changed is dropped too
+  if (
+    slipOwnerId &&
+    slipOwnerId !== user?.id &&
+    (preparedSlip || slipRefHint || slipGate || slipError)
+  ) {
+    handleRemoveSlip();
+  }
 
   // The focused button goes away with the notice, so focus moves on to the QR
   const handlePaidOldQr = () => {
@@ -562,6 +578,7 @@ export default function BookingPayPage() {
 
     submittingRef.current = true;
     cancelListingRead();
+    const ownerId = user?.id ?? '';
 
     const outcome = user
       ? await runBookingAttempt(
@@ -585,6 +602,7 @@ export default function BookingPayPage() {
               };
             }
             return bookingActions.createPaid({
+              ownerId,
               slip: {
                 blob: preparedSlip.blob,
                 filename: preparedSlip.filename,
@@ -616,7 +634,13 @@ export default function BookingPayPage() {
       setUnresolved(attemptRef.current.current !== null);
     }
 
-    if (!outcome) {
+    // With no Booking made, a changed User gets no message about the earlier one
+    const droppedForNewUser =
+      outcome !== null &&
+      outcome.kind !== 'existing' &&
+      !(outcome.kind === 'created' && outcome.result.booking) &&
+      getUserId() !== ownerId;
+    if (!outcome || droppedForNewUser) {
       setIsSubmitting(false);
       submittingRef.current = false;
       return;

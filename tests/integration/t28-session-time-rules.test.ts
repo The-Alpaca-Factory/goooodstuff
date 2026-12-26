@@ -293,6 +293,7 @@ describe('T28 (#289): Session time and status rules', () => {
         extractBangkokDateAndTime(s.starts_at),
       );
       const input: HostListingInput = {
+        ownerId: host.id,
         slug: listing.slug,
         title: 'Renamed',
         neighborhood: 'Ari',

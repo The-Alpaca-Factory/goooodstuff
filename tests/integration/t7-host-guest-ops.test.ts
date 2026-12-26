@@ -133,6 +133,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
     options: { adults?: number; youths?: number; guestName?: string } = {},
   ) {
     const slip = await uploadTransferSlip(
+      guest.id,
       makeSlipBlob('image/png'),
       'guest-slip.png',
       guest.client,
@@ -421,6 +422,7 @@ describe('T7 (#45): Host Slip Verification, Guest List, Check-In, Overdue Slips 
       expect(rejectRes.error).toBeNull();
 
       const slipB2 = await uploadTransferSlip(
+        guestB.id,
         makeSlipBlob('image/png'),
         'guest-b-slip-2.png',
         guestB.client,

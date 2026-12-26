@@ -316,6 +316,7 @@ function ListingFormScreen({
     targetStatus: ListingStatus,
   ) => {
     const dbInput = {
+      ownerId: userId,
       ...buildWizardSubmissionInput(values, targetStatus, activeStudio),
       ...getSessionHistory(),
     };
