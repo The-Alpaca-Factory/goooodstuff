@@ -122,6 +122,8 @@ function fakeSub(
   };
 }
 
+type Client = ReturnType<typeof createPushClient>;
+
 function setup(
   over: {
     permission?: PermissionValue;
@@ -145,9 +147,13 @@ function setup(
     unsubscribe: vi.fn(async () => 200),
     ...over.api,
   };
+  const shown = { close: vi.fn() };
+  const clearBadge = vi.fn();
   const registration = {
+    getNotifications: vi.fn(async () => [shown]),
     pushManager: { getSubscription: vi.fn(async () => current), subscribe },
   };
+  const session: { user: string | null } = { user: null };
   const client = createPushClient({
     supported: () => true,
     platform: over.platform ?? (() => 'chromium'),
@@ -163,6 +169,8 @@ function setup(
       removeItem: (k) => void store.delete(k),
     },
     deviceLabel: () => 'Test phone',
+    clearBadge,
+    storedUserId: () => session.user,
     now: () => 0,
   });
   const events: PushEvent[] = [];
@@ -175,6 +183,9 @@ function setup(
     store,
     events,
     registration,
+    shown,
+    clearBadge,
+    session,
   };
 }
 
@@ -459,6 +470,220 @@ describe('the signed-in User changes without the sign-out button', () => {
     expect(sub.unsubscribe).not.toHaveBeenCalled();
     await client.userChanged('A', null);
     await client.userChanged('A', null);
+    expect(sub.unsubscribe).toHaveBeenCalled();
+  });
+});
+
+describe('a failed removal of the subscription (#789)', () => {
+  it.each([
+    ['rejects', () => Promise.reject(new Error('failed'))],
+    ['answers false', () => Promise.resolve(false)],
+  ])('tries again at the next start when unsubscribe %s', async (_, fail) => {
+    const sub = fakeSub();
+    vi.mocked(sub.unsubscribe).mockImplementationOnce(fail);
+    const { client, store } = setup({
+      permission: 'granted',
+      existing: sub,
+    });
+    store.set(PUSH_SYNCED_KEY, 'u1|x|y');
+    await client.userChanged('u1', null);
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(true);
+    await client.resync(null);
+    expect(sub.unsubscribe).toHaveBeenCalledTimes(2);
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
+  });
+
+  it('leaves a marker to retry when there was none', async () => {
+    const sub = fakeSub();
+    vi.mocked(sub.unsubscribe).mockRejectedValueOnce(new Error('failed'));
+    const { client, store } = setup({ permission: 'granted', existing: sub });
+    await client.userChanged('u1', 'u2');
+    await client.resync('u2');
+    expect(sub.unsubscribe).toHaveBeenCalledTimes(2);
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
+  });
+
+  it('keeps the marker when the removal at sign-out fails', async () => {
+    const sub = fakeSub();
+    vi.mocked(sub.unsubscribe).mockRejectedValueOnce(new Error('failed'));
+    const { client, store } = setup({ permission: 'granted', existing: sub });
+    store.set(PUSH_SYNCED_KEY, 'u1|x|y');
+    await client.cleanupForSignOut();
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(true);
+    await client.resync(null);
+    expect(sub.unsubscribe).toHaveBeenCalledTimes(2);
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const stopped = { ok: false, reason: 'dismissed' };
+
+describe('the User changes while turning push on (#789)', () => {
+  it.each([
+    ['another User signs in', (c: Client) => c.userChanged('u1', 'u2')],
+    ['the User signs out', (c: Client) => c.cleanupForSignOut()],
+  ])('subscribes nothing when %s first', async (_, change) => {
+    const status = deferred<{ enabled: boolean; publicKey: string }>();
+    const { client, api, subscribe, store, events } = setup({
+      permission: 'granted',
+      api: { status: vi.fn(() => status.promise) },
+    });
+    const pending = client.enable('profile', 'u1');
+    await change(client);
+    status.resolve({ enabled: true, publicKey: PUBLIC_KEY });
+    expect(await pending).toEqual(stopped);
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(api.subscribe).not.toHaveBeenCalled();
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
+    expect(events.map((e) => e.type)).not.toContain('enabled');
+  });
+
+  it('drops a new subscription when the change comes while the phone subscribes', async () => {
+    const made = deferred<SubscriptionLike>();
+    const sub = fakeSub();
+    const { client, api, subscribe, store } = setup({ permission: 'granted' });
+    subscribe.mockReturnValueOnce(made.promise);
+    const pending = client.enable('profile', 'u1');
+    await tick();
+    await client.userChanged('u1', 'u2');
+    made.resolve(sub);
+    expect(await pending).toEqual(stopped);
+    expect(sub.unsubscribe).toHaveBeenCalled();
+    expect(api.subscribe).not.toHaveBeenCalled();
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
+  });
+
+  it('does not mark the phone when the change comes during the save', async () => {
+    const saved = deferred<number>();
+    const { client, store, registration } = setup({
+      permission: 'granted',
+      api: { subscribe: vi.fn(() => saved.promise) },
+    });
+    const pending = client.enable('profile', 'u1');
+    await tick();
+    const sub = (await registration.pushManager.getSubscription())!;
+    await client.userChanged('u1', 'u2');
+    saved.resolve(200);
+    expect(await pending).toEqual(stopped);
+    expect(sub.unsubscribe).toHaveBeenCalled();
+    expect(store.has(PUSH_SYNCED_KEY)).toBe(false);
+  });
+
+  it('leaves the subscription that the next User saved meanwhile', async () => {
+    const saved = deferred<number>();
+    const { client, store, registration } = setup({
+      permission: 'granted',
+      api: { subscribe: vi.fn(() => saved.promise) },
+    });
+    const pending = client.enable('profile', 'u1');
+    await tick();
+    const sub = (await registration.pushManager.getSubscription())!;
+    await client.userChanged('u1', 'u2');
+    vi.mocked(sub.unsubscribe).mockClear();
+    store.set(PUSH_SYNCED_KEY, 'u2|x|y');
+    saved.resolve(200);
+    await pending;
+    expect(sub.unsubscribe).not.toHaveBeenCalled();
+    expect(store.get(PUSH_SYNCED_KEY)).toBe('u2|x|y');
+  });
+
+  it('does not save at start-up when the User changes first', async () => {
+    const status = deferred<{ enabled: boolean; publicKey: string }>();
+    const { client, api, store } = setup({
+      permission: 'granted',
+      existing: fakeSub(),
+      api: { status: vi.fn(() => status.promise) },
+    });
+    store.set(PUSH_SYNCED_KEY, 'u1|old|x');
+    const pending = client.resync('u1');
+    await client.userChanged('u1', 'u2');
+    status.resolve({ enabled: true, publicKey: PUBLIC_KEY });
+    await pending;
+    expect(api.subscribe).not.toHaveBeenCalled();
+  });
+});
+
+describe('shown notifications and the app icon badge (#789)', () => {
+  it.each([
+    ['a User change', (c: Client) => c.userChanged('u1', 'u2')],
+    ['the sign-out button', (c: Client) => c.cleanupForSignOut()],
+    ['a change seen at start-up', (c: Client) => c.resync(null)],
+  ])('are cleared at %s', async (_, change) => {
+    const { client, store, shown, clearBadge } = setup({
+      permission: 'granted',
+      existing: fakeSub(),
+    });
+    store.set(PUSH_SYNCED_KEY, 'u1|x|y');
+    await change(client);
+    expect(shown.close).toHaveBeenCalled();
+    expect(clearBadge).toHaveBeenCalled();
+  });
+
+  it('are kept for the same User', async () => {
+    const { client, store, shown, clearBadge } = setup({
+      permission: 'granted',
+      existing: fakeSub(),
+    });
+    store.set(PUSH_SYNCED_KEY, 'u1|x|y');
+    await client.userChanged('u1', 'u1');
+    await client.userChanged(null, 'u1');
+    await client.resync('u1');
+    expect(shown.close).not.toHaveBeenCalled();
+    expect(clearBadge).not.toHaveBeenCalled();
+  });
+});
+
+describe('a tab that learns of a User change late (#789)', () => {
+  async function lateTab() {
+    const sub = fakeSub();
+    const t = setup({ permission: 'granted', existing: sub });
+    await t.client.resync('u1');
+    // In another tab u2 has signed in and turned push on
+    t.session.user = 'u2';
+    t.store.set(PUSH_SYNCED_KEY, 'u2|x|y');
+    return { ...t, sub };
+  }
+
+  it.each([
+    ['a change to u2', (c: Client) => c.userChanged('u1', 'u2')],
+    ['a sign-out of u1', (c: Client) => c.userChanged('u1', null)],
+    ['the start-up sync with nobody', (c: Client) => c.resync(null)],
+    ['the start-up sync with u1', (c: Client) => c.resync('u1')],
+    ['the sign-out button', (c: Client) => c.cleanupForSignOut()],
+  ])('leaves the push of u2 at %s', async (_, late) => {
+    const { client, sub, store, shown, api, clearBadge } = await lateTab();
+    await late(client);
+    expect(sub.unsubscribe).not.toHaveBeenCalled();
+    expect(api.unsubscribe).not.toHaveBeenCalled();
+    expect(shown.close).not.toHaveBeenCalled();
+    expect(clearBadge).not.toHaveBeenCalled();
+    expect(store.get(PUSH_SYNCED_KEY)).toBe('u2|x|y');
+  });
+
+  it('still removes the push of u2 once u2 is signed out too', async () => {
+    const { client, sub, session } = await lateTab();
+    session.user = null;
+    await client.userChanged('u1', null);
+    await client.resync(null);
+    expect(sub.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('removes the push at the sign-out of the User this tab shows', async () => {
+    const sub = fakeSub();
+    const { client, store, session } = setup({
+      permission: 'granted',
+      existing: sub,
+    });
+    session.user = 'u2';
+    await client.resync('u2');
+    store.set(PUSH_SYNCED_KEY, 'u2|x|y');
+    await client.cleanupForSignOut();
     expect(sub.unsubscribe).toHaveBeenCalled();
   });
 });
