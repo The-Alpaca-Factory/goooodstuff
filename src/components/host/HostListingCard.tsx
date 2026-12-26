@@ -10,6 +10,7 @@ import {
   Pencil,
   Play,
   QrCode,
+  Share2,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -37,6 +38,9 @@ interface HostListingCardProps {
   onPublish: (listing: Listing) => void;
   onDuplicate: (listing: Listing) => void;
   onDelete: (listing: Listing) => void;
+  // Given only when the Listing's schedule can be shared
+  onShare?: (listing: Listing) => void;
+  shareFallbackLink?: string | null;
 }
 
 export function HostListingCard({
@@ -48,6 +52,8 @@ export function HostListingCard({
   onPublish,
   onDuplicate,
   onDelete,
+  onShare,
+  shareFallbackLink,
 }: HostListingCardProps) {
   const language = useLanguage();
   const { t } = useHostDashboardTranslation();
@@ -199,6 +205,17 @@ export function HostListingCard({
           <span>{t('card.edit')}</span>
         </Link>
 
+        {onShare && (
+          <button
+            type="button"
+            onClick={() => onShare(listing)}
+            aria-label={t('card.shareScheduleNamed', { title: listing.title })}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
+          >
+            <Share2 size={16} aria-hidden="true" />
+          </button>
+        )}
+
         {isDraft && (
           <button
             type="button"
@@ -216,6 +233,15 @@ export function HostListingCard({
           </button>
         )}
       </div>
+
+      {shareFallbackLink && (
+        <div className="mt-2 rounded-2xl border border-border bg-background p-3 text-sm">
+          <p className="text-muted-foreground">{t('copyToShare')}</p>
+          <p className="mt-1 select-all break-all font-medium text-ink">
+            {shareFallbackLink}
+          </p>
+        </div>
+      )}
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-border/70 pt-2">
         <Link
