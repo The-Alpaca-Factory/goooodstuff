@@ -33,6 +33,11 @@ const common = {
     'Phra Nakhon': 'Phra Nakhon',
   },
   loading: 'Loading...',
+  notFoundPage: {
+    title: 'Page not found',
+    body: 'There is no page at this address.',
+    back: 'Back to Discover',
+  },
   justAMoment: 'Just a moment…',
   errors: {
     network: 'Check your connection and try again.',

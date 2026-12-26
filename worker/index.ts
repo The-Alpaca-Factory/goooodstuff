@@ -1,22 +1,35 @@
 import { app } from './api';
-import { fetchAppShell, isFilePath, missingFileResponse } from './appShell';
+import { isAppRoute } from './appRoutes';
+import {
+  asNotFound,
+  fetchAppShell,
+  isFilePath,
+  missingFileResponse,
+} from './appShell';
 import { INGEST_PREFIX, handleIngestRequest } from './ingest';
 import {
   DISCOVER_PATH,
   handleDiscoverRequest,
   handleRootRequest,
+  plainRequest,
 } from './discover';
 import { reportError } from './errorTracking';
 import { LISTINGS_PREFIX, handleListingRequest } from './listing';
 import { requestIdFor, runWithRequestId } from './requestId';
 import { withRobotsRule } from './robots';
+import {
+  ROBOTS_PATH,
+  SITEMAP_PATH,
+  handleRobotsTxtRequest,
+  handleSitemapRequest,
+} from './sitemap';
 import { handleSlipCheckBatch, type SlipCheckMessage } from './slipCheck';
 import { STUDIOS_PREFIX, handleStudioRequest } from './studio';
 import type { Env } from './types';
 
 const API_PREFIX = '/api/';
 
-function route(req: Request, env: Env, ctx: ExecutionContext) {
+async function route(req: Request, env: Env, ctx: ExecutionContext) {
   const { pathname } = new URL(req.url);
   if (pathname.startsWith(INGEST_PREFIX)) {
     return handleIngestRequest(req);
@@ -33,11 +46,21 @@ function route(req: Request, env: Env, ctx: ExecutionContext) {
   if (pathname.startsWith(STUDIOS_PREFIX)) {
     return handleStudioRequest(req, env, ctx);
   }
+  if (pathname === SITEMAP_PATH) {
+    return handleSitemapRequest(req, env);
+  }
+  if (pathname === ROBOTS_PATH) {
+    return handleRobotsTxtRequest(req, env);
+  }
   if (pathname.startsWith(API_PREFIX)) {
     return app.fetch(req, env, ctx);
   }
   // Everything else reached the Worker because no static asset matched: a missing file or a client route.
-  return isFilePath(pathname) ? missingFileResponse() : fetchAppShell(req, env);
+  if (isFilePath(pathname)) return missingFileResponse();
+  const reads = req.method === 'GET' || req.method === 'HEAD';
+  return !reads || isAppRoute(pathname)
+    ? fetchAppShell(req, env)
+    : asNotFound(await env.ASSETS.fetch(plainRequest(req)));
 }
 
 export default {

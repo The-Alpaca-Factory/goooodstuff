@@ -52,10 +52,21 @@ describe('paths with no matching static asset (#613)', () => {
     expect(assets).not.toHaveBeenCalled();
   });
 
+  it.each(['/nope', '/bookings/abc?tab=past', '/host/listings/new'])(
+    '%s is a 404 that still loads the app',
+    async (path) => {
+      const { get } = setup();
+      const res = await get(path);
+      expect(res.status).toBe(404);
+      expect(res.headers.get('x-robots-tag')).toBe('noindex');
+      expect(await res.text()).toContain('id="root"');
+    },
+  );
+
   it.each([
     '/login',
-    '/bookings/abc?tab=past',
-    '/host/listings/new',
+    '/bookings?tab=past',
+    '/host/pottery/edit',
     '/discover',
     '/listings/yoga',
     '/listings/yoga/book',
