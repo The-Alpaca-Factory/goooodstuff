@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => ({
   auth: {} as Record<string, unknown>,
   signOut: vi.fn(),
   deleteEmptyUser: vi.fn(),
+  savedUserId: null as string | null,
+}));
+
+vi.mock('../../src/lib/storedAuthUser', () => ({
+  readStoredAuthUserId: () => mocks.savedUserId,
 }));
 
 vi.mock('../../src/services/deleteEmptyUserService', () => ({
@@ -62,6 +67,7 @@ async function render(Page: ComponentType, state?: unknown) {
 }
 
 const nobody = () => {
+  mocks.savedUserId = null;
   Object.assign(mocks.auth, {
     user: null,
     offlineUserId: null,
@@ -71,6 +77,7 @@ const nobody = () => {
 };
 
 const signIn = (id: string, displayName = '') => {
+  mocks.savedUserId = id;
   Object.assign(mocks.auth, {
     user: { id, email: `${id}@example.com` },
     offlineUserId: null,
@@ -176,8 +183,9 @@ describe.each(pages)('$title', ({ Page, field }) => {
     expect(container.innerHTML).not.toContain('a@example.com');
   });
 
-  it('waits for the saved session before it reads that history state', async () => {
+  it('does not use it before the saved session of another User is read', async () => {
     mocks.auth.authLoading = true;
+    mocks.savedUserId = 'b';
     await render(Page, draftOfA);
     expect(container.innerHTML).not.toContain('Name of A');
     signIn('b');
@@ -188,8 +196,9 @@ describe.each(pages)('$title', ({ Page, field }) => {
 });
 
 describe('history state of the same User', () => {
-  it('is used after the saved session is back', async () => {
+  it('is used before and after the saved session is read', async () => {
     mocks.auth.authLoading = true;
+    mocks.savedUserId = 'a';
     await render(OnboardingPage, draftOfA);
     signIn('a');
     mocks.auth.authLoading = false;
@@ -209,11 +218,13 @@ describe('history state of the same User', () => {
 describe('a saved session that cannot refresh yet', () => {
   const offline = (id: string | null) => {
     nobody();
+    mocks.savedUserId = id;
     Object.assign(mocks.auth, { authLoading: false, offlineUserId: id });
   };
 
   async function reloadAsA() {
     mocks.auth.authLoading = true;
+    mocks.savedUserId = 'a';
     await render(OnboardingPage, draftOfA);
     offline('a');
     await render(OnboardingPage, draftOfA);
@@ -243,8 +254,16 @@ describe('a saved session that cannot refresh yet', () => {
     expect(input('#onboarding-name')?.value).not.toBe('Name of A');
   });
 
+  it('keeps the text when the refresh fails for good', async () => {
+    await reloadAsA();
+    Object.assign(mocks.auth, { offlineUserId: null });
+    await render(OnboardingPage, draftOfA);
+    expect(input('#onboarding-name')!.value).toBe('Name of A');
+  });
+
   it('drops the history state of another User', async () => {
     mocks.auth.authLoading = true;
+    mocks.savedUserId = 'b';
     await render(OnboardingPage, draftOfA);
     offline('b');
     await render(OnboardingPage, draftOfA);
@@ -253,6 +272,7 @@ describe('a saved session that cannot refresh yet', () => {
 
   it('gives a way back while the session is not read yet', async () => {
     mocks.auth.authLoading = true;
+    mocks.savedUserId = 'a';
     await render(OnboardingPage, draftOfA);
     expect(container.querySelector('button[aria-label]')).not.toBeNull();
   });

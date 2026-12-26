@@ -1,17 +1,15 @@
 import { useCallback, useState, type ComponentType } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { useAccountTranslation } from '../../i18n/useAccountTranslation';
+import { useLocation } from 'react-router-dom';
+import { readStoredAuthUserId } from '../../lib/storedAuthUser';
 import { useAuthSession } from '../../store/auth';
 import {
   readOnboardingDraft,
   type OnboardingDraft,
 } from '../../utils/onboardingDraft';
-import { LoadingScreen } from '../LoadingScreen';
-import { OnboardingHeader } from './OnboardingHeader';
 
 export interface OnboardingFormProps {
   draft: OnboardingDraft | null;
-  // The User the typed text belongs to, also while their saved session is offline
+  // The User the typed text belongs to, also while their session cannot refresh
   ownerId: string | null;
   // For a sign-out that the form itself runs before it leaves the page
   holdThroughSignOut: (hold: boolean) => void;
@@ -23,13 +21,10 @@ export function FormPerUser({
 }: {
   form: ComponentType<OnboardingFormProps>;
 }) {
-  const { t } = useAccountTranslation();
-  const navigate = useNavigate();
-  const { authLoading, user, offlineUserId } = useAuthSession();
-  // A saved session that cannot refresh yet is not a sign-out
-  const userId = user?.id ?? offlineUserId ?? null;
+  const { user } = useAuthSession();
+  // No User with a saved session means not read yet, or no connection: not a sign-out
+  const userId = user?.id ?? readStoredAuthUserId();
   const draft = readOnboardingDraft(useLocation().state);
-  const restoring = authLoading && !userId;
   const [owner, setOwner] = useState(() => ({
     id: draft?.userId ?? userId,
     key: 0,
@@ -41,25 +36,12 @@ export function FormPerUser({
   );
 
   // Another User ends the hold; only the signed-out state is held
-  if (!restoring && owner.id !== userId && !(owner.held && !userId)) {
+  if (owner.id !== userId && !(owner.held && !userId)) {
     setOwner({
       id: userId,
       key: owner.id === null ? owner.key : owner.key + 1,
       held: false,
     });
-  }
-
-  // Whose draft it is shows only after the saved session is back
-  if (restoring && draft?.userId) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col bg-background">
-        <OnboardingHeader
-          onBack={() => navigate('/discover', { replace: true })}
-          backLabel={t('back.discover')}
-        />
-        <LoadingScreen message={t('common:loading')} />
-      </div>
-    );
   }
 
   return (
