@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import i18n from '../i18n/i18n';
 import { queryKeys } from '../lib/queryKeys';
 import { unwrapService } from '../lib/queryResult';
+import { ownRead } from '../lib/ownRead';
 import { readStoredAuthUserId } from '../lib/storedAuthUser';
 import { useRetryOnRecovery } from '../hooks/useRetryOnRecovery';
 import {
@@ -50,8 +51,12 @@ export function useSavedListingsStore(): {
 
   const account = useQuery({
     queryKey: queryKeys.userSavedListings(userId ?? ''),
-    queryFn: async (): Promise<AccountData> => ({
-      slugs: (await unwrapService(fetchSavedSlugs(userId ?? ''))).slugs,
+    queryFn: async (context): Promise<AccountData> => ({
+      slugs: (
+        await unwrapService(
+          ownRead(context, () => fetchSavedSlugs(userId ?? '')),
+        )
+      ).slugs,
     }),
     enabled: Boolean(userId),
   });

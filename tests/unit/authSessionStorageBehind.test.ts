@@ -164,15 +164,14 @@ describe('an auth message that is ahead of storage (#802)', () => {
     expect(t.log).toEqual([]);
   });
 
-  it.each(['setItem', 'getItem'] as const)(
-    'does not wait when %s of storage is blocked',
-    async (method) => {
-      const t = await setup(null);
+  it('does not wait when storage is blocked', async () => {
+    const t = await setup(null);
+    for (const method of ['setItem', 'getItem'] as const) {
       vi.spyOn(Storage.prototype, method).mockImplementation(() => {
         throw new DOMException('blocked');
       });
-      t.message('b');
-      expect(t.log).toEqual(['setSession:b', 'hydrate:b']);
-    },
-  );
+    }
+    t.message('b');
+    expect(t.log).toEqual(['setSession:b', 'hydrate:b']);
+  });
 });

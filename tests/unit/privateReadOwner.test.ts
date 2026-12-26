@@ -66,6 +66,17 @@ vi.mock('../../src/services/paymentQrService', () => ({
   qrObjectPath: (reference: string) => reference,
 }));
 
+vi.mock('../../src/services/savedListingsService', () => ({
+  fetchSavedSlugs: via('saved'),
+  addSavedListings: vi.fn(),
+  removeSavedListing: vi.fn(),
+}));
+vi.mock('../../src/store/toast', () => ({
+  useToastActions: () => ({ showToast: vi.fn() }),
+}));
+
+const { useSavedListingsStore } =
+  await import('../../src/store/useSavedListingsStore');
 const bookings = await import('../../src/hooks/useGuestBookings');
 const host = await import('../../src/lib/hostQueries');
 const notifications = await import('../../src/hooks/useNotifications');
@@ -95,6 +106,7 @@ const answers: Record<string, unknown> = {
   unread: { count: 2, error: null },
   flags: { 'schedule-import': true },
   qr: 'https://x.test/qr.png',
+  saved: { slugs: [], error: null },
 };
 
 const reads: Array<[string, QueryKey, () => unknown]> = [
@@ -144,6 +156,7 @@ const reads: Array<[string, QueryKey, () => unknown]> = [
     () => notifications.useUnreadNotificationCount(),
   ],
   ['flags', queryKeys.featureFlags('u1'), () => useFeatureFlagsQuery()],
+  ['saved', queryKeys.userSavedListings('u1'), () => useSavedListingsStore()],
   ['qr', queryKeys.qrLink('u1', 'ref'), () => useQrImageLink('ref')],
 ];
 
