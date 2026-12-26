@@ -165,6 +165,30 @@ describe('AddEmailSection', () => {
     );
   });
 
+  it.each([
+    ['send', actions.startEmailChange],
+    ['verify', actions.verifyEmailChange],
+  ])(
+    'clears the address without a message when the User changed at %s',
+    async (step, action) => {
+      action.mockResolvedValue({
+        error: 'The signed-in User changed.',
+        ownerChanged: true,
+      });
+      mount('');
+      await sendCode('new@example.com');
+      if (step === 'verify') {
+        type('input[aria-label="Digit 1 of 6"]', '123456');
+        await submit();
+      }
+      expect(alertText()).toBe('');
+      expect(showToast).not.toHaveBeenCalled();
+      expect(
+        container.querySelector<HTMLInputElement>('#profile-add-email')!.value,
+      ).toBe('');
+    },
+  );
+
   it('goes back to the address step', async () => {
     mount('');
     await sendCode('new@example.com');

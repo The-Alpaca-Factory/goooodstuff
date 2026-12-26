@@ -39,6 +39,7 @@ function OnboardingForm({
   draft,
   draftOwner,
   holdThroughSignOut,
+  startAgain,
 }: OnboardingFormProps) {
   const { t } = useAccountTranslation();
   const location = useLocation();
@@ -104,6 +105,7 @@ function OnboardingForm({
     resendInfo: (address) =>
       t('resendInfo', { email: address.trim().toLowerCase() }),
     clearInfoOnResend: true,
+    onOwnerChanged: startAgain,
   });
 
   useEffect(() => {

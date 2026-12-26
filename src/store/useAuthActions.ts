@@ -6,7 +6,9 @@ import {
   type ReactNode,
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { getSupabase, supabase } from '../lib/supabase';
+import { LATE_SIGN_IN } from '../lib/staleAuthAnswers';
+import { readStoredAuthUserId } from '../lib/storedAuthUser';
 import { parseSafeRedirectPath } from '../utils/navigation';
 import { buildOAuthCallbackUrl, buildReturnUrl } from '../utils/oauthCallback';
 import { beginOAuthSignIn, type OAuthLoginMethod } from '../checkout/checkout';
@@ -14,13 +16,13 @@ import { authErrorText } from '../utils/authErrorText';
 import { PASSWORD_PENDING, PASSWORD_SET } from '../utils/passwordPending';
 
 type AuthResult = Promise<{ error: string | null }>;
-// ownerChanged: the signed-in User is not the one who started the change, so the screen drops what they typed
+// ownerChanged: the signed-in User is not the one who pressed the button, so the screen drops what they typed
 type ChangeResult = Promise<{ error: string | null; ownerChanged?: true }>;
 
 export interface AuthActions {
   sendEmailOtp: (email: string, redirectPath?: string | null) => AuthResult;
-  verifyEmailOtp: (email: string, token: string) => AuthResult;
-  signInWithPassword: (email: string, password: string) => AuthResult;
+  verifyEmailOtp: (email: string, token: string) => ChangeResult;
+  signInWithPassword: (email: string, password: string) => ChangeResult;
   updatePassword: (
     userId: string,
     password: string,
@@ -38,7 +40,11 @@ export interface AuthActions {
   verifyPasswordResetCode: (
     email: string,
     token: string,
-  ) => Promise<{ error: string | null; userId?: string }>;
+  ) => Promise<{
+    error: string | null;
+    userId?: string;
+    ownerChanged?: true;
+  }>;
   startEmailChange: (userId: string, email: string) => ChangeResult;
   verifyEmailChange: (
     userId: string,
@@ -123,14 +129,33 @@ async function getChangeError(
   return { error: 'The signed-in User changed.', ownerChanged: true };
 }
 
+const DROPPED = { error: null, ownerChanged: true } as const;
+
+// False when another User signed in since the press, so the request must not be sent
+async function isStillFor(pressed: string | null): Promise<boolean> {
+  // A first load of the client can be slow, and the request only leaves after it
+  await getSupabase().catch(() => undefined);
+  const now = readStoredAuthUserId();
+  return now === null || now === pressed;
+}
+
 export function useAuthActions(): AuthActions {
   const applySignedInSession = useContext(SignInSessionContext);
   if (!applySignedInSession) {
     throw new Error('useAuthActions must be used within an AuthProvider');
   }
 
-  return useMemo<AuthActions>(
-    () => ({
+  return useMemo<AuthActions>(() => {
+    // The tab shows who is signed in now, also when no auth listener told it
+    const drop = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session && data.session.user.id === readStoredAuthUserId()) {
+        await applySignedInSession(data.session);
+      }
+      return DROPPED;
+    };
+
+    return {
       async sendEmailOtp(email, redirectPath) {
         const trimmed = email.trim().toLowerCase();
         const { error } = await supabase.auth.signInWithOtp({
@@ -147,11 +172,13 @@ export function useAuthActions(): AuthActions {
       async verifyEmailOtp(email, token) {
         const trimmedEmail = email.trim().toLowerCase();
         const trimmedToken = token.trim().replace(/\s+/g, '');
+        if (!(await isStillFor(readStoredAuthUserId()))) return drop();
         const { data, error } = await supabase.auth.verifyOtp({
           email: trimmedEmail,
           token: trimmedToken,
           type: 'email',
         });
+        if (error?.message === LATE_SIGN_IN) return drop();
         if (error) return { error: authErrorText(error) };
         if (data.session?.user) await applySignedInSession(data.session);
         return { error: null };
@@ -159,10 +186,12 @@ export function useAuthActions(): AuthActions {
 
       async signInWithPassword(email, password) {
         const trimmedEmail = email.trim().toLowerCase();
+        if (!(await isStillFor(readStoredAuthUserId()))) return drop();
         const { data, error } = await supabase.auth.signInWithPassword({
           email: trimmedEmail,
           password,
         });
+        if (error?.message === LATE_SIGN_IN) return drop();
         if (error) return { error: authErrorText(error) };
         if (data.session?.user) await applySignedInSession(data.session);
         return { error: null };
@@ -211,11 +240,13 @@ export function useAuthActions(): AuthActions {
       },
 
       async verifyPasswordResetCode(email, token) {
+        if (!(await isStillFor(readStoredAuthUserId()))) return drop();
         const { data, error } = await supabase.auth.verifyOtp({
           email: email.trim().toLowerCase(),
           token: token.trim().replace(/\s+/g, ''),
           type: 'recovery',
         });
+        if (error?.message === LATE_SIGN_IN) return drop();
         if (error) return { error: authErrorText(error) };
         if (data.session?.user) await applySignedInSession(data.session);
         return { error: null, userId: data.session?.user.id };
@@ -228,7 +259,10 @@ export function useAuthActions(): AuthActions {
         const { error } = await supabase.auth.updateUser({
           email: email.trim().toLowerCase(),
         });
-        return { error: error ? authErrorText(error) : null };
+        if (!error) return { error: null };
+        const changed = await getChangeError(userId);
+        if (changed?.ownerChanged) return changed;
+        return { error: authErrorText(error) };
       },
 
       async verifyEmailChange(userId, email, token) {
@@ -240,6 +274,7 @@ export function useAuthActions(): AuthActions {
           token: token.trim().replace(/\s+/g, ''),
           type: 'email_change',
         });
+        if (error?.message === LATE_SIGN_IN) return drop();
         if (error) return { error: authErrorText(error) };
         // Reads the profile again: the database has copied the confirmed address to it
         if (data.session?.user) await applySignedInSession(data.session);
@@ -274,7 +309,6 @@ export function useAuthActions(): AuthActions {
         });
         return { error: error ? authErrorText(error) : null };
       },
-    }),
-    [applySignedInSession],
-  );
+    };
+  }, [applySignedInSession]);
 }

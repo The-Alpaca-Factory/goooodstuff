@@ -54,3 +54,74 @@ export function dropStaleUserAnswers(
     });
   };
 }
+
+export const LATE_SIGN_IN = 'Another User signed in before the answer';
+
+function isSignInRequest(url: URL): boolean {
+  return (
+    url.pathname.endsWith('/auth/v1/verify') ||
+    (url.pathname.endsWith('/auth/v1/token') &&
+      url.searchParams.get('grant_type') === 'password')
+  );
+}
+
+// auth-js saves the session of a sign-in answer itself, so a late one must be stopped here
+export function dropLateSignIns(
+  doFetch: typeof fetch,
+  savedUserId: () => string | null,
+): typeof fetch {
+  // With site data blocked nothing is saved, and only this tells who signed in last
+  let lastSignedIn: string | null = null;
+  return async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (!isSignInRequest(url)) return doFetch(input, init);
+    const signedInUser = () => savedUserId() ?? lastSignedIn;
+    const before = signedInUser();
+    const emailChange = String(init?.body).includes('"type":"email_change"');
+    const response = await doFetch(input, init);
+    // Read the body first, so nothing can sign in between this check and auth-js saving
+    const body = await response.text();
+    const answer = parseSessionAnswer(body);
+    const now = signedInUser();
+    // An email change needs its User still signed in; a sign-in may also follow a session that was removed
+    const late =
+      now !== before &&
+      (emailChange || (now !== null && now !== answer.userId));
+    if (late) {
+      // Ends only the session in this answer. It is never saved, so it must not stay usable.
+      if (answer.accessToken) {
+        const headers = new Headers(init?.headers);
+        headers.set('Authorization', `Bearer ${answer.accessToken}`);
+        void doFetch(new URL('logout?scope=local', url).href, {
+          method: 'POST',
+          headers,
+        }).catch(() => undefined);
+      }
+      throw new Error(LATE_SIGN_IN);
+    }
+    if (answer.accessToken) lastSignedIn = answer.userId;
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
+  };
+}
+
+function parseSessionAnswer(body: string): {
+  accessToken: string | null;
+  userId: string | null;
+} {
+  try {
+    const { access_token: token, user } = JSON.parse(body) as {
+      access_token?: unknown;
+      user?: { id?: unknown };
+    };
+    return {
+      accessToken: typeof token === 'string' ? token : null,
+      userId: typeof user?.id === 'string' ? user.id : null,
+    };
+  } catch {
+    return { accessToken: null, userId: null };
+  }
+}
