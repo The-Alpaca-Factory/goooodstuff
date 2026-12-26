@@ -291,6 +291,7 @@ describe('T33 (#658): a Host removes a Session', () => {
       return updateListingWithSessions(
         listing.id!,
         {
+          ownerId: host.id,
           ...buildWizardSubmissionInput(
             { ...values, sessionTimes, description: 'New description.' },
             'published',

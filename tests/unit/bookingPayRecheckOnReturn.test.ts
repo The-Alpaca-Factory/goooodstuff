@@ -25,7 +25,11 @@ vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => mocks.store,
 }));
 vi.mock('../../src/store/auth', () => ({
-  useAuthSession: () => ({ authLoading: false, user: { id: 'u1' } }),
+  useAuthSession: () => ({
+    authLoading: false,
+    user: { id: 'u1' },
+    getUserId: () => 'u1',
+  }),
   useAccount: () => ({ dbProfile: null, refreshProfileAndStudio: vi.fn() }),
 }));
 vi.mock('../../src/services/listingsService', () => ({

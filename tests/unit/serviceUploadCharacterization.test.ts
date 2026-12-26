@@ -42,7 +42,7 @@ const png = (name = 'x.png', type = 'image/png') =>
 describe('transfer slip upload path and MIME (characterization)', () => {
   const run = async (file: File | string, name: string) => {
     const { client, uploads } = fakeClient();
-    const res = await uploadTransferSlip(file, name, client);
+    const res = await uploadTransferSlip('user-1', file, name, client);
     return { res, upload: uploads[0] };
   };
 
@@ -93,9 +93,15 @@ describe('transfer slip upload path and MIME (characterization)', () => {
 describe('listing asset upload path and MIME (characterization)', () => {
   const run = async (file: File | string, name: string) => {
     const { client, uploads } = fakeClient();
-    const res = await uploadListingAsset('listing-covers', file, name, {
-      client,
-    });
+    const res = await uploadListingAsset(
+      'user-1',
+      'listing-covers',
+      file,
+      name,
+      {
+        client,
+      },
+    );
     return { res, upload: uploads[0] };
   };
 

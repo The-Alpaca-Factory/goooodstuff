@@ -168,6 +168,7 @@ describe('0-photo Draft mapping & multi-category write payload', () => {
     });
 
     const input: HostListingInput = {
+      ownerId: 'u1',
       title: 'Clay Night',
       categories: ['Food', 'Craft'],
       customCategories: ['Matcha', 'Ceramics'],
@@ -252,6 +253,7 @@ describe('One-way Draft -> Published lifecycle', () => {
     const res = await updateListingWithSessions(
       'l1',
       {
+        ownerId: 'u1',
         title: 'Clay',
         category: 'Craft',
         neighborhood: 'Ari',
@@ -291,6 +293,7 @@ describe('One-way Draft -> Published lifecycle', () => {
     const res = await updateListingWithSessions(
       'l-new',
       {
+        ownerId: 'u1',
         title: 'Draft Edit',
         category: 'Craft',
         neighborhood: 'Ari',

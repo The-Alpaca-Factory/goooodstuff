@@ -9,6 +9,7 @@ import {
 } from '../../services/bookingsService';
 import { readSlipRef, requestSlipCheck } from '../../services/slipCheckService';
 import { canReplaceSlip, guestSlipState } from '../../utils/slipCheck';
+import { useAuthSession } from '../../store/auth';
 import { setUpdateUploading } from '../../pwa/updateState';
 import { compressSlipImage } from '../../utils/transferSlipImage';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
@@ -35,6 +36,7 @@ export function SlipCheckPanel({
 }: SlipCheckPanelProps) {
   const offline = !useOnline();
   const { t } = useBookingTranslation();
+  const { user, getUserId } = useAuthSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,11 +52,17 @@ export function SlipCheckPanel({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    // Taken before any wait: this slip is only for the User who picked it
+    const ownerId = user?.id ?? '';
     setBusy(true);
     setError(null);
     try {
       const slip = await compressSlipImage(file);
-      const upload = await uploadTransferSlip(slip.blob, slip.filename);
+      const upload = await uploadTransferSlip(
+        ownerId,
+        slip.blob,
+        slip.filename,
+      );
       if (upload.error || !upload.path) {
         throw new Error(
           knownBookingError(upload.error, 'Could not upload the new slip.'),
@@ -69,6 +77,8 @@ export function SlipCheckPanel({
       await requestSlipCheck(booking.id);
       await onReplaced();
     } catch (err) {
+      // The next User must not see a message about this slip
+      if (getUserId() !== ownerId) return;
       setError(
         knownBookingError(
           err instanceof Error ? err.message : null,

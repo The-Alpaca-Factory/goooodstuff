@@ -198,6 +198,7 @@ describe('issue 193 domain & service mappers', () => {
 
     const res = await createListingWithSessions(
       {
+        ownerId: 'u1',
         title: 'Ari Tufting',
         category: 'Craft',
         neighborhood: 'Ari',

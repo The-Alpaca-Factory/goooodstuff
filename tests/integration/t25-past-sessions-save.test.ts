@@ -134,7 +134,10 @@ describe('T25 (#637): saving a Published Listing with only past Sessions', () =>
 
     const saved = await updateListingWithSessions(
       read.listing!.id!,
-      buildWizardSubmissionInput(values, 'published', read.studio),
+      {
+        ownerId: host.id,
+        ...buildWizardSubmissionInput(values, 'published', read.studio),
+      },
       { client: host.client },
     );
     expect(saved.error).toBeNull();
@@ -163,6 +166,7 @@ describe('T25 (#637): saving a Published Listing with only past Sessions', () =>
       return updateListingWithSessions(
         listing.id!,
         {
+          ownerId: host.id,
           ...buildWizardSubmissionInput(next, 'published', read.studio),
           loadedSessions: listing.sessions!.map(({ id, startsAt }) => ({
             id,
