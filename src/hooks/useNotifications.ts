@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthSession } from '../store/auth';
 import { queryKeys } from '../lib/queryKeys';
 import { unwrapService } from '../lib/queryResult';
+import { NOT_OWNER_ERROR } from '../services/serviceHelpers';
 import {
   fetchMyNotifications,
   fetchUnreadNotificationCount,
@@ -45,7 +46,7 @@ interface Snapshot {
   count: number | undefined;
 }
 
-// Updates the list and the count at once; onError restores the snapshot
+// Updates the list and the count at once; a failure restores the snapshot
 export type MarkReadFailure = 'markOneFailed' | 'markAllFailed';
 
 export function useMarkNotificationsRead(
@@ -54,15 +55,17 @@ export function useMarkNotificationsRead(
   const queryClient = useQueryClient();
   const { user } = useAuthSession();
   const userId = user?.id ?? '';
-  const listKey = queryKeys.userNotifications(userId);
-  const countKey = queryKeys.userUnreadNotificationCount(userId);
 
+  // The owner travels with each mutation: its callbacks can run after the tab shows another User
   const optimistic = async (
+    ownerId: string,
     apply: (list: NotificationItem[]) => NotificationItem[],
     clearAll = false,
   ) => {
+    const listKey = queryKeys.userNotifications(ownerId);
+    const countKey = queryKeys.userUnreadNotificationCount(ownerId);
     await queryClient.cancelQueries({
-      queryKey: queryKeys.userNotificationsScope(userId),
+      queryKey: queryKeys.userNotificationsScope(ownerId),
     });
     const snapshot: Snapshot = {
       list: queryClient.getQueryData<NotificationItem[]>(listKey),
@@ -85,39 +88,54 @@ export function useMarkNotificationsRead(
     return snapshot;
   };
 
-  const rollback = (snapshot: Snapshot | undefined) => {
-    if (!snapshot) return;
-    queryClient.setQueryData(listKey, snapshot.list);
-    queryClient.setQueryData(countKey, snapshot.count);
+  const fail = (
+    error: Error,
+    ownerId: string,
+    snapshot: Snapshot | undefined,
+    failure: MarkReadFailure,
+  ) => {
+    if (error.message === NOT_OWNER_ERROR) return;
+    if (snapshot) {
+      queryClient.setQueryData(
+        queryKeys.userNotifications(ownerId),
+        snapshot.list,
+      );
+      queryClient.setQueryData(
+        queryKeys.userUnreadNotificationCount(ownerId),
+        snapshot.count,
+      );
+    }
+    onFailure(failure);
   };
 
-  const settle = () =>
+  const settle = (ownerId: string) =>
     queryClient.invalidateQueries({
-      queryKey: queryKeys.userNotificationsScope(userId),
+      queryKey: queryKeys.userNotificationsScope(ownerId),
     });
 
   const markOne = useMutation({
-    mutationFn: async (id: string) => unwrapService(markNotificationRead(id)),
-    onMutate: (id: string) => {
+    mutationFn: async ({ ownerId, id }: { ownerId: string; id: string }) =>
+      unwrapService(markNotificationRead(ownerId, id)),
+    onMutate: ({ ownerId, id }) => {
       const readAt = new Date().toISOString();
-      return optimistic((list) =>
+      return optimistic(ownerId, (list) =>
         list.map((item) =>
           item.id === id && item.readAt === null ? { ...item, readAt } : item,
         ),
       );
     },
-    onError: (_error, _id, snapshot) => {
-      rollback(snapshot);
-      onFailure('markOneFailed');
-    },
-    onSettled: settle,
+    onError: (error, { ownerId }, snapshot) =>
+      fail(error, ownerId, snapshot, 'markOneFailed'),
+    onSettled: (_data, _error, { ownerId }) => settle(ownerId),
   });
 
   const markAll = useMutation({
-    mutationFn: async () => unwrapService(markAllNotificationsRead()),
-    onMutate: () => {
+    mutationFn: async (ownerId: string) =>
+      unwrapService(markAllNotificationsRead(ownerId)),
+    onMutate: (ownerId: string) => {
       const readAt = new Date().toISOString();
       return optimistic(
+        ownerId,
         (list) =>
           list.map((item) =>
             item.readAt === null ? { ...item, readAt } : item,
@@ -125,14 +143,20 @@ export function useMarkNotificationsRead(
         true,
       );
     },
-    onError: (_error, _vars, snapshot) => {
-      rollback(snapshot);
-      onFailure('markAllFailed');
-    },
-    onSettled: settle,
+    onError: (error, ownerId, snapshot) =>
+      fail(error, ownerId, snapshot, 'markAllFailed'),
+    onSettled: (_data, _error, ownerId) => settle(ownerId),
   });
 
-  return { markOne, markAll };
+  return {
+    markOne: {
+      mutate: (id: string) => markOne.mutate({ ownerId: userId, id }),
+    },
+    markAll: {
+      mutate: () => markAll.mutate(userId),
+      isPending: markAll.isPending,
+    },
+  };
 }
 
 function unreadOf(list: NotificationItem[]): number {

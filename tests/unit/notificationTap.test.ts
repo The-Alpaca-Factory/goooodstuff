@@ -35,6 +35,7 @@ vi.mock('../../src/services/notificationsService', () => ({
   markAllNotificationsRead: mocks.markAllNotificationsRead,
 }));
 
+import { NOT_OWNER_ERROR } from '../../src/services/serviceHelpers';
 import NotificationsPage from '../../src/pages/NotificationsPage';
 
 const item = (over: Partial<NotificationItem>): NotificationItem => ({
@@ -137,7 +138,7 @@ describe('Notification tap', () => {
 
     await click(container.querySelector('[data-unread] button')!);
 
-    expect(mocks.markNotificationRead).toHaveBeenCalledWith('n1');
+    expect(mocks.markNotificationRead).toHaveBeenCalledWith('u1', 'n1');
     expect(mocks.showToast).toHaveBeenCalledWith(
       'Could not mark the notification as read. Please try again.',
     );
@@ -164,13 +165,24 @@ describe('Notification tap', () => {
     await act(async () => resolve({ error: null }));
   });
 
+  it('says nothing when the read is refused for another User', async () => {
+    mocks.markNotificationRead.mockResolvedValue({ error: NOT_OWNER_ERROR });
+    await mount([item({ bookingId: null })]);
+
+    await click(container.querySelector('[data-unread] button')!);
+
+    expect(mocks.showToast).not.toHaveBeenCalledWith(
+      'Could not mark the notification as read. Please try again.',
+    );
+  });
+
   it('marks read and shows the unavailable message when the link is gone', async () => {
     mocks.markNotificationRead.mockResolvedValue({ error: null });
     await mount([item({ bookingId: null, hasBookingLink: false })]);
 
     await click(container.querySelector('[data-unread] button')!);
 
-    expect(mocks.markNotificationRead).toHaveBeenCalledWith('n1');
+    expect(mocks.markNotificationRead).toHaveBeenCalledWith('u1', 'n1');
     expect(mocks.showToast).toHaveBeenCalledWith(
       'This item is no longer available.',
     );

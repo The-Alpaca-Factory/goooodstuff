@@ -69,7 +69,7 @@ function HostVerifyForm() {
       }
 
       // The Host cannot act on a failed Admin email; the Studio still appears in the Admin queue
-      const res = await submitStudioVerification({
+      const res = await submitStudioVerification(user?.id ?? '', {
         verificationLink: validated.verificationLink,
         verificationNote: validated.verificationNote,
         contact: validated.contact,

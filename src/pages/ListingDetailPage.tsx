@@ -10,6 +10,7 @@ import {
 } from '../services/listingPrefetch';
 import { queryKeys } from '../lib/queryKeys';
 import { unwrapService } from '../lib/queryResult';
+import { NOT_OWNER_ERROR } from '../services/serviceHelpers';
 import {
   fetchListingReviews,
   getReviewEligibility,
@@ -174,6 +175,7 @@ export default function ListingDetailPage() {
       }
 
       const { review, error } = await submitListingReview(
+        userId,
         listingId,
         rating,
         comment,
@@ -181,7 +183,7 @@ export default function ListingDetailPage() {
 
       if (error || !review) {
         const msg = error ?? 'Could not submit your review. Please try again.';
-        showToast(reviewErrorText(msg));
+        if (msg !== NOT_OWNER_ERROR) showToast(reviewErrorText(msg));
         return { error: msg };
       }
 
@@ -241,7 +243,7 @@ export default function ListingDetailPage() {
       showToast(reviewThanksText());
       return { error: null };
     },
-    [listingId, listingSlug, eligibilityKey, queryClient, showToast],
+    [userId, listingId, listingSlug, eligibilityKey, queryClient, showToast],
   );
 
   if (!listing && listingLoading) {

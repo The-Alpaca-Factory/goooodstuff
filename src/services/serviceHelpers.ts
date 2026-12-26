@@ -11,6 +11,9 @@ export function resolveClient(options?: { client?: DbClient }): DbClient {
   return options?.client ?? supabase;
 }
 
+// The screen shows nothing for this one: the User who pressed the button is gone
+export const NOT_OWNER_ERROR = 'Sign in again to continue.';
+
 // The session is checked because an Admin passes RLS for every User
 export async function getOwnerError(
   client: DbClient,

@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { DbClient } from '../lib/supabase';
-import { unwrapJoin } from './serviceHelpers';
+import { getOwnerError, NOT_OWNER_ERROR, unwrapJoin } from './serviceHelpers';
 import { rowsFrom, type Result } from './typedSupabase';
 import type { NotificationItem } from '../utils/notificationText';
 
@@ -82,16 +82,22 @@ export async function fetchUnreadNotificationCount(
 }
 
 export async function markNotificationRead(
+  ownerId: string,
   id: string,
   client: DbClient = supabase,
 ): Promise<Result> {
+  const ownerError = await getOwnerError(client, ownerId, NOT_OWNER_ERROR);
+  if (ownerError) return { error: ownerError };
   const { error } = await client.rpc('mark_notification_read', { p_id: id });
   return { error: error?.message ?? null };
 }
 
 export async function markAllNotificationsRead(
+  ownerId: string,
   client: DbClient = supabase,
 ): Promise<Result> {
+  const ownerError = await getOwnerError(client, ownerId, NOT_OWNER_ERROR);
+  if (ownerError) return { error: ownerError };
   const { error } = await client.rpc('mark_all_notifications_read');
   return { error: error?.message ?? null };
 }

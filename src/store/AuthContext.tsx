@@ -125,11 +125,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       onOfflineSession: setOfflineUserId,
       signInStamp: () => signInRef.current,
+      userId: getUserId,
       onConnectionFailed: (run) => setConnectRetry(run ? { run } : null),
       onForcedSignOut: () => setForcedSignOutCount((n) => n + 1),
       onSettled: () => setSessionLoading(false),
     });
-  }, [hydrateForUser, changeSession]);
+  }, [hydrateForUser, changeSession, getUserId]);
 
   const applySignedInSession = useCallback(
     async (nextSession: Session) => {

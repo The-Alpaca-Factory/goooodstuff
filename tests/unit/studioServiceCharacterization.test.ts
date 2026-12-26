@@ -148,7 +148,7 @@ describe('submitStudioVerification', () => {
       acceptedAt: 'now',
     }));
     const { client, calls } = recordingClient(responder());
-    const res = await submitStudioVerification(INPUT, {
+    const res = await submitStudioVerification('u1', INPUT, {
       client,
       emailTransport: { send },
       adminEmail: 'admin@x.co',
@@ -223,6 +223,7 @@ describe('submitStudioVerification', () => {
       }),
     );
     await submitStudioVerification(
+      'u1',
       { ...INPUT, contact: '' },
       { client, emailTransport: { send }, adminEmail: 'a@x.co' },
     );
@@ -237,6 +238,7 @@ describe('submitStudioVerification', () => {
   it('skips the contact update when there is no contact', async () => {
     const { client, calls } = recordingClient(responder());
     await submitStudioVerification(
+      'u1',
       { ...INPUT, contact: '' },
       { client, emailTransport: undefined },
     );
@@ -247,7 +249,7 @@ describe('submitStudioVerification', () => {
     const throwing = recordingClient(responder());
     expect(
       (
-        await submitStudioVerification(INPUT, {
+        await submitStudioVerification('u1', INPUT, {
           client: throwing.client,
           emailTransport: {
             send: async () => {
@@ -262,7 +264,7 @@ describe('submitStudioVerification', () => {
     const noRecipient = recordingClient(responder());
     expect(
       (
-        await submitStudioVerification(INPUT, {
+        await submitStudioVerification('u1', INPUT, {
           client: noRecipient.client,
           emailTransport: { send: vi.fn() },
           adminEmail: ' ',
@@ -272,7 +274,9 @@ describe('submitStudioVerification', () => {
 
     notifyPost.mockResolvedValueOnce({ sent: true });
     const sent = recordingClient(responder());
-    const res = await submitStudioVerification(INPUT, { client: sent.client });
+    const res = await submitStudioVerification('u1', INPUT, {
+      client: sent.client,
+    });
     expect(res.notification).toEqual({ sent: true, mode: 'worker' });
     expect(notifyPost).toHaveBeenCalledWith({
       json: { event: 'host_applied', studioId: 's1', isResubmission: false },
@@ -280,22 +284,22 @@ describe('submitStudioVerification', () => {
 
     notifyPost.mockResolvedValueOnce({ sent: false, mode: 'dry-run' });
     expect(
-      (await submitStudioVerification(INPUT, { client: sent.client }))
+      (await submitStudioVerification('u1', INPUT, { client: sent.client }))
         .notification,
     ).toEqual({ sent: false, mode: 'dry-run' });
     notifyPost.mockResolvedValueOnce({ sent: false, mode: 'other' });
     expect(
-      (await submitStudioVerification(INPUT, { client: sent.client }))
+      (await submitStudioVerification('u1', INPUT, { client: sent.client }))
         .notification,
     ).toEqual(skipped);
     notifyPost.mockRejectedValueOnce(new Error('api down'));
     expect(
-      (await submitStudioVerification(INPUT, { client: sent.client }))
+      (await submitStudioVerification('u1', INPUT, { client: sent.client }))
         .notification,
     ).toEqual({ sent: false, mode: 'dry-run', error: 'api down' });
     notifyPost.mockRejectedValueOnce('nope');
     expect(
-      (await submitStudioVerification(INPUT, { client: sent.client }))
+      (await submitStudioVerification('u1', INPUT, { client: sent.client }))
         .notification,
     ).toEqual({
       sent: false,
@@ -307,7 +311,7 @@ describe('submitStudioVerification', () => {
   it('returns each early error with a skipped notification', async () => {
     const run = async (o: Parameters<typeof responder>[0], user = 'u1') => {
       const r = recordingClient(responder(o), user === 'u1' ? 'u1' : null);
-      const res = await submitStudioVerification(INPUT, {
+      const res = await submitStudioVerification('u1', INPUT, {
         client: r.client,
         emailTransport: { send: vi.fn() },
       });
@@ -320,7 +324,7 @@ describe('submitStudioVerification', () => {
     });
 
     expect(
-      (await submitStudioVerification({ ...INPUT, verificationLink: '' }))
+      (await submitStudioVerification('u1', { ...INPUT, verificationLink: '' }))
         .studio,
     ).toBeNull();
     expect((await run({}, 'none')).res).toEqual(
@@ -349,7 +353,7 @@ describe('submitStudioVerification', () => {
 
   it('keeps the private-fields error but still returns the notification', async () => {
     const { client } = recordingClient(responder({ rpc: fail('rpc failed') }));
-    const res = await submitStudioVerification(INPUT, {
+    const res = await submitStudioVerification('u1', INPUT, {
       client,
       emailTransport: {
         send: vi.fn(
