@@ -12,6 +12,7 @@ import { LanguageSection } from '../components/profile/LanguageSection';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { ProfileLoadError } from '../components/profile/ProfileLoadError';
 import { requiresUserSignIn } from '../utils/authStatus';
+import { readStoredAuthUserId } from '../lib/storedAuthUser';
 import { NavDrawer } from '../components/NavDrawer';
 import { AddEmailSection } from '../components/profile/AddEmailSection';
 import { AnalyticsSection } from '../components/profile/AnalyticsSection';
@@ -49,8 +50,13 @@ export default function ProfilePage() {
   const { t } = useProfileTranslation();
   const areaName = useNeighborhoodLabel();
 
+  // Before the first session read, only the saved session tells whose the stored profile is
+  const foreignProfile =
+    Boolean(profile.id) && profile.id !== (user?.id ?? readStoredAuthUserId());
+
   // The store keeps the placeholder profile until its hydration effect has run for this User
   const showLoading =
+    foreignProfile ||
     profileStatus === 'loading' ||
     (profileStatus === 'ready' && Boolean(user) && profile.id !== user?.id);
 

@@ -99,6 +99,7 @@ function setAuth(patch: Record<string, unknown> = {}) {
   mocks.auth = {
     authLoading: false,
     user: { id: 'u1' },
+    getUserId: () => 'u1',
     dbProfile: { is_admin: true },
     ...patch,
   };
