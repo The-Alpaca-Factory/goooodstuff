@@ -318,7 +318,7 @@ describe('a Listing save with an inline image', () => {
         const { client, calls } = database('b');
         const result = await run(input(extra), withStorage(client) as never);
 
-        expect(result.error).toBe('Please sign in before uploading files.');
+        expect(result.error).toMatch(/^Please sign in/);
         expect(mocks.uploads).toEqual([]);
         expect(writes(calls)).toEqual([]);
       },
@@ -344,5 +344,49 @@ describe('a Listing save with an inline image', () => {
       expect(mocks.uploads).toHaveLength(1);
       expect(writes(calls)).toEqual([]);
     });
+  });
+
+  describe.each(Object.entries(save))('%s with no inline image', (_, run) => {
+    it.each(next)('writes nothing when %s is signed in', async (_who, id) => {
+      const { client, calls } = database(id as string);
+      const result = await run(input({}), client as never);
+
+      expect(result.error).toMatch(/^Please sign in/);
+      expect(writes(calls)).toEqual([]);
+    });
+  });
+
+  it('keeps the Listing out of the next User’s Studio', async () => {
+    // The User changes before the Studio read, so the Studio found is B's
+    const { client, calls } = database('b');
+    const result = await createListingWithSessions(input({}), {
+      client: client as never,
+    });
+
+    expect(result).toEqual({
+      listing: null,
+      error: 'Please sign in to save your listing.',
+    });
+    expect(calls.map((call) => call.target)).toEqual(['from:studios']);
+  });
+
+  it('does not write when the User changes during a read', async () => {
+    const { client, calls } = database('a');
+    const read = vi.mocked(client.from).getMockImplementation()!;
+    vi.mocked(client.from).mockImplementation((table) => {
+      if (String(table) === 'sessions') {
+        vi.mocked(client.auth.getSession).mockResolvedValue({
+          data: { session: { user: { id: 'b' } } },
+          error: null,
+        } as never);
+      }
+      return read(table);
+    });
+    const result = await updateListingWithSessions('l1', input({}), {
+      client: client as never,
+    });
+
+    expect(result.error).toBe('Please sign in to save your listing.');
+    expect(writes(calls)).toEqual([]);
   });
 });

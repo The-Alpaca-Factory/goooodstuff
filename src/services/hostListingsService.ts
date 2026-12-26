@@ -63,7 +63,7 @@ export type { HostSessionInput };
 export type LoadedSession = Pick<Session, 'id' | 'startsAt'>;
 
 export interface HostListingInput {
-  // The User who pressed save: an inline image is uploaded only for them
+  // The User who pressed save: the Listing and its images are written only for them
   ownerId: string;
   slug?: string;
   title: string;
@@ -385,6 +385,7 @@ function normalizeDesiredSessions(input: HostListingInput): HostSessionInput[] {
   return [];
 }
 
+const SAVE_SIGN_IN_MESSAGE = 'Please sign in to save your listing.';
 const SESSION_TOO_SHORT = 'A Session must last at least 30 minutes';
 
 // The database refuses these, and the Listing is written first, so they are refused before any write
@@ -914,20 +915,14 @@ async function buildPayloadWithUploads(
     return { payload: null, error: resolvedQrRes.error };
   }
 
-  // The User can change during an upload, and the Listing must not be written then
-  const uploaded = [
-    ...input.images.map((image) => image.url),
-    input.promptPayQr?.qrImageUrl,
-  ].some((url) => url?.trim().startsWith('data:'));
-  if (uploaded) {
-    const ownerError = await getOwnerError(
-      client,
-      input.ownerId,
-      'Please sign in before uploading files.',
-    );
-    if (ownerError) {
-      return { payload: null, error: ownerError };
-    }
+  // Asked last, just before the first write: the User can change during any wait
+  const ownerError = await getOwnerError(
+    client,
+    input.ownerId,
+    SAVE_SIGN_IN_MESSAGE,
+  );
+  if (ownerError) {
+    return { payload: null, error: ownerError };
   }
 
   return {
@@ -1019,6 +1014,11 @@ export async function createListingWithSessions(
   const owned = await requireOwnedStudio(client);
   if (owned.error !== null) {
     return { listing: null, error: owned.error };
+  }
+
+  // The Studio comes from the session, so a changed User would get this Listing in theirs
+  if (owned.userId !== input.ownerId) {
+    return { listing: null, error: SAVE_SIGN_IN_MESSAGE };
   }
 
   const desiredSessions = normalizeDesiredSessions(input);
