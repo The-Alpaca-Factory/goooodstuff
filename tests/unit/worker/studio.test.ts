@@ -355,10 +355,38 @@ describe('handleStudioRequest', () => {
     vi.restoreAllMocks();
   });
 
-  it('reads nothing for another path or method', async () => {
+  it('reads nothing for another method', async () => {
     const fetcher = supabase([STUDIO]);
-    expect((await open(fetcher, '/studios/a/b')).html).toBe(PAGE);
-    await open(fetcher, '/studios/clay-room', { method: 'HEAD' });
+    await open(fetcher, '/studios/clay-room', { method: 'POST' });
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('gives a 404 for a Studio the public cannot see, also for HEAD', async () => {
+    for (const method of ['GET', 'HEAD']) {
+      const { res, html } = await open(supabase([]), '/studios/clay-room', {
+        method,
+      });
+      expect(res.status).toBe(404);
+      expect(html).toBe(PAGE);
+    }
+  });
+
+  it('gives a 404 with no read for an address no Studio can have', async () => {
+    const fetcher = supabase([STUDIO]);
+    for (const path of ['/studios', '/studios/a/b', '/studios/Clay_Room']) {
+      expect((await open(fetcher, path)).res.status, path).toBe(404);
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('keeps 200 when a read fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const failing of ['/studios?', '/public_listings?']) {
+      const { res } = await open(async (input) =>
+        String(input).includes(failing) ? json({}, 500) : json([STUDIO]),
+      );
+      expect(res.status, failing).toBe(200);
+    }
+    vi.restoreAllMocks();
   });
 });

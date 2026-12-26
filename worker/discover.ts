@@ -10,7 +10,7 @@ import {
   PUBLIC_LISTINGS_VIEW,
   buildDiscoverListingsParams,
 } from '../src/services/listingCardQuery';
-import { appShellUrl, fetchAppShell } from './appShell';
+import { appShellUrl, asNotFound, fetchAppShell } from './appShell';
 import { withBrandPreview } from './brandPreview';
 import { renderDiscoverFirstScreen } from './discoverMarkup';
 import { ANONYMOUS_DISTINCT_ID, evaluateFlags } from './featureFlags';
@@ -259,6 +259,16 @@ export async function fetchLocalizedShell(
   return page.ok && page.headers.get('content-type')?.includes('text/html')
     ? withLanguage(page, language)
     : page;
+}
+
+// No conditional headers: a 304 would keep the browser on an older 200 answer.
+export async function fetchNotFoundShell(
+  req: Request,
+  env: Pick<Env, 'ASSETS'>,
+  language: Language,
+): Promise<Response> {
+  const page = await env.ASSETS.fetch(plainRequest(req));
+  return asNotFound(withLanguage(page, language));
 }
 
 export async function handleRootRequest(

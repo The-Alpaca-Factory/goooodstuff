@@ -33,6 +33,11 @@ const common: SameKeys<typeof en> = {
     'Phra Nakhon': 'พระนคร',
   },
   loading: 'กำลังโหลด...',
+  notFoundPage: {
+    title: 'ไม่พบหน้านี้',
+    body: 'ไม่มีหน้าตามที่อยู่นี้',
+    back: 'กลับไปหน้าสำรวจ',
+  },
   justAMoment: 'รอสักครู่…',
   errors: {
     network: 'กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง',

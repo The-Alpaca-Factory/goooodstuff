@@ -37,3 +37,11 @@ export function missingFileResponse(): Response {
     },
   });
 }
+
+// The app still loads and shows its own screen; only the status says there is no such page.
+export function asNotFound(page: Response): Response {
+  if (!page.ok) return page;
+  const headers = new Headers(page.headers);
+  headers.delete('etag');
+  return new Response(page.body, { status: 404, headers });
+}
