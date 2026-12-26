@@ -24,12 +24,20 @@ import {
 import { SignInSessionProvider } from './useAuthActions';
 import { startAuthSession } from './authSession';
 import { clearCheckoutSignIn } from '../checkout/checkout';
+import {
+  confirmDeviceUser,
+  readDeviceUser,
+  signOutDeviceUser,
+} from '../checkout/checkoutOwner';
 import { invalidateHostStudioReads } from '../lib/hostQueries';
 import { useUserQueryCleanup } from './useUserQueryCleanup';
 import { createProfileReadOrder } from './profileReadOrder';
 import { offlineBookings } from '../lib/offlineBookings';
 import { withTimeout } from '../utils/withTimeout';
-import { removeStoredAuthSession } from '../lib/storedAuthUser';
+import {
+  readStoredAuthUserId,
+  removeStoredAuthSession,
+} from '../lib/storedAuthUser';
 import { connectivity } from '../lib/connectivity';
 import { reloadOnce } from '../pwa/reload';
 
@@ -59,12 +67,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const changeSession = useCallback(
     (next: Session | null) => {
       const nextId = next?.user.id ?? null;
-      if (currentUserIdRef.current !== nextId) {
+      const previousId = currentUserIdRef.current;
+      if (previousId !== nextId) {
         setDbProfile(null);
         setDbStudio(null);
         setHydratedUserId(null);
         setRetrying(false);
         signInRef.current = {};
+        if (nextId) confirmDeviceUser(nextId);
+        else if (previousId) signOutDeviceUser(previousId);
       }
       currentUserIdRef.current = nextId;
       offlineBookings.setActiveUser(nextId);
@@ -127,7 +138,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInStamp: () => signInRef.current,
       onConnectionFailed: (run) => setConnectRetry(run ? { run } : null),
       onForcedSignOut: () => setForcedSignOutCount((n) => n + 1),
-      onSettled: () => setSessionLoading(false),
+      onSettled: () => {
+        // A session that ended while the app was closed is a sign-out too; before the render, so nothing gets the old epoch
+        const recorded = readDeviceUser();
+        if (recorded && !currentUserIdRef.current && !readStoredAuthUserId()) {
+          signOutDeviceUser(recorded);
+        }
+        setSessionLoading(false);
+      },
     });
   }, [hydrateForUser, changeSession]);
 

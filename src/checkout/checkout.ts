@@ -12,6 +12,7 @@ import {
   readGuestHandoff,
   saveGuestHandoff,
 } from './guestHandoff';
+import { readDeviceUser, stampDetails, visibleDetails } from './checkoutOwner';
 import {
   markOAuthSignInStarted,
   takeOAuthSignInStarted,
@@ -188,11 +189,18 @@ export function holdCheckout(
 ): () => void {
   const [pathname, query] = (redirectPath ?? '').split('?');
   const nonce = new URLSearchParams(query).get(GUEST_HANDOFF_PARAM);
-  const guest = readGuestHandoff(pathname, nonce, ports.local, ports.now);
+  // Only what the leaving User may see goes on
+  const { name, contact, note } = visibleDetails(
+    readGuestHandoff(pathname, nonce, ports.local, ports.now),
+    readDeviceUser(ports.local),
+    ports.local,
+  );
   return () => {
-    if (nonce) {
-      saveGuestHandoff(pathname, guest, ports.local, ports.now, nonce);
-    }
+    if (!nonce) return;
+    // Without the leaving User's ownerId, so their other account can read what they could see
+    const visitor = { ownerId: null, confirmed: false };
+    const guest = stampDetails({ name, contact, note }, visitor, ports.local);
+    saveGuestHandoff(pathname, guest, ports.local, ports.now, nonce);
   };
 }
 

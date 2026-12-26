@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { track } from '../services/analytics';
 import {
@@ -11,7 +11,8 @@ import {
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
-import { ownProfileName } from '../utils/ownProfileName';
+import { ownProfileContact, ownProfileName } from '../utils/ownProfileName';
+import { useCheckoutDetails } from '../components/booking/useCheckoutDetails';
 import { ListingReadFailed } from '../components/listing/ListingReadFailed';
 import { useLiveListing } from '../components/booking/useLiveListing';
 import { invalidateListingCache } from '../services/listingPrefetch';
@@ -35,7 +36,6 @@ import { requiresUserSignIn } from '../utils/authStatus';
 import {
   beginSignInWithHandoff,
   saveCheckoutInHistory,
-  readCheckout,
   resumeCheckout,
 } from '../checkout/checkout';
 import { createListingNavState, getListingOrigin } from '../utils/navigation';
@@ -85,9 +85,14 @@ export default function BookingReviewPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
-  const [guestFromState] = useState(() => readCheckout(location));
+  const {
+    guest: guestFromState,
+    resetCount,
+    stamp,
+    keep,
+  } = useCheckoutDetails(location);
   const { profile, bookingActions, updateProfile, showToast } = useAppStore();
-  const { authLoading, user } = useAuthSession();
+  const { authLoading, user, getUserId } = useAuthSession();
   const ownStudio = useOwnDbStudio();
   const { dbProfile, refreshProfileAndStudio } = useAccount();
 
@@ -95,10 +100,10 @@ export default function BookingReviewPage() {
     // Wait for auth: the email link's tokens are in the URL hash, and Supabase must read and clear them before this replace drops the hash
     if (authLoading) return;
     // Every navigation re-runs this: Login navigates twice, and React can batch the second with our own replace into the same URL and state
-    const resume = resumeCheckout(location, guestFromState);
+    const resume = resumeCheckout(location, stamp(guestFromState));
     if (!resume) return;
     navigate(resume.to, { replace: true, state: resume.state });
-  }, [authLoading, guestFromState, location, navigate]);
+  }, [authLoading, guestFromState, location, navigate, stamp]);
 
   const {
     liveListing: listing,
@@ -159,53 +164,74 @@ export default function BookingReviewPage() {
     async () => {},
   );
   // Stable on purpose: new defaultValues would replace the values of an untouched form on a later render
-  const [defaultValues] = useState<GuestDetailsValues>(() => ({
-    name: cutGuestName(
-      guestFromState.name ||
-        dbProfile?.display_name?.trim() ||
-        ownProfileName(profile, user?.id) ||
-        '',
-    ),
-    contact:
-      guestFromState.contact ||
-      resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact),
-    note: guestFromState.note ?? '',
-  }));
+  const [defaultValues, setDefaultValues] = useState<GuestDetailsValues>(
+    () => ({
+      name: cutGuestName(
+        guestFromState.name ||
+          dbProfile?.display_name?.trim() ||
+          ownProfileName(profile, user?.id) ||
+          '',
+      ),
+      contact:
+        guestFromState.contact ||
+        resolveInitialContact(
+          dbProfile?.contact_phone_or_line,
+          ownProfileContact(profile, user?.id),
+        ),
+      note: guestFromState.note ?? '',
+    }),
+  );
   const form = useGuestDetailsForm({
     defaultValues,
     onSubmit: (values) => submitRef.current(values),
   });
 
+  // New defaultValues too, or the form would go back to the earlier User's details
+  const resetRef = useRef(resetCount);
+  useLayoutEffect(() => {
+    if (resetRef.current === resetCount) return;
+    resetRef.current = resetCount;
+    const { name, contact, note } = form.state.values;
+    keep({
+      name: name.trim() || undefined,
+      contact: contact.trim() || undefined,
+      note: note.trim() || undefined,
+    });
+    const empty = { name: '', contact: '', note: '' };
+    setDefaultValues(empty);
+    form.reset(empty);
+    setSubmitError(null);
+  }, [form, resetCount, keep]);
+
+  const knownName = cutGuestName(
+    guestFromState.name ||
+      dbProfile?.display_name?.trim() ||
+      ownProfileName(profile, user?.id),
+  );
+  const knownContact =
+    guestFromState.contact ||
+    resolveInitialContact(
+      dbProfile?.contact_phone_or_line,
+      ownProfileContact(profile, user?.id),
+    );
+  const knownNote = guestFromState.note ?? '';
   // Not isTouched: a submit marks every field as touched
   useEffect(() => {
-    const dbName =
-      dbProfile?.display_name?.trim() ||
-      ownProfileName(profile, user?.id) ||
-      '';
-    if (
-      dbName &&
-      !form.getFieldValue('name') &&
-      !form.getFieldMeta('name')?.isDirty
-    ) {
-      form.setFieldValue('name', cutGuestName(dbName), {
-        dontUpdateMeta: true,
-      });
+    const known = {
+      name: knownName,
+      contact: knownContact,
+      note: knownNote,
+    };
+    for (const field of ['name', 'contact', 'note'] as const) {
+      if (
+        known[field] &&
+        !form.getFieldValue(field) &&
+        !form.getFieldMeta(field)?.isDirty
+      ) {
+        form.setFieldValue(field, known[field], { dontUpdateMeta: true });
+      }
     }
-  }, [form, dbProfile?.display_name, profile, user?.id]);
-
-  useEffect(() => {
-    const nextContact = resolveInitialContact(
-      dbProfile?.contact_phone_or_line,
-      profile.contact,
-    );
-    if (
-      nextContact &&
-      !form.getFieldValue('contact') &&
-      !form.getFieldMeta('contact')?.isDirty
-    ) {
-      form.setFieldValue('contact', nextContact, { dontUpdateMeta: true });
-    }
-  }, [form, dbProfile?.contact_phone_or_line, profile.contact]);
+  }, [form, resetCount, knownName, knownContact, knownNote]);
 
   const reviewSlug = listing?.slug;
   useEffect(() => {
@@ -335,11 +361,12 @@ export default function BookingReviewPage() {
   }
 
   // Saves the Checkout, as Pay does; the email link opens a new tab that continues from the saved copy
-  const typedDetails = (values: GuestDetailsValues) => ({
-    name: values.name.trim() || undefined,
-    contact: values.contact.trim() || undefined,
-    note: values.note.trim() || undefined,
-  });
+  const typedDetails = (values: GuestDetailsValues) =>
+    stamp({
+      name: values.name.trim() || undefined,
+      contact: values.contact.trim() || undefined,
+      note: values.note.trim() || undefined,
+    });
 
   const startSignIn = () => {
     const signInParams = new URLSearchParams({
@@ -393,6 +420,7 @@ export default function BookingReviewPage() {
     }
 
     setSubmitting(true);
+    const ownerId = user.id;
     const outcome = await runBookingAttempt(
       attemptRef.current,
       {
@@ -402,9 +430,10 @@ export default function BookingReviewPage() {
         paymentMethod: 'free',
         selectedOptions: selectedOptionInputs,
       },
-      user.id,
+      ownerId,
       () =>
         bookingActions.createFree({
+          ownerId,
           sessionId: selectedSession.id,
           adults: effectiveAdults,
           youths: effectiveYouths,
@@ -423,6 +452,12 @@ export default function BookingReviewPage() {
     );
     setSubmitting(false);
     if (slug) invalidateListingCache(slug);
+
+    // With no Booking made, a changed User gets no message about the earlier one
+    const made =
+      outcome.kind === 'existing' ||
+      (outcome.kind === 'created' && Boolean(outcome.result.booking));
+    if (!made && getUserId() !== ownerId) return;
 
     if (outcome.kind === 'check_failed') {
       setSubmitError(knownBookingError(outcome.error, CONFIRM_FAILED));
@@ -481,11 +516,10 @@ export default function BookingReviewPage() {
     }
 
     navigate(`/listings/${listing.slug}/pay?${payParams.toString()}`, {
-      state: createListingNavState(origin, {
-        name: name.trim() || undefined,
-        contact: contact.trim(),
-        note: note.trim() || undefined,
-      }),
+      state: createListingNavState(
+        origin,
+        typedDetails({ name, contact, note }),
+      ),
     });
   };
 

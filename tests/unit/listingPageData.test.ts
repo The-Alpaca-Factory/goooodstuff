@@ -109,6 +109,7 @@ const auth = {
   offlineUserId: null,
   session: null,
   user: { id: 'u1' },
+  getUserId: () => 'u1',
   dbProfile: null,
   dbStudio: null,
   refreshProfileAndStudio: vi.fn(),

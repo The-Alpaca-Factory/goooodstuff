@@ -14,10 +14,17 @@ import {
   checkInHostBooking,
   type AddHostWalkInGuestParams,
 } from './hostGuestsService';
+import { supabase } from '../lib/supabase';
+import { getOwnerError } from './serviceHelpers';
 import { requestSlipCheck } from './slipCheckService';
 import type { Result } from './typedSupabase';
 
 export type BookingResult = Result<{ booking: DbBookingRow | null }>;
+
+export interface CreateFreeBookingInput extends CreateFreeBookingParams {
+  // The User who pressed confirm: no Booking is made for another one
+  ownerId: string;
+}
 
 export interface CreatePaidBookingInput extends Omit<
   CreatePaidBookingParams,
@@ -36,7 +43,7 @@ export type CreatePaidBookingOutcome = BookingResult & {
 
 // Every Booking command goes through this seam; the app uses the Supabase adapter and tests inject a fake
 export interface BookingActions {
-  createFree(params: CreateFreeBookingParams): Promise<BookingResult>;
+  createFree(input: CreateFreeBookingInput): Promise<BookingResult>;
   createPaid(input: CreatePaidBookingInput): Promise<CreatePaidBookingOutcome>;
   // Looks for a Booking the server made although its answer was lost
   findExisting(userId: string, attempt: BookingAttempt): Promise<BookingResult>;
@@ -47,7 +54,14 @@ export interface BookingActions {
 
 export function createSupabaseBookingActions(): BookingActions {
   return {
-    createFree: (params) => createFreeBooking(params),
+    async createFree({ ownerId, ...params }) {
+      const error = await getOwnerError(
+        supabase,
+        ownerId,
+        'Please sign in before booking.',
+      );
+      return error ? { booking: null, error } : createFreeBooking(params);
+    },
 
     findExisting: (userId, attempt) => findBookingForAttempt(userId, attempt),
 

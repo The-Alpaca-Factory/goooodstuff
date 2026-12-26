@@ -4,6 +4,12 @@ export interface GuestDetails {
   name?: string;
   contact?: string;
   note?: string;
+  // Who the details belong to; see src/checkout/checkoutOwner.ts
+  ownerId?: string;
+  unconfirmed?: boolean;
+  epoch?: string;
+  // A confirmed User's hidden details, kept beside what was typed since; merged for that User only
+  unseen?: GuestDetails;
 }
 
 export interface ListingNavState {
@@ -32,6 +38,13 @@ export function getGuestDetails(state: unknown): GuestDetails {
   if (name) details.name = name;
   if (contact) details.contact = contact;
   if (note) details.note = note;
+  const ownerId = readGuestField(raw.ownerId);
+  const epoch = readGuestField(raw.epoch);
+  if (ownerId) details.ownerId = ownerId;
+  if (ownerId && raw.unconfirmed === true) details.unconfirmed = true;
+  if (epoch) details.epoch = epoch;
+  const unseen = raw.unseen ? getGuestDetails({ guest: raw.unseen }) : {};
+  if (unseen.ownerId && !unseen.unconfirmed) details.unseen = unseen;
   return details;
 }
 

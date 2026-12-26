@@ -127,6 +127,6 @@ describe.each([
     // Proves the order happened: the code, the clean URL, then the code again
     expect(urls.slice(0, 3)).toEqual([withCode, clean, withCode]);
     expect(window.location.pathname + window.location.search).toBe(clean);
-    expect(window.history.state.usr.guest).toEqual(GUEST);
+    expect(window.history.state.usr.guest).toEqual({ ...GUEST, ownerId: 'u1' });
   });
 });
