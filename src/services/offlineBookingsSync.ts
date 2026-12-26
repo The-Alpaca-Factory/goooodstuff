@@ -7,11 +7,21 @@ import {
   type OfflineBookingsStore,
 } from '../lib/offlineBookings';
 import { isSessionOfAnother } from '../lib/ownRead';
+import { supabase } from '../lib/supabase';
 import { fetchBookingHostContact, type LiveBooking } from './bookingsService';
 
 type LoadHostContact = (
   bookingId: string,
+  userId: string,
 ) => Promise<{ hostContact: string | null; error: string | null }>;
+
+// Asks the client, not storage: with storage blocked only the client knows that the session ended
+const loadOwnHostContact: LoadHostContact = async (bookingId, userId) => {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id === userId
+    ? fetchBookingHostContact(bookingId)
+    : { hostContact: null, error: 'No session' };
+};
 
 // Only what the Ticket page shows: see the field list in src/lib/offlineBookings.ts
 export function toOfflineBooking(
@@ -124,7 +134,7 @@ async function withHostContacts(
         now - (contactReadAt.get(booking.id) ?? 0) < CONTACT_REFRESH_MS;
       if (!recent) {
         try {
-          const read = await loadContact(booking.id);
+          const read = await loadContact(booking.id, userId);
           // Another User's session answers for its own access, so keep the owner's contact
           if (!read.error && !isSessionOfAnother(userId)) {
             contact = read.hostContact;
@@ -145,7 +155,7 @@ export async function saveBookingListOffline(
   userId: string,
   bookings: LiveBooking[],
   store: OfflineBookingsStore = offlineBookings,
-  loadContact: LoadHostContact = fetchBookingHostContact,
+  loadContact: LoadHostContact = loadOwnHostContact,
   now: () => number = Date.now,
 ): Promise<void> {
   try {
@@ -167,7 +177,7 @@ export async function saveBookingOffline(
   bookingId: string,
   booking: LiveBooking | null,
   store: OfflineBookingsStore = offlineBookings,
-  loadContact: LoadHostContact = fetchBookingHostContact,
+  loadContact: LoadHostContact = loadOwnHostContact,
   now: () => number = Date.now,
 ): Promise<void> {
   try {

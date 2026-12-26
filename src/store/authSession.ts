@@ -138,15 +138,24 @@ export function startAuthSession(
     loaded: SupabaseClient,
     event: AuthChangeEvent,
   ) => {
+    const stamp = handlers.signInStamp?.();
+    const shownBefore = handlers.userId?.();
     const { data, error } = await loaded.auth.getSession();
     if (!active) return;
+    // The stamp changes on a sign-in and on a sign-out made during the read
+    const changed = handlers.signInStamp?.() !== stamp;
+    // A newer sign-in: the event is out of date
+    if (changed && handlers.userId?.()) return;
     // A session still held after a sign-out means another tab signed out: end it here too, which sends SIGNED_OUT again
     if (event === 'SIGNED_OUT' && (data.session || error)) {
-      await loaded.auth.signOut({ scope: 'local' });
+      // Another User's session is a newer sign-in that the tab does not show yet
+      const newer =
+        changed && data.session && data.session.user.id !== shownBefore;
+      if (!newer) await loaded.auth.signOut({ scope: 'local' });
       return;
     }
-    // A failed refresh is not a sign-out
-    if (!error) onAuthEvent(data.session);
+    // A failed refresh is not a sign-out, and a session read across a sign-out must not come back
+    if (!error && !changed) onAuthEvent(data.session);
   };
 
   const start = () => {
