@@ -342,33 +342,6 @@ describe('sign-out of an offline User', () => {
     expect(readDeviceUser()).toBeNull();
   });
 
-  it('works when the client chunk never loaded', async () => {
-    vi.doMock('@supabase/supabase-js', () => {
-      throw new TypeError('Failed to fetch dynamically imported module');
-    });
-    const events: string[] = [];
-    const otherTab = new BroadcastChannel(KEY);
-    otherTab.onmessage = ({ data }) => events.push(data.event);
-    try {
-      const { offlineBookings } = await import('../../src/lib/offlineBookings');
-      const { confirmDeviceUser, readDeviceUser } =
-        await import('../../src/checkout/checkoutOwner');
-      const clear = vi.spyOn(offlineBookings, 'clear');
-      confirmDeviceUser('u1');
-      await openOffline();
-      await signOutAndWait();
-      expect(offlineUserId).toBeNull();
-      expect(savedKeys()).toEqual([]);
-      expect(clear).toHaveBeenCalled();
-      expect(readDeviceUser()).toBeNull();
-      expect(requests.filter((r) => r.includes('/auth/'))).toEqual([]);
-      await vi.waitFor(() => expect(events).toContain('SIGNED_OUT'));
-    } finally {
-      otherTab.close();
-      vi.doUnmock('@supabase/supabase-js');
-    }
-  });
-
   it('stays signed out when the connection returns', async () => {
     await openOffline();
     await signOutAndWait();
@@ -427,5 +400,33 @@ describe('sign-out of an offline User', () => {
     expect(userId).toBeNull();
     expect(offlineUserId).toBeNull();
     expect(savedKeys()).toEqual([]);
+  });
+
+  // Last: the module mock slows the next load of supabase-js past the wait of openOffline
+  it('works when the client chunk never loaded', async () => {
+    vi.doMock('@supabase/supabase-js', () => {
+      throw new TypeError('Failed to fetch dynamically imported module');
+    });
+    const events: string[] = [];
+    const otherTab = new BroadcastChannel(KEY);
+    otherTab.onmessage = ({ data }) => events.push(data.event);
+    try {
+      const { offlineBookings } = await import('../../src/lib/offlineBookings');
+      const { confirmDeviceUser, readDeviceUser } =
+        await import('../../src/checkout/checkoutOwner');
+      const clear = vi.spyOn(offlineBookings, 'clear');
+      confirmDeviceUser('u1');
+      await openOffline();
+      await signOutAndWait();
+      expect(offlineUserId).toBeNull();
+      expect(savedKeys()).toEqual([]);
+      expect(clear).toHaveBeenCalled();
+      expect(readDeviceUser()).toBeNull();
+      expect(requests.filter((r) => r.includes('/auth/'))).toEqual([]);
+      await vi.waitFor(() => expect(events).toContain('SIGNED_OUT'));
+    } finally {
+      otherTab.close();
+      vi.doUnmock('@supabase/supabase-js');
+    }
   });
 });
