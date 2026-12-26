@@ -8,6 +8,8 @@ export interface PagePreview {
 }
 
 const DESCRIPTION_MAX = 160;
+// A bio has no length limit, and splitting a huge one into graphemes takes most of a second
+const RAW_TEXT_MAX = 4000;
 
 function escapeHtml(value: string): string {
   return value
@@ -19,7 +21,7 @@ function escapeHtml(value: string): string {
 
 // One line of at most 160 characters, cut between words when a space is near the end
 export function shortenText(value: string): string {
-  const text = value.replace(/\s+/g, ' ').trim();
+  const text = value.slice(0, RAW_TEXT_MAX).replace(/\s+/g, ' ').trim();
   // Graphemes, so a cut cannot split an emoji or a Thai vowel from its consonant
   const chars = Array.from(
     new Intl.Segmenter().segment(text),

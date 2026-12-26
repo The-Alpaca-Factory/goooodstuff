@@ -171,6 +171,13 @@ describe('shortenText', () => {
     expect(shortenText('👩‍🎨'.repeat(200))).toBe(`${'👩‍🎨'.repeat(159)}…`);
     expect(shortenText('ที่'.repeat(200))).toBe(`${'ที่'.repeat(159)}…`);
   });
+
+  it('reads only the start of a very long text', () => {
+    const segment = vi.spyOn(Intl.Segmenter.prototype, 'segment');
+    expect(shortenText('word '.repeat(200_000))).toMatch(/word…$/);
+    expect(segment.mock.calls[0][0].length).toBeLessThanOrEqual(4000);
+    segment.mockRestore();
+  });
 });
 
 describe('handleStudioRequest', () => {
