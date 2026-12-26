@@ -26,7 +26,8 @@ import {
 import { ArrowLeft } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
-import { ownProfileName } from '../utils/ownProfileName';
+import { ownProfileContact, ownProfileName } from '../utils/ownProfileName';
+import { useCheckoutDetails } from '../components/booking/useCheckoutDetails';
 import { invalidateListingCache } from '../services/listingPrefetch';
 import {
   CheckoutListingNotFound,
@@ -85,7 +86,6 @@ import {
 import {
   beginSignIn,
   beginSignInWithHandoff,
-  readCheckout,
   resumeCheckout,
   saveCheckoutInHistory,
   updateCheckout,
@@ -122,7 +122,11 @@ export default function BookingPayPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const origin = getListingOrigin(location.state);
-  const [guestFromState] = useState(() => readCheckout(location));
+  const {
+    guest: guestFromState,
+    resetCount,
+    stamp,
+  } = useCheckoutDetails(location);
   const { bookingActions, profile, updateProfile, showToast } = useAppStore();
   const { authLoading, user, getUserId } = useAuthSession();
   const ownStudio = useOwnDbStudio();
@@ -182,7 +186,10 @@ export default function BookingPayPage() {
   const [guestContact, setGuestContact] = useState(
     () =>
       guestFromState.contact ||
-      resolveInitialContact(dbProfile?.contact_phone_or_line, profile.contact),
+      resolveInitialContact(
+        dbProfile?.contact_phone_or_line,
+        ownProfileContact(profile, user?.id),
+      ),
   );
   const [preparedSlip, setPreparedSlip] = useState<PreparedSlip | null>(null);
   // Who the picked slip is for; null while a signed-out Guest has picked it
@@ -209,18 +216,26 @@ export default function BookingPayPage() {
   const [qrNoticeFocus, setQrNoticeFocus] = useState(0);
   const wasUnavailableRef = useRef(false);
 
+  const [contactResetCount, setContactResetCount] = useState(resetCount);
+  if (contactResetCount !== resetCount) {
+    setContactResetCount(resetCount);
+    setGuestContact('');
+    setErrorMsg(null);
+  }
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const qrCardRef = useRef<HTMLElement>(null);
   const renderAgain = useRenderAt(selectedSession?.startsAt);
 
-  useEffect(() => {
-    if (guestContact.trim()) return;
-    const nextContact = resolveInitialContact(
+  const knownContact =
+    guestFromState.contact ||
+    resolveInitialContact(
       dbProfile?.contact_phone_or_line,
-      profile.contact,
+      ownProfileContact(profile, user?.id),
     );
-    if (nextContact) setGuestContact(nextContact);
-  }, [dbProfile?.contact_phone_or_line, profile.contact, guestContact]);
+  useEffect(() => {
+    if (!guestContact.trim() && knownContact) setGuestContact(knownContact);
+  }, [knownContact, guestContact]);
 
   // The Guest comes back from the banking app: the QR or the Seats may have changed
   useEffect(() => {
@@ -413,7 +428,7 @@ export default function BookingPayPage() {
   );
   const guestNote = guestFromState.note ?? '';
   const startSignIn = () => {
-    const guest = updateCheckout(guestFromState, guestContact);
+    const guest = stamp(updateCheckout(guestFromState, guestContact));
     const signIn = beginSignInWithHandoff(location, guest);
     const current = saveCheckoutInHistory(location, guest);
     navigate(current.to, { replace: true, state: current.state });
@@ -422,7 +437,7 @@ export default function BookingPayPage() {
   // Going back to Review keeps the details the Guest entered
   const reviewNavState = createListingNavState(
     origin,
-    updateCheckout(guestFromState, guestContact),
+    stamp(updateCheckout(guestFromState, guestContact)),
   );
 
   // No Session or time in it, so the date step opens on one that can be booked

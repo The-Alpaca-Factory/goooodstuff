@@ -1,0 +1,521 @@
+// @vitest-environment jsdom
+import { createElement, act, Fragment } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeWorkshop } from './fixtures';
+import { createQueryClient } from '../../src/lib/queryClient';
+import type { Session } from '../../src/types';
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mocks = vi.hoisted(() => ({
+  userId: null as string | null,
+  storedId: null as string | null,
+  dbProfile: null as Record<string, unknown> | null,
+  profile: { name: '' } as Record<string, unknown>,
+  listing: null as unknown,
+  createFree: vi.fn(),
+  updateProfile: vi.fn(),
+  sessionUserId: null as string | null,
+  rpc: vi.fn(),
+}));
+
+vi.mock('../../src/store/appStore', () => ({
+  useAppStore: () => ({
+    profile: mocks.profile,
+    bookingActions: { createFree: mocks.createFree },
+    updateProfile: mocks.updateProfile,
+    showToast: vi.fn(),
+  }),
+}));
+vi.mock('../../src/store/auth', () => ({
+  useAuthSession: () => ({
+    authLoading: false,
+    user: mocks.userId ? { id: mocks.userId } : null,
+    getUserId: () => mocks.userId,
+  }),
+  useAccount: () => ({
+    dbProfile: mocks.dbProfile,
+    refreshProfileAndStudio: vi.fn(),
+  }),
+}));
+vi.mock('../../src/lib/storedAuthUser', () => ({
+  readStoredAuthUserId: () => mocks.storedId,
+}));
+vi.mock('../../src/components/booking/useLiveListing', () => ({
+  useLiveListing: () => ({
+    liveListing: mocks.listing,
+    refreshListing: vi.fn(),
+    recheckListing: vi.fn(),
+    cancelListingRead: vi.fn(),
+    readListing: vi.fn(),
+    readAt: 0,
+    fetchingListing: false,
+  }),
+}));
+vi.mock('../../src/services/listingPrefetch', () => ({
+  invalidateListingCache: vi.fn(),
+}));
+vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
+vi.mock('../../src/lib/sessionUser', () => ({
+  getSessionUser: async () => ({
+    data: { user: { id: mocks.sessionUserId } },
+    error: null,
+  }),
+}));
+vi.mock('../../src/lib/supabase', () => ({
+  supabase: { rpc: mocks.rpc },
+  getSupabase: vi.fn(),
+}));
+
+import { holdCheckout } from '../../src/checkout/checkout';
+import {
+  confirmDeviceUser,
+  signOutDeviceUser,
+  stampDetails,
+  visibleDetails,
+} from '../../src/checkout/checkoutOwner';
+import {
+  readGuestHandoff,
+  saveGuestHandoff,
+} from '../../src/checkout/guestHandoff';
+import BookingPayPage from '../../src/pages/BookingPayPage';
+import BookingReviewPage from '../../src/pages/BookingReviewPage';
+import { createSupabaseBookingActions } from '../../src/services/bookingActions';
+
+const session: Session = {
+  id: 's1',
+  listingId: 'l1',
+  startsAt: '2099-08-20T11:00:00.000Z',
+  endsAt: '2099-08-20T13:00:00.000Z',
+  dateIso: '2099-08-20',
+  startTime: '18:00',
+  endTime: '20:00',
+  capacity: 8,
+  bookedSeats: 0,
+  remainingSeats: 8,
+  status: 'open',
+};
+const free = () =>
+  makeWorkshop({ sessions: [session], price: 0, youthPrice: 0 });
+const paid = () => makeWorkshop({ sessions: [session] });
+
+let container: HTMLDivElement;
+let root: Root;
+let lastState: unknown;
+
+function Probe() {
+  lastState = useLocation().state;
+  return null;
+}
+
+type Step = 'review' | 'pay';
+let entry: { step: Step; state?: unknown; search: string };
+
+function ui() {
+  return createElement(
+    MemoryRouter,
+    {
+      initialEntries: [
+        {
+          pathname: `/listings/clay-ari/${entry.step}`,
+          search: entry.search,
+          state: entry.state,
+        },
+      ],
+    },
+    createElement(
+      Routes,
+      null,
+      createElement(Route, {
+        path: '/listings/:slug/review',
+        element: createElement(
+          Fragment,
+          null,
+          createElement(Probe),
+          createElement(BookingReviewPage),
+        ),
+      }),
+      createElement(Route, {
+        path: '/listings/:slug/pay',
+        element: createElement(BookingPayPage),
+      }),
+      createElement(Route, { path: '*', element: createElement(Probe) }),
+    ),
+  );
+}
+
+const client = createQueryClient();
+const render = () =>
+  act(async () =>
+    root.render(createElement(QueryClientProvider, { client }, ui())),
+  );
+
+async function open(step: Step, state?: unknown, search = '') {
+  entry = { step, state, search: `?sessionId=s1&adults=1${search}` };
+  if (mocks.userId) confirmDeviceUser(mocks.userId);
+  await render();
+}
+
+// A reload or Back: the page mounts again with what history or storage still holds
+async function reopen(step: Step, state?: unknown, search = '') {
+  act(() => root.unmount());
+  root = createRoot(container);
+  await open(step, state, search);
+}
+
+async function becomes(
+  userId: string | null,
+  dbProfile: Record<string, unknown> | null = null,
+) {
+  if (userId) confirmDeviceUser(userId);
+  else if (mocks.userId) signOutDeviceUser(mocks.userId);
+  mocks.userId = userId;
+  mocks.storedId = userId;
+  mocks.dbProfile = dbProfile;
+  await render();
+}
+
+const A = { display_name: 'Ann', contact_phone_or_line: '0811111111' };
+const B = { display_name: 'Ben', contact_phone_or_line: '0822222222' };
+
+const input = (selector: string) =>
+  container.querySelector(selector) as HTMLInputElement | null;
+const values = () => [
+  input('#booking-guest-name')!.value,
+  input('#booking-guest-contact')!.value,
+  input('#booking-guest-note')!.value,
+];
+const payContact = () => input('#pay-guest-contact')?.value;
+
+async function type(selector: string, value: string) {
+  const el = input(selector)!;
+  const proto =
+    el instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+async function typeAll() {
+  await type('#booking-guest-name', 'Typed');
+  await type('#booking-guest-contact', '0833333333');
+  await type('#booking-guest-note', 'Nuts');
+}
+
+async function press(label: RegExp) {
+  const button = [...container.querySelectorAll('button')].find((b) =>
+    label.test(`${b.textContent} ${b.getAttribute('aria-label')}`),
+  )!;
+  await act(async () => button.click());
+}
+
+const owned = {
+  guest: {
+    name: 'Typed',
+    contact: '0833333333',
+    note: 'Nuts',
+    ownerId: 'a',
+  },
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  lastState = null;
+  mocks.userId = 'a';
+  mocks.storedId = 'a';
+  mocks.dbProfile = A;
+  mocks.profile = { name: '' };
+  mocks.listing = free();
+  mocks.createFree.mockReset();
+  mocks.updateProfile.mockReset();
+  mocks.rpc.mockReset();
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe('Review step: the User changes (#784)', () => {
+  it('shows the new User their own profile and an empty note', async () => {
+    await open('review');
+    await typeAll();
+    await becomes('b', B);
+    expect(values()).toEqual(['Ben', '0822222222', '']);
+  });
+
+  it('empties the fields on sign-out, then fills for the next User', async () => {
+    await open('review', owned);
+    await becomes(null);
+    expect(values()).toEqual(['', '', '']);
+    await becomes('b', B);
+    expect(values()).toEqual(['Ben', '0822222222', '']);
+  });
+
+  it('keeps the typed details through a slow session refresh', async () => {
+    await open('review');
+    await typeAll();
+    mocks.userId = null;
+    mocks.dbProfile = null;
+    await render();
+    expect(values()).toEqual(['Typed', '0833333333', 'Nuts']);
+    await becomes('a', A);
+    expect(values()).toEqual(['Typed', '0833333333', 'Nuts']);
+  });
+
+  it('keeps what a visitor typed when the saved session is dead', async () => {
+    mocks.userId = null;
+    mocks.dbProfile = null;
+    await open('review');
+    await typeAll();
+    mocks.storedId = null;
+    await render();
+    expect(values()).toEqual(['Typed', '0833333333', 'Nuts']);
+    await becomes('a', A);
+    expect(values()).toEqual(['Typed', '0833333333', 'Nuts']);
+  });
+
+  it('drops them when another User signs in after a dead session', async () => {
+    mocks.userId = null;
+    mocks.dbProfile = null;
+    await open('review');
+    await typeAll();
+    mocks.storedId = null;
+    await render();
+    await becomes('b', B);
+    expect(values()).toEqual(['Ben', '0822222222', '']);
+  });
+
+  it('drops unconfirmed details once their owner signed in and out', async () => {
+    mocks.userId = null;
+    mocks.dbProfile = null;
+    await open('review');
+    await typeAll();
+    await press(/back to date/i);
+    const older = lastState;
+    await reopen('review', older);
+    await becomes('a', A);
+    await becomes(null);
+    await reopen('review', older);
+    expect(values()).toEqual(['', '', '']);
+  });
+
+  it('does not take the earlier contact from the saved profile', async () => {
+    mocks.profile = { id: 'a', name: 'Ann', contact: '0811111111' };
+    await open('review');
+    await becomes('b', { display_name: 'Ben' });
+    expect(values()).toEqual(['Ben', '', '']);
+  });
+});
+
+describe('Details signed out, then signed in (#784)', () => {
+  beforeEach(() => {
+    mocks.userId = null;
+    mocks.storedId = null;
+    mocks.dbProfile = null;
+  });
+
+  it('keeps them for the first User and drops them for the next', async () => {
+    await open('review');
+    await typeAll();
+    await becomes('a', A);
+    expect(values()).toEqual(['Typed', '0833333333', 'Nuts']);
+    await becomes('b', B);
+    expect(values()).toEqual(['Ben', '0822222222', '']);
+  });
+
+  it('does not bring them back from an older history entry', async () => {
+    await open('review');
+    await typeAll();
+    await press(/back to date/i);
+    const older = lastState;
+    await reopen('review', older);
+    await becomes('a', A);
+    await becomes('b', B);
+    await reopen('review', older);
+    expect(values()).toEqual(['Ben', '0822222222', '']);
+  });
+
+  it('loads them on a page opened after another tab signed in', async () => {
+    const visitor = { ownerId: null, confirmed: false };
+    const state = { guest: stampDetails({ name: 'Typed' }, visitor) };
+    confirmDeviceUser('a');
+    await open('review', state);
+    await becomes('a', A);
+    expect(values()).toEqual(['Typed', '0811111111', '']);
+  });
+
+  it('loads a saved copy from the version before owners', async () => {
+    const path = '/listings/clay-ari/review';
+    saveGuestHandoff(
+      path,
+      { name: 'Old', contact: '0844444444', note: 'Vegan' },
+      localStorage,
+      Date.now(),
+      'n1',
+    );
+    await open('review', undefined, '&handoff=n1');
+    await becomes('a', A);
+    expect(values()).toEqual(['Old', '0844444444', 'Vegan']);
+  });
+
+  const visitor = { ownerId: null, confirmed: false };
+  const path = '/listings/clay-ari/review';
+  const save = (guest: object) =>
+    saveGuestHandoff(path, guest, localStorage, Date.now(), 'n1');
+  const saved = () => readGuestHandoff(path, 'n1');
+
+  it('keeps them for a Guest who only changes their account', () => {
+    save(stampDetails({ name: 'Typed' }, visitor));
+    confirmDeviceUser('empty');
+    const restore = holdCheckout(`${path}?handoff=n1`);
+    signOutDeviceUser('empty');
+    restore();
+    confirmDeviceUser('old');
+    expect(visibleDetails(saved(), 'old').name).toBe('Typed');
+  });
+
+  it('does not pass hidden details on through an account change', () => {
+    confirmDeviceUser('a');
+    signOutDeviceUser('a');
+    confirmDeviceUser('empty');
+    save({ name: 'Typed', ownerId: 'a' });
+    const restore = holdCheckout(`${path}?handoff=n1`);
+    // As sign-out does before the call above restores the copy
+    signOutDeviceUser('empty');
+    localStorage.removeItem('goooodstuff_guest_handoff_v2');
+    restore();
+    confirmDeviceUser('c');
+    expect(saved()).toEqual({});
+  });
+
+  it('keeps the epoch when a second tab repeats a step', () => {
+    confirmDeviceUser('a');
+    signOutDeviceUser('a');
+    const details = stampDetails({ name: 'Typed' }, visitor);
+    signOutDeviceUser('a');
+    expect(visibleDetails(details, null)).toEqual(details);
+    confirmDeviceUser('b');
+    signOutDeviceUser('a');
+    confirmDeviceUser('b');
+    expect(visibleDetails(details, 'b')).toEqual(details);
+  });
+
+  it('loads visitor details when storage is blocked', () => {
+    const details = stampDetails({ name: 'Typed' }, visitor, null);
+    expect(visibleDetails(details, 'b', null).name).toBe('Typed');
+  });
+});
+
+describe('Details of an earlier User in history (#784)', () => {
+  it.each(['b', null])('are not shown on Review to %s', async (userId) => {
+    mocks.userId = userId;
+    mocks.storedId = userId;
+    mocks.dbProfile = userId ? B : null;
+    await open('review', owned);
+    expect(values()).toEqual(userId ? ['Ben', '0822222222', ''] : ['', '', '']);
+  });
+
+  it('are not shown on Pay, nor carried back to Review', async () => {
+    mocks.listing = paid();
+    mocks.userId = 'b';
+    mocks.storedId = 'b';
+    mocks.dbProfile = B;
+    await open('pay', owned);
+    expect(payContact()).toBe('0822222222');
+    await press(/back to review/i);
+    expect(JSON.stringify(lastState)).not.toContain('Typed');
+    expect(JSON.stringify(lastState)).not.toContain('Nuts');
+  });
+});
+
+describe('Hidden details at sign-in (#784)', () => {
+  it.each([
+    ['of another User', { ...owned.guest }],
+    ['of an earlier visitor', { name: 'Typed', note: 'Nuts', epoch: 'old' }],
+  ])('%s are never written to the saved copy', async (_, guest) => {
+    mocks.listing = paid();
+    mocks.userId = null;
+    mocks.storedId = null;
+    mocks.dbProfile = null;
+    await open('pay', { guest });
+    await type('#pay-guest-contact', '0899999999');
+    await press(/sign in/i);
+    const copy = localStorage.getItem('goooodstuff_guest_handoff_v2');
+    expect(copy).toContain('0899999999');
+    expect(copy).not.toContain('Typed');
+    expect(copy).not.toContain('Nuts');
+  });
+});
+
+describe('Pay step (#784)', () => {
+  beforeEach(() => {
+    mocks.listing = paid();
+  });
+
+  it('replaces the contact of the earlier User', async () => {
+    await open('pay');
+    expect(payContact()).toBe('0811111111');
+    await becomes('b', B);
+    expect(payContact()).toBe('0822222222');
+  });
+
+  it('drops the carried details and shows the contact field again', async () => {
+    await open('pay', owned);
+    expect(payContact()).toBeUndefined();
+    await becomes('b', { display_name: 'Ben' });
+    expect(payContact()).toBe('');
+  });
+
+  it('does not copy a saved contact before the User is known', async () => {
+    mocks.profile = { id: 'a', name: 'Ann', contact: '0811111111' };
+    mocks.userId = null;
+    mocks.storedId = null;
+    mocks.dbProfile = null;
+    await open('pay');
+    await becomes('b', { display_name: 'Ben' });
+    expect(payContact()).toBe('');
+  });
+});
+
+describe('Free Booking during a User change (#784)', () => {
+  it('writes nothing for the new User and shows them no message', async () => {
+    let answer!: (value: unknown) => void;
+    mocks.createFree.mockReturnValue(new Promise((r) => (answer = r)));
+    await open('review');
+    await press(/booking/i);
+    expect(mocks.createFree.mock.calls[0][0]).toMatchObject({ ownerId: 'a' });
+    await becomes('b', B);
+    await act(async () =>
+      answer({ booking: null, error: 'Please sign in before booking.' }),
+    );
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('is not made when the session is another User', async () => {
+    mocks.sessionUserId = 'b';
+    const result = await createSupabaseBookingActions().createFree({
+      ownerId: 'a',
+      sessionId: 's1',
+      adults: 1,
+      youths: 0,
+      guestName: 'Ann',
+      guestContact: '0811111111',
+    });
+    expect(result.booking).toBeNull();
+    expect(result.error).toBeTruthy();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});

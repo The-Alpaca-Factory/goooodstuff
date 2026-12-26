@@ -115,7 +115,7 @@ const listingWith = (promptPayQr: PromptPayQrConfig | undefined) =>
 
 function setStore() {
   mocks.store = {
-    profile: { name: 'Guest', contact: '081-000-0000' },
+    profile: { id: 'u1', name: 'Guest', contact: '081-000-0000' },
     bookingActions: {
       createPaid: mocks.createPaid,
       findExisting: mocks.findExisting,

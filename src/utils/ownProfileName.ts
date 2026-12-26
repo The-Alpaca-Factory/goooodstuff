@@ -6,3 +6,10 @@ export function ownProfileName(
   if (!userId || profile.id !== userId) return '';
   return profile.name?.trim() ?? '';
 }
+
+export function ownProfileContact(
+  profile: { id?: string; contact?: string },
+  userId: string | undefined,
+): string | undefined {
+  return userId && profile.id === userId ? profile.contact : undefined;
+}
