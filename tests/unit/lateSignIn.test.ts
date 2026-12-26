@@ -180,6 +180,44 @@ describe.each(SIGN_INS)('a late answer to a sign-in by %s', (_kind, run) => {
   });
 });
 
+describe('after a sign-in of this page load (#796)', () => {
+  // Through the client, so the tab itself has seen this sign-in
+  async function signedInAsA() {
+    const ready = await setup();
+    const first = ready.actions.verifyEmailOtp('a@x.test', '123456');
+    await asked();
+    answer!(json(session('a', 'sa')));
+    await first;
+    answer = null;
+    ready.applied.mockClear();
+    return ready;
+  }
+
+  it('applies a sign-in whose dead saved session was removed meanwhile', async () => {
+    const { actions } = await signedInAsA();
+    save(session('x', 'old', -60));
+    const result = actions.signInWithPassword('c@x.test', 'x');
+    await asked();
+    localStorage.removeItem(KEY);
+    answer!(json(session('c', 'sc')));
+
+    expect(await result).toEqual({ error: null });
+    expect(savedToken()).toBe('refresh-sc');
+  });
+
+  it('does not sign the User in again after a sign-out in another tab', async () => {
+    const { actions, applied } = await signedInAsA();
+    const result = actions.verifyEmailChange('a', 'new@x.test', '123456');
+    await asked();
+    localStorage.removeItem(KEY);
+    answer!(json(session('a', 'sa2')));
+
+    expect(await result).toEqual({ error: null, ownerChanged: true });
+    expect(savedToken()).toBeNull();
+    expect(applied).not.toHaveBeenCalled();
+  });
+});
+
 describe('a late answer to an email change code (#796)', () => {
   const change = (a: AuthActions) =>
     a.verifyEmailChange('a', 'new@x.test', '123456');

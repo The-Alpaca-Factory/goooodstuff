@@ -65,17 +65,30 @@ function isSignInRequest(url: URL): boolean {
   );
 }
 
+// The write test of auth-js: when it fails, auth-js keeps the session in memory
+function storageWorks(): boolean {
+  try {
+    window.localStorage.setItem('gs-storage-test', '1');
+    window.localStorage.removeItem('gs-storage-test');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // auth-js saves the session of a sign-in answer itself, so a late one must be stopped here
 export function dropLateSignIns(
   doFetch: typeof fetch,
   savedUserId: () => string | null,
 ): typeof fetch {
-  // With site data blocked nothing is saved, and only this tells who signed in last
+  // Once, as auth-js does it
+  const saves = storageWorks();
+  // Only for a session kept in memory: this tab does not see a sign-out in another tab
   let lastSignedIn: string | null = null;
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (!isSignInRequest(url)) return doFetch(input, init);
-    const signedInUser = () => savedUserId() ?? lastSignedIn;
+    const signedInUser = () => (saves ? savedUserId() : lastSignedIn);
     const before = signedInUser();
     const emailChange = String(init?.body).includes('"type":"email_change"');
     const response = await doFetch(input, init);
