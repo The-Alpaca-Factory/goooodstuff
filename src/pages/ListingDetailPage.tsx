@@ -47,7 +47,11 @@ import {
 } from '../utils/listingRating';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { hasUpcomingDates } from '../utils/bookingSessionSelection';
-import { getListingOrigin, getListingPath } from '../utils/navigation';
+import {
+  getListingOrigin,
+  getListingPath,
+  getOriginTarget,
+} from '../utils/navigation';
 import { buildShareUrl, shareLink } from '../utils/shareLink';
 import { useListingTranslation } from '../i18n/useListingTranslation';
 import { useListingCategoryLabel } from '../i18n/useLabels';
@@ -268,7 +272,8 @@ export default function ListingDetailPage() {
     resolveDisplayedRating(listing, ratingOverride);
 
   const handleBack = () => {
-    navigate(origin, { replace: true });
+    const target = getOriginTarget(origin);
+    navigate(target.to, { replace: true, state: target.state });
   };
 
   const handlePlayVideo = () => {

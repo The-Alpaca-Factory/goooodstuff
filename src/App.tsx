@@ -38,6 +38,7 @@ const GuestOnboardingPage = lazyPage(
 const HostOnboardingPage = lazyPage(() => import('./pages/HostOnboardingPage'));
 const LoginPage = lazyPage(() => import('./pages/LoginPage'));
 const ListingDetailPage = lazyPage(() => import('./pages/ListingDetailPage'));
+const StudioSchedulePage = lazyPage(() => import('./pages/StudioSchedulePage'));
 const BookingDatePage = lazyPage(() => import('./pages/BookingDatePage'));
 const BookingReviewPage = lazyPage(() => import('./pages/BookingReviewPage'));
 const BookingPayPage = lazyPage(() => import('./pages/BookingPayPage'));
@@ -132,6 +133,10 @@ export default function App() {
                     />
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/discover" element={<DiscoverPage />} />
+                    <Route
+                      path="/studios/:slug"
+                      element={<StudioSchedulePage />}
+                    />
                     <Route
                       path="/listings/:slug"
                       element={<ListingDetailPage />}

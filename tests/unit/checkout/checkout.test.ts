@@ -97,6 +97,16 @@ describe('sign-in from Pay', () => {
     ).toEqual(GUEST);
   });
 
+  it('puts a Studio Schedule origin in the return URL, so it outlives the history state (#806)', () => {
+    const start = beginSignInWithHandoff(
+      { ...location, state: { from: '/studios/clay-house' } },
+      {},
+      ports,
+    );
+    const from = encodeURIComponent('/studios/clay-house');
+    expect(start.state.from).toBe(`${PAY}?${PAY_QUERY}&from=${from}`);
+  });
+
   it('adds no code and saves nothing when there are no details', () => {
     const start = beginSignInWithHandoff(location, {}, ports);
     expect(start.state.from).toBe(`${PAY}?${PAY_QUERY}`);

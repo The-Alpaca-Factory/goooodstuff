@@ -31,6 +31,7 @@ const booking: SameKeys<typeof en> = {
   },
   date: {
     back: 'กลับไปรายละเอียดกิจกรรม',
+    backToSchedule: 'กลับไปตารางรอบ',
     title: 'เลือกวันและเวลา',
     signInTitle: 'เข้าสู่ระบบเพื่อจองที่',
     signInBody: 'คุณต้องมีบัญชี Goooodstuff เพื่อยืนยันการจองและรับตั๋ว',

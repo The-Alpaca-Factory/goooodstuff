@@ -69,7 +69,11 @@ import {
 } from '../utils/bookingOptions';
 import { formatPartySummary } from '../utils/format';
 import { isSafeQrImageUrl } from '../utils/url';
-import { createListingNavState, getListingOrigin } from '../utils/navigation';
+import {
+  createListingNavState,
+  getListingOrigin,
+  withOriginParam,
+} from '../utils/navigation';
 import {
   pickCheckoutDate,
   pickCheckoutTime,
@@ -121,7 +125,7 @@ export default function BookingPayPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const origin = getListingOrigin(location.state);
+  const origin = getListingOrigin(location.state, location.search);
   const {
     guest: guestFromState,
     waiting: detailsWaiting,
@@ -393,7 +397,9 @@ export default function BookingPayPage() {
     hasSupabaseUser: Boolean(user),
   });
   const currentUrl = `${location.pathname}${location.search}`;
-  const loginRedirectUrl = beginSignIn(currentUrl).to;
+  const loginRedirectUrl = beginSignIn(
+    withOriginParam(currentUrl, origin),
+  ).to;
 
   const isNonRefundable = listing.cancellationPolicyCode === 'non_refundable';
   const encodedOptions = isPackageOrder

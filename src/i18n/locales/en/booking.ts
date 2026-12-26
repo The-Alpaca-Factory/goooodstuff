@@ -28,6 +28,7 @@ const booking = {
   },
   date: {
     back: 'Back to listing details',
+    backToSchedule: 'Back to the schedule',
     title: 'Select date & time',
     signInTitle: 'Sign in to book your seats',
     signInBody:

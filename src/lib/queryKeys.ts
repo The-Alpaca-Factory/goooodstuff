@@ -64,6 +64,8 @@ export const queryKeys = {
   // Prefix of every Saved Listings read
   allSavedListings: () => ['listings', 'saved'] as const,
   listing: (slug: string) => ['listings', 'detail', slug.trim()] as const,
+  studioSchedule: (slug: string) =>
+    ['listings', 'studioSchedule', slug.trim()] as const,
   listingReviews: (slug: string) =>
     ['listings', 'reviews', slug.trim()] as const,
   // Prefixes of every Listing page read, for an invalidation that does not know the slug
