@@ -12,6 +12,9 @@ export function isSessionOfAnother(ownerId: string): boolean {
   return savedId !== null && savedId !== ownerId;
 }
 
+// The last read of each cache entry: only that one may cancel it
+const lastRead = new WeakMap<object, object>();
+
 // Wrap every read that is stored under a User's ID, in the key: another User's session must store nothing there
 export async function ownRead<T>(
   { client, queryKey }: { client: QueryClient; queryKey: QueryKey },
@@ -21,6 +24,8 @@ export async function ownRead<T>(
   const ownerId = String(userIdOfKey(queryKey));
   const find = () => client.getQueryCache().find({ queryKey, exact: true });
   const query = find();
+  const thisRead = {};
+  if (query) lastRead.set(query, thisRead);
   // Also before the read: the session can change back to the owner while it runs
   const otherAtStart = isSessionOfAnother(ownerId);
   const result = read();
@@ -29,6 +34,8 @@ export async function ownRead<T>(
   const removed = find() !== query;
   if (!removed && !otherAtStart && !isSessionOfAnother(ownerId)) return result;
   // Goes back to what the cache held, with no error. A removed entry has a new one that must keep reading.
-  if (!removed) await client.cancelQueries({ queryKey, exact: true });
+  const newerRead = query && lastRead.get(query) !== thisRead;
+  if (!removed && !newerRead)
+    await client.cancelQueries({ queryKey, exact: true });
   throw new CancelledError();
 }
