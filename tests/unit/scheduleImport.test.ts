@@ -24,6 +24,7 @@ const reading = (values: Partial<ScheduleReading>): ScheduleReading => ({
   month: null,
   year: null,
   entries: [],
+  cells: [],
   closed: [],
   titlesWithoutTime: [],
   ...values,
@@ -129,6 +130,39 @@ describe('toDrafts', () => {
       sessions: [],
       titlesWithoutTime: ['Flower Workshop', 'Open Studio'],
     });
+  });
+});
+
+describe('toDrafts with calendar cells', () => {
+  const cell = (date: string, column: number) => ({
+    date,
+    column,
+    title: 'Clay Night',
+    times: ['18:00'],
+    timeUnclear: false,
+  });
+  const unclear = (cells: ScheduleReading['cells']) =>
+    toDrafts(reading({ cells }), '2026-11-30')
+      .sessions.filter((session) => session.unclear)
+      .map((session) => session.date);
+
+  it('marks a cell that is not in the column of its weekday', () => {
+    const cells = [
+      cell('12-07', 1),
+      cell('12-08', 2),
+      cell('12-12', 6),
+      cell('12-16', 5),
+    ];
+    expect(unclear(cells)).toEqual(['2026-12-16']);
+  });
+
+  it('accepts a grid that starts on Sunday', () => {
+    const cells = [cell('12-06', 1), cell('12-07', 2), cell('12-12', 7)];
+    expect(unclear(cells)).toEqual([]);
+  });
+
+  it('marks nothing when the columns do not agree on a layout', () => {
+    expect(unclear([cell('12-07', 1), cell('12-08', 5)])).toEqual([]);
   });
 });
 

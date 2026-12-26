@@ -8,7 +8,8 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, extname, join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { encode } from 'jpeg-js';
 import { PNG } from 'pngjs';
@@ -55,8 +56,9 @@ if (!samples || !out || !rates) {
 }
 mkdirSync(out, { recursive: true });
 
-// Kept beside the samples, so a new output folder cannot reset the count.
-const ledgerPath = join(samples, 'neurons.json');
+// One file per machine, so no samples or output folder can reset the count.
+const ledgerPath = join(homedir(), '.cache', 'goooodstuff-neurons.json');
+mkdirSync(dirname(ledgerPath), { recursive: true });
 const ledger: Record<string, number> = existsSync(ledgerPath)
   ? JSON.parse(readFileSync(ledgerPath, 'utf8'))
   : {};
