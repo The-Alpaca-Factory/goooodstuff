@@ -238,8 +238,13 @@ test.describe('Studio Schedule (#806)', () => {
     const schedule = new RegExp(`/studios/${studioSlug}$`);
     const back = page.getByRole('button', { name: 'Back', exact: true });
 
-    await page.goto('/discover');
-    await page.getByRole('link', { name: new RegExp(title) }).click();
+    // The Worker can serve the Discover list of an earlier spec once more, so load it until this Listing is there
+    const card = page.getByRole('link', { name: new RegExp(title) });
+    await expect(async () => {
+      await page.goto('/discover');
+      await expect(card).toBeVisible({ timeout: 3000 });
+    }).toPass();
+    await card.click();
     await page.getByRole('link', { name: 'See all sessions' }).click();
     await expect(page).toHaveURL(schedule);
     await page
