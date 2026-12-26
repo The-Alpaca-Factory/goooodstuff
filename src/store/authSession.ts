@@ -9,7 +9,7 @@ import { isInvalidAuthSessionError } from '../utils/authSessionError';
 import { clearCheckoutSignIn } from '../checkout/checkout';
 import { track } from '../services/analytics';
 import { isEmailLinkSignIn } from '../utils/emailLinkSignIn';
-import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { authStorageKey, readStoredAuthUserId } from '../lib/storedAuthUser';
 import { waitForStoredAuthUser } from '../lib/storedAuthWait';
 import { storageWorks } from '../lib/staleAuthAnswers';
 
@@ -69,8 +69,44 @@ export function startAuthSession(
   let stopRetrySignals: (() => void) | null = null;
   let attempt: Promise<boolean> | null = null;
 
+  let stopDropWatch: (() => void) | null = null;
+  // The User whose session this tab's storage may still hold after SIGNED_OUT
+  let endedId: string | null = null;
+
+  const unwatchDrop = () => {
+    stopDropWatch?.();
+    stopDropWatch = null;
+  };
+
+  // True while another User's sign-in waits for storage, which may drop the earlier session first
+  let signInWaits = false;
+
+  // Read first: keepsOwnSession() writes to storage. With blocked storage, nothing saved says nothing.
+  const sessionDropped = () =>
+    !signInWaits && !env.storedUserId() && !(env.keepsOwnSession?.() ?? false);
+
+  // While a saved session waits for a connection, another tab can remove it with no auth event here
+  const watchDrop = () => {
+    if (stopDropWatch || typeof window === 'undefined') return;
+    const sessionKey = authStorageKey(
+      (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '',
+    );
+    const onStorage = ({ key }: StorageEvent) => {
+      // A null key: everything was cleared. A write made in answer to another key can bounce between tabs for ever.
+      if ((key !== null && key !== sessionKey) || !sessionDropped()) return;
+      unwatchDrop();
+      if (client) return onAuthEvent(null);
+      // Without a client, the retry stays on offer
+      handlers.setSession(null);
+      handlers.clearAccount();
+    };
+    window.addEventListener('storage', onStorage);
+    stopDropWatch = () => window.removeEventListener('storage', onStorage);
+  };
+
   const connected = () => {
     if (!failed) return;
+    unwatchDrop();
     failed = false;
     stopRetrySignals?.();
     stopRetrySignals = null;
@@ -83,9 +119,21 @@ export function startAuthSession(
     handlers.onConnectionFailed?.(retry);
   };
 
+  // A saved session with no verdict from the server waits for a connection
+  const keepOffline = (userId: string) => {
+    handlers.setSession(null);
+    handlers.onOfflineSession?.(userId);
+    disconnected();
+    watchDrop();
+  };
+
   const readLater = async (loaded: SupabaseClient) => {
-    const { data } = await loaded.auth.getSession();
-    if (!active || !data.session) return;
+    const { data, error } = await loaded.auth.getSession();
+    if (!active) return;
+    if (!data.session) {
+      if (!error && sessionDropped()) onAuthEvent(null);
+      return;
+    }
     handlers.setSession(data.session);
     connected();
     void handlers.hydrate(data.session.user.id);
@@ -112,6 +160,7 @@ export function startAuthSession(
     if (!nextId || nextId !== awaitedId || nextId !== handlers.userId?.()) {
       cancelWait?.();
       cancelWait = null;
+      signInWaits = false;
     }
     if (nextId && nextId !== handlers.userId?.()) {
       const stamp = handlers.signInStamp?.();
@@ -120,6 +169,7 @@ export function startAuthSession(
         env.waitForStoredUser?.(
           nextId,
           () => {
+            signInWaits = false;
             // A sign-in or sign-out made meanwhile without an event is newer
             if (handlers.signInStamp?.() === stamp) applyEvent(session);
           },
@@ -128,7 +178,10 @@ export function startAuthSession(
               handlers.onLateStoredUser?.(nextId);
           },
         ) ?? null;
-      if (cancelWait) return;
+      if (cancelWait) {
+        signInWaits = true;
+        return;
+      }
     }
     applyEvent(session);
   };
@@ -171,7 +224,20 @@ export function startAuthSession(
         } = loaded.auth.onAuthStateChange((event, nextSession) => {
           // auth-js emits INITIAL_SESSION and SIGNED_IN while it restores the session; the start-up path owns that session so authLoading waits for the server check.
           if (!active || !startupDone) return;
-          if (!keepsOwnSession) return onAuthEvent(nextSession ?? null);
+          if (!keepsOwnSession) {
+            if (event === 'SIGNED_OUT') endedId = env.storedUserId();
+            else if (nextSession) endedId = null;
+            // auth-js also sends this when its refresh fails; it removes the saved session when the session has ended
+            const savedId =
+              event === 'INITIAL_SESSION' && !nextSession
+                ? env.storedUserId()
+                : null;
+            if (!savedId || savedId === endedId) {
+              return onAuthEvent(nextSession ?? null);
+            }
+            if (savedId !== handlers.userId?.()) keepOffline(savedId);
+            return;
+          }
           // Outside the callback: an auth call inside it can wait on the auth-js lock
           setTimeout(() => {
             void followOwnSession(loaded, event).catch(() => undefined);
@@ -240,10 +306,8 @@ export function startAuthSession(
                 !isInvalidAuthSessionError(result.error)));
           const storedUserId = noVerdict ? env.storedUserId() : null;
           if (storedUserId) {
-            handlers.setSession(null);
-            handlers.onOfflineSession?.(storedUserId);
             startupDone = true;
-            disconnected();
+            keepOffline(storedUserId);
             handlers.onSettled();
             return;
           }
@@ -296,6 +360,7 @@ export function startAuthSession(
         const storedUserId = client ? null : env.storedUserId();
         if (storedUserId) handlers.onOfflineSession?.(storedUserId);
         if (!client) disconnected();
+        if (storedUserId) watchDrop();
         // A failed startup settles so the app never hangs on the loader
         startupDone = true;
         handlers.onSettled();
@@ -323,6 +388,7 @@ export function startAuthSession(
     active = false;
     cancelWait?.();
     stopRetrySignals?.();
+    unwatchDrop();
     unsubscribe?.();
   };
 }
