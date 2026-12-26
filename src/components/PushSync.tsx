@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useAuthSession } from '../store/auth';
 import { clearAppBadge, pushClient } from '../pwa/pushClient';
-import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { readSignedInStoredUserId } from '../lib/staleAuthAnswers';
 
 // At start-up: clear the icon badge, and save the subscription again if the push service changed it
 export function PushSync() {
   const { user, authLoading } = useAuthSession();
   // A saved session that cannot refresh yet (offline, slow) is not a sign-out
-  const userId = user?.id ?? readStoredAuthUserId();
+  const userId = user?.id ?? readSignedInStoredUserId();
   // A new User ID counts at once, not only after that User's account has loaded
   const known = Boolean(user) || !authLoading;
   const previousUserId = useRef<string | null>(null);

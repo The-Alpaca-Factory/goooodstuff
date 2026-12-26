@@ -7,7 +7,10 @@ import {
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { getSupabase, supabase } from '../lib/supabase';
-import { LATE_SIGN_IN } from '../lib/staleAuthAnswers';
+import {
+  LATE_SIGN_IN,
+  readSignedInStoredUserId,
+} from '../lib/staleAuthAnswers';
 import { readStoredAuthUserId } from '../lib/storedAuthUser';
 import { parseSafeRedirectPath } from '../utils/navigation';
 import { buildOAuthCallbackUrl, buildReturnUrl } from '../utils/oauthCallback';
@@ -135,7 +138,7 @@ const DROPPED = { error: null, ownerChanged: true } as const;
 async function isStillFor(pressed: string | null): Promise<boolean> {
   // A first load of the client can be slow, and the request only leaves after it
   await getSupabase().catch(() => undefined);
-  const now = readStoredAuthUserId();
+  const now = readSignedInStoredUserId();
   return now === null || now === pressed;
 }
 
@@ -172,7 +175,7 @@ export function useAuthActions(): AuthActions {
       async verifyEmailOtp(email, token) {
         const trimmedEmail = email.trim().toLowerCase();
         const trimmedToken = token.trim().replace(/\s+/g, '');
-        if (!(await isStillFor(readStoredAuthUserId()))) return drop();
+        if (!(await isStillFor(readSignedInStoredUserId()))) return drop();
         const { data, error } = await supabase.auth.verifyOtp({
           email: trimmedEmail,
           token: trimmedToken,
@@ -186,7 +189,7 @@ export function useAuthActions(): AuthActions {
 
       async signInWithPassword(email, password) {
         const trimmedEmail = email.trim().toLowerCase();
-        if (!(await isStillFor(readStoredAuthUserId()))) return drop();
+        if (!(await isStillFor(readSignedInStoredUserId()))) return drop();
         const { data, error } = await supabase.auth.signInWithPassword({
           email: trimmedEmail,
           password,
@@ -240,7 +243,7 @@ export function useAuthActions(): AuthActions {
       },
 
       async verifyPasswordResetCode(email, token) {
-        if (!(await isStillFor(readStoredAuthUserId()))) return drop();
+        if (!(await isStillFor(readSignedInStoredUserId()))) return drop();
         const { data, error } = await supabase.auth.verifyOtp({
           email: email.trim().toLowerCase(),
           token: token.trim().replace(/\s+/g, ''),

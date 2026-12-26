@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { readSignedInStoredUserId } from '../lib/staleAuthAnswers';
 import { useAuthSession } from '../store/auth';
 
 // A new value after the signed-in User changes or signs out; a visitor who signs in keeps the old one
 export function useUserChangeKey(): number {
   const { user } = useAuthSession();
   // No User with a saved session means not read yet, or no connection: not a sign-out
-  const userId = user?.id ?? readStoredAuthUserId();
+  const userId = user?.id ?? readSignedInStoredUserId();
   const [owner, setOwner] = useState(() => ({
     id: userId,
     confirmed: userId === user?.id,

@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import type { InstallPlatform } from './installPlatform';
 import { detectStandalone, getInstallSnapshot } from './installState';
 import { withTimeout } from '../utils/withTimeout';
-import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { readSignedInStoredUserId } from '../lib/staleAuthAnswers';
 
 export type PushState =
   | 'unsupported'
@@ -523,7 +523,7 @@ export const pushClient = createPushClient({
   api: defaultApi,
   storage: safeStorage(),
   deviceLabel,
-  storedUserId: () => readStoredAuthUserId(),
+  storedUserId: () => readSignedInStoredUserId(),
   clearBadge: clearAppBadge,
   now: () => Date.now(),
 });

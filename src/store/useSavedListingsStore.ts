@@ -11,7 +11,7 @@ import i18n from '../i18n/i18n';
 import { queryKeys } from '../lib/queryKeys';
 import { unwrapService } from '../lib/queryResult';
 import { ownRead } from '../lib/ownRead';
-import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { readSignedInStoredUserId } from '../lib/staleAuthAnswers';
 import { useRetryOnRecovery } from '../hooks/useRetryOnRecovery';
 import {
   addSavedListings,
@@ -46,7 +46,7 @@ export function useSavedListingsStore(): {
   const client = useQueryClient();
   const userId = user?.id ?? null;
   // A saved session with no User yet is not a visitor
-  const ownerId = userId ?? offlineUserId ?? readStoredAuthUserId();
+  const ownerId = userId ?? offlineUserId ?? readSignedInStoredUserId();
   const device = useSyncExternalStore(savedDevice.subscribe, savedDevice.read);
 
   const account = useQuery({
@@ -183,7 +183,8 @@ export function useSavedListingsStore(): {
     (slug: string): void => {
       const now = latest.current;
       const saved = !now.savedSlugs.includes(slug);
-      const owner = now.userId ?? now.offlineUserId ?? readStoredAuthUserId();
+      const owner =
+        now.userId ?? now.offlineUserId ?? readSignedInStoredUserId();
 
       if (!owner) {
         writeDevice((state) => ({
@@ -265,7 +266,8 @@ export function useSavedListingsStore(): {
     const now = latest.current;
     if (!now.userId) {
       // A visitor's list is on the device: there is nothing to connect for
-      if (now.offlineUserId ?? readStoredAuthUserId()) void retryConnection();
+      if (now.offlineUserId ?? readSignedInStoredUserId())
+        void retryConnection();
       return;
     }
     retryMove();

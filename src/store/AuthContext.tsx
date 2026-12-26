@@ -36,12 +36,14 @@ import { offlineBookings } from '../lib/offlineBookings';
 import { withTimeout } from '../utils/withTimeout';
 import {
   announceSignOut,
-  readStoredAuthUserId,
   removeStoredAuthSession,
 } from '../lib/storedAuthUser';
 import { isAnotherUserSignedIn } from '../lib/ownRead';
 import { connectivity } from '../lib/connectivity';
-import { endOpenRefreshes } from '../lib/staleAuthAnswers';
+import {
+  endOpenRefreshes,
+  readSignedInStoredUserId,
+} from '../lib/staleAuthAnswers';
 import { reloadOnce } from '../pwa/reload';
 
 const REVOKE_WAIT_MS = 2000;
@@ -149,7 +151,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onSettled: () => {
         // A session that ended while the app was closed is a sign-out too; before the render, so nothing gets the old epoch
         const recorded = readDeviceUser();
-        if (recorded && !currentUserIdRef.current && !readStoredAuthUserId()) {
+        if (
+          recorded &&
+          !currentUserIdRef.current &&
+          !readSignedInStoredUserId()
+        ) {
           signOutDeviceUser(recorded);
         }
         setSessionLoading(false);

@@ -37,7 +37,10 @@ const json = (body: unknown, status = 200) =>
 
 let root: Root;
 let logouts: string[];
-let refresh: { finish: (response: Response) => void } | null;
+let refresh: {
+  finish: (response: Response) => void;
+  fail: (error: Error) => void;
+} | null;
 let refreshDown: boolean;
 let newSignIn: unknown;
 let userId: string | null;
@@ -139,7 +142,9 @@ beforeEach(() => {
       if (search.includes('grant_type=password')) return json(newSignIn);
       if (pathname.endsWith('/token')) {
         if (refreshDown) return json({}, 503);
-        return new Promise<Response>((finish) => (refresh = { finish }));
+        return new Promise<Response>(
+          (finish, fail) => (refresh = { finish, fail }),
+        );
       }
       if (pathname.endsWith('/logout')) {
         logouts.push(new Headers(init?.headers).get('Authorization') ?? '');
@@ -200,6 +205,43 @@ describe('sign-out during a stalled refresh, with blocked storage', () => {
       expect(logouts).not.toContain('Bearer access-new');
     },
   );
+
+  it('stays signed out when a refresh answers 503 before the sign-out and its retry succeeds after', async () => {
+    await openApp();
+    await signInAs('u1', 'u1');
+    vi.setSystemTime(Date.now() + 2 * 3600_000);
+    const { supabase } = await import('../../src/lib/supabase');
+    await act(async () => void supabase.auth.getSession());
+    await pass(10);
+    // Each 503 doubles the pause before the retry, past the 2 seconds that a sign-out waits
+    for (const pause of [200, 400, 800, 1600]) {
+      const sent = refresh;
+      sent!.finish(json({}, 503));
+      await settle();
+      await pass(pause);
+      expect(refresh).not.toBe(sent);
+    }
+    const sent = refresh;
+    sent!.finish(json({}, 503));
+    await settle();
+    await signOutAndWait();
+    expect(refresh).toBe(sent);
+    await pass(1_200);
+    expect(refresh).not.toBe(sent);
+    refresh!.finish(json(sessionFor('u1', 'late', 3600)));
+    await settle();
+    expect(userId).toBeNull();
+    expect(await heldSession()).toBeNull();
+    expect(logouts).toContain('Bearer access-late');
+  });
+
+  it('holds no session when the refresh ends in a network error', async () => {
+    await signOutDuringStalledRefresh();
+    refresh!.fail(new TypeError('Failed to fetch'));
+    await settle();
+    expect(await heldSession()).toBeNull();
+    expect(userId).toBeNull();
+  });
 
   it('stays signed out when the headers come before the sign-out and the body after', async () => {
     await openApp();

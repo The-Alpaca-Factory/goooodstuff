@@ -27,7 +27,7 @@ import { useSignInProviders } from '../hooks/useSignInProviders';
 import { useAppStore } from '../store/appStore';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useAuthActions } from '../store/useAuthActions';
-import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { readSignedInStoredUserId } from '../lib/staleAuthAnswers';
 import {
   EXAMPLE_GUEST_EMAIL,
   validateEmailAddress,
@@ -192,7 +192,7 @@ export function LoginPage() {
     const owner = resetOwnerRef.current;
     if (view !== 'new-password' || !owner) return;
     // No User with a saved session is a slow or failed refresh, not a sign-out
-    if ((user?.id ?? readStoredAuthUserId()) !== owner) closeNewPassword();
+    if ((user?.id ?? readSignedInStoredUserId()) !== owner) closeNewPassword();
   }, [user, view, closeNewPassword]);
 
   const canSubmitLogin = Boolean(
