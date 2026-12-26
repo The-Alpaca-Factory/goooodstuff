@@ -4,6 +4,11 @@ import {
   appendRedirectQuery,
   createListingNavState,
   getListingOrigin,
+  createStudioScheduleOrigin,
+  getOriginTarget,
+  getScheduleOrigin,
+  getStudioSchedulePath,
+  withOriginParam,
   parseSafeRedirectPath,
   resolveAuthRedirect,
   getGuestDetails,
@@ -130,5 +135,73 @@ describe('getNotificationsOriginForPath', () => {
     ['/hostile', '/discover'],
   ])('maps %s to %s', (path, origin) => {
     expect(getNotificationsOriginForPath(path)).toBe(origin);
+  });
+});
+
+describe('Studio Schedule origins', () => {
+  const studio = getStudioSchedulePath('clay-house');
+  const fromListing = createStudioScheduleOrigin(
+    'clay-house',
+    '/listings/wheel-1',
+  );
+
+  it('accepts a Studio Schedule, with or without its own origin', () => {
+    expect(getListingOrigin({ from: studio })).toBe(studio);
+    expect(getListingOrigin({ from: fromListing })).toBe(fromListing);
+    expect(createStudioScheduleOrigin('clay-house', '/discover')).toBe(studio);
+  });
+
+  it.each([
+    '/studios/',
+    '/studios/a/b',
+    '/studios/..',
+    '/studios/a#x',
+    '/studios/a?x=1',
+    '/studios/a?from=',
+    '/studios/a?from=%2Fadmin',
+    '/studios/a?from=%2Fstudios%2Fb',
+    '/studios/a?from=%2F%2Fevil.example',
+    '/studios/a?from=%2Fhost&x=1',
+    '//evil.example/studios/a',
+  ])('refuses %s', (from) => {
+    expect(getListingOrigin({ from })).toBe('/discover');
+    expect(getListingOrigin(null, `?from=${encodeURIComponent(from)}`)).toBe(
+      '/discover',
+    );
+  });
+
+  it('reads the URL only for a Studio Schedule and only with no state', () => {
+    const search = `?from=${encodeURIComponent(studio)}`;
+    expect(getListingOrigin(null, search)).toBe(studio);
+    expect(getListingOrigin({ from: '/bookings' }, search)).toBe('/bookings');
+    expect(getListingOrigin(null, '?from=%2Fhost')).toBe('/discover');
+  });
+
+  it('gives a Studio Schedule its origin back in state', () => {
+    expect(getOriginTarget(fromListing)).toEqual({
+      to: studio,
+      state: { from: '/listings/wheel-1' },
+    });
+    expect(getOriginTarget(studio)).toEqual({ to: studio, state: null });
+    expect(getOriginTarget('/host')).toEqual({ to: '/host', state: null });
+  });
+
+  it('validates the origin of the Studio Schedule itself', () => {
+    expect(getScheduleOrigin({ from: '/listings/wheel-1' })).toBe(
+      '/listings/wheel-1',
+    );
+    expect(getScheduleOrigin({ from: '/host' })).toBe('/host');
+    expect(getScheduleOrigin(null)).toBe('/discover');
+    expect(getScheduleOrigin({ from: studio })).toBe('/discover');
+    expect(getScheduleOrigin({ from: '/listings/a/book' })).toBe('/discover');
+  });
+
+  it('adds only a Studio Schedule origin to a sign-in return URL', () => {
+    const url = '/listings/wheel-1/book?sessionId=s1';
+    expect(withOriginParam(url, '/host')).toBe(url);
+    const marked = withOriginParam(url, fromListing);
+    const search = marked.slice(marked.indexOf('?'));
+    expect(getListingOrigin(null, search)).toBe(fromListing);
+    expect(new URLSearchParams(search).get('sessionId')).toBe('s1');
   });
 });

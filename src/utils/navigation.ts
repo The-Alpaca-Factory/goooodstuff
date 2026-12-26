@@ -1,4 +1,12 @@
-export type ListingOrigin = '/discover' | '/profile' | '/bookings' | '/host';
+type TabOrigin = '/discover' | '/profile' | '/bookings' | '/host';
+
+// Where the Back control of a Studio Schedule can go
+export type ScheduleOrigin = TabOrigin | `/listings/${string}`;
+
+// A Studio Schedule path carries its own origin as `?from=`, so one string survives the Checkout and sign-in
+export type StudioScheduleOrigin = `/studios/${string}`;
+
+export type ListingOrigin = TabOrigin | StudioScheduleOrigin;
 
 export interface GuestDetails {
   name?: string;
@@ -48,22 +56,97 @@ export function getGuestDetails(state: unknown): GuestDetails {
   return details;
 }
 
-const VALID_ORIGINS: ReadonlySet<string> = new Set<ListingOrigin>([
+const VALID_ORIGINS: ReadonlySet<string> = new Set<TabOrigin>([
   '/discover',
   '/profile',
   '/bookings',
   '/host',
 ]);
 
-// Back navigation must never loop into a /listings/* or /booking/* step, so fall back to '/discover'
-export function getListingOrigin(state: unknown): ListingOrigin {
-  if (state && typeof state === 'object' && 'from' in state) {
-    const candidate = (state as { from?: unknown }).from;
-    if (typeof candidate === 'string' && VALID_ORIGINS.has(candidate)) {
-      return candidate as ListingOrigin;
-    }
-  }
-  return '/discover';
+const STUDIO_PATH = /^\/studios\/[a-z0-9-]+$/;
+const LISTING_PATH = /^\/listings\/[A-Za-z0-9_-]+$/;
+const ORIGIN_PARAM = 'from';
+
+function isScheduleOrigin(value: unknown): value is ScheduleOrigin {
+  return (
+    typeof value === 'string' &&
+    (VALID_ORIGINS.has(value) || LISTING_PATH.test(value))
+  );
+}
+
+function parseStudioOrigin(value: string) {
+  const [path, query, ...rest] = value.split('?');
+  if (!STUDIO_PATH.test(path) || rest.length > 0) return null;
+  if (query === undefined) return { path, back: null };
+  const params = new URLSearchParams(query);
+  const back = params.get(ORIGIN_PARAM);
+  if ([...params.keys()].length !== 1 || !isScheduleOrigin(back)) return null;
+  return { path, back };
+}
+
+function isListingOrigin(value: unknown): value is ListingOrigin {
+  return (
+    typeof value === 'string' &&
+    (VALID_ORIGINS.has(value) || parseStudioOrigin(value) !== null)
+  );
+}
+
+function readFrom(state: unknown): unknown {
+  return state && typeof state === 'object' && 'from' in state
+    ? (state as { from?: unknown }).from
+    : undefined;
+}
+
+// Back navigation must never loop into a /listings/* or /booking/* step, so fall back to '/discover'.
+// A Checkout step passes its URL search: after sign-in the state is gone and only the URL names the Studio Schedule.
+export function getListingOrigin(state: unknown, search = ''): ListingOrigin {
+  const fromState = readFrom(state);
+  if (isListingOrigin(fromState)) return fromState;
+  const param = new URLSearchParams(search).get(ORIGIN_PARAM);
+  return param && parseStudioOrigin(param)
+    ? (param as StudioScheduleOrigin)
+    : '/discover';
+}
+
+// Where to navigate for an origin: a Studio Schedule gets its own origin back in state
+export function getOriginTarget(origin: ListingOrigin) {
+  const studio = parseStudioOrigin(origin);
+  if (!studio) return { to: origin as string, state: null };
+  return {
+    to: studio.path,
+    state: studio.back ? createScheduleNavState(studio.back) : null,
+  };
+}
+
+// Adds a Studio Schedule origin to a URL that sign-in returns to
+export function withOriginParam(url: string, origin: ListingOrigin): string {
+  if (!parseStudioOrigin(origin)) return url;
+  const [path, query] = url.split('?');
+  const params = new URLSearchParams(query);
+  params.set(ORIGIN_PARAM, origin);
+  return `${path}?${params.toString()}`;
+}
+
+export function getStudioSchedulePath(slug: string): StudioScheduleOrigin {
+  return `/studios/${encodeURIComponent(slug)}`;
+}
+
+export function createStudioScheduleOrigin(
+  slug: string,
+  back: ScheduleOrigin,
+): StudioScheduleOrigin {
+  const path = getStudioSchedulePath(slug);
+  if (back === '/discover') return path;
+  return `${path}?${new URLSearchParams({ [ORIGIN_PARAM]: back }).toString()}` as StudioScheduleOrigin;
+}
+
+export function createScheduleNavState(from: ScheduleOrigin) {
+  return { from };
+}
+
+export function getScheduleOrigin(state: unknown): ScheduleOrigin {
+  const from = readFrom(state);
+  return isScheduleOrigin(from) ? from : '/discover';
 }
 
 export function createListingNavState(

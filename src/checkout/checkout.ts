@@ -3,6 +3,7 @@ import {
   createListingNavState,
   getGuestDetails,
   getListingOrigin,
+  withOriginParam,
   type GuestDetails,
 } from '../utils/navigation';
 import {
@@ -94,7 +95,7 @@ export function beginSignIn(returnUrl: string): SignInStart {
 
 // The Review and Pay steps also save a handoff copy, because the email link opens a new tab
 export function beginSignInWithHandoff(
-  location: { pathname: string; search: string },
+  location: { pathname: string; search: string; state?: unknown },
   guest: GuestDetails,
   ports: CheckoutPorts = {},
 ): SignInStart {
@@ -107,7 +108,12 @@ export function beginSignInWithHandoff(
   );
   const params = new URLSearchParams(location.search);
   if (nonce) params.set(GUEST_HANDOFF_PARAM, nonce);
-  return beginSignIn(`${location.pathname}?${params.toString()}`);
+  return beginSignIn(
+    withOriginParam(
+      `${location.pathname}?${params.toString()}`,
+      getListingOrigin(location.state, location.search),
+    ),
+  );
 }
 
 // Login opens on top of this step, so its own history entry must hold the details for a Guest who goes Back without signing in
@@ -120,7 +126,10 @@ export function saveCheckoutInHistory(
   const query = params.toString();
   return {
     to: `${location.pathname}${query ? `?${query}` : ''}`,
-    state: createListingNavState(getListingOrigin(location.state), guest),
+    state: createListingNavState(
+      getListingOrigin(location.state, location.search),
+      guest,
+    ),
   };
 }
 
@@ -139,7 +148,10 @@ export function resumeCheckout(
     to: `${location.pathname}${query ? `?${query}` : ''}`,
     state:
       Object.keys(guest).length > 0
-        ? createListingNavState(getListingOrigin(location.state), guest)
+        ? createListingNavState(
+            getListingOrigin(location.state, location.search),
+            guest,
+          )
         : location.state,
   };
 }

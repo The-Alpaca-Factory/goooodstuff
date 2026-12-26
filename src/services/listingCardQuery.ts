@@ -9,7 +9,7 @@ export const INJECTED_LISTINGS_ELEMENT_ID = 'gs-listings';
 export const INJECTED_LISTING_HERO_ELEMENT_ID = 'gs-listing-hero';
 
 // A new card column needs a `create or replace view` migration that appends it to public_listings
-export const LISTING_CARD_SELECT = `
+export const LISTING_CARD_COLUMNS = `
   id,
   studio_id,
   slug,
@@ -36,7 +36,10 @@ export const LISTING_CARD_SELECT = `
     id,
     name,
     verification_status
-  ),
+  )
+`;
+
+export const LISTING_CARD_SELECT = `${LISTING_CARD_COLUMNS.trimEnd()},
   sessions (
     id,
     listing_id,

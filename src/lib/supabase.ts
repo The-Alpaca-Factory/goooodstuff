@@ -238,3 +238,22 @@ const lazyClient = new Proxy({} as DbClient, {
 });
 
 export const supabase: DbClient = lazyClient;
+
+let anonClientPromise: Promise<SupabaseClient> | null = null;
+
+// Reads as a Visitor does: it sends no session, so RLS gives an owner or a Platform Admin nothing more
+export function getAnonSupabase(): Promise<SupabaseClient> {
+  anonClientPromise ??= import('@supabase/supabase-js').then(
+    ({ createClient }) =>
+      createClient<Database>(supabaseUrl, supabaseAnonKey, {
+        accessToken: async () => null,
+        global: { fetch: nameEmptyErrors(reportingFetch) },
+      }),
+    (error: unknown) => {
+      anonClientPromise = null;
+      connectivity.reportNetworkFailure();
+      throw error;
+    },
+  );
+  return anonClientPromise;
+}

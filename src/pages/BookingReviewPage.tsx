@@ -84,7 +84,7 @@ export default function BookingReviewPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const origin = getListingOrigin(location.state);
+  const origin = getListingOrigin(location.state, location.search);
   const {
     guest: guestFromState,
     resetCount,

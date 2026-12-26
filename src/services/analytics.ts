@@ -28,7 +28,8 @@ export type AnalyticsEvent =
   | 'push_prompt_blocked'
   | 'notification_opened'
   | 'app_update_applied'
-  | 'schedule_shared';
+  | 'schedule_shared'
+  | 'studio_schedule_viewed';
 
 export type AnalyticsProps = {
   listing_slug?: string;

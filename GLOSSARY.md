@@ -77,6 +77,10 @@ Private contact details saved on a **Studio** and shared only with **Guests** wh
 The public feed where **Visitors** and **Users** search, filter and sort **Published** **Listings**.
 _Avoid_: Home, Explore, Feed
 
+**Studio Schedule**:
+The public page of one **Studio** that lists the upcoming **Sessions** of all its **Published** **Listings**.
+_Avoid_: Timetable, Calendar, Studio page
+
 **Interests**:
 The **Categories** a **Guest** picks during onboarding to personalize **Discover**.
 
@@ -259,6 +263,7 @@ Verification Status: Unverified = ยังไม่ได้ตรวจสอ�
 
 | English               | Thai              |
 | --------------------- | ----------------- |
+| Studio Schedule       | ตารางรอบ          |
 | Interests             | ความสนใจ          |
 | Favorite Neighborhood | ย่านโปรด           |
 | For You               | สำหรับคุณ           |

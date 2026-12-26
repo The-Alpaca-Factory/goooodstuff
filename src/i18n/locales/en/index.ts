@@ -18,6 +18,7 @@ import type hostStudio from './hostStudio';
 import type menu from './menu';
 import type profile from './profile';
 import type review from './review';
+import type studioSchedule from './studioSchedule';
 
 // One namespace per screen area: add it here.
 export interface EnglishMessages {
@@ -40,4 +41,5 @@ export interface EnglishMessages {
   hostGuests: typeof hostGuests;
   hostStudio: typeof hostStudio;
   review: typeof review;
+  studioSchedule: typeof studioSchedule;
 }

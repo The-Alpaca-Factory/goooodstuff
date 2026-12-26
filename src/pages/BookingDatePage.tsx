@@ -36,7 +36,12 @@ import { SignInNotice } from '../components/booking/SignInNotice';
 import type { Session } from '../types';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { beginSignIn, readCheckout } from '../checkout/checkout';
-import { createListingNavState, getListingOrigin } from '../utils/navigation';
+import {
+  createListingNavState,
+  getListingOrigin,
+  getOriginTarget,
+  withOriginParam,
+} from '../utils/navigation';
 import {
   hasUpcomingDates,
   isSessionOpen,
@@ -49,7 +54,7 @@ export default function BookingDatePage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const origin = getListingOrigin(location.state);
+  const origin = getListingOrigin(location.state, location.search);
   const { authLoading, user } = useAuthSession();
   const ownStudio = useOwnDbStudio();
   const { t } = useBookingTranslation();
@@ -302,7 +307,7 @@ export default function BookingDatePage() {
     hasSupabaseUser: Boolean(user),
   });
   const currentUrl = `${location.pathname}${location.search}`;
-  const signIn = beginSignIn(currentUrl);
+  const signIn = beginSignIn(withOriginParam(currentUrl, origin));
 
   const handleSelectDate = (isoDate: string) => {
     setSelectedDate(isoDate);
@@ -367,6 +372,17 @@ export default function BookingDatePage() {
     });
   };
 
+  // A Studio Schedule opened this step, so Back returns there; else to the Listing page
+  const handleBack = () => {
+    const target = origin.startsWith('/studios/')
+      ? getOriginTarget(origin)
+      : {
+          to: `/listings/${listing.slug}`,
+          state: createListingNavState(origin),
+        };
+    navigate(target.to, { replace: true, state: target.state });
+  };
+
   const handleContinue = () => {
     const nextAdults = hasPricingOptions ? totalSeats : party.adults;
     const preservedYouth = hasPricingOptions ? 0 : party.youths;
@@ -387,7 +403,10 @@ export default function BookingDatePage() {
     }
 
     if (requiresSignIn) {
-      const targetBookUrl = `/listings/${listing.slug}/book?${qs.toString()}`;
+      const targetBookUrl = withOriginParam(
+        `/listings/${listing.slug}/book?${qs.toString()}`,
+        origin,
+      );
       const bookSignIn = beginSignIn(targetBookUrl);
       navigate(bookSignIn.to, { state: bookSignIn.state });
       return;
@@ -405,13 +424,12 @@ export default function BookingDatePage() {
       <header className="flex shrink-0 items-center gap-3.5 px-5 pb-3 pt-5">
         <button
           type="button"
-          onClick={() =>
-            navigate(`/listings/${listing.slug}`, {
-              replace: true,
-              state: createListingNavState(origin),
-            })
+          onClick={handleBack}
+          aria-label={
+            origin.startsWith('/studios/')
+              ? t('date.backToSchedule')
+              : t('date.back')
           }
-          aria-label={t('date.back')}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
           <ArrowLeft size={18} />

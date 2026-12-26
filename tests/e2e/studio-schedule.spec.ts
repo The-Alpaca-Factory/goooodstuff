@@ -1,0 +1,233 @@
+import crypto from 'node:crypto';
+import path from 'node:path';
+import dotenv from 'dotenv';
+import { test, expect } from './fixtures';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+
+function requireEnv(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new Error(`Missing required env var ${name} for the E2E suite.`);
+  }
+  return value;
+}
+
+const SUPABASE_URL = requireEnv('VITE_SUPABASE_URL');
+const SUPABASE_SERVICE_ROLE_KEY = requireEnv('SUPABASE_SERVICE_ROLE_KEY');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+test.describe('Studio Schedule (#806)', () => {
+  const token = crypto.randomBytes(3).toString('hex');
+  const email = `e2e-schedule-guest-${token}@goooodstuff.test`;
+  const password = `E2ePass!${crypto.randomBytes(10).toString('hex')}`;
+  const title = `Schedule Pottery ${token}`;
+  const draftTitle = `Schedule Draft ${token}`;
+  const listingSlug = `schedule-pottery-${token}`;
+  const hostEmail = `e2e-schedule-host-${token}@goooodstuff.test`;
+  const userIds: string[] = [];
+  const listingIds: string[] = [];
+  let admin: SupabaseClient;
+  let studioId = '';
+  let studioSlug = '';
+  let pickedSessionId = '';
+
+  async function createUser(userEmail: string, userPassword: string) {
+    const { data, error } = await admin.auth.admin.createUser({
+      email: userEmail,
+      password: userPassword,
+      email_confirm: true,
+    });
+    if (error || !data.user) throw new Error(error?.message);
+    userIds.push(data.user.id);
+    const { error: profileError } = await admin
+      .from('profiles')
+      .update({ display_name: 'Schedule', onboarding_completed: true })
+      .eq('id', data.user.id);
+    if (profileError) throw new Error(profileError.message);
+    return data.user.id;
+  }
+
+  async function createListing(slug: string, name: string, status: string) {
+    const { data, error } = await admin
+      .from('listings')
+      .insert({
+        studio_id: studioId,
+        slug,
+        title: name,
+        tagline: 'Wheel throwing for beginners.',
+        category: 'Craft',
+        neighborhood: 'Ari',
+        meeting_point: 'Soi Ari 4',
+        price: 950,
+        status,
+        promptpay_qr_url: 'http://127.0.0.1:1/promptpay-qr.png',
+        promptpay_account_name: 'Schedule Studio',
+        promptpay_id: '0812345678',
+        promptpay_target_type: 'phone',
+        promptpay_target: '0812345678',
+      })
+      .select('id')
+      .single();
+    if (error || !data) throw new Error(error?.message);
+    listingIds.push(data.id as string);
+    return data.id as string;
+  }
+
+  async function createSession(
+    listingId: string,
+    days: number,
+    seats: { capacity: number; booked_seats: number },
+  ) {
+    const startsAt = new Date(Date.now() + days * DAY_MS);
+    const { data, error } = await admin
+      .from('sessions')
+      .insert({
+        listing_id: listingId,
+        starts_at: startsAt.toISOString(),
+        ends_at: new Date(startsAt.getTime() + DAY_MS / 12).toISOString(),
+        ...seats,
+      })
+      .select('id')
+      .single();
+    if (error || !data) throw new Error(error?.message);
+    return data.id as string;
+  }
+
+  test.beforeAll(async () => {
+    admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    await createUser(email, password);
+    const hostId = await createUser(hostEmail, password);
+    const { data: studio, error } = await admin
+      .from('studios')
+      .insert({
+        owner_id: hostId,
+        name: `Schedule Studio ${token}`,
+        bio: 'Pottery studio in Ari, Bangkok.',
+        primary_neighborhood: 'Ari',
+        teaching_categories: ['Craft'],
+        verification_status: 'approved',
+      })
+      .select('id, slug')
+      .single();
+    if (error || !studio) throw new Error(error?.message);
+    studioId = studio.id as string;
+    studioSlug = studio.slug as string;
+
+    const published = await createListing(listingSlug, title, 'published');
+    await createSession(published, 2, { capacity: 4, booked_seats: 4 });
+    await createSession(published, 3, { capacity: 8, booked_seats: 0 });
+    pickedSessionId = await createSession(published, 4, {
+      capacity: 8,
+      booked_seats: 6,
+    });
+    const cancelled = await createSession(published, 5, {
+      capacity: 8,
+      booked_seats: 0,
+    });
+    const { error: cancelError } = await admin
+      .from('sessions')
+      .update({ status: 'cancelled' })
+      .eq('id', cancelled);
+    if (cancelError) throw new Error(cancelError.message);
+    await createSession(published, 45, { capacity: 8, booked_seats: 0 });
+    const draft = await createListing(
+      `schedule-draft-${token}`,
+      draftTitle,
+      'paused',
+    );
+    await createSession(draft, 3, { capacity: 8, booked_seats: 0 });
+  });
+
+  test.afterAll(async () => {
+    for (const id of listingIds) {
+      await admin.from('sessions').delete().eq('listing_id', id);
+      await admin.from('listings').delete().eq('id', id);
+    }
+    if (studioId) await admin.from('studios').delete().eq('id', studioId);
+    for (const id of userIds) await admin.auth.admin.deleteUser(id);
+  });
+
+  test('schedule, date step with the Session chosen, and Back', async ({
+    page,
+  }) => {
+    const schedule = new RegExp(`/studios/${studioSlug}$`);
+    const rows = page.getByRole('link', { name: new RegExp(title) });
+
+    await page.goto(`/studios/${studioSlug}`);
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByText('Sold out')).toBeVisible();
+    await expect(page.getByText(draftTitle)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show more' }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(
+      0,
+    );
+
+    await rows.filter({ hasText: '2 seats left' }).click();
+    await expect(page).toHaveURL(
+      new RegExp(
+        `/listings/${listingSlug}/book\\?sessionId=${pickedSessionId}`,
+      ),
+    );
+    await expect(
+      page.getByRole('button', { name: /2 seats left/, pressed: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Back to the schedule' }).click();
+    await expect(page).toHaveURL(schedule);
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page).toHaveURL(/\/discover$/);
+  });
+
+  test('Back returns to the schedule after sign-in, Review and Pay', async ({
+    page,
+  }) => {
+    await page.goto(`/studios/${studioSlug}`);
+    await page
+      .getByRole('link', { name: new RegExp(title) })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'SIGN IN TO CONTINUE' }).click();
+    await page.locator('#login-email').fill(email);
+    await page.locator('#login-password').fill(password);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/listings/${listingSlug}/book`));
+    await page.getByRole('button', { name: 'CONTINUE' }).click();
+    await expect(page).toHaveURL(new RegExp(`/listings/${listingSlug}/review`));
+    await page.locator('#booking-guest-contact').fill('089-555-0199');
+    await page.getByRole('button', { name: 'PROCEED TO PAYMENT' }).click();
+    await expect(page).toHaveURL(new RegExp(`/listings/${listingSlug}/pay`));
+    await page.getByRole('button', { name: 'Back to review' }).click();
+    await page.getByRole('button', { name: 'Back to date selection' }).click();
+    await page.getByRole('button', { name: 'Back to the schedule' }).click();
+    await expect(page).toHaveURL(new RegExp(`/studios/${studioSlug}$`));
+  });
+
+  test('the owner sees no more than a Visitor', async ({ page }) => {
+    await page.goto('/login');
+    await page.locator('#login-email').fill(hostEmail);
+    await page.locator('#login-password').fill(password);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL(/\/discover$/);
+
+    await page.goto(`/studios/${studioSlug}`);
+    await expect(
+      page.getByRole('link', { name: new RegExp(title) }),
+    ).toHaveCount(2);
+    await expect(page.getByText(draftTitle)).toHaveCount(0);
+  });
+
+  test('a date step opened from a direct link goes back to the Listing', async ({
+    page,
+  }) => {
+    await page.goto(`/listings/${listingSlug}/book`);
+    await page.getByRole('button', { name: 'Back to listing details' }).click();
+    await expect(page).toHaveURL(new RegExp(`/listings/${listingSlug}$`));
+  });
+});

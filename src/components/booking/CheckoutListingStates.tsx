@@ -31,7 +31,8 @@ export function CheckoutListingNotFound({
 
 export function CheckoutOwnListing({ slug }: { slug: string }) {
   const { t } = useListingTranslation();
-  const origin = getListingOrigin(useLocation().state);
+  const { state, search } = useLocation();
+  const origin = getListingOrigin(state, search);
   return (
     <div className="flex flex-1 flex-col items-center justify-center bg-background px-8 text-center">
       <h1 className="gs-title text-3xl text-foreground">{t('ownBar.title')}</h1>
