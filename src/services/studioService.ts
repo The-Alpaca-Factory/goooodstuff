@@ -377,10 +377,14 @@ export async function updateStudioProfile(
   return { studio: withPrivate.row, error: withPrivate.error };
 }
 
-// Fills only what is empty at the time of the write, so a value added elsewhere stays
+// Writes only over what the form saw as unset, so a value added or changed elsewhere stays
 export async function saveStudioDefaultLocation(
   ownerId: string,
-  input: { googleMapsUrl: string; meetingNote: string },
+  input: {
+    googleMapsUrl: string;
+    meetingNote: string;
+    loadedGoogleMapsUrl?: string | null;
+  },
   options?: StudioServiceOptions,
 ): Promise<UpdateStudioProfileResult> {
   const client = resolveClient(options);
@@ -400,6 +404,9 @@ export async function saveStudioDefaultLocation(
   }
 
   const meetingNote = input.meetingNote.trim();
+  // An old stored value that is not a Maps link counts as unset on the form
+  const loaded = input.loadedGoogleMapsUrl;
+  const invalidLoaded = loaded && !getSafeGoogleMapsUrl(loaded) ? loaded : null;
   const write = (withNote: boolean) => {
     const query = client
       .from('studios')
@@ -407,9 +414,14 @@ export async function saveStudioDefaultLocation(
         default_google_maps_url: googleMapsUrl,
         ...(withNote ? { default_meeting_note: meetingNote } : {}),
       })
-      .eq('owner_id', ownerId)
-      .or('default_google_maps_url.is.null,default_google_maps_url.eq.""');
-    return (withNote ? query.eq('default_meeting_note', '') : query)
+      .eq('owner_id', ownerId);
+    // A plain eq needs no escaping of the stored text, unlike a value inside or()
+    const unset = invalidLoaded
+      ? query.eq('default_google_maps_url', invalidLoaded)
+      : query.or(
+          'default_google_maps_url.is.null,default_google_maps_url.eq.""',
+        );
+    return (withNote ? unset.eq('default_meeting_note', '') : unset)
       .select(STUDIO_PUBLIC_COLUMNS)
       .maybeSingle<StudioPublicRow>();
   };

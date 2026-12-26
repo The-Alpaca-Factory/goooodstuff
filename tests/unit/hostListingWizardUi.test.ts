@@ -489,6 +489,8 @@ describe('Step 1: Multi-photo upload, details, kids range, highlights, and Studi
       {
         googleMapsUrl: 'https://maps.app.goo.gl/first',
         meetingNote: 'Ring green bell',
+        loadedGoogleMapsUrl:
+          studioWithoutDefaultLocation.default_google_maps_url,
       },
     );
     expect(mocks.updateStudioProfile).not.toHaveBeenCalled();

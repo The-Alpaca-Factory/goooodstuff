@@ -299,6 +299,47 @@ describe('a Listing save that sets the default location', () => {
   });
 });
 
+describe('a stored link that is not a Maps link', () => {
+  const old = 'https://example.com/a,b("c")';
+
+  async function saveWithOldLink(change?: () => void) {
+    db.state.studios = [studio('a', { default_google_maps_url: old })];
+    await mount('/host/new', createElement(HostListingFormPage));
+    await typeInto('#host-workshop-title', 'Night market walk');
+    await typeInto('#host-google-maps-url', MAPS);
+    change?.();
+    await press('SAVE DRAFT');
+  }
+
+  it('is replaced by the location of the Listing', async () => {
+    await saveWithOldLink();
+
+    expect(studioOf('a')!.default_google_maps_url).toBe(MAPS);
+  });
+
+  it('is left alone when it was changed elsewhere to a valid link', async () => {
+    const elsewhere = 'https://maps.app.goo.gl/added-elsewhere';
+    await saveWithOldLink(() => {
+      studioOf('a')!.default_google_maps_url = elsewhere;
+    });
+
+    expect(studioOf('a')!.default_google_maps_url).toBe(elsewhere);
+  });
+
+  it('never lets a valid loaded link be replaced', async () => {
+    const valid = 'https://maps.app.goo.gl/kept';
+    db.state.studios = [studio('a', { default_google_maps_url: valid })];
+
+    await saveStudioDefaultLocation('a', {
+      googleMapsUrl: MAPS,
+      meetingNote: '',
+      loadedGoogleMapsUrl: valid,
+    });
+
+    expect(studioOf('a')!.default_google_maps_url).toBe(valid);
+  });
+});
+
 describe('Host sign-up when the User changes', () => {
   async function finish() {
     await mount('/onboarding/host', createElement(HostOnboardingPage));

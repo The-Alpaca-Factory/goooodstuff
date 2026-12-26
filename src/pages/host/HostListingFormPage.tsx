@@ -367,6 +367,7 @@ function ListingFormScreen({
         const studioRes = await saveStudioDefaultLocation(userId, {
           googleMapsUrl: safeMapsUrl,
           meetingNote: values.meetingNote,
+          loadedGoogleMapsUrl: activeStudio.default_google_maps_url,
         });
         if (studioRes.studio) {
           await storeSavedStudio(queryClient, userId, studioRes.studio);

@@ -479,7 +479,7 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
 
     it('fills the empty link and note, and replaces neither later', async () => {
       const studioId = await createStudio(hostA, {
-        overrides: { bio: 'Kept bio' },
+        overrides: { bio: 'Kept bio', host_contact: '@ari_clay' },
       });
       const first = await saveStudioDefaultLocation(
         hostA.id,
@@ -487,6 +487,12 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
         { client: hostA.client },
       );
       expect(first.error).toBeNull();
+      expect(first.studio).toMatchObject({
+        id: studioId,
+        default_google_maps_url: maps,
+        default_meeting_note: 'Ring the bell',
+        host_contact: '@ari_clay',
+      });
       await saveStudioDefaultLocation(
         hostA.id,
         { googleMapsUrl: `${maps}-2`, meetingNote: 'Other note' },
@@ -512,6 +518,22 @@ describe('T3 (#41): Host Onboarding, Studio Verification Service & /admin RLS Qu
         default_google_maps_url: maps,
         default_meeting_note: 'Second floor',
       });
+    });
+
+    // The database refuses a bad link, so a blank one stands in for a value the form reads as unset
+    it('replaces the unset value that the form loaded, and only that one', async () => {
+      const studioId = await createStudio(hostA, {
+        overrides: { default_google_maps_url: ' ' },
+      });
+      const save = (loadedGoogleMapsUrl: string) =>
+        saveStudioDefaultLocation(
+          hostA.id,
+          { googleMapsUrl: maps, meetingNote: '', loadedGoogleMapsUrl },
+          { client: hostA.client },
+        );
+      expect((await save('  ')).studio).toBeNull();
+      expect((await save(' ')).studio?.default_google_maps_url).toBe(maps);
+      expect((await read(studioId))?.default_google_maps_url).toBe(maps);
     });
 
     it('writes nothing for another User, an Admin included', async () => {
