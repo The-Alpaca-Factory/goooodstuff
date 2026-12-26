@@ -18,10 +18,10 @@ import {
   SavedContext,
   type AppActions,
   type ProfileSlice,
-  type SavedSlice,
 } from './appStore';
 import { useAnalyticsConsent } from './useAnalyticsConsent';
-import { useSavedActions } from './useSavedActions';
+import { savedDevice } from './savedDevice';
+import { useSavedListingsStore } from './useSavedListingsStore';
 import { useProfileActions } from './useProfileActions';
 import {
   createSupabaseBookingActions,
@@ -140,11 +140,12 @@ export function AppStoreProvider({
     }));
   }, [authLoading, user, dbProfile, dbStudio]);
 
-  const { savedSlugs, profile: savedProfile, analyticsConsent } = state;
+  const { profile: savedProfile, analyticsConsent } = state;
   useEffect(() => {
     try {
       const persisted: PersistedState = {
-        savedSlugs,
+        // Read fresh: another tab or the move to the account may have changed the list
+        savedSlugs: savedDevice.read().saved,
         profile: savedProfile,
         analyticsConsent,
       };
@@ -155,7 +156,7 @@ export function AppStoreProvider({
       }
     }
     isFirstPersistRef.current = false;
-  }, [savedSlugs, savedProfile, analyticsConsent, showToast]);
+  }, [savedProfile, analyticsConsent, showToast]);
 
   const { setAnalyticsChoice } = useAnalyticsConsent({
     analyticsConsent,
@@ -164,7 +165,7 @@ export function AppStoreProvider({
     userId: user?.id,
   });
 
-  const { toggleSave } = useSavedActions(setState);
+  const { saved, toggleSave } = useSavedListingsStore();
 
   const {
     updateProfile,
@@ -196,14 +197,6 @@ export function AppStoreProvider({
       showToast,
       clearToast,
     ],
-  );
-
-  const saved = useMemo<SavedSlice>(
-    () => ({
-      savedSlugs: state.savedSlugs,
-      isSaved: (slug) => state.savedSlugs.includes(slug),
-    }),
-    [state.savedSlugs],
   );
 
   const profile = useMemo<ProfileSlice>(

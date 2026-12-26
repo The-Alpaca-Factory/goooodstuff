@@ -7,6 +7,9 @@ const common = {
   signedOut: 'Signed out',
   retry: 'Retry',
   syncFailed: 'Could not sync profile changes — please retry',
+  savedSyncFailed: 'Could not update your saved activities — please retry',
+  savedUnconfirmed:
+    'Your sign-in is not confirmed yet. Check your connection and try again.',
   category: {
     Craft: 'Craft',
     Food: 'Food',

@@ -227,7 +227,11 @@ describe('hydrating a signed-in User', () => {
           createElement(
             ToastProvider,
             null,
-            createElement(AppStoreProvider, null, createElement(Reader)),
+            createElement(
+              QueryClientProvider,
+              { client: createQueryClient() },
+              createElement(AppStoreProvider, null, createElement(Reader)),
+            ),
           ),
         ),
       );

@@ -24,6 +24,9 @@ vi.mock('../../src/services/deleteEmptyUserService', () => ({
   deleteEmptyUser: mocks.deleteEmptyUser,
 }));
 
+vi.mock('../../src/services/savedListingsService', () => ({
+  fetchSavedSlugs: async () => ({ slugs: [], error: null }),
+}));
 vi.mock('../../src/hooks/useSignInProviders', () => ({
   useSignInProviders: () => ['google'],
 }));
