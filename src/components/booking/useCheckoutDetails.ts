@@ -1,5 +1,9 @@
-import { useState } from 'react';
-import { readCheckout, type CheckoutLocation } from '../../checkout/checkout';
+import { useEffect, useState } from 'react';
+import {
+  pruneExpiredCheckout,
+  readCheckout,
+  type CheckoutLocation,
+} from '../../checkout/checkout';
 import {
   detailsToPass,
   followUser,
@@ -21,6 +25,8 @@ export function useCheckoutDetails(location: CheckoutLocation) {
   );
   const next = followUser(held, userId, user?.id);
   if (next !== held) setHeld(next);
+  // A tab left open for over an hour must not keep the saved copy until the next start
+  useEffect(() => pruneExpiredCheckout(), []);
 
   // A saved session may be dead, and its sign-out is recorded only when auth settles
   const waiting = authLoading && !user;

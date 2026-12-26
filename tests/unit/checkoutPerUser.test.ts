@@ -582,6 +582,25 @@ describe('A confirmed User whose session ends (#784)', () => {
   });
 });
 
+describe('The saved copy for sign-in (#784)', () => {
+  const key = 'goooodstuff_guest_handoff_v2';
+  const path = '/listings/clay-ari/review';
+
+  it('is removed once its owner has used it', async () => {
+    saveGuestHandoff(path, owned.guest, localStorage, Date.now(), 'n1');
+    await open('review', undefined, '&handoff=n1');
+    expect(values()).toEqual(['Typed', '0833333333', 'Nuts']);
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it('is removed after its hour on a checkout visit', async () => {
+    const twoHoursAgo = Date.now() - 2 * 60 * 60 * 1000;
+    saveGuestHandoff(path, owned.guest, localStorage, twoHoursAgo, 'n1');
+    await open('review');
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+});
+
 describe('While auth loads with only a saved session (#784)', () => {
   const visitor = { ownerId: null, confirmed: false };
   const unconfirmed = () =>

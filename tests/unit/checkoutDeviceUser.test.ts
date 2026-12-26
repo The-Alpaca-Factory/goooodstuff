@@ -14,7 +14,17 @@ const mocks = vi.hoisted(() => ({
   storedId: null as string | null,
 }));
 
-vi.mock('../../src/lib/supabase', () => ({ supabase: {} }));
+vi.mock('../../src/lib/supabase', () => ({
+  supabase: {
+    auth: {
+      getSession: vi.fn(async () => ({ data: { session: null } })),
+      signOut: vi.fn(async () => ({ error: null })),
+    },
+  },
+}));
+vi.mock('../../src/pwa/pushClient', () => ({
+  pushClient: { cleanupForSignOut: vi.fn(async () => {}) },
+}));
 vi.mock('../../src/store/authSession', () => ({
   startAuthSession: (handlers: unknown) => {
     mocks.handlers = handlers;
@@ -36,8 +46,15 @@ import {
 } from '../../src/checkout/checkoutOwner';
 import { createQueryClient } from '../../src/lib/queryClient';
 import { AuthProvider } from '../../src/store/AuthContext';
+import { useAuthSession } from '../../src/store/auth';
+import { saveGuestHandoff } from '../../src/checkout/guestHandoff';
 
 let root: Root;
+let signOutAuth: () => Promise<void>;
+function Probe() {
+  signOutAuth = useAuthSession().signOutAuth;
+  return null;
+}
 const handlers = () => mocks.handlers as AuthSessionHandlers;
 const settle = () => act(async () => handlers().onSettled());
 
@@ -50,7 +67,7 @@ beforeEach(async () => {
       createElement(
         QueryClientProvider,
         { client: createQueryClient() },
-        createElement(AuthProvider, null),
+        createElement(AuthProvider, null, createElement(Probe)),
       ),
     ),
   );
@@ -77,5 +94,14 @@ describe('a session that ended while the app was closed (#784)', () => {
     );
     await settle();
     expect(readDeviceUser()).toBe('a');
+  });
+});
+
+describe('sign-out chosen in the app (#784)', () => {
+  it('removes the saved copy', async () => {
+    saveGuestHandoff('/p', { name: 'Ann', ownerId: 'a' });
+    expect(localStorage.getItem('goooodstuff_guest_handoff_v2')).not.toBeNull();
+    await act(() => signOutAuth());
+    expect(localStorage.getItem('goooodstuff_guest_handoff_v2')).toBeNull();
   });
 });
