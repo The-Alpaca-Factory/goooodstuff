@@ -55,6 +55,94 @@ export function dropStaleUserAnswers(
   };
 }
 
+// Refresh tokens not used up yet, sent or just answered, and those of a sign-out that did not wait for them
+const openRefreshes = new Set<string>();
+const endedRefreshes = new Set<string>();
+
+// Call when a sign-out stops waiting: no refresh of that session may bring it back. Returns the ended refresh tokens.
+export function endOpenRefreshes(): ReadonlySet<string> {
+  openRefreshes.forEach((token) => endedRefreshes.add(token));
+  return endedRefreshes;
+}
+
+// auth-js keeps a session in memory that storage cleanup cannot reach, so the late answer must not reach it
+export function dropEndedRefreshes(doFetch: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const token =
+      url.pathname.endsWith('/auth/v1/token') &&
+      url.searchParams.get('grant_type') === 'refresh_token'
+        ? parseRefreshToken(String(init?.body))
+        : null;
+    if (!token) return doFetch(input, init);
+    openRefreshes.add(token);
+    let response: Response;
+    let body: string;
+    try {
+      response = await doFetch(input, init);
+      // Read the body first, so a sign-out cannot come between this check and auth-js reading it
+      body = await response.text();
+    } catch (error) {
+      if (!endedRefreshes.has(token)) throw error;
+      return refreshRejection();
+    }
+    if (endedRefreshes.has(token)) {
+      const { accessToken } = parseSessionAnswer(body);
+      if (response.ok && accessToken) {
+        revokeSession(doFetch, url, init, accessToken);
+      }
+      return refreshRejection();
+    }
+    // A server error leaves the token to be sent again
+    if (response.status < 500) openRefreshes.delete(token);
+    // auth-js saves after more async steps, so a sign-out can still come: it must find the new token
+    const next = response.ok ? parseRefreshToken(body) : null;
+    if (next) openRefreshes.add(next);
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
+  };
+}
+
+// A rejection, not an error: auth-js then removes the session and does not retry
+function refreshRejection(): Response {
+  return new Response(
+    JSON.stringify({
+      error_code: 'refresh_token_not_found',
+      msg: 'Signed out before the answer',
+    }),
+    { status: 400, headers: { 'content-type': 'application/json' } },
+  );
+}
+
+function parseRefreshToken(body: string): string | null {
+  try {
+    const { refresh_token: token } = JSON.parse(body) as {
+      refresh_token?: unknown;
+    };
+    return typeof token === 'string' && token ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+// Ends only the session of this token
+function revokeSession(
+  doFetch: typeof fetch,
+  authUrl: URL,
+  init: RequestInit | undefined,
+  accessToken: string,
+): void {
+  const headers = new Headers(init?.headers);
+  headers.set('Authorization', `Bearer ${accessToken}`);
+  void doFetch(new URL('logout?scope=local', authUrl).href, {
+    method: 'POST',
+    headers,
+  }).catch(() => undefined);
+}
+
 export const LATE_SIGN_IN = 'Another User signed in before the answer';
 
 function isSignInRequest(url: URL): boolean {
@@ -78,13 +166,18 @@ export function storageWorks(): boolean {
   }
 }
 
+let authSaves: boolean | undefined;
+
+// What auth-js decided when the client was made: false means it keeps the session in memory
+export const authSavesSession = () => authSaves ?? storageWorks();
+
 // auth-js saves the session of a sign-in answer itself, so a late one must be stopped here
 export function dropLateSignIns(
   doFetch: typeof fetch,
   savedUserId: () => string | null,
 ): typeof fetch {
   // Once, as auth-js does it
-  const saves = storageWorks();
+  const saves = (authSaves = storageWorks());
   // Only for a session kept in memory: this tab does not see a sign-out in another tab
   let lastSignedIn: string | null = null;
   return async (input, init) => {
@@ -112,12 +205,7 @@ export function dropLateSignIns(
     if (late) {
       // Ends only the session in this answer. It is never saved, so it must not stay usable.
       if (answer.accessToken) {
-        const headers = new Headers(init?.headers);
-        headers.set('Authorization', `Bearer ${answer.accessToken}`);
-        void doFetch(new URL('logout?scope=local', url).href, {
-          method: 'POST',
-          headers,
-        }).catch(() => undefined);
+        revokeSession(doFetch, url, init, answer.accessToken);
       }
       throw new Error(LATE_SIGN_IN);
     }

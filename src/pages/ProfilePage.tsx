@@ -46,7 +46,7 @@ export default function ProfilePage() {
     showToast,
   } = useAppStore();
 
-  const { authLoading, user } = useAuthSession();
+  const { authLoading, user, offlineUserId } = useAuthSession();
   const { profileStatus, retryProfile } = useAccount();
   const { signOut, signingOut } = useSignOut();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -101,8 +101,11 @@ export default function ProfilePage() {
     [profile.savedAreas],
   );
 
+  // An offline User can sign out too: the next person on this phone must not see the Tickets
+  const hasSession = Boolean(user || offlineUserId);
+
   // From the session, not the profile: a User whose profile does not load can still sign out
-  const signOutButton = (Boolean(user) || signingOut) && (
+  const signOutButton = (hasSession || signingOut) && (
     <button
       type="button"
       onClick={() => void signOut()}
@@ -201,7 +204,7 @@ export default function ProfilePage() {
           />
 
           <section className="border-t border-border pt-5">
-            {requiresSignIn && !signingOut ? (
+            {requiresSignIn && !offlineUserId && !signingOut ? (
               <Link
                 to="/login?redirect=%2Fprofile"
                 state={{ from: '/profile' }}

@@ -53,6 +53,7 @@ let root: Root;
 let screen: { path: string; userId: string | null; profile: string | null };
 let visits: Array<{ path: string; userId: string | null }>;
 let hook: ReturnType<typeof useSignOut>;
+let signOutAuth: (ownerId?: string) => Promise<boolean>;
 
 function Probe() {
   const { pathname } = useLocation();
@@ -65,7 +66,7 @@ function Probe() {
 }
 
 function Actions() {
-  const { signOutAuth } = useAuthSession();
+  ({ signOutAuth } = useAuthSession());
   return createElement(
     AppActionsContext.Provider,
     { value: { signOut: signOutAuth } as unknown as AppActions },
@@ -110,6 +111,7 @@ afterEach(() => {
   act(() => root.unmount());
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   localStorage.clear();
 });
 
@@ -191,5 +193,37 @@ describe('useSignOut', () => {
     await act(async () => void hook.signOut());
     await act(async () => vi.advanceTimersByTimeAsync(2_000));
     expect(screen).toEqual(SIGNED_OUT);
+  });
+});
+
+describe('signOutAuth for one User', () => {
+  it('leaves the push subscription of a User who signed in meanwhile', async () => {
+    let kept = false;
+    await act(async () => {
+      const done = signOutAuth('u1');
+      (mocks.handlers as AuthSessionHandlers).setSession({
+        user: { id: 'u2' },
+      } as never);
+      kept = await done;
+    });
+    expect(kept).toBe(true);
+    expect(mocks.cleanupForSignOut).not.toHaveBeenCalled();
+    expect(mocks.signOut).not.toHaveBeenCalled();
+    expect(screen.userId).toBe('u2');
+  });
+
+  it('ignores an old saved session of another User when storage is full', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://ref.supabase.co');
+    localStorage.setItem('sb-ref-auth-token', '{"user":{"id":"u2"}}');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    let kept = true;
+    await act(async () => {
+      kept = await signOutAuth('u1');
+    });
+    expect(kept).toBe(false);
+    expect(mocks.signOut).toHaveBeenCalledTimes(1);
+    expect(screen.userId).toBeNull();
   });
 });

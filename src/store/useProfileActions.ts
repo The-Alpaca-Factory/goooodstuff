@@ -20,7 +20,7 @@ interface Params extends Pick<StoreActionRefs, 'stateRef'> {
 }
 
 export function useProfileActions({ setState, stateRef }: Params) {
-  const { user, signOutAuth } = useAuthSession();
+  const { user, offlineUserId, signOutAuth } = useAuthSession();
   const { saveProfileToDb, refreshProfileAndStudio } = useAccount();
   const { showToast } = useToastActions();
   // Callbacks held across an await still see who is signed in now
@@ -199,12 +199,13 @@ export function useProfileActions({ setState, stateRef }: Params) {
 
   const signOut = useCallback(
     async (ownerId?: string) => {
-      if (user && (await signOutAuth(ownerId))) return true;
+      const signedIn = Boolean(user || offlineUserId);
+      if (signedIn && (await signOutAuth(ownerId))) return true;
       setState((prev) => ({ ...prev, profile: DEFAULT_PROFILE }));
       showToast(i18n.t('common:signedOut'));
       return false;
     },
-    [user, signOutAuth, showToast, setState],
+    [user, offlineUserId, signOutAuth, showToast, setState],
   );
 
   return {

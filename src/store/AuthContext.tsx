@@ -35,11 +35,13 @@ import { createProfileReadOrder } from './profileReadOrder';
 import { offlineBookings } from '../lib/offlineBookings';
 import { withTimeout } from '../utils/withTimeout';
 import {
+  announceSignOut,
   readStoredAuthUserId,
   removeStoredAuthSession,
 } from '../lib/storedAuthUser';
 import { isAnotherUserSignedIn } from '../lib/ownRead';
 import { connectivity } from '../lib/connectivity';
+import { endOpenRefreshes } from '../lib/staleAuthAnswers';
 import { reloadOnce } from '../pwa/reload';
 
 const REVOKE_WAIT_MS = 2000;
@@ -193,12 +195,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         waitOver = true;
         // A stalled refresh leaves the session saved. Without it auth-js drops the late refresh.
-        if (error && !anotherSignedIn() && removeStoredAuthSession()) {
+        if (error && !anotherSignedIn()) {
+          // With blocked storage the session is in memory, so only the late refresh itself can be stopped
+          const ended = endOpenRefreshes();
+          const removed = removeStoredAuthSession();
+          if (removed) announceSignOut();
           // With nothing saved, signOut sends no request and only tells the other tabs.
-          // Read first: while auth-js still starts, both calls wait for the stalled refresh, and someone may sign in meanwhile.
+          // Read first: it waits for the stalled refresh, and someone may sign in meanwhile.
           void (async () => {
             const { data } = await supabase.auth.getSession();
-            if (!data.session) await supabase.auth.signOut({ scope: 'local' });
+            // auth-js keeps a session with a still valid access token after a rejected refresh
+            const held = data.session?.refresh_token;
+            if (held ? ended.has(held) : removed) {
+              await supabase.auth.signOut({ scope: 'local' });
+            }
           })().catch(() => undefined);
         }
       } finally {
@@ -207,11 +217,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setDbProfile(null);
           setDbStudio(null);
           setHydratedUserId(null);
+          // An offline User has no session here for changeSession to end
+          if (offlineUserId) signOutDeviceUser(offlineUserId);
+          setOfflineUserId(null);
         }
       }
       return anotherSignedIn();
     },
-    [changeSession],
+    [changeSession, offlineUserId],
   );
 
   const refreshProfileAndStudio = useCallback(async () => {

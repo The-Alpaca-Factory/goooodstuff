@@ -48,6 +48,23 @@ export function readStoredAccessToken(
   }
 }
 
+// auth-js listens on this channel. Its signOut waits for a stalled refresh, so the other tabs are told at once here.
+export function announceSignOut(
+  supabaseUrl: string = (
+    import.meta.env.VITE_SUPABASE_URL as string | undefined
+  )?.trim() ?? '',
+): void {
+  const key = authStorageKey(supabaseUrl);
+  if (!key) return;
+  try {
+    const channel = new BroadcastChannel(key);
+    channel.postMessage({ event: 'SIGNED_OUT', session: null });
+    channel.close();
+  } catch {
+    // No BroadcastChannel: the later signOut tells them
+  }
+}
+
 // Removes the saved session and the keys that auth-js keeps next to it, such as -user and -code-verifier. True when a session was saved.
 export function removeStoredAuthSession(
   supabaseUrl: string = (
