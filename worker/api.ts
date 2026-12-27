@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
+import { HTTPException } from 'hono/http-exception';
 import { validator } from 'hono/validator';
 import {
   readLanguageCookie,
@@ -50,10 +51,10 @@ type ApiEnv = {
 async function readBodyWithLimit(
   req: Request,
   limit: number,
-): Promise<string | null> {
+): Promise<Uint8Array<ArrayBuffer> | null> {
   const declared = Number(req.headers.get('Content-Length') ?? '0');
   if (declared > limit) return null;
-  if (!req.body) return '';
+  if (!req.body) return new Uint8Array();
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -73,7 +74,7 @@ async function readBodyWithLimit(
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
 
 const methodNotAllowed = () =>
@@ -299,7 +300,7 @@ export const app = new Hono<ApiEnv>()
     requireScheduleImport,
     every(requireConfig, requireUser, rateLimitPerUser),
     jsonBodyUpTo(MAX_SCHEDULE_BODY_BYTES),
-    requireParsableJson('invalid_input'),
+    // No requireParsableJson: it would parse a large body twice. onError answers malformed JSON.
     jsonPayload(parseScheduleImportPayload),
     (c) =>
       handleScheduleImport(c.req.valid('json'), routeContext(c), {
@@ -364,6 +365,9 @@ app.all('/api/listing-video/resolve', methodNotAllowed);
 app.notFound(() => apiError('Not found', 404));
 
 app.onError((err, c) => {
+  // Only Hono's validator throws this, for JSON it cannot parse; its message is never logged
+  if (err instanceof HTTPException)
+    return apiError('invalid_input', err.status);
   log('error', 'unhandled api error', {
     path: c.req.path,
     ...errorFields(err),

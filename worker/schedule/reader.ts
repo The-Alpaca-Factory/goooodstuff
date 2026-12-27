@@ -23,8 +23,9 @@ export function scheduleReader(
   env: Env,
   stubCode: string | null,
 ): ScheduleReader | null {
-  if ((env.SCHEDULE_READER as string) === 'stub' && stubAllowed(env)) {
-    return stubReader(stubCode);
+  // Asking for the stub never reaches the real model, also where the stub is not allowed
+  if ((env.SCHEDULE_READER as string) === 'stub') {
+    return stubAllowed(env) ? stubReader(stubCode) : null;
   }
   const ai = env.AI;
   if (!ai) return null;

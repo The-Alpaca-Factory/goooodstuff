@@ -1,13 +1,17 @@
 import {
   SCHEDULE_GRID_PARTS,
   SCHEDULE_MAX_IMAGE_EDGE,
+  SCHEDULE_MAX_IMAGE_PART_BYTES,
+  SCHEDULE_MAX_IMAGE_TOTAL_BYTES,
   SCHEDULE_MAX_IMAGE_INPUT_TOKENS,
   SCHEDULE_MAX_IMAGE_PARTS,
   SCHEDULE_MAX_INPUT_TOKENS,
   SCHEDULE_MAX_OUTPUT_TOKENS,
+  SCHEDULE_MAX_SESSIONS,
   SCHEDULE_MAX_TEXT_LENGTH,
   SCHEDULE_MODEL,
   SCHEDULE_READING_SCHEMA,
+  ScheduleTooLargeError,
   combineReads,
   isCalendarGrid,
   parseScheduleReading,
@@ -19,14 +23,12 @@ import {
 } from '../../src/utils/scheduleImport';
 import { apiError, jsonResponse } from '../http';
 import { log } from '../log';
-import { readImagePart } from '../schedule/imagePart';
+import { imageTypeOf, readImagePart } from '../schedule/imagePart';
 import { scheduleReader, type ScheduleReader } from '../schedule/reader';
 import type { RouteContext } from '../types';
 
-export const MAX_IMAGE_PART_BYTES = 2 * 1024 * 1024;
-export const MAX_IMAGE_TOTAL_BYTES = 8 * 1024 * 1024;
 // Base64 adds a third; the rest is room for the JSON around it
-export const MAX_SCHEDULE_BODY_BYTES = 11 * 1024 * 1024;
+export const MAX_SCHEDULE_BODY_BYTES = 2.25 * 1024 * 1024;
 
 // Both stay far below the 5 minutes after which an unsettled reservation gives its credit back
 export const MODEL_CALL_TIMEOUT_MS = 60_000;
@@ -78,15 +80,15 @@ export function parseScheduleImportPayload(
   let total = 0;
   for (const part of [...parts, ...gridParts]) {
     if (typeof part !== 'string') return 'invalid_input';
-    if (part.length > Math.ceil(MAX_IMAGE_PART_BYTES / 3) * 4) {
+    if (part.length > Math.ceil(SCHEDULE_MAX_IMAGE_PART_BYTES / 3) * 4) {
       return 'too_large';
     }
     const image = readImagePart(part);
     if (!image) return 'unsupported_type';
     total += image.bytes;
     if (
-      image.bytes > MAX_IMAGE_PART_BYTES ||
-      total > MAX_IMAGE_TOTAL_BYTES ||
+      image.bytes > SCHEDULE_MAX_IMAGE_PART_BYTES ||
+      total > SCHEDULE_MAX_IMAGE_TOTAL_BYTES ||
       Math.max(image.width, image.height) > SCHEDULE_MAX_IMAGE_EDGE
     ) {
       return 'too_large';
@@ -98,7 +100,7 @@ export function parseScheduleImportPayload(
 const imageContent = (parts: string[]) =>
   parts.map((data) => ({
     type: 'image_url',
-    image_url: { url: `data:${readImagePart(data)?.type};base64,${data}` },
+    image_url: { url: `data:${imageTypeOf(data)};base64,${data}` },
   }));
 
 type StopReason = 'timeout' | 'disconnected';
@@ -115,7 +117,6 @@ async function runModel(
   timeoutMs: number,
   client: AbortSignal,
 ) {
-  if (client.aborted) throw new ModelStopped('disconnected');
   const controller = new AbortController();
   let stop = (_reason: StopReason) => {};
   const stopped = new Promise<never>((_resolve, reject) => {
@@ -164,15 +165,27 @@ function readingOf(answer: ModelAnswer): ScheduleReading | null {
   );
 }
 
-type Failure = 'timeout' | 'disconnected' | 'error' | 'invalid' | 'allowance';
+type Failure =
+  | 'timeout'
+  | 'disconnected'
+  | 'error'
+  | 'invalid'
+  | 'allowance'
+  | 'capacity';
 
+// https://developers.cloudflare.com/workers-ai/platform/errors/
 function failureOf(error: unknown): Failure {
   if (error instanceof ModelStopped) return error.reason;
   const message = error instanceof Error ? error.message : '';
-  return /\b4006\b|daily free allocation/i.test(message)
-    ? 'allowance'
+  if (/\b3036\b|daily free allocation/i.test(message)) return 'allowance';
+  return /\b3040\b|capacity temporarily exceeded/i.test(message)
+    ? 'capacity'
     : 'error';
 }
+
+// Cloudflare refused these before running the model, so they used nothing
+const usedNothing = (failure: Failure) =>
+  failure === 'allowance' || failure === 'capacity';
 
 type ReadResult =
   | { ok: true; drafts: ScheduleDrafts; past: Set<string> }
@@ -190,6 +203,11 @@ async function readSchedule(
   const past = new Set<string>();
   const call = async (secondRead: boolean, content: unknown) => {
     const left = MODEL_TOTAL_TIMEOUT_MS - (Date.now() - started);
+    // The Host left before this call, so it is never made and uses nothing
+    if (client.aborted) {
+      usage.push(0);
+      throw new ModelStopped('disconnected');
+    }
     // Counted as unknown until the answer says what it used
     const at = usage.push(null) - 1;
     const answer = (await runModel(
@@ -210,15 +228,22 @@ async function readSchedule(
       },
       Math.min(MODEL_CALL_TIMEOUT_MS, Math.max(left, 0)),
       client,
-    )) as ModelAnswer;
+    ).catch((error: unknown) => {
+      if (usedNothing(failureOf(error))) usage[at] = 0;
+      throw error;
+    })) as ModelAnswer;
     usage[at] = neuronsOf(answer);
     const reading = readingOf(answer);
-    return (
-      reading && {
+    if (!reading) return null;
+    try {
+      return {
         reading,
         drafts: toDrafts(reading, today, (key) => past.add(key)),
-      }
-    );
+      };
+    } catch (error) {
+      if (error instanceof ScheduleTooLargeError) return null;
+      throw error;
+    }
   };
 
   try {
@@ -241,7 +266,11 @@ async function readSchedule(
         log('warn', 'schedule import second read failed', { failure });
       }
     }
-    return { ok: true, drafts: combineReads(first.drafts, second), past };
+    const drafts = combineReads(first.drafts, second);
+    // Two reads that disagree add up
+    return drafts.sessions.length > SCHEDULE_MAX_SESSIONS
+      ? { ok: false, failure: 'invalid' }
+      : { ok: true, drafts, past };
   } catch (error) {
     return { ok: false, failure: failureOf(error) };
   }
