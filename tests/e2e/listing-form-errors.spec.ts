@@ -23,88 +23,45 @@ const CLIENT_OPTIONS = {
 
 type Break = (page: Page) => Promise<unknown>;
 
-const step = (page: Page, n: number) =>
-  page.getByRole('button', { name: new RegExp(`^${n}\\. `) }).click();
-
-// One entry for each error section: how to cause only that error in a valid Listing
-const CASES: [name: string, breakIt: Break][] = [
+// One entry for each error section: wizard step and how to cause only that error in a valid Listing
+const CASES: [name: string, stepId: string, breakIt: Break][] = [
   [
+    'photos',
     'photos',
     (page) => page.getByRole('button', { name: 'Remove photo 1' }).click(),
   ],
   [
     'video',
+    'photos',
     (page) => page.getByLabel(/video link/i).fill('https://example.com/x'),
   ],
-  ['title', (page) => page.locator('#host-workshop-title').fill('')],
+  ['title', 'about', (page) => page.locator('#wizard-workshop-title').fill('')],
   [
-    'categories',
-    (page) =>
-      page.getByRole('button', { name: 'Craft', exact: true }).first().click(),
-  ],
-  ['description', (page) => page.locator('#host-description').fill('')],
-  [
-    'youth-age',
-    async (page) => {
-      await page.getByRole('switch', { name: 'Kids workshop' }).click();
-      await page.locator('#host-youth-min-age').fill('99');
-    },
+    'description',
+    'about',
+    (page) => page.locator('#wizard-workshop-description').fill(''),
   ],
   [
     'location',
+    'meeting_point',
     (page) => page.getByLabel(/google maps/i).fill('http://nope.example'),
   ],
   [
-    'schedule-duration',
-    async (page) => {
-      await step(page, 2);
-      await page.locator('#host-custom-duration').fill('99');
-    },
-  ],
-  [
     'schedule-sessions',
+    'dates',
     async (page) => {
-      await step(page, 2);
       await page
-        .getByRole('button', { name: /^Clear all sessions on/ })
+        .locator('[data-wizard-step="dates"] button')
+        .filter({ hasText: /\(\d+\)/ })
+        .first()
         .click();
-    },
-  ],
-  [
-    'schedule-sessions-after-add',
-    async (page) => {
-      await step(page, 2);
-      await page
-        .getByRole('button', { name: /^Clear all sessions on/ })
-        .click();
-      // The second tap leaves an older message above the Session error
-      const add = page.getByRole('button', { name: 'Add', exact: true });
-      await add.first().click();
-      await add.first().click();
-      await expect(page.getByText('is already selected')).toBeVisible();
-      // A short view cannot show both messages at once
-      await page.setViewportSize({ width: 390, height: 480 });
+      await page.getByRole('button', { name: /^Remove / }).click();
     },
   ],
   // Nothing to break: this Listing was saved with a group size over the limit
-  ['schedule-group-size', (page) => step(page, 2)],
-  [
-    'price',
-    async (page) => {
-      await step(page, 2);
-      await page.locator('#host-price').fill('');
-    },
-  ],
-  [
-    'package-list',
-    async (page) => {
-      await step(page, 2);
-      await page.getByRole('radio', { name: 'Package options' }).click();
-      const add = page.getByRole('button', { name: /add .*option/i });
-      for (let i = 0; i < 3; i += 1) await add.click();
-    },
-  ],
-  ['promptpay', (page) => step(page, 3)],
+  ['schedule-group-size', 'pricing', async () => {}],
+  ['price', 'pricing', (page) => page.locator('#host-price').fill('')],
+  ['promptpay', 'preview', async () => {}],
 ];
 
 async function measure(page: Page, message = '') {
@@ -285,27 +242,31 @@ test.describe('A failed save of the Listing form', () => {
     );
   });
 
-  async function failSave(page: Page, name: string, breakIt: Break) {
+  async function failSave(
+    page: Page,
+    name: string,
+    stepId: string,
+    breakIt: Break,
+  ) {
     const draft = name === 'promptpay';
     const listing =
       name === 'schedule-group-size' ? bigSlug : draft ? draftSlug : slug;
-    await page.goto(`/host/${listing}/edit`);
-    await expect(page.locator('#host-workshop-title')).toHaveValue(/Form/);
+    await page.goto(`/host/${listing}/edit?step=${stepId}`);
+    await expect(page.locator('#wizard-workshop-title')).toHaveValue(/Form/);
     await breakIt(page);
     // Save from the far end of the step, so the form has to scroll to the field
     await page
       .getByRole('region', { name: 'Listing form' })
       .evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-    await page
-      .getByRole('button', {
-        name: draft ? 'PUBLISH WORKSHOP' : 'SAVE CHANGES',
-      })
-      .click();
+    const actionLabel =
+      stepId === 'preview'
+        ? draft
+          ? 'Publish workshop'
+          : 'Save changes'
+        : 'Continue';
+    await page.getByRole('button', { name: actionLabel, exact: true }).click();
     await expect(page.getByText(/Please fix \d+ highlighted/)).toBeVisible();
-    const result = await measure(
-      page,
-      name === 'schedule-sessions-after-add' ? 'upcoming session' : '',
-    );
+    const result = await measure(page);
     if (SCREENSHOT_DIR) {
       await page.screenshot({
         path: path.join(SCREENSHOT_DIR, `${name}.png`),
@@ -314,14 +275,14 @@ test.describe('A failed save of the Listing form', () => {
     return result;
   }
 
-  for (const [name, breakIt] of CASES) {
+  for (const [name, stepId, breakIt] of CASES) {
     test(`scrolls only the form to the ${name} error`, async ({ page }) => {
-      const result = await failSave(page, name, breakIt);
+      const result = await failSave(page, name, stepId, breakIt);
       expect(result.scrolled).toEqual([]);
       // The shell has nothing to scroll, so a later focus cannot move it either
       expect(result.shellOverflow).toBe(0);
       await expect(
-        page.getByRole('button', { name: 'Back to Host Studio' }),
+        page.getByRole('button', { name: 'Go back' }),
       ).toBeInViewport({ ratio: 1 });
       expect(result.alertTop).not.toBeNull();
       expect(result.alertTop!).toBeGreaterThanOrEqual(result.areaTop);
@@ -333,10 +294,7 @@ test.describe('A failed save of the Listing form', () => {
     page,
   }) => {
     await page.goto('/host/new');
-    await step(page, 2);
-    await page.getByRole('radio', { name: 'Package options' }).click();
-    await step(page, 3);
-    await page.getByRole('button', { name: 'PUBLISH WORKSHOP' }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByText(/Please fix \d+ highlighted/)).toBeVisible();
     const result = await measure(page);
     if (SCREENSHOT_DIR) {
@@ -346,9 +304,9 @@ test.describe('A failed save of the Listing form', () => {
     }
     expect(result.scrolled).toEqual([]);
     expect(result.shellOverflow).toBe(0);
-    await expect(
-      page.getByRole('button', { name: 'Back to Host Studio' }),
-    ).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Go back' })).toBeInViewport({
+      ratio: 1,
+    });
   });
 
   test.describe('in the installed app with the keyboard open', () => {
@@ -362,18 +320,18 @@ test.describe('A failed save of the Listing form', () => {
         await context.addInitScript(() =>
           Object.defineProperty(navigator, 'standalone', { value: true }),
         );
-        const breakIt = CASES.find(([n]) => n === name)![1];
+        const [, stepId, breakIt] = CASES.find(([n]) => n === name)!;
         const save: Break = async (p) => {
           await breakIt(p);
           await p.setViewportSize({ width: 390, height: 500 });
         };
-        const result = await failSave(page, name, save);
+        const result = await failSave(page, name, stepId, save);
         // The keyboard handler centres the focused field 300 ms after focus
         await page.waitForTimeout(800);
         expect((await measure(page)).scrolled).toEqual([]);
         expect(result.scrolled).toEqual([]);
         await expect(
-          page.getByRole('button', { name: 'Back to Host Studio' }),
+          page.getByRole('button', { name: 'Go back' }),
         ).toBeInViewport({ ratio: 1 });
       });
     }

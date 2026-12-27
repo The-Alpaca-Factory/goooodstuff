@@ -207,20 +207,30 @@ test.describe('Saving a Listing while a new PromptPay QR uploads', () => {
       },
     );
 
-    await page.goto(`/host/${slug}/edit?step=3`);
+    await page.goto(`/host/${slug}/edit?step=preview`);
     const preview = page.getByAltText('Uploaded PromptPay QR preview');
     await expect(preview).toHaveAttribute('src', signedLinkTo(oldQrUrl));
     await page
       .locator('input[aria-label="Upload PromptPay QR image"]')
       .setInputFiles(NEW_QR);
 
-    const save = page.getByRole('button', { name: 'SAVE CHANGES' });
+    const save = page.getByRole('button', {
+      name: 'Save changes',
+      exact: true,
+    });
     const wait = page.getByText('Wait for the upload to finish');
     await expect(save).toBeDisabled();
     await expect(wait).toBeVisible();
     await screenshot(page, 'uploading-step-3');
-    await page.getByRole('button', { name: '1. Details' }).click();
-    await expect(save).toBeDisabled();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    const previewBtn = page.getByRole('button', {
+      name: 'Preview',
+      exact: true,
+    });
+    await expect(previewBtn).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Save & exit', exact: true }),
+    ).toBeDisabled();
     await expect(wait).toBeInViewport();
     await screenshot(page, 'uploading-step-1');
     expect(
@@ -229,8 +239,9 @@ test.describe('Saving a Listing while a new PromptPay QR uploads', () => {
 
     release();
     await expect(wait).toBeHidden();
+    await expect(previewBtn).toBeEnabled();
+    await previewBtn.click();
     await expect(save).toBeEnabled();
-    await page.getByRole('button', { name: '3. Policy & Payment' }).click();
     await expect(preview).not.toHaveAttribute('src', signedLinkTo(oldQrUrl));
     const newQrUrl = referenceOf((await preview.getAttribute('src'))!);
 

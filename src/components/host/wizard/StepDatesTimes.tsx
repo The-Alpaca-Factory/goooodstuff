@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useSelector } from '@tanstack/react-form';
 import {
   Check,
@@ -48,6 +48,7 @@ export interface StepDatesTimesProps {
   form: ListingFormApi;
   existingSessions?: Session[];
   isEditMode?: boolean;
+  importSlot?: ReactNode;
 }
 
 function format12Hour(hhmm: string): string {
@@ -81,6 +82,7 @@ export function StepDatesTimes({
   form,
   existingSessions = [],
   isEditMode = false,
+  importSlot,
 }: StepDatesTimesProps) {
   const { t } = useHostListingTranslation();
   const language = useLanguage();
@@ -211,6 +213,7 @@ export function StepDatesTimes({
 
           return (
             <div hidden={datesFlexible} className="space-y-5">
+              {importSlot && <div className="space-y-2">{importSlot}</div>}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <button

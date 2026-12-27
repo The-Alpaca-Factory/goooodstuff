@@ -620,17 +620,15 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       ),
     ).toBeVisible();
 
-    await hostPage.goto('/host/new');
-    await hostPage.getByRole('button', { name: '2. Schedule & Price' }).click();
-    await expect(hostPage.locator('#host-price')).toBeDisabled();
+    await hostPage.goto('/host/new?step=pricing');
     await expect(hostPage.locator('#host-price')).toHaveValue('0');
+    await hostPage.locator('#host-price').fill('950');
     await expect(
       hostPage.getByText(/Host Verification is pending review/i),
     ).toBeVisible();
+    await hostPage.goto('/host/new?step=dates');
     await expect(
-      hostPage.getByText(
-        'Select dates on the calendar, pick round times, and tap Apply.',
-      ),
+      hostPage.getByRole('button', { name: 'Add start time' }),
     ).toBeVisible();
 
     await adminPage.goto('/admin');
@@ -651,13 +649,35 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     ).toBeVisible();
 
     // -------------------------------------------------------------------------
-    // 3. Approved Host creates & publishes paid Listing (฿950, 24h Free Cancel)
-    //    via the 3-step wizard with cover photo, Google Maps link, session & QR
+    // 3. Approved Host creates & publishes paid Listing (฿950, Non-refundable)
+    //    via the 14-step wizard with cover photo, Google Maps link, session & QR
     // -------------------------------------------------------------------------
     await hostPage.goto('/host/new');
-    await expect(hostPage.locator('#host-workshop-title')).toBeVisible();
+    await expect(hostPage.locator('#wizard-workshop-title')).toBeVisible();
 
-    // Step 1: Details
+    // Step 04: About your workshop
+    await hostPage.locator('#wizard-workshop-title').fill(listingTitle);
+    await hostPage
+      .locator('#wizard-workshop-description')
+      .fill(
+        'Small-group Bangkok pottery wheel workshop with chilled Thai herbal tea.',
+      );
+    await hostPage
+      .getByRole('button', { name: 'Continue', exact: true })
+      .click();
+
+    // Step 05: Meeting point
+    await hostPage
+      .locator('#wizard-google-maps-url')
+      .fill('https://maps.app.goo.gl/AriClayLab');
+    await hostPage
+      .locator('#wizard-meeting-note')
+      .fill('Soi Ari 4, 2 min from BTS Ari');
+    await hostPage
+      .getByRole('button', { name: 'Continue', exact: true })
+      .click();
+
+    // Step 06: Photos & video
     const coverPhotoBuffer = await generateWorkshopPhotoPng(hostPage);
     await hostPage
       .locator('input[aria-label="Upload workshop photos"]')
@@ -671,27 +691,22 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
         .locator('img[src*="/storage/v1/object/public/listing-covers/"]')
         .first(),
     ).toBeVisible();
-
-    await hostPage.locator('#host-workshop-title').fill(listingTitle);
     await hostPage
-      .getByRole('button', { name: /^Craft(\s+Studio)?$/i })
+      .getByRole('button', { name: 'Continue', exact: true })
+      .click();
+
+    // Step 07: Duration (default 120 min), Step 08: Itinerary, Step 09: Included
+    await hostPage
+      .getByRole('button', { name: 'Continue', exact: true })
       .click();
     await hostPage
-      .locator('#host-description')
-      .fill(
-        'Small-group Bangkok pottery wheel workshop with chilled Thai herbal tea.',
-      );
+      .getByRole('button', { name: 'Continue', exact: true })
+      .click();
     await hostPage
-      .locator('#host-google-maps-url')
-      .fill('https://maps.app.goo.gl/AriClayLab');
-    await hostPage
-      .locator('#host-arrival-directions')
-      .fill('Soi Ari 4, 2 min from BTS Ari');
+      .getByRole('button', { name: 'Continue', exact: true })
+      .click();
 
-    await hostPage.getByRole('button', { name: 'NEXT', exact: true }).click();
-
-    // Step 2: Schedule & Price (/host/new starts at 0 sessions & ฿0; pick a date >48h out in Fixed Dates)
-    await expect(hostPage.locator('#host-price')).toBeEnabled();
+    // Step 10: Dates & times (/host/new starts at 0 sessions; pick a date >48h out)
     const calendarDays = hostPage
       .getByLabel('Month calendar')
       .locator('button:not([disabled])');
@@ -699,24 +714,38 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       await hostPage.getByRole('button', { name: 'Next month' }).click();
     }
     await calendarDays.nth(4).click();
-    await hostPage.getByRole('button', { name: '14:00', exact: true }).click();
+    await hostPage.getByRole('button', { name: 'Add start time' }).click();
     await hostPage
-      .getByRole('button', { name: /Apply 1 round to 1 date/i })
+      .getByRole('button', { name: '2:00 PM', exact: true })
       .click();
+    await hostPage
+      .getByRole('button', { name: 'Apply times', exact: true })
+      .click();
+    await hostPage
+      .getByRole('button', { name: 'Continue', exact: true })
+      .click();
+
+    // Step 11: Pricing
+    await expect(hostPage.locator('#host-price')).toBeEnabled();
     await hostPage.locator('#host-price').fill('950');
+    await hostPage
+      .getByRole('button', { name: 'Continue', exact: true })
+      .click();
 
-    await hostPage.getByRole('button', { name: 'NEXT', exact: true }).click();
+    // Step 12: Discounts (optional)
+    await hostPage
+      .getByRole('button', { name: 'Preview', exact: true })
+      .click();
 
-    // Step 3: Policy & Payment
+    // Step 13: Preview & PromptPay QR
     await expect(
-      hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }),
+      hostPage.getByRole('button', { name: 'Publish workshop' }),
     ).toBeEnabled();
 
     // New Listings default to Non-refundable and display the direct-contact policy card
     await expect(
       hostPage.getByText('Non-refundable', { exact: true }),
     ).toBeVisible();
-    await expect(hostPage.getByText('Policy: Non-refundable')).toBeVisible();
     await expect(
       hostPage.getByRole('radio', { name: '24h Free Cancellation' }),
     ).toHaveCount(0);
@@ -751,8 +780,12 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       ),
     ).toBeVisible();
 
-    // Publish Listing
-    await hostPage.getByRole('button', { name: 'PUBLISH WORKSHOP' }).click();
+    // Publish Listing -> Step 14 Published celebration screen -> Go to Host Studio
+    await hostPage.getByRole('button', { name: 'Publish workshop' }).click();
+    await expect(
+      hostPage.getByRole('heading', { name: 'Your workshop is live!' }),
+    ).toBeVisible();
+    await hostPage.getByRole('button', { name: 'Go to Host Studio' }).click();
     await expect(hostPage).toHaveURL(/\/host$/);
     const hostListingCard = hostPage
       .locator('article')

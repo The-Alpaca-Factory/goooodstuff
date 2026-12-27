@@ -70,6 +70,18 @@ test.describe('Schedule Import (#590)', () => {
           category: 'Craft',
           neighborhood: 'Ari',
           meeting_point: 'Soi Ari 4',
+          images: [
+            {
+              url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+              alt: 'Cover',
+            },
+          ],
+          about: {
+            intro: 'Wheel throwing for beginners.',
+            steps: [],
+            included: [],
+            goodToKnow: [],
+          },
           price: 0,
           status: 'paused',
         })
@@ -111,13 +123,22 @@ test.describe('Schedule Import (#590)', () => {
       page.getByRole('button', { name: 'Import', exact: true }).click();
     const add = () =>
       sheet.getByRole('button', { name: 'Add 2 dates' }).click();
-    const rounds = page.getByRole('button', { name: /^Remove \d\d:\d\d on / });
+    const scheduledChips = page.locator(
+      '[data-wizard-step="dates"] [class*="bg-secondary/50"] button',
+    );
+    const goToDates = async () => {
+      for (let i = 0; i < 6; i++) {
+        await page
+          .getByRole('button', { name: 'Continue', exact: true })
+          .click();
+      }
+    };
 
     await page.goto(`/host/${slugs[0]}/edit`);
-    // By id: the field is on step 1, hidden while Import is used on step 2
-    const title = page.locator('#host-workshop-title');
+    // By id: the field is on Step 04 (about), hidden while Import is used on Step 10 (dates)
+    const title = page.locator('#wizard-workshop-title');
     await title.fill(`Typed ${token}`);
-    await page.getByRole('button', { name: 'NEXT' }).click();
+    await goToDates();
     await open();
     await expect(sheet.getByText('10 AI Credits left')).toBeVisible();
     await sheet.getByRole('button', { name: 'Text', exact: true }).click();
@@ -133,27 +154,27 @@ test.describe('Schedule Import (#590)', () => {
     await expect(sheet.getByRole('checkbox')).toHaveCount(3);
     await add();
     await expect(page.getByText('2 added, 0 skipped')).toBeVisible();
-    await expect(rounds).toHaveCount(2);
-    await page.getByRole('button', { name: 'SAVE DRAFT' }).click();
+    await expect(scheduledChips).toHaveCount(2);
+    await page.getByRole('button', { name: 'Save & exit' }).click();
     await expect(page).toHaveURL(/\/host$/);
 
     // Without a reload: the last result lives in memory
     await page.locator(`a[href="/host/${slugs[1]}/edit"]`).click();
-    await page.getByRole('button', { name: 'NEXT' }).click();
+    await goToDates();
     await open();
     await expect(sheet.getByText('9 AI Credits left')).toBeVisible();
     await sheet.getByRole('button', { name: /Use your last import/ }).click();
     await add();
-    await expect(rounds).toHaveCount(2);
+    await expect(scheduledChips).toHaveCount(2);
     await open();
     await expect(sheet.getByText('9 AI Credits left')).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'SAVE DRAFT' }).click();
+    await page.getByRole('button', { name: 'Save & exit' }).click();
     await expect(page).toHaveURL(/\/host$/);
 
     for (const slug of slugs) {
-      await page.goto(`/host/${slug}/edit?step=2`);
-      await expect(rounds).toHaveCount(2);
+      await page.goto(`/host/${slug}/edit?step=dates`);
+      await expect(scheduledChips).toHaveCount(2);
     }
     await page.goto(`/host/${slugs[0]}/edit`);
     await expect(title).toHaveValue(`Typed ${token}`);
@@ -174,12 +195,16 @@ test.describe('Schedule Import (#590)', () => {
 
     const sheet = page.getByRole('dialog');
     const row = page.getByRole('button', { name: /^Import your workshops/ });
-    const title = page.locator('#host-workshop-title');
+    const title = page.locator('#wizard-workshop-title');
     const workshop = sheet.getByLabel('Title', { exact: true });
     const use = (count: string) =>
       sheet.getByRole('button', { name: `Use title and ${count}` }).click();
     const rounds = page.getByRole('button', { name: /^Remove \d\d:\d\d on / });
-    const save = () => page.getByRole('button', { name: 'SAVE DRAFT' }).click();
+    const scheduledChip = page
+      .locator('[data-wizard-step="dates"] [class*="bg-secondary/50"] button')
+      .first();
+    const save = () =>
+      page.getByRole('button', { name: 'Save & exit' }).click();
     const heading = (name: string) =>
       page.getByRole('heading', { name, exact: true });
 
@@ -216,9 +241,12 @@ test.describe('Schedule Import (#590)', () => {
     };
     await swap(/Stub Clay Night/, '1 date');
     await expect(title).toHaveValue('Stub Clay Night');
-    await page.getByRole('button', { name: 'NEXT' }).click();
+    await page.getByRole('button', { name: /1 date/ }).click();
+    await scheduledChip.click();
     await expect(rounds).toHaveCount(1);
-    await page.getByRole('button', { name: '1. Details' }).click();
+    for (let i = 0; i < 6; i++) {
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+    }
     await swap(/Stub Candle Making/, '2 dates');
     await expect(title).toHaveValue('Stub Candle Making');
 
@@ -247,7 +275,8 @@ test.describe('Schedule Import (#590)', () => {
     await expect(title).toHaveValue('');
     await use('1 date');
     await expect(title).toHaveValue('Stub Clay Night');
-    await page.getByRole('button', { name: 'NEXT' }).click();
+    await page.getByRole('button', { name: /1 date/ }).click();
+    await scheduledChip.click();
     await expect(rounds).toHaveCount(1);
     // Only the row in step 1 offers Import on a new Listing
     await expect(
@@ -288,10 +317,10 @@ test.describe('Schedule Import (#590)', () => {
       await new Promise((resolve) => setTimeout(resolve, 6_000));
       await route.continue();
     });
-    const save = page.getByRole('button', { name: 'SAVE DRAFT' });
+    const save = page.getByRole('button', { name: 'Save & exit' });
 
     await page.goto(`/host/${slugs[1]}/edit`);
-    await expect(page.locator('#host-workshop-title')).toHaveValue(/.+/);
+    await expect(page.locator('#wizard-workshop-title')).toHaveValue(/.+/);
     await save.click();
     await expect(page).toHaveURL(/\/host$/);
     await page.goBack();
@@ -299,17 +328,15 @@ test.describe('Schedule Import (#590)', () => {
 
     const name = `Back ${token}`;
     await page.goto('/host/new');
-    await page.locator('#host-workshop-title').fill(name);
+    await page.locator('#wizard-workshop-title').fill(name);
     await save.click();
     await expect(page).toHaveURL(/\/host$/);
     await page.goBack();
     // The saved form moves on again, and never offers a second save
     await expect(page).toHaveURL(/\/host$/);
+    await expect(save).toBeDisabled();
     await expect(
-      page.getByRole('button', { name: 'SAVING...' }),
-    ).toBeDisabled();
-    await expect(
-      page.getByRole('heading', { name: 'New Workshop' }),
+      page.getByRole('heading', { name: 'Tell us about your workshop' }),
     ).toHaveCount(0);
     const { count } = await admin
       .from('listings')
@@ -335,10 +362,10 @@ test.describe('Schedule Import (#590)', () => {
     await expect(page).toHaveURL(/\/discover$/);
 
     const flags = page.waitForResponse('**/api/flags');
-    await page.goto(`/host/${slugs[0]}/edit?step=2`);
+    await page.goto(`/host/${slugs[0]}/edit?step=dates`);
     await flags;
     await expect(
-      page.getByRole('button', { name: 'SAVE DRAFT' }),
+      page.getByRole('button', { name: 'Save & exit' }),
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Import', exact: true }),
