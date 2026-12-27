@@ -21,6 +21,12 @@ interface ScheduleValues {
   scheduleConfig: ListingScheduleConfig;
 }
 
+export interface ImportedDatesRecord {
+  keys: string[];
+  // The dates this import put into the form, without the ones it already had
+  added: { date: string; time: string }[];
+}
+
 interface ScheduleImportProps {
   approved: boolean;
   getSchedule: () => ScheduleValues;
@@ -29,7 +35,7 @@ interface ScheduleImportProps {
     scheduleConfig: ListingScheduleConfig,
   ) => void;
   // For the save, which marks these titles as used
-  onImported: (keys: string[]) => void;
+  onImported: (imported: ImportedDatesRecord) => void;
 }
 
 // What an import changes in the form; null when it adds no date
@@ -50,6 +56,11 @@ function importInto(
   });
   return {
     ...result,
+    addedRows: rows.filter(
+      ({ date, time }) =>
+        !sessionTimes[date]?.includes(time) &&
+        result.sessionTimes[date]?.includes(time),
+    ),
     schedule:
       result.added > 0
         ? {
@@ -99,7 +110,7 @@ export function ScheduleImport({
     if (result.schedule) {
       onChange(result.schedule.sessionTimes, result.schedule.scheduleConfig);
     }
-    onImported(keys);
+    onImported({ keys, added: result.addedRows });
     showToast(
       t('scheduleImport.added', {
         added: result.added,
@@ -143,9 +154,9 @@ export function ScheduleImport({
   );
 }
 
-export interface WorkshopImport {
+export interface WorkshopImport extends ImportedDatesRecord {
   title: string;
-  keys: string[];
+  fromSchedule: boolean;
   // The dates the form now holds from this import
   rows: { date: string; time: string }[];
   schedule: ScheduleValues | null;
@@ -153,6 +164,8 @@ export interface WorkshopImport {
 
 interface ScheduleImportRowProps {
   approved: boolean;
+  // False while the form is hidden behind its loading screen
+  ready: boolean;
   getTitle: () => string;
   getSchedule: () => ScheduleValues;
   onUse: (imported: WorkshopImport) => void;
@@ -161,6 +174,7 @@ interface ScheduleImportRowProps {
 // Stays mounted while `hidden`, so that "Create" can open the sheet once per new form
 export function ScheduleImportRow({
   approved,
+  ready,
   hidden,
   getTitle,
   getSchedule,
@@ -178,11 +192,18 @@ export function ScheduleImportRow({
   const [initialPick, setInitialPick] = useState(pick);
   const [open, setOpen] = useState(Boolean(pick));
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const focusRowRef = useRef(false);
   const close = useCallback(() => {
+    focusRowRef.current = true;
     setOpen(false);
     setInitialPick(undefined);
-    buttonRef.current?.focus();
   }, []);
+  // A hidden button cannot take the focus, so it waits for the form to show
+  useEffect(() => {
+    if (!focusRowRef.current || open || !ready) return;
+    focusRowRef.current = false;
+    buttonRef.current?.focus();
+  }, [open, ready]);
   // Asked for once: a later new form must not open the sheet by itself
   useEffect(() => {
     client.setQueryData<LastScheduleImport>(
@@ -197,7 +218,7 @@ export function ScheduleImportRow({
     rows: ImportRow[],
     found: number,
     reused: boolean,
-    { keys, title }: ImportChoice,
+    { keys, title, fromSchedule }: ImportChoice,
   ) => {
     const result = importInto(
       getSchedule(),
@@ -221,7 +242,14 @@ export function ScheduleImportRow({
     if (held.length === 0) close();
     setOpen(false);
     setInitialPick(undefined);
-    onUse({ title, keys, rows: held, schedule: result.schedule });
+    onUse({
+      title,
+      fromSchedule,
+      keys,
+      added: result.addedRows,
+      rows: held,
+      schedule: result.schedule,
+    });
   };
 
   return (

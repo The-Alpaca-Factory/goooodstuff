@@ -136,3 +136,24 @@ export function unusedWorkshops(
       dates: importRows(sessions, new Set([title.key])).length,
     }));
 }
+
+// The titles that a saved Listing really holds: a date the import added is still there
+export function usedTitles(
+  imports: readonly {
+    keys: string[];
+    added: readonly { date: string; time: string }[];
+    // From New Workshop, where the title alone also counts
+    fromRow: boolean;
+  }[],
+  saved: { title: string; sessionTimes: Record<string, string[]> },
+): string[] {
+  const title = normalizeTitle(saved.title);
+  const used = imports.filter(
+    ({ keys, added, fromRow }) =>
+      added.some(({ date, time }) =>
+        saved.sessionTimes[date]?.includes(time),
+      ) ||
+      (fromRow && keys.includes(title)),
+  );
+  return [...new Set(used.flatMap(({ keys }) => keys))];
+}

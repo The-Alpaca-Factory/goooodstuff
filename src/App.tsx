@@ -61,9 +61,10 @@ const HostVerifyPage = lazyPage(() => import('./pages/host/HostVerifyPage'));
 const HostListingFormPage = lazyPage(
   () => import('./pages/host/HostListingFormPage'),
 );
-const HostImportNextPage = lazyPage(
-  () => import('./pages/host/HostImportNextPage'),
-);
+const HostImportNextPage = lazyPage<object>(async () => {
+  const page = await import('./pages/host/HostListingFormPage');
+  return { default: page.HostImportNextPage };
+});
 const HostGuestsPage = lazyPage(() => import('./pages/host/HostGuestsPage'));
 const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'));
 

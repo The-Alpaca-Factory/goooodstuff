@@ -100,26 +100,37 @@ function Harness({ approved }: { approved: boolean }) {
   });
 }
 
-function RowHarness({ approved = true }: { approved?: boolean }) {
-  return createElement(ScheduleImportRow, {
-    approved,
-    hidden: false,
-    getTitle: () => typedTitle,
-    getSchedule: () => ({
-      sessionTimes: {},
-      scheduleConfig: { mode: 'fixed' },
+function RowHarness({
+  approved = true,
+  ready = true,
+}: {
+  approved?: boolean;
+  ready?: boolean;
+}) {
+  return createElement(
+    'div',
+    { hidden: !ready },
+    createElement(ScheduleImportRow, {
+      approved,
+      ready,
+      hidden: false,
+      getTitle: () => typedTitle,
+      getSchedule: () => ({
+        sessionTimes: {},
+        scheduleConfig: { mode: 'fixed' },
+      }),
+      onUse,
     }),
-    onUse,
-  });
+  );
 }
 
-async function renderRow(approved = true) {
+async function renderRow(approved = true, ready = true) {
   await act(async () =>
     root.render(
       createElement(
         QueryClientProvider,
         { client },
-        createElement(RowHarness, { approved }),
+        createElement(RowHarness, { approved, ready }),
       ),
     ),
   );
@@ -490,6 +501,26 @@ describe('the row on New Workshop', () => {
     expect(row().textContent).toContain('Verify your studio to use Import');
     await press(row());
     expect(dialog()).toBeNull();
+  });
+
+  it('takes the focus once the form shows, after Escape during its load', async () => {
+    const key = queryKeys.lastScheduleImport('host-1');
+    client.setQueryData(key, { ...drafts.result, createNext: 'glazeday' });
+    // jsdom focuses hidden elements, so this does what a browser does
+    const focus = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (!this.closest('[hidden]')) focus.call(this);
+    });
+    await renderRow(true, false);
+    await act(async () =>
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+    );
+    expect(dialog()).toBeNull();
+    await renderRow(true, true);
+    expect(document.activeElement).toBe(row());
+    vi.restoreAllMocks();
   });
 
   it('asks which workshop, then checks the title and dates', async () => {

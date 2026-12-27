@@ -57,6 +57,8 @@ export interface ImportChoice {
   keys: string[];
   // Only from New Workshop, where the Host can edit it
   title: string;
+  // False for a title the Host typed, in the form or in the check step
+  fromSchedule: boolean;
 }
 
 interface ScheduleImportSheetProps {
@@ -799,6 +801,9 @@ export function ScheduleImportSheet({
                       onAdd(ticked, rows.length, review.reused, {
                         keys: [...picked],
                         title: workshopTitle.trim(),
+                        fromSchedule:
+                          editedTitle === null &&
+                          !newWorkshop?.currentTitle.trim(),
                       })
                     }
                     className={primary}

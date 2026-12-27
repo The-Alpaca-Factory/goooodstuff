@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { LoadingScreen } from '../../components/LoadingScreen';
+import { useFeatureFlagsQuery } from '../../hooks/useFeatureFlag';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 import { queryKeys } from '../../lib/queryKeys';
@@ -19,18 +20,25 @@ export default function HostImportNextPage() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { state } = useLocation();
+  const flags = useFeatureFlagsQuery();
+  // Unknown is not off: a reload must not leave before the Worker answers
+  const loading = authLoading || (!flags.data && !flags.isError);
   const headingRef = useRef<HTMLHeadingElement>(null);
   usePageTitle(t('scheduleImport.next.pageTitle'));
   // The form that had the focus is gone
-  useEffect(() => headingRef.current?.focus(), [authLoading]);
+  useEffect(() => headingRef.current?.focus(), [loading]);
 
-  if (authLoading) return <LoadingScreen message={t('common:loading')} />;
+  if (loading) return <LoadingScreen message={t('common:loading')} />;
 
   // Gone after a reload or a sign-in by another User
   const key = queryKeys.lastScheduleImport(user?.id ?? '');
   const last = user ? client.getQueryData<LastScheduleImport>(key) : undefined;
   const workshops = last ? unusedWorkshops(last) : [];
-  if (!last?.saved || workshops.length === 0) {
+  if (
+    flags.data?.['schedule-import'] !== true ||
+    !last?.saved ||
+    workshops.length === 0
+  ) {
     return <Navigate to="/host" state={state} replace />;
   }
 

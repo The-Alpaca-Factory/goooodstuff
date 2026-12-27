@@ -1,0 +1,438 @@
+// @vitest-environment jsdom
+import { Suspense, act, createElement, lazy } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../src/lib/queryClient';
+import { queryKeys } from '../../src/lib/queryKeys';
+import type { StudioRow } from '../../src/lib/supabase';
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mocks = vi.hoisted(() => ({
+  fetchMyStudio: vi.fn(),
+  fetchMyListingBySlug: vi.fn(),
+  createListing: vi.fn(),
+  request: vi.fn(),
+  showToast: vi.fn(),
+  // Undefined while the Worker has not answered
+  flags: { 'schedule-import': true } as Record<string, boolean> | undefined,
+}));
+
+vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
+vi.mock('../../src/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => mocks.flags?.['schedule-import'] === true,
+  useFeatureFlagsQuery: () => ({ data: mocks.flags, isError: false }),
+}));
+vi.mock('../../src/services/studioService', () => ({
+  fetchMyStudio: mocks.fetchMyStudio,
+  updateStudioProfile: vi.fn(),
+}));
+vi.mock('../../src/services/hostListingsService', () => ({
+  fetchMyListingBySlug: mocks.fetchMyListingBySlug,
+  createListingWithSessions: mocks.createListing,
+  updateListingWithSessions: vi.fn(),
+  uploadListingAsset: async () => ({
+    url: 'https://cdn.test/uploaded.jpg',
+    path: 'u1/uploaded.jpg',
+    error: null,
+  }),
+}));
+vi.mock('../../src/utils/imageResize', async (orig) => ({
+  ...(await orig<typeof import('../../src/utils/imageResize')>()),
+  compressListingPhotoToDataUrl: async () => 'data:image/jpeg;base64,eA==',
+}));
+vi.mock('../../src/services/scheduleImportService', () => ({
+  fetchAiCredits: async () => ({ left: 7, resetDate: '2099-02-01' }),
+  requestScheduleImport: mocks.request,
+}));
+vi.mock('../../src/store/appStore', () => ({
+  useAppStore: () => ({ profile: { id: 'u1' }, showToast: mocks.showToast }),
+}));
+vi.mock('../../src/store/auth', () => {
+  const session = () => ({
+    authLoading: false,
+    user: { id: 'u1' },
+    getUserId: () => 'u1',
+    dbProfile: null,
+    dbStudio: null,
+  });
+  return { useAuthSession: session, useAccount: session };
+});
+
+import HostListingFormPage, {
+  HostImportNextPage,
+} from '../../src/pages/host/HostListingFormPage';
+import { makeWorkshop } from './fixtures';
+
+const studio = {
+  id: 's1',
+  owner_id: 'u1',
+  name: 'Ari Clay Studio',
+  teaching_categories: ['Craft'],
+  custom_categories: [],
+  verification_status: 'approved',
+  default_google_maps_url: 'https://maps.app.goo.gl/ari-clay',
+} as unknown as StudioRow;
+
+const draft = (title: string, date: string, startTime: string) => ({
+  title,
+  date,
+  startTime,
+  unclear: false,
+  reason: null,
+});
+
+let container: HTMLDivElement;
+let root: Root;
+let client: QueryClient;
+let navigateTo: (to: string) => void;
+let path: string;
+
+function Nav() {
+  navigateTo = useNavigate();
+  path = useLocation().pathname;
+  return null;
+}
+
+async function settle() {
+  await act(async () => {
+    for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+// `slow` stands for a next screen whose code has not arrived
+async function mount(at: string, slow = false) {
+  const page = createElement(HostListingFormPage);
+  const Next = slow ? lazy(() => new Promise<never>(() => {})) : undefined;
+  await act(async () =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(
+          MemoryRouter,
+          { initialEntries: [at] },
+          createElement(Nav),
+          createElement(
+            Suspense,
+            { fallback: 'LOADING' },
+            createElement(
+              Routes,
+              null,
+              createElement(Route, { path: '/host/new', element: page }),
+              createElement(Route, { path: '/host/:slug/edit', element: page }),
+              createElement(Route, {
+                path: '/host/import-next',
+                element: createElement(Next ?? HostImportNextPage),
+              }),
+              createElement(Route, { path: '/host', element: 'HOST HOME' }),
+              createElement(Route, {
+                path: '/host/verify',
+                element: 'VERIFY',
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await settle();
+}
+
+const button = (text: string) =>
+  [...document.querySelectorAll('button')].find((b) =>
+    b.textContent?.trim().startsWith(text),
+  )!;
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+const title = () =>
+  document.querySelector<HTMLInputElement>('#host-workshop-title')!;
+const sheetTitle = () =>
+  document.querySelector<HTMLInputElement>('#schedule-import-workshop')!;
+const pick = (label: string) =>
+  [...dialog().querySelectorAll('label')]
+    .find((l) => l.textContent?.startsWith(label))!
+    .querySelector('input')!;
+
+async function click(element: HTMLElement) {
+  await act(async () => element.click());
+  await settle();
+}
+const press = (text: string) => click(button(text));
+
+async function type(element: HTMLElement, value: string) {
+  const prototype = Object.getPrototypeOf(element) as object;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(
+      element,
+      value,
+    );
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+async function readSchedule() {
+  await press('Text');
+  await type(dialog().querySelector('textarea')!, 'classes');
+  await press('Read schedule');
+}
+
+// From the row, up to the check step
+async function openFromRow(workshop: string) {
+  await press('Import your workshops');
+  if (button('Use your last import')) await press('Use your last import');
+  else await readSchedule();
+  await click(pick(workshop));
+  await press('Next: check the dates');
+}
+
+async function importInScheduleStep(workshop: string) {
+  await click(
+    [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Import',
+    )!,
+  );
+  if (button('Use your last import')) await press('Use your last import');
+  else await readSchedule();
+  await click(pick(workshop));
+  await press('Add 1 date');
+}
+
+async function removeDates() {
+  for (;;) {
+    const remove = document.querySelector<HTMLElement>(
+      '[aria-label^="Remove "][aria-label*=" on "]',
+    );
+    if (!remove) return;
+    await click(remove);
+  }
+}
+
+const offered = () =>
+  [...document.querySelectorAll('[aria-label^="Create "]')].map((b) =>
+    b.getAttribute('aria-label'),
+  );
+
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  client = createQueryClient();
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.scrollTo = vi.fn();
+  mocks.flags = { 'schedule-import': true };
+  mocks.fetchMyStudio.mockReset().mockResolvedValue({ studio, error: null });
+  mocks.fetchMyListingBySlug.mockReset().mockResolvedValue({
+    listing: makeWorkshop({ id: 'id-b', slug: 'b', isHostCreated: true }),
+    studio,
+    error: null,
+  });
+  mocks.createListing.mockReset().mockImplementation(async (input) => ({
+    listing: makeWorkshop({ id: 'id-n', slug: 'n', title: input.title }),
+    error: null,
+  }));
+  mocks.request.mockReset().mockResolvedValue({
+    ok: true,
+    result: {
+      sessions: [
+        draft('Candle Making', '2099-01-09', '13:00'),
+        draft('Clay Night', '2099-01-10', '18:30'),
+      ],
+      titlesWithoutTime: [],
+      pastDropped: 0,
+    },
+  });
+  mocks.showToast.mockReset();
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+describe('the titles a saved Listing used', () => {
+  it('offers again a schedule step title whose dates were removed', async () => {
+    await mount('/host/new');
+    await importInScheduleStep('Candle Making');
+    await removeDates();
+    await importInScheduleStep('Clay Night');
+    await type(title(), 'Clay Night');
+    await press('SAVE DRAFT');
+
+    expect(path).toBe('/host/import-next');
+    expect(offered()).toEqual(['Create Candle Making']);
+  });
+
+  it('counts a row title that the saved Listing still has', async () => {
+    await mount('/host/new');
+    await openFromRow('Candle Making');
+    await press('Use title and 1 date');
+    await removeDates();
+    await press('SAVE DRAFT');
+
+    expect(offered()).toEqual(['Create Clay Night']);
+  });
+
+  it('offers again a row title that was replaced and has no date left', async () => {
+    await mount('/host/new');
+    await openFromRow('Candle Making');
+    await press('Use title and 1 date');
+    await removeDates();
+    await openFromRow('Clay Night');
+    await press('Use title and 1 date');
+    await press('SAVE DRAFT');
+
+    expect(offered()).toEqual(['Create Candle Making']);
+  });
+});
+
+describe('a title the Host typed', () => {
+  it.each(['in the form', 'in the check step'])(
+    'typed %s, stays through a second import',
+    async (where) => {
+      await mount('/host/new');
+      if (where === 'in the form') await type(title(), 'Evening candles');
+      await openFromRow('Candle Making');
+      if (where !== 'in the form') {
+        await type(sheetTitle(), 'Evening candles');
+      }
+      await press('Use title and 1 date');
+      expect(title().value).toBe('Evening candles');
+      expect(document.body.textContent).not.toContain('From your import');
+
+      await removeDates();
+      await openFromRow('Clay Night');
+      expect(sheetTitle().value).toBe('Evening candles');
+    },
+  );
+
+  it('is not the title the schedule gave', async () => {
+    await mount('/host/new');
+    await openFromRow('Candle Making');
+    await press('Use title and 1 date');
+    expect(document.body.textContent).toContain('From your import');
+
+    await removeDates();
+    await openFromRow('Clay Night');
+    expect(sheetTitle().value).toBe('Clay Night');
+  });
+});
+
+describe('the save buttons while the next screen loads', () => {
+  async function saveImported(slow: boolean) {
+    await mount('/host/new', slow);
+    await openFromRow('Candle Making');
+    await press('Use title and 1 date');
+    await press('SAVE DRAFT');
+  }
+
+  it('stay locked, so a second tap saves nothing', async () => {
+    await saveImported(true);
+    expect(button('SAVING...').disabled).toBe(true);
+    await press('SAVING...');
+    expect(mocks.createListing).toHaveBeenCalledTimes(1);
+  });
+
+  it('unlock on the next form', async () => {
+    await saveImported(true);
+    await act(async () => navigateTo('/host/b/edit'));
+    await settle();
+    expect(button('SAVE CHANGES').disabled).toBe(false);
+  });
+
+  it('unlock after a failed save', async () => {
+    mocks.createListing.mockResolvedValue({
+      listing: null,
+      error: 'Network is down',
+    });
+    await saveImported(false);
+    expect(button('SAVE DRAFT').disabled).toBe(false);
+    await press('SAVE DRAFT');
+    expect(mocks.createListing).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the flag and the other ways a save ends', () => {
+  async function importCandle() {
+    await mount('/host/new');
+    await openFromRow('Candle Making');
+    await press('Use title and 1 date');
+  }
+
+  it('goes to Host Studio when the flag went off before the save', async () => {
+    await importCandle();
+    mocks.flags = { 'schedule-import': false };
+    await press('SAVE DRAFT');
+
+    expect(path).toBe('/host');
+    expect(mocks.showToast).toHaveBeenCalledWith('Workshop saved as draft');
+  });
+
+  it.each([
+    [{ 'schedule-import': false }, '/host'],
+    [undefined, '/host/import-next'],
+  ])('opens the next screen with flags %o at %s', async (flags, at) => {
+    client.setQueryData(queryKeys.lastScheduleImport('u1'), {
+      sessions: [draft('Clay Night', '2099-01-10', '18:30')],
+      titlesWithoutTime: [],
+      pastDropped: 0,
+      saved: { title: 'Candle Making', published: false },
+    });
+    mocks.flags = flags;
+    await mount('/host/import-next');
+
+    expect(path).toBe(at);
+    expect(offered()).toEqual([]);
+  });
+
+  it('says a published Listing is published', async () => {
+    await importCandle();
+    const input = document.querySelector<HTMLInputElement>(
+      'input[aria-label="Upload workshop photos"]',
+    )!;
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'cover.jpg', { type: 'image/jpeg' })],
+    });
+    await act(async () =>
+      input.dispatchEvent(new Event('change', { bubbles: true })),
+    );
+    await settle();
+    await type(
+      document.querySelector('#host-description')!,
+      'Pour a soy candle.',
+    );
+    await click(
+      [...document.querySelectorAll('button')].find((b) =>
+        b.textContent?.includes('3. Policy'),
+      )!,
+    );
+    await press('PUBLISH WORKSHOP');
+
+    expect(document.querySelector('h1')!.textContent).toBe(
+      'Candle Making is published',
+    );
+  });
+
+  it('goes to verification, not the next screen, on "save draft and verify"', async () => {
+    await importCandle();
+    // The button shows only for a Studio that is not approved, so approval ends after the import
+    await act(async () => {
+      client.setQueryData(queryKeys.hostStudio('u1'), {
+        studio: { ...studio, verification_status: 'unverified' },
+      });
+    });
+    await settle();
+    await press('Save draft & verify Studio');
+
+    expect(path).toBe('/host/verify');
+  });
+});

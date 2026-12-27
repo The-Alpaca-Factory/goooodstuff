@@ -9,6 +9,7 @@ import {
   useParams,
 } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
+import { useFeatureFlag } from '../../hooks/useFeatureFlag';
 import { useFreshRead } from '../../hooks/useFreshRead';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { track } from '../../services/analytics';
@@ -47,6 +48,7 @@ import {
 } from '../../components/host/useListingForm';
 import {
   ScheduleImportRow,
+  type ImportedDatesRecord,
   type WorkshopImport,
 } from '../../components/host/ScheduleImport';
 import {
@@ -55,6 +57,7 @@ import {
 } from '../../components/host/ImportedNotes';
 import {
   unusedWorkshops,
+  usedTitles,
   type LastScheduleImport,
 } from '../../utils/scheduleImportReview';
 import {
@@ -99,6 +102,9 @@ function parseInitialStep(search: string, state: unknown): WizardStep {
   }
   return 1;
 }
+
+// In this file's chunk, so the screen after a save needs no second download
+export { default as HostImportNextPage } from './HostImportNextPage';
 
 // One form per User: typed text, errors and the loaded Listing never carry over to the next User
 export default function HostListingFormPage() {
@@ -163,12 +169,18 @@ function ListingFormScreen({
 
   // A save can end after the Host left this form: then it must not move them
   const openRef = useRef(true);
+  // Set once a save moves the Host on: the next screen can take a while, and a second tap would save again
+  const lockedUntilGoneRef = useRef(false);
   useEffect(() => {
     openRef.current = true;
     return () => {
       openRef.current = false;
+      if (!lockedUntilGoneRef.current) return;
+      lockedUntilGoneRef.current = false;
+      saveRunningRef.current = false;
+      setIsSubmitting(false);
     };
-  }, []);
+  }, [saveRunningRef, setIsSubmitting]);
   // The URL changes before the form closes while a lazy page loads
   const savePathRef = useRef('');
   const noteSavePath = () => {
@@ -179,10 +191,10 @@ function ListingFormScreen({
   // Only a save from this form: isSubmitting also covers one from an earlier Listing
   const [isSavingHere, setIsSavingHere] = useState(false);
 
-  // Titles that an import put into this form
-  const importedKeysRef = useRef(new Set<string>());
-  const noteImported = (keys: string[]) => {
-    for (const key of keys) importedKeysRef.current.add(key);
+  // What each import put into this form, for the save to tell which titles it used
+  const importsRef = useRef<(ImportedDatesRecord & { fromRow: boolean })[]>([]);
+  const noteImported = (imported: ImportedDatesRecord) => {
+    importsRef.current.push({ ...imported, fromRow: false });
   };
   const [workshopImport, setWorkshopImport] = useState<WorkshopImport | null>(
     null,
@@ -197,6 +209,7 @@ function ListingFormScreen({
   }, [slug, location.search, location.state]);
 
   const queryClient = useQueryClient();
+  const importEnabled = useFeatureFlag('schedule-import');
   const { t } = useHostListingTranslation();
   const userId = user?.id ?? '';
   const readEnabled = !authLoading && Boolean(user);
@@ -384,7 +397,7 @@ function ListingFormScreen({
 
     // Saved, so its titles are used, even if the Host already left the form
     const importKey = queryKeys.lastScheduleImport(userId);
-    const usedKeys = [...importedKeysRef.current];
+    const usedKeys = usedTitles(importsRef.current, values);
     if (usedKeys.length > 0 && getUserId() === userId) {
       queryClient.setQueryData<LastScheduleImport>(
         importKey,
@@ -444,6 +457,7 @@ function ListingFormScreen({
     afterSaveRedirectRef.current = null;
     const last = queryClient.getQueryData<LastScheduleImport>(importKey);
     const offerNext =
+      importEnabled &&
       !isEditMode &&
       !redirectPath &&
       usedKeys.length > 0 &&
@@ -456,6 +470,7 @@ function ListingFormScreen({
     } else if (!offerNext) {
       showToast(savedMessage);
     }
+    lockedUntilGoneRef.current = true;
     if (offerNext) {
       queryClient.setQueryData<LastScheduleImport>(importKey, {
         ...last,
@@ -481,6 +496,7 @@ function ListingFormScreen({
     values: ListingWizardValues,
     targetStatus: ListingStatus,
   ) => {
+    if (saveRunningRef.current) return;
     saveRunningRef.current = true;
     fileRefusedRef.current = false;
     setIsSubmitting(true);
@@ -488,9 +504,12 @@ function ListingFormScreen({
     try {
       await persistListing(values, targetStatus);
     } finally {
-      saveRunningRef.current = false;
-      setIsSubmitting(false);
+      // Header Back stays free as a way out; the save buttons stay locked until the form is gone
       setIsSavingHere(false);
+      if (!lockedUntilGoneRef.current) {
+        saveRunningRef.current = false;
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -573,11 +592,7 @@ function ListingFormScreen({
     ) ?? [];
 
   const applyWorkshopImport = (imported: WorkshopImport) => {
-    // The row is back only after every date of the earlier import was removed, so it is replaced
-    for (const key of workshopImport?.keys ?? []) {
-      importedKeysRef.current.delete(key);
-    }
-    noteImported(imported.keys);
+    importsRef.current.push({ ...imported, fromRow: true });
     form.setFieldValue('title', imported.title, { dontValidate: true });
     clearListingErrors(form, 'title');
     if (imported.schedule) {
@@ -763,11 +778,15 @@ function ListingFormScreen({
               <>
                 <ScheduleImportRow
                   approved={studioVerificationStatus === 'approved'}
+                  ready={!loadingInitial}
                   hidden={importedRows.length > 0}
                   getTitle={() => {
-                    // A title that an import filled in is not one the Host typed
+                    // An unchanged title from the schedule is not one the Host typed
                     const { title } = form.state.values;
-                    return title === workshopImport?.title ? '' : title;
+                    return workshopImport?.fromSchedule &&
+                      title === workshopImport.title
+                      ? ''
+                      : title;
                   }}
                   getSchedule={() => form.state.values}
                   onUse={applyWorkshopImport}
@@ -792,7 +811,9 @@ function ListingFormScreen({
               descriptionInputRef={descriptionInputRef}
               form={form}
               activeStudio={activeStudio}
-              importedTitle={workshopImport?.title}
+              importedTitle={
+                workshopImport?.fromSchedule ? workshopImport.title : undefined
+              }
               afterCategories={
                 importedRows.length > 0 && (
                   <ImportedDates
