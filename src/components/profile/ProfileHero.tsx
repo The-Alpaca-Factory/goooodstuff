@@ -1,6 +1,14 @@
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
-import { Compass, ShieldCheck, Store, User } from 'lucide-react';
+import {
+  ChevronRight,
+  Mail,
+  MessageCircle,
+  Phone,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { extractContactFormValues } from '../../utils/profileDetails';
 import type { UserProfile } from '../../../shared/types';
 
 interface ProfileHeroProps {
@@ -12,6 +20,48 @@ interface ProfileHeroProps {
   completedCount: number | null;
 }
 
+type ContactKind = 'phone' | 'line' | 'email';
+
+interface ContactEntry {
+  key: string;
+  kind: ContactKind;
+  value: string;
+}
+
+function classifyContact(
+  value: string,
+  source: 'phone' | 'contact' | 'email',
+): ContactKind {
+  if (source === 'email') return 'email';
+  if (value.includes('@') && value.includes('.') && !value.startsWith('@')) {
+    return 'email';
+  }
+  if (source === 'phone' || /^[+\d]/.test(value)) return 'phone';
+  return 'line';
+}
+
+function buildContactEntries(profile: UserProfile): ContactEntry[] {
+  const { phone, lineId, email } = extractContactFormValues(profile);
+  const candidates: Array<{
+    value: string;
+    source: 'phone' | 'contact' | 'email';
+  }> = [];
+
+  if (phone) candidates.push({ value: phone, source: 'phone' });
+  if (lineId) candidates.push({ value: lineId, source: 'contact' });
+  if (email) candidates.push({ value: email, source: 'email' });
+
+  // A User can type their email as the contact, so one address must not show twice
+  const seen = new Map<string, ContactEntry>();
+  for (const { value, source } of candidates) {
+    const key = value.toLowerCase();
+    if (!seen.has(key)) {
+      seen.set(key, { key, kind: classifyContact(value, source), value });
+    }
+  }
+  return [...seen.values()];
+}
+
 export function ProfileHero({
   profile,
   isGuest = false,
@@ -20,108 +70,137 @@ export function ProfileHero({
   completedCount,
 }: ProfileHeroProps) {
   const { t } = useProfileTranslation();
-  const isHost = !isGuest && profile.role === 'host';
-  // A User can type their email as the contact, so one address must not show twice
-  const contactLines = [
-    ...new Map(
-      [profile.contact, profile.email].flatMap((value) => {
-        const line = value?.trim();
-        return line ? [[line.toLowerCase(), line] as const] : [];
-      }),
-    ),
-  ];
-  const roleLabel = t(
-    isGuest ? 'hero.roleGuest' : isHost ? 'hero.roleHost' : 'hero.roleExplorer',
-  );
-  // The stored tagline is English text the app builds itself, so it is rebuilt in the current language.
-  const tagline = profile.studioName
-    ? t('hero.taglineStudio', { studio: profile.studioName })
-    : t(isHost ? 'hero.taglineHost' : 'hero.taglineExplorer');
+  const displayName = isGuest ? t('hero.signedOutName') : profile.name;
+  const initial = !isGuest ? displayName.trim().charAt(0).toUpperCase() : '';
+  const contactEntries = isGuest ? [] : buildContactEntries(profile);
 
   return (
-    <section className="flex flex-col items-center text-center">
-      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-secondary text-foreground">
-        <User size={30} strokeWidth={1.9} />
-      </div>
-      <h2 className="gs-title mt-4 text-[32px] leading-none text-foreground">
-        {isGuest ? t('hero.signedOutName') : profile.name}
-      </h2>
-      <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-[11.5px] font-bold text-foreground">
-        {isHost ? (
-          <Store
-            size={12}
-            strokeWidth={2.2}
-            className="text-success"
-            aria-hidden="true"
-          />
-        ) : (
-          <Compass
-            size={12}
-            strokeWidth={2.2}
-            className="text-success"
-            aria-hidden="true"
-          />
-        )}
-        <span>{roleLabel}</span>
-      </div>
-      <p className="mt-1.5 text-[13px] font-medium text-muted-foreground">
-        {isGuest ? t('hero.browsingAsGuest') : tagline}
-      </p>
-      {!isGuest &&
-        contactLines.map(([key, line]) => (
-          <p
-            key={key}
-            className="mt-0.5 break-all text-[12px] font-medium text-muted-foreground"
+    <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
+      <div className="flex items-center gap-3.5">
+        <div className="flex size-16 shrink-0 items-center justify-center rounded-full border-[2.5px] border-brand bg-ink font-display text-[30px] leading-8 text-ink-foreground">
+          {initial ? (
+            <span aria-hidden="true">{initial}</span>
+          ) : (
+            <User size={26} strokeWidth={1.9} aria-hidden="true" />
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h2 className="gs-title truncate text-[30px] leading-8 tracking-[-0.01em] text-foreground">
+            {displayName}
+          </h2>
+          {isGuest && (
+            <p className="mt-1 text-[12px] font-medium text-muted-foreground">
+              {t('hero.browsingAsGuest')}
+            </p>
+          )}
+          {!isGuest && profile.studioVerificationStatus && (
+            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-bold text-foreground">
+              <ShieldCheck
+                size={12}
+                strokeWidth={2.2}
+                className={
+                  profile.studioVerificationStatus === 'approved'
+                    ? 'text-success'
+                    : 'text-star'
+                }
+                aria-hidden="true"
+              />
+              <span>
+                {t(`verification.${profile.studioVerificationStatus}`)}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {!isGuest && (
+          <Link
+            to="/profile/contact"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-border bg-background py-2 pl-3 pr-2.5 text-[12px] font-bold leading-4 text-foreground transition hover:bg-secondary active:scale-95"
           >
-            {line}
-          </p>
-        ))}
-      {profile.studioVerificationStatus && (
-        <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[11px] font-bold text-foreground">
-          <ShieldCheck
-            size={12}
-            strokeWidth={2.2}
-            className={
-              profile.studioVerificationStatus === 'approved'
-                ? 'text-success'
-                : 'text-amber-600'
-            }
-            aria-hidden="true"
-          />
-          <span>{t(`verification.${profile.studioVerificationStatus}`)}</span>
+            <span>{t('hero.edit')}</span>
+            <ChevronRight size={13} strokeWidth={2.2} aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+
+      {contactEntries.length > 0 && (
+        <div className="space-y-2 rounded-[14px] bg-secondary p-3">
+          {contactEntries.map((entry) => (
+            <div
+              key={entry.key}
+              className="flex items-center gap-2 text-[13px] font-medium leading-[18px] text-foreground"
+            >
+              {entry.kind === 'phone' ? (
+                <Phone
+                  size={14}
+                  strokeWidth={2}
+                  className="shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              ) : entry.kind === 'line' ? (
+                <MessageCircle
+                  size={14}
+                  strokeWidth={2}
+                  className="shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Mail
+                  size={14}
+                  strokeWidth={2}
+                  className="shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              )}
+              {entry.kind === 'line' && (
+                <span className="shrink-0 text-foreground">
+                  {t('hero.linePrefix')} ·
+                </span>
+              )}
+              <p className="min-w-0 break-all">{entry.value}</p>
+            </div>
+          ))}
         </div>
       )}
 
-      <div className="mt-5 grid w-full grid-cols-3 gap-2.5">
+      <div className="flex w-full items-center rounded-[20px] border border-border bg-card px-2 py-3">
         <Link
           to="/bookings"
-          className="rounded-2xl border border-border bg-card px-3 py-3 text-center transition hover:bg-secondary/60"
+          className="flex min-w-0 flex-1 flex-col items-center gap-0.5 transition hover:opacity-80"
         >
-          <p className="text-[20px] font-bold tabular-nums text-foreground">
+          <p className="text-[20px] font-bold leading-[26px] tabular-nums text-foreground">
             {upcomingCount ?? '–'}
           </p>
-          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-[11px] font-semibold uppercase leading-[14px] tracking-[0.05em] text-muted-foreground">
             {t('hero.upcoming')}
           </p>
         </Link>
 
-        <div className="rounded-2xl border border-border bg-card px-3 py-3 text-center">
-          <p className="text-[20px] font-bold tabular-nums text-foreground">
+        <div className="h-8 w-px shrink-0 bg-border" aria-hidden="true" />
+
+        <Link
+          to="/profile/saved"
+          className="flex min-w-0 flex-1 flex-col items-center gap-0.5 transition hover:opacity-80"
+        >
+          <p className="text-[20px] font-bold leading-[26px] tabular-nums text-foreground">
             {savedCount ?? '–'}
           </p>
-          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-[11px] font-semibold uppercase leading-[14px] tracking-[0.05em] text-success-foreground">
             {t('hero.saved')}
           </p>
-        </div>
+        </Link>
+
+        <div className="h-8 w-px shrink-0 bg-border" aria-hidden="true" />
 
         <Link
           to="/bookings"
-          className="rounded-2xl border border-border bg-card px-3 py-3 text-center transition hover:bg-secondary/60"
+          className="flex min-w-0 flex-1 flex-col items-center gap-0.5 transition hover:opacity-80"
         >
-          <p className="text-[20px] font-bold tabular-nums text-foreground">
+          <p className="text-[20px] font-bold leading-[26px] tabular-nums text-foreground">
             {completedCount ?? '–'}
           </p>
-          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-[11px] font-semibold uppercase leading-[14px] tracking-[0.05em] text-muted-foreground">
             {t('hero.completed')}
           </p>
         </Link>

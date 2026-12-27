@@ -1,12 +1,9 @@
-import { useLanguage } from '../../i18n/useLanguage';
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
-import { ChevronRight, Compass, Heart, Star } from 'lucide-react';
+import { ChevronRight, Compass, Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { LoadingScreen } from '../LoadingScreen';
-import { formatDuration, formatPrice } from '../../../shared/utils/format';
-import { createListingNavState } from '../../../shared/utils/navigation';
+import { SavedActivityCard } from './SavedActivityCard';
 import type { Listing } from '../../../shared/types';
-import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface SavedListingsSectionProps {
   savedListings: Listing[];
@@ -23,19 +20,22 @@ export function SavedListingsSection({
   onRetry,
   onRemove,
 }: SavedListingsSectionProps) {
-  const language = useLanguage();
   const { t } = useProfileTranslation();
-  const neighborhoodName = useNeighborhoodLabel();
+
   return (
     <section aria-label={t('saved.title')}>
-      <div className="flex items-baseline justify-between">
-        <h3 className="text-[15px] font-bold text-foreground">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[15px] font-bold leading-[22px] text-foreground">
           {t('saved.title')}
         </h3>
         {savedListings.length > 0 && (
-          <span className="text-xs font-semibold text-muted-foreground">
-            {t('saved.count', { count: savedListings.length })}
-          </span>
+          <Link
+            to="/profile/saved"
+            className="inline-flex items-center gap-0.5 text-[12px] font-semibold leading-4 text-foreground transition hover:opacity-75"
+          >
+            <span>{t('saved.seeAll', { count: savedListings.length })}</span>
+            <ChevronRight size={13} strokeWidth={2.2} aria-hidden="true" />
+          </Link>
         )}
       </div>
 
@@ -62,7 +62,7 @@ export function SavedListingsSection({
       ) : savedListings.length === 0 ? (
         <div className="mt-3 rounded-3xl border border-dashed border-border bg-secondary/40 px-5 py-7 text-center">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-card text-muted-foreground shadow-2xs">
-            <Heart size={19} />
+            <Heart size={19} aria-hidden="true" />
           </div>
           <p className="mt-3 text-[15px] font-bold text-foreground">
             {t('saved.emptyTitle')}
@@ -80,70 +80,13 @@ export function SavedListingsSection({
         </div>
       ) : (
         <div className="mt-3 space-y-2.5">
-          {savedListings.map((listing) => (
-            <Link
+          {savedListings.slice(0, 2).map((listing) => (
+            <SavedActivityCard
               key={listing.slug}
-              to={`/listings/${listing.slug}`}
-              state={createListingNavState('/profile')}
-              className="flex items-center gap-3.5 rounded-3xl border border-border bg-card p-3 transition hover:bg-secondary/50 active:scale-[0.99]"
-            >
-              <img
-                src={listing.images[0]?.url}
-                alt={listing.title}
-                loading="lazy"
-                decoding="async"
-                width={64}
-                height={64}
-                className="h-16 w-16 shrink-0 rounded-2xl object-cover"
-              />
-              <div className="min-w-0 flex-1">
-                <h4 className="truncate text-[15px] font-bold text-foreground">
-                  {listing.title}
-                </h4>
-                <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                  <span className="inline-flex items-center gap-0.5 font-semibold text-foreground">
-                    <Star
-                      size={11}
-                      className="fill-star text-star"
-                      aria-hidden="true"
-                    />
-                    {listing.rating.toFixed(1)}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="truncate">
-                    {neighborhoodName(listing.neighborhood)}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatDuration(listing.durationHours, language)}</span>
-                </p>
-                <p className="mt-1 text-[13px] font-bold text-foreground">
-                  {formatPrice(listing.price, language)}{' '}
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    {t('saved.perPerson')}
-                  </span>
-                </p>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  aria-label={t('saved.remove', { title: listing.title })}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onRemove(listing.slug);
-                  }}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
-                >
-                  <Heart size={16} className="fill-brand text-brand" />
-                </button>
-                <ChevronRight
-                  size={16}
-                  className="text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </div>
-            </Link>
+              listing={listing}
+              originPath="/profile"
+              onRemove={onRemove}
+            />
           ))}
         </div>
       )}

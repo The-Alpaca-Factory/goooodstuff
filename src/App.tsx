@@ -48,6 +48,8 @@ const TicketConfirmationPage = lazyPage(
 const BookingsPage = lazyPage(() => import('./pages/BookingsPage'));
 const NotificationsPage = lazyPage(() => import('./pages/NotificationsPage'));
 const ProfilePage = lazyPage(() => import('./pages/ProfilePage'));
+const ProfileContactPage = lazyPage(() => import('./pages/ProfileContactPage'));
+const ProfileSavedPage = lazyPage(() => import('./pages/ProfileSavedPage'));
 const AdminVerificationPage = lazyPage(
   () => import('./pages/AdminVerificationPage'),
 );
@@ -176,6 +178,14 @@ export default function App() {
                       element={<NotificationsPage />}
                     />
                     <Route path="/profile" element={<ProfilePage />} />
+                    <Route
+                      path="/profile/contact"
+                      element={<ProfileContactPage />}
+                    />
+                    <Route
+                      path="/profile/saved"
+                      element={<ProfileSavedPage />}
+                    />
                     <Route path="/host" element={<HostDashboardPage />} />
                     <Route
                       path="/host/studio"

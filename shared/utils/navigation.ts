@@ -1,6 +1,11 @@
 import { readDetails, saveDetails } from '../checkout/savedDetails';
 
-type TabOrigin = '/discover' | '/profile' | '/bookings' | '/host';
+type TabOrigin =
+  | '/discover'
+  | '/profile'
+  | '/profile/saved'
+  | '/bookings'
+  | '/host';
 
 // Where the Back control of a Studio Schedule can go; a Listing path carries its own tab as `?from=`
 export type ScheduleOrigin = TabOrigin | `/listings/${string}`;
@@ -68,6 +73,7 @@ export function parseGuestDetails(guest: unknown): GuestDetails {
 const VALID_ORIGINS: ReadonlySet<string> = new Set<TabOrigin>([
   '/discover',
   '/profile',
+  '/profile/saved',
   '/bookings',
   '/host',
 ]);

@@ -16,13 +16,14 @@ export function InterestsSection({
   onRemoveCustomCategory,
 }: InterestsSectionProps) {
   const { t } = useProfileTranslation();
+
   return (
     <section aria-label={t('interests.title')}>
-      <div className="flex items-baseline justify-between">
-        <h3 className="text-[15px] font-bold text-foreground">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[15px] font-bold leading-[22px] text-foreground">
           {t('interests.title')}
         </h3>
-        <span className="text-xs font-medium text-muted-foreground">
+        <span className="text-[12px] font-medium leading-4 text-muted-foreground">
           {t('interests.hint')}
         </span>
       </div>
@@ -36,17 +37,17 @@ export function InterestsSection({
               type="button"
               onClick={() => onToggleInterest(category)}
               aria-pressed={selected}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[13px] font-semibold transition active:scale-95 ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2.5 text-[13px] font-semibold leading-[18px] transition active:scale-95 ${
                 selected
-                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                  : 'border-border bg-white text-foreground hover:border-[var(--ink)]/40'
+                  ? 'border-[1.5px] border-success bg-brand/10 text-foreground'
+                  : 'border border-border bg-card text-foreground hover:border-ink/40'
               }`}
             >
               <CategoryIcon
                 category={category}
                 size={14}
                 className={
-                  selected ? 'text-[var(--brand)]' : 'text-muted-foreground'
+                  selected ? 'text-success-foreground' : 'text-muted-foreground'
                 }
               />
               <span>{t(`common:category.${category}`)}</span>
@@ -61,12 +62,12 @@ export function InterestsSection({
             onClick={() => onRemoveCustomCategory(customLabel)}
             aria-pressed={true}
             title={t('interests.remove')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink)] bg-[var(--ink)] px-4 py-2 text-[13px] font-semibold text-[var(--ink-foreground)] shadow-xs transition active:scale-95"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-success bg-brand/10 px-4 py-2.5 text-[13px] font-semibold leading-[18px] text-foreground transition active:scale-95"
           >
             <Sparkles
-              size={13}
-              strokeWidth={2.2}
-              className="text-[var(--brand)]"
+              size={14}
+              strokeWidth={2}
+              className="text-success-foreground"
               aria-hidden="true"
             />
             <span>{customLabel}</span>
