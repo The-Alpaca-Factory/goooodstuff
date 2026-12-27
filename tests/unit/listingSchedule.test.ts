@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Listing, Session } from '../../src/types';
+import type { Listing, Session } from '../../shared/types';
 import { canShareListingSchedule } from '../../src/utils/listingSchedule';
 import { makeWorkshop } from './fixtures';
 

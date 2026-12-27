@@ -1,6 +1,6 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { AlertCircle } from 'lucide-react';
-import { formatPrice } from '../../utils/format';
+import { formatPrice } from '../../../shared/utils/format';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 export function PayPriceNotice({ from, to }: { from: number; to: number }) {

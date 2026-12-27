@@ -3,11 +3,11 @@ import { captureSurveyResponse } from '../analytics';
 import { readBearerToken, verifyAccessToken } from '../auth';
 import { jsonResponse, noContentResponse } from '../http';
 import type { Env } from '../types';
-import { sanitizeUrl } from '../../src/utils/analyticsSanitize';
+import { sanitizeUrl } from '../../shared/utils/analyticsSanitize';
 import {
   FEEDBACK_MIN_OPEN_MS,
   validateFeedbackMessage,
-} from '../../src/utils/feedbackMessage';
+} from '../../shared/utils/feedbackMessage';
 
 // ADR 0010: one PostHog project for every environment, so one survey
 export const FEEDBACK_SURVEY_ID = '01a292df-073f-0000-6102-17df1d65a8f5';

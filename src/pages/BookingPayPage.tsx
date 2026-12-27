@@ -67,13 +67,13 @@ import {
   optionQuantitiesToInputs,
   resolveSelectedBookingOptions,
 } from '../utils/bookingOptions';
-import { formatPartySummary } from '../utils/format';
-import { isSafeQrImageUrl } from '../utils/url';
+import { formatPartySummary } from '../../shared/utils/format';
+import { isSafeQrImageUrl } from '../../shared/utils/url';
 import {
   createListingNavState,
   getListingOrigin,
   withOriginParam,
-} from '../utils/navigation';
+} from '../../shared/utils/navigation';
 import {
   pickCheckoutDate,
   pickCheckoutTime,
@@ -94,7 +94,7 @@ import {
   saveCheckoutInHistory,
   updateCheckout,
 } from '../checkout/checkout';
-import type { Listing } from '../types';
+import type { Listing } from '../../shared/types';
 import type { PreparedSlip } from '../utils/transferSlip';
 import { compressSlipImage } from '../utils/transferSlipImage';
 import {

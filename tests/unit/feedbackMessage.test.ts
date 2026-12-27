@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FEEDBACK_MAX_LENGTH,
   validateFeedbackMessage,
-} from '../../src/utils/feedbackMessage';
+} from '../../shared/utils/feedbackMessage';
 
 describe('validateFeedbackMessage', () => {
   it('accepts a normal message', () => {

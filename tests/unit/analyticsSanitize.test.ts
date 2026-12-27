@@ -3,7 +3,7 @@ import {
   sanitizeCapture,
   sanitizeProps,
   sanitizeUrl,
-} from '../../src/utils/analyticsSanitize';
+} from '../../shared/utils/analyticsSanitize';
 
 describe('sanitizeUrl', () => {
   it('removes the query string and the fragment', () => {

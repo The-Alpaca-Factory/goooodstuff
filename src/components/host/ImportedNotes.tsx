@@ -2,7 +2,7 @@ import { useEffect, useRef, type Ref } from 'react';
 import { CalendarDays, Check, ChevronRight } from 'lucide-react';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 import { useLanguage } from '../../i18n/useLanguage';
-import { formatDayMonth, formatMonthName } from '../../utils/format';
+import { formatDayMonth, formatMonthName } from '../../../shared/utils/format';
 
 interface ImportedProps {
   rows: { date: string; time: string }[];

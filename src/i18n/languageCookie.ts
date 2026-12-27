@@ -4,7 +4,7 @@ import {
   readLanguageCookie,
   serializeLanguageCookie,
   type Language,
-} from './language';
+} from '../../shared/i18n/language';
 
 let latest: Language | null = null;
 let writes = 0;

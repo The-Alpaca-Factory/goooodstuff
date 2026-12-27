@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { FeatureFlagKey } from '../lib/featureFlags';
+import type { FeatureFlagKey } from '../../shared/lib/featureFlags';
 import { queryKeys } from '../lib/queryKeys';
 import { ownRead } from '../lib/ownRead';
 import { fetchFeatureFlags } from '../services/featureFlagsService';

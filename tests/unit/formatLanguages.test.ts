@@ -19,7 +19,7 @@ import {
   formatStudioTimestamp,
   formatWeekday,
   getListingPriceSubtext,
-} from '../../src/utils/format';
+} from '../../shared/utils/format';
 import { formatRelativeTime } from '../../src/utils/notificationText';
 import { formatSavedCopyLabel } from '../../src/utils/offlineCopy';
 

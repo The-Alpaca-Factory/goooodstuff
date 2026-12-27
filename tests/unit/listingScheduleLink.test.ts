@@ -7,9 +7,9 @@ import { ListingPolicyAndHost } from '../../src/components/listing/ListingPolicy
 import {
   mapDbListingCardToListing,
   mapDbListingToListing,
-} from '../../src/services/listingCardMapper';
+} from '../../shared/services/listingCardMapper';
 import { buildListingBySlugParams } from '../../src/services/listingQuery';
-import type { Listing } from '../../src/types';
+import type { Listing } from '../../shared/types';
 import { makeWorkshop } from './fixtures';
 
 (

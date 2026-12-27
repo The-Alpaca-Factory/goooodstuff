@@ -7,7 +7,7 @@ import {
   resetDiscoverCache,
 } from '../../../worker/discover';
 import { clearFeatureFlagCache } from '../../../worker/featureFlags';
-import { BRAND_TITLE } from '../../../src/utils/pageTitle';
+import { BRAND_TITLE } from '../../../shared/utils/pageTitle';
 import { FakeHTMLRewriter } from './htmlRewriter';
 
 const INDEX = readFileSync('index.html', 'utf8');

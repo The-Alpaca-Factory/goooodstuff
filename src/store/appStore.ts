@@ -6,7 +6,7 @@ import type {
   AnalyticsConsent,
   UserProfile,
   SignUpOnboardingInput,
-} from '../types';
+} from '../../shared/types';
 
 // Actions keep a stable identity so action-only consumers skip state changes
 export interface AppActions {

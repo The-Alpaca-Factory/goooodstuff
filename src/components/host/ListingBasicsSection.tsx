@@ -1,9 +1,9 @@
 import { useLanguage } from '../../i18n/useLanguage';
-import { formatYouthNoteText } from '../../utils/format';
+import { formatYouthNoteText } from '../../../shared/utils/format';
 import type { ReactNode, RefObject } from 'react';
 import { useSelector } from '@tanstack/react-form';
 import { Check, Sparkles } from 'lucide-react';
-import { ALL_CATEGORIES } from '../../data/listings';
+import { ALL_CATEGORIES } from '../../../shared/data/listings';
 import type { StudioRow } from '../../lib/supabase';
 import {
   HIGHLIGHT_PRESETS,

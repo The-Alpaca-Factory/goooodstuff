@@ -3,7 +3,7 @@ import {
   readLanguageCookie,
   resolveLanguage,
   type Language,
-} from './language';
+} from '../../shared/i18n/language';
 
 // Not in goooodstuff_poc_v1: this only remembers the last flag answer and choices the database missed.
 export const LANGUAGE_STORAGE_KEY = 'goooodstuff_language';

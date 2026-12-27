@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatStudioTimestamp } from '../../src/utils/format';
+import { formatStudioTimestamp } from '../../shared/utils/format';
 import {
   countApplicationsByStatus,
   filterAdminQueueApplications,

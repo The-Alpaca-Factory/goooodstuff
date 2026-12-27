@@ -1,8 +1,8 @@
 import {
   LISTING_HERO_SIZES,
   getActivityImageSrcSet,
-} from '../../utils/responsiveImage';
-import type { ListingImage } from '../../types/index';
+} from '../../../shared/utils/responsiveImage';
+import type { ListingImage } from '../../../shared/types/index';
 
 export const LISTING_HERO_BOX_CLASS =
   'relative aspect-[4/5] w-full shrink-0 overflow-hidden bg-ink';

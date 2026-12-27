@@ -9,7 +9,10 @@ import {
 } from 'lucide-react';
 import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
-import type { ListingStatus, StudioVerificationStatus } from '../../types';
+import type {
+  ListingStatus,
+  StudioVerificationStatus,
+} from '../../../shared/types';
 import type { WizardStep } from '../../utils/listingForm';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 import { hostErrorText } from '../../i18n/hostText';

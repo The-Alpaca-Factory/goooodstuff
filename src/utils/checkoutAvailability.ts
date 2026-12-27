@@ -1,4 +1,4 @@
-import type { Session } from '../types';
+import type { Session } from '../../shared/types';
 
 export const CHECK_BEFORE_PAY_MS = 2000;
 

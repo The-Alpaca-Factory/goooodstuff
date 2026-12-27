@@ -1,9 +1,9 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { useEffect } from 'react';
 import { AlertCircle, AlertTriangle, Loader2, X } from 'lucide-react';
-import type { Booking } from '../../types';
+import type { Booking } from '../../../shared/types';
 import type { LiveBooking } from '../../services/bookingsService';
-import { formatDateShort, formatPrice } from '../../utils/format';
+import { formatDateShort, formatPrice } from '../../../shared/utils/format';
 import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';

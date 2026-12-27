@@ -6,7 +6,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../src/lib/queryClient';
 import type { StudioRow } from '../../src/lib/supabase';
-import type { Session, Listing } from '../../src/types';
+import type { Session, Listing } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

@@ -4,7 +4,7 @@ import type {
   StudioAddress,
   StudioVerificationStatus,
   UserRole,
-} from '../types';
+} from '../../shared/types';
 import { sanitizeAnalyticsConsent } from '../utils/analyticsConsent';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 

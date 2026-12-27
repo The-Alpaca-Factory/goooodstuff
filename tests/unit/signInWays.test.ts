@@ -5,7 +5,7 @@ import {
   holdCheckout,
   readCheckout,
 } from '../../src/checkout/checkout';
-import en from '../../src/i18n/locales/en/account';
+import en from '../../shared/i18n/locales/en/account';
 import { isInAppBrowser } from '../../src/pwa/installPlatform';
 import { authErrorText } from '../../src/utils/authErrorText';
 import { authMessageKey } from '../../src/utils/authMessageKey';

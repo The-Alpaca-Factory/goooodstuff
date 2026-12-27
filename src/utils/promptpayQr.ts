@@ -1,7 +1,7 @@
-import type { PromptPayTarget } from '../types';
+import type { PromptPayTarget } from '../../shared/types';
 import { crc16, parseTlv } from './slipQr';
 
-export type { PromptPayTarget, PromptPayTargetType } from '../types';
+export type { PromptPayTarget, PromptPayTargetType } from '../../shared/types';
 
 export type PromptPayQrError =
   | 'fixed_amount'

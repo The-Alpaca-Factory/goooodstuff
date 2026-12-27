@@ -52,7 +52,7 @@ import {
   getListingOrigin,
   getListingPath,
   getOriginTarget,
-} from '../utils/navigation';
+} from '../../shared/utils/navigation';
 import { buildShareUrl, shareLink } from '../utils/shareLink';
 import { useListingTranslation } from '../i18n/useListingTranslation';
 import { useListingCategoryLabel } from '../i18n/useLabels';

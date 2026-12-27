@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeWorkshop } from './fixtures';
 import { connectivity } from '../../src/lib/connectivity';
-import type { PromptPayQrConfig, Session } from '../../src/types';
+import type { PromptPayQrConfig, Session } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

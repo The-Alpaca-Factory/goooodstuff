@@ -1,19 +1,22 @@
-import { ALL_CATEGORIES } from '../src/data/listings';
-import type { Language } from '../src/i18n/language';
-import enCommon from '../src/i18n/locales/en/common';
-import thCommon from '../src/i18n/locales/th/common';
-import enDiscover from '../src/i18n/locales/en/discover';
-import thDiscover from '../src/i18n/locales/th/discover';
-import type { Listing, ListingCategory } from '../src/types';
-import { formatListingPriceLabel, formatSeatsLeft } from '../src/utils/format';
-import { neighborhoodLabel } from '../src/utils/neighborhoodLabel';
+import { ALL_CATEGORIES } from '../shared/data/listings';
+import type { Language } from '../shared/i18n/language';
+import enCommon from '../shared/i18n/locales/en/common';
+import thCommon from '../shared/i18n/locales/th/common';
+import enDiscover from '../shared/i18n/locales/en/discover';
+import thDiscover from '../shared/i18n/locales/th/discover';
+import type { Listing, ListingCategory } from '../shared/types';
+import {
+  formatListingPriceLabel,
+  formatSeatsLeft,
+} from '../shared/utils/format';
+import { neighborhoodLabel } from '../shared/utils/neighborhoodLabel';
 import {
   getRemainingSeats,
   getSessionLabelForDate,
-} from '../src/utils/listingCardLabels';
-import { compareByTopRated } from '../src/utils/listingSort';
-import { getListingPath } from '../src/utils/navigation';
-import { getActivityImageSrcSet } from '../src/utils/responsiveImage';
+} from '../shared/utils/listingCardLabels';
+import { compareByTopRated } from '../shared/utils/listingSort';
+import { getListingPath } from '../shared/utils/navigation';
+import { getActivityImageSrcSet } from '../shared/utils/responsiveImage';
 
 // Static copy of the Discover first screen (src/components/discover/DiscoverScreen.tsx).
 // tests/unit/worker/discoverMarkup.test.ts renders the React tree and fails when the two differ.

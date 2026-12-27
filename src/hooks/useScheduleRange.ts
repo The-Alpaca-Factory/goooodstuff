@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getBangkokDateIso } from '../data/listings';
+import { getBangkokDateIso } from '../../shared/data/listings';
 import { queryKeys } from '../lib/queryKeys';
 import { fetchStudioSchedule } from '../services/studioScheduleService';
 import {

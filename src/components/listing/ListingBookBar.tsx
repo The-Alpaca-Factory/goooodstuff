@@ -4,14 +4,14 @@ import { Lock } from 'lucide-react';
 import {
   formatListingPriceLabel,
   getListingPriceSubtext,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 import { beginSignIn } from '../../checkout/checkout';
 import {
   createListingNavState,
   withOriginParam,
   type ListingOrigin,
-} from '../../utils/navigation';
-import type { Listing } from '../../types';
+} from '../../../shared/utils/navigation';
+import type { Listing } from '../../../shared/types';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface ListingBookBarProps {

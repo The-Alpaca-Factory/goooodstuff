@@ -6,7 +6,7 @@ import { queryKeys } from '../../lib/queryKeys';
 import { fetchPublishedListingBySlug } from '../../services/listingsService';
 import { fetchPayerQr } from '../../services/paymentQrService';
 import { useAuthSession } from '../../store/auth';
-import type { Listing } from '../../types';
+import type { Listing } from '../../../shared/types';
 
 interface LiveRead {
   listing: Listing;

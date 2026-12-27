@@ -34,7 +34,7 @@ import { DateGuestsSection } from '../components/booking/DateGuestsSection';
 import { SessionGoneNotice } from '../components/booking/SessionGoneNotice';
 import { SessionTimePicker } from '../components/booking/SessionTimePicker';
 import { SignInNotice } from '../components/booking/SignInNotice';
-import type { Session } from '../types';
+import type { Session } from '../../shared/types';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { beginSignIn, readCheckout } from '../checkout/checkout';
 import {
@@ -42,7 +42,7 @@ import {
   getListingOrigin,
   getOriginTarget,
   withOriginParam,
-} from '../utils/navigation';
+} from '../../shared/utils/navigation';
 import {
   hasUpcomingDates,
   isSessionOpen,

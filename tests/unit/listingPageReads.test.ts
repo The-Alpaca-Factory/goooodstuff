@@ -16,7 +16,7 @@ import { AuthFake, type AuthFakeValue } from './fakes/authFake';
 import { queryClient } from '../../src/lib/queryClient';
 import { queryKeys } from '../../src/lib/queryKeys';
 import { invalidateListingData } from '../../src/lib/listingInvalidation';
-import type { Session } from '../../src/types';
+import type { Session } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

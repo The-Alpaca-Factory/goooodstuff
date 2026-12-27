@@ -32,7 +32,10 @@ import {
   EXAMPLE_GUEST_EMAIL,
   validateEmailAddress,
 } from '../utils/emailContactValidation';
-import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
+import {
+  appendRedirectQuery,
+  resolveAuthRedirect,
+} from '../../shared/utils/navigation';
 import {
   evaluatePasswordRules,
   passwordsMatch,

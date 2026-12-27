@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scrubDeep, scrubText } from '../../src/utils/scrubPii';
+import { scrubDeep, scrubText } from '../../shared/utils/scrubPii';
 
 describe('scrubText', () => {
   it('removes email addresses, also URL-encoded', () => {

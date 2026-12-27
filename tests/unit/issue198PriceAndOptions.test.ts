@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import type { PricingOption } from '../../src/types';
+import type { PricingOption } from '../../shared/types';
 import {
   buildInitialOptionQuantities,
   clampOptionQuantities,
@@ -14,12 +14,12 @@ import {
   formatListingPriceLabel,
   getListingPriceSubtext,
   hasVaryingPackagePrices,
-} from '../../src/utils/format';
-import { getSafeGoogleMapsUrl } from '../../src/utils/url';
+} from '../../shared/utils/format';
+import { getSafeGoogleMapsUrl } from '../../shared/utils/url';
 import {
   mapDbListingToListing,
   type DbListingRow,
-} from '../../src/services/listingCardMapper';
+} from '../../shared/services/listingCardMapper';
 import { loadInitialState, STORAGE_KEY } from '../../src/store/persistedState';
 
 const OPTIONS: PricingOption[] = [

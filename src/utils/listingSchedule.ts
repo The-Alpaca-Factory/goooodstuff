@@ -1,5 +1,5 @@
-import { isPubliclyVisibleListingRow } from '../services/listingCardMapper';
-import type { Listing, StudioVerificationStatus } from '../types';
+import { isPubliclyVisibleListingRow } from '../../shared/services/listingCardMapper';
+import type { Listing, StudioVerificationStatus } from '../../shared/types';
 
 function isPublicListing(
   listing: Listing,

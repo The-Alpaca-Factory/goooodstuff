@@ -1,5 +1,5 @@
 import type { StudioSchedule } from '../services/studioScheduleService';
-import type { ListingImage } from '../types';
+import type { ListingImage } from '../../shared/types';
 import { upcomingSessions, type ScheduleRange } from './scheduleText';
 
 // Several Studios can have the same preset cover photo, so it is not a photo of this one

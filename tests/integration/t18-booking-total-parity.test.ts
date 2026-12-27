@@ -13,7 +13,7 @@ import {
   computeBookingTotal,
   type SelectedPackageOption,
 } from '../../src/utils/bookingTotal';
-import type { PricingOption } from '../../src/types';
+import type { PricingOption } from '../../shared/types';
 
 const TINY_PNG_BYTES = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',

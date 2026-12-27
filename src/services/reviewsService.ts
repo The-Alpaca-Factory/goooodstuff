@@ -2,7 +2,7 @@ import { getSessionUser } from '../lib/sessionUser';
 import { getOwnerError, NOT_OWNER_ERROR } from './serviceHelpers';
 import { supabase } from '../lib/supabase';
 import { REVIEW_COLUMNS } from './listingQuery';
-import type { ListingReview } from '../types';
+import type { ListingReview } from '../../shared/types';
 import { rowFrom, rowsFrom } from './typedSupabase';
 
 export { buildReviewsBySlugParams } from './listingQuery';

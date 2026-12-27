@@ -1,6 +1,6 @@
 import { useLanguage } from '../../i18n/useLanguage';
-import type { Session } from '../../types';
-import { formatDateShort } from '../../utils/format';
+import type { Session } from '../../../shared/types';
+import { formatDateShort } from '../../../shared/utils/format';
 import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 
 export function WalkInSessionPicker({

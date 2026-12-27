@@ -12,10 +12,10 @@ import {
   openCheckout,
   visibleDetails,
 } from '../../checkout/checkoutOwner';
-import { readSignOutMark } from '../../checkout/savedDetails';
+import { readSignOutMark } from '../../../shared/checkout/savedDetails';
 import { readSignedInStoredUserId } from '../../lib/staleAuthAnswers';
 import { useAuthSession } from '../../store/auth';
-import type { GuestDetails } from '../../utils/navigation';
+import type { GuestDetails } from '../../../shared/utils/navigation';
 
 // The name, contact and note carried into this step, only for the User they belong to
 export function useCheckoutDetails(location: CheckoutLocation) {

@@ -1,7 +1,10 @@
 import { currentLanguage } from '../i18n/i18n';
 import { getSessionUser } from '../lib/sessionUser';
-import { ALL_CATEGORIES, extractBangkokDateAndTime } from '../data/listings';
-import { formatDateShort } from '../utils/format';
+import {
+  ALL_CATEGORIES,
+  extractBangkokDateAndTime,
+} from '../../shared/data/listings';
+import { formatDateShort } from '../../shared/utils/format';
 import {
   describePassedTime,
   isUpcomingSession,
@@ -28,7 +31,7 @@ import {
   type DbListingRow,
   type DbSessionRow,
 } from './listingsService';
-import { mapDbSession } from './listingCardMapper';
+import { mapDbSession } from '../../shared/services/listingCardMapper';
 import type {
   ListingAbout,
   ListingCategory,
@@ -42,7 +45,7 @@ import type {
   PricingOption,
   PromptPayQrConfig,
   Session,
-} from '../types';
+} from '../../shared/types';
 import { materializeHostSessions } from '../utils/scheduleGenerator';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { QueryClient } from '@tanstack/react-query';

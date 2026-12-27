@@ -17,7 +17,7 @@ import {
   formatFromFree,
   formatFromPrice,
   formatPrice,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 import {
   countSessionKeys,
   deriveWizardPricingSummary,

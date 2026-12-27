@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeWorkshop } from './fixtures';
-import type { Listing, Session } from '../../src/types';
+import type { Listing, Session } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -42,7 +42,10 @@ vi.mock('../../src/services/listingPrefetch', () => ({
 vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
 
 import BookingDatePage from '../../src/pages/BookingDatePage';
-import { getGuestDetails, getListingOrigin } from '../../src/utils/navigation';
+import {
+  getGuestDetails,
+  getListingOrigin,
+} from '../../shared/utils/navigation';
 import BookingReviewPage from '../../src/pages/BookingReviewPage';
 
 const session: Session = {

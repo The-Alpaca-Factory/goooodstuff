@@ -1,6 +1,6 @@
-import type { Listing } from '../types';
-import { mapPublishedListingRows } from './listingCardMapper';
-import { INJECTED_LISTINGS_ELEMENT_ID } from './listingCardQuery';
+import type { Listing } from '../../shared/types';
+import { mapPublishedListingRows } from '../../shared/services/listingCardMapper';
+import { INJECTED_LISTINGS_ELEMENT_ID } from '../../shared/services/listingCardQuery';
 
 declare global {
   interface Window {

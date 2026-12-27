@@ -1,10 +1,10 @@
 import { BadgeCheck, ChevronRight, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { Listing } from '../../types';
+import type { Listing } from '../../../shared/types';
 import {
   getListingScheduleLink,
   type ListingOrigin,
-} from '../../utils/navigation';
+} from '../../../shared/utils/navigation';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 import { useListingDefaults } from '../../i18n/useListingDefaults';
 

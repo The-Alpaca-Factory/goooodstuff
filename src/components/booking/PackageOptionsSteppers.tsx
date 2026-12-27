@@ -1,11 +1,11 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { Minus, Plus } from 'lucide-react';
-import type { PricingOption } from '../../types';
+import type { PricingOption } from '../../../shared/types';
 import {
   getTotalOptionSeats,
   type OptionQuantities,
 } from '../../utils/bookingOptions';
-import { formatPrice } from '../../utils/format';
+import { formatPrice } from '../../../shared/utils/format';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface PackageOptionsSteppersProps {

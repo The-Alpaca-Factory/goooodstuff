@@ -8,7 +8,7 @@ import {
 } from '../services/deleteEmptyUserService';
 import { useAppActions } from '../store/appStore';
 import { useAuthSession } from '../store/auth';
-import { appendRedirectQuery } from '../utils/navigation';
+import { appendRedirectQuery } from '../../shared/utils/navigation';
 
 type ExistingAccountError = Exclude<
   DeleteEmptyUserResult['error'],

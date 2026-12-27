@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { hostErrorText } from '../../src/i18n/hostText';
 import { changeAppLanguage } from '../../src/i18n/i18n';
-import th from '../../src/i18n/locales/th/hostErrors';
+import th from '../../shared/i18n/locales/th/hostErrors';
 import {
   MAX_PRICE_THB,
   buildNewWizardFormValues,

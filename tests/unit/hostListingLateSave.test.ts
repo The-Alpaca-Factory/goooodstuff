@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../src/lib/queryClient';
 import { queryKeys } from '../../src/lib/queryKeys';
 import type { StudioRow } from '../../src/lib/supabase';
-import type { Listing } from '../../src/types';
+import type { Listing } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

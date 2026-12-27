@@ -1,13 +1,13 @@
-import type { Language } from '../src/i18n/language';
-import enCommon from '../src/i18n/locales/en/common';
-import thCommon from '../src/i18n/locales/th/common';
+import type { Language } from '../shared/i18n/language';
+import enCommon from '../shared/i18n/locales/en/common';
+import thCommon from '../shared/i18n/locales/th/common';
 import {
   LISTING_CARD_SELECT,
   PUBLIC_LISTINGS_VIEW,
-} from '../src/services/listingCardQuery';
-import { mapPublishedListingRows } from '../src/services/listingCardMapper';
-import { neighborhoodLabel } from '../src/utils/neighborhoodLabel';
-import { pageTitle } from '../src/utils/pageTitle';
+} from '../shared/services/listingCardQuery';
+import { mapPublishedListingRows } from '../shared/services/listingCardMapper';
+import { neighborhoodLabel } from '../shared/utils/neighborhoodLabel';
+import { pageTitle } from '../shared/utils/pageTitle';
 import { fetchAppShell } from './appShell';
 import { withBrandPreview } from './brandPreview';
 import {

@@ -2,8 +2,8 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { Clock, Loader2, Lock, LockOpen } from 'lucide-react';
 import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
-import { formatDateShort } from '../../utils/format';
-import type { Session } from '../../types';
+import { formatDateShort } from '../../../shared/utils/format';
+import type { Session } from '../../../shared/types';
 import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 
 interface GuestDateFilterProps {

@@ -13,7 +13,7 @@ import {
   formatDateShort,
   formatPartySummary,
   formatPrice,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 import { type LiveBooking } from '../../services/bookingsService';
 import {
   formatBookingPaymentLabel,
@@ -22,10 +22,10 @@ import {
   isSessionCancelled,
 } from '../../services/bookingDisplay';
 import { getGuestCancellationEligibility } from '../../services/cancellationService';
-import { createListingNavState } from '../../utils/navigation';
+import { createListingNavState } from '../../../shared/utils/navigation';
 import { CategoryIcon } from '../CategoryIcon';
 import { BookingStatusPill } from './BookingStatusPill';
-import type { Booking } from '../../types';
+import type { Booking } from '../../../shared/types';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { Trans } from 'react-i18next';
 import {

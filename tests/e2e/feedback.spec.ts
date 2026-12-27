@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { FEEDBACK_MIN_OPEN_MS } from '../../src/utils/feedbackMessage';
+import { FEEDBACK_MIN_OPEN_MS } from '../../shared/utils/feedbackMessage';
 
 // The stub stands in for Cloudflare's script so the test needs no network and gets a token at once.
 const TURNSTILE_STUB = `let options;

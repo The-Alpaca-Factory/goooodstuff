@@ -1,8 +1,8 @@
-import { ALL_CATEGORIES } from '../data/listings';
+import { ALL_CATEGORIES } from '../../shared/data/listings';
 import type { StudioRow, StudioVerificationStatus } from '../lib/supabase';
-import type { ListingCategory, UserProfile } from '../types';
+import type { ListingCategory, UserProfile } from '../../shared/types';
 import { parseCustomCategories } from './personalization';
-import { getSafeGoogleMapsUrl } from './url';
+import { getSafeGoogleMapsUrl } from '../../shared/utils/url';
 
 export { getSafeGoogleMapsUrl };
 

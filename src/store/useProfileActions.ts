@@ -2,7 +2,11 @@ import { useCallback, useRef } from 'react';
 import i18n from '../i18n/i18n';
 import type { StudioRow } from '../lib/supabase';
 import { updateStudioProfile as updateStudioProfileService } from '../services/studioService';
-import type { SignUpOnboardingInput, UserProfile, UserRole } from '../types';
+import type {
+  SignUpOnboardingInput,
+  UserProfile,
+  UserRole,
+} from '../../shared/types';
 import {
   applyStudioProfileUpdateToUserProfile,
   getSafeGoogleMapsUrl,

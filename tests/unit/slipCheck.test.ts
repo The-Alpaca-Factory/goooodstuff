@@ -5,7 +5,7 @@ import {
   hostSlipBadge,
   latestSlipCheck,
   type SlipCheckSummary,
-} from '../../src/utils/slipCheck';
+} from '../../shared/utils/slipCheck';
 import { filterBookingsByStatus } from '../../src/utils/hostGuestsBuckets';
 import {
   isOverduePendingSlip,

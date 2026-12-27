@@ -5,7 +5,7 @@ import { act } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { DiscoverScreen } from '../../src/components/discover/DiscoverScreen';
-import { ALL_CATEGORIES } from '../../src/data/listings';
+import { ALL_CATEGORIES } from '../../shared/data/listings';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

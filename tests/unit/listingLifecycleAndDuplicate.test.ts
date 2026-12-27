@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../src/lib/queryClient';
 import { queryKeys } from '../../src/lib/queryKeys';
 import { storeDuplicatedListing } from '../../src/lib/hostQueries';
-import { mapDbListingToListing } from '../../src/services/listingCardMapper';
+import { mapDbListingToListing } from '../../shared/services/listingCardMapper';
 import { getDraftPublishValidation } from '../../src/utils/hostDashboardMetrics';
 import {
   createListingWithSessions,
@@ -11,7 +11,7 @@ import {
   updateListingWithSessions,
   type HostListingInput,
 } from '../../src/services/hostListingsService';
-import type { Listing } from '../../src/types';
+import type { Listing } from '../../shared/types';
 import {
   fail,
   ok,

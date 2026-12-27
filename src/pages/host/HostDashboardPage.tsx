@@ -46,12 +46,15 @@ import {
   type HostStatusFilter,
 } from '../../utils/hostDashboardMetrics';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
-import type { Listing } from '../../types';
+import type { Listing } from '../../../shared/types';
 import {
   canShareListingSchedule,
   canShareStudioSchedule,
 } from '../../utils/listingSchedule';
-import { getListingPath, getStudioSchedulePath } from '../../utils/navigation';
+import {
+  getListingPath,
+  getStudioSchedulePath,
+} from '../../../shared/utils/navigation';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import { hostErrorText } from '../../i18n/hostText';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';

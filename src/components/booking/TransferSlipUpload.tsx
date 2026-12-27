@@ -8,8 +8,8 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import type { SelectedBookingOption } from '../../types';
-import { formatPartySummary } from '../../utils/format';
+import type { SelectedBookingOption } from '../../../shared/types';
+import { formatPartySummary } from '../../../shared/utils/format';
 import { formatBytes, type PreparedSlip } from '../../utils/transferSlip';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { bookingErrorText, filledText } from './bookingText';

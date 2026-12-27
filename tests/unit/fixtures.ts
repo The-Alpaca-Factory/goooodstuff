@@ -1,4 +1,4 @@
-import type { Booking, Listing } from '../../src/types';
+import type { Booking, Listing } from '../../shared/types';
 
 export function makeBooking(overrides: Partial<Booking> = {}): Booking {
   return {

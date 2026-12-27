@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useForm, useSelector } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router-dom';
-import { getNotificationsReturn } from '../../utils/navigation';
+import { getNotificationsReturn } from '../../../shared/utils/navigation';
 import {
   AlertCircle,
   ArrowLeft,
@@ -24,7 +24,7 @@ import { BookedGuestContactSection } from '../../components/host/studioProfile/B
 import { NeighborhoodPicker } from '../../components/host/studioProfile/NeighborhoodPicker';
 import { TeachingCategoriesField } from '../../components/host/studioProfile/TeachingCategoriesField';
 import { VerificationStatusSection } from '../../components/host/studioProfile/VerificationStatusSection';
-import type { StudioVerificationStatus } from '../../types';
+import type { StudioVerificationStatus } from '../../../shared/types';
 import { isPresetNeighborhood } from '../../utils/neighborhoods';
 import { parseCustomCategories } from '../../utils/personalization';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';

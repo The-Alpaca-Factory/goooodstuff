@@ -6,7 +6,7 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router-dom';
-import { getNotificationsReturn } from '../../utils/navigation';
+import { getNotificationsReturn } from '../../../shared/utils/navigation';
 import { resolveSessionDate } from '../../utils/notificationTarget';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';

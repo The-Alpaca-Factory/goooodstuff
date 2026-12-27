@@ -7,7 +7,7 @@ import {
   serializeForScript,
 } from '../../../worker/discover';
 import { clearFeatureFlagCache } from '../../../worker/featureFlags';
-import { INJECTED_LISTINGS_ELEMENT_ID } from '../../../src/services/listingCardQuery';
+import { INJECTED_LISTINGS_ELEMENT_ID } from '../../../shared/services/listingCardQuery';
 import { FakeHTMLRewriter } from './htmlRewriter';
 
 const PAGE =

@@ -1,4 +1,7 @@
-import { readFeatureFlags, type FeatureFlags } from '../lib/featureFlags';
+import {
+  readFeatureFlags,
+  type FeatureFlags,
+} from '../../shared/lib/featureFlags';
 import { createPublicApiClient } from '../lib/notificationApi';
 import { supabase, type DbClient } from '../lib/supabase';
 

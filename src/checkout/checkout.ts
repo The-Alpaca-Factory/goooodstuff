@@ -5,7 +5,7 @@ import {
   getListingOrigin,
   withOriginParam,
   type GuestDetails,
-} from '../utils/navigation';
+} from '../../shared/utils/navigation';
 import {
   clearGuestHandoff,
   GUEST_HANDOFF_PARAM,
@@ -25,7 +25,10 @@ import {
   takeOAuthSignInStarted,
   type OAuthLoginMethod,
 } from './oauthSignInMarker';
-import { dropAfterOtherSignOut, dropDetailsOnSignOut } from './savedDetails';
+import {
+  dropAfterOtherSignOut,
+  dropDetailsOnSignOut,
+} from '../../shared/checkout/savedDetails';
 import {
   clearSignInReturn,
   getSessionKey,

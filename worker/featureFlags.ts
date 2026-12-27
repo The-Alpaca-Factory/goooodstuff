@@ -3,7 +3,7 @@ import {
   allFlagsOff,
   isFeatureFlagKey,
   type FeatureFlags,
-} from '../src/lib/featureFlags';
+} from '../shared/lib/featureFlags';
 import { captureWorkerEvent } from './analytics';
 import type { Env } from './types';
 

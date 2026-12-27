@@ -13,7 +13,7 @@ import { requiresUserSignIn, buildLoginRedirectUrl } from '../utils/authStatus';
 import {
   createNotificationTapState,
   getNotificationsOrigin,
-} from '../utils/navigation';
+} from '../../shared/utils/navigation';
 import { getNotificationPath } from '../utils/notificationTarget';
 import {
   buildNotificationText,
@@ -21,7 +21,7 @@ import {
   type NotificationItem,
 } from '../utils/notificationText';
 import { useNotificationsTranslation } from '../i18n/useNotificationsTranslation';
-import english from '../i18n/locales/en/notifications';
+import english from '../../shared/i18n/locales/en/notifications';
 import { usePageTitle } from '../hooks/usePageTitle';
 
 export default function NotificationsPage() {

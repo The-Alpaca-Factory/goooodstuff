@@ -4,7 +4,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { PNG } from 'pngjs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import th from '../../src/i18n/locales/th/booking';
+import th from '../../shared/i18n/locales/th/booking';
 import { test, expect } from './fixtures';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });

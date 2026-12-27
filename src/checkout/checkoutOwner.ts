@@ -1,4 +1,4 @@
-import type { GuestDetails } from '../utils/navigation';
+import type { GuestDetails } from '../../shared/utils/navigation';
 
 // The last confirmed User on this device; a new epoch voids what visitors typed before
 const RECORD_KEY = 'goooodstuff_checkout_user';

@@ -1,4 +1,4 @@
-import { scrubDeep } from '../src/utils/scrubPii';
+import { scrubDeep } from '../shared/utils/scrubPii';
 import { currentRequestId } from './requestId';
 import type { Env } from './types';
 

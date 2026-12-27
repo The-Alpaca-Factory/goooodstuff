@@ -4,7 +4,7 @@ import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslat
 import { useLanguage } from '../../i18n/useLanguage';
 import { track } from '../../services/analytics';
 import { copyTextToClipboard } from '../../utils/browserActions';
-import { getStudioSchedulePath } from '../../utils/navigation';
+import { getStudioSchedulePath } from '../../../shared/utils/navigation';
 import {
   buildScheduleText,
   groupScheduleDays,

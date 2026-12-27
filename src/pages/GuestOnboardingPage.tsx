@@ -6,9 +6,12 @@ import {
   parseCustomCategories,
 } from '../utils/personalization';
 import { useAuthSession, useAccount } from '../store/auth';
-import { ALL_CATEGORIES } from '../data/listings';
-import type { ListingCategory } from '../types';
-import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
+import { ALL_CATEGORIES } from '../../shared/data/listings';
+import type { ListingCategory } from '../../shared/types';
+import {
+  appendRedirectQuery,
+  resolveAuthRedirect,
+} from '../../shared/utils/navigation';
 import {
   FormPerUser,
   type OnboardingFormProps,

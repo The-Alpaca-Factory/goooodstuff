@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { registerMessages } from './i18n';
-import studioSchedule from './locales/en/studioSchedule';
+import studioSchedule from '../../shared/i18n/locales/en/studioSchedule';
 
 registerMessages(
   'studioSchedule',
   studioSchedule,
-  () => import('./locales/th/studioSchedule'),
+  () => import('../../shared/i18n/locales/th/studioSchedule'),
 );
 
 export const useStudioScheduleTranslation = () =>

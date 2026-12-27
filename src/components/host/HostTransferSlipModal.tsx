@@ -8,7 +8,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { formatPrice } from '../../utils/format';
+import { formatPrice } from '../../../shared/utils/format';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
 import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 import { hostErrorText } from '../../i18n/hostText';

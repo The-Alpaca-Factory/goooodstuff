@@ -40,12 +40,12 @@ describe('the Thai download (#660)', () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
     const asked: string[] = [];
-    vi.doMock('../../src/i18n/locales/thai-messages', async (original) => {
+    vi.doMock('../../shared/i18n/locales/thai-messages', async (original) => {
       asked.push('shell');
       await gate;
       return original();
     });
-    vi.doMock('../../src/i18n/locales/th/profile', async (original) => {
+    vi.doMock('../../shared/i18n/locales/th/profile', async (original) => {
       asked.push('profile');
       return original();
     });
@@ -59,8 +59,8 @@ describe('the Thai download (#660)', () => {
     await vi.waitFor(() => expect(asked.sort()).toEqual(['profile', 'shell']));
     release();
     await switched;
-    vi.doUnmock('../../src/i18n/locales/thai-messages');
-    vi.doUnmock('../../src/i18n/locales/th/profile');
+    vi.doUnmock('../../shared/i18n/locales/thai-messages');
+    vi.doUnmock('../../shared/i18n/locales/th/profile');
     await changeAppLanguage('en');
   });
 });

@@ -1,4 +1,4 @@
-import type { Language } from '../i18n/language';
+import type { Language } from '../../shared/i18n/language';
 import {
   formatDayMonth,
   formatDayRange,
@@ -7,7 +7,7 @@ import {
   formatMonthShort,
   parseIsoDate,
   toIsoDate,
-} from './format';
+} from '../../shared/utils/format';
 import type { ScheduleDay, ScheduleRange } from './scheduleText';
 import { bodyFont, titleFont } from './scheduleImageFonts';
 import {

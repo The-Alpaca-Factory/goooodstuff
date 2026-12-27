@@ -29,7 +29,7 @@ import {
   toggleInList,
 } from '../utils/profileDetails';
 import { getReleaseId } from '../pwa/release';
-import type { ListingCategory } from '../types';
+import type { ListingCategory } from '../../shared/types';
 import { useNeighborhoodLabel } from '../i18n/useLabels';
 import { usePageTitle } from '../hooks/usePageTitle';
 

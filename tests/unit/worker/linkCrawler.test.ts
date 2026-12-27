@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BRAND_TITLE } from '../../../src/utils/pageTitle';
+import { BRAND_TITLE } from '../../../shared/utils/pageTitle';
 import { clearFeatureFlagCache } from '../../../worker/featureFlags';
 import { CRAWLER_TIMEOUT_MS, previewWait } from '../../../worker/linkCrawler';
 import {

@@ -1,4 +1,4 @@
-import booking from '../../i18n/locales/en/booking';
+import booking from '../../../shared/i18n/locales/en/booking';
 import type { BookingT } from '../../i18n/useBookingTranslation';
 import { matchMessage } from '../../utils/matchMessage';
 

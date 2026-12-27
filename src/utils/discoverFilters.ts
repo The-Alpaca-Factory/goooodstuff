@@ -5,7 +5,7 @@ import type {
   BudgetTier,
   DurationBucket,
   SortOption,
-} from '../types';
+} from '../../shared/types';
 
 export function getListingCategories(
   listing: Pick<Listing, 'category' | 'categories'>,

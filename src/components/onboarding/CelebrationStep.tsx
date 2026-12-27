@@ -2,7 +2,7 @@ import { ArrowRight, MapPin, Sparkles } from 'lucide-react';
 import { GooodStuffLogo } from '../Brand';
 import { CatOnHillIllustration } from '../BrandIllustrations';
 import { CategoryIcon } from '../CategoryIcon';
-import type { ListingCategory, UserRole } from '../../types';
+import type { ListingCategory, UserRole } from '../../../shared/types';
 import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 import { useCategoryLabel, useNeighborhoodLabel } from '../../i18n/useLabels';
 

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hostErrorText } from '../../src/i18n/hostText';
-import { PREVIOUS_QR_REASON } from '../../src/utils/slipCheck';
+import { PREVIOUS_QR_REASON } from '../../shared/utils/slipCheck';
 import { mapSlip2GoResponse } from '../../worker/payments/slip2go';
 
 // A Host reads these from payment_verifications, so each one must have a message

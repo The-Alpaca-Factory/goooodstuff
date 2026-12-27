@@ -9,7 +9,7 @@ import {
   toDrafts,
   toGregorianYear,
   type ScheduleReading,
-} from '../../src/utils/scheduleImport.ts';
+} from '../../shared/utils/scheduleImport.ts';
 
 type Entry = ScheduleReading['entries'][number];
 

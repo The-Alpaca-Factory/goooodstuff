@@ -13,7 +13,7 @@ import {
 } from '../lib/hostVerificationEmail';
 import { getOwnerError, resolveClient } from './serviceHelpers';
 import { createApiClient, readSuccess } from '../lib/notificationApi';
-import type { SubmitStudioVerificationInput } from '../types';
+import type { SubmitStudioVerificationInput } from '../../shared/types';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 import {
   getVerificationSubmissionRejection,

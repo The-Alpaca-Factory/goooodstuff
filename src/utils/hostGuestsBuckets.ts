@@ -1,6 +1,6 @@
 import { isLiveBooking } from '../services/bookingDisplay';
 import type { HostGuestBooking } from '../services/hostGuestsService';
-import type { Booking, Listing } from '../types';
+import type { Booking, Listing } from '../../shared/types';
 
 export type HostStatusFilter =
   | 'all'

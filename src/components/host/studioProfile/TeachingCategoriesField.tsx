@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
-import { ALL_CATEGORIES } from '../../../data/listings';
-import type { ListingCategory } from '../../../types';
+import { ALL_CATEGORIES } from '../../../../shared/data/listings';
+import type { ListingCategory } from '../../../../shared/types';
 import { CategoryIcon } from '../../CategoryIcon';
 import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
 import { useCategoryLabel } from '../../../i18n/useLabels';

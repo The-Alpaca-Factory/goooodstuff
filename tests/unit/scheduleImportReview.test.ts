@@ -1,10 +1,10 @@
-import { normalizeTitle } from '../../src/utils/scheduleImport';
+import { normalizeTitle } from '../../shared/utils/scheduleImport';
 import { describe, expect, it } from 'vitest';
 import {
   readImportAnswer,
   type ScheduleImportAnswer,
 } from '../../src/services/scheduleImportService';
-import type { DraftSession } from '../../src/utils/scheduleImport';
+import type { DraftSession } from '../../shared/utils/scheduleImport';
 import {
   addImportRows,
   checkImportFile,

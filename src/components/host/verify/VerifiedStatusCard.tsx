@@ -7,7 +7,7 @@ import {
   Globe,
   ShieldCheck,
 } from 'lucide-react';
-import { formatStudioTimestamp } from '../../../utils/format';
+import { formatStudioTimestamp } from '../../../../shared/utils/format';
 import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
 
 export function VerifiedStatusCard({

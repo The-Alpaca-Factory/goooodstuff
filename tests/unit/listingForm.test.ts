@@ -18,7 +18,7 @@ import {
   validateListingForm,
   type ListingFormValues,
 } from '../../src/utils/listingForm';
-import type { Listing } from '../../src/types';
+import type { Listing } from '../../shared/types';
 
 const validValues: ListingFormValues = {
   images: [{ url: 'a.jpg', alt: 'a' }],

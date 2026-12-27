@@ -1,4 +1,4 @@
-import type { UserProfile } from '../types';
+import type { UserProfile } from '../../shared/types';
 
 export function buildContactSync(cleanContact: string): Partial<UserProfile> {
   const contactSync: Partial<UserProfile> = {};

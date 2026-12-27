@@ -4,7 +4,7 @@ import {
   updateListingWithSessions,
   type HostListingInput,
 } from '../../src/services/hostListingsService';
-import { extractBangkokDateAndTime } from '../../src/data/listings';
+import { extractBangkokDateAndTime } from '../../shared/data/listings';
 import {
   createAdminClient,
   TestUserRegistry,

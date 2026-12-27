@@ -3,13 +3,13 @@ import {
   readLanguageCookie,
   resolveLanguage,
   type Language,
-} from '../src/i18n/language';
-import { mapPublishedListingRows } from '../src/services/listingCardMapper';
+} from '../shared/i18n/language';
+import { mapPublishedListingRows } from '../shared/services/listingCardMapper';
 import {
   INJECTED_LISTINGS_ELEMENT_ID,
   PUBLIC_LISTINGS_VIEW,
   buildDiscoverListingsParams,
-} from '../src/services/listingCardQuery';
+} from '../shared/services/listingCardQuery';
 import { appShellUrl, asNotFound, fetchAppShell } from './appShell';
 import { withBrandPreview } from './brandPreview';
 import { renderDiscoverFirstScreen } from './discoverMarkup';

@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
-import { DISCOVER_DATES } from '../../data/listings';
+import { DISCOVER_DATES } from '../../../shared/data/listings';
 import { useDiscoverTranslation } from '../../i18n/useDiscoverTranslation';
 import { useLanguage } from '../../i18n/useLanguage';
-import type { Listing } from '../../types';
+import type { Listing } from '../../../shared/types';
 import {
   formatDayMonth,
   formatWeekday,
   parseIsoDate,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 
 interface DateStripProps {
   listings: Listing[];

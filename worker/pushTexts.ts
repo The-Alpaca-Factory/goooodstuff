@@ -1,5 +1,5 @@
 // Push texts live here and not in the app messages, so only the push words reach the Worker (#669).
-import type { Language } from '../src/i18n/language';
+import type { Language } from '../shared/i18n/language';
 
 const en = {
   slipToReview: 'Transfer Slip to review',

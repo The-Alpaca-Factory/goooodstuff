@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import type { ListingStatus } from '../../types';
+import type { ListingStatus } from '../../../shared/types';
 import type { WizardStep } from '../../utils/listingForm';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 

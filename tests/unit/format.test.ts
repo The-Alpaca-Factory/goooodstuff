@@ -8,7 +8,7 @@ import {
   formatReviewDate,
   formatSessionBadge,
   formatStudioTimestamp,
-} from '../../src/utils/format';
+} from '../../shared/utils/format';
 
 describe('formatPrice', () => {
   it.each([

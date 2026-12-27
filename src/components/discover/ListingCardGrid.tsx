@@ -1,20 +1,26 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { Link } from 'react-router-dom';
 import { SearchX, Sparkles, Star } from 'lucide-react';
-import { formatListingPriceLabel, formatSeatsLeft } from '../../utils/format';
+import {
+  formatListingPriceLabel,
+  formatSeatsLeft,
+} from '../../../shared/utils/format';
 import { CategoryIcon } from '../CategoryIcon';
 import { useDiscoverTranslation } from '../../i18n/useDiscoverTranslation';
 import {
   useListingCategoryLabel,
   useNeighborhoodLabel,
 } from '../../i18n/useLabels';
-import type { Listing } from '../../types';
-import { getActivityImageSrcSet } from '../../utils/responsiveImage';
-import { createListingNavState, getListingPath } from '../../utils/navigation';
+import type { Listing } from '../../../shared/types';
+import { getActivityImageSrcSet } from '../../../shared/utils/responsiveImage';
+import {
+  createListingNavState,
+  getListingPath,
+} from '../../../shared/utils/navigation';
 import {
   getRemainingSeats,
   getSessionLabelForDate,
-} from '../../utils/listingCardLabels';
+} from '../../../shared/utils/listingCardLabels';
 
 // Loaded on first intent so the prefetch module and its mappers stay out of the entry chunk
 function prefetchListingOnIntent(slug: string) {

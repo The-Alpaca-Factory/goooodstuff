@@ -3,7 +3,7 @@ import {
   buildGuestListCsv,
   escapeCsvField,
 } from '../../src/utils/guestListCsv';
-import type { Booking } from '../../src/types';
+import type { Booking } from '../../shared/types';
 
 const HEADER =
   'Ticket Code,Guest Name,Contact,Date,Time,Adults,Youth,Total THB,Status,Source,Note';

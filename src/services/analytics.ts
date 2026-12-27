@@ -1,7 +1,10 @@
 import type { LookName } from '../utils/scheduleStyle';
-import { sanitizeCapture, sanitizeProps } from '../utils/analyticsSanitize';
+import {
+  sanitizeCapture,
+  sanitizeProps,
+} from '../../shared/utils/analyticsSanitize';
 import { isHandledError } from '../utils/handledErrors';
-import { scrubDeep } from '../utils/scrubPii';
+import { scrubDeep } from '../../shared/utils/scrubPii';
 import { detectStandalone } from '../pwa/installState';
 import { readSignedInStoredUserId } from '../lib/staleAuthAnswers';
 

@@ -3,11 +3,14 @@ import {
   ALL_CATEGORIES,
   getBangkokDateIso,
   PRESET_COVER_PHOTOS,
-} from '../data/listings';
-import { formatDateShort } from './format';
+} from '../../shared/data/listings';
+import { formatDateShort } from '../../shared/utils/format';
 import type { StudioRow } from '../lib/supabase';
 import type { HostListingInput } from '../services/hostListingsService';
-import { LISTING_VIDEO_ERROR, listingVideoPageUrl } from './listingVideo';
+import {
+  LISTING_VIDEO_ERROR,
+  listingVideoPageUrl,
+} from '../../shared/utils/listingVideo';
 import { findPresetNeighborhood } from './neighborhoods';
 import { parseCustomCategories } from './personalization';
 import {
@@ -28,7 +31,7 @@ import type {
   PromptPayQrConfig,
   StudioVerificationStatus,
   UserProfile,
-} from '../types';
+} from '../../shared/types';
 
 export const SKILL_LEVELS = [
   'Beginner friendly',

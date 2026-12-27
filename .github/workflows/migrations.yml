@@ -7,6 +7,7 @@ on:
     paths:
       - 'supabase/**'
       - 'src/services/**'
+      - 'shared/services/**'
       - 'tests/integration/**'
       - 'vitest.integration.config.ts'
       - 'src/lib/database.types.ts'

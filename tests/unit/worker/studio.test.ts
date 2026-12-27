@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearFeatureFlagCache } from '../../../worker/featureFlags';
 import { buildPreviewTags, shortenText } from '../../../worker/preview';
 import { handleStudioRequest, matchStudioSlug } from '../../../worker/studio';
-import { BRAND_TITLE } from '../../../src/utils/pageTitle';
+import { BRAND_TITLE } from '../../../shared/utils/pageTitle';
 
 const PAGE =
   '<!doctype html><html lang="en"><head><meta name="description" content="Global" /><title>Goooodstuff</title></head><body><div id="root"></div></body></html>';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { coverCrop, schedulePhotos } from '../../src/utils/schedulePhotos';
-import { PRESET_COVER_PHOTOS } from '../../src/data/listings';
+import { PRESET_COVER_PHOTOS } from '../../shared/data/listings';
 import type { StudioSchedule } from '../../src/services/studioScheduleService';
 import { makeWorkshop } from './fixtures';
 

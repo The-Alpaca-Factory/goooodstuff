@@ -1,7 +1,10 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
-import type { CancellationPolicy, SelectedBookingOption } from '../../types';
-import { formatPrice } from '../../utils/format';
+import type {
+  CancellationPolicy,
+  SelectedBookingOption,
+} from '../../../shared/types';
+import { formatPrice } from '../../../shared/utils/format';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 interface ReviewPriceSummaryProps {

@@ -1,4 +1,4 @@
-import { getNextSlotLabel } from '../../utils/listingCardLabels';
+import { getNextSlotLabel } from '../../../shared/utils/listingCardLabels';
 import { useLanguage } from '../../i18n/useLanguage';
 import {
   AlertTriangle,
@@ -15,15 +15,18 @@ import {
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatListingPriceLabel, formatPrice } from '../../utils/format';
-import { createListingNavState } from '../../utils/navigation';
+import {
+  formatListingPriceLabel,
+  formatPrice,
+} from '../../../shared/utils/format';
+import { createListingNavState } from '../../../shared/utils/navigation';
 import {
   getCancellationChipLabel,
   type HostGuestMetrics,
 } from '../../utils/hostDashboardMetrics';
 import { CategoryIcon } from '../CategoryIcon';
 import { ShareFallbackLink } from './ShareFallbackLink';
-import type { Listing } from '../../types';
+import type { Listing } from '../../../shared/types';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import {
   useListingCategoryLabel,

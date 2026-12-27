@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ListingImage } from '../types';
+import type { ListingImage } from '../../shared/types';
 
 export interface SchedulePhoto {
   url: string;
