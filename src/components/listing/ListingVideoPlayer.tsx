@@ -1,8 +1,8 @@
-import type { ListingVideo } from '../../types';
+import type { ListingVideo } from '../../../shared/types';
 import {
   listingVideoEmbedUrl,
   listingVideoPlatformName,
-} from '../../utils/listingVideo';
+} from '../../../shared/utils/listingVideo';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface ListingVideoPlayerProps {

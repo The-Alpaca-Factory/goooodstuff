@@ -1,5 +1,5 @@
 import { QrCode } from 'lucide-react';
-import { formatPrice } from '../../utils/format';
+import { formatPrice } from '../../../shared/utils/format';
 import { useOnline } from '../../hooks/useConnectivity';
 import { useLanguage } from '../../i18n/useLanguage';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';

@@ -8,7 +8,7 @@ import {
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
-import type { ListingCategory } from '../types';
+import type { ListingCategory } from '../../shared/types';
 
 interface CategoryIconProps {
   category: ListingCategory;

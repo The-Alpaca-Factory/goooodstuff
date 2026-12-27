@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ListingCategory } from '../types';
-import { neighborhoodLabel } from '../utils/neighborhoodLabel';
+import type { ListingCategory } from '../../shared/types';
+import { neighborhoodLabel } from '../../shared/utils/neighborhoodLabel';
 
 // Labels only: stored values, filters and analytics stay in English.
 export function useCategoryLabel() {

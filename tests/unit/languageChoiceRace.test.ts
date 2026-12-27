@@ -18,7 +18,7 @@ beforeEach(async () => {
   vi.resetModules();
   const gate = new Promise<void>((resolve) => (release = resolve));
   // Holds the Thai download open, as a slow phone would
-  vi.doMock('../../src/i18n/locales/thai-messages', async (original) => {
+  vi.doMock('../../shared/i18n/locales/thai-messages', async (original) => {
     await gate;
     return original();
   });

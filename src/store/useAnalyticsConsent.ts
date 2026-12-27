@@ -10,7 +10,7 @@ import {
   createAnalyticsConsent,
   hasAnalyticsConsent,
 } from '../utils/analyticsConsent';
-import type { AnalyticsConsent } from '../types';
+import type { AnalyticsConsent } from '../../shared/types';
 
 export function useAnalyticsConsent({
   analyticsConsent,

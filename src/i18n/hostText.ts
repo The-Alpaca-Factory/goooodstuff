@@ -1,13 +1,17 @@
-import type { CancellationPolicy } from '../types';
+import type { CancellationPolicy } from '../../shared/types';
 import i18n, { registerMessages } from './i18n';
-import host from './locales/en/host';
-import hostErrors from './locales/en/hostErrors';
+import host from '../../shared/i18n/locales/en/host';
+import hostErrors from '../../shared/i18n/locales/en/hostErrors';
 
-registerMessages('host', host, () => import('./locales/th/host'));
+registerMessages(
+  'host',
+  host,
+  () => import('../../shared/i18n/locales/th/host'),
+);
 registerMessages(
   'hostErrors',
   hostErrors,
-  () => import('./locales/th/hostErrors'),
+  () => import('../../shared/i18n/locales/th/hostErrors'),
 );
 
 type ErrorKey = Exclude<keyof typeof hostErrors, 'general'>;

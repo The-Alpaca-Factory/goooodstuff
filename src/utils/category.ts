@@ -1,4 +1,4 @@
-import type { ListingCategory } from '../types';
+import type { ListingCategory } from '../../shared/types';
 
 export function getListingCategoryLabel(listing: {
   category: ListingCategory;

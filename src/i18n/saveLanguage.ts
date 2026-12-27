@@ -1,4 +1,4 @@
-import type { Language } from './language';
+import type { Language } from '../../shared/i18n/language';
 import { setUnsavedLanguage, unsavedLanguage } from './languageStorage';
 
 type Save = (patch: { language: Language }) => Promise<{

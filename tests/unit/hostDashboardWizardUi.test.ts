@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { createQueryClient } from '../../src/lib/queryClient';
 import { queryKeys } from '../../src/lib/queryKeys';
 import type { StudioRow } from '../../src/lib/supabase';
-import type { Listing } from '../../src/types';
+import type { Listing } from '../../shared/types';
 import { track } from '../../src/services/analytics';
 import { AuthFake, type AuthFakeValue } from './fakes/authFake';
 import { makeWorkshop } from './fixtures';

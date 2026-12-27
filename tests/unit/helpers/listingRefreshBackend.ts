@@ -1,6 +1,6 @@
 // Fake service layer for the joined tests: only service functions are faked.
 // It imports no app UI, so a test file's vi.mock factories can load it without a cycle.
-import type { Listing } from '../../../src/types';
+import type { Listing } from '../../../shared/types';
 import type { LiveBooking } from '../../../src/services/bookingsService';
 import { makeBooking, makeWorkshop } from '../fixtures';
 

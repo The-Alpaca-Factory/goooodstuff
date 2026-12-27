@@ -1,7 +1,10 @@
 import { currentLanguage } from '../i18n/i18n';
 import { getSessionUser } from '../lib/sessionUser';
-import { ALL_CATEGORIES, extractBangkokDateAndTime } from '../data/listings';
-import { formatDateShort } from '../utils/format';
+import {
+  ALL_CATEGORIES,
+  extractBangkokDateAndTime,
+} from '../../shared/data/listings';
+import { formatDateShort } from '../../shared/utils/format';
 import {
   describePassedTime,
   isUpcomingSession,
@@ -28,7 +31,7 @@ import {
   type DbListingRow,
   type DbSessionRow,
 } from './listingsService';
-import { mapDbSession } from './listingCardMapper';
+import { mapDbSession } from '../../shared/services/listingCardMapper';
 import type {
   ListingAbout,
   ListingCategory,
@@ -42,7 +45,7 @@ import type {
   PricingOption,
   PromptPayQrConfig,
   Session,
-} from '../types';
+} from '../../shared/types';
 import { materializeHostSessions } from '../utils/scheduleGenerator';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { QueryClient } from '@tanstack/react-query';
@@ -119,7 +122,7 @@ export type HostListingMutationResult = Result<{
   listing: Listing | null;
   // An edit saves the Listing before its Sessions, so a Session error can follow a Listing that changed
   listingSaved?: boolean;
-  // New Sessions of an edit that then failed. Unconfirmed: the insert gave an error, or no answer
+  // New Sessions of an edit, also of one that then failed. Unconfirmed: the insert gave an error, or no answer
   insertedSessions?: Session[];
   unconfirmedSessions?: LoadedSession[];
 }>;
@@ -1474,7 +1477,7 @@ export async function updateListingWithSessions(
 
   const fetched = await fetchListingById(client, listingId);
   return fetched.error === null
-    ? fetched
+    ? { ...fetched, ...newSessions }
     : { ...fetched, listingSaved: true, ...newSessions };
 }
 

@@ -16,7 +16,7 @@ import {
 } from './payments/verifier';
 import { sendLifecycleEmail, type BookingRow } from './routes/bookingLifecycle';
 import { sendBookingPushes } from './bookingPush';
-import { PREVIOUS_QR_REASON } from '../src/utils/slipCheck';
+import { PREVIOUS_QR_REASON } from '../shared/utils/slipCheck';
 import type { Env } from './types';
 
 export const SLIP_CHECK_MAX_ATTEMPTS = 5;

@@ -3,20 +3,20 @@ import {
   LISTING_CARD_SELECT,
   DISCOVER_PAGE_SIZE,
   PUBLIC_LISTINGS_VIEW,
-} from './listingCardQuery';
+} from '../../shared/services/listingCardQuery';
 import {
   isPubliclyVisibleListingRow,
   mapDbListingToListing,
   mapPublishedListingRows,
   type DbListingRow,
   type DbSessionRow,
-} from './listingCardMapper';
+} from '../../shared/services/listingCardMapper';
 import { LISTING_PUBLIC_SELECT, SESSION_PUBLIC_COLUMNS } from './listingQuery';
-import type { Listing } from '../types';
+import type { Listing } from '../../shared/types';
 import type { DbClient } from '../lib/supabase';
 import { rowFrom } from './typedSupabase';
 
-export * from './listingCardMapper';
+export * from '../../shared/services/listingCardMapper';
 export {
   LISTING_PUBLIC_SELECT,
   buildListingBySlugParams,

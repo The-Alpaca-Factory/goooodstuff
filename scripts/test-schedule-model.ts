@@ -40,7 +40,7 @@ import {
   toDrafts,
   type DraftSession,
   type ScheduleDrafts,
-} from '../src/utils/scheduleImport.ts';
+} from '../shared/utils/scheduleImport.ts';
 
 const DAILY_NEURON_LIMIT = 2000;
 // Neurons per million input and output tokens, from the Workers AI pricing page.

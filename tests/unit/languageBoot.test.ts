@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let release: () => void;
 const gate = new Promise<void>((resolve) => (release = resolve));
-vi.mock('../../src/i18n/locales/thai-messages', async (original) => {
+vi.mock('../../shared/i18n/locales/thai-messages', async (original) => {
   await gate;
   return original();
 });

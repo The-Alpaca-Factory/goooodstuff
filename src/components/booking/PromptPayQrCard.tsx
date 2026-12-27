@@ -8,9 +8,9 @@ import {
   Loader2,
   QrCode,
 } from 'lucide-react';
-import { formatPrice } from '../../utils/format';
+import { formatPrice } from '../../../shared/utils/format';
 import { QrImage } from '../QrImage';
-import type { Listing } from '../../types';
+import type { Listing } from '../../../shared/types';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { Trans } from 'react-i18next';
 import { bookingErrorText, knownBookingError, filledText } from './bookingText';

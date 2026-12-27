@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadInitialState } from '../../src/store/persistedState';
 import { getPersonalizationScore } from '../../src/utils/personalization';
-import type { Listing, UserProfile } from '../../src/types';
+import type { Listing, UserProfile } from '../../shared/types';
 import { makeBooking } from './fixtures';
 
 const STORAGE_KEY = 'goooodstuff_poc_v1';

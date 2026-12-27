@@ -1,8 +1,8 @@
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { Sparkles } from 'lucide-react';
-import { ALL_CATEGORIES } from '../../data/listings';
+import { ALL_CATEGORIES } from '../../../shared/data/listings';
 import { CategoryIcon } from '../CategoryIcon';
-import type { ListingCategory, UserProfile } from '../../types';
+import type { ListingCategory, UserProfile } from '../../../shared/types';
 
 interface InterestsSectionProps {
   profile: UserProfile;

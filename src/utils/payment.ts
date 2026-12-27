@@ -1,4 +1,4 @@
-import type { PaymentMethod } from '../types';
+import type { PaymentMethod } from '../../shared/types';
 
 // Saved bookings can hold the legacy 'apple-pay' or 'paypal' values
 export function normalizePaymentMethod(raw: unknown): PaymentMethod | 'card' {

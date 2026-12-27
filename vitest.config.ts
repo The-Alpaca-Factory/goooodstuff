@@ -7,7 +7,7 @@ export default defineConfig({
     setupFiles: ['tests/unit/setup.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.{ts,tsx}'],
+      include: ['src/**/*.{ts,tsx}', 'shared/**/*.ts'],
       reporter: ['text-summary', 'text'],
     },
   },

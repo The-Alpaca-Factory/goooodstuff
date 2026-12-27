@@ -1,24 +1,24 @@
-import type { Language } from '../src/i18n/language';
-import enCommon from '../src/i18n/locales/en/common';
-import thCommon from '../src/i18n/locales/th/common';
+import type { Language } from '../shared/i18n/language';
+import enCommon from '../shared/i18n/locales/en/common';
+import thCommon from '../shared/i18n/locales/th/common';
 import {
   mapPublishedListingRows,
   type DbListingCardRow,
-} from '../src/services/listingCardMapper';
+} from '../shared/services/listingCardMapper';
 import {
   INJECTED_LISTING_HERO_ELEMENT_ID,
   LISTING_CARD_COLUMNS,
   PUBLIC_LISTINGS_VIEW,
-} from '../src/services/listingCardQuery';
-import type { Listing } from '../src/types';
-import { formatListingPriceLabel } from '../src/utils/format';
-import { getListingPath } from '../src/utils/navigation';
-import { neighborhoodLabel } from '../src/utils/neighborhoodLabel';
-import { pageTitle } from '../src/utils/pageTitle';
+} from '../shared/services/listingCardQuery';
+import type { Listing } from '../shared/types';
+import { formatListingPriceLabel } from '../shared/utils/format';
+import { getListingPath } from '../shared/utils/navigation';
+import { neighborhoodLabel } from '../shared/utils/neighborhoodLabel';
+import { pageTitle } from '../shared/utils/pageTitle';
 import {
   LISTING_HERO_SIZES,
   getActivityImageSrcSet,
-} from '../src/utils/responsiveImage';
+} from '../shared/utils/responsiveImage';
 import { isAppRoute } from './appRoutes';
 import { asNotFound, fetchAppShell } from './appShell';
 import { withBrandPreview } from './brandPreview';
@@ -30,6 +30,7 @@ import {
   serializeForScript,
   withLanguage,
 } from './discover';
+import { previewWait } from './linkCrawler';
 import { errorFields, log } from './log';
 import {
   previewImage,
@@ -51,7 +52,7 @@ type ListingEnv = Pick<
 
 export const LISTINGS_PREFIX = '/listings/';
 
-// The same wait as a Studio Schedule: a crawler keeps what it gets first
+// What a person waits; a link preview crawler waits longer
 export const LISTING_TIMEOUT_MS = 1_000;
 
 const LISTING_PATH = /^\/listings\/([^/]+?)(\/book)?\/?$/;
@@ -78,6 +79,7 @@ export function matchListingPath(
 async function readListing(
   env: ListingEnv,
   slug: string,
+  timeoutMs: number,
   fetcher: typeof fetch,
 ): Promise<{ listing: Listing; cover: string | null } | null> {
   const base = env.SUPABASE_URL.trim().replace(/\/+$/, '');
@@ -94,7 +96,7 @@ async function readListing(
         Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
         Accept: 'application/json',
       },
-      signal: AbortSignal.timeout(LISTING_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     },
   );
   if (!res.ok) throw new Error(`listing read returned ${res.status}`);
@@ -208,13 +210,19 @@ export async function handleListingRequest(
   }
   const { slug, dateStep } = match;
 
+  const wait = previewWait(req, LISTING_TIMEOUT_MS);
   // Undefined is a read that gave no answer, so it can never make a 404
   const read =
     env.SUPABASE_URL && env.SUPABASE_ANON_KEY
-      ? readListing(env, slug, fetcher).catch((error: unknown) => {
-          log('warn', 'listing preview skipped', errorFields(error));
-          return undefined;
-        })
+      ? readListing(env, slug, wait.timeoutMs, fetcher).catch(
+          (error: unknown) => {
+            log('warn', 'listing preview skipped', {
+              ...errorFields(error),
+              ...wait,
+            });
+            return undefined;
+          },
+        )
       : undefined;
   const [page, lang, found] = await Promise.all([
     env.ASSETS.fetch(plainRequest(req)),

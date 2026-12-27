@@ -1,6 +1,10 @@
-import { sanitizeCapture, sanitizeProps } from '../utils/analyticsSanitize';
+import type { LookName } from '../utils/scheduleStyle';
+import {
+  sanitizeCapture,
+  sanitizeProps,
+} from '../../shared/utils/analyticsSanitize';
 import { isHandledError } from '../utils/handledErrors';
-import { scrubDeep } from '../utils/scrubPii';
+import { scrubDeep } from '../../shared/utils/scrubPii';
 import { detectStandalone } from '../pwa/installState';
 import { readSignedInStoredUserId } from '../lib/staleAuthAnswers';
 
@@ -31,7 +35,11 @@ export type AnalyticsEvent =
   | 'schedule_shared'
   | 'schedule_text_copied'
   | 'schedule_image_shared'
-  | 'studio_schedule_viewed';
+  | 'studio_schedule_viewed'
+  | 'schedule_import_started'
+  | 'schedule_import_succeeded'
+  | 'schedule_import_failed'
+  | 'schedule_import_added';
 
 export type AnalyticsProps = {
   listing_slug?: string;
@@ -39,6 +47,14 @@ export type AnalyticsProps = {
   role?: 'guest' | 'host';
   method?: 'password' | 'google' | 'facebook' | 'line' | 'email_link';
   cancelled_by?: 'guest';
+  // Schedule Import: counts and codes only, never titles, dates, text or images
+  input?: 'image' | 'text';
+  reason?: string;
+  reused?: boolean;
+  dates_found?: number;
+  dates_added?: number;
+  dates_skipped?: number;
+  started_from?: 'new_workshop' | 'schedule_step';
   guests_affected?: number;
   // Where a prompt was shown, such as a screen name
   surface?: string;
@@ -48,6 +64,10 @@ export type AnalyticsProps = {
   target?: 'studio' | 'listing';
   result?: 'shared' | 'copied' | 'downloaded';
   design?: 'list' | 'calendar';
+  // Where the photo came from, never its address or file name
+  photo?: 'listing' | 'upload' | 'none';
+  // The look of the image, or custom for any change to it
+  look?: LookName | 'custom';
   // How many images, never what is on them
   images?: number;
 };

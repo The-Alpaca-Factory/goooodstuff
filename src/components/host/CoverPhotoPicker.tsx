@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { AlertCircle, ImagePlus, Loader2, Star, Upload, X } from 'lucide-react';
 import { uploadListingAsset } from '../../services/hostListingsService';
 import { useAuthSession } from '../../store/auth';
-import type { ListingImage } from '../../types';
+import type { ListingImage } from '../../../shared/types';
 import {
   compressListingPhotoToDataUrl,
   MAX_LISTING_PHOTOS,

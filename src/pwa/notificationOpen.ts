@@ -1,4 +1,4 @@
-import { isNotificationKind } from './notificationKinds';
+import { isNotificationKind } from '../../shared/pwa/notificationKinds';
 
 // Reads the marker the service worker adds to the address when a User taps a notification (sw/push.ts)
 const FROM_PARAM = 'from';

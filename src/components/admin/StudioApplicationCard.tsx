@@ -18,10 +18,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { StudioApplication } from '../../services/studioService';
-import { ALL_CATEGORIES } from '../../data/listings';
-import type { ListingCategory } from '../../types';
+import { ALL_CATEGORIES } from '../../../shared/data/listings';
+import type { ListingCategory } from '../../../shared/types';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
-import { formatStudioTimestamp } from '../../utils/format';
+import { formatStudioTimestamp } from '../../../shared/utils/format';
 import { getSafeExternalHttpUrl } from '../../utils/studioVerification';
 import { CategoryIcon } from '../CategoryIcon';
 import { AdminOfflineReason } from './AdminOfflineReason';

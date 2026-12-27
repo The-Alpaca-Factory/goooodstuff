@@ -9,6 +9,7 @@ import {
   useParams,
 } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
+import { useFeatureFlag } from '../../hooks/useFeatureFlag';
 import { useFreshRead } from '../../hooks/useFreshRead';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { track } from '../../services/analytics';
@@ -41,7 +42,21 @@ import { ListingVideoSection } from '../../components/host/ListingVideoSection';
 import { ListingPricingSection } from '../../components/host/ListingPricingSection';
 import { ListingPromptPaySection } from '../../components/host/ListingPromptPaySection';
 import { ListingScheduleSection } from '../../components/host/ListingScheduleSection';
-import { useListingForm } from '../../components/host/useListingForm';
+import {
+  clearListingErrors,
+  useListingForm,
+} from '../../components/host/useListingForm';
+import {
+  ScheduleImportRow,
+  type ImportedDatesRecord,
+  type WorkshopImport,
+} from '../../components/host/ScheduleImport';
+import { ImportedDates } from '../../components/host/ImportedNotes';
+import {
+  unusedWorkshops,
+  usedTitles,
+  type LastScheduleImport,
+} from '../../utils/scheduleImportReview';
 import {
   useUploadTracker,
   type StartUpload,
@@ -69,7 +84,7 @@ import type {
   ListingStatus,
   PromptPayQrConfig,
   StudioVerificationStatus,
-} from '../../types';
+} from '../../../shared/types';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 import { usePageTitle } from '../../hooks/usePageTitle';
 
@@ -84,6 +99,9 @@ function parseInitialStep(search: string, state: unknown): WizardStep {
   }
   return 1;
 }
+
+// In this file's chunk, so the screen after a save needs no second download
+export { default as HostImportNextPage } from './HostImportNextPage';
 
 // One form per User: typed text, errors and the loaded Listing never carry over to the next User
 export default function HostListingFormPage() {
@@ -148,14 +166,30 @@ function ListingFormScreen({
 
   // A save can end after the Host left this form: then it must not move them
   const openRef = useRef(true);
+  // Set once a new Listing is saved: the next screen can take a while, and a second save would make a second Listing
+  const leaveRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     openRef.current = true;
     return () => {
       openRef.current = false;
+      if (!leaveRef.current) return;
+      leaveRef.current = null;
+      saveRunningRef.current = false;
+      setIsSubmitting(false);
     };
-  }, []);
+  }, [saveRunningRef, setIsSubmitting]);
   // The URL changes before the form closes while a lazy page loads
   const savePathRef = useRef('');
+  // Back can return to this form while the next screen still loads. It is saved, so move on again
+  useEffect(() => {
+    const onPopState = () => {
+      if (window.location.pathname === savePathRef.current) {
+        leaveRef.current?.();
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const noteSavePath = () => {
     savePathRef.current = window.location.pathname;
   };
@@ -163,6 +197,15 @@ function ListingFormScreen({
     !openRef.current || window.location.pathname !== savePathRef.current;
   // Only a save from this form: isSubmitting also covers one from an earlier Listing
   const [isSavingHere, setIsSavingHere] = useState(false);
+
+  // What each import put into this form, for the save to tell which titles it used
+  const importsRef = useRef<ImportedDatesRecord[]>([]);
+  const noteImported = (imported: ImportedDatesRecord) => {
+    importsRef.current.push(imported);
+  };
+  const [workshopImport, setWorkshopImport] = useState<WorkshopImport | null>(
+    null,
+  );
 
   const afterSaveRedirectRef = useRef<string | null>(null);
   const saveChangesRef = useRef<HTMLButtonElement>(null);
@@ -173,6 +216,7 @@ function ListingFormScreen({
   }, [slug, location.search, location.state]);
 
   const queryClient = useQueryClient();
+  const importEnabled = useFeatureFlag('schedule-import');
   const { t } = useHostListingTranslation();
   const userId = user?.id ?? '';
   const readEnabled = !authLoading && Boolean(user);
@@ -316,10 +360,11 @@ function ListingFormScreen({
     values: ListingWizardValues,
     targetStatus: ListingStatus,
   ) => {
+    const history = getSessionHistory();
     const dbInput = {
       ownerId: userId,
       ...buildWizardSubmissionInput(values, targetStatus, activeStudio),
-      ...getSessionHistory(),
+      ...history,
     };
 
     // False when another User is signed in: the message would name the earlier User's Listing
@@ -356,6 +401,27 @@ function ListingFormScreen({
       );
       if (hasLeftForm()) tellClosedSave('form.notSavedAfterClose');
       return;
+    }
+
+    noteSavedSessions(
+      values.sessionTimes,
+      history.removedSessionTimes,
+      result.insertedSessions,
+    );
+
+    // Saved, so its titles are used, even if the Host already left the form
+    const importKey = queryKeys.lastScheduleImport(userId);
+    // Only the row on a new Listing fills in the title, so only there does the title alone count
+    const usedKeys = usedTitles(importsRef.current, values, !isEditMode);
+    if (usedKeys.length > 0 && getUserId() === userId) {
+      queryClient.setQueryData<LastScheduleImport>(
+        importKey,
+        (last) =>
+          last && {
+            ...last,
+            used: [...new Set([...(last.used ?? []), ...usedKeys])],
+          },
+      );
     }
 
     const safeMapsUrl = getSafeGoogleMapsUrl(values.googleMapsUrl);
@@ -402,19 +468,43 @@ function ListingFormScreen({
           ? t('form.changesPublished')
           : t('form.publishedToDiscover')
         : t('form.savedDraft');
-    // The page closes now, so the message under the uploader is gone
-    showToast(
-      fileRefusedRef.current
-        ? t('form.fileNotAdded', { message: savedMessage })
-        : savedMessage,
-    );
     const redirectPath = afterSaveRedirectRef.current;
     afterSaveRedirectRef.current = null;
-    if (redirectPath) {
-      navigate(redirectPath);
-    } else {
-      goToStudio();
+    const last = queryClient.getQueryData<LastScheduleImport>(importKey);
+    const offerNext =
+      importEnabled &&
+      !isEditMode &&
+      !redirectPath &&
+      usedKeys.length > 0 &&
+      getUserId() === userId &&
+      last !== undefined &&
+      unusedWorkshops(last).length > 0;
+    // The page closes now, so the message under the uploader is gone. The next screen says it is saved
+    if (fileRefusedRef.current) {
+      showToast(t('form.fileNotAdded', { message: savedMessage }));
+    } else if (!offerNext) {
+      showToast(savedMessage);
     }
+    if (offerNext) {
+      queryClient.setQueryData<LastScheduleImport>(importKey, {
+        ...last,
+        saved: {
+          title: result.listing.title,
+          published: targetStatus === 'published',
+        },
+      });
+    }
+    const to = offerNext ? '/host/import-next' : (redirectPath ?? '/host');
+    const state =
+      justOnboarded && (offerNext || !redirectPath)
+        ? { justOnboarded: true }
+        : null;
+    // A second update of a Listing adds nothing twice, so only a new one stays locked
+    if (!isEditMode) {
+      leaveRef.current = () => navigate(to, { state, replace: true });
+    }
+    // Replaced for the next screen, so Back cannot open the saved form again
+    navigate(to, { state, replace: offerNext });
   };
 
   // The form's own flag is not enough: form.reset sets it to false while a save is still running
@@ -422,6 +512,7 @@ function ListingFormScreen({
     values: ListingWizardValues,
     targetStatus: ListingStatus,
   ) => {
+    if (saveRunningRef.current) return;
     saveRunningRef.current = true;
     fileRefusedRef.current = false;
     setIsSubmitting(true);
@@ -429,9 +520,12 @@ function ListingFormScreen({
     try {
       await persistListing(values, targetStatus);
     } finally {
-      saveRunningRef.current = false;
-      setIsSubmitting(false);
+      // Header Back stays free as a way out
       setIsSavingHere(false);
+      if (!leaveRef.current) {
+        saveRunningRef.current = false;
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -484,6 +578,7 @@ function ListingFormScreen({
     loadedListing,
     noteRemovedSessionTimes,
     noteNewSessions,
+    noteSavedSessions,
     getSessionHistory,
   } = useListingForm({
     existingListing,
@@ -502,6 +597,55 @@ function ListingFormScreen({
       scrollToFirstError(errors);
     },
   });
+
+  const sessionTimes = useSelector(
+    form.store,
+    (state) => state.values.sessionTimes,
+  );
+  // Gone again when the Host removes every imported date
+  const importedRows =
+    workshopImport?.rows.filter((row) =>
+      sessionTimes[row.date]?.includes(row.time),
+    ) ?? [];
+
+  const applyWorkshopImport = (imported: WorkshopImport) => {
+    if (imported.replaces) {
+      const times = imported.schedule?.sessionTimes;
+      if (times) {
+        noteRemovedSessionTimes(
+          importsRef.current
+            .flatMap(({ added }) => added)
+            .filter(({ date, time }) => !times[date]?.includes(time))
+            .map(({ date, time }) => `${date}|${time}`),
+        );
+      }
+      // The swapped-out workshop is not used, even where a date or title matches
+      importsRef.current = [];
+    }
+    noteImported(imported);
+    form.setFieldValue('title', imported.title, { dontValidate: true });
+    clearListingErrors(form, 'title');
+    if (imported.schedule) {
+      const { sessionTimes: times, scheduleConfig } = imported.schedule;
+      form.setFieldValue('sessionTimes', times, { dontValidate: true });
+      form.setFieldValue('scheduleConfig', scheduleConfig, {
+        dontValidate: true,
+      });
+      clearListingErrors(form, 'sessionTimes');
+    }
+    setWorkshopImport(imported);
+  };
+
+  const noteRemovedTimes = (keys: string[]) => {
+    noteRemovedSessionTimes(keys);
+    // A removed date is no longer that import's, even if a later one adds the same time
+    importsRef.current = importsRef.current.map((imported) => ({
+      ...imported,
+      added: imported.added.filter(
+        ({ date, time }) => !keys.includes(`${date}|${time}`),
+      ),
+    }));
+  };
 
   // Covers the click itself: the page flag is set only after the async validation
   const formSubmitting = useSelector(form.store, (state) => state.isSubmitting);
@@ -671,6 +815,28 @@ function ListingFormScreen({
             aria-hidden={activeStep !== 1}
             className="space-y-6"
           >
+            {!isEditMode && (
+              <>
+                <ScheduleImportRow
+                  approved={studioVerificationStatus === 'approved'}
+                  ready={!loadingInitial}
+                  imported={importedRows}
+                  getTitle={() => {
+                    // An unchanged title from the schedule is not one the Host typed
+                    const { title } = form.state.values;
+                    return workshopImport?.fromSchedule &&
+                      title === workshopImport.title
+                      ? ''
+                      : title;
+                  }}
+                  getSchedule={() => form.state.values}
+                  getAdded={() =>
+                    importsRef.current.flatMap(({ added }) => added)
+                  }
+                  onUse={applyWorkshopImport}
+                />
+              </>
+            )}
             <ListingPhotosSection
               sectionRef={photosRef}
               form={form}
@@ -686,6 +852,17 @@ function ListingFormScreen({
               descriptionInputRef={descriptionInputRef}
               form={form}
               activeStudio={activeStudio}
+              importedTitle={
+                workshopImport?.fromSchedule ? workshopImport.title : undefined
+              }
+              afterCategories={
+                importedRows.length > 0 && (
+                  <ImportedDates
+                    rows={importedRows}
+                    onOpen={() => handleStepChange(2)}
+                  />
+                )
+              }
             />
             <div className="h-px bg-border/70" />
             <ListingLocationSection
@@ -708,8 +885,11 @@ function ListingFormScreen({
               maxBookedSeats={maxBookedSeats}
               lockedSessionKeys={lockedSessionKeys}
               refusePassedTimes={loadedListing?.status === 'published'}
-              onRemoveTimes={noteRemovedSessionTimes}
+              onRemoveTimes={noteRemovedTimes}
+              onImported={noteImported}
+              isEditMode={isEditMode}
               upcomingSessionRequired={needsUpcomingSession(loadedListing)}
+              studioVerificationStatus={studioVerificationStatus}
             />
             <div className="h-px bg-border/70" />
             <ListingPricingSection

@@ -1,10 +1,14 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import { DEFAULT_LANGUAGE, isLanguage, type Language } from './language';
-import type { EnglishMessages } from './locales/en';
-import common from './locales/en/common';
-import menu from './locales/en/menu';
-import type { SameKeys } from './locales/shape';
+import {
+  DEFAULT_LANGUAGE,
+  isLanguage,
+  type Language,
+} from '../../shared/i18n/language';
+import type { EnglishMessages } from '../../shared/i18n/locales/en';
+import common from '../../shared/i18n/locales/en/common';
+import menu from '../../shared/i18n/locales/en/menu';
+import type { SameKeys } from '../../shared/i18n/locales/shape';
 
 // Read before anything sets it: the Worker writes "th" here when the flag is on (ADR 0020).
 export const serverLanguage =
@@ -52,7 +56,7 @@ export function registerMessages<N extends Namespace>(
 }
 
 async function loadThaiShell(): Promise<void> {
-  const { th } = await import('./locales/thai-messages');
+  const { th } = await import('../../shared/i18n/locales/thai-messages');
   for (const [namespace, messages] of Object.entries(th)) {
     i18n.addResourceBundle('th', namespace, messages);
   }

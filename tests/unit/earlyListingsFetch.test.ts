@@ -7,7 +7,7 @@ import {
   earlyListingsFetch,
   scriptHashSource,
 } from '../../vite-plugins/earlyListingsFetch';
-import { buildDiscoverListingsParams } from '../../src/services/listingCardQuery';
+import { buildDiscoverListingsParams } from '../../shared/services/listingCardQuery';
 
 type HtmlHook = { handler: (html: string) => string | undefined };
 

@@ -1,4 +1,4 @@
-import type { AnalyticsConsent } from '../types';
+import type { AnalyticsConsent } from '../../shared/types';
 
 // Bump to ask everyone again after the analytics purpose changes
 export const ANALYTICS_CONSENT_VERSION = 1;

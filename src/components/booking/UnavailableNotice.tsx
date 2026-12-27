@@ -2,7 +2,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatPrice } from '../../utils/format';
+import { formatPrice } from '../../../shared/utils/format';
 import type { UnavailableReason } from '../../utils/checkoutAvailability';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { Trans } from 'react-i18next';

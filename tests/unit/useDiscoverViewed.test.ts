@@ -2,7 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnalyticsConsent } from '../../src/types';
+import type { AnalyticsConsent } from '../../shared/types';
 import { createAnalyticsConsent } from '../../src/utils/analyticsConsent';
 
 const track = vi.fn();

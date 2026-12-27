@@ -2,7 +2,7 @@ import {
   DEFAULT_LANGUAGE,
   isLanguage,
   type Language,
-} from '../src/i18n/language';
+} from '../shared/i18n/language';
 import { ANONYMOUS_DISTINCT_ID, evaluateFlags } from './featureFlags';
 import { errorFields, log } from './log';
 import type { RouteContext } from './types';

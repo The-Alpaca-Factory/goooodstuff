@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { changeAppLanguage } from '../../src/i18n/i18n';
 import { hostDurationLabel, hostErrorText } from '../../src/i18n/hostText';
-import th from '../../src/i18n/locales/th/hostErrors';
+import th from '../../shared/i18n/locales/th/hostErrors';
 import {
   buildNewWizardFormValues,
   validatePublishListing,
 } from '../../src/utils/listingForm';
 import { getWalkInSeatError } from '../../src/utils/walkIn';
-import type { Session } from '../../src/types';
+import type { Session } from '../../shared/types';
 
 beforeAll(() => changeAppLanguage('th'));
 afterAll(() => changeAppLanguage('en'));

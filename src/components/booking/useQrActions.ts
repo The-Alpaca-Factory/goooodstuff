@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PromptPayQrConfig } from '../../types';
+import type { PromptPayQrConfig } from '../../../shared/types';
 import { copyTextAfter } from '../../utils/browserActions';
 import { savePromptPayQr } from '../../utils/promptpayQrDownload';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';

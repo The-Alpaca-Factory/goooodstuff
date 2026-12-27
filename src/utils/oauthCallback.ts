@@ -1,5 +1,8 @@
 import { authErrorText } from './authErrorText';
-import { appendRedirectQuery, parseSafeRedirectPath } from './navigation';
+import {
+  appendRedirectQuery,
+  parseSafeRedirectPath,
+} from '../../shared/utils/navigation';
 
 const ERROR_PARAMS = ['error', 'error_code', 'error_description'];
 

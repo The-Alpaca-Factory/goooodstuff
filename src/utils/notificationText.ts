@@ -1,10 +1,10 @@
-import english from '../i18n/locales/en/notifications';
-import type { Language } from '../i18n/language';
+import english from '../../shared/i18n/locales/en/notifications';
+import type { Language } from '../../shared/i18n/language';
 import {
   formatReviewDate,
   formatStudioTimestamp,
   formatTimeAgo,
-} from './format';
+} from '../../shared/utils/format';
 export { formatUnreadBadge } from './unreadBadge';
 
 export interface NotificationItem {

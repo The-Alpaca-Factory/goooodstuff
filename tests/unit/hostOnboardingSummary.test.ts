@@ -3,7 +3,7 @@ import {
   buildHostSummaryPills,
   getHostFirstName,
 } from '../../src/utils/hostOnboardingSummary';
-import { ALL_CATEGORIES } from '../../src/data/listings';
+import { ALL_CATEGORIES } from '../../shared/data/listings';
 
 describe('buildHostSummaryPills', () => {
   it('puts the area first, then categories, then custom categories', () => {

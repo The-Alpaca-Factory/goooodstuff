@@ -11,7 +11,7 @@ import type {
   DbBookingStatus,
   LiveBooking,
 } from '../../src/services/bookingsService';
-import type { BookingTab } from '../../src/types';
+import type { BookingTab } from '../../shared/types';
 import { makeBooking } from './fixtures';
 
 (

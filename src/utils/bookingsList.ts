@@ -1,4 +1,4 @@
-import type { BookingTab } from '../types';
+import type { BookingTab } from '../../shared/types';
 
 export function countBookingsByTab(
   bookings: Array<{ status: BookingTab }>,

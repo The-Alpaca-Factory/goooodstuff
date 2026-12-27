@@ -5,7 +5,7 @@ import type { Plugin } from 'vite';
 import {
   PUBLIC_LISTINGS_VIEW,
   buildDiscoverListingsParams,
-} from '../src/services/listingCardQuery';
+} from '../shared/services/listingCardQuery';
 
 export function buildEarlyListingsScript(
   supabaseUrl: string | undefined,

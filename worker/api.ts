@@ -6,7 +6,7 @@ import { validator } from 'hono/validator';
 import {
   readLanguageCookie,
   serializeLanguageCookie,
-} from '../src/i18n/language';
+} from '../shared/i18n/language';
 import { readBearerToken, verifyAccessToken } from './auth';
 import { apiError, jsonResponse, MAX_BODY_BYTES } from './http';
 import { reportError } from './errorTracking';

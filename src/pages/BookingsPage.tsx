@@ -26,7 +26,7 @@ import { useGuestCancel } from '../components/booking/useGuestCancel';
 import { requiresUserSignIn } from '../utils/authStatus';
 import { useUserChangeKey } from '../hooks/useUserChangeKey';
 import { countBookingsByTab, filterBookingsByTab } from '../utils/bookingsList';
-import type { Booking, BookingTab } from '../types';
+import type { Booking, BookingTab } from '../../shared/types';
 import { useBookingTranslation } from '../i18n/useBookingTranslation';
 import { usePageTitle } from '../hooks/usePageTitle';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getActivityImageSrcSet } from '../../src/utils/responsiveImage';
+import { getActivityImageSrcSet } from '../../shared/utils/responsiveImage';
 
 describe('getActivityImageSrcSet', () => {
   it('builds a srcset for preset photos', () => {

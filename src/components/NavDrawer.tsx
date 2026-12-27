@@ -26,7 +26,7 @@ import { formatUnreadBadge } from '../utils/unreadBadge';
 import {
   createNotificationsNavState,
   getNotificationsOriginForPath,
-} from '../utils/navigation';
+} from '../../shared/utils/navigation';
 import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
 import { useInstall } from '../pwa/useInstall';

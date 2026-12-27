@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatYouthNoteText } from '../../src/utils/format';
+import { formatYouthNoteText } from '../../shared/utils/format';
 
 describe('formatYouthNoteText', () => {
   it.each([

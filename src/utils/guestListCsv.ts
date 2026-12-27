@@ -1,7 +1,7 @@
 import { guestDisplayName } from './guestName';
 import { isLiveBooking } from '../services/bookingDisplay';
 import type { HostGuestBooking } from '../services/hostGuestsService';
-import type { Booking } from '../types';
+import type { Booking } from '../../shared/types';
 
 export function escapeCsvField(
   value: string | number | undefined | null,

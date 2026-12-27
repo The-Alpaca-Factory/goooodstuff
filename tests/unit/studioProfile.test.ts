@@ -7,7 +7,7 @@ import {
   updateStudioProfile,
 } from '../../src/services/studioService';
 import { loadInitialState, STORAGE_KEY } from '../../src/store/persistedState';
-import type { UserProfile } from '../../src/types';
+import type { UserProfile } from '../../shared/types';
 import {
   applyStudioProfileUpdateToUserProfile,
   buildInitialStudioProfileForm,

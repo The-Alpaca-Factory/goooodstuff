@@ -4,8 +4,8 @@ import { guestDisplayName } from '../../src/utils/guestName';
 import {
   hostSlipBadge,
   type SlipCheckSummary,
-} from '../../src/utils/slipCheck';
-import type { Booking } from '../../src/types';
+} from '../../shared/utils/slipCheck';
+import type { Booking } from '../../shared/types';
 import type { DbBookingStatus } from '../../src/services/bookingsService';
 import type { HostGuestBooking } from '../../src/services/hostGuestsService';
 import { makeBooking } from './fixtures';

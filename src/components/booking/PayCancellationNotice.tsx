@@ -1,5 +1,5 @@
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
-import type { CancellationPolicy } from '../../types';
+import type { CancellationPolicy } from '../../../shared/types';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 export function PayCancellationNotice({

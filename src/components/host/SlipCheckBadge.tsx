@@ -4,7 +4,7 @@ import {
   CircleHelp,
   ShieldAlert,
 } from 'lucide-react';
-import type { SlipBadge } from '../../utils/slipCheck';
+import type { SlipBadge } from '../../../shared/utils/slipCheck';
 import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 import { hostErrorText } from '../../i18n/hostText';
 

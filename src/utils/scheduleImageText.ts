@@ -1,5 +1,9 @@
+import type { FontChoice } from './scheduleStyle';
+
+export type FontFamily = FontChoice | 'logo';
+
 export interface FontSpec {
-  family: 'display' | 'sans' | 'logo';
+  family: FontFamily;
   weight: 400 | 600 | 700;
   size: number;
 }
@@ -88,32 +92,6 @@ export function wrapText(
   return [...lines.slice(0, maxLines - 1), kept.join('').trimEnd() + tail];
 }
 
-// The address is never cut, so it breaks after a slash, or anywhere when it must
-export function wrapAddress(
-  measure: Measure,
-  address: string,
-  font: FontSpec,
-  width: number,
-): string[] {
-  const pieces = address
-    .split(/(?<=[/.-])/)
-    .flatMap((piece) =>
-      measure(piece, font) <= width ? [piece] : clusters(piece),
-    );
-  const lines: string[] = [];
-  let line = '';
-  for (const piece of pieces) {
-    if (!line || measure(line + piece, font) <= width) {
-      line += piece;
-    } else {
-      lines.push(line);
-      line = piece;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
 // Makes the font smaller until one line fits
 export function fitFont(
   measure: Measure,
@@ -125,4 +103,25 @@ export function fitFont(
   return wide <= width
     ? font
     : { ...font, size: Math.floor((font.size * width) / wide) };
+}
+
+// Makes the font smaller until the text fits its lines, and cuts it only at the smallest size
+export function fitLines(
+  measure: Measure,
+  text: string,
+  font: FontSpec,
+  width: number,
+  maxLines: number,
+  minSize: number,
+): { font: FontSpec; lines: string[] } {
+  for (let { size } = font; size > minSize; size -= 1) {
+    const smaller = { ...font, size };
+    const lines = wrapText(measure, text, smaller, width, Infinity);
+    if (lines.length <= maxLines) return { font: smaller, lines };
+  }
+  const smallest = { ...font, size: minSize };
+  return {
+    font: smallest,
+    lines: wrapText(measure, text, smallest, width, maxLines),
+  };
 }

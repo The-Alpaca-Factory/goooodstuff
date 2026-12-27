@@ -48,8 +48,8 @@ import { SlipCheckPanel } from '../components/booking/SlipCheckPanel';
 import {
   createListingNavState,
   getNotificationsReturn,
-} from '../utils/navigation';
-import type { Booking } from '../types';
+} from '../../shared/utils/navigation';
+import type { Booking } from '../../shared/types';
 import { useBookingTranslation } from '../i18n/useBookingTranslation';
 import { eligibilityText } from '../components/booking/bookingText';
 import { usePageTitle } from '../hooks/usePageTitle';

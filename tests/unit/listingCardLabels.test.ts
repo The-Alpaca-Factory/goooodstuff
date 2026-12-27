@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   getRemainingSeatsLabel,
   getSessionLabelForDate,
-} from '../../src/utils/listingCardLabels';
-import type { Session } from '../../src/types';
+} from '../../shared/utils/listingCardLabels';
+import type { Session } from '../../shared/types';
 import { makeWorkshop } from './fixtures';
 
 function session(overrides: Partial<Session>): Session {

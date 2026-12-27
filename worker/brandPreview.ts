@@ -1,5 +1,5 @@
-import type { Language } from '../src/i18n/language';
-import { BRAND_TITLE } from '../src/utils/pageTitle';
+import type { Language } from '../shared/i18n/language';
+import { BRAND_TITLE } from '../shared/utils/pageTitle';
 import { previewImage, withPreview, type PagePreview } from './preview';
 
 // The English text is the description in index.html

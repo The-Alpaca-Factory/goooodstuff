@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ALL_CATEGORIES } from '../data/listings';
+import { ALL_CATEGORIES } from '../../shared/data/listings';
 import { useAuthSession, useAccount } from './auth';
 import { setAnalyticsConsent } from '../services/analytics';
 import { hasAnalyticsConsent } from '../utils/analyticsConsent';
-import type { ListingCategory } from '../types';
+import type { ListingCategory } from '../../shared/types';
 import {
   DEFAULT_PROFILE,
   loadInitialState,

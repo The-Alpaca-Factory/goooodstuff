@@ -1,6 +1,6 @@
 import type { HostListingBookingSummary } from '../services/hostGuestsService';
 import type { StudioRow } from '../lib/supabase';
-import type { Listing } from '../types';
+import type { Listing } from '../../shared/types';
 import {
   buildWizardFormValuesFromListing,
   getFirstWizardErrorStep,

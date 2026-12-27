@@ -5,7 +5,7 @@ import { useAuthSession } from '../../store/auth';
 import { PRIVATE_QR_BUCKET } from '../../services/paymentQrService';
 import { useQrImageLink } from '../../hooks/useQrImageLink';
 import { QrImage } from '../QrImage';
-import type { PromptPayQrConfig } from '../../types';
+import type { PromptPayQrConfig } from '../../../shared/types';
 import {
   describePromptPayTarget,
   promptPayIdMirror,

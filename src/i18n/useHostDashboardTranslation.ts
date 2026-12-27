@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import './hostText';
 import { registerMessages } from './i18n';
-import hostDashboard from './locales/en/hostDashboard';
+import hostDashboard from '../../shared/i18n/locales/en/hostDashboard';
 
 registerMessages(
   'hostDashboard',
   hostDashboard,
-  () => import('./locales/th/hostDashboard'),
+  () => import('../../shared/i18n/locales/th/hostDashboard'),
 );
 
 export const useHostDashboardTranslation = () =>

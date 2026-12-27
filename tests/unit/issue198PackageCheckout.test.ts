@@ -5,7 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../src/lib/queryClient';
-import type { Listing, Session } from '../../src/types';
+import type { Listing, Session } from '../../shared/types';
 import { makeBooking, makeWorkshop } from './fixtures';
 
 (

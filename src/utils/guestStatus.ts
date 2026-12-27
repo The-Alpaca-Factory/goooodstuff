@@ -1,8 +1,8 @@
-import type { Booking } from '../types';
+import type { Booking } from '../../shared/types';
 import { type DbBookingStatus } from '../services/bookingsService';
 import { isLiveBooking } from '../services/bookingDisplay';
 import type { HostGuestBooking } from '../services/hostGuestsService';
-import { hostSlipBadge, type SlipBadge } from './slipCheck';
+import { hostSlipBadge, type SlipBadge } from '../../shared/utils/slipCheck';
 
 export type GuestStatusCode = DbBookingStatus | null;
 

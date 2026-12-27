@@ -13,7 +13,7 @@ import {
   updateCheckout,
   type CheckoutPorts,
 } from '../../../src/checkout/checkout';
-import { createListingNavState } from '../../../src/utils/navigation';
+import { createListingNavState } from '../../../shared/utils/navigation';
 import { MemoryStorage } from '../fakes/memoryStorage';
 
 const PAY = '/listings/yoga/pay';

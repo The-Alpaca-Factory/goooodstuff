@@ -7,7 +7,7 @@ import { DeleteListingModal } from '../../src/components/host/DeleteListingModal
 import { GuestSummaryPanel } from '../../src/components/host/GuestSummaryPanel';
 import { HostListingCard } from '../../src/components/host/HostListingCard';
 import i18n from '../../src/i18n/i18n';
-import type { Listing } from '../../src/types';
+import type { Listing } from '../../shared/types';
 import { makeWorkshop } from './fixtures';
 
 (

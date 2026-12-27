@@ -3,9 +3,9 @@ import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { ChevronRight, Compass, Heart, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { LoadingScreen } from '../LoadingScreen';
-import { formatDuration, formatPrice } from '../../utils/format';
-import { createListingNavState } from '../../utils/navigation';
-import type { Listing } from '../../types';
+import { formatDuration, formatPrice } from '../../../shared/utils/format';
+import { createListingNavState } from '../../../shared/utils/navigation';
+import type { Listing } from '../../../shared/types';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface SavedListingsSectionProps {

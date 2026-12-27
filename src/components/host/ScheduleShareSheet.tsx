@@ -19,6 +19,8 @@ const TITLES = {
 
 interface ScheduleShareSheetProps {
   slug: string;
+  studioId: string;
+  userId: string;
   onShareLink: () => void;
   // Must be stable, or the focus moves on every render
   onClose: () => void;
@@ -26,6 +28,8 @@ interface ScheduleShareSheetProps {
 
 export function ScheduleShareSheet({
   slug,
+  studioId,
+  userId,
   onShareLink,
   onClose,
 }: ScheduleShareSheetProps) {
@@ -33,6 +37,13 @@ export function ScheduleShareSheet({
   const panelRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [view, setView] = useState<'menu' | 'text' | 'image'>('menu');
+  const [editing, setEditing] = useState(false);
+  // Set while the style editor is open, which can have changes to lose
+  const cancelEditor = useRef<(() => void) | null>(null);
+  const requestClose = useCallback(() => {
+    if (cancelEditor.current) cancelEditor.current();
+    else onClose();
+  }, [onClose]);
   const focusTitle = useCallback(() => titleRef.current?.focus(), []);
 
   useEffect(() => {
@@ -40,7 +51,7 @@ export function ScheduleShareSheet({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        requestClose();
         return;
       }
       if (e.key !== 'Tab' || !panelRef.current) return;
@@ -66,12 +77,12 @@ export function ScheduleShareSheet({
       window.removeEventListener('keydown', onKeyDown, true);
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, [requestClose]);
 
   // After the effect above, so it saves the opener before the focus moves in
   useEffect(() => {
     titleRef.current?.focus();
-  }, [view]);
+  }, [view, editing]);
 
   const rows = [
     {
@@ -106,28 +117,30 @@ export function ScheduleShareSheet({
           type="button"
           tabIndex={-1}
           aria-label={t('common:close')}
-          onClick={onClose}
+          onClick={requestClose}
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         />
         <div
           ref={panelRef}
-          className="relative z-10 max-h-[90dvh] w-full overflow-y-auto rounded-t-[28px] bg-background px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl"
+          className={`relative z-10 w-full bg-background shadow-2xl ${editing ? 'flex h-dvh flex-col pt-[env(safe-area-inset-top)]' : 'max-h-[90dvh] overflow-y-auto rounded-t-[28px] px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]'}`}
         >
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('scheduleShare.close')}
-            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition active:scale-95"
-          >
-            <X size={17} aria-hidden="true" />
-          </button>
+          {!editing && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('scheduleShare.close')}
+              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition active:scale-95"
+            >
+              <X size={17} aria-hidden="true" />
+            </button>
+          )}
           <h2
             id="schedule-share-title"
             ref={titleRef}
             tabIndex={-1}
-            className="gs-title pr-10 text-[26px] text-foreground outline-none"
+            className={`gs-title text-foreground outline-none ${editing ? 'shrink-0 py-4 text-center text-[24px]' : 'pr-10 text-[26px]'}`}
           >
-            {t(`scheduleShare.${TITLES[view]}`)}
+            {t(`scheduleShare.${editing ? 'customizeTitle' : TITLES[view]}`)}
           </h2>
           {view === 'menu' ? (
             <ul className="mt-4 space-y-2">
@@ -161,7 +174,15 @@ export function ScheduleShareSheet({
                 </p>
               }
             >
-              <ScheduleImageView slug={slug} onFocusLost={focusTitle} />
+              <ScheduleImageView
+                slug={slug}
+                studioId={studioId}
+                userId={userId}
+                editing={editing}
+                onEditing={setEditing}
+                cancelEditor={cancelEditor}
+                onFocusLost={focusTitle}
+              />
             </Suspense>
           )}
         </div>

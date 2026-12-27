@@ -1,10 +1,10 @@
 import { useLanguage } from '../../i18n/useLanguage';
-import type { SelectedBookingOption } from '../../types';
+import type { SelectedBookingOption } from '../../../shared/types';
 import {
   formatDateShort,
   formatPartySummary,
   formatPrice,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 
 interface PaySummaryBarProps {
   title: string;

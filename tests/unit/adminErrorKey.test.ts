@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adminErrorKey } from '../../src/components/admin/adminErrorKey';
-import en from '../../src/i18n/locales/en/admin';
+import en from '../../shared/i18n/locales/en/admin';
 
 describe('adminErrorKey', () => {
   it('returns the key whose English text is the known message', () => {

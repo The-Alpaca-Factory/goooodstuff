@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ExternalLink, RotateCcw, SearchX, Users } from 'lucide-react';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
-import type { Booking, Listing } from '../../types';
-import { createListingNavState } from '../../utils/navigation';
+import type { Booking, Listing } from '../../../shared/types';
+import { createListingNavState } from '../../../shared/utils/navigation';
 import { GuestRowCard } from './GuestRowCard';
 import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 

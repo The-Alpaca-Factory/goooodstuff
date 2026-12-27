@@ -1,5 +1,5 @@
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
-import { LANGUAGES, type Language } from '../../i18n/language';
+import { LANGUAGES, type Language } from '../../../shared/i18n/language';
 import { useLanguageChoice } from '../../i18n/useLanguageChoice';
 import { useLanguageSettingEnabled } from '../../i18n/useLanguageSettingEnabled';
 

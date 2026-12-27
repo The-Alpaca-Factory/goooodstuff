@@ -1,4 +1,4 @@
-import type { PromptPayQrConfig } from '../types';
+import type { PromptPayQrConfig } from '../../shared/types';
 
 export interface ShownQrState {
   // The QR on screen, whose ID goes with the Booking

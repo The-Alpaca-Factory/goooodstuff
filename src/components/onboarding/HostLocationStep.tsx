@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react';
 import { ArrowRight, Loader2 } from 'lucide-react';
-import type { StudioAddress } from '../../types';
+import type { StudioAddress } from '../../../shared/types';
 import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 
 export interface HostLocationStepProps {

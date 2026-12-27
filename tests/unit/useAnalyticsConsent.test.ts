@@ -16,7 +16,7 @@ vi.mock('../../src/services/analytics', () => ({
 import { useAnalyticsConsent } from '../../src/store/useAnalyticsConsent';
 import type { PersistedState } from '../../src/store/persistedState';
 import { createAnalyticsConsent } from '../../src/utils/analyticsConsent';
-import type { AnalyticsConsent } from '../../src/types';
+import type { AnalyticsConsent } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

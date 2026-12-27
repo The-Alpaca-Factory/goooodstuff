@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
-import { formatCancellationPolicyLabel } from '../../src/data/listings';
+import { formatCancellationPolicyLabel } from '../../shared/data/listings';
 import {
   fetchBookingHostContact,
   mapDbBookingToLiveBooking,

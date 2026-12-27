@@ -18,7 +18,7 @@ import {
   fetchMyStudio,
   type FetchMyStudioResult,
 } from '../services/studioService';
-import type { Listing } from '../types';
+import type { Listing } from '../../shared/types';
 
 export type HostStudioData = Omit<FetchMyStudioResult, 'error'>;
 export type HostListingsData = Omit<FetchMyStudioListingsResult, 'error'>;

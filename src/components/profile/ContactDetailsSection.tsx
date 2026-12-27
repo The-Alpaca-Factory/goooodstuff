@@ -4,7 +4,7 @@ import { useForm } from '@tanstack/react-form';
 import { Link } from 'react-router-dom';
 import { Check, LogIn, Phone } from 'lucide-react';
 import { buildContactUpdate } from '../../utils/profileDetails';
-import type { UserProfile } from '../../types';
+import type { UserProfile } from '../../../shared/types';
 
 interface ContactDetailsSectionProps {
   profile: UserProfile;

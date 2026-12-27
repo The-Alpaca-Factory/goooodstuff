@@ -81,6 +81,14 @@ _Avoid_: Home, Explore, Feed
 The public page of one **Studio** that lists the upcoming **Sessions** of all its **Published** **Listings**.
 _Avoid_: Timetable, Calendar, Studio page
 
+**Schedule Image**:
+A picture of the **Studio Schedule**, as a list or a calendar, that a **Host** makes in **Host Studio** to post on social media.
+_Avoid_: Poster, Story, Flyer
+
+**Schedule Image Style**:
+The fonts, colors, layout and details that a **Host** chooses for the **Schedule Images** of their **Studio**. One is saved for each **Studio**.
+_Avoid_: Theme, Template, Design
+
 **Interests**:
 The **Categories** a **Guest** picks during onboarding to personalize **Discover**.
 
@@ -237,6 +245,10 @@ _Avoid_: Chargeback, Platform refund
 The unit that pays for one AI feature run by a **Host**, such as a schedule import. A **Host** with an **Approved** **Studio** gets 10 each calendar month (Asia/Bangkok), plus any a **Platform Admin** grants. Monthly ones are used first and unused ones expire; granted ones carry over. A schedule import spends one only when it finds an upcoming date. AI Credits are not money and cannot be bought.
 _Avoid_: Token, Quota, Coin
 
+**Schedule Import**:
+A **Host** adding dates to a **Listing** from one picture or pasted text of a schedule, read by AI. The **Host** reviews the dates first. It adds Fixed Dates to the form, and on a new **Listing** it can also fill in the title. Nothing is saved until the **Host** saves or publishes the **Listing**. Buttons say "Import", and the offer on a new **Listing** says "Import your workshops", because one schedule often holds several.
+_Avoid_: Scan, Upload schedule, AI scheduler
+
 ## Thai terms
 
 The Thai word for each term that people see in the app. Use these words in every Thai message, so one thing has one name on every screen. Terms that people never see, such as **PromptPay Target**, have no Thai word. Stored values stay in English.
@@ -270,6 +282,8 @@ Verification Status: Unverified = ยังไม่ได้ตรวจสอ�
 | English               | Thai              |
 | --------------------- | ----------------- |
 | Studio Schedule       | ตารางรอบ          |
+| Schedule Image        | รูปตารางรอบ        |
+| Schedule Image Style  | สไตล์รูปตารางรอบ    |
 | Interests             | ความสนใจ          |
 | Favorite Neighborhood | ย่านโปรด           |
 | For You               | สำหรับคุณ           |
@@ -336,9 +350,10 @@ Short forms, only for a small chip such as on a Host Listing card: Free Cancella
 
 ### AI features
 
-| English   | Thai     |
-| --------- | -------- |
-| AI Credit | เครดิต AI |
+| English         | Thai                                                              |
+| --------------- | ----------------------------------------------------------------- |
+| AI Credit       | เครดิต AI                                                          |
+| Schedule Import | การนำเข้าตาราง (button: นำเข้า; on a new Listing: นำเข้ากิจกรรมของคุณ) |
 
 ### Stays in English
 

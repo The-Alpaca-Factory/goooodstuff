@@ -2,7 +2,7 @@ import {
   isTikTokHost,
   parseListingVideoUrl,
   parseTikTokVideoPath,
-} from '../../src/utils/listingVideo';
+} from '../../shared/utils/listingVideo';
 import { apiError, jsonResponse } from '../http';
 import { log } from '../log';
 import type { RouteContext } from '../types';

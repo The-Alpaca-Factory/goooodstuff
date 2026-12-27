@@ -16,8 +16,8 @@ import {
 } from '../../utils/listingForm';
 import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
 import type { LoadedSession } from '../../services/hostListingsService';
-import { extractBangkokDateAndTime } from '../../data/listings';
-import type { Listing, ListingStatus, Session } from '../../types';
+import { extractBangkokDateAndTime } from '../../../shared/data/listings';
+import type { Listing, ListingStatus, Session } from '../../../shared/types';
 import { hostErrorText } from '../../i18n/hostText';
 
 interface UseListingFormArgs {
@@ -156,7 +156,7 @@ export function useListingForm({
     for (const key of keys) removedTimesRef.current.add(key);
   };
 
-  // What a save that failed part way added is this form's own, so a retry can change or remove it
+  // What a save added is this form's own, so a later save can change or remove it
   const noteNewSessions = (
     inserted: Session[] = [],
     unconfirmed: LoadedSession[] = [],
@@ -180,6 +180,27 @@ export function useListingForm({
     );
   };
 
+  // `removed` is what the save was sent: one noted while it ran waits for the next save
+  const noteSavedSessions = (
+    sessionTimes: ListingWizardValues['sessionTimes'],
+    removed: string[] = [],
+    inserted: Session[] = [],
+  ) => {
+    const isSaved = ({ startsAt }: LoadedSession) => {
+      const { dateIso, time } = extractBangkokDateAndTime(startsAt);
+      return Boolean(sessionTimes[dateIso]?.includes(time));
+    };
+    setLoadedListing(
+      (prev) =>
+        prev && {
+          ...prev,
+          sessions: [...(prev.sessions ?? []).filter(isSaved), ...inserted],
+        },
+    );
+    unconfirmedRef.current = unconfirmedRef.current.filter(isSaved);
+    for (const key of removed) removedTimesRef.current.delete(key);
+  };
+
   const getSessionHistory = () => ({
     loadedSessions: loadedListing?.sessions && [
       ...loadedListing.sessions.map(({ id, startsAt }) => ({ id, startsAt })),
@@ -196,6 +217,7 @@ export function useListingForm({
     loadedListing,
     noteRemovedSessionTimes,
     noteNewSessions,
+    noteSavedSessions,
     getSessionHistory,
   };
 }

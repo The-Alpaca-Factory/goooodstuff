@@ -5,7 +5,7 @@ import {
   type StudioPublicRow,
   type StudioRow,
 } from '../lib/supabase';
-import type { Language } from '../i18n/language';
+import type { Language } from '../../shared/i18n/language';
 import { attachStudioPrivateFieldsToOne } from './studioPrivateFields';
 
 export interface ProfileDbPatch {

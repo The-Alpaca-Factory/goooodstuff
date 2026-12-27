@@ -11,12 +11,12 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import type { Booking } from '../../types';
+import type { Booking } from '../../../shared/types';
 import {
   formatDateShort,
   formatPartySummary,
   formatPrice,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 import { type LiveBooking } from '../../services/bookingsService';
 import {
   formatBookingPaymentLabel,

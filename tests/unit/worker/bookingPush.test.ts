@@ -11,7 +11,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
 import {
   NOTIFICATION_KINDS,
   isNotificationKind,
-} from '../../../src/pwa/notificationKinds';
+} from '../../../shared/pwa/notificationKinds';
 import { PUSH_KINDS, buildBookingPushes } from '../../../worker/bookingPush';
 import {
   BOOKING_LIFECYCLE_EVENTS,

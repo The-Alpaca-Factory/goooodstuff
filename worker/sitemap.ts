@@ -1,6 +1,6 @@
-import { PUBLIC_LISTINGS_VIEW } from '../src/services/listingCardQuery';
-import { isPubliclyVisibleListingRow } from '../src/services/listingCardMapper';
-import { getListingPath } from '../src/utils/navigation';
+import { PUBLIC_LISTINGS_VIEW } from '../shared/services/listingCardQuery';
+import { isPubliclyVisibleListingRow } from '../shared/services/listingCardMapper';
+import { getListingPath } from '../shared/utils/navigation';
 import { DISCOVER_PATH } from './discover';
 import { errorFields, log } from './log';
 import { STUDIOS_PREFIX } from './studio';

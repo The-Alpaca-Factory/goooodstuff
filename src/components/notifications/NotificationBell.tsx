@@ -5,7 +5,7 @@ import { useUnreadNotificationCount } from '../../hooks/useNotifications';
 import {
   createNotificationsNavState,
   type NotificationsOrigin,
-} from '../../utils/navigation';
+} from '../../../shared/utils/navigation';
 import { formatUnreadBadge } from '../../utils/unreadBadge';
 import { useTranslation } from 'react-i18next';
 

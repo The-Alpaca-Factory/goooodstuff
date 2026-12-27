@@ -14,7 +14,7 @@ import {
   parseSafeRedirectPath,
   resolveAuthRedirect,
   getGuestDetails,
-} from '../../src/utils/navigation';
+} from '../../shared/utils/navigation';
 
 describe('getActivityOrigin', () => {
   it.each(['/discover', '/profile', '/bookings', '/host'] as const)(

@@ -3,7 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { usePageTitle } from '../../src/hooks/usePageTitle';
-import { BRAND_TITLE, pageTitle } from '../../src/utils/pageTitle';
+import { BRAND_TITLE, pageTitle } from '../../shared/utils/pageTitle';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

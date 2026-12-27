@@ -1,4 +1,4 @@
-import type { Listing, Session } from '../types';
+import type { Listing, Session } from '../../shared/types';
 
 export interface SelectedPackageOption {
   id: string;

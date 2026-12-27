@@ -1,7 +1,7 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { Minus, Plus } from 'lucide-react';
-import { formatPrice, formatPriceEach } from '../../utils/format';
-import type { Listing } from '../../types';
+import { formatPrice, formatPriceEach } from '../../../shared/utils/format';
+import type { Listing } from '../../../shared/types';
 import type { OptionQuantities } from '../../utils/bookingOptions';
 import { PackageOptionsSteppers } from '../booking/PackageOptionsSteppers';
 import type { WalkInFormApi } from './useWalkInForm';

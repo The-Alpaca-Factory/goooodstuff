@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Session } from '../../src/types';
+import type { Session } from '../../shared/types';
 import {
   isSessionOpen,
   pickCheckoutDate,

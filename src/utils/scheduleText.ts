@@ -1,13 +1,14 @@
-import { getBangkokDateIso } from '../data/listings';
-import type { Language } from '../i18n/language';
+import { getBangkokDateIso } from '../../shared/data/listings';
+import type { Language } from '../../shared/i18n/language';
 import type { StudioSchedule } from '../services/studioScheduleService';
 import { isSessionOpen } from './bookingSessionSelection';
 import {
   formatDayMonth,
   formatDayRange,
+  formatListingPriceLabel,
   parseIsoDate,
   toIsoDate,
-} from './format';
+} from '../../shared/utils/format';
 import { addDays } from './scheduleWindows';
 
 const MAX_MONTHS = 3;
@@ -22,11 +23,18 @@ export interface ScheduleRange {
 export interface ScheduleDay {
   dateIso: string;
   label: string;
-  sessions: { id: string; time: string; title: string; full: boolean }[];
+  sessions: {
+    id: string;
+    time: string;
+    title: string;
+    // As Discover shows it
+    price: string;
+    full: boolean;
+  }[];
 }
 
 // The read can be older than a Session's start, so this checks again
-function upcomingSessions(schedule: StudioSchedule, now: Date) {
+export function upcomingSessions(schedule: StudioSchedule, now: Date) {
   return schedule.listings
     .flatMap((listing) =>
       (listing.sessions ?? []).map((session) => ({ listing, session })),
@@ -66,6 +74,7 @@ export function groupScheduleDays(
       id: session.id,
       time: session.startTime,
       title: listing.title,
+      price: formatListingPriceLabel(listing, language),
       full: !isSessionOpen(session),
     });
   }

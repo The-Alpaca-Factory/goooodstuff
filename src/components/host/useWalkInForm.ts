@@ -4,7 +4,7 @@ import { useForm, useSelector } from '@tanstack/react-form';
 import { track } from '../../services/analytics';
 import { useRefreshSeats } from './useRefreshSeats';
 import { useAppStore } from '../../store/appStore';
-import type { Booking, Listing, Session } from '../../types';
+import type { Booking, Listing, Session } from '../../../shared/types';
 import {
   getTotalOptionSeats,
   optionQuantitiesToInputs,

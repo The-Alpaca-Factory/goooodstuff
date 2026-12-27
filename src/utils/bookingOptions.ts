@@ -2,7 +2,7 @@ import type {
   PricingOption,
   SelectedBookingOption,
   SelectedBookingOptionInput,
-} from '../types';
+} from '../../shared/types';
 
 export type OptionQuantities = Record<string, number>;
 

@@ -1,6 +1,6 @@
 import { useLanguage } from '../../i18n/useLanguage';
-import { formatDateShort } from '../../utils/format';
-import type { Session } from '../../types';
+import { formatDateShort } from '../../../shared/utils/format';
+import type { Session } from '../../../shared/types';
 import { isSessionOpen } from '../../utils/bookingSessionSelection';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 

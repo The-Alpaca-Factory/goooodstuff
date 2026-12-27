@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFeatureFlagAnswer } from '../hooks/useFeatureFlag';
 import { changeAppLanguage } from '../i18n/i18n';
-import { isLanguage } from '../i18n/language';
+import { isLanguage } from '../../shared/i18n/language';
 import {
   recordLanguageChoice,
   renewLanguageCookie,

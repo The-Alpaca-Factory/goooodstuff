@@ -4,7 +4,7 @@ import {
   GUEST_NAME_MAX,
   GUEST_NOTE_MAX,
 } from '../../utils/guestDetails';
-import type { Booking, Listing } from '../../types';
+import type { Booking, Listing } from '../../../shared/types';
 import { useWalkInForm } from './useWalkInForm';
 import { WalkInParticipants } from './WalkInParticipants';
 import { WalkInSessionPicker } from './WalkInSessionPicker';

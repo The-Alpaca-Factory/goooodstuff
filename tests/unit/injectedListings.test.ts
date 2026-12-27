@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { INJECTED_LISTINGS_ELEMENT_ID } from '../../src/services/listingCardQuery';
+import { INJECTED_LISTINGS_ELEMENT_ID } from '../../shared/services/listingCardQuery';
 import {
   readInjectedListings,
   resetInjectedListingsForTests,

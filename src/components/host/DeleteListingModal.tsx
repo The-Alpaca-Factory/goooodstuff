@@ -4,8 +4,8 @@ import { Trash2, X } from 'lucide-react';
 import { Trans } from 'react-i18next';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import type { HostListingBookingSummary } from '../../services/hostGuestsService';
-import type { Listing } from '../../types';
-import { formatListingPriceLabel } from '../../utils/format';
+import type { Listing } from '../../../shared/types';
+import { formatListingPriceLabel } from '../../../shared/utils/format';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';
 
 interface DeleteListingModalProps {

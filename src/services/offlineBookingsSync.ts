@@ -1,4 +1,4 @@
-import { extractBangkokDateAndTime } from '../data/listings';
+import { extractBangkokDateAndTime } from '../../shared/data/listings';
 import {
   OFFLINE_RETENTION_MS,
   isOfflineStatus,

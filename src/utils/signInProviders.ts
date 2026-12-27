@@ -1,5 +1,5 @@
 import type { OAuthLoginMethod } from '../checkout/checkout';
-import type { FeatureFlags } from '../lib/featureFlags';
+import type { FeatureFlags } from '../../shared/lib/featureFlags';
 
 const STORAGE_KEY = 'goooodstuff_sign_in_providers';
 

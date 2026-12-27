@@ -2,7 +2,7 @@ import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';
 import { MapPin } from 'lucide-react';
 import { FAVORITE_NEIGHBORHOODS } from '../../utils/personalization';
-import type { UserProfile } from '../../types';
+import type { UserProfile } from '../../../shared/types';
 
 interface NeighborhoodsSectionProps {
   profile: UserProfile;

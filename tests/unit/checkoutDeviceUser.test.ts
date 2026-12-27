@@ -57,7 +57,7 @@ import { saveGuestHandoff } from '../../src/checkout/guestHandoff';
 import {
   createListingNavState,
   getGuestDetails,
-} from '../../src/utils/navigation';
+} from '../../shared/utils/navigation';
 
 let root: Root;
 let signOutAuth: () => Promise<void>;
@@ -161,7 +161,7 @@ describe('sign-out chosen in the app (#784)', () => {
     const guest = { name: 'Typed later' };
     const state = createListingNavState('/discover', guest);
     vi.resetModules();
-    const reloaded = await import('../../src/utils/navigation');
+    const reloaded = await import('../../shared/utils/navigation');
     expect(reloaded.getGuestDetails(state)).toEqual(guest);
   });
 

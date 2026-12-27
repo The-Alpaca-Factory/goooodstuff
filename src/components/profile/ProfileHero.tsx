@@ -1,7 +1,7 @@
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { Compass, ShieldCheck, Store, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { UserProfile } from '../../types';
+import type { UserProfile } from '../../../shared/types';
 
 interface ProfileHeroProps {
   profile: UserProfile;

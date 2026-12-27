@@ -8,12 +8,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { resolveTikTokShortLink } from '../../services/listingVideoService';
-import type { ListingVideo } from '../../types';
+import type { ListingVideo } from '../../../shared/types';
 import {
   LISTING_VIDEO_ERROR,
   listingVideoPlatformName,
   parseListingVideoUrl,
-} from '../../utils/listingVideo';
+} from '../../../shared/utils/listingVideo';
 import { ListingVideoPlayer } from '../listing/ListingVideoPlayer';
 import {
   clearListingErrors,

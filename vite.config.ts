@@ -44,7 +44,13 @@ export default defineConfig(({ mode }) => {
           rollupFormat: 'iife',
           globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico}'],
           // Preset photos are 3 MB (runtime cache instead); PostHog loads only after consent, so it is useless offline.
-          globIgnores: ['images/**', 'sw.js', 'assets/posthog-*.js'],
+          // The story fonts are for the Schedule Image editor only.
+          globIgnores: [
+            'images/**',
+            'fonts/story/**',
+            'sw.js',
+            'assets/posthog-*.js',
+          ],
         },
       }),
       webManifest(env.VITE_POSTHOG_ENV),

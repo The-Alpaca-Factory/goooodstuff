@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeWorkshop } from './fixtures';
 import { createQueryClient } from '../../src/lib/queryClient';
 import { connectivity } from '../../src/lib/connectivity';
-import type { Listing, PromptPayQrConfig, Session } from '../../src/types';
+import type { Listing, PromptPayQrConfig, Session } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

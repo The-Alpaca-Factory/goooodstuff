@@ -3,7 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFeatureFlags } from '../../src/lib/featureFlags';
+import { readFeatureFlags } from '../../shared/lib/featureFlags';
 import { queryKeys } from '../../src/lib/queryKeys';
 import { AuthFake, type AuthFakeValue } from './fakes/authFake';
 

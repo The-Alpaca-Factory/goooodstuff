@@ -1,6 +1,6 @@
-import type { ListingImage } from '../types';
+import type { ListingImage } from '../../shared/types';
 
-import { INJECTED_LISTING_HERO_ELEMENT_ID } from './listingCardQuery';
+import { INJECTED_LISTING_HERO_ELEMENT_ID } from '../../shared/services/listingCardQuery';
 
 export interface InjectedListingHero extends ListingImage {
   slug: string;

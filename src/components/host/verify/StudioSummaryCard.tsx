@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { MapPin, Pencil, Sparkles, Store } from 'lucide-react';
-import { ALL_CATEGORIES } from '../../../data/listings';
-import type { ListingCategory } from '../../../types';
+import { ALL_CATEGORIES } from '../../../../shared/data/listings';
+import type { ListingCategory } from '../../../../shared/types';
 import type { StudioSummaryView } from '../../../utils/studioApplicationDisplay';
 import { CategoryIcon } from '../../CategoryIcon';
 import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';

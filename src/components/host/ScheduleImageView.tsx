@@ -1,30 +1,52 @@
-import { useState } from 'react';
+import { Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 import { useScheduleImages } from '../../hooks/useScheduleImages';
+import { useSchedulePhoto } from '../../hooks/useSchedulePhoto';
+import { lazyPage } from '../../i18n/lazyPage';
+import { useScheduleStyle } from '../../hooks/useScheduleStyle';
 import { useScheduleRange } from '../../hooks/useScheduleRange';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import { useLanguage } from '../../i18n/useLanguage';
 import { track } from '../../services/analytics';
 import { triggerDownload } from '../../utils/browserActions';
-import { getStudioSchedulePath } from '../../utils/navigation';
-import type {
-  ScheduleImageDesign,
-  ScheduleImageInput,
+import {
+  periodTitle,
+  type ScheduleImageInput,
 } from '../../utils/scheduleImage';
+import { DEFAULT_STYLE, lookOf } from '../../utils/scheduleStyle';
 import {
   groupScheduleDays,
+  upcomingSessions,
   type ScheduleRange,
 } from '../../utils/scheduleText';
-import { buildShareUrl } from '../../utils/shareLink';
+import { schedulePhotos } from '../../utils/schedulePhotos';
+import { SchedulePhotoPicker } from './SchedulePhotoPicker';
 import { ScheduleRangeFields } from './ScheduleRangeFields';
+
+// Loaded only when the Host customizes
+const ScheduleStyleEditor = lazyPage(() => import('./ScheduleStyleEditor'));
+
+// Long enough to skip most steps of a slider, and short enough to feel direct
+const EDIT_WAIT_MS = 120;
 
 // Browsers can drop downloads that start in the same moment
 const DOWNLOAD_GAP_MS = 250;
 
 export default function ScheduleImageView({
   slug,
+  studioId,
+  userId,
+  editing,
+  onEditing,
+  cancelEditor,
   onFocusLost,
 }: {
   slug: string;
+  studioId: string;
+  userId: string;
+  // The sheet around this view makes room for the editor, and asks it before it closes
+  editing: boolean;
+  onEditing: (editing: boolean) => void;
+  cancelEditor: RefObject<(() => void) | null>;
   // Called before the focused button goes away or turns off
   onFocusLost: () => void;
 }) {
@@ -43,25 +65,53 @@ export default function ScheduleImageView({
     picked,
     setPicked,
   } = useScheduleRange(slug);
-  const [design, setDesign] = useState<ScheduleImageDesign>('list');
+  const saved = useScheduleStyle(userId, studioId, editing);
+  const { style, setStyle } = saved;
+  const { design } = style;
+  const [title, setTitle] = useState('');
+  const [hidden, setHidden] = useState<string[]>([]);
+  // How everything was when the editor opened
+  const before = useRef<{ choices: string; restore: () => void } | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<
     { kind: 'changed' } | { kind: 'downloaded'; key: string } | null
   >(null);
 
+  const { photos, photo, select, addUpload, snapshot } = useSchedulePhoto(
+    schedule && range && !saved.loading
+      ? schedulePhotos(schedule, range, now)
+      : null,
+    style.noPhoto,
+  );
+
   // Everything an image shows, so a change in any of it makes new images
   const keyFor = (dates: ScheduleRange, at: Date): string | null => {
     if (!schedule) return null;
-    const days = groupScheduleDays(schedule, dates, language, at);
+    const shown = {
+      ...schedule,
+      listings: schedule.listings.filter(
+        ({ slug: own }) => !hidden.includes(own),
+      ),
+    };
+    const days = groupScheduleDays(shown, dates, language, at)
+      .map((day) => ({
+        ...day,
+        sessions: day.sessions
+          .filter(({ full }) => style.showFull || !full)
+          // A ฿ that is not shown would still load the Thai fonts
+          .map((session) =>
+            style.showPrices ? session : { ...session, price: '' },
+          ),
+      }))
+      .filter((day) => day.sessions.length > 0);
     if (days.length === 0) return null;
     const input: ScheduleImageInput = {
       design,
+      style,
+      title,
       studioName: schedule.studio.name,
       neighborhood: schedule.studio.neighborhood,
-      address: buildShareUrl(
-        getStudioSchedulePath(schedule.studio.slug),
-        window.location.origin,
-        import.meta.env.BASE_URL,
-      ).replace(/^https?:\/\//, ''),
+      photo: photo?.url ?? null,
       range: dates,
       days,
       language,
@@ -72,12 +122,36 @@ export default function ScheduleImageView({
     };
     return JSON.stringify(input);
   };
-  const key = range ? keyFor(range, now) : null;
+  const key = range && !saved.loading ? keyFor(range, now) : null;
   const {
     images,
+    latest,
     failed: drawFailed,
+    photoFailed,
     retry: redraw,
-  } = useScheduleImages(key, `${slug}-schedule`);
+  } = useScheduleImages(key, `${slug}-schedule`, editing ? EDIT_WAIT_MS : 0);
+
+  const choices = JSON.stringify([style, title, hidden, photo?.url ?? null]);
+  const closeEditor = () => {
+    before.current = null;
+    setConfirming(false);
+    onEditing(false);
+  };
+  const drop = () => {
+    before.current?.restore();
+    closeEditor();
+  };
+  const cancel = () => {
+    if (confirming) setConfirming(false);
+    else if (before.current?.choices === choices) drop();
+    else setConfirming(true);
+  };
+  useEffect(() => {
+    cancelEditor.current = editing ? cancel : null;
+    return () => {
+      cancelEditor.current = null;
+    };
+  });
 
   if (failed) {
     return (
@@ -100,13 +174,87 @@ export default function ScheduleImageView({
     );
   }
 
-  if (!schedule || !range) {
+  if (!schedule || !range || saved.loading) {
     return (
       <p role="status" className="mt-4 text-[13px] text-muted-foreground">
         {t('scheduleShare.loading')}
       </p>
     );
   }
+
+  if (editing) {
+    const inRange = new Set(
+      upcomingSessions(schedule, now)
+        .filter(
+          ({ session }) =>
+            session.dateIso >= range.from && session.dateIso <= range.to,
+        )
+        .map(({ listing }) => listing.slug),
+    );
+    return (
+      <Suspense
+        fallback={
+          <p role="status" className="m-auto text-[13px] text-muted-foreground">
+            {t('scheduleShare.loading')}
+          </p>
+        }
+      >
+        <ScheduleStyleEditor
+          style={style}
+          onStyle={setStyle}
+          title={title}
+          period={periodTitle(range.from, range.to, language)}
+          onTitle={setTitle}
+          listings={schedule.listings.filter(({ slug: own }) =>
+            inRange.has(own),
+          )}
+          hidden={hidden}
+          onHidden={setHidden}
+          photos={photos}
+          photo={photo?.url ?? null}
+          onPhoto={select}
+          onUpload={addUpload}
+          images={latest}
+          making={key !== null && !images && !drawFailed}
+          failed={drawFailed ? (photoFailed ? 'photo' : 'image') : null}
+          onRetry={redraw}
+          canSave={saved.canSave}
+          onSave={async () => {
+            // With no photo to choose, "No photo" was not a choice
+            const noPhoto = photos.length > 0 ? !photo : style.noPhoto;
+            await saved.save({ ...style, note: style.note.trim(), noPhoto });
+            closeEditor();
+          }}
+          onReset={() => {
+            setStyle(DEFAULT_STYLE);
+            setTitle('');
+            setHidden([]);
+          }}
+          onCancel={cancel}
+          confirming={confirming}
+          onKeepEditing={() => setConfirming(false)}
+          onDrop={drop}
+        />
+      </Suspense>
+    );
+  }
+
+  const openEditor = () => {
+    setNotice(null);
+    const restorePhoto = snapshot();
+    before.current = {
+      choices,
+      restore: () => {
+        setStyle(style);
+        setTitle(title);
+        setHidden(hidden);
+        restorePhoto();
+      },
+    };
+    // Marks this style as the one to edit, not an older one from before a retry
+    setStyle(style);
+    onEditing(true);
+  };
 
   const download = (made: NonNullable<typeof images>, madeKey: string) => {
     made.forEach(({ url, file }, i) => {
@@ -118,6 +266,8 @@ export default function ScheduleImageView({
     setNotice({ kind: 'downloaded', key: madeKey });
     track('schedule_image_shared', {
       design,
+      photo: photo?.kind ?? 'none',
+      look: lookOf(style),
       images: made.length,
       result: 'downloaded',
     });
@@ -144,6 +294,8 @@ export default function ScheduleImageView({
       () =>
         track('schedule_image_shared', {
           design,
+          photo: photo?.kind ?? 'none',
+          look: lookOf(style),
           images: files.length,
           result: 'shared',
         }),
@@ -181,7 +333,7 @@ export default function ScheduleImageView({
             aria-pressed={design === value}
             onClick={() => {
               setNotice(null);
-              setDesign(value);
+              setStyle({ ...style, design: value });
             }}
             className={`h-10 rounded-full text-[13px] font-bold text-foreground transition ${design === value ? 'bg-card shadow-sm' : ''}`}
           >
@@ -189,6 +341,48 @@ export default function ScheduleImageView({
           </button>
         ))}
       </div>
+      {saved.failed && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-secondary py-1 pr-1 pl-3">
+          <p role="alert" className="text-[13px] font-semibold text-foreground">
+            {t('scheduleShare.styleFailed')}
+          </p>
+          <button
+            type="button"
+            disabled={saved.retrying}
+            onClick={() => {
+              onFocusLost();
+              setNotice(null);
+              void saved.retry().then(({ data }) => {
+                if (data?.noPhoto) select(null);
+              });
+            }}
+            className="h-11 shrink-0 rounded-xl px-3 text-[13px] font-bold text-foreground underline"
+          >
+            {t('scheduleShare.retry')}
+          </button>
+        </div>
+      )}
+      <SchedulePhotoPicker
+        action={
+          <button
+            type="button"
+            onClick={openEditor}
+            className="-my-3 h-11 shrink-0 text-[13px] font-bold text-foreground underline"
+          >
+            {t('scheduleShare.customize')}
+          </button>
+        }
+        photos={photos}
+        selected={photo?.url ?? null}
+        onSelect={(url) => {
+          setNotice(null);
+          select(url);
+        }}
+        onUpload={(file) => {
+          setNotice(null);
+          addUpload(file);
+        }}
+      />
       <div
         role="region"
         aria-label={t('scheduleShare.imagePreview')}
@@ -217,7 +411,11 @@ export default function ScheduleImageView({
               role="alert"
               className="text-[13px] font-semibold text-destructive"
             >
-              {t('scheduleShare.imageFailed')}
+              {t(
+                photoFailed
+                  ? 'scheduleShare.photoFailed'
+                  : 'scheduleShare.imageFailed',
+              )}
             </p>
             <button
               type="button"
@@ -232,7 +430,13 @@ export default function ScheduleImageView({
           </div>
         ) : (
           <p role="status" className="m-auto text-[13px] text-muted-foreground">
-            {t(key ? 'scheduleShare.making' : 'scheduleShare.noSessions')}
+            {t(
+              key
+                ? 'scheduleShare.making'
+                : hidden.length > 0 || !style.showFull
+                  ? 'scheduleShare.nothingToShow'
+                  : 'scheduleShare.noSessions',
+            )}
           </p>
         )}
       </div>

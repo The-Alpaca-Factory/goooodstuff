@@ -9,9 +9,9 @@ import { makeWorkshop } from './fixtures';
 import { AuthFake, type AuthFakeValue } from './fakes/authFake';
 import { queryClient } from '../../src/lib/queryClient';
 import { changeAppLanguage } from '../../src/i18n/i18n';
-import { mapDbListingToListing } from '../../src/services/listingCardMapper';
-import type { DbListingRow } from '../../src/services/listingCardMapper';
-import type { Session } from '../../src/types';
+import { mapDbListingToListing } from '../../shared/services/listingCardMapper';
+import type { DbListingRow } from '../../shared/services/listingCardMapper';
+import type { Session } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

@@ -1,6 +1,6 @@
 import { getSupabase, type DbClient } from '../lib/supabase';
-import type { PromptPayQrConfig } from '../types';
-import type { DbPaymentDestination } from './listingCardMapper';
+import type { PromptPayQrConfig } from '../../shared/types';
+import type { DbPaymentDestination } from '../../shared/services/listingCardMapper';
 
 export const PRIVATE_QR_BUCKET = 'promptpay-qrs-private';
 // Holds every QR uploaded before #512 until the copy script has run

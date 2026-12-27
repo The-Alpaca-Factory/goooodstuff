@@ -4,7 +4,7 @@ import {
   readLanguageCookie,
   resolveLanguage,
   serializeLanguageCookie,
-} from '../../src/i18n/language';
+} from '../../shared/i18n/language';
 
 describe('resolveLanguage', () => {
   it('takes the cookie before the device', () => {
@@ -62,10 +62,10 @@ describe('Thai messages', () => {
     Object.fromEntries(
       Object.entries(
         language === 'en'
-          ? import.meta.glob<Messages>('../../src/i18n/locales/en/*.ts', {
+          ? import.meta.glob<Messages>('../../shared/i18n/locales/en/*.ts', {
               eager: true,
             })
-          : import.meta.glob<Messages>('../../src/i18n/locales/th/*.ts', {
+          : import.meta.glob<Messages>('../../shared/i18n/locales/th/*.ts', {
               eager: true,
             }),
       )
@@ -87,7 +87,7 @@ describe('Thai messages', () => {
 
   // GLOSSARY.md, Thai terms
   it('calls the Platform Admin by the agreed term', async () => {
-    const { th } = await import('../../src/i18n/locales/thai-messages');
+    const { th } = await import('../../shared/i18n/locales/thai-messages');
     expect([th.menu.adminNav, th.menu.adminBadge]).toEqual([
       'ผู้ดูแลระบบ',
       'ผู้ดูแลระบบ',

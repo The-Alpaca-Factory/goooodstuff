@@ -14,8 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeWorkshop } from './fixtures';
 import { AuthFake, type AuthFakeValue } from './fakes/authFake';
 import { queryClient } from '../../src/lib/queryClient';
-import { resolveAuthRedirect } from '../../src/utils/navigation';
-import type { Session } from '../../src/types';
+import { resolveAuthRedirect } from '../../shared/utils/navigation';
+import type { Session } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

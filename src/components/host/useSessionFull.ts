@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useAppStore } from '../../store/appStore';
 import { setSessionMarkedFull } from '../../services/hostListingsService';
-import type { Session } from '../../types';
+import type { Session } from '../../../shared/types';
 import { useRefreshSeats } from './useRefreshSeats';
 import { useHostGuestsTranslation } from '../../i18n/useHostGuestsTranslation';
 import { hostErrorText } from '../../i18n/hostText';

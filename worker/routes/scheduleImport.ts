@@ -20,7 +20,7 @@ import {
   toDrafts,
   type ScheduleDrafts,
   type ScheduleReading,
-} from '../../src/utils/scheduleImport';
+} from '../../shared/utils/scheduleImport';
 import { apiError, jsonResponse } from '../http';
 import { log } from '../log';
 import { imageTypeOf, readImagePart } from '../schedule/imagePart';

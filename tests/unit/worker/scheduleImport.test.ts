@@ -12,7 +12,7 @@ import {
   SCHEDULE_MODEL,
   scheduleGridCrops,
   toDrafts,
-} from '../../../src/utils/scheduleImport';
+} from '../../../shared/utils/scheduleImport';
 import { app } from '../../../worker/api';
 import { clearFeatureFlagCache } from '../../../worker/featureFlags';
 import {

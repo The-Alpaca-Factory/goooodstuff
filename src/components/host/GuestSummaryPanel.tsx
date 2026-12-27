@@ -5,8 +5,8 @@ import {
   formatDateShort,
   formatListingPriceLabel,
   formatPrice,
-} from '../../utils/format';
-import type { Listing } from '../../types';
+} from '../../../shared/utils/format';
+import type { Listing } from '../../../shared/types';
 import type {
   GuestSummaryStats,
   HostStatusFilter,

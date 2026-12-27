@@ -14,7 +14,7 @@ import {
   FEEDBACK_MAX_LENGTH,
   FEEDBACK_MIN_OPEN_MS,
   validateFeedbackMessage,
-} from '../../utils/feedbackMessage';
+} from '../../../shared/utils/feedbackMessage';
 import { useFeedbackTranslation } from '../../i18n/useFeedbackTranslation';
 
 const FOCUSABLE = 'button, textarea, a[href], [tabindex]:not([tabindex="-1"])';

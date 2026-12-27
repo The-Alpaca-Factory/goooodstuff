@@ -21,6 +21,38 @@
           { "allowConstantExport": true }
         ]
       }
+    },
+    {
+      "files": ["shared/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/src/**", "**/worker/**", "**/sw/**"],
+                "message": "shared/ must not depend on src/, worker/ or sw/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["worker/**/*.ts", "sw/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/src/**"],
+                "message": "Move code that the app also uses to shared/."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }
