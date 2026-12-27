@@ -21,6 +21,7 @@ export const APP_ROUTES = [
   '/host/studio',
   '/host/verify',
   '/host/new',
+  '/host/import-next',
   '/host/:slug/edit',
   '/host/:slug/guests',
   '/admin',

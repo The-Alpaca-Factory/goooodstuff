@@ -20,6 +20,7 @@ const BUSY_PATTERNS = [
   '/listings/:slug/review',
   '/listings/:slug/pay',
   '/host/new',
+  '/host/import-next',
   '/host/:slug/edit',
   '/host/studio',
   '/host/verify',

@@ -1,6 +1,6 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { formatYouthNoteText } from '../../utils/format';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useSelector } from '@tanstack/react-form';
 import { Check, Sparkles } from 'lucide-react';
 import { ALL_CATEGORIES } from '../../data/listings';
@@ -42,6 +42,8 @@ interface ListingBasicsSectionProps {
   descriptionInputRef: RefObject<HTMLTextAreaElement | null>;
   form: ListingFormApi;
   activeStudio: StudioRow | null | undefined;
+  importedTitle?: string;
+  afterCategories?: ReactNode;
 }
 
 export function ListingBasicsSection({
@@ -50,6 +52,8 @@ export function ListingBasicsSection({
   descriptionInputRef,
   form,
   activeStudio,
+  importedTitle,
+  afterCategories,
 }: ListingBasicsSectionProps) {
   const { t } = useHostListingTranslation();
   const categoryName = useCategoryLabel();
@@ -103,12 +107,23 @@ export function ListingBasicsSection({
           const error = fieldError(field.state.meta.errors);
           return (
             <div>
-              <label
-                htmlFor="host-workshop-title"
-                className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
-              >
-                {t('basics.title')} <span className="text-destructive">*</span>
-              </label>
+              <div className="flex items-baseline justify-between gap-2">
+                <label
+                  htmlFor="host-workshop-title"
+                  className="block text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                >
+                  {t('basics.title')}{' '}
+                  <span className="text-destructive">*</span>
+                </label>
+                {importedTitle && field.state.value === importedTitle && (
+                  <span
+                    id="host-workshop-title-source"
+                    className="text-[11px] font-medium text-muted-foreground"
+                  >
+                    {t('scheduleImport.fromImport')}
+                  </span>
+                )}
+              </div>
               <input
                 ref={titleInputRef}
                 id="host-workshop-title"
@@ -121,7 +136,11 @@ export function ListingBasicsSection({
                 placeholder={t('basics.titlePlaceholder')}
                 aria-invalid={Boolean(error)}
                 aria-describedby={
-                  error ? 'host-workshop-title-error' : undefined
+                  error
+                    ? 'host-workshop-title-error'
+                    : importedTitle && field.state.value === importedTitle
+                      ? 'host-workshop-title-source'
+                      : undefined
                 }
                 className={`mt-1.5 h-13 w-full rounded-2xl border bg-card px-4 text-[15px] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground/70 focus:outline-none ${
                   error
@@ -316,6 +335,8 @@ export function ListingBasicsSection({
                   </div>
                 )}
               </form.Field>
+
+              {afterCategories}
 
               {error && (
                 <p

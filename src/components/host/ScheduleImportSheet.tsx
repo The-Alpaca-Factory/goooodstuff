@@ -28,6 +28,7 @@ import {
   importRows,
   importTitles,
   type ImportRow,
+  type LastScheduleImport,
 } from '../../utils/scheduleImportReview';
 
 const FOCUSABLE =
@@ -51,15 +52,55 @@ interface SheetError {
   titlesWithoutTime?: string[];
 }
 
+export interface ImportChoice {
+  // Normalized titles the Host picked
+  keys: string[];
+  // Only from New Workshop, where the Host can edit it
+  title: string;
+  // False for a title the Host typed, in the form or in the check step
+  fromSchedule: boolean;
+}
+
 interface ScheduleImportSheetProps {
   userId: string;
-  onAdd: (rows: ImportRow[], found: number, reused: boolean) => void;
+  // Set on New Workshop: the Host picks a workshop, then checks its title and dates
+  newWorkshop?: { currentTitle: string; pick?: string };
+  onAdd: (
+    rows: ImportRow[],
+    found: number,
+    reused: boolean,
+    choice: ImportChoice,
+  ) => void;
   // Must be stable, or the focus moves on every render
   onClose: () => void;
 }
 
+interface Review {
+  result: ScheduleImportResult;
+  reused: boolean;
+}
+
+// Null when no date is left to show
+function openResult(
+  found: ScheduleImportResult,
+  reused: boolean,
+  pick?: string,
+) {
+  const result = reused ? dropPastSessions(found) : found;
+  if (result.sessions.length === 0) return null;
+  const titles = importTitles(result.sessions);
+  const only = titles.length === 1 ? titles[0].key : undefined;
+  const picked = titles.some((title) => title.key === pick) ? pick : only;
+  return {
+    review: { result, reused } satisfies Review,
+    picked: new Set(picked ? [picked] : []),
+    stage: picked ? ('check' as const) : ('pick' as const),
+  };
+}
+
 export function ScheduleImportSheet({
   userId,
+  newWorkshop,
   onAdd,
   onClose,
 }: ScheduleImportSheetProps) {
@@ -79,17 +120,22 @@ export function ScheduleImportSheet({
   const [text, setText] = useState('');
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<SheetError | null>(null);
-  const [review, setReview] = useState<{
-    result: ScheduleImportResult;
-    reused: boolean;
-  } | null>(null);
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [last] = useState(() =>
-    client.getQueryData<ScheduleImportResult>(
+    client.getQueryData<LastScheduleImport>(
       queryKeys.lastScheduleImport(userId),
     ),
   );
+  // "Create" on the screen after a save opens at the check step
+  const [first] = useState(() =>
+    newWorkshop?.pick && last ? openResult(last, true, newWorkshop.pick) : null,
+  );
+  const [review, setReview] = useState<Review | null>(first?.review ?? null);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(
+    first?.picked ?? new Set(),
+  );
+  const [stage, setStage] = useState<'pick' | 'check'>(first?.stage ?? 'pick');
+  const [editedTitle, setEditedTitle] = useState<string | null>(null);
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
 
   const settledBy = () =>
     (client.getQueryData<number>(queryKeys.scheduleImportLeft(userId)) ??
@@ -110,7 +156,14 @@ export function ScheduleImportSheet({
     ? formatDateShort(credits.data.resetDate, language)
     : null;
 
-  const step = review ? 'review' : waiting ? 'waiting' : 'input';
+  const step = review
+    ? newWorkshop
+      ? stage
+      : 'review'
+    : waiting
+      ? 'waiting'
+      : 'input';
+  const reviewing = review !== null;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -173,16 +226,17 @@ export function ScheduleImportSheet({
   useEffect(() => () => abandonRef.current(), []);
 
   const showResult = (found: ScheduleImportResult, reused: boolean) => {
-    const result = reused ? dropPastSessions(found) : found;
-    if (result.sessions.length === 0) {
+    const opened = openResult(found, reused);
+    if (!opened) {
       setError({ error: 'only_past' });
       return;
     }
-    const titles = importTitles(result.sessions);
-    setPicked(new Set(titles.length === 1 ? [titles[0].key] : []));
+    setPicked(opened.picked);
+    setStage(opened.stage);
+    setEditedTitle(null);
     setTicks({});
     setError(null);
-    setReview({ result, reused });
+    setReview(opened.review);
   };
 
   const send = async () => {
@@ -273,6 +327,11 @@ export function ScheduleImportSheet({
   );
   const isTicked = (row: ImportRow) => ticks[row.key] ?? !row.reasons.length;
   const ticked = rows.filter(isTicked);
+  const workshopTitle =
+    editedTitle ??
+    (newWorkshop?.currentTitle.trim() ||
+      titles.find((title) => title.key === [...picked][0])?.label ||
+      '');
 
   const errorText = (failure: SheetError) => {
     if (failure.error === 'no_ai_credits' && Date.now() < settledBy()) {
@@ -325,7 +384,7 @@ export function ScheduleImportSheet({
           ref={panelRef}
           // In review the sticky bar is the bottom edge, and focus must scroll clear of it
           className={`relative z-10 max-h-[90dvh] w-full overflow-y-auto rounded-t-[28px] bg-background px-6 pt-6 shadow-2xl ${
-            step === 'review'
+            reviewing
               ? 'scroll-pb-40'
               : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
           }`}
@@ -347,7 +406,13 @@ export function ScheduleImportSheet({
             {t(
               step === 'review'
                 ? 'scheduleImport.reviewTitle'
-                : 'scheduleImport.title',
+                : step === 'check'
+                  ? 'scheduleImport.checkTitle'
+                  : step === 'pick'
+                    ? 'scheduleImport.pickHeading'
+                    : newWorkshop
+                      ? 'scheduleImport.newTitle'
+                      : 'scheduleImport.title',
             )}
           </h2>
 
@@ -384,7 +449,11 @@ export function ScheduleImportSheet({
                 )}
               </div>
               <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-                {t('scheduleImport.privacy')}
+                {t(
+                  newWorkshop
+                    ? 'scheduleImport.privacyNew'
+                    : 'scheduleImport.privacy',
+                )}
               </p>
 
               <div
@@ -567,88 +636,138 @@ export function ScheduleImportSheet({
 
           {review && (
             <div className="mt-3 space-y-4">
-              <fieldset className="min-w-0">
-                <legend className="text-[13px] font-bold text-foreground">
-                  {t('scheduleImport.titles')}
-                </legend>
-                {titles.length > 1 && (
-                  <p className="text-[12px] text-muted-foreground">
-                    {t('scheduleImport.titlesHint')}
-                  </p>
-                )}
-                <div className="mt-2 space-y-1.5">
-                  {titles.map((title) => (
-                    <label
-                      key={title.key}
-                      className="flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 text-[14px] font-semibold text-foreground"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={picked.has(title.key)}
-                        onChange={() => {
-                          const next = new Set(picked);
-                          if (!next.delete(title.key)) next.add(title.key);
-                          setPicked(next);
-                        }}
-                        className="h-5 w-5 shrink-0 accent-ink"
-                      />
-                      <span className="min-w-0 break-words">{title.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-
-              {rows.length > 0 ? (
-                <fieldset className="min-w-0">
-                  <legend className="text-[13px] font-bold text-foreground">
-                    {t('scheduleImport.dates')}
-                  </legend>
-                  <ul className="mt-2 space-y-1.5">
-                    {rows.map((row) => (
-                      <li key={row.key}>
-                        <label
-                          className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-2.5 ${
-                            row.reasons.length
-                              ? 'border-brand bg-brand/20'
-                              : 'border-border bg-card'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isTicked(row)}
-                            onChange={() =>
-                              setTicks({
-                                ...ticks,
-                                [row.key]: !isTicked(row),
-                              })
-                            }
-                            className="mt-0.5 h-5 w-5 shrink-0 accent-ink"
-                          />
-                          <span className="min-w-0 text-[14px] font-semibold text-foreground">
-                            {formatDateShort(row.date, language)} · {row.time}
-                            {row.reasons.length > 0 && (
-                              <span className="block text-[12px] font-medium">
-                                <strong>
-                                  {t('scheduleImport.needsCheck')}:
-                                </strong>{' '}
-                                {row.reasons
-                                  .map((reason) =>
-                                    t(`scheduleImport.reason.${reason}`),
-                                  )
-                                  .join(', ')}
-                              </span>
-                            )}
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                </fieldset>
-              ) : (
+              {step === 'pick' && (
                 <p className="text-[13px] text-muted-foreground">
-                  {t('scheduleImport.pickTitle')}
+                  {t('scheduleImport.pickIntro', { count: titles.length })}
                 </p>
               )}
+              {step !== 'check' && (
+                <fieldset className="min-w-0">
+                  <legend
+                    className={
+                      step === 'pick'
+                        ? 'sr-only'
+                        : 'text-[13px] font-bold text-foreground'
+                    }
+                  >
+                    {t('scheduleImport.titles')}
+                  </legend>
+                  {titles.length > 1 && (
+                    <p className="text-[12px] text-muted-foreground">
+                      {t(
+                        step === 'pick'
+                          ? 'scheduleImport.pickHint'
+                          : 'scheduleImport.titlesHint',
+                      )}
+                    </p>
+                  )}
+                  <div className="mt-2 space-y-1.5">
+                    {titles.map((title) => (
+                      <label
+                        key={title.key}
+                        className="flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 text-[14px] font-semibold text-foreground"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={picked.has(title.key)}
+                          onChange={() => {
+                            const next = new Set(picked);
+                            if (!next.delete(title.key)) next.add(title.key);
+                            setPicked(next);
+                            // An edited title belongs to the workshop picked before
+                            setEditedTitle(null);
+                          }}
+                          className="h-5 w-5 shrink-0 accent-ink"
+                        />
+                        <span className="min-w-0 flex-1 break-words">
+                          {title.label}
+                        </span>
+                        {step === 'pick' && (
+                          <span className="shrink-0 text-[12px] font-medium text-muted-foreground">
+                            {t('scheduleImport.dateCount', {
+                              count: importRows(
+                                review.result.sessions,
+                                new Set([title.key]),
+                              ).length,
+                            })}
+                          </span>
+                        )}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+
+              {step === 'check' && (
+                <div>
+                  <label
+                    htmlFor="schedule-import-workshop"
+                    className="text-[13px] font-bold text-foreground"
+                  >
+                    {t('basics.title')}
+                  </label>
+                  <input
+                    id="schedule-import-workshop"
+                    type="text"
+                    value={workshopTitle}
+                    onChange={(e) => setEditedTitle(e.target.value)}
+                    className="mt-1.5 w-full rounded-2xl border border-border bg-white px-3.5 py-3 text-[15px] font-semibold text-foreground focus:border-ink focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {step !== 'pick' &&
+                (rows.length > 0 ? (
+                  <fieldset className="min-w-0">
+                    <legend className="text-[13px] font-bold text-foreground">
+                      {t('scheduleImport.dates')}
+                    </legend>
+                    <ul className="mt-2 space-y-1.5">
+                      {rows.map((row) => (
+                        <li key={row.key}>
+                          <label
+                            className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-2.5 ${
+                              row.reasons.length
+                                ? 'border-brand bg-brand/20'
+                                : 'border-border bg-card'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isTicked(row)}
+                              onChange={() =>
+                                setTicks({
+                                  ...ticks,
+                                  [row.key]: !isTicked(row),
+                                })
+                              }
+                              className="mt-0.5 h-5 w-5 shrink-0 accent-ink"
+                            />
+                            <span className="min-w-0 text-[14px] font-semibold text-foreground">
+                              {formatDateShort(row.date, language)} · {row.time}
+                              {row.reasons.length > 0 && (
+                                <span className="block text-[12px] font-medium">
+                                  <strong>
+                                    {t('scheduleImport.needsCheck')}:
+                                  </strong>{' '}
+                                  {row.reasons
+                                    .map((reason) =>
+                                      t(`scheduleImport.reason.${reason}`),
+                                    )
+                                    .join(', ')}
+                                </span>
+                              )}
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </fieldset>
+                ) : (
+                  <p className="text-[13px] text-muted-foreground">
+                    {t('scheduleImport.pickTitle')}
+                  </p>
+                ))}
 
               <div className="text-[12.5px] text-muted-foreground">
                 {noTimeNote(review.result.titlesWithoutTime)}
@@ -662,17 +781,47 @@ export function ScheduleImportSheet({
               </div>
 
               <div className="sticky bottom-0 -mx-6 space-y-2 bg-background px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                {step === 'pick' ? (
+                  <button
+                    type="button"
+                    disabled={picked.size === 0}
+                    onClick={() => setStage('check')}
+                    className={primary}
+                  >
+                    {t('scheduleImport.pickNext')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={
+                      ticked.length === 0 ||
+                      (step === 'check' && !workshopTitle.trim())
+                    }
+                    onClick={() =>
+                      onAdd(ticked, rows.length, review.reused, {
+                        keys: [...picked],
+                        title: workshopTitle.trim(),
+                        fromSchedule:
+                          editedTitle === null &&
+                          !newWorkshop?.currentTitle.trim(),
+                      })
+                    }
+                    className={primary}
+                  >
+                    {t(
+                      step === 'check'
+                        ? 'scheduleImport.use'
+                        : 'scheduleImport.add',
+                      { count: ticked.length },
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
-                  disabled={ticked.length === 0}
-                  onClick={() => onAdd(ticked, rows.length, review.reused)}
-                  className={primary}
-                >
-                  {t('scheduleImport.add', { count: ticked.length })}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReview(null)}
+                  onClick={() => {
+                    if (step === 'check' && titles.length > 1) setStage('pick');
+                    else setReview(null);
+                  }}
                   className={secondary}
                 >
                   {t('scheduleImport.back')}

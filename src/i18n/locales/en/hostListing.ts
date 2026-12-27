@@ -226,6 +226,45 @@ export default {
   },
   scheduleImport: {
     button: 'Import',
+    newTitle: 'Import your workshops',
+    rowHint:
+      'Have a schedule picture or LINE text? We can fill in the titles and dates.',
+    privacyNew:
+      "AI reads this to find your titles and dates. We don't keep it. Remove customer details first.",
+    pickHeading: 'Which workshop is this?',
+    pickIntro_one:
+      'We found {{count}} workshop. Pick the one for this Listing. You can add the others after.',
+    pickIntro_other:
+      'We found {{count}} workshops. Pick the one for this Listing. You can add the others after.',
+    pickHint: 'Pick two names if they are the same workshop.',
+    pickNext: 'Next: check the dates',
+    dateCount_one: '{{count}} date',
+    dateCount_other: '{{count}} dates',
+    checkTitle: 'Check title and dates',
+    use_one: 'Use title and {{count}} date',
+    use_other: 'Use title and {{count}} dates',
+    filled_one: 'Title and {{count}} date filled in',
+    filled_other: 'Title and {{count}} dates filled in',
+    filledHint:
+      'Next, add your photos, price and the other details. Nothing is saved yet.',
+    fromImport: 'From your import',
+    schedule: 'Schedule',
+    datesInMonth_one: '{{count}} date in {{month}}',
+    datesInMonth_other: '{{count}} dates in {{month}}',
+    more: 'and {{count}} more',
+    next: {
+      pageTitle: 'Your other workshops',
+      draft: '{{title}} is saved as a draft',
+      published: '{{title}} is published',
+      body_one:
+        'Your schedule has {{count}} more workshop. Create it without uploading again. No AI Credit needed.',
+      body_other:
+        'Your schedule has {{count}} more workshops. Create the next one without uploading again. No AI Credit needed.',
+      found_one: '{{count}} date found',
+      found_other: '{{count}} dates found',
+      create: 'Create',
+      createNamed: 'Create {{title}}',
+    },
     locked: 'Verify your studio to use Import',
     title: 'Import your schedule',
     reviewTitle: 'Check the dates',

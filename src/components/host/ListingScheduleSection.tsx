@@ -10,7 +10,7 @@ import {
   MIN_DURATION_HOURS,
 } from '../../utils/listingForm';
 import { SessionBuilder } from './SessionBuilder';
-import { ScheduleImport } from './ScheduleImport';
+import { ScheduleImport, type ImportedDatesRecord } from './ScheduleImport';
 import type {
   ListingScheduleConfig,
   StudioVerificationStatus,
@@ -31,6 +31,7 @@ interface ListingScheduleSectionProps {
   lockedSessionKeys: ReadonlySet<string>;
   refusePassedTimes: boolean;
   onRemoveTimes: (keys: string[]) => void;
+  onImported: (imported: ImportedDatesRecord) => void;
   upcomingSessionRequired: boolean;
   studioVerificationStatus: StudioVerificationStatus;
 }
@@ -43,6 +44,7 @@ export function ListingScheduleSection({
   lockedSessionKeys,
   refusePassedTimes,
   onRemoveTimes,
+  onImported,
   upcomingSessionRequired,
   studioVerificationStatus,
 }: ListingScheduleSectionProps) {
@@ -278,6 +280,7 @@ export function ListingScheduleSection({
           approved={studioVerificationStatus === 'approved'}
           getSchedule={() => form.state.values}
           onChange={changeSchedule}
+          onImported={onImported}
         />
         <form.Field name="sessionTimes">
           {(field) => (
