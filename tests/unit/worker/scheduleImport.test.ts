@@ -1132,6 +1132,24 @@ describe('the year in the heading', () => {
     ).toEqual(['2028-02-29 ?']);
   });
 
+  it('applies to the listed date of an entry that also has weekdays', () => {
+    const entry = {
+      title: 'Clay',
+      times: ['18:30'],
+      dates: ['03-10'],
+      weekdays: ['sat'],
+      timeUnclear: false,
+    };
+    const { sessions } = toDrafts(
+      reading([], { entries: [entry], month: 3, year: 2028 }),
+      '2026-12-27',
+    );
+    expect(sessions.map((s) => s.date)).toContain('2028-03-10');
+    expect(sessions.find((s) => s.date === '2028-03-04')?.reason).toBe(
+      'listed both by date and by weekday',
+    );
+  });
+
   it('is used for calendar boxes', () => {
     const { sessions } = toDrafts(
       reading([], {
