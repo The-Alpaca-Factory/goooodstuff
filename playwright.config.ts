@@ -52,7 +52,8 @@ export default defineConfig({
   ],
   webServer: {
     command: USE_WORKER
-      ? `npx wrangler dev --ip 127.0.0.1 --port ${E2E_PORT}${DISCOVER_TTL_VAR}${VAPID_VARS}`
+      ? // --local turns off remote bindings: E2E needs no Cloudflare login and cannot reach Workers AI.
+        `npx wrangler dev --local --ip 127.0.0.1 --port ${E2E_PORT}${DISCOVER_TTL_VAR}${VAPID_VARS}`
       : `npx vite --host 127.0.0.1 --port ${E2E_PORT} --strictPort --bypass-lock`,
     url: BASE_URL,
     // An empty key keeps analytics off, even if a developer has a key in .env.local.

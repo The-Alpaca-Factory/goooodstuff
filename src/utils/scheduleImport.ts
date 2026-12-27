@@ -8,6 +8,9 @@ export const SCHEDULE_MAX_INPUT_TOKENS = 16_000;
 // Seven pictures of about 280 tokens plus the prompt, with room to spare.
 export const SCHEDULE_MAX_IMAGE_INPUT_TOKENS = 4_000;
 const MAX_STRIPS = 6;
+export const SCHEDULE_MAX_TEXT_LENGTH = 5_000;
+export const SCHEDULE_MAX_IMAGE_PARTS = MAX_STRIPS + 1;
+export const SCHEDULE_GRID_PARTS = 3;
 
 export interface DraftSession {
   title: string;
@@ -257,6 +260,7 @@ export const sessionKey = (title: string, date: string, startTime: string) =>
 export function toDrafts(
   reading: ScheduleReading,
   today: string,
+  onPast?: (key: string) => void,
 ): ScheduleDrafts {
   const sessions = new Map<string, DraftSession>();
   const add = (
@@ -265,8 +269,8 @@ export function toDrafts(
     startTime: string,
     reasons: string[],
   ) => {
-    if (date < today) return;
     const key = sessionKey(title, date, startTime);
+    if (date < today) return onPast?.(key);
     if (sessions.has(key)) return;
     sessions.set(key, {
       title,

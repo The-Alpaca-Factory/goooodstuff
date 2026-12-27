@@ -14,6 +14,11 @@ import { handleHealthRequest } from './health';
 import { errorFields, log } from './log';
 import { handleDeleteEmptyUser } from './routes/account';
 import {
+  MAX_SCHEDULE_BODY_BYTES,
+  handleScheduleImport,
+  parseScheduleImportPayload,
+} from './routes/scheduleImport';
+import {
   handleBookingLifecycle,
   parseBookingLifecyclePayload,
 } from './routes/bookingLifecycle';
@@ -38,7 +43,7 @@ import type { Env, RouteContext } from './types';
 
 type ApiEnv = {
   Bindings: Env;
-  Variables: { token: string; userId: string };
+  Variables: { token: string; userId: string; clientSignal: AbortSignal };
 };
 
 // Reads at most `limit` bytes, so a large body never sits in memory; null means it was too large
@@ -75,21 +80,25 @@ const methodNotAllowed = () =>
   apiError('Method not allowed', 405, { Allow: 'POST' });
 
 // Hono's json validator only parses application/json, so anything else stops here with 415
-const jsonBodyWithinLimit: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  const mediaType = (c.req.header('Content-Type') ?? '')
-    .split(';')[0]
-    .trim()
-    .toLowerCase();
-  if (mediaType !== 'application/json') {
-    return apiError('Content-Type must be application/json', 415);
-  }
-  const body = await readBodyWithLimit(c.req.raw, MAX_BODY_BYTES);
-  if (body === null) {
-    return apiError('Request body is too large', 413);
-  }
-  c.req.raw = new Request(c.req.raw, { method: 'POST', body });
-  await next();
-};
+const jsonBodyUpTo =
+  (limit: number): MiddlewareHandler<ApiEnv> =>
+  async (c, next) => {
+    const mediaType = (c.req.header('Content-Type') ?? '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (mediaType !== 'application/json') {
+      return apiError('Content-Type must be application/json', 415);
+    }
+    const body = await readBodyWithLimit(c.req.raw, limit);
+    if (body === null) {
+      return apiError('Request body is too large', 413);
+    }
+    c.req.raw = new Request(c.req.raw, { method: 'POST', body });
+    await next();
+  };
+
+const jsonBodyWithinLimit = jsonBodyUpTo(MAX_BODY_BYTES);
 
 const requireConfig: MiddlewareHandler<ApiEnv> = async (c, next) => {
   if (!c.env.SUPABASE_URL || !c.env.SUPABASE_ANON_KEY) {
@@ -207,6 +216,19 @@ async function flagsDistinctId(c: Context<ApiEnv>): Promise<string> {
   );
 }
 
+// Off for this caller, or PostHog unreachable: the route does not exist. Nothing else runs first (#589).
+const requireScheduleImport: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  const flags = await evaluateFlags(
+    c.env,
+    executionContextOf(c),
+    await flagsDistinctId(c),
+  );
+  if (!flags['schedule-import']) return apiError('Not found', 404);
+  // Taken before the body middleware replaces the request
+  c.set('clientSignal', c.req.raw.signal);
+  await next();
+};
+
 export const app = new Hono<ApiEnv>()
   // Public: the flags this visitor sees, evaluated here so the browser never needs PostHog or consent (ADR 0018)
   .get('/api/flags', async (c) =>
@@ -271,6 +293,20 @@ export const app = new Hono<ApiEnv>()
     jsonPayload(parseResolveListingVideoPayload),
     (c) => handleResolveListingVideo(c.req.valid('json'), routeContext(c)),
   )
+  // Its own chain: the flag comes first, and the large body is read only for a signed-in caller
+  .post(
+    '/api/schedule-import',
+    requireScheduleImport,
+    every(requireConfig, requireUser, rateLimitPerUser),
+    jsonBodyUpTo(MAX_SCHEDULE_BODY_BYTES),
+    requireParsableJson('invalid_input'),
+    jsonPayload(parseScheduleImportPayload),
+    (c) =>
+      handleScheduleImport(c.req.valid('json'), routeContext(c), {
+        signal: c.get('clientSignal'),
+        stubCode: c.req.header('X-Stub-Schedule') ?? null,
+      }),
+  )
   .post('/api/account/delete-empty', guard, (c) =>
     handleDeleteEmptyUser(routeContext(c)),
   )
@@ -315,6 +351,7 @@ app.all('/api/push/status', () =>
   apiError('Method not allowed', 405, { Allow: 'GET' }),
 );
 app.all('/api/feedback', methodNotAllowed);
+app.all('/api/schedule-import', methodNotAllowed);
 app.all('/api/account/delete-empty', methodNotAllowed);
 app.all('/api/language', methodNotAllowed);
 app.all('/api/push/subscribe', methodNotAllowed);
