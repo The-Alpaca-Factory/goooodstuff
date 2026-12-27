@@ -12,6 +12,7 @@ import {
   type DbListingCardRow,
 } from '../../../shared/services/listingCardMapper';
 import type { Listing, ListingCategory } from '../../../shared/types';
+import { sortDiscoverListings } from '../../../src/utils/discoverListingQuery';
 import {
   escapeHtml,
   pickFirstScreenListings,
@@ -199,6 +200,31 @@ describe('renderDiscoverFirstScreen', () => {
     expect(images[1].hasAttribute('fetchpriority')).toBe(false);
     expect(doc.querySelector('main p')?.textContent).toBe(
       'All listings · 8 listings',
+    );
+  });
+
+  it('puts the same cards first as the app, with no-date Listings last', () => {
+    const listings = mapPublishedListingRows(
+      [
+        row('no-dates', { rating_avg: 5, sessions: [] }),
+        row('sold-out', { rating_avg: 4.9 }, { booked_seats: 8 }),
+        row('low', { rating_avg: 2 }),
+        row('high', { rating_avg: 4 }),
+      ],
+      NOW,
+    );
+    const app = sortDiscoverListings(listings, 'top-rated', null, {
+      name: '',
+      tagline: '',
+      email: '',
+      phone: '',
+      interests: [],
+      savedAreas: [],
+      onboardingCompleted: true,
+    }).map((l) => l.slug);
+    expect(app).toEqual(['high', 'low', 'sold-out', 'no-dates']);
+    expect(pickFirstScreenListings(listings).map((l) => l.slug)).toEqual(
+      app.slice(0, 2),
     );
   });
 

@@ -14,7 +14,10 @@ import {
   getRemainingSeats,
   getSessionLabelForDate,
 } from '../shared/utils/listingCardLabels';
-import { compareByTopRated } from '../shared/utils/listingSort';
+import {
+  compareByAvailability,
+  compareByTopRated,
+} from '../shared/utils/listingSort';
 import { getListingPath } from '../shared/utils/navigation';
 import { getActivityImageSrcSet } from '../shared/utils/responsiveImage';
 
@@ -174,7 +177,7 @@ function categoryChip(category: ListingCategory, language: Language): string {
 
 export function pickFirstScreenListings(listings: Listing[]): Listing[] {
   return [...listings]
-    .sort(compareByTopRated)
+    .sort((a, b) => compareByAvailability(a, b) || compareByTopRated(a, b))
     .slice(0, FIRST_SCREEN_CARD_COUNT);
 }
 

@@ -1,7 +1,10 @@
 import type { SheetFilters } from './discoverFilters';
 import { listingMatchesCategories } from './discoverFilters';
 import { getPersonalizationScore } from './personalization';
-import { compareByTopRated } from '../../shared/utils/listingSort';
+import {
+  compareByAvailability,
+  compareByTopRated,
+} from '../../shared/utils/listingSort';
 import type { Listing, SortOption, UserProfile } from '../../shared/types';
 
 const NEAR_ME_MAX_KM = 3.0;
@@ -92,16 +95,14 @@ export function filterDiscoverListings(
   });
 }
 
-export function sortDiscoverListings(
-  list: Listing[],
+function getSortComparator(
   sortBy: SortOption,
   selectedDate: string | null,
   profile: UserProfile,
-): Listing[] {
-  const copy = [...list];
+): (a: Listing, b: Listing) => number {
   switch (sortBy) {
     case 'for-you':
-      return copy.sort((a, b) => {
+      return (a, b) => {
         const scoreDiff =
           getPersonalizationScore(b, profile).score -
           getPersonalizationScore(a, profile).score;
@@ -111,18 +112,27 @@ export function sortDiscoverListings(
         const hostDiff = (b.isHostCreated ? 1 : 0) - (a.isHostCreated ? 1 : 0);
         if (hostDiff !== 0) return hostDiff;
         return b.reviewCount - a.reviewCount;
-      });
+      };
     case 'top-rated':
-      return copy.sort(compareByTopRated);
+      return compareByTopRated;
     case 'price-low':
-      return copy.sort((a, b) => a.price - b.price);
+      return (a, b) => a.price - b.price;
     case 'soonest':
-      return copy.sort((a, b) =>
+      return (a, b) =>
         getSoonestKey(a, selectedDate).localeCompare(
           getSoonestKey(b, selectedDate),
-        ),
-      );
+        );
   }
+}
+
+export function sortDiscoverListings(
+  list: Listing[],
+  sortBy: SortOption,
+  selectedDate: string | null,
+  profile: UserProfile,
+): Listing[] {
+  const compare = getSortComparator(sortBy, selectedDate, profile);
+  return [...list].sort((a, b) => compareByAvailability(a, b) || compare(a, b));
 }
 
 export function countActiveFilters(filters: SheetFilters): number {

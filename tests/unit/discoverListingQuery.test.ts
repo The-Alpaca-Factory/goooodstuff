@@ -230,6 +230,45 @@ describe('sortDiscoverListings', () => {
     const res = sortDiscoverListings([late, early], 'soonest', null, profile);
     expect(res.map((l) => l.slug)).toEqual(['early', 'late']);
   });
+
+  it.each(['for-you', 'top-rated', 'price-low', 'soonest'] as const)(
+    'sorts %s with bookable first, then sold out, then no upcoming dates',
+    (sortBy) => {
+      const best = { neighborhood: 'Ari', rating: 5, reviewCount: 99 };
+      const noDates = makeWorkshop({
+        ...best,
+        slug: 'no-dates',
+        price: 100,
+        slots: {},
+        nextSlot: null,
+      });
+      const soldOut = makeWorkshop({
+        ...best,
+        slug: 'sold-out',
+        price: 200,
+        slots: {},
+        nextSlot: { dateIso: '2026-08-01', time: '09:00' },
+      });
+      const bookable = makeWorkshop({
+        slug: 'bookable',
+        neighborhood: 'Sathorn',
+        rating: 1,
+        price: 900,
+        slots: { '2026-09-01': ['09:00'] },
+      });
+      const res = sortDiscoverListings(
+        [noDates, soldOut, bookable],
+        sortBy,
+        null,
+        { ...profile, savedAreas: ['Ari'] },
+      );
+      expect(res.map((l) => l.slug)).toEqual([
+        'bookable',
+        'sold-out',
+        'no-dates',
+      ]);
+    },
+  );
 });
 
 describe('filter summaries', () => {

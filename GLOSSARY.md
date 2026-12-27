@@ -74,7 +74,7 @@ Private contact details saved on a **Studio** and shared only with **Guests** wh
 ### Discovery
 
 **Discover**:
-The public feed where **Visitors** and **Users** search, filter and sort **Published** **Listings**.
+The public feed where **Visitors** and **Users** search, filter and sort **Published** **Listings**. In every sort option, **Listings** with a bookable **Session** come first, then sold-out ones, then those with no upcoming dates.
 _Avoid_: Home, Explore, Feed
 
 **Studio Schedule**:
@@ -97,7 +97,7 @@ A Bangkok area a **Guest** picks during onboarding to personalize **Discover**.
 _Avoid_: Saved area, Location preference
 
 **For You**:
-The personalized sort option on **Discover**. It puts first the **Listings** that match the **User**'s **Interests** and **Favorite Neighborhoods**, and marks them with a "For you" badge.
+The personalized sort option on **Discover**. Among **Listings** with the same availability, it puts first those that match the **User**'s **Interests** and **Favorite Neighborhoods**, and marks them with a "For you" badge.
 _Avoid_: Recommended, Personalized feed
 
 **Saved Listing**:
