@@ -1,6 +1,15 @@
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      'cloudflare:workers': path.resolve(
+        import.meta.dirname,
+        'tests/unit/worker/cloudflareWorkers.ts',
+      ),
+    },
+  },
   test: {
     environment: 'node',
     include: ['tests/unit/**/*.test.ts'],

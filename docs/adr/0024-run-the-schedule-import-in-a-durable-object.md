@@ -16,4 +16,5 @@ Workers Free allows 10 ms of CPU per request, and the project stays on that plan
 
 - Cloudflare's docs conflict: the limits page gives a Durable Object 30 seconds, and its FAQ says that the Workers limits apply. We rely on what we measured on 27 Dec 2026, and Cloudflare can change it. Watch for `exceededCpu` on `/api/schedule-import`.
 - The free allowance is 13,000 GB-s a day at 128 MB, which is about 104,000 seconds, or about 1,000 imports of 100 seconds. The Neuron budget (ADR 0019) runs out first. Past the allowance, calls fail and are not billed.
-- `wrangler rollback` cannot go back past the deploy that adds the class. The class ships unused first (#884), and the route moves in a later release (#885).
+- `wrangler rollback` cannot go back past the deploy that adds the class. So the class ships unused in its own pull request (#884), and the route moves in the next one (#885). No production release is needed between them.
+- The class is named `TaskRunner`, because later work that needs more CPU than a request allows can use it too. All its tasks share the free allowance above.
