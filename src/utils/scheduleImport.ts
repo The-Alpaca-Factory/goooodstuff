@@ -355,6 +355,10 @@ export function toDrafts(
   for (const entry of entries) {
     const days = new Set(entry.weekdays.map(weekdayKey));
     const reasons = entry.timeUnclear ? ['AM or PM not clear'] : [];
+    // The weekdays may only describe the listed dates, so the weekly Sessions are a guess.
+    if (entry.dates.some((token) => resolveDate(token, today))) {
+      reasons.push('listed both by date and by weekday');
+    }
     for (const date of open.filter((value) => days.has(weekdayOf(value)))) {
       for (const value of entry.times) {
         const time = normalizeTime(value);

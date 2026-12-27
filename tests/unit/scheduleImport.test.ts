@@ -146,6 +146,20 @@ describe('toDrafts', () => {
     ]);
   });
 
+  it('marks the weekly Sessions of an entry that also lists dates', () => {
+    const value = reading({
+      month: 12,
+      entries: [entry({ weekdays: ['thu'], dates: ['12-21'] })],
+    });
+    expect(
+      toDrafts(value, '2026-12-20').sessions.map((s) => [s.date, s.unclear]),
+    ).toEqual([
+      ['2026-12-21', false],
+      ['2026-12-24', true],
+      ['2026-12-31', true],
+    ]);
+  });
+
   it('reports a title with no start time and imports nothing for it', () => {
     const value = reading({
       entries: [entry({ title: 'Open Studio', times: [], dates: ['12-20'] })],
@@ -208,6 +222,22 @@ describe('toDrafts with calendar cells', () => {
       ['2026-12-21', true],
       ['2026-12-28', true],
     ]);
+  });
+
+  it('marks weekly Sessions of a dated entry beside day boxes too', () => {
+    const value = reading({
+      month: 12,
+      cells: [cell('12-07', 1)],
+      entries: [entry({ weekdays: ['mon'], dates: ['12-07'] })],
+    });
+    const sessions = toDrafts(value, '2026-12-01').sessions;
+    expect(sessions.map((s) => [s.date, s.unclear])).toEqual([
+      ['2026-12-07', false],
+      ['2026-12-14', true],
+      ['2026-12-21', true],
+      ['2026-12-28', true],
+    ]);
+    expect(sessions[1].reason).toContain('listed both by date and by weekday');
   });
 
   it('marks nothing when the columns do not agree on a layout', () => {
