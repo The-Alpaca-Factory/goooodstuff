@@ -1,13 +1,9 @@
 name: Quality gate
 
 on:
+  # No path filter: the format check covers Markdown, so docs-only changes need the gate too.
   pull_request:
     branches: [main]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - '.claude/**'
-      - '.github/ISSUE_TEMPLATE/**'
   workflow_call:
     inputs:
       ref:

@@ -24,11 +24,39 @@ jobs:
   migrations:
     uses: ./.github/workflows/migrations.yml
 
+  # A manual run skips this job, so it always runs E2E.
+  find-passed-e2e:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      passed: ${{ steps.find.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - id: find
+        run: node scripts/find-passed-e2e.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   e2e:
+    needs: find-passed-e2e
+    if: ${{ !cancelled() && needs.find-passed-e2e.outputs.passed != 'true' }}
     uses: ./.github/workflows/e2e.yml
 
   deploy:
-    needs: [quality-gate, migrations, e2e]
+    needs: [quality-gate, migrations, find-passed-e2e, e2e]
+    # A skipped E2E would skip this job too, so name each result that allows a deploy.
+    if: >-
+      ${{ !cancelled() &&
+      needs.quality-gate.result == 'success' &&
+      needs.migrations.result == 'success' &&
+      (needs.e2e.result == 'success' ||
+      (needs.e2e.result == 'skipped' && needs.find-passed-e2e.outputs.passed == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Secrets come only from the dev environment, so this job cannot reach production.
