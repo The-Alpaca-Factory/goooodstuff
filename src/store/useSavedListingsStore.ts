@@ -113,7 +113,8 @@ export function useSavedListingsStore(): {
         },
         deletedUserId: null,
       }),
-      { onlyIfStored: true },
+      // A list that storage still shows to everyone must not also go to an account
+      (stored) => stored.length === 0,
     );
   }, [confirmedId, device, writeDevice]);
 
@@ -187,11 +188,19 @@ export function useSavedListingsStore(): {
         now.userId ?? now.offlineUserId ?? readSignedInStoredUserId();
 
       if (!owner) {
-        writeDevice((state) => ({
-          saved: saved
-            ? union(state.saved, [slug])
-            : without(state.saved, [slug]),
-        }));
+        savedDevice.write(
+          (state) => ({
+            saved: saved
+              ? union(state.saved, [slug])
+              : without(state.saved, [slug]),
+          }),
+          // The heart must not show what a reload undoes
+          (stored) => !saved && !stored.includes(slug),
+        );
+        if (savedDevice.read().saved.includes(slug) !== saved) {
+          // Queued, so it replaces the caller's "Saved" toast
+          queueMicrotask(() => showToast(i18n.t('common:savedNotStored')));
+        }
         return;
       }
       if (!now.userId) {
