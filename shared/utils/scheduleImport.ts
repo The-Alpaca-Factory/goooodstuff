@@ -144,7 +144,7 @@ entries: every date of an entry gets every time of that entry. So when two dates
 - dates: the specific dates of this entry, each as "MM-DD", or "YYYY-MM-DD" only when a year is printed for that date (copy the printed year, Buddhist years too). When a weekday is written beside the date, add it after a space in English: "12-04 fri" ("ศ. 4" is Friday). Copy the printed weekday even when it looks wrong. In a calendar grid, add no weekday. For "today" or "พรุ่งนี้" or "tomorrow", write "today" or "tomorrow" and do not work out the date.
 - weekdays: only for a pattern that repeats every week ("Wed Thu", "ทุกวันเสาร์"), as "mon","tue","wed","thu","fri","sat","sun". Then dates is [].
 - timeUnclear: true whenever nothing printed says if a time is morning or evening, such as "at 2", "เวลา 7", a bare "3" or "7.30". Still give your best guess in times, and give such a time its own entry.
-closed: weekdays ("mon") or dates ("12-31") on which the place is closed or the class is cancelled.
+closed: weekdays ("mon") or dates ("12-31") on which the place is closed or the class is cancelled. A closed weekday never removes a date from "dates": a listed date such as a holiday Monday is open.
 titlesWithoutTime: titles of classes or workshops that have no start time anywhere. Do not put them in entries.
 
 Rules:

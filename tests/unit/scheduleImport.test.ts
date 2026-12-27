@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SCHEDULE_MAX_INPUT_TOKENS,
+  SCHEDULE_READING_SCHEMA,
+  scheduleSystemPrompt,
   checkAgainstText,
   combineReads,
   scheduleGridCrops,
@@ -665,6 +668,18 @@ describe('checkAgainstText', () => {
     };
     expect(check('at 2', marked)).toEqual([`relative date, ${time}`]);
     expect(marked.reason).toBe('relative date');
+  });
+});
+
+describe('scheduleSystemPrompt', () => {
+  it('keeps a listed date on a closed weekday, within the input bound', () => {
+    const prompt = scheduleSystemPrompt('2026-12-01');
+    expect(prompt).toContain('A closed weekday never removes a date');
+    // The bound allows 15,000 bytes of pasted text beside this
+    const bytes = new TextEncoder().encode(
+      prompt + JSON.stringify(SCHEDULE_READING_SCHEMA),
+    ).length;
+    expect(bytes).toBeLessThanOrEqual(SCHEDULE_MAX_INPUT_TOKENS - 15_000);
   });
 });
 
