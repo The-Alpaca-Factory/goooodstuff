@@ -31,6 +31,8 @@ export interface DraftSession {
 export interface ScheduleDrafts {
   sessions: DraftSession[];
   titlesWithoutTime: string[];
+  /** Keys of the Sessions that only a weekday beside listed dates gave, with no day box. */
+  weekdayCopies?: Set<string>;
 }
 
 export interface ScheduleReading {
@@ -383,14 +385,18 @@ export function toDrafts(
     if (++expansions > MAX_EXPANSIONS) throw new ScheduleTooLargeError();
   };
   const sessions = new Map<string, DraftSession>();
+  const copied = new Set<string>();
+  const stated = new Set<string>();
   const add = (
     title: string,
     date: string,
     startTime: string,
     reasons: string[],
+    weekdayCopy = false,
   ) => {
     const key = sessionKey(title, date, startTime);
     if (date < today) return onPast?.(key);
+    (weekdayCopy ? copied : stated).add(key);
     const same = sessions.get(key);
     if (same) {
       // A doubt from either copy stands.
@@ -499,7 +505,10 @@ export function toDrafts(
     const days = new Set(entry.weekdays.map(weekdayKey));
     const reasons = entry.timeUnclear ? ['AM or PM not clear'] : [];
     // The weekdays may only describe the listed dates, so the weekly Sessions are a guess.
-    if (entry.dates.some((token) => resolveDate(token, reading, today))) {
+    const mixed = entry.dates.some((token) =>
+      resolveDate(token, reading, today),
+    );
+    if (mixed) {
       reasons.push('listed both by date and by weekday');
     }
     for (const date of open.filter((value) => days.has(weekdayOf(value)))) {
@@ -511,11 +520,19 @@ export function toDrafts(
           !reading.year &&
           Date.parse(date) - Date.parse(today) > FAR_AHEAD_DAYS * DAY_MS;
         const doubts = farAhead ? [...reasons, FAR_AHEAD_REASON] : reasons;
-        add(entry.title, date, time, confirmed(entry, date, time, doubts));
+        const copy = mixed && !boxed.has(sessionKey(entry.title, date, time));
+        add(
+          entry.title,
+          date,
+          time,
+          confirmed(entry, date, time, doubts),
+          copy,
+        );
       }
     }
   }
 
+  const copies = [...copied].filter((key) => !stated.has(key));
   // A time that cannot be read is reported too, so its class does not just vanish.
   const untimed = entries
     .filter(
@@ -533,6 +550,7 @@ export function toDrafts(
       `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`),
     ),
     titlesWithoutTime: [...titles.values()],
+    ...(copies.length > 0 && { weekdayCopies: new Set(copies) }),
   };
 }
 
@@ -559,6 +577,9 @@ export function combineReads(
   const inFirst = new Set(first.sessions.map(keyOf));
   const inSecond = new Map(second.sessions.map((s) => [keyOf(s), s]));
   const why = 'the two reads disagree';
+  // A weekday copy that the other read does not hold is the model reading a column heading.
+  const kept = (from: ScheduleDrafts, session: DraftSession) =>
+    !from.weekdayCopies?.has(keyOf(session));
   const both = (session: DraftSession) => {
     const other = inSecond.get(keyOf(session));
     if (!other) return doubt(session, why);
@@ -580,9 +601,11 @@ export function combineReads(
   return {
     titlesWithoutTime: [...titles.values()],
     sessions: [
-      ...first.sessions.map(both),
+      ...first.sessions
+        .filter((s) => inSecond.has(keyOf(s)) || kept(first, s))
+        .map(both),
       ...second.sessions
-        .filter((s) => !inFirst.has(keyOf(s)))
+        .filter((s) => !inFirst.has(keyOf(s)) && kept(second, s))
         .map((s) => doubt(s, why)),
     ].sort((a, b) =>
       `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`),
