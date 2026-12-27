@@ -4,12 +4,11 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import { isUserScopedKey, userIdOfKey } from './queryKeys';
-import { authSavesSession } from './staleAuthAnswers';
-import { readStoredAuthUserId } from './storedAuthUser';
+import { authSavesSession, readSignedInStoredUserId } from './staleAuthAnswers';
 
 // False with nobody signed in. Reads storage: getSession could wait for, or start, a token refresh.
 export function isSessionOfAnother(ownerId: string): boolean {
-  const savedId = readStoredAuthUserId();
+  const savedId = readSignedInStoredUserId();
   return savedId !== null && savedId !== ownerId;
 }
 
@@ -18,9 +17,9 @@ export function isAnotherUserSignedIn(
   ownerId: string,
   currentId: string | null,
 ): boolean {
-  // A session kept in memory leaves an old saved one, which names nobody
   return (
-    (authSavesSession() && isSessionOfAnother(ownerId)) ||
+    // Asked last, as it can write to storage: a sign-out can come before the client is made
+    (isSessionOfAnother(ownerId) && authSavesSession()) ||
     (currentId !== null && currentId !== ownerId)
   );
 }

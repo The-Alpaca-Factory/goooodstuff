@@ -77,6 +77,15 @@
   --success: #18a832;
   --success-foreground: #117a24;
   --star: #d97706;
+
+  /* The Story images of the schedule: a file must look the same everywhere, and older canvases cannot read oklch */
+  --story-brand: #3ef048;
+  --story-brand-foreground: #0c170e;
+  --story-ink: #121318;
+  --story-ink-foreground: #fcfcfc;
+  --story-background: #ffffff;
+  --story-muted-foreground: #6b7280;
+  --story-border: #e5e7eb;
 }
 
 @supports (color: oklch(81.42% 0.2579 144.76)) {

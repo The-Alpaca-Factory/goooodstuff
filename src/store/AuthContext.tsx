@@ -41,7 +41,10 @@ import {
 } from '../lib/storedAuthUser';
 import { isAnotherUserSignedIn } from '../lib/ownRead';
 import { connectivity } from '../lib/connectivity';
-import { endOpenRefreshes } from '../lib/staleAuthAnswers';
+import {
+  endOpenRefreshes,
+  readSignedInStoredUserId,
+} from '../lib/staleAuthAnswers';
 import { reloadOnce } from '../pwa/reload';
 
 const REVOKE_WAIT_MS = 2000;
@@ -149,7 +152,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onSettled: () => {
         // A session that ended while the app was closed is a sign-out too; before the render, so nothing gets the old epoch
         const recorded = readDeviceUser();
-        if (recorded && !currentUserIdRef.current && !readStoredAuthUserId()) {
+        if (
+          recorded &&
+          !currentUserIdRef.current &&
+          !readSignedInStoredUserId() &&
+          // A tab with no User hears of a sign-in in another tab: that record is not a sign-out
+          readStoredAuthUserId() !== recorded
+        ) {
           signOutDeviceUser(recorded);
         }
         setSessionLoading(false);

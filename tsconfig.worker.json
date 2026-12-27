@@ -47,6 +47,7 @@
     "src/utils/slipCheck.ts",
     "src/utils/url.ts",
     "src/utils/scrubPii.ts",
+    "src/utils/scheduleImport.ts",
     "src/utils/analyticsSanitize.ts",
     "src/utils/feedbackMessage.ts",
     "src/utils/responsiveImage.ts",

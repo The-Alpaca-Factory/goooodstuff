@@ -257,4 +257,141 @@ test.describe('Studio Schedule (#806)', () => {
     await page.getByRole('button', { name: 'Go back' }).click();
     await expect(page).toHaveURL(/\/discover$/);
   });
+
+  test('the Host copies the schedule as text (#847)', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/login');
+    await page.locator('#login-email').fill(hostEmail);
+    await page.locator('#login-password').fill(password);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+    await page.goto('/host');
+
+    await page
+      .getByRole('button', { name: 'Share the Studio Schedule' })
+      .click();
+    const sheet = page.getByRole('dialog', { name: 'Share your schedule' });
+    await expect(
+      sheet.getByRole('button', { name: /^Share link/ }),
+    ).toBeVisible();
+    await sheet.getByRole('button', { name: /^Copy as text/ }).click();
+
+    const text = page.getByRole('region', { name: 'Text preview' });
+    await expect(text).toContainText(title);
+    // Bangkok dates, far enough to include the Session 45 days ahead
+    await page
+      .getByLabel('To', { exact: true })
+      .fill(
+        new Date(Date.now() + 46 * DAY_MS + DAY_MS * (7 / 24))
+          .toISOString()
+          .slice(0, 10),
+      );
+    await expect(text.getByText(title)).toContainText('(Full)');
+    await page.getByRole('button', { name: 'Copy', exact: true }).click();
+    await expect(page.getByText('Text copied')).toBeVisible();
+
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied.split(title)).toHaveLength(5);
+    expect(copied).not.toContain(draftTitle);
+    expect(copied).toContain(`/studios/${studioSlug}`);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Share the Studio Schedule' }),
+    ).toBeFocused();
+  });
+
+  test('the Host shares and downloads schedule images (#848)', async ({
+    page,
+  }) => {
+    const violations: string[] = [];
+    page.on('console', (message) => {
+      if (message.text().includes('Content Security Policy')) {
+        violations.push(message.text());
+      }
+    });
+    // A device that shares files, until the test says it cannot
+    await page.addInitScript(() => {
+      const shared: { names: string[]; tapped: boolean }[] = [];
+      Object.assign(window, { shared, canShareFiles: true });
+      Object.defineProperties(navigator, {
+        canShare: {
+          value: () =>
+            (window as unknown as { canShareFiles: boolean }).canShareFiles,
+        },
+        share: {
+          value: async ({ files }: { files: File[] }) => {
+            shared.push({
+              names: files.map((file) => `${file.name} ${file.type}`),
+              tapped: navigator.userActivation?.isActive ?? true,
+            });
+          },
+        },
+      });
+    });
+    await page.goto('/login');
+    await page.locator('#login-email').fill(hostEmail);
+    await page.locator('#login-password').fill(password);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+    await page.goto('/host');
+    await page
+      .getByRole('button', { name: 'Share the Studio Schedule' })
+      .click();
+    await page.getByRole('button', { name: /^Make an image/ }).click();
+
+    const sheet = page.getByRole('dialog', { name: 'Schedule image' });
+    await sheet
+      .getByLabel('To', { exact: true })
+      .fill(
+        new Date(Date.now() + 46 * DAY_MS + DAY_MS * (7 / 24))
+          .toISOString()
+          .slice(0, 10),
+      );
+    const images = sheet.getByRole('img');
+    await expect(images.first()).toHaveAttribute('alt', new RegExp(title));
+    await expect
+      .poll(() =>
+        images
+          .first()
+          .evaluate((img: HTMLImageElement) => [
+            img.naturalWidth,
+            img.naturalHeight,
+          ]),
+      )
+      .toEqual([1080, 1920]);
+
+    await sheet.getByRole('button', { name: 'Share image' }).click();
+    const shared = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            shared: { names: string[]; tapped: boolean }[];
+          }
+        ).shared,
+    );
+    expect(shared).toEqual([
+      {
+        names: [`${studioSlug}-schedule-list-1.png image/png`],
+        tapped: true,
+      },
+    ]);
+
+    await sheet.getByRole('button', { name: 'Calendar' }).click();
+    // The range covers at least two months
+    await expect(images.nth(1)).toBeVisible();
+    await page.evaluate(() => {
+      Object.assign(window, { canShareFiles: false });
+    });
+    const download = page.waitForEvent('download');
+    await sheet.getByRole('button', { name: 'Share image' }).click();
+    expect((await download).suggestedFilename()).toBe(
+      `${studioSlug}-schedule-calendar-1.png`,
+    );
+    await expect(sheet.getByText('Downloaded to this device.')).toBeVisible();
+    expect(violations).toEqual([]);
+  });
 });

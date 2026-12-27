@@ -3,11 +3,22 @@
 export const SCHEDULE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const SCHEDULE_MAX_OUTPUT_TOKENS = 4096;
 export const SCHEDULE_MAX_IMAGE_EDGE = 1600;
-// A token is at least one byte: 5,000 characters are at most 15,000 bytes, plus the prompt.
-export const SCHEDULE_MAX_INPUT_TOKENS = 16_000;
+// A token is at least one byte: 15,000 bytes of text, plus about 4,400 of prompt and schema.
+export const SCHEDULE_MAX_INPUT_TOKENS = 20_000;
 // Seven pictures of about 280 tokens plus the prompt, with room to spare.
 export const SCHEDULE_MAX_IMAGE_INPUT_TOKENS = 4_000;
 const MAX_STRIPS = 6;
+export const SCHEDULE_MAX_TEXT_LENGTH = 5_000;
+export const SCHEDULE_MAX_IMAGE_PARTS = MAX_STRIPS + 1;
+export const SCHEDULE_GRID_PARTS = 3;
+// Sized for the Worker's 10 ms of CPU: the phone lowers the JPEG quality until the parts fit
+export const SCHEDULE_MAX_IMAGE_PART_BYTES = 512 * 1024;
+export const SCHEDULE_MAX_IMAGE_TOTAL_BYTES = 1024 * 1024;
+// Far above a real month; a small answer can otherwise expand to tens of thousands of Sessions
+export const SCHEDULE_MAX_SESSIONS = 300;
+export const SCHEDULE_MAX_TITLE_LENGTH = 200;
+// Cells, entries and patterns name the same Session more than once
+const MAX_EXPANSIONS = SCHEDULE_MAX_SESSIONS * 4;
 
 export interface DraftSession {
   title: string;
@@ -149,6 +160,8 @@ const DAY_MS = 86_400_000;
 const MIN_COLUMN_AGREEMENT = 3;
 // A date without a year this far back is read as next year, not as a past date.
 const PAST_GRACE_DAYS = 31;
+// A heading year that is over, with the date this close ahead, is most likely the year before's typo
+const HEADING_SLIP_DAYS = 62;
 
 const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
 const weekdayOf = (date: string) => WEEKDAYS[new Date(date).getUTCDay()];
@@ -169,7 +182,16 @@ function validDate(year: number, month: number, day: number) {
   return iso(time);
 }
 
-function resolveDate(token: string, today: string) {
+// The heading's year for a month, shifted when a list runs between December and January
+function headingYear({ year, month }: ScheduleReading, of: number) {
+  if (!year) return null;
+  const gregorian = toGregorianYear(year);
+  if (!month || month < 1 || month > 12) return gregorian;
+  if (of - month < -6) return gregorian + 1;
+  return of - month > 6 ? gregorian - 1 : gregorian;
+}
+
+function resolveDate(token: string, reading: ScheduleReading, today: string) {
   const text = token.trim().toLowerCase();
   if (text.startsWith('today')) return { date: today, relative: true };
   if (text.startsWith('tomorrow')) {
@@ -178,17 +200,39 @@ function resolveDate(token: string, today: string) {
   const match = /^(?:(\d{2,4})-)?(\d{1,2})-(\d{1,2})(?:\s+(\S+))?$/.exec(text);
   if (!match) return null;
   const [, printedYear, month, day, weekday] = match;
-  let year = printedYear
-    ? toGregorianYear(Number(printedYear))
-    : Number(today.slice(0, 4));
-  let date = validDate(year, Number(month), Number(day));
+  const inYear = (year: number) => validDate(year, Number(month), Number(day));
+  const heading = headingYear(reading, Number(month));
   const earliest = iso(Date.parse(today) - PAST_GRACE_DAYS * DAY_MS);
-  if (!printedYear && (!date || date < earliest)) {
-    year += 1;
-    date = validDate(year, Number(month), Number(day));
+  let date: string | null = null;
+  let yearDoubt = false;
+  if (printedYear) {
+    const year = toGregorianYear(Number(printedYear));
+    date = inYear(year);
+    yearDoubt = heading !== null && heading !== year;
+  } else if (heading !== null && inYear(heading)) {
+    date = inYear(heading)!;
+    const next = date < earliest ? inYear(heading + 1) : null;
+    const latest = iso(Date.parse(today) + HEADING_SLIP_DAYS * DAY_MS);
+    if (next && next >= today && next <= latest) {
+      date = next;
+      yearDoubt = true;
+    }
+  } else {
+    let year = Number(today.slice(0, 4));
+    // In January a December date is last month, not eleven months ahead
+    const last = inYear(year - 1);
+    if (last && last >= earliest) year -= 1;
+    date = inYear(year);
+    if (!date || date < earliest) date = inYear(year + 1);
+    yearDoubt = heading !== null;
   }
   if (!date) return null;
-  return { date, relative: false, weekday: weekday && weekdayKey(weekday) };
+  return {
+    date,
+    relative: false,
+    yearDoubt,
+    weekday: weekday && weekdayKey(weekday),
+  };
 }
 
 export function normalizeTime(value: string) {
@@ -219,14 +263,29 @@ export function normalizeTitle(title: string) {
     .join('');
 }
 
+export class ScheduleTooLargeError extends Error {
+  // A plain field: the scoring script runs under Node, which only strips types
+  readonly tooManySessions: boolean;
+  constructor(tooManySessions = false) {
+    super('schedule too large');
+    this.tooManySessions = tooManySessions;
+  }
+}
+
 function patternDates(reading: ScheduleReading, today: string) {
   let start = Date.parse(today);
   let end = start + 27 * DAY_MS;
   const { month, year } = reading;
   if (month && month >= 1 && month <= 12) {
     let fullYear = year ? toGregorianYear(year) : Number(today.slice(0, 4));
-    if (!year && iso(Date.UTC(fullYear, month, 0)) < today) fullYear += 1;
-    start = Math.max(start, Date.UTC(fullYear, month - 1, 1));
+    // The same grace as for a listed date: a month that just ended is past, not next year's
+    const earliest = iso(Date.parse(today) - PAST_GRACE_DAYS * DAY_MS);
+    if (!year) {
+      if (iso(Date.UTC(fullYear - 1, month, 0)) >= earliest) fullYear -= 1;
+      else if (iso(Date.UTC(fullYear, month, 0)) < earliest) fullYear += 1;
+    }
+    // The whole month: toDrafts drops the past dates and reports them
+    start = Date.UTC(fullYear, month - 1, 1);
     end = Date.UTC(fullYear, month, 0);
   }
   const dates: string[] = [];
@@ -235,9 +294,10 @@ function patternDates(reading: ScheduleReading, today: string) {
 }
 
 // The header can sit beside its columns, so the grid's own majority says which column is which weekday.
-function cellEntries(cells: ScheduleReading['cells'], today: string) {
+function cellEntries(reading: ScheduleReading, today: string) {
+  const { cells } = reading;
   const offsets = cells.map((cell) => {
-    const resolved = resolveDate(cell.date, today);
+    const resolved = resolveDate(cell.date, reading, today);
     if (!resolved || cell.column < 1 || cell.column > 7) return null;
     return (new Date(resolved.date).getUTCDay() - cell.column + 7) % 7;
   });
@@ -266,7 +326,21 @@ export const sessionKey = (title: string, date: string, startTime: string) =>
 export function toDrafts(
   reading: ScheduleReading,
   today: string,
+  onPast?: (key: string) => void,
 ): ScheduleDrafts {
+  const titled = [...reading.entries, ...reading.cells].map((e) => e.title);
+  if (
+    [...titled, ...reading.titlesWithoutTime].some(
+      (title) => title.length > SCHEDULE_MAX_TITLE_LENGTH,
+    )
+  ) {
+    throw new ScheduleTooLargeError();
+  }
+  // Counted per date and time, before any work on it
+  let expansions = 0;
+  const count = () => {
+    if (++expansions > MAX_EXPANSIONS) throw new ScheduleTooLargeError();
+  };
   const sessions = new Map<string, DraftSession>();
   const add = (
     title: string,
@@ -274,9 +348,12 @@ export function toDrafts(
     startTime: string,
     reasons: string[],
   ) => {
-    if (date < today) return;
     const key = sessionKey(title, date, startTime);
+    if (date < today) return onPast?.(key);
     if (sessions.has(key)) return;
+    if (sessions.size >= SCHEDULE_MAX_SESSIONS) {
+      throw new ScheduleTooLargeError(true);
+    }
     sessions.set(key, {
       title,
       date,
@@ -289,14 +366,15 @@ export function toDrafts(
   // The model often reports a grid twice; what only the grouped entries say is not confirmed.
   const boxed = new Set(
     reading.cells.flatMap((cell) => {
-      const date = resolveDate(cell.date, today)?.date;
-      return cell.times.map((time) =>
-        sessionKey(cell.title, date ?? '', normalizeTime(time) ?? ''),
-      );
+      const date = resolveDate(cell.date, reading, today)?.date;
+      return cell.times.map((time) => {
+        count();
+        return sessionKey(cell.title, date ?? '', normalizeTime(time) ?? '');
+      });
     }),
   );
   const entries = [
-    ...cellEntries(reading.cells, today),
+    ...cellEntries(reading, today),
     ...reading.entries.map((entry) => ({
       ...entry,
       offColumn: false,
@@ -318,11 +396,14 @@ export function toDrafts(
   const listed = new Set<string>();
   for (const entry of entries) {
     for (const token of entry.dates) {
-      const resolved = resolveDate(token, today);
+      const resolved = resolveDate(token, reading, today);
       if (!resolved) continue;
       if (entry.times.some(normalizeTime)) listed.add(resolved.date);
       const reasons: string[] = [];
       if (resolved.relative) reasons.push('relative date');
+      if (resolved.yearDoubt) {
+        reasons.push('year in the heading does not match the date');
+      }
       if (resolved.weekday && resolved.weekday !== weekdayOf(resolved.date)) {
         reasons.push('weekday does not match the date');
       }
@@ -331,6 +412,7 @@ export function toDrafts(
         reasons.push('calendar column does not match the date');
       }
       for (const value of entry.times) {
+        count();
         const time = normalizeTime(value);
         if (!time) continue;
         const checked = confirmed(entry, resolved.date, time, reasons);
@@ -342,7 +424,7 @@ export function toDrafts(
   const closedDays = new Set<string>();
   const closedDates = new Set<string>();
   for (const value of reading.closed) {
-    const resolved = resolveDate(value, today);
+    const resolved = resolveDate(value, reading, today);
     if (resolved) closedDates.add(resolved.date);
     else closedDays.add(weekdayKey(value) ?? '');
   }
@@ -356,11 +438,12 @@ export function toDrafts(
     const days = new Set(entry.weekdays.map(weekdayKey));
     const reasons = entry.timeUnclear ? ['AM or PM not clear'] : [];
     // The weekdays may only describe the listed dates, so the weekly Sessions are a guess.
-    if (entry.dates.some((token) => resolveDate(token, today))) {
+    if (entry.dates.some((token) => resolveDate(token, reading, today))) {
       reasons.push('listed both by date and by weekday');
     }
     for (const date of open.filter((value) => days.has(weekdayOf(value)))) {
       for (const value of entry.times) {
+        count();
         const time = normalizeTime(value);
         if (!time) continue;
         add(entry.title, date, time, confirmed(entry, date, time, reasons));

@@ -2,7 +2,7 @@ import { sanitizeCapture, sanitizeProps } from '../utils/analyticsSanitize';
 import { isHandledError } from '../utils/handledErrors';
 import { scrubDeep } from '../utils/scrubPii';
 import { detectStandalone } from '../pwa/installState';
-import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { readSignedInStoredUserId } from '../lib/staleAuthAnswers';
 
 export type AnalyticsEvent =
   | 'discover_viewed'
@@ -29,6 +29,8 @@ export type AnalyticsEvent =
   | 'notification_opened'
   | 'app_update_applied'
   | 'schedule_shared'
+  | 'schedule_text_copied'
+  | 'schedule_image_shared'
   | 'studio_schedule_viewed';
 
 export type AnalyticsProps = {
@@ -44,7 +46,10 @@ export type AnalyticsProps = {
   // The kind of notification (a plain name); never an endpoint, ID or text
   notification_kind?: string;
   target?: 'studio' | 'listing';
-  result?: 'shared' | 'copied';
+  result?: 'shared' | 'copied' | 'downloaded';
+  design?: 'list' | 'calendar';
+  // How many images, never what is on them
+  images?: number;
 };
 
 export interface AnalyticsClient {
@@ -329,7 +334,7 @@ const analytics = createAnalytics({
   isWebdriver: typeof navigator !== 'undefined' && navigator.webdriver === true,
   errorsWithoutConsent: POSTHOG_ENV === 'dev',
   origin: typeof window === 'undefined' ? '' : window.location.origin,
-  storedUserId: () => readStoredAuthUserId(),
+  storedUserId: () => readSignedInStoredUserId(),
   load: loadPostHog,
 });
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight, Menu, Plus, Share2, Store } from 'lucide-react';
@@ -24,6 +24,7 @@ import { NavDrawer } from '../../components/NavDrawer';
 import { DeleteListingModal } from '../../components/host/DeleteListingModal';
 import { HostListingCard } from '../../components/host/HostListingCard';
 import { ShareFallbackLink } from '../../components/host/ShareFallbackLink';
+import { ScheduleShareSheet } from '../../components/host/ScheduleShareSheet';
 import {
   ActionErrorNotice,
   HostFirstListingPrompt,
@@ -100,6 +101,8 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
     ),
   );
 
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const closeShareSheet = useCallback(() => setShareSheetOpen(false), []);
   const [filter, setFilter] = useState<HostStatusFilter>('all');
   const [listingToDelete, setListingToDelete] = useState<Listing | null>(null);
 
@@ -379,13 +382,8 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
             {studioSchedulePath && (
               <button
                 type="button"
-                onClick={() =>
-                  void share(
-                    'studio',
-                    studioDisplayName ?? '',
-                    studioSchedulePath,
-                  )
-                }
+                onClick={() => setShareSheetOpen(true)}
+                aria-haspopup="dialog"
                 aria-label={t('shareStudioSchedule')}
                 className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95 after:absolute after:-inset-1.5 after:rounded-full"
               >
@@ -402,6 +400,16 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
             <ShareFallbackLink url={fallback.url} />
           )}
         </div>
+      )}
+
+      {shareSheetOpen && studioSchedulePath && studio?.slug && (
+        <ScheduleShareSheet
+          slug={studio.slug}
+          onShareLink={() =>
+            void share('studio', studio.name, studioSchedulePath)
+          }
+          onClose={closeShareSheet}
+        />
       )}
 
       {isDashboardReady && hasStudio && justOnboarded && (

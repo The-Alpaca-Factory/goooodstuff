@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
+import { HTTPException } from 'hono/http-exception';
 import { validator } from 'hono/validator';
 import {
   readLanguageCookie,
@@ -13,6 +14,11 @@ import { ANONYMOUS_DISTINCT_ID, evaluateFlags } from './featureFlags';
 import { handleHealthRequest } from './health';
 import { errorFields, log } from './log';
 import { handleDeleteEmptyUser } from './routes/account';
+import {
+  MAX_SCHEDULE_BODY_BYTES,
+  handleScheduleImport,
+  parseScheduleImportPayload,
+} from './routes/scheduleImport';
 import {
   handleBookingLifecycle,
   parseBookingLifecyclePayload,
@@ -38,17 +44,17 @@ import type { Env, RouteContext } from './types';
 
 type ApiEnv = {
   Bindings: Env;
-  Variables: { token: string; userId: string };
+  Variables: { token: string; userId: string; clientSignal: AbortSignal };
 };
 
 // Reads at most `limit` bytes, so a large body never sits in memory; null means it was too large
 async function readBodyWithLimit(
   req: Request,
   limit: number,
-): Promise<string | null> {
+): Promise<Uint8Array<ArrayBuffer> | null> {
   const declared = Number(req.headers.get('Content-Length') ?? '0');
   if (declared > limit) return null;
-  if (!req.body) return '';
+  if (!req.body) return new Uint8Array();
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -68,28 +74,32 @@ async function readBodyWithLimit(
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
 
 const methodNotAllowed = () =>
   apiError('Method not allowed', 405, { Allow: 'POST' });
 
 // Hono's json validator only parses application/json, so anything else stops here with 415
-const jsonBodyWithinLimit: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  const mediaType = (c.req.header('Content-Type') ?? '')
-    .split(';')[0]
-    .trim()
-    .toLowerCase();
-  if (mediaType !== 'application/json') {
-    return apiError('Content-Type must be application/json', 415);
-  }
-  const body = await readBodyWithLimit(c.req.raw, MAX_BODY_BYTES);
-  if (body === null) {
-    return apiError('Request body is too large', 413);
-  }
-  c.req.raw = new Request(c.req.raw, { method: 'POST', body });
-  await next();
-};
+const jsonBodyUpTo =
+  (limit: number): MiddlewareHandler<ApiEnv> =>
+  async (c, next) => {
+    const mediaType = (c.req.header('Content-Type') ?? '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (mediaType !== 'application/json') {
+      return apiError('Content-Type must be application/json', 415);
+    }
+    const body = await readBodyWithLimit(c.req.raw, limit);
+    if (body === null) {
+      return apiError('Request body is too large', 413);
+    }
+    c.req.raw = new Request(c.req.raw, { method: 'POST', body });
+    await next();
+  };
+
+const jsonBodyWithinLimit = jsonBodyUpTo(MAX_BODY_BYTES);
 
 const requireConfig: MiddlewareHandler<ApiEnv> = async (c, next) => {
   if (!c.env.SUPABASE_URL || !c.env.SUPABASE_ANON_KEY) {
@@ -207,6 +217,19 @@ async function flagsDistinctId(c: Context<ApiEnv>): Promise<string> {
   );
 }
 
+// Off for this caller, or PostHog unreachable: the route does not exist. Nothing else runs first (#589).
+const requireScheduleImport: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  const flags = await evaluateFlags(
+    c.env,
+    executionContextOf(c),
+    await flagsDistinctId(c),
+  );
+  if (!flags['schedule-import']) return apiError('Not found', 404);
+  // Taken before the body middleware replaces the request
+  c.set('clientSignal', c.req.raw.signal);
+  await next();
+};
+
 export const app = new Hono<ApiEnv>()
   // Public: the flags this visitor sees, evaluated here so the browser never needs PostHog or consent (ADR 0018)
   .get('/api/flags', async (c) =>
@@ -271,6 +294,20 @@ export const app = new Hono<ApiEnv>()
     jsonPayload(parseResolveListingVideoPayload),
     (c) => handleResolveListingVideo(c.req.valid('json'), routeContext(c)),
   )
+  // Its own chain: the flag comes first, and the large body is read only for a signed-in caller
+  .post(
+    '/api/schedule-import',
+    requireScheduleImport,
+    every(requireConfig, requireUser, rateLimitPerUser),
+    jsonBodyUpTo(MAX_SCHEDULE_BODY_BYTES),
+    // No requireParsableJson: it would parse a large body twice. onError answers malformed JSON.
+    jsonPayload(parseScheduleImportPayload),
+    (c) =>
+      handleScheduleImport(c.req.valid('json'), routeContext(c), {
+        signal: c.get('clientSignal'),
+        stubCode: c.req.header('X-Stub-Schedule') ?? null,
+      }),
+  )
   .post('/api/account/delete-empty', guard, (c) =>
     handleDeleteEmptyUser(routeContext(c)),
   )
@@ -315,6 +352,7 @@ app.all('/api/push/status', () =>
   apiError('Method not allowed', 405, { Allow: 'GET' }),
 );
 app.all('/api/feedback', methodNotAllowed);
+app.all('/api/schedule-import', methodNotAllowed);
 app.all('/api/account/delete-empty', methodNotAllowed);
 app.all('/api/language', methodNotAllowed);
 app.all('/api/push/subscribe', methodNotAllowed);
@@ -327,6 +365,9 @@ app.all('/api/listing-video/resolve', methodNotAllowed);
 app.notFound(() => apiError('Not found', 404));
 
 app.onError((err, c) => {
+  // Only Hono's validator throws this, for JSON it cannot parse; its message is never logged
+  if (err instanceof HTTPException)
+    return apiError('invalid_input', err.status);
   log('error', 'unhandled api error', {
     path: c.req.path,
     ...errorFields(err),
