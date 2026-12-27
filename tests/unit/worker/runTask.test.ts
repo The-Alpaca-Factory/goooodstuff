@@ -45,25 +45,25 @@ const send = (
     contextWithTaskRunner(env, { runner, names }),
   );
 
-it('passes the body on unread, to one object for the task and the User', async () => {
-  let reads = 0;
-  let readsOnArrival = -1;
-  const body = new ReadableStream(
-    {
-      pull(controller) {
-        reads += 1;
-        controller.enqueue(new TextEncoder().encode('{}'));
-        controller.close();
-      },
+it('passes the body on before it has all arrived, to one object for the task and the User', async () => {
+  // The rest of the body comes only after the object has the request, so a Worker that reads it all hangs here
+  let arrived = () => {};
+  const objectHasRequest = new Promise<void>((resolve) => (arrived = resolve));
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    async start(controller) {
+      controller.enqueue(encoder.encode('{"kind":'));
+      await objectHasRequest;
+      controller.enqueue(encoder.encode('"text"}'));
+      controller.close();
     },
-    { highWaterMark: 0 },
-  );
+  });
   const names: string[] = [];
   let received = '';
   const res = await send(
     {
       fetch: async (req) => {
-        readsOnArrival = reads;
+        arrived();
         received = await req.text();
         return Response.json({ ok: true });
       },
@@ -72,8 +72,7 @@ it('passes the body on unread, to one object for the task and the User', async (
     names,
   );
   expect(res.status).toBe(200);
-  expect(readsOnArrival).toBe(0);
-  expect(received).toBe('{}');
+  expect(received).toBe('{"kind":"text"}');
   expect(names).toEqual(['schedule-import:host-1']);
 });
 
