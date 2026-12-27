@@ -216,7 +216,7 @@ function ListingFormScreen({
   }, [slug, location.search, location.state]);
 
   const queryClient = useQueryClient();
-  const importEnabled = useFeatureFlag('schedule-import');
+  const importEnabled = useFeatureFlag('ai-schedule-import');
   const { t } = useHostListingTranslation();
   const userId = user?.id ?? '';
   const readEnabled = !authLoading && Boolean(user);

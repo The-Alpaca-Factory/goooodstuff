@@ -18,7 +18,7 @@ function requireEnv(name: string): string {
 const SUPABASE_URL = requireEnv('VITE_SUPABASE_URL');
 const SUPABASE_SERVICE_ROLE_KEY = requireEnv('SUPABASE_SERVICE_ROLE_KEY');
 
-// Needs the Worker with FLAG_OVERRIDES=schedule-import=true and SCHEDULE_READER=stub in .dev.vars.
+// Needs the Worker with FLAG_OVERRIDES=ai-schedule-import=true and SCHEDULE_READER=stub in .dev.vars.
 test.describe('Schedule Import (#590)', () => {
   const token = crypto.randomBytes(3).toString('hex');
   const email = `e2e-import-host-${token}@goooodstuff.test`;
@@ -325,7 +325,7 @@ test.describe('Schedule Import (#590)', () => {
       const response = await route.fetch();
       await route.fulfill({
         response,
-        json: { ...(await response.json()), 'schedule-import': false },
+        json: { ...(await response.json()), 'ai-schedule-import': false },
       });
     });
     await page.goto('/login');

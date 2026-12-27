@@ -1,6 +1,6 @@
 // Every flag the app reads. /api/flags returns only these keys, so other PostHog flags never reach the browser.
 export const FEATURE_FLAG_KEYS = [
-  'schedule-import',
+  'ai-schedule-import',
   'slip-check',
   'thai-language',
   'line-sign-in',

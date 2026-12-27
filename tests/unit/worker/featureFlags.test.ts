@@ -18,7 +18,9 @@ function flagsResponse(body: unknown, status = 200) {
 
 const enabledResponse = () =>
   flagsResponse({
-    flags: { 'schedule-import': { key: 'schedule-import', enabled: true } },
+    flags: {
+      'ai-schedule-import': { key: 'ai-schedule-import', enabled: true },
+    },
     errorsWhileComputingFlags: false,
   });
 
@@ -42,7 +44,7 @@ describe('evaluateFlags', () => {
       fetch: doFetch as typeof fetch,
     });
     expect(flags).toEqual({
-      'schedule-import': true,
+      'ai-schedule-import': true,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -61,7 +63,7 @@ describe('evaluateFlags', () => {
       distinct_id: 'user-1',
       person_properties: { environment: 'dev' },
       flag_keys_to_evaluate: [
-        'schedule-import',
+        'ai-schedule-import',
         'slip-check',
         'thai-language',
         'line-sign-in',
@@ -75,7 +77,7 @@ describe('evaluateFlags', () => {
     const doFetch = vi.fn(async () =>
       flagsResponse({
         flags: {
-          'schedule-import': { enabled: false },
+          'ai-schedule-import': { enabled: false },
           'internal-only': { enabled: true },
         },
       }),
@@ -84,7 +86,7 @@ describe('evaluateFlags', () => {
       fetch: doFetch as typeof fetch,
     });
     expect(flags).toEqual({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -98,7 +100,7 @@ describe('evaluateFlags', () => {
       fetch: doFetch as typeof fetch,
     });
     expect(flags).toEqual({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -114,7 +116,7 @@ describe('evaluateFlags', () => {
       'errors_while_computing',
       () =>
         flagsResponse({
-          flags: { 'schedule-import': { enabled: true } },
+          flags: { 'ai-schedule-import': { enabled: true } },
           errorsWhileComputingFlags: true,
         }),
     ],
@@ -122,7 +124,7 @@ describe('evaluateFlags', () => {
       'quota_limited',
       () =>
         flagsResponse({
-          flags: { 'schedule-import': { enabled: true } },
+          flags: { 'ai-schedule-import': { enabled: true } },
           quotaLimited: ['feature_flags'],
         }),
     ],
@@ -134,7 +136,7 @@ describe('evaluateFlags', () => {
       fetch: doFetch as unknown as typeof fetch,
     });
     expect(flags).toEqual({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -158,7 +160,7 @@ describe('evaluateFlags', () => {
       fetch: doFetch as unknown as typeof fetch,
     });
     expect(flags).toEqual({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -181,7 +183,7 @@ describe('evaluateFlags', () => {
       timeoutMs: 5,
     });
     expect(flags).toEqual({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -221,11 +223,11 @@ describe('evaluateFlags', () => {
   it('applies FLAG_OVERRIDES outside production', async () => {
     const env = {
       ENVIRONMENT: 'dev',
-      FLAG_OVERRIDES: 'schedule-import=true',
+      FLAG_OVERRIDES: 'ai-schedule-import=true',
     } as unknown as Env;
     const flags = await evaluateFlags(env, undefined, ANONYMOUS_DISTINCT_ID);
     expect(flags).toEqual({
-      'schedule-import': true,
+      'ai-schedule-import': true,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -234,10 +236,10 @@ describe('evaluateFlags', () => {
   });
 
   it('applies FLAG_OVERRIDES in a local run with no environment', async () => {
-    const env = { FLAG_OVERRIDES: 'schedule-import=true' } as unknown as Env;
+    const env = { FLAG_OVERRIDES: 'ai-schedule-import=true' } as unknown as Env;
     const flags = await evaluateFlags(env, undefined, ANONYMOUS_DISTINCT_ID);
     expect(flags).toEqual({
-      'schedule-import': true,
+      'ai-schedule-import': true,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -247,18 +249,18 @@ describe('evaluateFlags', () => {
 
   it('ignores FLAG_OVERRIDES in production', async () => {
     const doFetch = vi.fn(async () =>
-      flagsResponse({ flags: { 'schedule-import': { enabled: false } } }),
+      flagsResponse({ flags: { 'ai-schedule-import': { enabled: false } } }),
     );
     const env = {
       POSTHOG_KEY: 'phc_test',
       ENVIRONMENT: 'production',
-      FLAG_OVERRIDES: 'schedule-import=true',
+      FLAG_OVERRIDES: 'ai-schedule-import=true',
     } as unknown as Env;
     const flags = await evaluateFlags(env, undefined, 'user-1', {
       fetch: doFetch as typeof fetch,
     });
     expect(flags).toEqual({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -270,12 +272,12 @@ describe('evaluateFlags', () => {
 describe('parseFlagOverrides', () => {
   it('reads true and false and skips anything else', () => {
     expect(
-      parseFlagOverrides(' schedule-import = true , unknown=true, bad'),
-    ).toEqual({ 'schedule-import': true });
-    expect(parseFlagOverrides('schedule-import=false')).toEqual({
-      'schedule-import': false,
+      parseFlagOverrides(' ai-schedule-import = true , unknown=true, bad'),
+    ).toEqual({ 'ai-schedule-import': true });
+    expect(parseFlagOverrides('ai-schedule-import=false')).toEqual({
+      'ai-schedule-import': false,
     });
-    expect(parseFlagOverrides('schedule-import=yes')).toEqual({});
+    expect(parseFlagOverrides('ai-schedule-import=yes')).toEqual({});
     expect(parseFlagOverrides(undefined)).toEqual({});
   });
 });
