@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  checkAgainstText,
   combineReads,
   scheduleGridCrops,
   normalizeTime,
@@ -158,6 +159,129 @@ describe('toDrafts', () => {
       ['2026-12-24', true],
       ['2026-12-31', true],
     ]);
+  });
+
+  it('reports a class whose time it cannot read, beside its readable ones', () => {
+    const value = reading({
+      entries: [entry({ times: ['10:00', '7-9 pm'], dates: ['12-20'] })],
+    });
+    const drafts = toDrafts(value, '2026-12-10');
+    expect(drafts.sessions).toHaveLength(1);
+    expect(drafts.titlesWithoutTime).toEqual(['Clay Night']);
+  });
+
+  it('keeps a mark that only the second copy of a Session has', () => {
+    const value = reading({
+      entries: [
+        entry({ dates: ['12-20'] }),
+        entry({ dates: ['12-20'], timeUnclear: true }),
+      ],
+    });
+    expect(toDrafts(value, '2026-12-10').sessions).toMatchObject([
+      { unclear: true, reason: 'AM or PM not clear' },
+    ]);
+  });
+
+  it('marks a date with no printed year that lands far ahead', () => {
+    const value = reading({
+      month: 11,
+      entries: [entry({ dates: ['11-07'] })],
+    });
+    expect(toDrafts(value, '2026-12-27').sessions).toMatchObject([
+      { date: '2027-11-07', reason: 'date is more than six months ahead' },
+    ]);
+    const printed = reading({
+      month: 11,
+      year: 2027,
+      entries: [entry({ dates: ['11-07'] })],
+    });
+    expect(toDrafts(printed, '2026-12-27').sessions[0].unclear).toBe(false);
+  });
+
+  it('marks a weekly month with no printed year that lands far ahead', () => {
+    const value = reading({
+      month: 10,
+      entries: [entry({ weekdays: ['mon'] })],
+    });
+    const { sessions } = toDrafts(value, '2026-12-27');
+    expect(sessions.map((s) => s.date)).toContain('2027-10-04');
+    expect(
+      sessions.every((s) => s.reason === 'date is more than six months ahead'),
+    ).toBe(true);
+    const near = toDrafts({ ...value, month: 1 }, '2026-12-27').sessions;
+    expect(near.some((s) => s.unclear)).toBe(false);
+  });
+
+  it('ignores words after the weekday of a date', () => {
+    const value = reading({
+      month: 1,
+      year: 2570,
+      entries: [entry({ dates: ['01-09 sat indeed'] })],
+    });
+    const drafts = toDrafts(value, '2026-12-28');
+    expect(drafts.sessions).toMatchObject([
+      { date: '2027-01-09', unclear: false },
+    ]);
+    expect(drafts.titlesWithoutTime).toEqual([]);
+  });
+
+  it('accepts a weekday in brackets or in Thai after a listed date', () => {
+    const got = (token: string) =>
+      toDrafts(
+        reading({ entries: [entry({ dates: [token] })] }),
+        '2026-12-28',
+      ).sessions.map((s) => [s.date, s.reason]);
+    for (const token of [
+      '01-09 (sat)',
+      '01-09(sat)',
+      '01-09 [sat]',
+      '01-09 เสาร์',
+      '01-09 ส.',
+      '01-09 (วันเสาร์)',
+    ]) {
+      expect(got(token), token).toEqual([['2027-01-09', null]]);
+    }
+    expect(got('01-09 ศ.')).toEqual([
+      ['2027-01-09', 'weekday does not match the date'],
+    ]);
+  });
+
+  it('keeps a closed date closed when words follow it', () => {
+    const value = reading({
+      closed: ['12-19 cancelled'],
+      entries: [entry({ weekdays: ['sat'] })],
+    });
+    const dates = toDrafts(value, '2026-12-10').sessions.map((s) => s.date);
+    expect(dates).not.toContain('2026-12-19');
+    expect(dates).toContain('2026-12-12');
+  });
+
+  it('reports a class with a listed date that it cannot read', () => {
+    const unreadable = [
+      '01-09 sat cancelled',
+      '01-09 cancelled',
+      '01-09 sat closed',
+      '01-09 sat no class',
+      '01-09 ยกเลิก',
+      '01-09 งด',
+      '01-09 ปิด',
+      '01-09 sat and sun',
+      '01-09 sat to',
+      '01-09 sat-sun',
+      '01-09 to 01-12',
+      '01-09 sat 01-12',
+      '01-09 to sat',
+      '02-30',
+      'next week',
+    ];
+    for (const token of unreadable) {
+      const value = reading({
+        entries: [entry({ dates: ['12-20', token] })],
+      });
+      const drafts = toDrafts(value, '2026-12-10');
+      expect(drafts.sessions, token).toHaveLength(1);
+      expect(drafts.titlesWithoutTime, token).toEqual(['Clay Night']);
+    }
   });
 
   it('reports a title with no start time and imports nothing for it', () => {
@@ -330,19 +454,28 @@ describe('schedule reading helpers', () => {
     );
   });
 
-  it('reads a trailing am or pm and rejects what it cannot place', () => {
-    const values = ['1:30 pm', '12:00 am', '12:30 p.m.', '9.00am', '13:00 pm'];
-    expect(values.map(normalizeTime)).toEqual([
-      '13:30',
-      '00:00',
-      '12:30',
-      '09:00',
-      '13:00',
-    ]);
-    expect(['14:00 am', '1:00-3:00 pm'].map(normalizeTime)).toEqual([
-      null,
-      null,
-    ]);
+  it('reads the am or pm that follows the start time', () => {
+    const values = {
+      '1:30 pm': '13:30',
+      '12:00 am': '00:00',
+      '12:30 p.m.': '12:30',
+      '9.00am': '09:00',
+      '13:00 pm': '13:00',
+      '11:00 am - 1:00 pm': '11:00',
+      '7:30 pm onwards': '19:30',
+      '10.00 น. - 12.00 น.': '10:00',
+      '13.00 น. เป็นต้นไป': '13:00',
+      '7:00 pm เป็นต้นไป': '19:00',
+      '18:00 Jam Night': '18:00',
+    };
+    expect(Object.keys(values).map(normalizeTime)).toEqual(
+      Object.values(values),
+    );
+  });
+
+  it('does not guess when am or pm only comes later, or is not possible', () => {
+    const values = ['1:00-3:00 pm', '7-9 pm', '7:00 ถึง 9:00 pm', '14:00 am'];
+    expect(values.map(normalizeTime)).toEqual([null, null, null, null]);
   });
 
   it('reads JSON inside a code fence and rejects other answers', () => {
@@ -363,5 +496,174 @@ describe('schedule reading helpers', () => {
     const second = scheduleGridCrops(1600);
     expect(second[0].top).toBe(0);
     expect(second[2].top + second[2].height).toBe(1600);
+  });
+});
+
+describe('checkAgainstText', () => {
+  const session = (date: string, startTime: string) => ({
+    title: 'Clay Night',
+    date,
+    startTime,
+    unclear: false,
+    reason: null,
+  });
+  const check = (text: string, ...sessions: ReturnType<typeof session>[]) =>
+    checkAgainstText({ sessions, titlesWithoutTime: [] }, text).sessions.map(
+      (s) => s.reason,
+    );
+  const date = 'date does not match the text';
+  const time = 'AM or PM not clear';
+
+  it('marks a Session when a printed day/month date is missing', () => {
+    const wrongMonth = session('2027-01-05', '14:00');
+    const other = session('2027-01-27', '15:00');
+    expect(check('5/2 14:00\n27 Jan 15:00', wrongMonth, other)).toEqual([
+      date,
+      null,
+    ]);
+    expect(check('5/2 14:00', session('2027-05-02', '14:00'))).toEqual([date]);
+    expect(check('5/2/70 14:00', session('2027-02-05', '14:00'))).toEqual([
+      null,
+    ]);
+    expect(
+      check('5/1 and 5/2', session('2027-01-05', '14:00')),
+      'a date the text also prints is not the misread one',
+    ).toEqual([null]);
+  });
+
+  it('marks every Session at a bare hour, whatever day its line names', () => {
+    const sessions = [
+      session('2027-01-20', '14:00'),
+      session('2027-01-05', '14:00'),
+      session('2027-01-20', '14:30'),
+    ];
+    for (const text of ['Wed 20 Jan at 2\n5 Jan 14:00', 'เวลา 2']) {
+      expect(check(text, ...sessions), text).toEqual([time, time, null]);
+    }
+  });
+
+  it('leaves a time that says morning or evening', () => {
+    const sessions = [session('2027-01-20', '14:00')];
+    const clear = [
+      'at 2 pm',
+      'at 2-4pm',
+      'at 2 in the afternoon',
+      'at 14:00',
+      'เวลา 2 น.',
+      'at 2/7 Sukhumvit',
+    ];
+    for (const text of clear) {
+      expect(check(text, ...sessions), text).toEqual([null]);
+    }
+  });
+
+  it('marks every doubtful hour on every day', () => {
+    const sessions = [
+      session('2027-01-02', '14:00'),
+      session('2027-01-09', '14:00'),
+      session('2027-01-16', '14:00'),
+      session('2027-01-21', '15:00'),
+      session('2027-01-20', '19:00'),
+    ];
+    const at2 = [time, time, time, null, null];
+    const at2and3 = [time, time, time, time, null];
+    const cases: [string, (string | null)[]][] = [
+      ['Every Saturday in January at 2, 2 hours, 900 baht', at2],
+      ['at 2, 9 seats', at2],
+      ['9-23 Jan every Saturday at 2', at2],
+      ['2, 9, 16 Jan at 2', at2],
+      ['Saturdays from 9 Jan at 2', at2],
+      ['Saturdays at 2 until 30 Jan', at2],
+      ['Book by 9 Jan, class at 2', at2],
+      ['9 / 16 / 23 Jan at 2', at2],
+      ['เริ่ม 9 ม.ค. เวลา 2', at2],
+      ['20 Jan at 2 - 900 baht', at2],
+      ['at 2 – 900 THB', at2],
+      ['เวลา 2 - 900 บาท', at2],
+      ['at 2 - 12 people max', at2],
+      ['20 Jan at 2, 21 Jan at 3', at2and3],
+      ['20 Jan at 2, 21 Jan 5 pm', at2],
+      ['at 2 and 3', at2and3],
+      ['Clay Night 20 Jan at 7', [null, null, null, null, time]],
+      ['Good morning! Clay 20 Jan at 2', at2],
+    ];
+    for (const [text, reasons] of cases) {
+      expect(check(text, ...sessions), text).toEqual(reasons);
+    }
+    expect(
+      check('เวลา 2 คนละ 500 บาท', session('2027-01-09', '02:00')),
+    ).toEqual([time]);
+  });
+
+  it('stays fast on a long hostile text', () => {
+    const long = (value: string) =>
+      value.repeat(Math.ceil(5000 / value.length)).slice(0, 5000);
+    const gap = (value: string) => value.repeat(2400);
+    const texts = [
+      long(`บ่าย${gap(' ')}x at 2`),
+      long(`at 2${gap(' ')}x`),
+      long(`at 2 -${gap(' ')}x`),
+      long(`5/2${gap(' ')}x`),
+      long(' '),
+      long('\n'),
+      long('1'),
+      long('1,'),
+      long('1-'),
+      long('1 , '),
+      `at 2${long(',2')}`,
+      long('at 2 '),
+    ];
+    const many = Array.from({ length: 300 }, (_, i) =>
+      session(`2027-01-${String((i % 28) + 1).padStart(2, '0')}`, '14:00'),
+    );
+    const started = performance.now();
+    for (const text of texts) check(text, ...many);
+    // Seconds before the fix; the margin is for a slow runner
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it('does not take a duration, a price or a clear time for a bare hour', () => {
+    const sessions = [session('2027-01-20', '14:00')];
+    const clear = [
+      'เสาร์ 14.00 น. ใช้เวลา 2 ชั่วโมง',
+      'ใช้เวลา 2-3 ชม.',
+      '14:00 start, at 2,500 baht',
+      'บ่าย เวลา 2',
+      'in the evening at 7',
+    ];
+    for (const text of clear) {
+      expect(check(text, ...sessions), text).toEqual([null]);
+    }
+  });
+
+  it('marks a Session at another hour than the words give', () => {
+    const at = (startTime: string) => session('2027-01-20', startTime);
+    expect(check('เวลา 2 ทุ่ม', at('14:00'), at('20:00'))).toEqual([time, null]);
+    expect(check('2 in the afternoon', at('02:00'), at('14:00'))).toEqual([
+      time,
+      null,
+    ]);
+  });
+
+  it('checks every day of a day/month list or range', () => {
+    const got = (text: string) =>
+      check(
+        text,
+        session('2027-01-05', '10:00'),
+        session('2027-01-06', '10:00'),
+        session('2027-02-19', '10:00'),
+      );
+    expect(got('5, 12, 19/2')).toEqual([date, null, null]);
+    expect(got('5-7/2')).toEqual([date, date, null]);
+  });
+
+  it('keeps an earlier reason and does not change the input', () => {
+    const marked = {
+      ...session('2027-01-20', '14:00'),
+      unclear: true,
+      reason: 'relative date',
+    };
+    expect(check('at 2', marked)).toEqual([`relative date, ${time}`]);
+    expect(marked.reason).toBe('relative date');
   });
 });

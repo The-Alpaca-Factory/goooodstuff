@@ -12,6 +12,7 @@ import {
   SCHEDULE_MODEL,
   SCHEDULE_READING_SCHEMA,
   ScheduleTooLargeError,
+  checkAgainstText,
   combineReads,
   isCalendarGrid,
   parseScheduleReading,
@@ -256,6 +257,9 @@ async function readSchedule(
       payload.kind === 'text' ? payload.text : imageContent(payload.parts),
     );
     if (!first) return { ok: false, failure: 'invalid' };
+    if (payload.kind === 'text') {
+      first.drafts = checkAgainstText(first.drafts, payload.text);
+    }
     if (!isCalendarGrid(first.reading)) {
       return { ok: true, drafts: first.drafts, past };
     }

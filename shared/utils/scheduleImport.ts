@@ -141,7 +141,7 @@ entries: every date of an entry gets every time of that entry. So when two dates
 - times: start times only, never end times, as 24-hour "HH:MM". "9.00" is "09:00". "12 pm, 3 pm" is two times. "17:00 onwards" is "17:00". Read an obvious typing mistake such as "12;00" as "12:00".
 - dates: the specific dates of this entry, each as "MM-DD", or "YYYY-MM-DD" only when a year is printed for that date (copy the printed year, Buddhist years too). When a weekday is written beside the date, add it after a space in English: "12-04 fri" ("ศ. 4" is Friday). Copy the printed weekday even when it looks wrong. In a calendar grid, add no weekday. For "today" or "พรุ่งนี้" or "tomorrow", write "today" or "tomorrow" and do not work out the date.
 - weekdays: only for a pattern that repeats every week ("Wed Thu", "ทุกวันเสาร์"), as "mon","tue","wed","thu","fri","sat","sun". Then dates is [].
-- timeUnclear: true only when you cannot tell AM from PM, such as a bare "3" or "7.30" with nothing to show morning or evening.
+- timeUnclear: true whenever nothing printed says if a time is morning or evening, such as "at 2", "เวลา 7", a bare "3" or "7.30". Still give your best guess in times, and give such a time its own entry.
 closed: weekdays ("mon") or dates ("12-31") on which the place is closed or the class is cancelled.
 titlesWithoutTime: titles of classes or workshops that have no start time anywhere. Do not put them in entries.
 
@@ -151,6 +151,7 @@ Rules:
 - A list of special or holiday dates is its own entry with every one of those dates, even when a weekday table covers the same days.
 - A calendar grid (one box for each day of a month): put its classes in "cells", not in "entries". One item for each class in each day box, and never one item for two boxes, even when the title or the time is the same. An item looks like {"date":"12-05","column":6,"title":"Clay Night","times":["18:30"]}. date: the number printed in that box, as "MM-DD". times: only the times written in that box. column: the position of the box in its row, 1 to 7 counted from the left edge of the grid, empty boxes too; count the boxes and do not use the header words. Read the grid box by box.
 - A weekday table: a box or column headed by several days ("Tue Thu") applies every class in it to every one of those days. List all those days in weekdays of each class.
+- A numeric date such as "5/2" or "5/2/70" is always day/month: "5/2" is "02-05" (5 February), also when the heading or the other dates name a different month. "5, 12, 19/2" is 5, 12 and 19 February.
 - A list of dates: include every date, also a date on a closed day. Dates after 31 December are in month 01.
 - Include every date and every time. Do not summarise and do not invent.`;
 }
@@ -160,10 +161,36 @@ const DAY_MS = 86_400_000;
 const MIN_COLUMN_AGREEMENT = 3;
 // A date without a year this far back is read as next year, not as a past date.
 const PAST_GRACE_DAYS = 31;
+// Without a printed year, a date further ahead than this may be one that already passed.
+const FAR_AHEAD_DAYS = 183;
+const FAR_AHEAD_REASON = 'date is more than six months ahead';
 // A heading year that is over, with the date this close ahead, is most likely the year before's typo
 const HEADING_SLIP_DAYS = 62;
 
 const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+const WEEKDAY_WORD = /^(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*[.,]?$/;
+const HARMLESS_WORD = /^(?:indeed|only|เท่านั้น)$/;
+const THAI_WEEKDAYS: Record<string, string> = {
+  อาทิตย์: 'sun',
+  'อา.': 'sun',
+  จันทร์: 'mon',
+  'จ.': 'mon',
+  อังคาร: 'tue',
+  'อ.': 'tue',
+  พุธ: 'wed',
+  'พ.': 'wed',
+  พฤหัสบดี: 'thu',
+  พฤหัส: 'thu',
+  'พฤ.': 'thu',
+  ศุกร์: 'fri',
+  'ศ.': 'fri',
+  เสาร์: 'sat',
+  'ส.': 'sat',
+};
+const weekdayWord = (word: string) =>
+  WEEKDAY_WORD.test(word)
+    ? word.slice(0, 3)
+    : THAI_WEEKDAYS[word.replace(/^วัน/, '').replace(/,$/, '')];
 const weekdayOf = (date: string) => WEEKDAYS[new Date(date).getUTCDay()];
 const weekdayKey = (value: string) =>
   WEEKDAYS.find((day) => value.trim().toLowerCase().startsWith(day));
@@ -197,9 +224,16 @@ function resolveDate(token: string, reading: ScheduleReading, today: string) {
   if (text.startsWith('tomorrow')) {
     return { date: iso(Date.parse(today) + DAY_MS), relative: true };
   }
-  const match = /^(?:(\d{2,4})-)?(\d{1,2})-(\d{1,2})(?:\s+(\S+))?$/.exec(text);
+  const match = /^(?:(\d{2,4})-)?(\d{1,2})-(\d{1,2})((?:[\s([].*)?)$/.exec(
+    text,
+  );
   if (!match) return null;
-  const [, printedYear, month, day, weekday] = match;
+  const [, printedYear, month, day, rest] = match;
+  // Only a weekday and harmless words may follow: "cancelled" or "and sun" changes what the date means.
+  const words = rest.split(/[\s()[\]]+/).filter(Boolean);
+  const weekday = weekdayWord(words[0] ?? '');
+  if (weekday) words.shift();
+  if (words.some((word) => !HARMLESS_WORD.test(word))) return null;
   const inYear = (year: number) => validDate(year, Number(month), Number(day));
   const heading = headingYear(reading, Number(month));
   const earliest = iso(Date.parse(today) - PAST_GRACE_DAYS * DAY_MS);
@@ -227,26 +261,33 @@ function resolveDate(token: string, reading: ScheduleReading, today: string) {
     yearDoubt = heading !== null;
   }
   if (!date) return null;
+  const farAhead =
+    !printedYear &&
+    heading === null &&
+    Date.parse(date) - Date.parse(today) > FAR_AHEAD_DAYS * DAY_MS;
   return {
     date,
     relative: false,
+    farAhead,
     yearDoubt,
-    weekday: weekday && weekdayKey(weekday),
+    weekday,
   };
 }
 
 export function normalizeTime(value: string) {
   const text = value.trim().toLowerCase();
-  const match = /^(\d{1,2})[:.;](\d{2})/.exec(text);
+  const match = /^(\d{1,2})[:.;](\d{2})(?:\s*([ap])\.?m\.?(?![a-z]))?/.exec(
+    text,
+  );
   if (!match) return null;
   let hour = Number(match[1]);
-  const minute = match[2];
-  const half = /([ap])\.?m\.?$/.exec(text)?.[1];
+  const [, , minute, half] = match;
   if (half) {
-    // In a range such as "1:00-3:00 pm" the suffix belongs to the end, so the start is unknown.
-    if (/\d\s*(?:-|–|to)\s*\d/.test(text)) return null;
     if (hour === 0 || (half === 'a' && hour > 12)) return null;
     if (hour <= 12) hour = (hour % 12) + (half === 'p' ? 12 : 0);
+  } else if (/(?<![a-z])[ap]\.?m\.?(?![a-z])/.test(text)) {
+    // "1:00-3:00 pm": the suffix may or may not cover the start, so do not guess.
+    return null;
   }
   if (hour > 23 || Number(minute) > 59) return null;
   return `${String(hour).padStart(2, '0')}:${minute}`;
@@ -350,7 +391,19 @@ export function toDrafts(
   ) => {
     const key = sessionKey(title, date, startTime);
     if (date < today) return onPast?.(key);
-    if (sessions.has(key)) return;
+    const same = sessions.get(key);
+    if (same) {
+      // A doubt from either copy stands.
+      if (reasons.length > 0) {
+        const all = new Set([...(same.reason?.split(', ') ?? []), ...reasons]);
+        sessions.set(key, {
+          ...same,
+          unclear: true,
+          reason: [...all].join(', '),
+        });
+      }
+      return;
+    }
     if (sessions.size >= SCHEDULE_MAX_SESSIONS) {
       throw new ScheduleTooLargeError(true);
     }
@@ -394,16 +447,22 @@ export function toDrafts(
 
   // A date listed by itself wins over the weekly pattern and closed days.
   const listed = new Set<string>();
+  // A class with a date that cannot be read is reported, so it does not just vanish.
+  const undated: string[] = [];
   for (const entry of entries) {
     for (const token of entry.dates) {
       const resolved = resolveDate(token, reading, today);
-      if (!resolved) continue;
+      if (!resolved) {
+        undated.push(entry.title);
+        continue;
+      }
       if (entry.times.some(normalizeTime)) listed.add(resolved.date);
       const reasons: string[] = [];
       if (resolved.relative) reasons.push('relative date');
       if (resolved.yearDoubt) {
         reasons.push('year in the heading does not match the date');
       }
+      if (resolved.farAhead) reasons.push(FAR_AHEAD_REASON);
       if (resolved.weekday && resolved.weekday !== weekdayOf(resolved.date)) {
         reasons.push('weekday does not match the date');
       }
@@ -424,7 +483,9 @@ export function toDrafts(
   const closedDays = new Set<string>();
   const closedDates = new Set<string>();
   for (const value of reading.closed) {
-    const resolved = resolveDate(value, reading, today);
+    // A closed date stays closed whatever words follow it
+    const [date] = value.trim().split(/\s+/);
+    const resolved = resolveDate(date, reading, today);
     if (resolved) closedDates.add(resolved.date);
     else closedDays.add(weekdayKey(value) ?? '');
   }
@@ -446,16 +507,23 @@ export function toDrafts(
         count();
         const time = normalizeTime(value);
         if (!time) continue;
-        add(entry.title, date, time, confirmed(entry, date, time, reasons));
+        const farAhead =
+          !reading.year &&
+          Date.parse(date) - Date.parse(today) > FAR_AHEAD_DAYS * DAY_MS;
+        const doubts = farAhead ? [...reasons, FAR_AHEAD_REASON] : reasons;
+        add(entry.title, date, time, confirmed(entry, date, time, doubts));
       }
     }
   }
 
+  // A time that cannot be read is reported too, so its class does not just vanish.
   const untimed = entries
-    .filter((entry) => !entry.times.some(normalizeTime))
+    .filter(
+      (entry) => entry.times.length === 0 || !entry.times.every(normalizeTime),
+    )
     .map((entry) => entry.title);
   const titles = new Map(
-    [...reading.titlesWithoutTime, ...untimed].map((title) => [
+    [...reading.titlesWithoutTime, ...untimed, ...undated].map((title) => [
       normalizeTitle(title),
       title,
     ]),
@@ -520,6 +588,146 @@ export function combineReads(
       `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`),
     ),
   };
+}
+
+// "5/2" is 5 February, and "5, 12, 19/2" or "5-7/2" are days of February. A year after it is not read.
+const NUMERIC_DATE =
+  /(?<![\d/:.])((?:\d{1,2}\s*(?:,|-|–|&|and\b|และ|ถึง)\s*){0,30}\d{1,2})\/(\d{1,2})(?=(?:\/\d{2,4})?(?![\d/]))/g;
+
+// An hour from 1 to 12 that is not part of a time, date or price
+const HOUR = String.raw`(1[0-2]|[1-9])(?!\d|[:.;/]\d|,\d{3})`;
+const TRIGGERED_HOUR = new RegExp(
+  String.raw`(?:\bat|@|(?<!ใช้)เวลา)\s*${HOUR}`,
+  'gi',
+);
+const NEXT_HOUR = new RegExp(
+  String.raw`\s*(?:,|&|/|and\b|or\b|และ|หรือ)\s*${HOUR}`,
+  'iy',
+);
+// Words next to an hour that say morning or evening. Spaces are collapsed first, so ' ?' is enough.
+const HALF_AFTER =
+  /^ ?(?:(?:-|–|to|ถึง) ?\d{1,2}(?:[:.]\d{2})? ?)?(?:o'?clock ?)?(?:[ap]\.?m\b|โมง|ทุ่ม|น\.|นาฬิกา|(?:in the )?(?:morning|afternoon|evening)|at night|tonight|noon|เช้า|บ่าย|เย็น|ค่ำ|กลางวัน|กลางคืน)/i;
+const HALF_BEFORE =
+  /(?:เช้า|บ่าย|เย็น|ค่ำ|กลางวัน|กลางคืน|(?:in the|this|every) (?:morning|afternoon|evening)|tonight)(?: ?ตอน)?$/i;
+// Longer than any of those words; looking no further keeps a long line cheap
+const HALF_REACH = 40;
+// "เวลา 2 ชั่วโมง" or "2-3 ชม." is a duration and "at 2 baht" a price, but "at 2 - 900 baht" is a time
+const DURATION = String.raw`ชั่วโมง|ชม|นาที|(?:hours?|hrs?|minutes?|mins?)\b`;
+const NOT_A_TIME = new RegExp(
+  String.raw`^(?: ?[-–] ?\d{1,2} ?(?:${DURATION})| ?(?:${DURATION}|บาท|ที่นั่ง|คน(?!ละ)|(?:baht|thb|seats?|people|days?)\b))`,
+  'i',
+);
+const SPOKEN_HOUR =
+  /(?<![\d:.])(1[0-2]|[1-9]) ?(ทุ่ม|in the (?:morning|afternoon|evening))/gi;
+
+// The hours on a line that may be read wrong; `right` is the 24-hour value when the words give one
+function doubtfulHours(line: string) {
+  const hours: { hour: number; right: number | null }[] = [];
+  for (const match of line.matchAll(TRIGGERED_HOUR)) {
+    const start = Math.max(0, match.index - HALF_REACH);
+    if (HALF_BEFORE.test(line.slice(start, match.index).trimEnd())) continue;
+    let [, hour] = match;
+    let end = match.index + match[0].length;
+    for (;;) {
+      const rest = line.slice(end, end + HALF_REACH);
+      if (!HALF_AFTER.test(rest) && !NOT_A_TIME.test(rest)) {
+        hours.push({ hour: Number(hour), right: null });
+      }
+      NEXT_HOUR.lastIndex = end;
+      const next = NEXT_HOUR.exec(line);
+      if (!next) break;
+      [, hour] = next;
+      end = NEXT_HOUR.lastIndex;
+    }
+  }
+  for (const [, value, words] of line.matchAll(SPOKEN_HOUR)) {
+    const hour = Number(value);
+    const night = words === 'ทุ่ม';
+    if (night && hour > 5) continue;
+    const morning = /morning/i.test(words);
+    const right = night ? 18 + hour : (hour % 12) + (morning ? 0 : 12);
+    hours.push({ hour, right });
+  }
+  return hours;
+}
+
+/** Marks Sessions that the pasted text does not clearly support. A photo has no text to check. */
+export function checkAgainstText(
+  drafts: ScheduleDrafts,
+  text: string,
+): ScheduleDrafts {
+  const sessions = drafts.sessions.map((session) => ({ ...session }));
+  const mark = (session: DraftSession, why: string) => {
+    const reasons = new Set(session.reason?.split(', '));
+    reasons.add(why);
+    session.unclear = true;
+    session.reason = [...reasons].join(', ');
+  };
+  const two = (value: string) => value.trim().padStart(2, '0');
+  // One space or line break at a time, so no pattern can backtrack over a long run
+  const source = text.replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n');
+  // Indexed, so a long text costs no more than one pass over the Sessions per printed value
+  const byDay = new Map<string, DraftSession[]>();
+  const byHour = new Map<number, DraftSession[]>();
+  const push = <K>(map: Map<K, DraftSession[]>, key: K, s: DraftSession) => {
+    const list = map.get(key);
+    if (list) list.push(s);
+    else map.set(key, [s]);
+  };
+  for (const session of sessions) {
+    push(byDay, session.date.slice(8), session);
+    if (session.startTime.endsWith(':00')) {
+      push(byHour, Number(session.startTime.slice(0, 2)) % 12, session);
+    }
+  }
+
+  const printed = new Map<string, { day: string; month: string }>();
+  for (const [, list, m] of source.matchAll(NUMERIC_DATE)) {
+    const month = two(m);
+    // "5-7" is every day from 5 to 7
+    const days = list.split(/,|&|and|และ/).flatMap((part) => {
+      const [from, to = from] = part.split(/-|–|ถึง/).map(Number);
+      return to >= from && to <= 31
+        ? Array.from({ length: to - from + 1 }, (_, i) => from + i)
+        : [from, to];
+    });
+    for (const value of days) {
+      const day = two(String(value));
+      if (value >= 1 && value <= 31 && Number(month) <= 12) {
+        printed.set(`${month}-${day}`, { day, month });
+      }
+    }
+  }
+  const found = new Set(sessions.map((s) => s.date.slice(5)));
+  for (const [expected, { day, month }] of printed) {
+    if (found.has(expected)) continue;
+    // The printed date is missing: a Session on its day, or with the two swapped, may be it.
+    const swapped = `${day}-${month}`;
+    for (const session of [
+      ...(byDay.get(day) ?? []),
+      ...(byDay.get(month) ?? []).filter((s) => s.date.slice(5) === swapped),
+    ]) {
+      if (!printed.has(session.date.slice(5))) {
+        mark(session, 'date does not match the text');
+      }
+    }
+  }
+
+  // A day on the line may be a start, an end or a deadline, so every Session at the hour counts
+  const doubts = new Map<string, { hour: number; right: number | null }>();
+  for (const line of source.split('\n')) {
+    for (const doubt of doubtfulHours(line)) {
+      doubts.set(`${doubt.hour} ${doubt.right}`, doubt);
+    }
+  }
+  for (const { hour, right } of doubts.values()) {
+    for (const session of byHour.get(hour % 12) ?? []) {
+      if (Number(session.startTime.slice(0, 2)) !== right) {
+        mark(session, 'AM or PM not clear');
+      }
+    }
+  }
+  return { ...drafts, sessions };
 }
 
 export function parseScheduleReading(answer: string): ScheduleReading | null {
