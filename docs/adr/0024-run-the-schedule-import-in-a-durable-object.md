@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Run the schedule import in a Durable Object
