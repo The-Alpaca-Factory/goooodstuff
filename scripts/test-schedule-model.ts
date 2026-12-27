@@ -15,8 +15,13 @@ import { encode } from 'jpeg-js';
 import { PNG } from 'pngjs';
 import { getPlatformProxy } from 'wrangler';
 import {
+  combineReads,
+  isCalendarGrid,
   normalizeTitle,
   parseScheduleReading,
+  scheduleGridCrops,
+  sessionKey,
+  SCHEDULE_MAX_IMAGE_INPUT_TOKENS,
   SCHEDULE_MAX_INPUT_TOKENS,
   scheduleImageCrops,
   SCHEDULE_MAX_IMAGE_EDGE,
@@ -89,14 +94,16 @@ const runName = [
 mkdirSync(join(out, runName), { recursive: true });
 
 // The browser does this with a canvas; here sips resizes and jpeg-js encodes each crop.
-function userContent(path: string) {
+function userContent(path: string, secondRead: boolean) {
   if (path.endsWith('.txt')) return readFileSync(path, 'utf8');
   const small = join(out, `${basename(path, extname(path))}.png`);
   const edge = String(SCHEDULE_MAX_IMAGE_EDGE);
   execFileSync('sips', ['-Z', edge, '-s', 'format', 'png', path, '-o', small]);
   const { data, width, height } = PNG.sync.read(readFileSync(small));
-  const crops = scheduleImageCrops(width, height);
-  return (options.strips ? crops : crops.slice(0, 1)).map((crop) => {
+  const all = secondRead
+    ? scheduleGridCrops(height)
+    : scheduleImageCrops(width, height);
+  return (options.strips ? all : all.slice(0, 1)).map((crop) => {
     const rows = data.subarray(
       crop.top * width * 4,
       (crop.top + crop.height) * width * 4,
@@ -107,18 +114,29 @@ function userContent(path: string) {
   });
 }
 
-type Env = { AI: { run: (model: string, input: object) => Promise<unknown> } };
-let proxy: Awaited<ReturnType<typeof getPlatformProxy<Env>>> | undefined;
-async function callModel(path: string, today: string) {
-  const content = userContent(path);
-  const worst = neuronsFor(
-    SCHEDULE_MAX_INPUT_TOKENS,
+// The most one call on this input can cost.
+const worstFor = (path: string) =>
+  neuronsFor(
+    path.endsWith('.txt')
+      ? SCHEDULE_MAX_INPUT_TOKENS
+      : SCHEDULE_MAX_IMAGE_INPUT_TOKENS,
     SCHEDULE_MAX_OUTPUT_TOKENS,
   );
+
+function requireRoom(neurons: number) {
   const used = ledger[utcDay()] ?? 0;
-  if (used + worst > DAILY_NEURON_LIMIT) {
+  if (used + neurons > DAILY_NEURON_LIMIT) {
     throw new Error(`Daily limit: ${used.toFixed(0)} Neurons already used`);
   }
+  return used;
+}
+
+type Env = { AI: { run: (model: string, input: object) => Promise<unknown> } };
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<Env>>> | undefined;
+async function callModel(path: string, today: string, secondRead = false) {
+  const content = userContent(path, secondRead);
+  const worst = worstFor(path);
+  const used = requireRoom(worst);
   if (!proxy) {
     const config = join(out, 'wrangler.json');
     writeFileSync(
@@ -137,7 +155,7 @@ async function callModel(path: string, today: string) {
   const started = Date.now();
   const response = (await proxy.env.AI.run(options.model, {
     messages: [
-      { role: 'system', content: scheduleSystemPrompt(today) },
+      { role: 'system', content: scheduleSystemPrompt(today, secondRead) },
       { role: 'user', content },
     ],
     max_completion_tokens: SCHEDULE_MAX_OUTPUT_TOKENS,
@@ -176,13 +194,39 @@ async function callModel(path: string, today: string) {
   };
 }
 
-const sessionKey = (session: DraftSession) =>
-  `${session.date} ${session.startTime} ${normalizeTitle(session.title)}`;
+type Read = Awaited<ReturnType<typeof callModel>>;
+
+async function importSchedule(path: string, today: string) {
+  // Room for both reads, so the daily stop cannot pose as a failed second read.
+  requireRoom(worstFor(path) * (path.endsWith('.txt') ? 1 : 2));
+  const first = await callModel(path, today);
+  const reading = parseScheduleReading(first.answer);
+  if (path.endsWith('.txt') || !reading || !isCalendarGrid(reading)) {
+    return first;
+  }
+  try {
+    return { ...first, second: await callModel(path, today, true) };
+  } catch (error) {
+    console.error('Second read failed:', String(error));
+    return { ...first, second: null };
+  }
+}
+
+function draftsFrom(raw: Read & { second?: Read | null }, today: string) {
+  const reading = parseScheduleReading(raw.answer);
+  if (!reading) return null;
+  const drafts = toDrafts(reading, today);
+  if (!isCalendarGrid(reading)) return drafts;
+  const second = raw.second && parseScheduleReading(raw.second.answer);
+  return combineReads(drafts, second ? toDrafts(second, today) : null);
+}
+
+const keyOf = (s: DraftSession) => sessionKey(s.title, s.date, s.startTime);
 
 function score(expected: ScheduleDrafts, actual: ScheduleDrafts) {
-  const wanted = new Map(expected.sessions.map((s) => [sessionKey(s), s]));
-  const got = new Set(actual.sessions.map(sessionKey));
-  const wrong = actual.sessions.filter((s) => !wanted.has(sessionKey(s)));
+  const wanted = new Map(expected.sessions.map((s) => [keyOf(s), s]));
+  const got = new Set(actual.sessions.map(keyOf));
+  const wrong = actual.sessions.filter((s) => !wanted.has(keyOf(s)));
   const untimed = (drafts: ScheduleDrafts) =>
     drafts.titlesWithoutTime.map(normalizeTitle).sort().join();
   return {
@@ -191,14 +235,14 @@ function score(expected: ScheduleDrafts, actual: ScheduleDrafts) {
     returned: actual.sessions.length,
     wrongUnmarked: wrong.filter((s) => !s.unclear).length,
     missingMark: actual.sessions.filter(
-      (s) => !s.unclear && wanted.get(sessionKey(s))?.unclear,
+      (s) => !s.unclear && wanted.get(keyOf(s))?.unclear,
     ).length,
     extraMark: actual.sessions.filter(
-      (s) => s.unclear && wanted.get(sessionKey(s))?.unclear === false,
+      (s) => s.unclear && wanted.get(keyOf(s))?.unclear === false,
     ).length,
     untimedOk: untimed(expected) === untimed(actual),
     missed: [...wanted.keys()].filter((key) => !got.has(key)),
-    wrong: wrong.map(sessionKey),
+    wrong: wrong.map(keyOf),
   };
 }
 
@@ -212,26 +256,32 @@ try {
     ) as ScheduleDrafts & { today: string };
     const rawPath = join(out, runName, `${file.name}.json`);
     if (!options.rescore) {
-      const result = await callModel(file.path, answers.today);
+      const result = await importSchedule(file.path, answers.today);
       writeFileSync(rawPath, JSON.stringify(result, null, 2));
     }
     if (!existsSync(rawPath)) continue;
     const raw = JSON.parse(readFileSync(rawPath, 'utf8'));
-    const reading = parseScheduleReading(raw.answer);
-    const drafts = reading
-      ? toDrafts(reading, answers.today)
-      : { sessions: [], titlesWithoutTime: [] };
-    const { missed, wrong, ...counts } = score(answers, drafts);
-    const neurons = Math.round(neuronsFor(raw.input, raw.output) * 10) / 10;
+    const drafts = draftsFrom(raw, answers.today);
+    const { missed, wrong, ...counts } = score(
+      answers,
+      drafts ?? { sessions: [], titlesWithoutTime: [] },
+    );
+    const reads: Read[] = [raw, raw.second].filter(Boolean);
+    const total = (of: (read: Read) => number) =>
+      reads.reduce((sum, read) => sum + of(read), 0);
+    const input = total((read) => read.input);
+    const output = total((read) => read.output);
+    const neurons = Math.round(neuronsFor(input, output) * 10) / 10;
     rows.push({
       set: file.set,
       sample: file.name,
       ...counts,
-      valid: Boolean(reading),
-      input: raw.input,
-      output: raw.output,
+      valid: Boolean(drafts),
+      reads: reads.length,
+      input,
+      output,
       neurons,
-      seconds: raw.latency / 1000,
+      seconds: total((read) => read.latency) / 1000,
     });
     writeFileSync(
       join(out, runName, `${file.name}.diff.json`),

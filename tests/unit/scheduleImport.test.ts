@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  combineReads,
+  scheduleGridCrops,
   normalizeTime,
   normalizeTitle,
   parseScheduleReading,
@@ -174,6 +176,50 @@ describe('toDrafts with calendar cells', () => {
   });
 });
 
+describe('combineReads', () => {
+  const session = (date: string, title = 'Clay Night') => ({
+    title,
+    date,
+    startTime: '18:00',
+    unclear: false,
+    reason: null,
+  });
+  const drafts = (...sessions: ReturnType<typeof session>[]) => ({
+    sessions,
+    titlesWithoutTime: [],
+  });
+
+  it('marks what only one read holds and keeps what both hold', () => {
+    const combined = combineReads(
+      drafts(session('2026-12-01', 'Clay Nights'), session('2026-12-02')),
+      drafts(session('2026-12-01'), session('2026-12-03')),
+    );
+    expect(combined.sessions.map((s) => [s.date, s.unclear])).toEqual([
+      ['2026-12-01', false],
+      ['2026-12-02', true],
+      ['2026-12-03', true],
+    ]);
+  });
+
+  it('marks every Session when there is no second read', () => {
+    const combined = combineReads(drafts(session('2026-12-01')), null);
+    expect(combined.sessions[0].reason).toBe('not checked twice');
+  });
+
+  it('keeps an existing mark and its reason', () => {
+    const marked = {
+      ...session('2026-12-01'),
+      unclear: true,
+      reason: 'relative date',
+    };
+    const combined = combineReads(
+      { sessions: [marked], titlesWithoutTime: [] },
+      drafts(session('2026-12-01')),
+    );
+    expect(combined.sessions[0].reason).toBe('relative date');
+  });
+});
+
 describe('schedule reading helpers', () => {
   it('normalizes times, years and titles', () => {
     expect(['9.00', '12;00', '24:00', '7 pm'].map(normalizeTime)).toEqual([
@@ -205,5 +251,8 @@ describe('schedule reading helpers', () => {
     expect(crops[1].top).toBe(0);
     expect(crops[5].top + crops[5].height).toBe(1600);
     expect(scheduleImageCrops(100, 1600)).toHaveLength(7);
+    const second = scheduleGridCrops(1600);
+    expect(second[0].top).toBe(0);
+    expect(second[2].top + second[2].height).toBe(1600);
   });
 });
