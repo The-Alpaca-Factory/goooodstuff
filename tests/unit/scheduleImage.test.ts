@@ -8,7 +8,6 @@ import {
   type ScheduleImageInput,
 } from '../../src/utils/scheduleImage';
 import {
-  wrapAddress,
   wrapText,
   type FontSpec,
   type Measure,
@@ -41,7 +40,7 @@ const input = (
   design: 'list',
   studioName: 'Clay House',
   neighborhood: 'Ari',
-  address: 'goooodstuff.com/studios/clay-house',
+  photo: null,
   range: { from: '2027-01-01', to: '2027-01-31' },
   days,
   language: 'en',
@@ -117,17 +116,14 @@ describe('the list images (#848)', () => {
     pages.forEach((page) => expectInside(page.ops));
   });
 
-  it('keeps very long names inside, and the whole address', () => {
-    const address = `goooodstuff-dev.a-very-long-account-name.workers.dev/studios/${'very-long-studio-'.repeat(3)}name`;
+  it('keeps very long names inside', () => {
     const [page] = layoutScheduleImages(
       input([day(january(1), ['10:00'], 'Pottery '.repeat(60), true)], {
         studioName: 'The Very Long Pottery and Ceramics Studio '.repeat(4),
-        address,
       }),
       measure,
     );
     expectInside(page.ops);
-    expect(words(page.ops).join('')).toContain(address);
     expect(words(page.ops).some((text) => text.endsWith('… · Full'))).toBe(
       true,
     );
@@ -285,6 +281,144 @@ describe('the calendar images (#848)', () => {
   });
 });
 
+describe('the images with a photo (#863)', () => {
+  const photo = 'https://x.test/w.jpg';
+  const saturdays = [2, 9, 16, 23, 30].map((n) =>
+    day(january(n), ['10:00', '14:00']),
+  );
+  const find = <K extends DrawOp['kind']>(ops: DrawOp[], kind: K) =>
+    ops.find((op) => op.kind === kind) as Extract<DrawOp, { kind: K }>;
+
+  const HEX = {
+    ink: [18, 19, 24],
+    'ink-foreground': [252, 252, 252],
+    brand: [62, 240, 72],
+  } as const;
+  const luminance = (rgb: readonly number[]) => {
+    const [r, g, b] = rgb.map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const mix = (top: readonly number[], under: readonly number[], a: number) =>
+    top.map((v, i) => v * a + under[i] * (1 - a));
+  const contrast = (a: readonly number[], b: readonly number[]) => {
+    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (high + 0.05) / (low + 0.05);
+  };
+  const shadeAt = (
+    { y, height, stops }: ReturnType<typeof shadeOf>,
+    at: number,
+  ) => {
+    const part = (at - y) / height;
+    const next = Math.max(
+      1,
+      stops.findIndex(([stop]) => stop >= part),
+    );
+    const [from, a] = stops[next - 1];
+    const [to, b] = stops[next];
+    return a + ((b - a) * (part - from)) / (to - from);
+  };
+  const shadeOf = (ops: DrawOp[]) => find(ops, 'shade');
+
+  // The worst case: a white photo
+  function expectReadable(ops: DrawOp[]) {
+    const shade = shadeOf(ops);
+    const area = find(ops, 'photo');
+    for (const op of texts(ops)) {
+      if (op.y > area.height) continue;
+      if (op.color === 'brand-foreground') continue;
+      const top = op.y - op.font.size / 2;
+      const ground = mix(HEX.ink, [255, 255, 255], shadeAt(shade, top));
+      const cell = ops.findLast(
+        (rect): rect is Extract<DrawOp, { kind: 'rect' }> =>
+          rect.kind === 'rect' &&
+          rect.radius !== undefined &&
+          op.x > rect.x &&
+          op.x < rect.x + rect.width &&
+          op.y > rect.y &&
+          op.y < rect.y + rect.height,
+      );
+      const under = cell
+        ? mix(HEX['ink-foreground'], ground, cell.alpha ?? 1)
+        : ground;
+      const color = HEX[op.color as keyof typeof HEX];
+      expect(
+        contrast(mix(color, under, op.alpha ?? 1), under),
+        op.text,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+
+  it.each(['list', 'calendar'] as const)(
+    'has no address, and no photo without a choice (%s)',
+    (design) => {
+      const [page] = layoutScheduleImages(
+        input(saturdays, { design }),
+        measure,
+      );
+      expect(page.ops.some((op) => op.kind === 'photo')).toBe(false);
+      expect(JSON.stringify(page)).not.toMatch(/studios\/|goooodstuff\.com/);
+      expect(words(page.ops)).toContain('Goooodstuff');
+    },
+  );
+
+  it('puts the photo at the top of every list image, above the days', () => {
+    const days = Array.from({ length: 31 }, (_, i) =>
+      day(january(i + 1), ['09:00', '13:00', '17:00']),
+    );
+    const without = layoutScheduleImages(input(days), measure);
+    const pages = layoutScheduleImages(input(days, { photo }), measure);
+    expect(pages.length).toBeGreaterThan(without.length);
+    for (const page of pages) {
+      const { height } = find(page.ops, 'photo');
+      expect(height).toBe(640);
+      const days = texts(page.ops).filter((op) => op.text === '09:00');
+      days.forEach((op) => expect(op.y).toBeGreaterThan(height));
+      expectInside(page.ops);
+      expectReadable(page.ops);
+    }
+    expect(pages.flatMap((page) => page.sessionIds)).toEqual(
+      days.flatMap((d) => d.sessions.map((session) => session.id)),
+    );
+  });
+
+  it('fits a Studio name of three lines on the list photo', () => {
+    const [page] = layoutScheduleImages(
+      input(saturdays, {
+        photo,
+        studioName: 'The Very Long Pottery and Ceramics Studio '.repeat(4),
+      }),
+      measure,
+    );
+    const names = texts(page.ops).filter(
+      (op) => op.font.size === 40 && op.align === undefined,
+    );
+    expect(names).toHaveLength(3);
+    names.forEach((op) => expect(op.y + 20).toBeLessThan(640));
+    expectInside(page.ops);
+    expectReadable(page.ops);
+  });
+
+  it('fills the calendar with the photo and stays readable', () => {
+    const [page] = layoutScheduleImages(
+      input(saturdays, {
+        photo,
+        design: 'calendar',
+        range: { from: '2027-01-05', to: '2027-01-31' },
+      }),
+      measure,
+    );
+    expect(find(page.ops, 'photo')).toMatchObject({
+      width: 1080,
+      height: IMAGE_HEIGHT,
+    });
+    expectInside(page.ops);
+    expectReadable(page.ops);
+  });
+});
+
 describe('text wrapping (#848)', () => {
   const font: FontSpec = { family: 'sans', weight: 400, size: 20 };
   const thai = 'เวิร์กช็อปปั้นเซรามิกสำหรับผู้เริ่มต้นพร้อมเคลือบสีธรรมชาติที่บ้านดินของเรา';
@@ -323,14 +457,5 @@ describe('text wrapping (#848)', () => {
     expect(lines).toHaveLength(2);
     expect(lines[1].endsWith('… · เต็มแล้ว')).toBe(true);
     expect(measure(lines[1], font)).toBeLessThanOrEqual(200);
-  });
-
-  it('breaks an address without losing a character', () => {
-    const address = 'example.com/studios/a-long-studio-name';
-    const lines = wrapAddress(measure, address, font, 120);
-    expect(lines.join('')).toBe(address);
-    lines.forEach((line) =>
-      expect(measure(line, font)).toBeLessThanOrEqual(120),
-    );
   });
 });

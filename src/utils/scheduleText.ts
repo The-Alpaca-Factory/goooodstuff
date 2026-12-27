@@ -26,7 +26,7 @@ export interface ScheduleDay {
 }
 
 // The read can be older than a Session's start, so this checks again
-function upcomingSessions(schedule: StudioSchedule, now: Date) {
+export function upcomingSessions(schedule: StudioSchedule, now: Date) {
   return schedule.listings
     .flatMap((listing) =>
       (listing.sessions ?? []).map((session) => ({ listing, session })),

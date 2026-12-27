@@ -88,32 +88,6 @@ export function wrapText(
   return [...lines.slice(0, maxLines - 1), kept.join('').trimEnd() + tail];
 }
 
-// The address is never cut, so it breaks after a slash, or anywhere when it must
-export function wrapAddress(
-  measure: Measure,
-  address: string,
-  font: FontSpec,
-  width: number,
-): string[] {
-  const pieces = address
-    .split(/(?<=[/.-])/)
-    .flatMap((piece) =>
-      measure(piece, font) <= width ? [piece] : clusters(piece),
-    );
-  const lines: string[] = [];
-  let line = '';
-  for (const piece of pieces) {
-    if (!line || measure(line + piece, font) <= width) {
-      line += piece;
-    } else {
-      lines.push(line);
-      line = piece;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
 // Makes the font smaller until one line fits
 export function fitFont(
   measure: Measure,
