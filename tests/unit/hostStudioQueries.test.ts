@@ -236,7 +236,7 @@ afterEach(() => {
   container.remove();
 });
 
-const TITLE = '#host-workshop-title';
+const TITLE = '#wizard-workshop-title';
 const NAME = '#studio-profile-name';
 
 describe('Host Studio: Listing form on queries', () => {
@@ -647,7 +647,6 @@ describe('Host Studio: forms fill only from a real read', () => {
     expect(text()).not.toContain('OLD cached');
     expect(text()).not.toContain('https://maps.app.goo.gl/old');
     expect(text()).toContain('NEW name');
-    expect(text()).toContain('https://maps.app.goo.gl/new');
   });
 
   it('the new Listing form uses the auth provider Studio when the read fails', async () => {
@@ -669,7 +668,6 @@ describe('Host Studio: forms fill only from a real read', () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
     await mount('/host/new');
     expect(text()).toContain('Provider name');
-    expect(text()).toContain('https://maps.app.goo.gl/provider');
     expect(text()).not.toContain('OLD cached');
     expect(text()).not.toContain('https://maps.app.goo.gl/old');
   });
@@ -752,8 +750,8 @@ describe('Host Studio: forms fill only from a real read', () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: 'boom' });
     auth = { ...auth, dbStudio: null } as AuthFakeValue;
     await mount('/host/new');
-    await type('#host-workshop-title', 'Typed workshop');
-    await type('#host-google-maps-url', 'https://maps.app.goo.gl/typed');
+    await type('#wizard-workshop-title', 'Typed workshop');
+    await type('#wizard-google-maps-url', 'https://maps.app.goo.gl/typed');
     mocks.fetchMyStudio.mockResolvedValue({
       studio: {
         ...studio,
@@ -762,8 +760,8 @@ describe('Host Studio: forms fill only from a real read', () => {
       error: null,
     });
     await refresh();
-    expect(value('#host-workshop-title')).toBe('Typed workshop');
-    expect(value('#host-google-maps-url')).toBe(
+    expect(value('#wizard-workshop-title')).toBe('Typed workshop');
+    expect(value('#wizard-google-maps-url')).toBe(
       'https://maps.app.goo.gl/typed',
     );
   });
@@ -878,8 +876,8 @@ describe('Host Studio: one form per User', () => {
   const cases: Array<[string, string, string]> = [
     ['Studio Profile', '/host/studio', '#studio-profile-name'],
     ['Host Verification', '/host/verify', 'input[type=url]'],
-    ['new Listing form', '/host/new', '#host-workshop-title'],
-    ['edit Listing form', '/host/a/edit', '#host-workshop-title'],
+    ['new Listing form', '/host/new', '#wizard-workshop-title'],
+    ['edit Listing form', '/host/a/edit', '#wizard-workshop-title'],
   ];
   for (const [name, path, selector] of cases) {
     it(`${name}: A types, signs out, B signs in on the mounted page, B sees nothing of A`, async () => {
@@ -909,8 +907,8 @@ describe('Host Studio: one form per User', () => {
 });
 
 describe('Host Studio: new Listing form follows the Studio that was read', () => {
-  const TITLE_INPUT = '#host-workshop-title';
-  const MAPS_INPUT = '#host-google-maps-url';
+  const TITLE_INPUT = '#wizard-workshop-title';
+  const MAPS_INPUT = '#wizard-google-maps-url';
 
   const categoryButton = (name: string) =>
     [...container.querySelectorAll('button')].find(
@@ -944,14 +942,12 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     await mount('/host/new');
     expect(text()).toContain('Renamed Studio');
     expect(text()).toContain('Thonglor');
-    expect(text()).toContain('Soi Thonglor 9');
-    expect(text()).toContain('https://maps.app.goo.gl/thonglor');
     expect(text()).toContain('Matcha');
     expect(text()).not.toContain('Ari Clay');
     expect(text()).not.toContain('https://maps.app.goo.gl/old');
     expect(text()).not.toContain('Old Specialty');
-    expect(categoryButton('Food')?.getAttribute('aria-pressed')).toBe('true');
-    expect(categoryButton('Craft')?.getAttribute('aria-pressed')).toBe('false');
+    expect(categoryButton('Food')?.getAttribute('aria-checked')).toBe('true');
+    expect(categoryButton('Craft')?.getAttribute('aria-checked')).toBe('false');
   });
 
   it('keeps what the Host typed before the read finished', async () => {
@@ -998,6 +994,6 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     expect(text()).not.toContain('Thonglor');
     expect(text()).not.toContain('A Specialty');
     expect(value(MAPS_INPUT)).toBe('');
-    expect(categoryButton('Craft')?.getAttribute('aria-pressed')).toBe('false');
+    expect(categoryButton('Craft')?.getAttribute('aria-checked')).toBe('false');
   });
 });

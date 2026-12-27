@@ -167,7 +167,11 @@ describe('Host actions drop the cached Listing page copy', () => {
         await app.click('DELETE WORKSHOP');
       },
     ],
-    ['editing', `/host/${SLUG}/edit`, async (app) => app.click('SAVE CHANGES')],
+    [
+      'editing',
+      `/host/${SLUG}/edit?step=preview`,
+      async (app) => app.click('Save changes'),
+    ],
   ];
 
   it.each(actions)('after %s a Listing', async (_name, page, act) => {

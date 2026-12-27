@@ -235,9 +235,9 @@ afterEach(() => {
 describe('a Listing save that sets the default location', () => {
   async function fillDraft() {
     await mount('/host/new', createElement(HostListingFormPage));
-    await typeInto('#host-workshop-title', 'Night market walk');
-    await typeInto('#host-google-maps-url', MAPS);
-    await typeInto('#host-arrival-directions', 'Ring the bell');
+    await typeInto('#wizard-workshop-title', 'Night market walk');
+    await typeInto('#wizard-google-maps-url', MAPS);
+    await typeInto('#wizard-meeting-note', 'Ring the bell');
   }
 
   it('does not write to the Studio of a User who signed in meanwhile', async () => {
@@ -247,7 +247,7 @@ describe('a Listing save that sets the default location', () => {
       return { listing: makeWorkshop({ id: 'l1', slug: 'l1' }), error: null };
     });
     await fillDraft();
-    await press('SAVE DRAFT');
+    await press('Save & exit');
 
     expect(mocks.createListing).toHaveBeenCalledOnce();
     expect(studioOf('b')).toEqual(studio('b'));
@@ -261,7 +261,7 @@ describe('a Listing save that sets the default location', () => {
     db.state.studios = [studio('a', { bio: 'Old bio' })];
     await fillDraft();
     studioOf('a')!.bio = 'New bio';
-    await press('SAVE DRAFT');
+    await press('Save & exit');
 
     expect(studioOf('a')).toEqual(
       studio('a', {
@@ -276,7 +276,7 @@ describe('a Listing save that sets the default location', () => {
     db.state.studios = [studio('a')];
     await fillDraft();
     studioOf('a')!.default_meeting_note = 'Second floor';
-    await press('SAVE DRAFT');
+    await press('Save & exit');
 
     expect(studioOf('a')).toEqual(
       studio('a', {
@@ -291,7 +291,7 @@ describe('a Listing save that sets the default location', () => {
     await fillDraft();
     const elsewhere = 'https://maps.app.goo.gl/added-elsewhere';
     studioOf('a')!.default_google_maps_url = elsewhere;
-    await press('SAVE DRAFT');
+    await press('Save & exit');
 
     expect(studioOf('a')).toEqual(
       studio('a', { default_google_maps_url: elsewhere }),
@@ -305,10 +305,10 @@ describe('a stored link that is not a Maps link', () => {
   async function saveWithOldLink(change?: () => void) {
     db.state.studios = [studio('a', { default_google_maps_url: old })];
     await mount('/host/new', createElement(HostListingFormPage));
-    await typeInto('#host-workshop-title', 'Night market walk');
-    await typeInto('#host-google-maps-url', MAPS);
+    await typeInto('#wizard-workshop-title', 'Night market walk');
+    await typeInto('#wizard-google-maps-url', MAPS);
     change?.();
-    await press('SAVE DRAFT');
+    await press('Save & exit');
   }
 
   it('is replaced by the location of the Listing', async () => {

@@ -8,6 +8,7 @@ import {
   hasStudioDefaultLocation,
   isYouthOptionRequired,
   normalizeListingCategories,
+  parseStudioOnlineProfiles,
   validateDraftListing,
   validatePublishListing,
   type ListingValidationContext,
@@ -101,8 +102,25 @@ export function useListingForm({
         | 'categories'
         | 'useStudioLocation'
         | 'googleMapsUrl'
-        | 'saveLocationAsStudioDefault',
+        | 'saveLocationAsStudioDefault'
+        | 'hostName'
+        | 'hostBio'
+        | 'onlineProfiles',
     ) => form.getFieldMeta(name)?.isDirty;
+
+    if (!dirty('hostName')) {
+      form.setFieldValue('hostName', activeStudio.name?.trim() ?? '', options);
+    }
+    if (!dirty('hostBio')) {
+      form.setFieldValue('hostBio', activeStudio.bio?.trim() ?? '', options);
+    }
+    if (!dirty('onlineProfiles')) {
+      form.setFieldValue(
+        'onlineProfiles',
+        parseStudioOnlineProfiles(activeStudio),
+        options,
+      );
+    }
 
     if (!dirty('categories')) {
       const studioCategories = normalizeListingCategories(
