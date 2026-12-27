@@ -9,6 +9,8 @@ const common = {
   syncFailed: 'Could not sync profile changes — please retry',
   savedGone: 'This activity is no longer available.',
   savedSyncFailed: 'Could not update your saved activities — please retry',
+  savedNotStored:
+    'Could not update your saved activities. The browser storage is full or blocked.',
   savedUnconfirmed:
     'Your sign-in is not confirmed yet. Check your connection and try again.',
   category: {

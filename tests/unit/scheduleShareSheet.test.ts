@@ -12,14 +12,27 @@ import { makeWorkshop } from './fixtures';
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), copy: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  copy: vi.fn(),
+  draw: vi.fn(),
+  download: vi.fn(),
+}));
 
-vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
+vi.mock('../../src/services/analytics', () => ({
+  track: vi.fn(),
+  captureException: vi.fn(),
+}));
 vi.mock('../../src/services/studioScheduleService', () => ({
   fetchStudioSchedule: mocks.fetch,
 }));
 vi.mock('../../src/utils/browserActions', () => ({
   copyTextToClipboard: mocks.copy,
+  triggerDownload: mocks.download,
+}));
+// Canvas and fonts do not exist in jsdom
+vi.mock('../../src/utils/scheduleImageDraw', () => ({
+  drawScheduleImages: mocks.draw,
 }));
 
 import { ScheduleShareSheet } from '../../src/components/host/ScheduleShareSheet';
@@ -322,5 +335,142 @@ Book: ${window.location.origin}/studios/clay-house`;
     expect(mocks.copy.mock.calls[0][0]).toContain('ส. 2 ม.ค.');
     expect(mocks.copy.mock.calls[0][0]).toContain('จอง: ');
     expect(dialog().textContent).toContain('คัดลอกข้อความแล้ว');
+  });
+});
+
+describe('ScheduleShareSheet image (#848)', () => {
+  const share = vi.fn();
+  const canShare = vi.fn();
+  const drawn = (input: { design: string }) =>
+    Promise.resolve(
+      [1, 2].map((n) => ({
+        blob: new Blob(['png']),
+        alt: `${input.design} image ${n}`,
+      })),
+    );
+
+  beforeEach(() => {
+    let id = 0;
+    URL.createObjectURL = vi.fn(() => `blob:${++id}`);
+    URL.revokeObjectURL = vi.fn();
+    share.mockResolvedValue(undefined);
+    canShare.mockReturnValue(true);
+    Object.assign(navigator, { share, canShare });
+    mocks.draw.mockImplementation(drawn);
+  });
+
+  afterEach(() => {
+    Object.assign(navigator, { share: undefined, canShare: undefined });
+  });
+
+  const alts = () =>
+    [...dialog().querySelectorAll('img')].map((img) => img.alt);
+
+  async function open() {
+    await mount();
+    await press('Make an image');
+    // The view is a lazy chunk
+    await vi.waitFor(() => expect(alts()).toHaveLength(2));
+  }
+
+  it('makes the list first, and the calendar on request', async () => {
+    await open();
+    expect(alts()).toEqual(['list image 1', 'list image 2']);
+    expect(button('List').getAttribute('aria-pressed')).toBe('true');
+    expect(inputs().map((input) => input.value)).toEqual([
+      '2027-01-01',
+      '2027-01-31',
+    ]);
+    expect(mocks.draw.mock.calls[0][0]).toMatchObject({
+      design: 'list',
+      studioName: 'Clay House',
+      neighborhood: 'Ari',
+      address: `${window.location.host}/studios/clay-house`,
+    });
+    await press('Calendar');
+    expect(alts()).toEqual(['calendar image 1', 'calendar image 2']);
+  });
+
+  it('shares all the images and records no names', async () => {
+    await open();
+    await press('Share image');
+    const { files } = share.mock.calls[0][0] as { files: File[] };
+    expect(files.map((file) => [file.name, file.type])).toEqual([
+      ['clay-house-schedule-list-1.png', 'image/png'],
+      ['clay-house-schedule-list-2.png', 'image/png'],
+    ]);
+    expect(mocks.download).not.toHaveBeenCalled();
+    expect(track).toHaveBeenCalledWith('schedule_image_shared', {
+      design: 'list',
+      images: 2,
+      result: 'shared',
+    });
+  });
+
+  it('shows no error when the Host closes the share menu', async () => {
+    share.mockRejectedValue(new DOMException('closed', 'AbortError'));
+    await open();
+    await press('Share image');
+    expect(mocks.download).not.toHaveBeenCalled();
+    expect(dialog().querySelector('[role="alert"]')).toBeNull();
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cannot share files', () => canShare.mockReturnValue(false)],
+    [
+      'refuses to share them',
+      () => share.mockRejectedValue(new DOMException('no', 'NotAllowedError')),
+    ],
+  ])('downloads when the device %s', async (_name, arrange) => {
+    arrange();
+    await open();
+    await press('Share image');
+    await vi.waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(2));
+    expect(dialog().textContent).toContain('Downloaded to this device.');
+    const links = [...dialog().querySelectorAll('a[download]')];
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Image 1',
+      'Image 2',
+    ]);
+    expect(track).toHaveBeenCalledWith('schedule_image_shared', {
+      design: 'list',
+      images: 2,
+      result: 'downloaded',
+    });
+  });
+
+  it('never shares an image with a Session that has started', async () => {
+    vi.setSystemTime(at('09:59:00'));
+    mocks.fetch.mockResolvedValue(twoSessions);
+    await open();
+    vi.setSystemTime(at('10:01:00'));
+    await press('Share image');
+    expect(share).not.toHaveBeenCalled();
+    expect(dialog().textContent).toContain('Your schedule changed.');
+    const last = mocks.draw.mock.calls.at(-1)![0];
+    expect(JSON.stringify(last.days)).not.toContain('10:00');
+    await press('Share image');
+    expect(share).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns the button off when the range has no Session', async () => {
+    await open();
+    setDate(inputs()[1], '2027-01-01');
+    expect(dialog().textContent).toContain('No Sessions on these dates.');
+    expect(alts()).toEqual([]);
+    expect(button('Share image').disabled).toBe(true);
+  });
+
+  it('can try again when an image cannot be made', async () => {
+    mocks.draw.mockRejectedValueOnce(new Error('no canvas'));
+    await mount();
+    await press('Make an image');
+    await vi.waitFor(() =>
+      expect(dialog().textContent).toContain('Could not make the image.'),
+    );
+    expect(button('Share image').disabled).toBe(true);
+    await press('Try again');
+    expect(alts()).toHaveLength(2);
   });
 });

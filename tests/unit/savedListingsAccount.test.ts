@@ -97,6 +97,7 @@ interface Tab {
   status: () => string;
   toast: () => string | null;
   toggle: (slug: string) => Promise<void>;
+  toggleWithToast: (slug: string) => Promise<void>;
   leaveForOlderAccount: () => Promise<void>;
   render: (value: AuthFakeValue) => Promise<void>;
   close: () => void;
@@ -118,13 +119,20 @@ async function openTab(value: AuthFakeValue): Promise<Tab> {
     status: string;
     toast: string | null;
     toggle: (slug: string) => void;
+    toggleWithToast: (slug: string) => void;
     leave: () => void;
   };
   function Reader() {
     const slice = useSavedSlice();
     seen.slugs = slice.savedSlugs;
     seen.status = slice.savedStatus;
-    seen.toggle = useAppActions().toggleSave;
+    const { toggleSave, showToast } = useAppActions();
+    seen.toggle = toggleSave;
+    // As the Listing page does it
+    seen.toggleWithToast = (slug) => {
+      toggleSave(slug);
+      showToast('Saved to your favorites');
+    };
     seen.toast = useToast().toast;
     seen.leave = useExistingAccountKeepingSaved(null, () => {}).start;
     return null;
@@ -160,6 +168,10 @@ async function openTab(value: AuthFakeValue): Promise<Tab> {
     toast: () => seen.toast,
     toggle: async (slug) => {
       await act(async () => seen.toggle(slug));
+      await flush();
+    },
+    toggleWithToast: async (slug) => {
+      await act(async () => seen.toggleWithToast(slug));
       await flush();
     },
     leaveForOlderAccount: async () => {
@@ -370,6 +382,47 @@ describe('storage that refuses a write', () => {
     vi.restoreAllMocks();
     // Drops what the tab kept in memory
     savedDevice.write(() => ({ saved: [], claimed: {} }));
+  });
+
+  const NOT_STORED =
+    'Could not update your saved activities. The browser storage is full or blocked.';
+
+  it('does not show a Listing as saved when the storage is full', async () => {
+    refuse(SAVED_MOVE_KEY, STORAGE_KEY);
+    const tab = await openTab(auth(null));
+    await tab.toggleWithToast('clay');
+    expect(tab.saved()).toEqual([]);
+    expect(tab.toast()).toBe(NOT_STORED);
+  });
+
+  it('does not show a Listing as saved when the storage is blocked', async () => {
+    const tab = await openTab(auth(null));
+    refuse(SAVED_MOVE_KEY, STORAGE_KEY);
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    await tab.toggleWithToast('clay');
+    expect(tab.saved()).toEqual([]);
+    expect(tab.toast()).toBe(NOT_STORED);
+  });
+
+  it('keeps the heart on when the removal cannot be stored', async () => {
+    await oldTabSaves(['clay']);
+    refuse(SAVED_MOVE_KEY);
+    const tab = await openTab(auth(null));
+    await tab.toggleWithToast('clay');
+    expect(tab.saved()).toEqual(['clay']);
+    expect(tab.toast()).toBe(NOT_STORED);
+  });
+
+  it('removes a Listing that is only in memory', async () => {
+    const tab = await openTab(auth(null));
+    refuse(SAVED_MOVE_KEY, STORAGE_KEY);
+    act(() => void savedDevice.write(() => ({ saved: ['clay'] })));
+    expect(tab.saved()).toEqual(['clay']);
+    await tab.toggleWithToast('clay');
+    expect(tab.saved()).toEqual([]);
+    expect(tab.toast()).toBe('Saved to your favorites');
   });
 
   it('keeps a list on the device, unmoved, when the claim cannot be stored', async () => {

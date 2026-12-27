@@ -19,8 +19,8 @@ export function inlineCss(): Plugin {
                 chunk.type === 'asset' && href.endsWith(`/${chunk.fileName}`),
             );
             if (!asset || asset.type !== 'asset') return tag;
+            // The file stays: a lazy chunk of a lazy page asks for it, and a 404 reloads the app
             const css = String(asset.source).replace(/<\/style/gi, '<\\/style');
-            delete bundle[asset.fileName];
             return `<style>${css}</style>`;
           },
         );

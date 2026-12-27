@@ -1,11 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { lazyPage } from '../../i18n/lazyPage';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import { ScheduleTextView } from './ScheduleTextView';
 
+// Loaded only when the Host asks for an image
+const ScheduleImageView = lazyPage(() => import('./ScheduleImageView'));
+
 const FOCUSABLE =
   'button:not(:disabled), input, a[href], [tabindex]:not([tabindex="-1"])';
+
+const TITLES = {
+  menu: 'title',
+  text: 'textTitle',
+  image: 'imageTitle',
+} as const;
 
 interface ScheduleShareSheetProps {
   slug: string;
@@ -22,7 +32,7 @@ export function ScheduleShareSheet({
   const { t } = useHostDashboardTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const [view, setView] = useState<'menu' | 'text'>('menu');
+  const [view, setView] = useState<'menu' | 'text' | 'image'>('menu');
   const focusTitle = useCallback(() => titleRef.current?.focus(), []);
 
   useEffect(() => {
@@ -77,6 +87,11 @@ export function ScheduleShareSheet({
       hint: t('scheduleShare.textHint'),
       onClick: () => setView('text'),
     },
+    {
+      title: t('scheduleShare.image'),
+      hint: t('scheduleShare.imageHint'),
+      onClick: () => setView('image'),
+    },
   ];
 
   return createPortal(
@@ -112,11 +127,7 @@ export function ScheduleShareSheet({
             tabIndex={-1}
             className="gs-title pr-10 text-[26px] text-foreground outline-none"
           >
-            {t(
-              view === 'menu'
-                ? 'scheduleShare.title'
-                : 'scheduleShare.textTitle',
-            )}
+            {t(`scheduleShare.${TITLES[view]}`)}
           </h2>
           {view === 'menu' ? (
             <ul className="mt-4 space-y-2">
@@ -137,8 +148,21 @@ export function ScheduleShareSheet({
                 </li>
               ))}
             </ul>
-          ) : (
+          ) : view === 'text' ? (
             <ScheduleTextView slug={slug} onFocusLost={focusTitle} />
+          ) : (
+            <Suspense
+              fallback={
+                <p
+                  role="status"
+                  className="mt-4 text-[13px] text-muted-foreground"
+                >
+                  {t('scheduleShare.loading')}
+                </p>
+              }
+            >
+              <ScheduleImageView slug={slug} onFocusLost={focusTitle} />
+            </Suspense>
           )}
         </div>
       </div>
