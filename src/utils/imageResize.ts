@@ -9,6 +9,8 @@ export interface ImageResizeOptions {
   maxDimension: number;
   // Callers differ today: only some set smoothing, and only on downscale
   smoothOnDownscale: boolean;
+  // Also scales a smaller picture up to maxDimension, smoothed
+  enlarge?: boolean;
   errors: ImageResizeErrors;
 }
 
@@ -41,9 +43,19 @@ export async function compressListingPhotoToDataUrl(
   }
 }
 
+export function resizeScale(
+  width: number,
+  height: number,
+  maxDimension: number,
+  enlarge = false,
+) {
+  const scale = maxDimension / Math.max(width, height);
+  return enlarge ? scale : Math.min(1, scale);
+}
+
 export function resizeImageToCanvas(
   file: File,
-  { maxDimension, smoothOnDownscale, errors }: ImageResizeOptions,
+  { maxDimension, smoothOnDownscale, enlarge, errors }: ImageResizeOptions,
 ): Promise<HTMLCanvasElement> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -64,7 +76,7 @@ export function resizeImageToCanvas(
           return;
         }
 
-        const scale = Math.min(1, maxDimension / Math.max(w, h));
+        const scale = resizeScale(w, h, maxDimension, enlarge);
         const targetW = Math.max(1, Math.round(w * scale));
         const targetH = Math.max(1, Math.round(h * scale));
 
@@ -81,8 +93,8 @@ export function resizeImageToCanvas(
         // Canvas 2D cannot read CSS variables
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, targetW, targetH);
-        if (smoothOnDownscale) {
-          ctx.imageSmoothingEnabled = scale < 1;
+        if (smoothOnDownscale || enlarge) {
+          ctx.imageSmoothingEnabled = scale !== 1;
           ctx.imageSmoothingQuality = 'high';
         }
         ctx.drawImage(img, 0, 0, targetW, targetH);

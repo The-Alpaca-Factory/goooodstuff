@@ -64,7 +64,7 @@ jobs:
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             # The Slip Check runs with the stub verifier: never the real Slip2Go API (#320).
             echo "SLIP2GO_SECRET_KEY=stub"
-            echo "FLAG_OVERRIDES=slip-check=true,thai-language=true"
+            echo "FLAG_OVERRIDES=slip-check=true,thai-language=true,schedule-import=true"
             echo "SLIP_VERIFIER=stub"
             # Schedule imports use the stub reader: never Workers AI (#589).
             echo "SCHEDULE_READER=stub"

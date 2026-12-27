@@ -237,6 +237,10 @@ _Avoid_: Chargeback, Platform refund
 The unit that pays for one AI feature run by a **Host**, such as a schedule import. A **Host** with an **Approved** **Studio** gets 10 each calendar month (Asia/Bangkok), plus any a **Platform Admin** grants. Monthly ones are used first and unused ones expire; granted ones carry over. A schedule import spends one only when it finds an upcoming date. AI Credits are not money and cannot be bought.
 _Avoid_: Token, Quota, Coin
 
+**Schedule Import**:
+A **Host** adding dates to a **Listing** from one picture or pasted text of a schedule, read by AI. The **Host** reviews the dates first. It only adds Fixed Dates to the form, and nothing is saved until the **Host** saves or publishes the **Listing**. Buttons say "Import".
+_Avoid_: Scan, Upload schedule, AI scheduler
+
 ## Thai terms
 
 The Thai word for each term that people see in the app. Use these words in every Thai message, so one thing has one name on every screen. Terms that people never see, such as **PromptPay Target**, have no Thai word. Stored values stay in English.
@@ -336,9 +340,10 @@ Short forms, only for a small chip such as on a Host Listing card: Free Cancella
 
 ### AI features
 
-| English   | Thai     |
-| --------- | -------- |
-| AI Credit | เครดิต AI |
+| English         | Thai                          |
+| --------------- | ----------------------------- |
+| AI Credit       | เครดิต AI                      |
+| Schedule Import | การนำเข้าตาราง (button: นำเข้า) |
 
 ### Stays in English
 

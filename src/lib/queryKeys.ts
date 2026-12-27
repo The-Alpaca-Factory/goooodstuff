@@ -41,6 +41,13 @@ export const queryKeys = {
     [...user(userId), 'savedListings'] as const,
   signInIdentities: (userId: string) =>
     [...user(userId), 'signInIdentities'] as const,
+  aiCredits: (userId: string) => [...user(userId), 'aiCredits'] as const,
+  // Memory only, never fetched: the last Schedule Import result, gone on sign-out with the other User keys
+  lastScheduleImport: (userId: string) =>
+    [...user(userId), 'lastScheduleImport'] as const,
+  // Memory only: when a request was last left unanswered, so its AI Credit may still be held
+  scheduleImportLeft: (userId: string) =>
+    [...user(userId), 'scheduleImportLeft'] as const,
   // A signed link to a Static PromptPay QR image: never persisted or logged
   qrLink: (userId: string, reference: string) =>
     [...user(userId), 'qrLink', reference] as const,

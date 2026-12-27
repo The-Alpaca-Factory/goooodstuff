@@ -31,7 +31,11 @@ export type AnalyticsEvent =
   | 'schedule_shared'
   | 'schedule_text_copied'
   | 'schedule_image_shared'
-  | 'studio_schedule_viewed';
+  | 'studio_schedule_viewed'
+  | 'schedule_import_started'
+  | 'schedule_import_succeeded'
+  | 'schedule_import_failed'
+  | 'schedule_import_added';
 
 export type AnalyticsProps = {
   listing_slug?: string;
@@ -39,6 +43,13 @@ export type AnalyticsProps = {
   role?: 'guest' | 'host';
   method?: 'password' | 'google' | 'facebook' | 'line' | 'email_link';
   cancelled_by?: 'guest';
+  // Schedule Import: counts and codes only, never titles, dates, text or images
+  input?: 'image' | 'text';
+  reason?: string;
+  reused?: boolean;
+  dates_found?: number;
+  dates_added?: number;
+  dates_skipped?: number;
   guests_affected?: number;
   // Where a prompt was shown, such as a screen name
   surface?: string;

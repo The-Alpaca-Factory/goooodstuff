@@ -710,6 +710,7 @@ function ListingFormScreen({
               refusePassedTimes={loadedListing?.status === 'published'}
               onRemoveTimes={noteRemovedSessionTimes}
               upcomingSessionRequired={needsUpcomingSession(loadedListing)}
+              studioVerificationStatus={studioVerificationStatus}
             />
             <div className="h-px bg-border/70" />
             <ListingPricingSection
