@@ -112,7 +112,7 @@ test.describe('App Language (#660)', () => {
     // Signed out: the menu row is the way to the switch
     await page
       .getByRole('dialog', { name: 'เมนูนำทาง' })
-      .getByRole('navigation', { name: 'บัญชี' })
+      .getByRole('navigation', { name: 'เมนูหลัก' })
       .getByRole('link', { name: 'โปรไฟล์ของฉัน' })
       .click();
     await expect(choice(page, 'English')).toBeVisible();
