@@ -207,27 +207,27 @@ test.describe('Saving a Listing while a new PromptPay QR uploads', () => {
       },
     );
 
-    await page.goto(`/host/${slug}/edit?step=preview`);
+    await page.goto(`/host/${slug}/edit?step=payment`);
     const preview = page.getByAltText('Uploaded PromptPay QR preview');
     await expect(preview).toHaveAttribute('src', signedLinkTo(oldQrUrl));
     await page
       .locator('input[aria-label="Upload PromptPay QR image"]')
       .setInputFiles(NEW_QR);
 
-    const save = page.getByRole('button', {
-      name: 'Save changes',
-      exact: true,
-    });
-    const wait = page.getByText('Wait for the upload to finish');
-    await expect(save).toBeDisabled();
-    await expect(wait).toBeVisible();
-    await screenshot(page, 'uploading-step-3');
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
     const previewBtn = page.getByRole('button', {
       name: 'Preview',
       exact: true,
     });
+    const wait = page.getByText('Wait for the upload to finish');
     await expect(previewBtn).toBeDisabled();
+    await expect(wait).toBeVisible();
+    await screenshot(page, 'uploading-step-3');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    const continueBtn = page.getByRole('button', {
+      name: 'Continue',
+      exact: true,
+    });
+    await expect(continueBtn).toBeDisabled();
     await expect(
       page.getByRole('button', { name: 'Save & exit', exact: true }),
     ).toBeDisabled();
@@ -239,11 +239,17 @@ test.describe('Saving a Listing while a new PromptPay QR uploads', () => {
 
     release();
     await expect(wait).toBeHidden();
+    await expect(continueBtn).toBeEnabled();
+    await continueBtn.click();
     await expect(previewBtn).toBeEnabled();
-    await previewBtn.click();
-    await expect(save).toBeEnabled();
     await expect(preview).not.toHaveAttribute('src', signedLinkTo(oldQrUrl));
     const newQrUrl = referenceOf((await preview.getAttribute('src'))!);
+    await previewBtn.click();
+    const save = page.getByRole('button', {
+      name: 'Save changes',
+      exact: true,
+    });
+    await expect(save).toBeEnabled();
 
     // A fast double tap: two real taps at the same point
     const box = (await save.boundingBox())!;

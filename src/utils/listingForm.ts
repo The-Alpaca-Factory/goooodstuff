@@ -1584,6 +1584,15 @@ export function validateWizardStep(
       return errors;
     }
 
+    case 'payment': {
+      const { isPaidListing } = deriveWizardPricingSummary(values);
+      if (isPaidListing && !values.promptPayQr?.qrImageUrl?.trim()) {
+        errors.promptPayQr =
+          'Upload your Static PromptPay QR to accept bookings.';
+      }
+      return errors;
+    }
+
     case 'preview': {
       const publishErrors = validatePublishListing(values, context);
       for (const [key, value] of Object.entries(publishErrors)) {

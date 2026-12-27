@@ -663,7 +663,15 @@ export default {
       duoTitle: 'Duo price (2 guests)',
       duoHint: 'Special total price when 2 guests book together.',
       duoPlaceholder: 'e.g. 4000',
-      optionalNote: 'Both fields are optional — tap Preview to continue.',
+      optionalNote: 'Both fields are optional — tap Continue to proceed.',
+    },
+    payment: {
+      title: 'Upload bank QR',
+      subtitle:
+        'Guests pay you directly via PromptPay and upload their transfer slip.',
+      summaryReady: 'PromptPay QR uploaded',
+      summaryMissing: 'PromptPay QR needed to publish',
+      summaryFree: 'Free workshop · no QR needed',
     },
     preview: {
       title: 'Preview your workshop',

@@ -251,7 +251,8 @@ test.describe('Saving Sessions again in the same form', () => {
   };
 
   const goToPreview = async (page: Page) => {
-    // dates (10) -> pricing (11) -> discounts (12) -> preview (13)
+    // dates (10) -> pricing (11) -> discounts (12) -> payment (13) -> preview (14)
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: 'Preview', exact: true }).click();
@@ -301,6 +302,7 @@ test.describe('Saving Sessions again in the same form', () => {
     // Step 11: Pricing -> lower capacity from 6 to 5
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: 'Decrease capacity' }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: 'Preview', exact: true }).click();
     await page.unroute(removeRoute);

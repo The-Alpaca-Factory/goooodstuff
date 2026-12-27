@@ -404,6 +404,17 @@ describe('Phase 02 & Phase 03 step interactions', () => {
     await type('#host-duo-price', '4000');
     expect(text()).toContain('10% off');
 
+    await press('Continue');
+    expect(stepPanel('payment').hidden).toBe(false);
+    const qrInput = el('input[aria-label="Upload PromptPay QR image"]');
+    await act(async () => {
+      Object.defineProperty(qrInput, 'files', {
+        configurable: true,
+        value: [new File(['qr'], 'qr.png', { type: 'image/png' })],
+      });
+      qrInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle();
     await press('Preview');
     expect(stepPanel('preview').hidden).toBe(false);
     expect(text()).toContain('Preview your workshop');
@@ -451,7 +462,8 @@ describe('Phase 02 & Phase 03 step interactions', () => {
     await press('Apply times');
     await press('Continue');
 
-    // Step 11 Pricing (free ฿0) -> Step 12 Discounts -> Step 13 Preview
+    // Step 11 Pricing (free ฿0) -> Step 12 Discounts -> Step 13 Payment -> Step 14 Preview
+    await press('Continue');
     await press('Continue');
     await press('Preview');
     expect(stepPanel('preview').hidden).toBe(false);

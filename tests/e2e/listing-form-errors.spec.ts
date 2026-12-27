@@ -61,7 +61,7 @@ const CASES: [name: string, stepId: string, breakIt: Break][] = [
   // Nothing to break: this Listing was saved with a group size over the limit
   ['schedule-group-size', 'pricing', async () => {}],
   ['price', 'pricing', (page) => page.locator('#host-price').fill('')],
-  ['promptpay', 'preview', async () => {}],
+  ['promptpay', 'payment', async () => {}],
 ];
 
 async function measure(page: Page, message = '') {
@@ -259,11 +259,13 @@ test.describe('A failed save of the Listing form', () => {
       .getByRole('region', { name: 'Listing form' })
       .evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
     const actionLabel =
-      stepId === 'preview'
-        ? draft
-          ? 'Publish workshop'
-          : 'Save changes'
-        : 'Continue';
+      stepId === 'payment'
+        ? 'Preview'
+        : stepId === 'preview'
+          ? draft
+            ? 'Publish workshop'
+            : 'Save changes'
+          : 'Continue';
     await page.getByRole('button', { name: actionLabel, exact: true }).click();
     await expect(page.getByText(/Please fix \d+ highlighted/)).toBeVisible();
     const result = await measure(page);

@@ -162,10 +162,11 @@ test.describe('Host Studio in Thai (#667)', () => {
       .click();
     await nextBtn.click();
 
-    // Step 11: Pricing (defaults to Free ฿0) -> Step 12: Discounts
+    // Step 11: Pricing (defaults to Free ฿0) -> Step 12: Discounts -> Step 13: Payment
+    await nextBtn.click();
     await nextBtn.click();
 
-    // Step 12: Discounts -> Step 13: Preview
+    // Step 13: Payment -> Step 14: Preview
     await page
       .getByRole('button', { name: labels.preview, exact: true })
       .click();

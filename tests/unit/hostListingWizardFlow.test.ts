@@ -15,8 +15,8 @@ import {
 } from '../../src/utils/listingForm';
 import { makeWorkshop } from './fixtures';
 
-describe('14-step wizard flow progression', () => {
-  it('includes Phase 01–03 (14 steps) for a new host without Studio', () => {
+describe('15-step wizard flow progression', () => {
+  it('includes Phase 01–03 (15 steps) for a new host without Studio', () => {
     const steps = getFlowSteps(true);
     expect(steps).toEqual([
       'categories',
@@ -31,19 +31,22 @@ describe('14-step wizard flow progression', () => {
       'dates',
       'pricing',
       'discounts',
+      'payment',
       'preview',
       'published',
     ]);
     expect(getPrevStepId('categories', true)).toBeNull();
     expect(getNextStepId('categories', true)).toBe('host_info');
     expect(getNextStepId('online_profiles', true)).toBe('about');
+    expect(getNextStepId('discounts', true)).toBe('payment');
+    expect(getNextStepId('payment', true)).toBe('preview');
     expect(getNextStepId('preview', true)).toBe('published');
     expect(getNextStepId('published', true)).toBeNull();
   });
 
   it('skips Phase 01 (Steps 01–03) for a returning host with Studio', () => {
     const steps = getFlowSteps(false);
-    expect(steps).toHaveLength(11);
+    expect(steps).toHaveLength(12);
     expect(steps[0]).toBe('about');
     expect(steps[steps.length - 1]).toBe('published');
     expect(getPrevStepId('about', false)).toBeNull();
@@ -79,7 +82,13 @@ describe('14-step wizard flow progression', () => {
     expect(getPhaseProgress('pricing', false)).toEqual({
       host_profile: 1,
       workshop_info: 1,
-      pricing_publish: 1 / 3,
+      pricing_publish: 1 / 4,
+    });
+
+    expect(getPhaseProgress('payment', false)).toEqual({
+      host_profile: 1,
+      workshop_info: 1,
+      pricing_publish: 3 / 4,
     });
 
     expect(getPhaseProgress('preview', false)).toEqual({
@@ -179,6 +188,24 @@ describe('validateWizardStep', () => {
         ...base,
         earlyBirdPercentStr: '15',
         duoPriceStr: '4000',
+      }),
+    ).toEqual({});
+
+    expect(validateWizardStep('payment', { ...base, priceStr: '0' })).toEqual(
+      {},
+    );
+    expect(
+      validateWizardStep('payment', {
+        ...base,
+        priceStr: '950',
+        promptPayQr: null,
+      }),
+    ).toHaveProperty('promptPayQr');
+    expect(
+      validateWizardStep('payment', {
+        ...base,
+        priceStr: '950',
+        promptPayQr: { qrImageUrl: 'https://img.test/qr.png' },
       }),
     ).toEqual({});
   });

@@ -199,7 +199,7 @@ test.describe('Replacing the PromptPay QR of a Published Paid Listing', () => {
       return data!;
     };
 
-    await page.goto(`/host/${slug}/edit?step=preview`);
+    await page.goto(`/host/${slug}/edit?step=payment`);
     const preview = page.getByAltText('Uploaded PromptPay QR preview');
     await expect(preview).toHaveAttribute('src', signedLinkTo(oldQrUrl));
     await page
@@ -208,6 +208,7 @@ test.describe('Replacing the PromptPay QR of a Published Paid Listing', () => {
     await expect(preview).not.toHaveAttribute('src', signedLinkTo(oldQrUrl));
     const newQrUrl = referenceOf((await preview.getAttribute('src'))!);
 
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
     await page.getByRole('button', { name: 'Save changes' }).click();
     const dialog = page.getByRole('dialog', {
       name: 'Change your PromptPay QR?',

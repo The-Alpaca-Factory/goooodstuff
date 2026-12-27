@@ -310,7 +310,8 @@ test.describe('A Published Listing with only past Sessions', () => {
     // Step 11: Pricing -> lower capacity from 4 to 3
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: 'Decrease capacity' }).click();
-    // Step 12: Discounts -> Step 13: Preview -> Save changes
+    // Step 12: Discounts -> Step 13: Payment -> Step 14: Preview -> Save changes
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: 'Preview', exact: true }).click();
     await page
