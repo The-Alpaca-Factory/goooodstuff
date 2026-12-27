@@ -43,7 +43,11 @@ vi.mock('../../src/utils/scheduleImportImage', () => ({
   prepareScheduleImage: mocks.image,
 }));
 
-import { ScheduleImport } from '../../src/components/host/ScheduleImport';
+import {
+  ScheduleImport,
+  ScheduleImportRow,
+} from '../../src/components/host/ScheduleImport';
+import { queryKeys } from '../../src/lib/queryKeys';
 
 const draft = (
   title: string,
@@ -75,6 +79,9 @@ let container: HTMLDivElement;
 let root: Root;
 let client: QueryClient;
 const onChange = vi.fn();
+const onImported = vi.fn();
+const onUse = vi.fn();
+let typedTitle = '';
 let sessionTimes: Record<string, string[]>;
 
 function Harness({ approved }: { approved: boolean }) {
@@ -89,7 +96,34 @@ function Harness({ approved }: { approved: boolean }) {
       scheduleConfig: { mode: 'weekly', daysOfWeek: [1], times: ['09:00'] },
     }),
     onChange,
+    onImported,
   });
+}
+
+function RowHarness({ approved = true }: { approved?: boolean }) {
+  return createElement(ScheduleImportRow, {
+    approved,
+    hidden: false,
+    getTitle: () => typedTitle,
+    getSchedule: () => ({
+      sessionTimes: {},
+      scheduleConfig: { mode: 'fixed' },
+    }),
+    onUse,
+  });
+}
+
+async function renderRow(approved = true) {
+  await act(async () =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(RowHarness, { approved }),
+      ),
+    ),
+  );
+  await settle();
 }
 
 async function settle() {
@@ -151,6 +185,9 @@ beforeEach(() => {
   mocks.request.mockReset().mockResolvedValue(drafts);
   mocks.toast.mockReset();
   onChange.mockReset();
+  onImported.mockReset();
+  onUse.mockReset();
+  typedTitle = '';
   vi.mocked(track).mockReset();
   sessionTimes = { '2099-01-09': ['18:30'] };
   client = createQueryClient();
@@ -417,8 +454,100 @@ describe('the Import sheet', () => {
       ['schedule_import_succeeded', { input: 'text', dates_found: 3 }],
       [
         'schedule_import_added',
-        { reused: false, dates_found: 2, dates_added: 0, dates_skipped: 1 },
+        {
+          reused: false,
+          dates_found: 2,
+          dates_added: 0,
+          dates_skipped: 1,
+          started_from: 'schedule_step',
+        },
       ],
     ]);
+  });
+});
+
+describe('the row on New Workshop', () => {
+  const row = () => button('Import your workshops');
+  const titleInput = () =>
+    dialog()!.querySelector<HTMLInputElement>('#schedule-import-workshop')!;
+
+  async function readFromRow() {
+    await press(row());
+    await press(button('Text'));
+    await type('Clay Night 9 Jan 18:30');
+    await press(button('Read schedule'));
+  }
+
+  it('shows nothing with the flag off', async () => {
+    mocks.flag = false;
+    await renderRow();
+    expect(document.body.textContent).toBe('');
+  });
+
+  it('is locked for a Studio that is not approved', async () => {
+    await renderRow(false);
+    expect(row().getAttribute('aria-disabled')).toBe('true');
+    expect(row().textContent).toContain('Verify your studio to use Import');
+    await press(row());
+    expect(dialog()).toBeNull();
+  });
+
+  it('asks which workshop, then checks the title and dates', async () => {
+    await renderRow();
+    await press(row());
+    expect(dialog()!.textContent).toContain('find your titles and dates');
+    await press(button('Text'));
+    await type('Clay Night 9 Jan 18:30');
+    await press(button('Read schedule'));
+    expect(dialog()!.textContent).toContain('Which workshop is this?');
+    expect(dialog()!.textContent).toContain('Clay Night2 dates');
+    expect(dialog()!.textContent).toContain('Glaze Day1 date');
+    expect(button('Next: check the dates').disabled).toBe(true);
+
+    await press(boxes()[0]);
+    await press(button('Next: check the dates'));
+    expect(titleInput().value).toBe('Clay Night');
+    expect(boxes().map((box) => box.checked)).toEqual([true, false]);
+    await press(button('Use title and 1 date'));
+    expect(onUse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Clay Night',
+        keys: ['claynight'],
+        rows: [expect.objectContaining({ date: '2099-01-09', time: '18:30' })],
+      }),
+    );
+    expect(dialog()).toBeNull();
+  });
+
+  it('starts with the title the Host typed', async () => {
+    typedTitle = 'Evening clay';
+    await renderRow();
+    await readFromRow();
+    await press(boxes()[0]);
+    await press(button('Next: check the dates'));
+    expect(titleInput().value).toBe('Evening clay');
+  });
+
+  it('skips the pick step for one title', async () => {
+    mocks.request.mockResolvedValue({
+      ok: true,
+      result: {
+        ...drafts.result,
+        sessions: drafts.result.sessions.slice(0, 2),
+      },
+    });
+    await renderRow();
+    await readFromRow();
+    expect(titleInput().value).toBe('Clay Night');
+    expect(dialog()!.textContent).not.toContain('Which workshop is this?');
+  });
+
+  it('opens at the check step for the workshop that "Create" picked', async () => {
+    const key = queryKeys.lastScheduleImport('host-1');
+    client.setQueryData(key, { ...drafts.result, createNext: 'glazeday' });
+    await renderRow();
+    expect(titleInput().value).toBe('Glaze Day');
+    expect(mocks.request).not.toHaveBeenCalled();
+    expect(client.getQueryData(key)).toMatchObject({ createNext: undefined });
   });
 });

@@ -238,7 +238,7 @@ The unit that pays for one AI feature run by a **Host**, such as a schedule impo
 _Avoid_: Token, Quota, Coin
 
 **Schedule Import**:
-A **Host** adding dates to a **Listing** from one picture or pasted text of a schedule, read by AI. The **Host** reviews the dates first. It only adds Fixed Dates to the form, and nothing is saved until the **Host** saves or publishes the **Listing**. Buttons say "Import".
+A **Host** adding dates to a **Listing** from one picture or pasted text of a schedule, read by AI. The **Host** reviews the dates first. It adds Fixed Dates to the form, and on a new **Listing** it can also fill in the title. Nothing is saved until the **Host** saves or publishes the **Listing**. Buttons say "Import", and the offer on a new **Listing** says "Import your workshops", because one schedule often holds several.
 _Avoid_: Scan, Upload schedule, AI scheduler
 
 ## Thai terms
@@ -340,10 +340,10 @@ Short forms, only for a small chip such as on a Host Listing card: Free Cancella
 
 ### AI features
 
-| English         | Thai                          |
-| --------------- | ----------------------------- |
-| AI Credit       | เครดิต AI                      |
-| Schedule Import | การนำเข้าตาราง (button: นำเข้า) |
+| English         | Thai                                                              |
+| --------------- | ----------------------------------------------------------------- |
+| AI Credit       | เครดิต AI                                                          |
+| Schedule Import | การนำเข้าตาราง (button: นำเข้า; on a new Listing: นำเข้ากิจกรรมของคุณ) |
 
 ### Stays in English
 

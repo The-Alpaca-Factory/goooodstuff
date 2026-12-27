@@ -31,6 +31,13 @@ export function stubReader(headerCode: string | null): ScheduleReader {
         entry('Stub Clay Night', day(1), '18:30'),
         entry('Stub Clay Night', day(2), '10:00'),
       ],
+      // Several workshops, for the pick step of New Workshop
+      classes: [
+        entry('Stub Candle Making', day(1), '13:00'),
+        entry('Stub Candle Making', day(8), '13:00'),
+        entry('Stub Clay Night', day(2), '18:30'),
+        entry('Stub Tufting Basics', day(3), '17:00'),
+      ],
       past: [entry('Stub Clay Night', day(-3), '18:30')],
       none: [],
     }[code];

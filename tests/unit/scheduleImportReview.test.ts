@@ -11,6 +11,7 @@ import {
   dropPastSessions,
   importRows,
   importTitles,
+  unusedWorkshops,
 } from '../../src/utils/scheduleImportReview';
 
 const session = (
@@ -252,5 +253,35 @@ describe('the Worker answer', () => {
     expect(
       error(200, { ok: true, outcome: 'drafts', sessions: [] as never[] }),
     ).toBe('ok');
+  });
+});
+
+describe('the workshops still to create', () => {
+  const last = {
+    sessions: [
+      session('Clay Night', '2027-01-09', '18:30'),
+      session('clay nights', '2027-01-16', '18:30'),
+      session('Glaze Day', '2027-01-04', '10:00'),
+      session('Glaze Day', '2027-01-10', '10:00'),
+      session('Candle Lab', '2027-01-04', '10:00'),
+    ],
+    titlesWithoutTime: [] as string[],
+    pastDropped: 0,
+  };
+
+  it('counts the dates of each title that has not started', () => {
+    expect(
+      unusedWorkshops(last, now).map(({ label, dates }) => [label, dates]),
+    ).toEqual([
+      ['Clay Night', 2],
+      ['Glaze Day', 1],
+    ]);
+  });
+
+  it('leaves out the titles in a saved Listing', () => {
+    const [clay] = unusedWorkshops(last, now);
+    expect(
+      unusedWorkshops({ ...last, used: [clay.key] }, now).map((w) => w.label),
+    ).toEqual(['Glaze Day']);
   });
 });

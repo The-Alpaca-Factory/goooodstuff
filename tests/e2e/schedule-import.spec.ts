@@ -81,7 +81,15 @@ test.describe('Schedule Import (#590)', () => {
   });
 
   test.afterAll(async () => {
-    for (const id of listingIds) {
+    // Also the Listings that the New Workshop test made
+    const { data: made } = await admin
+      .from('listings')
+      .select('id')
+      .eq('studio_id', studioId);
+    for (const id of new Set([
+      ...listingIds,
+      ...(made ?? []).map((row) => row.id as string),
+    ])) {
       await admin.from('sessions').delete().eq('listing_id', id);
       await admin.from('listings').delete().eq('id', id);
     }
@@ -149,6 +157,96 @@ test.describe('Schedule Import (#590)', () => {
     }
     await page.goto(`/host/${slugs[0]}/edit`);
     await expect(title).toHaveValue(`Typed ${token}`);
+  });
+
+  test('starts new Listings from one import, one workshop after another', async ({
+    page,
+  }) => {
+    let imports = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/api/schedule-import')) imports += 1;
+    });
+    await page.goto('/login');
+    await page.locator('#login-email').fill(email);
+    await page.locator('#login-password').fill(password);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL(/\/discover$/);
+
+    const sheet = page.getByRole('dialog');
+    const row = page.getByRole('button', { name: /^Import your workshops/ });
+    const title = page.locator('#host-workshop-title');
+    const workshop = sheet.getByLabel('Title', { exact: true });
+    const use = (count: string) =>
+      sheet.getByRole('button', { name: `Use title and ${count}` }).click();
+    const rounds = page.getByRole('button', { name: /^Remove \d\d:\d\d on / });
+    const save = () => page.getByRole('button', { name: 'SAVE DRAFT' }).click();
+    const heading = (name: string) =>
+      page.getByRole('heading', { name, exact: true });
+
+    await page.goto('/host');
+    await page.locator('a[href="/host/new"]').first().click();
+    await row.click();
+    await sheet.getByRole('button', { name: 'Text', exact: true }).click();
+    await sheet.getByRole('textbox').fill('stub:classes');
+    await sheet.getByRole('button', { name: 'Read schedule' }).click();
+    await expect(heading('Which workshop is this?')).toBeFocused();
+    await sheet.getByRole('checkbox', { name: /Stub Candle Making/ }).check();
+    await sheet.getByRole('button', { name: 'Next: check the dates' }).click();
+    await expect(workshop).toHaveValue('Stub Candle Making');
+    await use('2 dates');
+    await expect(
+      page.getByRole('group', { name: 'Title and 2 dates filled in' }),
+    ).toBeFocused();
+    await expect(title).toHaveValue('Stub Candle Making');
+    await expect(row).toHaveCount(0);
+
+    // A failed save keeps the form
+    await page.route('**/rest/v1/listings*', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 500, json: { message: 'e2e failure' } })
+        : route.fallback(),
+    );
+    await save();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page).toHaveURL(/\/host\/new$/);
+    await expect(title).toHaveValue('Stub Candle Making');
+    await page.unroute('**/rest/v1/listings*');
+
+    await save();
+    await expect(
+      heading('Stub Candle Making is saved as a draft'),
+    ).toBeFocused();
+    await expect(page.getByRole('button', { name: /^Create / })).toHaveCount(2);
+    await page.getByRole('button', { name: 'Create Stub Clay Night' }).click();
+
+    await expect(page).toHaveURL(/\/host\/new$/);
+    await expect(workshop).toHaveValue('Stub Clay Night');
+    // Before the sheet fills it in, the next form is empty
+    await expect(title).toHaveValue('');
+    await use('1 date');
+    await expect(title).toHaveValue('Stub Clay Night');
+    await page.getByRole('button', { name: 'NEXT' }).click();
+    await expect(rounds).toHaveCount(1);
+    await save();
+
+    await expect(heading('Stub Clay Night is saved as a draft')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Create / })).toHaveCount(1);
+    expect(imports).toBe(1);
+    const stored = await page.evaluate(() =>
+      JSON.stringify([
+        { ...localStorage },
+        { ...sessionStorage },
+        history.state,
+        location.href,
+      ]),
+    );
+    expect(stored).not.toContain('Stub Tufting');
+
+    // Back leaves for Host Studio: the saved form is not in history
+    await page.goBack();
+    await expect(page).toHaveURL(/\/host$/);
+    await page.goto('/host/import-next');
+    await expect(page).toHaveURL(/\/host$/);
   });
 
   test('leaves the Listing form as before while the flag is off', async ({

@@ -50,6 +50,7 @@ export type AnalyticsProps = {
   dates_found?: number;
   dates_added?: number;
   dates_skipped?: number;
+  started_from?: 'new_workshop' | 'schedule_step';
   guests_affected?: number;
   // Where a prompt was shown, such as a screen name
   surface?: string;

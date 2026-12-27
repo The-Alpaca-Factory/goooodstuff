@@ -41,7 +41,22 @@ import { ListingVideoSection } from '../../components/host/ListingVideoSection';
 import { ListingPricingSection } from '../../components/host/ListingPricingSection';
 import { ListingPromptPaySection } from '../../components/host/ListingPromptPaySection';
 import { ListingScheduleSection } from '../../components/host/ListingScheduleSection';
-import { useListingForm } from '../../components/host/useListingForm';
+import {
+  clearListingErrors,
+  useListingForm,
+} from '../../components/host/useListingForm';
+import {
+  ScheduleImportRow,
+  type WorkshopImport,
+} from '../../components/host/ScheduleImport';
+import {
+  ImportedDates,
+  ImportedNote,
+} from '../../components/host/ImportedNotes';
+import {
+  unusedWorkshops,
+  type LastScheduleImport,
+} from '../../utils/scheduleImportReview';
 import {
   useUploadTracker,
   type StartUpload,
@@ -163,6 +178,15 @@ function ListingFormScreen({
     !openRef.current || window.location.pathname !== savePathRef.current;
   // Only a save from this form: isSubmitting also covers one from an earlier Listing
   const [isSavingHere, setIsSavingHere] = useState(false);
+
+  // Titles that an import put into this form
+  const importedKeysRef = useRef(new Set<string>());
+  const noteImported = (keys: string[]) => {
+    for (const key of keys) importedKeysRef.current.add(key);
+  };
+  const [workshopImport, setWorkshopImport] = useState<WorkshopImport | null>(
+    null,
+  );
 
   const afterSaveRedirectRef = useRef<string | null>(null);
   const saveChangesRef = useRef<HTMLButtonElement>(null);
@@ -358,6 +382,20 @@ function ListingFormScreen({
       return;
     }
 
+    // Saved, so its titles are used, even if the Host already left the form
+    const importKey = queryKeys.lastScheduleImport(userId);
+    const usedKeys = [...importedKeysRef.current];
+    if (usedKeys.length > 0 && getUserId() === userId) {
+      queryClient.setQueryData<LastScheduleImport>(
+        importKey,
+        (last) =>
+          last && {
+            ...last,
+            used: [...new Set([...(last.used ?? []), ...usedKeys])],
+          },
+      );
+    }
+
     const safeMapsUrl = getSafeGoogleMapsUrl(values.googleMapsUrl);
     if (
       activeStudio &&
@@ -402,15 +440,36 @@ function ListingFormScreen({
           ? t('form.changesPublished')
           : t('form.publishedToDiscover')
         : t('form.savedDraft');
-    // The page closes now, so the message under the uploader is gone
-    showToast(
-      fileRefusedRef.current
-        ? t('form.fileNotAdded', { message: savedMessage })
-        : savedMessage,
-    );
     const redirectPath = afterSaveRedirectRef.current;
     afterSaveRedirectRef.current = null;
-    if (redirectPath) {
+    const last = queryClient.getQueryData<LastScheduleImport>(importKey);
+    const offerNext =
+      !isEditMode &&
+      !redirectPath &&
+      usedKeys.length > 0 &&
+      getUserId() === userId &&
+      last !== undefined &&
+      unusedWorkshops(last).length > 0;
+    // The page closes now, so the message under the uploader is gone. The next screen says it is saved
+    if (fileRefusedRef.current) {
+      showToast(t('form.fileNotAdded', { message: savedMessage }));
+    } else if (!offerNext) {
+      showToast(savedMessage);
+    }
+    if (offerNext) {
+      queryClient.setQueryData<LastScheduleImport>(importKey, {
+        ...last,
+        saved: {
+          title: result.listing.title,
+          published: targetStatus === 'published',
+        },
+      });
+      // Replaced, so Back cannot open the saved form again
+      navigate('/host/import-next', {
+        replace: true,
+        state: justOnboarded ? { justOnboarded: true } : null,
+      });
+    } else if (redirectPath) {
       navigate(redirectPath);
     } else {
       goToStudio();
@@ -502,6 +561,35 @@ function ListingFormScreen({
       scrollToFirstError(errors);
     },
   });
+
+  const sessionTimes = useSelector(
+    form.store,
+    (state) => state.values.sessionTimes,
+  );
+  // Gone again when the Host removes every imported date
+  const importedRows =
+    workshopImport?.rows.filter((row) =>
+      sessionTimes[row.date]?.includes(row.time),
+    ) ?? [];
+
+  const applyWorkshopImport = (imported: WorkshopImport) => {
+    // The row is back only after every date of the earlier import was removed, so it is replaced
+    for (const key of workshopImport?.keys ?? []) {
+      importedKeysRef.current.delete(key);
+    }
+    noteImported(imported.keys);
+    form.setFieldValue('title', imported.title, { dontValidate: true });
+    clearListingErrors(form, 'title');
+    if (imported.schedule) {
+      const { sessionTimes: times, scheduleConfig } = imported.schedule;
+      form.setFieldValue('sessionTimes', times, { dontValidate: true });
+      form.setFieldValue('scheduleConfig', scheduleConfig, {
+        dontValidate: true,
+      });
+      clearListingErrors(form, 'sessionTimes');
+    }
+    setWorkshopImport(imported);
+  };
 
   // Covers the click itself: the page flag is set only after the async validation
   const formSubmitting = useSelector(form.store, (state) => state.isSubmitting);
@@ -671,6 +759,24 @@ function ListingFormScreen({
             aria-hidden={activeStep !== 1}
             className="space-y-6"
           >
+            {!isEditMode && (
+              <>
+                <ScheduleImportRow
+                  approved={studioVerificationStatus === 'approved'}
+                  hidden={importedRows.length > 0}
+                  getTitle={() => {
+                    // A title that an import filled in is not one the Host typed
+                    const { title } = form.state.values;
+                    return title === workshopImport?.title ? '' : title;
+                  }}
+                  getSchedule={() => form.state.values}
+                  onUse={applyWorkshopImport}
+                />
+                {importedRows.length > 0 && (
+                  <ImportedNote rows={importedRows} />
+                )}
+              </>
+            )}
             <ListingPhotosSection
               sectionRef={photosRef}
               form={form}
@@ -686,6 +792,15 @@ function ListingFormScreen({
               descriptionInputRef={descriptionInputRef}
               form={form}
               activeStudio={activeStudio}
+              importedTitle={workshopImport?.title}
+              afterCategories={
+                importedRows.length > 0 && (
+                  <ImportedDates
+                    rows={importedRows}
+                    onOpen={() => handleStepChange(2)}
+                  />
+                )
+              }
             />
             <div className="h-px bg-border/70" />
             <ListingLocationSection
@@ -709,6 +824,7 @@ function ListingFormScreen({
               lockedSessionKeys={lockedSessionKeys}
               refusePassedTimes={loadedListing?.status === 'published'}
               onRemoveTimes={noteRemovedSessionTimes}
+              onImported={noteImported}
               upcomingSessionRequired={needsUpcomingSession(loadedListing)}
               studioVerificationStatus={studioVerificationStatus}
             />

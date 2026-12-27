@@ -61,6 +61,9 @@ const HostVerifyPage = lazyPage(() => import('./pages/host/HostVerifyPage'));
 const HostListingFormPage = lazyPage(
   () => import('./pages/host/HostListingFormPage'),
 );
+const HostImportNextPage = lazyPage(
+  () => import('./pages/host/HostImportNextPage'),
+);
 const HostGuestsPage = lazyPage(() => import('./pages/host/HostGuestsPage'));
 const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'));
 
@@ -179,6 +182,10 @@ export default function App() {
                     />
                     <Route path="/host/verify" element={<HostVerifyPage />} />
                     <Route path="/host/new" element={<HostListingFormPage />} />
+                    <Route
+                      path="/host/import-next"
+                      element={<HostImportNextPage />}
+                    />
                     <Route
                       path="/host/:slug/edit"
                       element={<HostListingFormPage />}
