@@ -169,20 +169,30 @@ function ListingFormScreen({
 
   // A save can end after the Host left this form: then it must not move them
   const openRef = useRef(true);
-  // Set once a save moves the Host on: the next screen can take a while, and a second tap would save again
-  const lockedUntilGoneRef = useRef(false);
+  // Set once a new Listing is saved: the next screen can take a while, and a second save would make a second Listing
+  const leaveRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     openRef.current = true;
     return () => {
       openRef.current = false;
-      if (!lockedUntilGoneRef.current) return;
-      lockedUntilGoneRef.current = false;
+      if (!leaveRef.current) return;
+      leaveRef.current = null;
       saveRunningRef.current = false;
       setIsSubmitting(false);
     };
   }, [saveRunningRef, setIsSubmitting]);
   // The URL changes before the form closes while a lazy page loads
   const savePathRef = useRef('');
+  // Back can return to this form while the next screen still loads. It is saved, so move on again
+  useEffect(() => {
+    const onPopState = () => {
+      if (window.location.pathname === savePathRef.current) {
+        leaveRef.current?.();
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const noteSavePath = () => {
     savePathRef.current = window.location.pathname;
   };
@@ -470,7 +480,6 @@ function ListingFormScreen({
     } else if (!offerNext) {
       showToast(savedMessage);
     }
-    lockedUntilGoneRef.current = true;
     if (offerNext) {
       queryClient.setQueryData<LastScheduleImport>(importKey, {
         ...last,
@@ -479,16 +488,18 @@ function ListingFormScreen({
           published: targetStatus === 'published',
         },
       });
-      // Replaced, so Back cannot open the saved form again
-      navigate('/host/import-next', {
-        replace: true,
-        state: justOnboarded ? { justOnboarded: true } : null,
-      });
-    } else if (redirectPath) {
-      navigate(redirectPath);
-    } else {
-      goToStudio();
     }
+    const to = offerNext ? '/host/import-next' : (redirectPath ?? '/host');
+    const state =
+      justOnboarded && (offerNext || !redirectPath)
+        ? { justOnboarded: true }
+        : null;
+    // A second update of a Listing adds nothing twice, so only a new one stays locked
+    if (!isEditMode) {
+      leaveRef.current = () => navigate(to, { state, replace: true });
+    }
+    // Replaced for the next screen, so Back cannot open the saved form again
+    navigate(to, { state, replace: offerNext });
   };
 
   // The form's own flag is not enough: form.reset sets it to false while a save is still running
@@ -504,9 +515,9 @@ function ListingFormScreen({
     try {
       await persistListing(values, targetStatus);
     } finally {
-      // Header Back stays free as a way out; the save buttons stay locked until the form is gone
+      // Header Back stays free as a way out
       setIsSavingHere(false);
-      if (!lockedUntilGoneRef.current) {
+      if (!leaveRef.current) {
         saveRunningRef.current = false;
         setIsSubmitting(false);
       }
@@ -604,6 +615,17 @@ function ListingFormScreen({
       clearListingErrors(form, 'sessionTimes');
     }
     setWorkshopImport(imported);
+  };
+
+  const noteRemovedTimes = (keys: string[]) => {
+    noteRemovedSessionTimes(keys);
+    // A removed date is no longer that import's, even if a later one adds the same time
+    importsRef.current = importsRef.current.map((imported) => ({
+      ...imported,
+      added: imported.added.filter(
+        ({ date, time }) => !keys.includes(`${date}|${time}`),
+      ),
+    }));
   };
 
   // Covers the click itself: the page flag is set only after the async validation
@@ -844,7 +866,7 @@ function ListingFormScreen({
               maxBookedSeats={maxBookedSeats}
               lockedSessionKeys={lockedSessionKeys}
               refusePassedTimes={loadedListing?.status === 'published'}
-              onRemoveTimes={noteRemovedSessionTimes}
+              onRemoveTimes={noteRemovedTimes}
               onImported={noteImported}
               upcomingSessionRequired={needsUpcomingSession(loadedListing)}
               studioVerificationStatus={studioVerificationStatus}

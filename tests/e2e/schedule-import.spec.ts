@@ -249,6 +249,49 @@ test.describe('Schedule Import (#590)', () => {
     await expect(page).toHaveURL(/\/host$/);
   });
 
+  test('survives Back while Host Studio still loads after a save', async ({
+    page,
+  }) => {
+    await page.goto('/login');
+    await page.locator('#login-email').fill(email);
+    await page.locator('#login-password').fill(password);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL(/\/discover$/);
+    // Both the dev server's module and the built chunk carry this name
+    await page.route(/HostDashboardPage[^/]*$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 6_000));
+      await route.continue();
+    });
+    const save = page.getByRole('button', { name: 'SAVE DRAFT' });
+
+    await page.goto(`/host/${slugs[1]}/edit`);
+    await expect(page.locator('#host-workshop-title')).toHaveValue(/.+/);
+    await save.click();
+    await expect(page).toHaveURL(/\/host$/);
+    await page.goBack();
+    await expect(save).toBeEnabled({ timeout: 2_000 });
+
+    const name = `Back ${token}`;
+    await page.goto('/host/new');
+    await page.locator('#host-workshop-title').fill(name);
+    await save.click();
+    await expect(page).toHaveURL(/\/host$/);
+    await page.goBack();
+    // The saved form moves on again, and never offers a second save
+    await expect(page).toHaveURL(/\/host$/);
+    await expect(
+      page.getByRole('button', { name: 'SAVING...' }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole('heading', { name: 'New Workshop' }),
+    ).toHaveCount(0);
+    const { count } = await admin
+      .from('listings')
+      .select('id', { count: 'exact', head: true })
+      .eq('title', name);
+    expect(count).toBe(1);
+  });
+
   test('leaves the Listing form as before while the flag is off', async ({
     page,
   }) => {

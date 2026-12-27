@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Check } from 'lucide-react';
@@ -13,6 +13,9 @@ import {
   type LastScheduleImport,
 } from '../../utils/scheduleImportReview';
 
+// A flags request that hangs must not keep the Host on a loading screen
+const FLAGS_WAIT_MS = 5_000;
+
 // After a new Listing is saved: the other workshops of the same Schedule Import
 export default function HostImportNextPage() {
   const { t } = useHostListingTranslation();
@@ -22,7 +25,14 @@ export default function HostImportNextPage() {
   const { state } = useLocation();
   const flags = useFeatureFlagsQuery();
   // Unknown is not off: a reload must not leave before the Worker answers
-  const loading = authLoading || (!flags.data && !flags.isError);
+  const unanswered = !flags.data && !flags.isError;
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (authLoading || !unanswered) return;
+    const timer = setTimeout(() => setGaveUp(true), FLAGS_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [authLoading, unanswered]);
+  const loading = authLoading || (unanswered && !gaveUp);
   const headingRef = useRef<HTMLHeadingElement>(null);
   usePageTitle(t('scheduleImport.next.pageTitle'));
   // The form that had the focus is gone

@@ -489,3 +489,104 @@ describe('Listing form: a save that throws', () => {
     expect(thrown).toHaveLength(1);
   });
 });
+
+describe('Listing form: Back while the screen after a save still loads', () => {
+  // Host Studio and verification, not downloaded yet
+  let arrive: () => void;
+  let Studio: ReturnType<typeof lazy>;
+
+  async function mountStudio(at: string) {
+    Studio = lazy(
+      () =>
+        new Promise<{ default: () => string }>((resolve) => {
+          arrive = () => resolve({ default: () => 'HOST HOME' });
+        }),
+    );
+    window.history.replaceState(null, '', at);
+    const page = createElement(HostListingFormPage);
+    await act(async () =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(
+            BrowserRouter,
+            null,
+            createElement(Nav),
+            createElement(
+              Suspense,
+              { fallback: 'LOADING' },
+              createElement(
+                Routes,
+                null,
+                createElement(Route, { path: '/host/new', element: page }),
+                createElement(Route, {
+                  path: '/host/:slug/edit',
+                  element: page,
+                }),
+                createElement(Route, {
+                  path: '/host',
+                  element: createElement(Studio),
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle();
+  }
+
+  // jsdom runs a traversal in a later task
+  async function browserBack() {
+    await act(async () => {
+      const popped = new Promise((r) =>
+        window.addEventListener('popstate', r, { once: true }),
+      );
+      window.history.back();
+      await popped;
+    });
+    await settle();
+  }
+
+  async function finishLoading() {
+    await act(async () => arrive());
+    await settle();
+  }
+
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('frees the save button of an edited Listing', async () => {
+    const endSave = delaySave();
+    await mountStudio('/host/a/edit');
+    await press('SAVE CHANGES');
+    await endSave();
+    expect(window.location.pathname).toBe('/host');
+
+    await browserBack();
+    expect(window.location.pathname).toBe('/host/a/edit');
+    expect(button('SAVE CHANGES').disabled).toBe(false);
+    await press('SAVE CHANGES');
+    expect(mocks.updateListing).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a saved new Listing on, and saves no second one', async () => {
+    mocks.createListing.mockResolvedValue({
+      listing: makeListing('a'),
+      error: null,
+    });
+    await mountStudio('/host/new');
+    await typeTitle('Night market walk');
+    await press('SAVE DRAFT');
+    expect(window.location.pathname).toBe('/host');
+
+    await browserBack();
+    expect(window.location.pathname).toBe('/host');
+    expect(button('SAVING...').disabled).toBe(true);
+    await press('SAVING...');
+    await finishLoading();
+
+    expect(container.textContent).toBe('HOST HOME');
+    expect(mocks.createListing).toHaveBeenCalledTimes(1);
+  });
+});

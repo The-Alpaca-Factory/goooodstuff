@@ -295,6 +295,30 @@ describe('the titles a saved Listing used', () => {
   });
 });
 
+describe('a date that a second import shares with a removed one', () => {
+  it('does not count for the first title', async () => {
+    mocks.request.mockResolvedValue({
+      ok: true,
+      result: {
+        sessions: [
+          draft('Candle Making', '2099-01-09', '13:00'),
+          draft('Clay Night', '2099-01-09', '13:00'),
+        ],
+        titlesWithoutTime: [],
+        pastDropped: 0,
+      },
+    });
+    await mount('/host/new');
+    await importInScheduleStep('Candle Making');
+    await removeDates();
+    await importInScheduleStep('Clay Night');
+    await type(title(), 'Clay Night');
+    await press('SAVE DRAFT');
+
+    expect(offered()).toEqual(['Create Candle Making']);
+  });
+});
+
 describe('a title the Host typed', () => {
   it.each(['in the form', 'in the check step'])(
     'typed %s, stays through a second import',
@@ -392,6 +416,17 @@ describe('the flag and the other ways a save ends', () => {
 
     expect(path).toBe(at);
     expect(offered()).toEqual([]);
+  });
+
+  it('leaves for Host Studio when the flags never answer', async () => {
+    mocks.flags = undefined;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await mount('/host/import-next');
+    expect(path).toBe('/host/import-next');
+    await act(async () => vi.advanceTimersByTimeAsync(5_100));
+    vi.useRealTimers();
+
+    expect(path).toBe('/host');
   });
 
   it('says a published Listing is published', async () => {
