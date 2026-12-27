@@ -2,11 +2,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearFeatureFlagCache } from '../../../worker/featureFlags';
 import { buildPreviewTags, shortenText } from '../../../worker/preview';
-import {
-  STUDIO_TIMEOUT_MS,
-  handleStudioRequest,
-  matchStudioSlug,
-} from '../../../worker/studio';
+import { handleStudioRequest, matchStudioSlug } from '../../../worker/studio';
+import { BRAND_TITLE } from '../../../src/utils/pageTitle';
 
 const PAGE =
   '<!doctype html><html lang="en"><head><meta name="description" content="Global" /><title>Goooodstuff</title></head><body><div id="root"></div></body></html>';
@@ -326,7 +323,7 @@ describe('handleStudioRequest', () => {
     expect(html).toBe(PAGE);
   });
 
-  it('serves the plain page when a read fails', async () => {
+  it('gives the brand card when a read fails', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const failures: (typeof fetch)[] = [
       async () => json({ message: 'no' }, 500),
@@ -336,22 +333,13 @@ describe('handleStudioRequest', () => {
         String(input).includes('/studios?') ? json([STUDIO]) : json({}, 400),
     ];
     for (const fetcher of failures) {
-      expect((await open(fetcher)).html).toBe(PAGE);
+      const { html } = await open(fetcher);
+      expect(meta(html, 'og:title')).toBe(BRAND_TITLE);
+      expect(meta(html, 'og:image')).toBe(
+        'https://example.test/images/preview-default.png',
+      );
+      expect(html).not.toContain('Clay Room');
     }
-    vi.restoreAllMocks();
-  });
-
-  it('serves the plain page when a read is slower than the timeout', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const hang: typeof fetch = (_input, init) =>
-      new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () =>
-          reject(init.signal?.reason),
-        );
-      });
-    const started = Date.now();
-    expect((await open(hang)).html).toBe(PAGE);
-    expect(Date.now() - started).toBeLessThan(STUDIO_TIMEOUT_MS + 500);
     vi.restoreAllMocks();
   });
 

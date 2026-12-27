@@ -9,6 +9,7 @@ import { mapPublishedListingRows } from '../src/services/listingCardMapper';
 import { neighborhoodLabel } from '../src/utils/neighborhoodLabel';
 import { pageTitle } from '../src/utils/pageTitle';
 import { fetchAppShell } from './appShell';
+import { withBrandPreview } from './brandPreview';
 import {
   fetchLocalizedShell,
   fetchNotFoundShell,
@@ -16,13 +17,14 @@ import {
   plainRequest,
   withLanguage,
 } from './discover';
+import { previewWait } from './linkCrawler';
 import { errorFields, log } from './log';
 import { previewImage, shortenText, withPreview } from './preview';
 import type { Env } from './types';
 
 export const STUDIOS_PREFIX = '/studios/';
 
-// Longer than the listing wait: a crawler keeps what it gets first, and these reads have no cache
+// What a person waits; a link preview crawler waits longer
 export const STUDIO_TIMEOUT_MS = 1_000;
 
 const STUDIO_PATH = /^\/studios\/([^/]+)\/*$/;
@@ -71,10 +73,11 @@ async function readStudio(
   env: StudioEnv,
   slug: string,
   now: Date,
+  timeoutMs: number,
   fetcher: typeof fetch,
 ): Promise<{ studio: StudioRow; cover: string | null } | null> {
   const base = env.SUPABASE_URL.trim().replace(/\/+$/, '');
-  const signal = AbortSignal.timeout(STUDIO_TIMEOUT_MS);
+  const signal = AbortSignal.timeout(timeoutMs);
   const read = async (table: string, params: Record<string, string>) => {
     const res = await fetcher(
       `${base}/rest/v1/${table}?${new URLSearchParams(params)}`,
@@ -138,8 +141,18 @@ export async function handleStudioRequest(
   if (!slug) return notFound();
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return shell();
 
+  const wait = previewWait(req, STUDIO_TIMEOUT_MS);
   try {
-    const found = await readStudio(env, slug, new Date(), fetcher);
+    let found;
+    try {
+      found = await readStudio(env, slug, new Date(), wait.timeoutMs, fetcher);
+    } catch (error) {
+      log('warn', 'studio preview skipped', {
+        ...errorFields(error),
+        ...wait,
+      });
+      return withBrandPreview(await shell(), req, await language);
+    }
     if (!found) return await notFound();
     const page = await env.ASSETS.fetch(plainRequest(req));
     if (!page.ok || !page.headers.get('content-type')?.includes('text/html')) {
