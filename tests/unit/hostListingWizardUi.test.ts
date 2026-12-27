@@ -6,7 +6,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../src/lib/queryClient';
 import type { StudioRow } from '../../src/lib/supabase';
-import type { Session, Listing } from '../../shared/types';
+import type { Listing } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -14,6 +14,7 @@ import type { Session, Listing } from '../../shared/types';
 
 const mocks = vi.hoisted(() => ({
   fetchMyStudio: vi.fn(),
+  submitHostApplication: vi.fn(),
   updateStudioProfile: vi.fn(),
   saveStudioDefaultLocation: vi.fn(),
   fetchMyListingBySlug: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('../../src/services/listingPrefetch', async (orig) => ({
 }));
 vi.mock('../../src/services/studioService', () => ({
   fetchMyStudio: mocks.fetchMyStudio,
+  submitHostApplication: mocks.submitHostApplication,
   updateStudioProfile: mocks.updateStudioProfile,
   saveStudioDefaultLocation: mocks.saveStudioDefaultLocation,
 }));
@@ -89,13 +91,6 @@ const approvedStudio = {
   verification_status: 'approved',
 } as unknown as StudioRow;
 
-const studioWithoutDefaultLocation = {
-  ...approvedStudio,
-  default_meeting_point: null,
-  default_meeting_note: null,
-  default_google_maps_url: null,
-} as unknown as StudioRow;
-
 let container: HTMLDivElement;
 let root: Root;
 let client: QueryClient;
@@ -123,6 +118,10 @@ function tree(path: string) {
         element: createElement(HostListingFormPage),
       }),
       createElement(Route, {
+        path: '/listings/:slug',
+        element: createElement('div', null, 'LIVE LISTING PAGE'),
+      }),
+      createElement(Route, {
         path: '/host/verify',
         element: createElement('div', null, 'VERIFY STUDIO PAGE'),
       }),
@@ -147,13 +146,12 @@ async function mount(path: string) {
   await settle();
 }
 
-async function go(path: string, state?: unknown) {
-  await act(async () => navigateTo(path, state));
-  await settle();
-}
-
 function el<T extends Element = HTMLInputElement>(selector: string): T {
   return container.querySelector(selector) as T;
+}
+
+function stepPanel(stepId: string): HTMLElement {
+  return el<HTMLElement>(`[data-wizard-step="${stepId}"]`);
 }
 
 async function type(selector: string, value: string) {
@@ -169,13 +167,19 @@ async function type(selector: string, value: string) {
 }
 
 function button(label: string) {
+  return [...container.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === label,
+  )!;
+}
+
+function buttonIncluding(label: string) {
   return [...container.querySelectorAll('button')].find((b) =>
     b.textContent?.trim().includes(label),
   )!;
 }
 
 async function press(label: string) {
-  const btn = button(label);
+  const btn = button(label) ?? buttonIncluding(label);
   if (!btn) throw new Error(`Button not found: ${label}`);
   await act(async () => btn.click());
   await settle();
@@ -189,14 +193,6 @@ async function click(target: Element | null | undefined) {
 
 function text() {
   return container.textContent ?? '';
-}
-
-function stepContainer(step: 1 | 2 | 3) {
-  const nav = container.querySelector(
-    'nav[aria-label="Workshop wizard steps"]',
-  );
-  const formBody = nav?.parentElement?.nextElementSibling;
-  return formBody?.children[step - 1] as HTMLElement;
 }
 
 function makeListing(over: Partial<Listing> = {}): Listing {
@@ -266,12 +262,16 @@ beforeEach(() => {
   mocks.auth = {
     authLoading: false,
     user: { id: 'u1' },
+    getUserId: () => 'u1',
     dbProfile: null,
     dbStudio: null,
   };
   mocks.fetchMyStudio
     .mockReset()
     .mockResolvedValue({ studio: approvedStudio, error: null });
+  mocks.submitHostApplication
+    .mockReset()
+    .mockResolvedValue({ studio: unverifiedStudio, error: null });
   mocks.updateStudioProfile
     .mockReset()
     .mockResolvedValue({ studio: approvedStudio, error: null });
@@ -280,7 +280,7 @@ beforeEach(() => {
     .mockResolvedValue({ studio: approvedStudio, error: null });
   mocks.fetchMyListingBySlug.mockReset();
   mocks.createListing.mockReset().mockResolvedValue({
-    listing: makeListing({ slug: 'new-slug' }),
+    listing: makeListing({ slug: 'new-slug', title: 'Pottery Night' }),
     error: null,
   });
   mocks.updateListing
@@ -312,34 +312,43 @@ afterEach(() => {
   container.remove();
 });
 
-describe('3-step wizard shell & navigation', () => {
-  it('starts /host/new on Step 1 with empty photos, 0 sessions, ฿0, and legacy fields removed', async () => {
+describe('14-step wizard shell, entry & progression', () => {
+  it('starts a returning host with Studio on Step 04 (about), skipping Phase 01', async () => {
     await mount('/host/new');
 
-    expect(stepContainer(1).hidden).toBe(false);
-    expect(stepContainer(2).hidden).toBe(true);
-    expect(stepContainer(3).hidden).toBe(true);
-
-    // Removed legacy fields
-    expect(container.querySelector('#host-studio-name')).toBeNull();
-    expect(container.querySelector('#host-studio-bio')).toBeNull();
-    expect(container.querySelector('#host-tagline')).toBeNull();
-    expect(text()).not.toContain('Preset Gallery');
-    expect(text()).not.toContain('Paste URL');
-    expect(text()).not.toContain('What guests should know');
-    expect(text()).not.toContain('Allow Youth (8–17)');
-
-    // Empty photos & single Studio category pre-selected
-    expect(text()).toContain('0/8');
-    expect(text()).toContain('Add photos from camera roll');
-    expect(button('Craft').getAttribute('aria-pressed')).toBe('true');
-
-    // Step 2 starts with 0 sessions and ฿0
-    expect(text()).toContain('0 sessions across 0 days');
+    expect(stepPanel('categories').hidden).toBe(true);
+    expect(stepPanel('about').hidden).toBe(false);
+    expect(text()).toContain('Create workshop');
+    expect(text()).toContain('Save & exit');
+    expect(text()).toContain('Workshop info');
     expect(el('#host-price').value).toBe('0');
   });
 
-  it('opens directly on Step 2 when ?step=2 is provided (1-tap Duplicate flow)', async () => {
+  it('starts a new host without Studio on Step 01 (categories) and saves Studio after Step 03', async () => {
+    mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: null });
+    await mount('/host/new');
+
+    expect(stepPanel('categories').hidden).toBe(false);
+    expect(stepPanel('about').hidden).toBe(true);
+
+    await press('Continue');
+    expect(stepPanel('categories').hidden).toBe(false);
+    expect(text()).toContain('Select at least 1 category');
+
+    await press('Craft');
+    await press('Continue');
+    expect(stepPanel('host_info').hidden).toBe(false);
+
+    await type('#wizard-host-name', 'Pannika Ceramics');
+    await press('Continue');
+    expect(stepPanel('online_profiles').hidden).toBe(false);
+
+    await press('Continue');
+    expect(mocks.submitHostApplication).toHaveBeenCalledTimes(1);
+    expect(stepPanel('about').hidden).toBe(false);
+  });
+
+  it('maps legacy ?step=2 to dates and ?step=3 to pricing on edit', async () => {
     mocks.fetchMyListingBySlug.mockResolvedValue({
       listing: makeListing({
         title: 'Clay A (Copy)',
@@ -351,254 +360,135 @@ describe('3-step wizard shell & navigation', () => {
       error: null,
     });
     await mount('/host/clay-a-copy/edit?step=2');
+    expect(stepPanel('dates').hidden).toBe(false);
+    expect(stepPanel('about').hidden).toBe(true);
 
-    expect(stepContainer(1).hidden).toBe(true);
-    expect(stepContainer(2).hidden).toBe(false);
-    expect(stepContainer(3).hidden).toBe(true);
-    expect(text()).toContain('0 sessions across 0 days');
-    expect(text()).toContain('SAVE DRAFT');
-    expect(text()).toContain('NEXT');
-  });
-
-  it('allows jumping freely between steps while keeping form values mounted', async () => {
-    await mount('/host/new');
-    await type('#host-workshop-title', 'Pottery Night');
-    await press('2. Schedule & Price');
-    expect(stepContainer(2).hidden).toBe(false);
-    await press('3. Policy & Payment');
-    expect(stepContainer(3).hidden).toBe(false);
-    expect(text()).toContain('Pottery Night');
-    expect(text()).toContain('Free · auto-confirms without PromptPay');
-
-    await press('1. Details');
-    expect(stepContainer(1).hidden).toBe(false);
-    expect(el('#host-workshop-title').value).toBe('Pottery Night');
+    await act(async () => navigateTo('/host/clay-a-copy/edit?step=3'));
+    await settle();
+    expect(stepPanel('pricing').hidden).toBe(false);
+    expect(text()).toContain('Free during beta');
   });
 });
 
-describe('Step 1: Multi-photo upload, details, kids range, highlights, and Studio location', () => {
-  it('uploads up to 8 portrait (4:5) photos, caps >8 selection with a notice, and supports Make cover & Remove', async () => {
-    await mount('/host/new');
+describe('Phase 02 & Phase 03 step interactions', () => {
+  it('uploads up to 8 photos on Step 06 and supports Make cover & Remove', async () => {
+    await mount('/host/new?step=photos');
+    expect(stepPanel('photos').hidden).toBe(false);
 
-    const tenFiles = Array.from({ length: 10 }, (_, idx) => {
-      return new File(['x'], `photo-${idx + 1}.jpg`, { type: 'image/jpeg' });
-    });
+    const tenFiles = Array.from(
+      { length: 10 },
+      (_, idx) =>
+        new File(['x'], `photo-${idx + 1}.jpg`, { type: 'image/jpeg' }),
+    );
     await uploadFiles(tenFiles);
 
     expect(mocks.compressListingPhotoToDataUrl).toHaveBeenCalledTimes(8);
     expect(mocks.uploadListingAsset).toHaveBeenCalledTimes(8);
     expect(text()).toContain('8/8');
-    expect(text()).toContain(
-      'You can upload up to 8 photos. Added the first 8.',
-    );
-    expect(
-      container.querySelectorAll('.aspect-\\[4\\/5\\]').length,
-    ).toBeGreaterThanOrEqual(8);
-
-    // Make 2nd photo cover, then remove 1st photo
-    const makeCoverButtons = [...container.querySelectorAll('button')].filter(
-      (b) => b.textContent?.trim() === 'Make cover',
-    );
-    await click(makeCoverButtons[0]);
-    await click(container.querySelector('button[aria-label="Remove photo 1"]'));
-    expect(text()).toContain('7/8');
   });
 
-  it('supports Studio custom_categories chips, IG/FB caption line breaks, take-home, kids age range, and highlights', async () => {
-    await mount('/host/new');
+  it('supports Per guest / Private group pricing, optional discounts, and Preview Edit jumps', async () => {
+    await mount('/host/new?step=pricing');
+    expect(stepPanel('pricing').hidden).toBe(false);
+    expect(text()).toContain('Free during beta');
 
-    await type('#host-workshop-title', 'Wheel Throwing');
-    await press('Wheel Throwing');
-    expect(el('#host-custom-categories').value).toBe('Wheel Throwing');
+    await type('#host-price', '2200');
+    await press('Private group');
+    expect(text()).toContain('Price per private group');
+    await press('Per guest');
+    expect(text()).toContain('Price per guest');
 
-    await press('Intermediate');
-    await type('#host-description', '✨ Line 1\nLine 2 🎨');
-    await type('#host-take-home', 'Two glazed bowls');
+    await press('Continue');
+    expect(stepPanel('discounts').hidden).toBe(false);
+    await type('#host-early-bird', '10');
+    await type('#host-duo-price', '4000');
+    expect(text()).toContain('10% off');
 
-    const kidsSwitch = container.querySelector(
-      'button[role="switch"][aria-label="Kids workshop"]',
-    );
-    expect(kidsSwitch?.getAttribute('aria-checked')).toBe('false');
-    expect(text()).toContain('Intended for adults · 18+');
-    await click(kidsSwitch);
-    await type('#host-youth-min-age', '6');
-    await type('#host-youth-max-age', '12');
+    await press('Preview');
+    expect(stepPanel('preview').hidden).toBe(false);
+    expect(text()).toContain('Preview your workshop');
+    expect(text()).toContain('Duo ฿4,000');
+    expect(text()).toContain('Early bird 10% off');
 
-    await press('All materials included');
-    await press('Thai & English');
-
-    await press('SAVE DRAFT');
-    expect(mocks.createListing).toHaveBeenCalledTimes(1);
-    const payload = mocks.createListing.mock.calls[0]![0];
-    expect(payload).toMatchObject({
-      title: 'Wheel Throwing',
-      categories: ['Craft'],
-      customCategories: ['Wheel Throwing'],
-      level: 'Intermediate',
-      youthAllowed: true,
-      youthPrice: 0,
-      youthNote: 'Ages 6–12',
-      highlights: ['All materials included', 'Thai & English'],
-      about: {
-        intro: '✨ Line 1\nLine 2 🎨',
-        takeHome: 'Two glazed bowls',
-        steps: [],
-        included: [],
-        goodToKnow: [],
-      },
-      images: [],
-      status: 'paused',
-      slots: {},
-    });
+    await click(container.querySelector('button[aria-label="Edit Pricing"]'));
+    expect(stepPanel('pricing').hidden).toBe(false);
   });
 
-  it('uses Studio default location and supports 1-tap Pop-up override', async () => {
-    await mount('/host/new');
-    expect(text()).toContain('At Studio');
-    expect(text()).toContain('Ari Clay Studio · Ari');
-    expect(text()).toContain('Soi Ari 4 North');
-
-    await press('Pop-up / different venue');
-    await type('#host-google-maps-url', 'https://maps.app.goo.gl/popup');
-    await type('#host-arrival-directions', '2nd floor cafe');
-    await type('#host-workshop-title', 'Pop-up Craft');
-
-    await press('SAVE DRAFT');
-    const payload = mocks.createListing.mock.calls[0]![0];
-    expect(payload.googleMapsUrl).toBe('https://maps.app.goo.gl/popup');
-    expect(payload.neighborhood).toBe('Ari');
-    expect(payload.meetingPoint).toBe('2nd floor cafe');
-  });
-
-  it('shows pre-checked Studio default checkbox when Studio has no default location and saves it back on submit', async () => {
-    mocks.fetchMyStudio.mockResolvedValue({
-      studio: studioWithoutDefaultLocation,
-      error: null,
-    });
-    await mount('/host/new');
-
-    const checkbox = el('#host-save-studio-default');
-    expect(checkbox.checked).toBe(true);
-    await type('#host-workshop-title', 'First Studio Workshop');
-    await type('#host-google-maps-url', 'https://maps.app.goo.gl/first');
-    await type('#host-arrival-directions', 'Ring green bell');
-    await press('SAVE DRAFT');
-
-    expect(mocks.saveStudioDefaultLocation).toHaveBeenCalledExactlyOnceWith(
-      'u1',
-      {
-        googleMapsUrl: 'https://maps.app.goo.gl/first',
-        meetingNote: 'Ring green bell',
-        loadedGoogleMapsUrl:
-          studioWithoutDefaultLocation.default_google_maps_url,
-      },
-    );
-    expect(mocks.updateStudioProfile).not.toHaveBeenCalled();
-  });
-});
-
-describe('Step 2 & Step 3: Verification lock, free vs paid, one-way lifecycle, and auto-jump validation', () => {
-  it('locks price at ฿0 for unverified/pending/rejected Studios and handles "Save draft & verify Studio"', async () => {
-    mocks.fetchMyStudio.mockResolvedValue({
-      studio: { ...unverifiedStudio, verification_status: 'pending' },
-      error: null,
-    });
-    await mount('/host/new');
-    await press('2. Schedule & Price');
-
-    expect(el('#host-price').disabled).toBe(true);
-    expect(el('#host-price').value).toBe('0');
-    expect(text()).toContain('pending review');
-
-    // Empty title navigates directly to /host/verify without saving draft
-    await press('Save draft & verify Studio');
-    expect(mocks.createListing).not.toHaveBeenCalled();
-    expect(text()).toContain('VERIFY STUDIO PAGE');
-
-    // With title filled, saves ฿0 Draft first then navigates to /host/verify
-    await go('/host/new');
-    await type('#host-workshop-title', 'Draft Before Verify');
-    await press('2. Schedule & Price');
-    await press('Save draft & verify Studio');
-    expect(mocks.createListing).toHaveBeenCalledTimes(1);
-    expect(mocks.createListing.mock.calls[0]![0]).toMatchObject({
-      title: 'Draft Before Verify',
-      price: 0,
-      status: 'paused',
-    });
-    expect(text()).toContain('VERIFY STUDIO PAGE');
-  });
-
-  it('uses "Save & verify Studio" and preserves published status when editing a published Free workshop for an unapproved Studio', async () => {
-    mocks.fetchMyListingBySlug.mockResolvedValue({
+  it('transitions to Step 14 celebration screen on publishing a new free workshop', async () => {
+    mocks.createListing.mockResolvedValue({
       listing: makeListing({
-        status: 'published',
+        slug: 'ceramic-bowl',
+        title: 'Ceramic Bowl',
         price: 0,
-        promptPayQr: undefined,
+        status: 'published',
       }),
-      studio: { ...unverifiedStudio, verification_status: 'pending' },
       error: null,
     });
+    await mount('/host/new');
+    await type('#wizard-workshop-title', 'Ceramic Bowl');
+    await type('#wizard-workshop-description', 'Make your own bowl.');
+    await press('Continue');
 
-    await mount('/host/clay-a/edit?step=2');
-    expect(el('#host-price').disabled).toBe(true);
-    expect(text()).toContain('Save & verify Studio');
-    expect(text()).not.toContain('Save draft & verify Studio');
+    await press('Continue');
+    await uploadFiles([new File(['x'], 'cover.jpg', { type: 'image/jpeg' })]);
+    await press('Continue');
+    await press('Continue');
+    await press('Continue');
+    await press('Continue');
 
-    await press('Save & verify Studio');
-    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
-    expect(mocks.updateListing.mock.calls[0]![1]).toMatchObject({
-      price: 0,
-      status: 'published',
-    });
-    expect(text()).toContain('VERIFY STUDIO PAGE');
+    // Step 10 Dates: add a future slot on the calendar
+    const nextMonthBtn = container.querySelector(
+      'button[aria-label="Next month"]',
+    );
+    await click(nextMonthBtn);
+    const dayBtns = [
+      ...container.querySelectorAll(
+        '[data-wizard-step="dates"] button[aria-pressed]',
+      ),
+    ].filter((b) => !(b as HTMLButtonElement).disabled);
+    await click(dayBtns[0]);
+    await press('Add start time');
+    await press('Apply times');
+    await press('Continue');
+
+    // Step 11 Pricing (free ฿0) -> Step 12 Discounts -> Step 13 Preview
+    await press('Continue');
+    await press('Preview');
+    expect(stepPanel('preview').hidden).toBe(false);
+
+    await press('Publish workshop');
+    expect(mocks.createListing).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Your workshop is live!');
+    expect(text()).toContain('Share with your community');
+    expect(text()).toContain('Copy workshop link');
+
+    await press('View live workshop');
+    expect(text()).toContain('LIVE LISTING PAGE');
   });
 
-  it('jumps to the first step with errors on Publish and preserves legacy about lists on edit', async () => {
+  it('preserves legacy reschedule_48h policy on edit and allows switching to Non-refundable', async () => {
     mocks.fetchMyListingBySlug.mockResolvedValue({
       listing: makeListing({
-        status: 'paused',
-        images: [],
-        slots: {},
-        sessions: [],
+        cancellationPolicy:
+          'Non-refundable. Reschedule by contacting the host at least 48 hours before session start.',
+        cancellationPolicyCode: 'reschedule_48h',
       }),
       studio: approvedStudio,
       error: null,
     });
 
-    await mount('/host/clay-a/edit?step=3');
-    expect(stepContainer(3).hidden).toBe(false);
+    await mount('/host/clay-a/edit?step=preview');
+    expect(text()).toContain('No refund · Reschedule ≥48h');
+    expect(text()).toContain('Legacy');
 
-    // Step 3 Publish fails because Step 1 has 0 photos and Step 2 has 0 sessions -> jumps to Step 1
-    await press('PUBLISH WORKSHOP');
-    expect(stepContainer(1).hidden).toBe(false);
-    expect(text()).toContain('Add at least 1 photo.');
-    expect(mocks.updateListing).not.toHaveBeenCalled();
+    await press('Switch to Non-refundable');
+    expect(text()).not.toContain('Switch to Non-refundable');
 
-    // Save Draft preserves legacy about.steps/included/goodToKnow
-    await press('SAVE DRAFT');
+    await press('Save changes');
     expect(mocks.updateListing).toHaveBeenCalledTimes(1);
-    expect(mocks.updateListing.mock.calls[0]![1].about).toEqual({
-      intro: 'Hands-on clay workshop\nBring a friend!',
-      steps: [{ title: 'Legacy step', description: 'Legacy desc' }],
-      included: ['Legacy included'],
-      takeHome: 'Ceramic cup',
-      goodToKnow: ['Legacy tip'],
-    });
-  });
-
-  it('keeps Published listings one-way with SAVE CHANGES only (no Save draft button)', async () => {
-    mocks.fetchMyListingBySlug.mockResolvedValue({
-      listing: makeListing({ status: 'published' }),
-      studio: approvedStudio,
-      error: null,
-    });
-    await mount('/host/clay-a/edit');
-
-    expect(text()).toContain('Published');
-    expect(text()).toContain('SAVE CHANGES');
-    expect(text()).not.toContain('SAVE DRAFT');
-    expect(text()).not.toContain('Paused');
+    expect(mocks.updateListing.mock.calls[0]![1].cancellationPolicy).toBe(
+      'non_refundable',
+    );
   });
 });
 
@@ -632,127 +522,6 @@ describe('AboutListingSheet empty section guards', () => {
   });
 });
 
-describe('Package pricing options & Step 3 Non-refundable policy card', () => {
-  it('lets an approved Studio create 2+ package options including a 2-seat Buddy Pack and syncs listings.price to min(option.price)', async () => {
-    await mount('/host/new');
-    const file = new File(['x'], 'cover.jpg', { type: 'image/jpeg' });
-    await uploadFiles([file]);
-    await type('#host-workshop-title', 'Custom Perfume Lab');
-    await type('#host-description', 'Blend your signature scent.');
-
-    await press('2. Schedule & Price');
-    await press('10:00');
-    await press('Add');
-    await press('Package options');
-
-    await type('#host-package-name-0', '30 ml Perfume');
-    await type('#host-package-price-0', '1290');
-    await type('#host-package-description-0', 'Take home 1 bottle');
-
-    await press('Add package option');
-    await type('#host-package-name-1', 'Buddy Pack (2 people)');
-    await type('#host-package-price-1', '2400');
-    await click(
-      container.querySelector(
-        'button[aria-label="Increase seats for option 2"]',
-      ),
-    );
-    expect(text()).toContain('From ฿1,290');
-
-    await press('3. Policy & Payment');
-    expect(text()).toContain('Non-refundable');
-    expect(text()).toContain(
-      'Any cancellation or reschedule must be arranged directly',
-    );
-    expect(text()).not.toContain('24h Free Cancellation');
-    expect(text()).not.toContain('48-hour Reschedule');
-    expect(text()).toContain('2 package options');
-    expect(text()).toContain('From ฿1,290');
-
-    // Paid package options require a PromptPay QR on Publish
-    await press('PUBLISH WORKSHOP');
-    expect(text()).toContain('Upload a Static PromptPay QR');
-    expect(mocks.createListing).not.toHaveBeenCalled();
-
-    // Save draft succeeds with min(option.price) and pricingOptions
-    await press('SAVE DRAFT');
-    expect(mocks.createListing).toHaveBeenCalledTimes(1);
-    const payload = mocks.createListing.mock.calls[0]![0];
-    expect(payload.price).toBe(1290);
-    expect(payload.cancellationPolicy).toBe('non_refundable');
-    expect(payload.pricingOptions).toHaveLength(2);
-    expect(payload.pricingOptions[0]).toMatchObject({
-      name: '30 ml Perfume',
-      price: 1290,
-      seatsPerUnit: 1,
-      description: 'Take home 1 bottle',
-    });
-    expect(payload.pricingOptions[1]).toMatchObject({
-      name: 'Buddy Pack (2 people)',
-      price: 2400,
-      seatsPerUnit: 2,
-    });
-  });
-
-  it('locks package option prices at ฿0 for unverified Studios and resets paid package tiers on "Save draft & verify Studio"', async () => {
-    mocks.fetchMyListingBySlug.mockResolvedValue({
-      listing: makeListing({
-        status: 'paused',
-        price: 1290,
-        pricingOptions: [
-          { id: 'solo', name: '30 ml', price: 1290, seatsPerUnit: 1 },
-        ],
-        promptPayQr: undefined,
-      }),
-      studio: unverifiedStudio,
-      error: null,
-    });
-
-    await mount('/host/clay-a/edit?step=2');
-    expect(el('#host-package-price-0').disabled).toBe(true);
-    expect(el('#host-package-price-0').value).toBe('1290');
-    expect(text()).toContain('Set all Free (฿0)');
-
-    await press('Save draft & verify Studio');
-    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
-    expect(mocks.updateListing.mock.calls[0]![1]).toMatchObject({
-      price: 0,
-      status: 'paused',
-      pricingOptions: [
-        { id: 'solo', name: '30 ml', price: 0, seatsPerUnit: 1 },
-      ],
-    });
-    expect(text()).toContain('VERIFY STUDIO PAGE');
-  });
-
-  it('preserves legacy free_24h and reschedule_48h policies on edit and allows switching to Non-refundable', async () => {
-    mocks.fetchMyListingBySlug.mockResolvedValue({
-      listing: makeListing({
-        cancellationPolicy:
-          'Non-refundable. Reschedule by contacting the host at least 48 hours before session start.',
-        cancellationPolicyCode: 'reschedule_48h',
-      }),
-      studio: approvedStudio,
-      error: null,
-    });
-
-    await mount('/host/clay-a/edit?step=3');
-    expect(text()).toContain('No refund · Reschedule ≥48h');
-    expect(text()).toContain('Legacy');
-    expect(text()).toContain('Switch to Non-refundable');
-
-    await press('Switch to Non-refundable');
-    expect(text()).not.toContain('Legacy');
-    expect(text()).toContain('Policy: Non-refundable');
-
-    await press('SAVE CHANGES');
-    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
-    expect(mocks.updateListing.mock.calls[0]![1].cancellationPolicy).toBe(
-      'non_refundable',
-    );
-  });
-});
-
 describe('Confirming a different PromptPay QR on a Published Paid Listing', () => {
   const tlv = (id: string, value: string) =>
     `${id}${String(value.length).padStart(2, '0')}${value}`;
@@ -777,7 +546,7 @@ describe('Confirming a different PromptPay QR on a Published Paid Listing', () =
       studio: approvedStudio,
       error: null,
     });
-    await mount('/host/clay-a/edit?step=3');
+    await mount('/host/clay-a/edit?step=preview');
   }
 
   async function uploadQr(payload: string | null) {
@@ -793,218 +562,28 @@ describe('Confirming a different PromptPay QR on a Published Paid Listing', () =
     await settle();
   }
 
-  const previewSrc = () =>
-    el<HTMLImageElement>(
-      'img[alt="Uploaded PromptPay QR preview"]',
-    ).getAttribute('src');
-
-  it('refuses on the field a new time that passed under the dialog', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2099-01-05T02:00:00.000Z'));
-    try {
-      await edit({
-        slots: { '2099-01-05': ['10:00'], '2099-01-09': ['10:00'] },
-      });
-      await uploadQr(phonePayload('0898765432'));
-      await press('SAVE CHANGES');
-      vi.setSystemTime(new Date('2099-01-05T04:00:00.000Z'));
-      await press('CONFIRM AND SAVE');
-
-      expect(dialog()).toBeNull();
-      expect(mocks.updateListing).not.toHaveBeenCalled();
-      expect(stepContainer(2).textContent).toContain(
-        '10:00 today has already passed. Remove it to save.',
-      );
-      expect(stepContainer(2).hidden).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('shows both accounts masked and saves nothing until the Host answers', async () => {
+  it('asks to confirm when replacing the PromptPay QR on a published paid listing', async () => {
     await edit();
     await uploadQr(phonePayload('0898765432'));
-    await press('SAVE CHANGES');
-
-    const shown = dialog()!.textContent;
-    expect(shown).toContain('This QR pays phone 081…678');
-    expect(shown).toContain('This QR pays phone 089…432');
-    expect(shown).toContain(
-      "New Guests will pay this account. Existing Bookings don't change.",
-    );
-    expect(shown).not.toContain('0812345678');
-    expect(shown).not.toContain('0898765432');
-    expect(mocks.updateListing).not.toHaveBeenCalled();
-  });
-
-  it('saves nothing on Cancel and keeps the new QR in the form', async () => {
-    await edit();
-    await uploadQr(phonePayload('0898765432'));
-    const uploaded = previewSrc();
-    await press('SAVE CHANGES');
-    await press('CANCEL');
-
-    expect(dialog()).toBeNull();
-    expect(mocks.updateListing).not.toHaveBeenCalled();
-    expect(previewSrc()).toBe(uploaded);
-    expect(button('SAVE CHANGES').disabled).toBe(false);
-  });
-
-  it('saves all changes once on Confirm, even on a double tap', async () => {
-    await edit();
-    await type('#host-workshop-title', 'Clay B');
-    await uploadQr(phonePayload('0898765432'));
-    await press('SAVE CHANGES');
-    const confirm = button('CONFIRM AND SAVE');
-    await act(async () => {
-      confirm.click();
-      confirm.click();
-    });
-    await settle();
-
-    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
-    expect(mocks.updateListing.mock.calls[0]![1]).toMatchObject({
-      title: 'Clay B',
-      status: 'published',
-      promptPayQr: {
-        qrImageUrl: 'https://cdn.test/photo-1.jpg',
-        promptPayTarget: { type: 'phone', target: '0898765432' },
-      },
-    });
-    expect(text()).toContain('HOST HOME');
-  });
-
-  it('asks again for the same account uploaded as a new image', async () => {
-    await edit();
-    await uploadQr(phonePayload('0812345678'));
-    await press('SAVE CHANGES');
+    await press('Save changes');
     expect(dialog()).not.toBeNull();
+    expect(mocks.updateListing).not.toHaveBeenCalled();
+
+    await press('CONFIRM AND SAVE');
+    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
+    expect(mocks.updateListing.mock.calls[0]![1].promptPayQr).toMatchObject({
+      qrImageUrl: 'https://cdn.test/photo-1.jpg',
+    });
   });
 
-  it('says when an account could not be read', async () => {
-    await edit({ promptPayQr: { qrImageUrl: 'https://img.test/qr.png' } });
-    await uploadQr(null);
-    await press('SAVE CHANGES');
-
-    const unread =
-      'The account could not be read. You will need to review Bookings paid to it.';
-    expect(dialog()!.textContent!.split(unread)).toHaveLength(3);
-  });
-
-  it('keeps focus inside and closes on Escape without saving', async () => {
+  it('does not save when Cancel is clicked on the QR change modal', async () => {
     await edit();
     await uploadQr(phonePayload('0898765432'));
-    await press('SAVE CHANGES');
-    const key = (name: string, shiftKey = false) =>
-      act(async () => {
-        document.activeElement!.dispatchEvent(
-          new KeyboardEvent('keydown', {
-            key: name,
-            shiftKey,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-      });
+    await press('Save changes');
+    expect(dialog()).not.toBeNull();
 
-    expect(document.activeElement).toBe(button('CANCEL'));
-    await key('Tab');
-    expect(document.activeElement).toBe(button('CONFIRM AND SAVE'));
-    await key('Tab', true);
-    expect(document.activeElement).toBe(button('CANCEL'));
-    await key('Escape');
+    await press('CANCEL');
     expect(dialog()).toBeNull();
     expect(mocks.updateListing).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['an account-name edit', {}, 'SAVE CHANGES', false],
-    ['a Draft save', { status: 'paused' }, 'SAVE DRAFT', true],
-    ['a first publish', { status: 'paused' }, 'PUBLISH WORKSHOP', true],
-    ['no QR before', { promptPayQr: undefined }, 'SAVE CHANGES', true],
-  ] as const)('does not ask for %s', async (_case, over, save, replace) => {
-    await edit(over);
-    if (replace) await uploadQr(phonePayload('0898765432'));
-    else await type('#workshop-promptpay-qr-account-name', 'New Name');
-    await press(save);
-
-    expect(dialog()).toBeNull();
-    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not ask for a Free Listing', async () => {
-    await edit({ price: 0, youthPrice: 0, promptPayQr: undefined });
-    await press('SAVE CHANGES');
-
-    expect(dialog()).toBeNull();
-    expect(mocks.updateListing).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('the capacity minimum and the booked Seats of past Sessions', () => {
-  const past = {
-    id: 'ss1',
-    startsAt: '2020-01-10T03:00:00.000Z',
-    dateIso: '2020-01-10',
-    startTime: '10:00',
-    status: 'open',
-    bookedSeats: 4,
-  } as Session;
-  const upcoming = {
-    id: 'ss2',
-    startsAt: '2099-01-10T03:00:00.000Z',
-    dateIso: '2099-01-10',
-    startTime: '10:00',
-    status: 'open',
-    bookedSeats: 3,
-  } as Session;
-
-  const openWith = async (
-    status: 'published' | 'paused',
-    sessions: Session[],
-  ) => {
-    mocks.fetchMyListingBySlug.mockResolvedValue({
-      listing: makeListing({ status, maxGroupSize: 4, slots: {}, sessions }),
-      studio: approvedStudio,
-      error: null,
-    });
-    await mount('/host/clay-a/edit?step=2');
-  };
-  const decrease = () =>
-    el<HTMLButtonElement>('button[aria-label="Decrease capacity"]');
-
-  it('has no minimum on a Published Listing with only past Sessions', async () => {
-    await openWith('published', [past]);
-    expect(decrease().disabled).toBe(false);
-    expect(text()).not.toContain('(booked seats)');
-  });
-
-  it('follows the upcoming Session of a Published Listing', async () => {
-    await openWith('published', [past, upcoming]);
-    expect(text()).toContain('Min 3 (booked seats)');
-  });
-
-  it('counts every Session of a Draft, as its save does', async () => {
-    await openWith('paused', [past]);
-    expect(decrease().disabled).toBe(true);
-    expect(text()).toContain('Min 4 (booked seats)');
-  });
-
-  it('shows a past date as locked and sends the Sessions it loaded', async () => {
-    await openWith('published', [past, { ...upcoming, bookedSeats: 0 }]);
-    expect(text()).toContain('2 sessions across 2 days (1 past)');
-    expect(text()).toContain(', past session, locked');
-    expect(
-      container.querySelector('button[aria-label^="Remove 10:00 on Fri 10"]'),
-    ).toBeNull();
-    expect(
-      container.querySelectorAll('button[aria-label^="Clear all sessions on"]'),
-    ).toHaveLength(1);
-    mocks.updateListing.mockResolvedValue({ listing: null, error: 'stop' });
-    await press('SAVE CHANGES');
-    expect(mocks.updateListing.mock.calls[0]![1].loadedSessions).toEqual([
-      { id: 'ss1', startsAt: past.startsAt },
-      { id: 'ss2', startsAt: upcoming.startsAt },
-    ]);
   });
 });

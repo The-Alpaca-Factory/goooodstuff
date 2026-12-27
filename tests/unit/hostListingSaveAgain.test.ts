@@ -142,7 +142,7 @@ async function settle() {
 // Host Studio is never downloaded, so Back returns to the same form
 async function openForm() {
   const Pending = lazy(() => new Promise<never>(() => {}));
-  window.history.replaceState(null, '', '/host/a/edit');
+  window.history.replaceState(null, '', '/host/a/edit?step=preview');
   await act(async () =>
     root.render(
       createElement(
@@ -201,21 +201,34 @@ async function press(label: string) {
   await settle();
 }
 
-async function addDate(date: string) {
-  await click(`button[aria-label="${formatDateShort(date, 'en')}"]`);
-  const chip = [...container.querySelectorAll('button')].find(
-    (b) => b.textContent?.trim() === '10:00',
-  )!;
-  // The chosen round stays chosen after it is applied
-  if (chip.getAttribute('aria-pressed') !== 'true') await press('10:00');
-  await press('Apply 1 round to 1 date');
+async function selectDay(date: string) {
+  const dayNum = String(Number(date.slice(8, 10)));
+  const dayBtn = [
+    ...container.querySelectorAll(
+      '[data-wizard-step="dates"] button[aria-pressed]',
+    ),
+  ].find((b) => b.textContent?.trim() === dayNum);
+  expect(dayBtn, `calendar day ${date}`).toBeDefined();
+  await act(async () => (dayBtn as HTMLElement).click());
+  await settle();
 }
 
-const removeDate = (date: string) =>
-  click(`button[aria-label="Remove 10:00 on ${formatDateShort(date, 'en')}"]`);
+async function addDate(date: string) {
+  await selectDay(date);
+  await press('Add start time');
+  await press('10:00 AM');
+  await press('Apply times');
+}
+
+async function removeDate(date: string) {
+  await selectDay(date);
+  await click(
+    `button[aria-label="Remove 10:00 on ${formatDateShort(date, 'en')}"]`,
+  );
+}
 
 async function save() {
-  await press('SAVE CHANGES');
+  await press('Save changes');
   expect(window.location.pathname).toBe('/host');
 }
 
@@ -226,7 +239,7 @@ async function saveAndComeBack() {
 }
 
 const titleInput = () =>
-  container.querySelector<HTMLInputElement>('#host-workshop-title')!;
+  container.querySelector<HTMLInputElement>('#wizard-workshop-title')!;
 
 const dates = () => sessions.map((s) => s.starts_at.slice(0, 10)).sort();
 
@@ -319,7 +332,7 @@ describe('Listing form: a second save from the same form', () => {
     sessions.at(-1)!.booked_seats = 1;
 
     await removeDate(ADDED);
-    await press('SAVE CHANGES');
+    await press('Save changes');
 
     expect(window.location.pathname).toBe('/host/a/edit');
     expect(container.textContent).toContain('Cannot remove the session on');

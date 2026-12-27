@@ -232,21 +232,36 @@ describe('the new listing form keeps the fetched Studio the same way', () => {
     verification_status: 'approved',
   } as unknown as StudioRow;
 
+  async function setPaidPrice() {
+    const input = container.querySelector<HTMLInputElement>('#host-price')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, '500');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await settle();
+  }
+
   it('blocks paid publishing for an unverified Studio', async () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio, error: null });
     await mount(pages.listingForm);
+    await setPaidPrice();
     expect(container.textContent).toContain(blocked);
   });
 
   it('uses the fetched Studio even when the fetch also reports an error', async () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: approved, error: 'boom' });
     await mount(pages.listingForm);
+    await setPaidPrice();
     expect(container.textContent).not.toContain(blocked);
   });
 
   it('falls back to the new cached Studio when a refetch fails', async () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: approved, error: null });
     await mount(pages.listingForm);
+    await setPaidPrice();
     expect(container.textContent).not.toContain(blocked);
 
     setAuth({ dbStudio: { ...studio } });
@@ -262,6 +277,7 @@ describe('the new listing form keeps the fetched Studio the same way', () => {
     await mount(pages.listingForm);
     setAuth({ user: null });
     await mount(pages.listingForm);
+    await setPaidPrice();
     expect(container.textContent).toContain(blocked);
   });
 });

@@ -18,6 +18,7 @@ import {
   sanitizeScheduleConfigForSave,
 } from './scheduleGenerator';
 import { getSafeGoogleMapsUrl } from './studioProfile';
+import type { WizardStepId } from '../components/host/wizard/wizardSteps';
 import type {
   CancellationPolicy,
   Listing,
@@ -1076,6 +1077,61 @@ export function canPublishWizardListing(
   return studioVerificationStatus === 'approved';
 }
 
+export type WizardPricingStyle = 'per_guest' | 'private_group';
+
+export interface WizardIncludedItem {
+  name: string;
+  description: string;
+}
+
+export const VENUE_TBD_LABEL = 'Venue TBD (Bangkok)';
+
+const EARLY_BIRD_LINE_RE = /^Early bird:\s*(\d{1,2})%\s*off$/i;
+
+export function formatIncludedItem(item: WizardIncludedItem): string {
+  const name = item.name.trim();
+  const description = item.description.trim();
+  if (!name) return description;
+  return description ? `${name} — ${description}` : name;
+}
+
+export function parseIncludedItems(
+  items: readonly string[] | undefined,
+): WizardIncludedItem[] {
+  if (!Array.isArray(items)) return [];
+  return items
+    .map((raw) => raw.trim())
+    .filter(Boolean)
+    .map((raw) => {
+      const separatorIdx = raw.indexOf(' — ');
+      if (separatorIdx === -1) {
+        return { name: raw, description: '' };
+      }
+      return {
+        name: raw.slice(0, separatorIdx).trim(),
+        description: raw.slice(separatorIdx + 3).trim(),
+      };
+    });
+}
+
+export function parseStudioOnlineProfiles(
+  studio?: Pick<StudioRow, 'verification_link' | 'verification_note'> | null,
+): string[] {
+  const links: string[] = [];
+  const primary = studio?.verification_link?.trim();
+  if (primary) links.push(primary);
+  const note = studio?.verification_note?.trim();
+  if (note) {
+    for (const line of note.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (/^https?:\/\//i.test(trimmed) && !links.includes(trimmed)) {
+        links.push(trimmed);
+      }
+    }
+  }
+  return links;
+}
+
 export interface ListingWizardValues {
   images: ListingImage[];
   title: string;
@@ -1107,6 +1163,15 @@ export interface ListingWizardValues {
   promptPayQr: PromptPayQrConfig | null;
   videoUrl: string;
   video: ListingVideo | null;
+  hostName?: string;
+  hostBio?: string;
+  onlineProfiles?: string[];
+  venueFlexible?: boolean;
+  datesFlexible?: boolean;
+  pricingStyle?: WizardPricingStyle;
+  earlyBirdPercentStr?: string;
+  duoPriceStr?: string;
+  includedItems?: WizardIncludedItem[];
 }
 
 export type ListingWizardErrorField =
@@ -1118,12 +1183,17 @@ export type ListingWizardErrorField =
   | 'youthMinAgeStr'
   | 'youthMaxAgeStr'
   | 'googleMapsUrl'
+  | 'meetingPoint'
   | 'durationHours'
   | 'maxGroupSize'
   | 'sessionTimes'
   | 'priceStr'
   | 'pricingOptions'
-  | 'promptPayQr';
+  | 'promptPayQr'
+  | 'hostName'
+  | 'onlineProfiles'
+  | 'earlyBirdPercentStr'
+  | 'duoPriceStr';
 
 export type ListingWizardErrors = Partial<
   Record<ListingWizardErrorField, string>
@@ -1339,6 +1409,191 @@ export function validatePublishListing(
   return errors;
 }
 
+function isValidHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function validateWizardStep(
+  stepId: WizardStepId,
+  values: ListingWizardValues,
+  context?: ListingValidationContext,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+
+  switch (stepId) {
+    case 'categories': {
+      const presetCategories = normalizeListingCategories(values.categories);
+      const customCategories = parseCustomCategories(
+        values.customCategoriesText,
+      );
+      if (presetCategories.length === 0 && customCategories.length === 0) {
+        errors.categories =
+          'Select at least 1 category or add a custom specialty.';
+      }
+      return errors;
+    }
+
+    case 'host_info': {
+      if (!values.hostName?.trim()) {
+        errors.hostName = 'Studio name is required.';
+      }
+      return errors;
+    }
+
+    case 'online_profiles': {
+      const profiles = values.onlineProfiles ?? [];
+      for (const link of profiles) {
+        if (link.trim() && !isValidHttpUrl(link)) {
+          errors.onlineProfiles =
+            'Enter a valid http:// or https:// link (for example, Instagram, Facebook, Google Maps, or your website).';
+          break;
+        }
+      }
+      return errors;
+    }
+
+    case 'about': {
+      if (!values.title.trim()) {
+        errors.title = 'Enter a workshop title.';
+      }
+      if (!values.description.trim()) {
+        errors.description = 'Add a description for guests.';
+      }
+      Object.assign(errors, validateYouthAgeFields(values, true));
+      return errors;
+    }
+
+    case 'meeting_point': {
+      if (values.venueFlexible) {
+        return errors;
+      }
+      const studioMapsUrl = getSafeGoogleMapsUrl(
+        context?.studioDefaultGoogleMapsUrl,
+      );
+      const effectiveMapsUrl =
+        values.useStudioLocation && studioMapsUrl
+          ? studioMapsUrl
+          : getSafeGoogleMapsUrl(values.googleMapsUrl);
+      if (values.googleMapsUrl.trim() && !effectiveMapsUrl) {
+        errors.googleMapsUrl =
+          'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
+      } else if (!effectiveMapsUrl && !values.meetingPoint.trim()) {
+        errors.googleMapsUrl =
+          'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
+      }
+      return errors;
+    }
+
+    case 'photos': {
+      if (values.images.length === 0) {
+        errors.images = 'Add at least 1 photo.';
+      }
+      if (values.videoUrl?.trim() && !values.video) {
+        errors.videoUrl = LISTING_VIDEO_ERROR;
+      }
+      return errors;
+    }
+
+    case 'duration': {
+      if (!isValidDurationHours(values.durationHours)) {
+        errors.durationHours =
+          'Choose a duration from 30 mins to 8 hrs (in 30-min steps).';
+      }
+      return errors;
+    }
+
+    case 'itinerary':
+    case 'included':
+    case 'published':
+      return errors;
+
+    case 'dates': {
+      if (values.datesFlexible) {
+        return errors;
+      }
+      const savedKeys = new Set(
+        context?.savedListing?.sessions
+          ?.filter((s) => s.status !== 'cancelled')
+          .map((s) => `${s.dateIso}|${s.startTime}`),
+      );
+      const passed = findPassedSessionTime(
+        values.sessionTimes,
+        savedKeys,
+        context?.now,
+      );
+      if (passed) {
+        errors.sessionTimes = `${describePassedTime(passed.dateIso, passed.time, context?.now)} Remove it to save.`;
+      } else if (
+        needsUpcomingSession(context?.savedListing, context?.now) &&
+        !hasUpcomingSessionTime(values.sessionTimes, context?.now)
+      ) {
+        errors.sessionTimes = 'Add at least 1 upcoming session date and time.';
+      }
+      return errors;
+    }
+
+    case 'pricing': {
+      if (
+        !Number.isFinite(values.maxGroupSize) ||
+        !Number.isInteger(values.maxGroupSize) ||
+        values.maxGroupSize < MIN_CAPACITY ||
+        values.maxGroupSize > MAX_CAPACITY
+      ) {
+        errors.maxGroupSize = 'Enter a capacity from 1 to 30 seats.';
+      }
+      if (values.pricingMode === 'packages') {
+        const pkgResult = parsePricingOptionsDraft(values.pricingOptions);
+        if (pkgResult.error) {
+          errors.pricingOptions = pkgResult.error;
+        }
+      } else {
+        const { isPriceValid, parsedPrice } = derivePriceInfo(values.priceStr);
+        if (!isPriceValid) {
+          errors.priceStr =
+            'Enter ฿0 for a free workshop or a valid THB price.';
+        } else if (Math.round(parsedPrice) > MAX_PRICE_THB) {
+          errors.priceStr = PRICE_LIMIT_ERROR;
+        }
+      }
+      return errors;
+    }
+
+    case 'discounts': {
+      const eb = values.earlyBirdPercentStr?.trim() ?? '';
+      if (eb !== '') {
+        const pct = Number(eb);
+        if (!Number.isInteger(pct) || pct < 1 || pct > 99) {
+          errors.earlyBirdPercentStr =
+            'Enter a whole-number discount between 1% and 99%.';
+        }
+      }
+      const duo = values.duoPriceStr?.trim() ?? '';
+      if (duo !== '') {
+        const { isPriceValid, parsedPrice } = derivePriceInfo(duo);
+        if (!isPriceValid) {
+          errors.duoPriceStr = 'Enter a valid THB duo price.';
+        } else if (Math.round(parsedPrice) > MAX_PRICE_THB) {
+          errors.duoPriceStr = PRICE_LIMIT_ERROR;
+        }
+      }
+      return errors;
+    }
+
+    case 'preview': {
+      const publishErrors = validatePublishListing(values, context);
+      for (const [key, value] of Object.entries(publishErrors)) {
+        if (value) errors[key] = value;
+      }
+      return errors;
+    }
+  }
+}
+
 export function getFirstWizardErrorStep(
   errors: ListingWizardErrors,
 ): WizardStep | null {
@@ -1415,6 +1670,15 @@ export function buildNewWizardFormValues(
     promptPayQr: null,
     videoUrl: '',
     video: null,
+    hostName: studio?.name?.trim() ?? '',
+    hostBio: studio?.bio?.trim() ?? '',
+    onlineProfiles: parseStudioOnlineProfiles(studio),
+    venueFlexible: false,
+    datesFlexible: false,
+    pricingStyle: 'per_guest',
+    earlyBirdPercentStr: '',
+    duoPriceStr: '',
+    includedItems: [],
   };
 }
 
@@ -1441,6 +1705,18 @@ export function buildWizardFormValuesFromListing(
     ? listing.pricingOptions.slice(0, MAX_PRICING_OPTIONS)
     : [];
   const hasPackages = existingOptions.length > 0;
+  const isPrivateGroupPackage =
+    existingOptions.length === 1 && existingOptions[0].id === 'private-group';
+  const duoOption = existingOptions.find(
+    (opt) => opt.id === 'duo' && opt.seatsPerUnit === 2,
+  );
+  const earlyBirdLine = listing.about.goodToKnow.find((line) =>
+    EARLY_BIRD_LINE_RE.test(line.trim()),
+  );
+  const earlyBirdMatch = earlyBirdLine
+    ? EARLY_BIRD_LINE_RE.exec(earlyBirdLine.trim())
+    : null;
+  const includedItems = parseIncludedItems(listing.about.included);
 
   return {
     images: listing.images.slice(0, 8),
@@ -1484,6 +1760,15 @@ export function buildWizardFormValuesFromListing(
     promptPayQr: listing.promptPayQr ? { ...listing.promptPayQr } : null,
     videoUrl: listing.video ? listingVideoPageUrl(listing.video) : '',
     video: listing.video ? { ...listing.video } : null,
+    hostName: studio?.name?.trim() || listing.hostName || '',
+    hostBio: studio?.bio?.trim() || listing.hostBio || '',
+    onlineProfiles: parseStudioOnlineProfiles(studio),
+    venueFlexible: listing.meetingPoint === VENUE_TBD_LABEL,
+    datesFlexible: false,
+    pricingStyle: isPrivateGroupPackage ? 'private_group' : 'per_guest',
+    earlyBirdPercentStr: earlyBirdMatch ? earlyBirdMatch[1] : '',
+    duoPriceStr: duoOption ? String(duoOption.price) : '',
+    includedItems,
   };
 }
 
@@ -1517,6 +1802,59 @@ export function buildWizardSubmissionInput(
     values.youthMaxAgeStr,
   );
 
+  const formattedIncludedItems = (values.includedItems ?? [])
+    .map(formatIncludedItem)
+    .filter(Boolean);
+  const resolvedIncluded =
+    formattedIncludedItems.length > 0
+      ? formattedIncludedItems
+      : values.included.map((i) => i.trim()).filter(Boolean);
+
+  const cleanHighlights = values.highlights
+    .map((h) => h.trim())
+    .filter(Boolean);
+
+  let resolvedPricingOptions: PricingOption[] =
+    values.pricingMode === 'packages' ? pricingSummary.validOptions : [];
+  if (values.pricingMode === 'single') {
+    if (values.pricingStyle === 'private_group') {
+      resolvedPricingOptions = [
+        {
+          id: 'private-group',
+          name: 'Private group',
+          price: roundedPrice,
+          seatsPerUnit: Math.min(
+            MAX_OPTION_SEATS,
+            Math.max(MIN_OPTION_SEATS, values.maxGroupSize),
+          ),
+        },
+      ];
+    } else if (values.duoPriceStr?.trim()) {
+      const duoInfo = derivePriceInfo(values.duoPriceStr);
+      if (duoInfo.isPriceValid) {
+        resolvedPricingOptions = [
+          {
+            id: 'duo',
+            name: 'Duo (2 guests)',
+            price: Math.max(0, Math.round(duoInfo.parsedPrice)),
+            seatsPerUnit: 2,
+          },
+        ];
+      }
+    }
+  }
+
+  const goodToKnow = values.goodToKnow
+    .map((g) => g.trim())
+    .filter((g) => Boolean(g) && !EARLY_BIRD_LINE_RE.test(g));
+  const ebRaw = values.earlyBirdPercentStr?.trim() ?? '';
+  if (ebRaw) {
+    const pct = Number(ebRaw);
+    if (Number.isInteger(pct) && pct >= 1 && pct <= 99) {
+      goodToKnow.push(`Early bird: ${pct}% off`);
+    }
+  }
+
   return {
     title: values.title.trim(),
     tagline,
@@ -1525,14 +1863,15 @@ export function buildWizardSubmissionInput(
     customCategoryLabel,
     customCategories,
     neighborhood: location.neighborhood,
-    meetingPoint: location.meetingPoint,
+    meetingPoint: values.venueFlexible
+      ? VENUE_TBD_LABEL
+      : location.meetingPoint,
     meetingNote: location.meetingNote || undefined,
     googleMapsUrl: location.googleMapsUrl,
-    highlights: values.highlights.map((h) => h.trim()).filter(Boolean),
+    highlights: cleanHighlights,
     level: values.level.trim() || 'All levels',
     price: roundedPrice,
-    pricingOptions:
-      values.pricingMode === 'packages' ? pricingSummary.validOptions : [],
+    pricingOptions: resolvedPricingOptions,
     youthAllowed: values.youthAllowed,
     youthPrice: roundedPrice,
     youthNote,
@@ -1546,16 +1885,19 @@ export function buildWizardSubmissionInput(
       steps: values.steps.filter(
         (s) => s.title.trim().length > 0 || s.description.trim().length > 0,
       ),
-      included: values.included.map((i) => i.trim()).filter(Boolean),
+      included: resolvedIncluded,
       ...(values.takeHome.trim() ? { takeHome: values.takeHome.trim() } : {}),
-      goodToKnow: values.goodToKnow.map((g) => g.trim()).filter(Boolean),
+      goodToKnow,
     },
     promptPayQr:
       pricingSummary.isPaidListing && values.promptPayQr?.qrImageUrl?.trim()
         ? values.promptPayQr
         : null,
     status: targetStatus,
-    slots: values.sessionTimes,
+    slots:
+      values.datesFlexible && targetStatus === 'paused'
+        ? {}
+        : values.sessionTimes,
     scheduleConfig: sanitizeScheduleConfigForSave(
       values.scheduleConfig,
       values.maxGroupSize,

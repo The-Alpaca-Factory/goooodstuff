@@ -146,9 +146,7 @@ const button = (label: string) =>
   )!;
 
 const back = () =>
-  container.querySelector<HTMLButtonElement>(
-    '[aria-label="Back to Host Studio"]',
-  )!;
+  container.querySelector<HTMLButtonElement>('[aria-label="Go back"]')!;
 
 async function press(label: string) {
   await act(async () => button(label).click());
@@ -156,7 +154,7 @@ async function press(label: string) {
 }
 
 const titleInput = () =>
-  container.querySelector<HTMLInputElement>('#host-workshop-title')!;
+  container.querySelector<HTMLInputElement>('#wizard-workshop-title')!;
 
 async function typeTitle(value: string) {
   await act(async () => {
@@ -212,9 +210,9 @@ afterEach(() => {
 describe('Listing form: the Back arrow during a save', () => {
   it('is disabled until a failed save ends, then works again', async () => {
     const endSave = delaySave();
-    await mount('/host/a/edit');
+    await mount('/host/a/edit?step=preview');
     expect(back().disabled).toBe(false);
-    await act(async () => button('SAVE CHANGES').click());
+    await act(async () => button('Save changes').click());
     expect(back().disabled).toBe(true);
     await settle();
     expect(back().disabled).toBe(true);
@@ -223,14 +221,16 @@ describe('Listing form: the Back arrow during a save', () => {
     expect(path).toBe('/host/a/edit');
     expect(back().disabled).toBe(false);
     expect(toasts()).toEqual([]);
-    await act(async () => back().click());
+    await act(async () => {
+      navigateTo('/host');
+    });
     expect(path).toBe('/host');
   });
 
   it('stays enabled on another Listing while the first save runs', async () => {
     delaySave();
-    await mount('/host/a/edit');
-    await press('SAVE CHANGES');
+    await mount('/host/a/edit?step=preview');
+    await press('Save changes');
     await go('/host/b/edit');
 
     expect(back().disabled).toBe(false);
@@ -238,8 +238,8 @@ describe('Listing form: the Back arrow during a save', () => {
 
   it('keeps the page change of a save that ends on its open form', async () => {
     const endSave = delaySave();
-    await mount('/host/a/edit', true);
-    await press('SAVE CHANGES');
+    await mount('/host/a/edit?step=preview', true);
+    await press('Save changes');
     await endSave();
 
     expect(path).toBe('/host');
@@ -257,8 +257,8 @@ describe('Listing form: a save that ends after its form closed', () => {
     'stays on %s with its edits when the save %s',
     async (to, _, error, message) => {
       const endSave = delaySave();
-      await mount('/host/a/edit');
-      await press('SAVE CHANGES');
+      await mount('/host/a/edit?step=preview');
+      await press('Save changes');
       await go(to);
       await typeTitle('Typed on the second form');
       await endSave(error);
@@ -277,7 +277,7 @@ describe('Listing form: a save that ends after its form closed', () => {
     });
     await mount('/host/new');
     await typeTitle('  Night market walk ');
-    await press('SAVE DRAFT');
+    await press('Save & exit');
     await go('/host/b/edit');
     await endSave();
 
@@ -297,11 +297,11 @@ describe('Listing form: a save that ends after its form closed', () => {
     async (error, message) => {
       const endSave = delaySave();
       mocks.fetchMyListingBySlug.mockImplementation(async (slug: string) => ({
-        listing: makeListing(slug, { status: 'paused', price: 0 }),
+        listing: makeListing(slug, { status: 'paused', price: 500 }),
         studio: unverified,
         error: null,
       }));
-      await mount('/host/a/edit?step=2');
+      await mount('/host/a/edit?step=pricing');
       await press('Save draft & verify Studio');
       await go('/host/b/edit');
       await endSave(error);
@@ -318,8 +318,8 @@ describe('Listing form: a save that ends after its form closed', () => {
     ['signed out', null, 'Network is down'],
   ])('shows no toast when the User %s (%s, %s)', async (_, next, error) => {
     const endSave = delaySave();
-    await mount('/host/a/edit');
-    await press('SAVE CHANGES');
+    await mount('/host/a/edit?step=preview');
+    await press('Save changes');
     mocks.userId = next;
     await go('/host/b/edit');
     await endSave(error);
@@ -380,8 +380,8 @@ describe('Listing form: a move to a page that is still loading', () => {
     ['fails', 'Network is down', 'Clay A was not saved'],
   ])('does not move the Host when the save %s', async (_, error, message) => {
     const endSave = delaySave();
-    await mountBrowser('/host/a/edit');
-    await press('SAVE CHANGES');
+    await mountBrowser('/host/a/edit?step=preview');
+    await press('Save changes');
     await go('/slow');
     expectStillLoading();
     await endSave(error);
@@ -392,9 +392,9 @@ describe('Listing form: a move to a page that is still loading', () => {
 
   it('counts a move made while the form still validates', async () => {
     const endSave = delaySave();
-    await mountBrowser('/host/a/edit');
+    await mountBrowser('/host/a/edit?step=preview');
     await act(async () => {
-      button('SAVE CHANGES').click();
+      button('Save changes').click();
       navigateTo('/slow');
     });
     await settle();
@@ -407,11 +407,11 @@ describe('Listing form: a move to a page that is still loading', () => {
   it('does not go to verification after "save draft and verify"', async () => {
     const endSave = delaySave();
     mocks.fetchMyListingBySlug.mockResolvedValue({
-      listing: makeListing('a', { status: 'paused', price: 0 }),
+      listing: makeListing('a', { status: 'paused', price: 500 }),
       studio: unverified,
       error: null,
     });
-    await mountBrowser('/host/a/edit?step=2');
+    await mountBrowser('/host/a/edit?step=pricing');
     await press('Save draft & verify Studio');
     await go('/slow');
     await endSave();
@@ -452,8 +452,8 @@ describe('Listing form: a save that throws', () => {
 
   it('says the Listing was not saved after the Host left', async () => {
     const endSave = delayThrow();
-    await mount('/host/a/edit');
-    await press('SAVE CHANGES');
+    await mount('/host/a/edit?step=preview');
+    await press('Save changes');
     await go('/host/b/edit');
     await endSave();
 
@@ -464,8 +464,8 @@ describe('Listing form: a save that throws', () => {
 
   it('shows no new toast on the open form', async () => {
     const endSave = delayThrow();
-    await mount('/host/a/edit');
-    await press('SAVE CHANGES');
+    await mount('/host/a/edit?step=preview');
+    await press('Save changes');
     await endSave();
 
     expect(path).toBe('/host/a/edit');
@@ -476,8 +476,8 @@ describe('Listing form: a save that throws', () => {
 
   it('does not say "not saved" when the cache update throws', async () => {
     const endSave = delaySave();
-    await mount('/host/a/edit');
-    await press('SAVE CHANGES');
+    await mount('/host/a/edit?step=preview');
+    await press('Save changes');
     await go('/host/b/edit');
     const cancel = vi
       .spyOn(client, 'cancelQueries')
@@ -558,15 +558,15 @@ describe('Listing form: Back while the screen after a save still loads', () => {
 
   it('frees the save button of an edited Listing', async () => {
     const endSave = delaySave();
-    await mountStudio('/host/a/edit');
-    await press('SAVE CHANGES');
+    await mountStudio('/host/a/edit?step=preview');
+    await press('Save changes');
     await endSave();
     expect(window.location.pathname).toBe('/host');
 
     await browserBack();
     expect(window.location.pathname).toBe('/host/a/edit');
-    expect(button('SAVE CHANGES').disabled).toBe(false);
-    await press('SAVE CHANGES');
+    expect(button('Save changes').disabled).toBe(false);
+    await press('Save changes');
     expect(mocks.updateListing).toHaveBeenCalledTimes(2);
   });
 
@@ -577,13 +577,12 @@ describe('Listing form: Back while the screen after a save still loads', () => {
     });
     await mountStudio('/host/new');
     await typeTitle('Night market walk');
-    await press('SAVE DRAFT');
+    await press('Save & exit');
     expect(window.location.pathname).toBe('/host');
 
     await browserBack();
     expect(window.location.pathname).toBe('/host');
-    expect(button('SAVING...').disabled).toBe(true);
-    await press('SAVING...');
+    expect(button('Save & exit').disabled).toBe(true);
     await finishLoading();
 
     expect(container.textContent).toBe('HOST HOME');

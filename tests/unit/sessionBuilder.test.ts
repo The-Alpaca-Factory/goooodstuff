@@ -28,7 +28,9 @@ vi.mock('../../src/services/listingPrefetch', () => ({
 }));
 vi.mock('../../src/services/studioService', () => ({
   fetchMyStudio: mocks.fetchMyStudio,
+  submitHostApplication: vi.fn(),
   updateStudioProfile: vi.fn(),
+  saveStudioDefaultLocation: vi.fn(),
 }));
 vi.mock('../../src/services/hostListingsService', () => ({
   fetchMyListingBySlug: mocks.fetchMyListingBySlug,
@@ -43,7 +45,11 @@ vi.mock('../../src/store/appStore', () => ({
   }),
 }));
 vi.mock('../../src/store/auth', () => ({
-  useAuthSession: () => ({ authLoading: false, user: { id: 'u1' } }),
+  useAuthSession: () => ({
+    authLoading: false,
+    user: { id: 'u1' },
+    getUserId: () => 'u1',
+  }),
   useAccount: () => ({ dbProfile: null, dbStudio: null }),
 }));
 
@@ -109,12 +115,6 @@ async function mount(path: string) {
 function buttonByText(label: string): HTMLButtonElement | undefined {
   return [...container.querySelectorAll('button')].find(
     (b) => b.textContent?.trim() === label,
-  );
-}
-
-function buttonIncluding(label: string): HTMLButtonElement | undefined {
-  return [...container.querySelectorAll('button')].find((b) =>
-    b.textContent?.trim().includes(label),
   );
 }
 
@@ -200,131 +200,91 @@ afterEach(() => {
   container.remove();
 });
 
-describe('Step 2 Schedule Builder UI (#196)', () => {
-  it('supports 30-min (0.5h) to 8h duration stepper and 1-on-1 seat capacity', async () => {
-    await mount('/host/new?step=2');
+describe('Wizard Duration, Dates & Capacity UI', () => {
+  it('supports duration quick pills, stepper down to 30 min, and 1-on-1 capacity stepper', async () => {
+    await mount('/host/new?step=duration');
 
-    // Quick 2.5 hrs pill
-    await click(buttonByText('2.5 hrs'));
-    expect(buttonByText('2.5 hrs')?.getAttribute('aria-pressed')).toBe('true');
+    await click(buttonByText('90 min'));
+    expect(container.textContent).toContain('90 min');
 
-    // Custom duration down to 0.5h (30 mins)
     const decreaseDuration = container.querySelector(
       '[aria-label="Decrease duration"]',
     );
-    for (let i = 0; i < 4; i++) {
-      await click(decreaseDuration);
-    }
-    expect(container.textContent).toContain('30 mins');
+    await click(decreaseDuration);
+    await click(decreaseDuration);
+    expect(container.textContent).toContain('30 min');
     expect((decreaseDuration as HTMLButtonElement).disabled).toBe(true);
 
-    // Custom duration input up to 6.5h
-    await type('#host-custom-duration', '6.5');
-    expect(container.textContent).toContain('6.5 hrs');
-
-    // Reduce capacity from 8 down to 1 (1-on-1 private class)
     const decreaseCapacity = container.querySelector(
       '[aria-label="Decrease capacity"]',
     );
     for (let i = 0; i < 7; i++) {
       await click(decreaseCapacity);
     }
-    expect(container.textContent).toContain(
-      '1-on-1 private class (1–30 seats)',
-    );
+    expect(
+      (container.querySelector('#host-max-guests') as HTMLInputElement).value,
+    ).toBe('1');
     expect((decreaseCapacity as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('batch-applies multiple round times across multiple selected dates in Fixed Dates tab', async () => {
-    await mount('/host/new?step=2');
+  it('adds and removes session start times across calendar dates', async () => {
+    await mount('/host/new?step=dates');
 
-    // Navigate to next month so all days are guaranteed enabled
     await click(container.querySelector('[aria-label="Next month"]'));
     const calendarDays = [
-      ...container
-        .querySelector('[aria-label="Month calendar"]')!
-        .querySelectorAll('button:not([disabled])'),
+      ...container.querySelectorAll(
+        '[data-wizard-step="dates"] button[aria-pressed]:not([disabled])',
+      ),
     ];
     await click(calendarDays[5]);
+    await click(buttonByText('Add start time'));
+    await click(buttonByText('10:00 AM'));
+    await click(buttonByText('Apply times'));
+    expect(container.textContent).toContain('10:00 AM');
+
     await click(calendarDays[6]);
-    expect(container.textContent).toContain('2 dates selected');
-
-    await click(buttonByText('10:00'));
-    await click(buttonByText('14:00'));
-    await click(buttonIncluding('Apply 2 rounds to 2 dates'));
-
-    expect(container.textContent).toContain('4 sessions across 2 days');
-
-    // Custom HH:mm time on a single selected date, then remove individual round & clear date
-    await click(calendarDays[7]);
-    await type('input[aria-label="Custom start time"]', '11:30');
-    await click(buttonByText('Add'));
-    await click(buttonIncluding('Apply 3 rounds to 1 date'));
-    expect(container.textContent).toContain('7 sessions across 3 days');
-    expect(container.textContent).toContain('11:30');
+    await click(buttonByText('Add start time'));
+    await click(buttonByText('2:00 PM'));
+    await click(buttonByText('Apply times'));
+    expect(container.textContent).toContain('2:00 PM');
 
     const removeButtons = [
-      ...container.querySelectorAll('button[aria-label^="Remove 11:30 on "]'),
+      ...container.querySelectorAll('button[aria-label^="Remove 14:00 on "]'),
     ];
     await click(removeButtons[0]);
-    expect(container.textContent).toContain('6 sessions across 3 days');
+    expect(
+      container.querySelector('button[aria-label^="Remove 14:00 on "]'),
+    ).toBeNull();
   });
 
-  it('generates Weekly schedule sessions and persists scheduleConfig on save', async () => {
+  it('saves scheduled slots on Save & exit', async () => {
     await mount('/host/new');
-    await type('#host-workshop-title', 'Weekly Pottery');
-    await click(buttonIncluding('2. Schedule & Price'));
+    await type('#wizard-workshop-title', 'Pottery Sessions');
 
-    await click(buttonByText('Weekly'));
-    await click(buttonByText('Sat'));
-    await click(buttonByText('Sun'));
-    await click(buttonByText('14:00'));
-    await click(buttonByText('Next 2 weeks'));
+    await click(container.querySelector('[aria-label="Next month"]'));
+    const calendarDays = [
+      ...container.querySelectorAll(
+        '[data-wizard-step="dates"] button[aria-pressed]:not([disabled])',
+      ),
+    ];
+    await click(calendarDays[4]);
+    await click(buttonByText('Add start time'));
+    await click(buttonByText('2:00 PM'));
+    await click(buttonByText('Apply times'));
 
-    expect(container.textContent).toContain('across');
-    await click(buttonByText('SAVE DRAFT'));
+    await click(buttonByText('Save & exit'));
 
     expect(mocks.createListing).toHaveBeenCalledTimes(1);
     const payload = mocks.createListing.mock.calls[0]![0];
-    expect(payload.scheduleConfig).toMatchObject({
-      mode: 'weekly',
-      daysOfWeek: [0, 6],
-      times: ['14:00'],
-      windowPreset: '2w',
-      capacity: 8,
-    });
-    expect(Object.keys(payload.slots).length).toBeGreaterThanOrEqual(2);
+    expect(Object.keys(payload.slots).length).toBe(1);
+    expect(Object.values(payload.slots)[0]).toEqual(['14:00']);
   });
 
-  it('generates Monthly schedule sessions for Day of month and Nth weekday', async () => {
-    await mount('/host/new?step=2');
-    await click(buttonByText('Monthly'));
-
-    // Day of month: 15th + 10:00 + 3 months
-    await type('#monthly-day-of-month', '15');
-    await click(buttonByText('10:00'));
-    expect(container.textContent).toContain('sessions across');
-
-    // Switch to Nth weekday: 1st Saturday
-    await click(buttonByText('Nth weekday'));
-    await click(buttonByText('1st'));
-    await click(buttonByText('Sat'));
-    await click(buttonByText('6 months'));
-    expect(container.textContent).toContain('sessions across');
-  });
-
-  it('restores saved scheduleConfig in edit mode and protects booked sessions when switching tabs', async () => {
+  it('enforces booked seats capacity floor and protects booked sessions in edit mode', async () => {
     const bookedFutureDate = '2099-05-15';
     const unbookedFutureDate = '2099-05-16';
     mocks.fetchMyListingBySlug.mockResolvedValue({
       listing: makeListing({
-        scheduleConfig: {
-          mode: 'monthly',
-          monthlyKind: 'day_of_month',
-          dayOfMonth: 15,
-          times: ['10:00'],
-          monthsAhead: 3,
-        },
         sessions: [
           {
             id: 's-booked',
@@ -358,24 +318,10 @@ describe('Step 2 Schedule Builder UI (#196)', () => {
       error: null,
     });
 
-    await mount('/host/clay-a/edit?step=2');
-
-    // Monthly tab restored
-    expect(buttonByText('Monthly')?.getAttribute('aria-selected')).toBe('true');
-    expect(
-      (container.querySelector('#monthly-day-of-month') as HTMLInputElement)
-        .value,
-    ).toBe('15');
-    // Booked seats floor enforced
+    await mount('/host/clay-a/edit?step=pricing');
     expect(container.textContent).toContain('Min 3 (booked seats) · up to 30');
-    expect(container.textContent).toContain('1 round has booked seats');
 
-    // Switching to Weekly preserves booked round (2099-05-15 10:00) while dropping unbooked Fixed/old rounds
-    await click(buttonByText('Weekly'));
-    expect(container.textContent).toContain('15 May 2099');
-    expect(container.textContent).not.toContain('16 May 2099');
-
-    await click(buttonByText('SAVE DRAFT'));
+    await click(buttonByText('Save & exit'));
     expect(mocks.updateListing).toHaveBeenCalledTimes(1);
     expect(mocks.updateListing.mock.calls[0]![1].slots).toMatchObject({
       [bookedFutureDate]: ['10:00'],

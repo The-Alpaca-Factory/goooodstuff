@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-form';
-import {
-  Link,
-  Navigate,
-  useLocation,
-  useNavigate,
-  useParams,
-} from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { useFeatureFlag } from '../../hooks/useFeatureFlag';
 import { useFreshRead } from '../../hooks/useFreshRead';
@@ -31,17 +25,13 @@ import {
   createListingWithSessions,
   updateListingWithSessions,
 } from '../../services/hostListingsService';
-import { saveStudioDefaultLocation } from '../../services/studioService';
+import {
+  saveStudioDefaultLocation,
+  submitHostApplication,
+  updateStudioProfile,
+} from '../../services/studioService';
+import type { StudioRow } from '../../lib/supabase';
 import { ConfirmQrChangeModal } from '../../components/host/ConfirmQrChangeModal';
-import { ListingBasicsSection } from '../../components/host/ListingBasicsSection';
-import { ListingFormFooter } from '../../components/host/ListingFormFooter';
-import { ListingFormHeader } from '../../components/host/ListingFormHeader';
-import { ListingLocationSection } from '../../components/host/ListingLocationSection';
-import { ListingPhotosSection } from '../../components/host/ListingPhotosSection';
-import { ListingVideoSection } from '../../components/host/ListingVideoSection';
-import { ListingPricingSection } from '../../components/host/ListingPricingSection';
-import { ListingPromptPaySection } from '../../components/host/ListingPromptPaySection';
-import { ListingScheduleSection } from '../../components/host/ListingScheduleSection';
 import {
   clearListingErrors,
   useListingForm,
@@ -64,40 +54,101 @@ import {
 import {
   buildWizardSubmissionInput,
   canPublishWizardListing,
-  getBookedCountsBySessionTime,
-  getFirstWizardErrorStep,
   getMaxBookedSeats,
-  getStartedSessionKeys,
   hasStudioDefaultLocation,
   isWizardPaidPublishBlocked,
-  needsUpcomingSession,
   validateDraftListing,
   validatePublishListing,
+  validateWizardStep,
   type ListingValidationContext,
+  type ListingWizardErrorField,
   type ListingWizardErrors,
   type ListingWizardValues,
-  type WizardStep,
 } from '../../utils/listingForm';
+import { parseCustomCategories } from '../../utils/personalization';
 import { getSafeGoogleMapsUrl } from '../../utils/studioProfile';
-import { scrollWithin, type ScrollBlock } from '../../utils/scrollWithin';
+import { scrollWithin } from '../../utils/scrollWithin';
+import {
+  createListingNavState,
+  getListingPath,
+} from '../../../shared/utils/navigation';
 import type {
+  Listing,
   ListingStatus,
   PromptPayQrConfig,
   StudioVerificationStatus,
 } from '../../../shared/types';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 import { usePageTitle } from '../../hooks/usePageTitle';
+import {
+  getNextStepId,
+  getPrevStepId,
+  resolveInitialWizardStep,
+  type WizardStepId,
+} from '../../components/host/wizard/wizardSteps';
+import {
+  WizardHeader,
+  type WizardSaveStatus,
+} from '../../components/host/wizard/WizardHeader';
+import {
+  WizardActions,
+  type WizardPrimaryVariant,
+} from '../../components/host/wizard/WizardActions';
+import { StepCategories } from '../../components/host/wizard/StepCategories';
+import { StepHostInfo } from '../../components/host/wizard/StepHostInfo';
+import { StepOnlineProfiles } from '../../components/host/wizard/StepOnlineProfiles';
+import { StepAboutWorkshop } from '../../components/host/wizard/StepAboutWorkshop';
+import { StepMeetingPoint } from '../../components/host/wizard/StepMeetingPoint';
+import { StepPhotosVideo } from '../../components/host/wizard/StepPhotosVideo';
+import { StepDuration } from '../../components/host/wizard/StepDuration';
+import { StepItinerary } from '../../components/host/wizard/StepItinerary';
+import { StepIncluded } from '../../components/host/wizard/StepIncluded';
+import { StepDatesTimes } from '../../components/host/wizard/StepDatesTimes';
+import { StepPricing } from '../../components/host/wizard/StepPricing';
+import { StepDiscounts } from '../../components/host/wizard/StepDiscounts';
+import { StepPreview } from '../../components/host/wizard/StepPreview';
+import { StepPublished } from '../../components/host/wizard/StepPublished';
 
-function parseInitialStep(search: string, state: unknown): WizardStep {
+function extractStepParam(
+  search: string,
+  state: unknown,
+): string | number | null {
   const param = new URLSearchParams(search).get('step');
-  if (param === '1' || param === '2' || param === '3') {
-    return Number(param) as WizardStep;
-  }
+  if (param !== null && param !== '') return param;
   const stateStep = (state as { step?: unknown } | null)?.step;
-  if (stateStep === 1 || stateStep === 2 || stateStep === 3) {
+  if (typeof stateStep === 'string' || typeof stateStep === 'number') {
     return stateStep;
   }
-  return 1;
+  return null;
+}
+
+function getFirstErrorStepId(
+  errors: ListingWizardErrors,
+  includeHostProfile: boolean,
+): WizardStepId | null {
+  if (errors.categories) return includeHostProfile ? 'categories' : 'about';
+  if (errors.hostName) return includeHostProfile ? 'host_info' : 'about';
+  if (errors.onlineProfiles) {
+    return includeHostProfile ? 'online_profiles' : 'about';
+  }
+  if (
+    errors.title ||
+    errors.description ||
+    errors.youthMinAgeStr ||
+    errors.youthMaxAgeStr
+  ) {
+    return 'about';
+  }
+  if (errors.googleMapsUrl || errors.meetingPoint) return 'meeting_point';
+  if (errors.images || errors.videoUrl) return 'photos';
+  if (errors.durationHours) return 'duration';
+  if (errors.sessionTimes) return 'dates';
+  if (errors.priceStr || errors.pricingOptions || errors.maxGroupSize) {
+    return 'pricing';
+  }
+  if (errors.earlyBirdPercentStr || errors.duoPriceStr) return 'discounts';
+  if (errors.promptPayQr) return 'preview';
+  return null;
 }
 
 // In this file's chunk, so the screen after a save needs no second download
@@ -150,9 +201,19 @@ function ListingFormScreen({
 
   const isEditMode = Boolean(slug);
 
-  const [activeStep, setActiveStep] = useState<WizardStep>(() =>
-    parseInitialStep(location.search, location.state),
+  const [includeHostProfile, setIncludeHostProfile] = useState(false);
+  const [flowInitialized, setFlowInitialized] = useState(isEditMode);
+  const [activeStep, setActiveStep] = useState<WizardStepId>(() =>
+    resolveInitialWizardStep(
+      extractStepParam(location.search, location.state),
+      false,
+    ),
   );
+  const [createdStudio, setCreatedStudio] = useState<StudioRow | null>(null);
+  const [publishedListing, setPublishedListing] = useState<Listing | null>(
+    null,
+  );
+  const [savingStudio, setSavingStudio] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [pendingQrChange, setPendingQrChange] = useState<{
     values: ListingWizardValues;
@@ -162,6 +223,8 @@ function ListingFormScreen({
   } | null>(null);
 
   const { isUploading, runningRef, startUpload } = useUploadTracker();
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const anyUploading = isUploading || photoUploading;
   const fileRefusedRef = useRef(false);
 
   // A save can end after the Host left this form: then it must not move them
@@ -197,6 +260,7 @@ function ListingFormScreen({
     !openRef.current || window.location.pathname !== savePathRef.current;
   // Only a save from this form: isSubmitting also covers one from an earlier Listing
   const [isSavingHere, setIsSavingHere] = useState(false);
+  const [hasSavedHere, setHasSavedHere] = useState(false);
 
   // What each import put into this form, for the save to tell which titles it used
   const importsRef = useRef<ImportedDatesRecord[]>([]);
@@ -208,12 +272,10 @@ function ListingFormScreen({
   );
 
   const afterSaveRedirectRef = useRef<string | null>(null);
-  const saveChangesRef = useRef<HTMLButtonElement>(null);
+  const primaryButtonRef = useRef<HTMLButtonElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setActiveStep(parseInitialStep(location.search, location.state));
-  }, [slug, location.search, location.state]);
+  const priceInputRef = useRef<HTMLInputElement>(null);
+  const previewRef = useRef<HTMLElement>(null);
 
   const queryClient = useQueryClient();
   const importEnabled = useFeatureFlag('ai-schedule-import');
@@ -252,14 +314,6 @@ function ListingFormScreen({
     ? (listingData?.listing ?? undefined)
     : undefined;
 
-  // Decided once, when the first read ends, so a later read cannot move a Host who is typing
-  const [studioGate, setStudioGate] = useState<'open' | 'onboard' | null>(null);
-  if (!isEditMode && user && !loadingInitial && studioGate === null) {
-    setStudioGate(
-      read === 'success' && !studioQuery.data?.studio ? 'onboard' : 'open',
-    );
-  }
-
   // The latest read decides: a Studio that came back with an error still counts, and a failed read falls back to the auth provider's copy
   const queriedStudio = activeQuery.isError
     ? partialOf<HostListingData | HostStudioData>(activeQuery.error)?.studio
@@ -267,10 +321,38 @@ function ListingFormScreen({
       ? listingQuery.data?.studio
       : studioQuery.data?.studio;
   // Undefined until the first read has finished: the form fills its Studio fields only from that read
-  const formStudio = read === null ? undefined : (queriedStudio ?? dbStudio);
+  const formStudio =
+    createdStudio ?? (read === null ? undefined : (queriedStudio ?? dbStudio));
   const activeStudio = formStudio ?? dbStudio;
   const studioVerificationStatus: StudioVerificationStatus =
     activeStudio?.verification_status ?? 'unverified';
+
+  // Decided once after initial load: new host without Studio starts at Step 01; returning host skips to Step 04
+  if (!isEditMode && !loadingInitial && !flowInitialized) {
+    const needsProfile = !activeStudio;
+    setFlowInitialized(true);
+    setIncludeHostProfile(needsProfile);
+    setActiveStep(
+      resolveInitialWizardStep(
+        extractStepParam(location.search, location.state),
+        needsProfile,
+      ),
+    );
+  }
+
+  useEffect(() => {
+    if (!flowInitialized) return;
+    const param = extractStepParam(location.search, location.state);
+    if (param !== null) {
+      setActiveStep(resolveInitialWizardStep(param, includeHostProfile));
+    }
+  }, [
+    slug,
+    location.search,
+    location.state,
+    flowInitialized,
+    includeHostProfile,
+  ]);
 
   const validationContext = useMemo<ListingValidationContext>(
     () => ({
@@ -280,80 +362,27 @@ function ListingFormScreen({
     [studioVerificationStatus, activeStudio?.default_google_maps_url],
   );
 
-  // Section & field refs for smooth scroll/focus to first validation error
-  const photosRef = useRef<HTMLElement>(null);
-  const videoRef = useRef<HTMLElement>(null);
-  const basicsRef = useRef<HTMLElement>(null);
-  const locationRef = useRef<HTMLElement>(null);
-  const scheduleRef = useRef<HTMLElement>(null);
-  const pricingRef = useRef<HTMLElement>(null);
-  const promptPayRef = useRef<HTMLElement>(null);
-
-  const titleInputRef = useRef<HTMLInputElement>(null);
-  const descriptionInputRef = useRef<HTMLTextAreaElement>(null);
-  const googleMapsInputRef = useRef<HTMLInputElement>(null);
-  const priceInputRef = useRef<HTMLInputElement>(null);
-
-  const scrollToFirstError = (errors: ListingWizardErrors) => {
-    const step = getFirstWizardErrorStep(errors);
-    if (!step) return;
-
-    const focusAndScroll = () => {
-      const scrollTo = (target: HTMLElement | null, block: ScrollBlock) =>
-        scrollWithin(scrollAreaRef.current, target, block);
-      // A long list shows its error at the end; a section can also hold an older alert
-      const scrollToMessage = (section: HTMLElement | null) =>
-        scrollTo(
-          section?.querySelector<HTMLElement>('[data-field-error]') ?? section,
-          'center',
-        );
-      const scrollAndFocus = (
-        field: HTMLElement | null,
-        target: HTMLElement | null = field,
-        block: ScrollBlock = 'center',
-      ) => {
-        scrollTo(target, block);
-        field?.focus({ preventScroll: true });
-      };
-
-      if (errors.images) {
-        scrollTo(photosRef.current, 'start');
-      } else if (errors.videoUrl) {
-        scrollTo(videoRef.current, 'start');
-      } else if (errors.title) {
-        scrollAndFocus(titleInputRef.current);
-      } else if (errors.categories) {
-        scrollTo(basicsRef.current, 'start');
-      } else if (errors.description) {
-        scrollAndFocus(descriptionInputRef.current);
-      } else if (errors.youthMinAgeStr || errors.youthMaxAgeStr) {
-        scrollToMessage(basicsRef.current);
-      } else if (errors.googleMapsUrl) {
-        scrollAndFocus(
-          googleMapsInputRef.current,
-          locationRef.current,
-          'start',
-        );
-      } else if (errors.durationHours || errors.maxGroupSize) {
-        scrollTo(scheduleRef.current, 'start');
-      } else if (errors.sessionTimes) {
-        scrollToMessage(scheduleRef.current);
-      } else if (errors.priceStr) {
-        scrollAndFocus(priceInputRef.current);
-      } else if (errors.pricingOptions) {
-        scrollToMessage(pricingRef.current);
-      } else if (errors.promptPayQr) {
-        scrollToMessage(promptPayRef.current);
-      }
-    };
-
-    setActiveStep(step);
-    setTimeout(focusAndScroll, 0);
-  };
-
-  const handleStepChange = (nextStep: WizardStep) => {
+  const handleStepChange = (nextStep: WizardStepId) => {
+    setSubmitError(null);
     setActiveStep(nextStep);
     scrollAreaRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
+  };
+
+  const scrollToFirstError = (errors: ListingWizardErrors) => {
+    const step = getFirstErrorStepId(errors, includeHostProfile);
+    if (!step) return;
+    setActiveStep(step);
+    setTimeout(() => {
+      const target =
+        scrollAreaRef.current?.querySelector<HTMLElement>(
+          '[data-field-error]',
+        ) ?? null;
+      if (target) {
+        scrollWithin(scrollAreaRef.current, target, 'center');
+      } else {
+        scrollAreaRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
+      }
+    }, 0);
   };
 
   const persistListing = async (
@@ -411,7 +440,6 @@ function ListingFormScreen({
 
     // Saved, so its titles are used, even if the Host already left the form
     const importKey = queryKeys.lastScheduleImport(userId);
-    // Only the row on a new Listing fills in the title, so only there does the title alone count
     const usedKeys = usedTitles(importsRef.current, values, !isEditMode);
     if (usedKeys.length > 0 && getUserId() === userId) {
       queryClient.setQueryData<LastScheduleImport>(
@@ -457,11 +485,11 @@ function ListingFormScreen({
     if (existingListing?.slug) invalidateListingCache(existingListing.slug);
     if (result.listing.slug) invalidateListingCache(result.listing.slug);
     if (hasLeftForm()) {
-      // The Host can come back before the form closes: an old redirect must not wait for them
       afterSaveRedirectRef.current = null;
       tellClosedSave('form.savedAfterClose', fileRefusedRef.current);
       return;
     }
+
     const savedMessage =
       targetStatus === 'published'
         ? isEditMode
@@ -479,12 +507,13 @@ function ListingFormScreen({
       getUserId() === userId &&
       last !== undefined &&
       unusedWorkshops(last).length > 0;
-    // The page closes now, so the message under the uploader is gone. The next screen says it is saved
+
     if (fileRefusedRef.current) {
       showToast(t('form.fileNotAdded', { message: savedMessage }));
     } else if (!offerNext) {
       showToast(savedMessage);
     }
+
     if (offerNext) {
       queryClient.setQueryData<LastScheduleImport>(importKey, {
         ...last,
@@ -494,16 +523,28 @@ function ListingFormScreen({
         },
       });
     }
+
+    // Newly published workshop transitions into Step 14 celebration screen
+    const showCelebration =
+      targetStatus === 'published' &&
+      !offerNext &&
+      !redirectPath &&
+      !(isEditMode && existingListing?.status === 'published');
+    if (showCelebration) {
+      setPublishedListing(result.listing);
+      setActiveStep('published');
+      return;
+    }
+
     const to = offerNext ? '/host/import-next' : (redirectPath ?? '/host');
     const state =
       justOnboarded && (offerNext || !redirectPath)
         ? { justOnboarded: true }
         : null;
-    // A second update of a Listing adds nothing twice, so only a new one stays locked
     if (!isEditMode) {
+      setHasSavedHere(true);
       leaveRef.current = () => navigate(to, { state, replace: true });
     }
-    // Replaced for the next screen, so Back cannot open the saved form again
     navigate(to, { state, replace: offerNext });
   };
 
@@ -520,7 +561,6 @@ function ListingFormScreen({
     try {
       await persistListing(values, targetStatus);
     } finally {
-      // Header Back stays free as a way out
       setIsSavingHere(false);
       if (!leaveRef.current) {
         saveRunningRef.current = false;
@@ -535,7 +575,6 @@ function ListingFormScreen({
       fileRefusedRef.current = true;
       return null;
     }
-    // An open QR dialog holds the values from before this file
     setPendingQrChange(null);
     return startUpload();
   };
@@ -546,8 +585,7 @@ function ListingFormScreen({
     targetStatus: ListingStatus,
     qrConfirmed = false,
   ) => {
-    // An upload can start during validation or under the dialog: saving now would leave the new file out
-    if (runningRef.current > 0) {
+    if (runningRef.current > 0 || photoUploading) {
       afterSaveRedirectRef.current = null;
       return;
     }
@@ -602,7 +640,6 @@ function ListingFormScreen({
     form.store,
     (state) => state.values.sessionTimes,
   );
-  // Gone again when the Host removes every imported date
   const importedRows =
     workshopImport?.rows.filter((row) =>
       sessionTimes[row.date]?.includes(row.time),
@@ -619,7 +656,6 @@ function ListingFormScreen({
             .map(({ date, time }) => `${date}|${time}`),
         );
       }
-      // The swapped-out workshop is not used, even where a date or title matches
       importsRef.current = [];
     }
     noteImported(imported);
@@ -636,18 +672,6 @@ function ListingFormScreen({
     setWorkshopImport(imported);
   };
 
-  const noteRemovedTimes = (keys: string[]) => {
-    noteRemovedSessionTimes(keys);
-    // A removed date is no longer that import's, even if a later one adds the same time
-    importsRef.current = importsRef.current.map((imported) => ({
-      ...imported,
-      added: imported.added.filter(
-        ({ date, time }) => !keys.includes(`${date}|${time}`),
-      ),
-    }));
-  };
-
-  // Covers the click itself: the page flag is set only after the async validation
   const formSubmitting = useSelector(form.store, (state) => state.isSubmitting);
   const pricingMode = useSelector(
     form.store,
@@ -664,48 +688,16 @@ function ListingFormScreen({
     (meta) => (meta?.errors.length ?? 0) > 0,
   ).length;
 
-  const hasFieldError = (name: keyof ListingWizardValues) =>
-    (fieldMeta[name]?.errors.length ?? 0) > 0;
-
-  const stepErrors: Record<WizardStep, boolean> = {
-    1:
-      hasFieldError('images') ||
-      hasFieldError('title') ||
-      hasFieldError('categories') ||
-      hasFieldError('description') ||
-      hasFieldError('youthMinAgeStr') ||
-      hasFieldError('youthMaxAgeStr') ||
-      hasFieldError('googleMapsUrl'),
-    2:
-      hasFieldError('durationHours') ||
-      hasFieldError('maxGroupSize') ||
-      hasFieldError('sessionTimes') ||
-      hasFieldError('priceStr') ||
-      hasFieldError('pricingOptions'),
-    3: hasFieldError('promptPayQr'),
-  };
-
-  const bookedCountsBySessionTime = useMemo(
-    () => getBookedCountsBySessionTime(existingListing?.sessions),
-    [existingListing?.sessions],
-  );
-
-  // Not memoised: a Session can start while the form is open
   const maxBookedSeats = getMaxBookedSeats(
     existingListing?.sessions,
     existingListing?.status,
   );
-  const lockedSessionKeys = getStartedSessionKeys(loadedListing);
 
   usePageTitle(
     isEditMode && !loadingInitial && !existingListing?.isHostCreated
       ? t('host:workshopNotFound')
       : t(isEditMode ? 'header.edit' : 'header.new'),
   );
-
-  if (studioGate === 'onboard') {
-    return <Navigate to="/onboarding/host" replace />;
-  }
 
   if (
     !loadingInitial &&
@@ -782,166 +774,371 @@ function ListingFormScreen({
     );
   };
 
+  const savePhase1Studio = async () => {
+    if (!userId) return true;
+    const values = form.state.values;
+    const input = {
+      name: values.hostName?.trim() || '',
+      bio: values.hostBio?.trim() || '',
+      primaryNeighborhood: activeStudio?.primary_neighborhood?.trim() || 'Ari',
+      teachingCategories: values.categories,
+      customCategories: parseCustomCategories(values.customCategoriesText),
+    };
+    setSavingStudio(true);
+    try {
+      const res = activeStudio
+        ? await updateStudioProfile(userId, input)
+        : await submitHostApplication(userId, input);
+      if (res.error) {
+        setSubmitError(res.error);
+        return false;
+      }
+      if (res.studio) {
+        setCreatedStudio(res.studio);
+        await storeSavedStudio(queryClient, userId, res.studio);
+      }
+      return true;
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : t('form.saveFailed'));
+      return false;
+    } finally {
+      setSavingStudio(false);
+    }
+  };
+
+  const prevStep = getPrevStepId(activeStep, includeHostProfile);
+  const nextStep = getNextStepId(activeStep, includeHostProfile);
+
+  const handleStepBack = () => {
+    if (prevStep) {
+      handleStepChange(prevStep);
+    } else {
+      goToStudio();
+    }
+  };
+
+  const handleSaveAndExit = async () => {
+    if (isEditMode && existingListing?.status === 'published') {
+      goToStudio();
+      return;
+    }
+    if (!isEditMode && !form.state.values.title.trim()) {
+      goToStudio();
+      return;
+    }
+    await handleSubmit('paused');
+  };
+
+  const handlePrimaryAction = async () => {
+    setSubmitError(null);
+
+    if (activeStep === 'preview') {
+      await handleSubmit('published');
+      return;
+    }
+
+    const stepErrors = validateWizardStep(activeStep, form.state.values, {
+      ...validationContext,
+      savedListing: loadedListing,
+    });
+    const errorEntries = Object.entries(stepErrors);
+    if (errorEntries.length > 0) {
+      for (const [fieldName, message] of errorEntries) {
+        form.setFieldMeta(fieldName as ListingWizardErrorField, (prev) => ({
+          ...prev,
+          errorMap: { ...prev.errorMap, onSubmit: message },
+        }));
+      }
+      setTimeout(() => {
+        const target =
+          scrollAreaRef.current?.querySelector<HTMLElement>(
+            '[data-field-error]',
+          );
+        if (target) {
+          scrollWithin(scrollAreaRef.current, target, 'center');
+        }
+      }, 0);
+      return;
+    }
+
+    if (activeStep === 'online_profiles' && includeHostProfile) {
+      const ok = await savePhase1Studio();
+      if (!ok) return;
+    }
+
+    if (nextStep) {
+      handleStepChange(nextStep);
+    }
+  };
+
+  const primaryVariant: WizardPrimaryVariant =
+    activeStep === 'discounts'
+      ? 'preview'
+      : activeStep === 'preview'
+        ? isEditMode && existingListing?.status === 'published'
+          ? 'save'
+          : 'publish'
+        : 'continue';
+
+  const saveStatus: WizardSaveStatus =
+    isSubmitting || formSubmitting || savingStudio
+      ? 'saving'
+      : existingListing?.status === 'published'
+        ? 'published'
+        : 'draft';
+
+  const isPublishedScreen =
+    activeStep === 'published' && publishedListing !== null;
+
+  const handleCopyPublishedLink = async () => {
+    if (!publishedListing) return;
+    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+    const url = `${window.location.origin}${base}${getListingPath(publishedListing.slug)}`;
+    try {
+      await navigator.clipboard?.writeText(url);
+    } catch {
+      // Clipboard API may be unavailable in non-secure contexts
+    }
+    showToast(t('wizard.published.linkCopied'));
+  };
+
   return (
     <>
       {loadingInitial && <LoadingScreen message={t('form.loading')} />}
-      {/* Hidden, not unmounted, while loading: a form.Field drops its error when it unmounts */}
+
+      {!loadingInitial && isPublishedScreen && publishedListing && (
+        <StepPublished
+          listing={publishedListing}
+          onCopyLink={handleCopyPublishedLink}
+          onViewLive={() =>
+            navigate(getListingPath(publishedListing.slug), {
+              state: createListingNavState('/host'),
+            })
+          }
+          onGoToStudio={goToStudio}
+        />
+      )}
+
+      {/* Hidden, not unmounted, while loading or on Published: a form.Field drops its error when it unmounts */}
       <div
-        hidden={loadingInitial}
+        hidden={loadingInitial || isPublishedScreen}
         className="flex min-h-0 flex-1 flex-col bg-background"
       >
-        <ListingFormHeader
+        <WizardHeader
           isEditMode={isEditMode}
-          listingStatus={existingListing?.status}
           activeStep={activeStep}
-          stepErrors={stepErrors}
-          onStepChange={handleStepChange}
-          onBack={goToStudio}
-          isSaving={isSavingHere || formSubmitting}
+          includeHostProfile={includeHostProfile}
+          saveStatus={saveStatus}
+          isSaving={
+            isSavingHere || hasSavedHere || formSubmitting || savingStudio
+          }
+          isUploading={anyUploading}
+          onBack={handleStepBack}
+          onSaveAndExit={() => void handleSaveAndExit()}
         />
 
         <div
           ref={scrollAreaRef}
           role="region"
           aria-label={t('form.scrollArea')}
-          // A keyboard User can scroll a step that has nothing to focus in view
           tabIndex={0}
-          // relative keeps the sr-only labels from making the app shell scrollable
-          className="relative flex-1 overflow-y-auto px-5 pb-8 pt-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+          className="relative flex-1 overflow-y-auto px-6 pt-4 pb-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
         >
-          {/* All 3 steps stay mounted and are hidden via CSS so form.Field preserves values and errors */}
+          {/* All steps stay mounted and are hidden via CSS so form.Field preserves values and errors */}
           <div
-            hidden={activeStep !== 1}
-            aria-hidden={activeStep !== 1}
-            className="space-y-6"
+            data-wizard-step="categories"
+            hidden={activeStep !== 'categories'}
+            aria-hidden={activeStep !== 'categories'}
           >
-            {!isEditMode && (
-              <>
-                <ScheduleImportRow
-                  approved={studioVerificationStatus === 'approved'}
-                  ready={!loadingInitial}
-                  imported={importedRows}
-                  getTitle={() => {
-                    // An unchanged title from the schedule is not one the Host typed
-                    const { title } = form.state.values;
-                    return workshopImport?.fromSchedule &&
-                      title === workshopImport.title
-                      ? ''
-                      : title;
-                  }}
-                  getSchedule={() => form.state.values}
-                  getAdded={() =>
-                    importsRef.current.flatMap(({ added }) => added)
-                  }
-                  onUse={applyWorkshopImport}
-                />
-              </>
-            )}
-            <ListingPhotosSection
-              sectionRef={photosRef}
+            <StepCategories
               form={form}
-              onUploadStart={startFileUpload}
-              isSaving={isSubmitting || formSubmitting}
-            />
-            <div className="h-px bg-border/70" />
-            <ListingVideoSection sectionRef={videoRef} form={form} />
-            <div className="h-px bg-border/70" />
-            <ListingBasicsSection
-              sectionRef={basicsRef}
-              titleInputRef={titleInputRef}
-              descriptionInputRef={descriptionInputRef}
-              form={form}
-              activeStudio={activeStudio}
-              importedTitle={
-                workshopImport?.fromSchedule ? workshopImport.title : undefined
-              }
-              afterCategories={
-                importedRows.length > 0 && (
-                  <ImportedDates
-                    rows={importedRows}
-                    onOpen={() => handleStepChange(2)}
-                  />
-                )
-              }
-            />
-            <div className="h-px bg-border/70" />
-            <ListingLocationSection
-              sectionRef={locationRef}
-              googleMapsInputRef={googleMapsInputRef}
-              form={form}
-              activeStudio={activeStudio}
+              hostSpecialties={activeStudio?.custom_categories ?? []}
             />
           </div>
 
           <div
-            hidden={activeStep !== 2}
-            aria-hidden={activeStep !== 2}
-            className="space-y-6"
+            data-wizard-step="host_info"
+            hidden={activeStep !== 'host_info'}
+            aria-hidden={activeStep !== 'host_info'}
           >
-            <ListingScheduleSection
-              sectionRef={scheduleRef}
+            <StepHostInfo form={form} />
+          </div>
+
+          <div
+            data-wizard-step="online_profiles"
+            hidden={activeStep !== 'online_profiles'}
+            aria-hidden={activeStep !== 'online_profiles'}
+          >
+            <StepOnlineProfiles form={form} />
+          </div>
+
+          <div
+            data-wizard-step="about"
+            hidden={activeStep !== 'about'}
+            aria-hidden={activeStep !== 'about'}
+          >
+            <StepAboutWorkshop
               form={form}
-              bookedCountsBySessionTime={bookedCountsBySessionTime}
-              maxBookedSeats={maxBookedSeats}
-              lockedSessionKeys={lockedSessionKeys}
-              refusePassedTimes={loadedListing?.status === 'published'}
-              onRemoveTimes={noteRemovedTimes}
-              onImported={noteImported}
-              isEditMode={isEditMode}
-              upcomingSessionRequired={needsUpcomingSession(loadedListing)}
-              studioVerificationStatus={studioVerificationStatus}
+              importSlot={
+                !isEditMode ? (
+                  <div className="space-y-3">
+                    <ScheduleImportRow
+                      approved={studioVerificationStatus === 'approved'}
+                      ready={!loadingInitial}
+                      imported={importedRows}
+                      getTitle={() => {
+                        const { title } = form.state.values;
+                        return workshopImport?.fromSchedule &&
+                          title === workshopImport.title
+                          ? ''
+                          : title;
+                      }}
+                      getSchedule={() => form.state.values}
+                      getAdded={() =>
+                        importsRef.current.flatMap(({ added }) => added)
+                      }
+                      onUse={applyWorkshopImport}
+                    />
+                    {importedRows.length > 0 && (
+                      <ImportedDates
+                        rows={importedRows}
+                        onOpen={() => handleStepChange('dates')}
+                      />
+                    )}
+                  </div>
+                ) : undefined
+              }
             />
-            <div className="h-px bg-border/70" />
-            <ListingPricingSection
-              sectionRef={pricingRef}
-              priceInputRef={priceInputRef}
+          </div>
+
+          <div
+            data-wizard-step="meeting_point"
+            hidden={activeStep !== 'meeting_point'}
+            aria-hidden={activeStep !== 'meeting_point'}
+          >
+            <StepMeetingPoint form={form} />
+          </div>
+
+          <div
+            data-wizard-step="photos"
+            hidden={activeStep !== 'photos'}
+            aria-hidden={activeStep !== 'photos'}
+          >
+            <StepPhotosVideo
               form={form}
+              userId={userId}
+              listingSlug={slug}
+              onUploadStateChange={setPhotoUploading}
+            />
+          </div>
+
+          <div
+            data-wizard-step="duration"
+            hidden={activeStep !== 'duration'}
+            aria-hidden={activeStep !== 'duration'}
+          >
+            <StepDuration form={form} />
+          </div>
+
+          <div
+            data-wizard-step="itinerary"
+            hidden={activeStep !== 'itinerary'}
+            aria-hidden={activeStep !== 'itinerary'}
+          >
+            <StepItinerary form={form} />
+          </div>
+
+          <div
+            data-wizard-step="included"
+            hidden={activeStep !== 'included'}
+            aria-hidden={activeStep !== 'included'}
+          >
+            <StepIncluded form={form} />
+          </div>
+
+          <div
+            data-wizard-step="dates"
+            hidden={activeStep !== 'dates'}
+            aria-hidden={activeStep !== 'dates'}
+          >
+            <StepDatesTimes
+              form={form}
+              existingSessions={existingListing?.sessions}
+              isEditMode={isEditMode}
+            />
+          </div>
+
+          <div
+            data-wizard-step="pricing"
+            hidden={activeStep !== 'pricing'}
+            aria-hidden={activeStep !== 'pricing'}
+          >
+            <StepPricing
+              form={form}
+              priceInputRef={priceInputRef}
               studioVerificationStatus={studioVerificationStatus}
+              maxBookedSeats={maxBookedSeats}
               isPublished={
                 isEditMode && existingListing?.status === 'published'
               }
               isSubmitting={isSubmitting || formSubmitting}
-              isUploading={isUploading}
-              onSaveDraftAndVerify={handleSaveDraftAndVerify}
+              isUploading={anyUploading}
+              onSaveDraftAndVerify={() => void handleSaveDraftAndVerify()}
             />
           </div>
 
           <div
-            hidden={activeStep !== 3}
-            aria-hidden={activeStep !== 3}
-            className="space-y-6"
+            data-wizard-step="discounts"
+            hidden={activeStep !== 'discounts'}
+            aria-hidden={activeStep !== 'discounts'}
           >
-            <ListingPromptPaySection
-              sectionRef={promptPayRef}
-              lockedSessionKeys={lockedSessionKeys}
+            <StepDiscounts form={form} />
+          </div>
+
+          <div
+            data-wizard-step="preview"
+            hidden={activeStep !== 'preview'}
+            aria-hidden={activeStep !== 'preview'}
+          >
+            <StepPreview
+              sectionRef={previewRef}
               form={form}
-              activeStudio={activeStudio}
+              studio={activeStudio}
+              isEditMode={isEditMode}
+              onJumpToStep={handleStepChange}
               onUploadStart={startFileUpload}
               isSaving={isSubmitting || formSubmitting}
             />
           </div>
         </div>
 
-        <ListingFormFooter
-          activeStep={activeStep}
-          onStepChange={handleStepChange}
-          paidPublishBlocked={paidPublishBlocked}
+        <WizardActions
+          showBack={prevStep !== null}
+          onBack={handleStepBack}
+          primaryVariant={primaryVariant}
+          primaryButtonRef={primaryButtonRef}
+          onPrimary={handlePrimaryAction}
+          onSaveDraft={
+            !(isEditMode && existingListing?.status === 'published')
+              ? () => handleSubmit('paused')
+              : undefined
+          }
+          paidPublishBlocked={
+            activeStep === 'preview' ? paidPublishBlocked : false
+          }
           studioVerificationStatus={studioVerificationStatus}
           submitError={submitError}
           errorCount={errorCount}
-          isEditMode={isEditMode}
-          listingStatus={existingListing?.status}
-          isSubmitting={isSubmitting || formSubmitting}
-          isUploading={isUploading}
-          saveChangesRef={saveChangesRef}
-          onSubmit={handleSubmit}
+          isSubmitting={isSubmitting || formSubmitting || savingStudio}
+          isUploading={anyUploading}
         />
       </div>
+
       {pendingQrChange && (
         <ConfirmQrChangeModal
           savedQr={pendingQrChange.savedQr}
           nextQr={pendingQrChange.nextQr}
-          returnFocusRef={saveChangesRef}
+          returnFocusRef={primaryButtonRef}
           onCancel={() => {
             afterSaveRedirectRef.current = null;
             setPendingQrChange(null);
@@ -949,7 +1146,6 @@ function ListingFormScreen({
           onConfirm={() => {
             const { values, targetStatus } = pendingQrChange;
             setPendingQrChange(null);
-            // A time can pass under the dialog: validating again shows it on the field
             const passed =
               targetStatus === 'published' &&
               validatePublishListing(values, {

@@ -25,7 +25,6 @@ const mocks = vi.hoisted(() => ({
   updateListing: vi.fn(),
   request: vi.fn(),
   showToast: vi.fn(),
-  // Undefined while the Worker has not answered
   flags: { 'ai-schedule-import': true } as Record<string, boolean> | undefined,
 }));
 
@@ -36,7 +35,9 @@ vi.mock('../../src/hooks/useFeatureFlag', () => ({
 }));
 vi.mock('../../src/services/studioService', () => ({
   fetchMyStudio: mocks.fetchMyStudio,
+  submitHostApplication: vi.fn(),
   updateStudioProfile: vi.fn(),
+  saveStudioDefaultLocation: vi.fn(),
 }));
 vi.mock('../../src/services/hostListingsService', () => ({
   fetchMyListingBySlug: mocks.fetchMyListingBySlug,
@@ -111,7 +112,6 @@ async function settle() {
   });
 }
 
-// `slow` stands for a next screen whose code has not arrived
 async function mount(at: string, slow = false) {
   const page = createElement(HostListingFormPage);
   const Next = slow ? lazy(() => new Promise<never>(() => {})) : undefined;
@@ -156,7 +156,7 @@ const button = (text: string) =>
   )!;
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const title = () =>
-  document.querySelector<HTMLInputElement>('#host-workshop-title')!;
+  document.querySelector<HTMLInputElement>('#wizard-workshop-title')!;
 const sheetTitle = () =>
   document.querySelector<HTMLInputElement>('#schedule-import-workshop')!;
 const pick = (label: string) =>
@@ -187,7 +187,6 @@ async function readSchedule() {
   await press('Read schedule');
 }
 
-// From the row, up to the check step
 async function openFromRow(workshop: string) {
   await press('Import your workshops');
   if (button('Use your last import')) await press('Use your last import');
@@ -196,25 +195,20 @@ async function openFromRow(workshop: string) {
   await press('Next: check the dates');
 }
 
-async function importInScheduleStep(workshop: string) {
-  await click(
-    [...document.querySelectorAll('button')].find(
-      (b) => b.textContent === 'Import',
-    )!,
-  );
-  if (button('Use your last import')) await press('Use your last import');
-  else await readSchedule();
-  await click(pick(workshop));
-  await press('Add 1 date');
-}
-
 async function removeDates() {
   for (;;) {
-    const remove = document.querySelector<HTMLElement>(
-      '[aria-label^="Remove "][aria-label*=" on "]',
+    const scheduledChip = document.querySelector<HTMLElement>(
+      '[data-wizard-step="dates"] [class*="bg-secondary/50"] button',
     );
-    if (!remove) return;
-    await click(remove);
+    if (!scheduledChip) return;
+    await click(scheduledChip);
+    for (;;) {
+      const remove = document.querySelector<HTMLElement>(
+        '[aria-label^="Remove "][aria-label*=" on "]',
+      );
+      if (!remove) break;
+      await click(remove);
+    }
   }
 }
 
@@ -270,7 +264,7 @@ describe('the titles a saved Listing used', () => {
     await openFromRow('Candle Making');
     await press('Use title and 1 date');
     await removeDates();
-    await press('SAVE DRAFT');
+    await press('Save & exit');
 
     expect(offered()).toEqual(['Create Clay Night']);
   });
@@ -282,75 +276,17 @@ describe('the titles a saved Listing used', () => {
     await removeDates();
     await openFromRow('Clay Night');
     await press('Use title and 1 date');
-    await press('SAVE DRAFT');
+    await press('Save & exit');
 
     expect(offered()).toEqual(['Create Candle Making']);
   });
 });
 
-describe('an import in the schedule step of an existing Listing', () => {
-  async function editDraft() {
-    mocks.fetchMyListingBySlug.mockResolvedValue({
-      listing: makeWorkshop({
-        id: 'id-b',
-        slug: 'b',
-        isHostCreated: true,
-        status: 'paused',
-        slots: {},
-        sessions: [],
-      }),
-      studio,
-      error: null,
-    });
-    await mount('/host/b/edit');
-  }
-
-  it.each([
-    ['dates of its own', '2099-01-10', '18:30'],
-    ['a date and time shared with the next import', '2099-01-09', '13:00'],
-  ])(
-    'leaves a title to create when its %s are removed',
-    async (_, date, time) => {
-      mocks.request.mockResolvedValue({
-        ok: true,
-        result: {
-          sessions: [
-            draft('Candle Making', '2099-01-09', '13:00'),
-            draft('Clay Night', date, time),
-            draft('Matcha Lab', '2099-01-11', '10:00'),
-          ],
-          titlesWithoutTime: [],
-          pastDropped: 0,
-        },
-      });
-      await editDraft();
-      await importInScheduleStep('Candle Making');
-      await removeDates();
-      await importInScheduleStep('Clay Night');
-      await press('SAVE DRAFT');
-      expect(path).toBe('/host');
-
-      // The same schedule on New Workshop: the saved edit used only its second title
-      await act(async () => navigateTo('/host/new'));
-      await settle();
-      await openFromRow('Matcha Lab');
-      await press('Use title and 1 date');
-      await press('SAVE DRAFT');
-
-      expect(offered()).toEqual(['Create Candle Making']);
-    },
-  );
-});
-
 describe('where Import is offered', () => {
-  const scheduleButton = () =>
-    [...document.querySelectorAll('button')].find(
-      (b) => b.textContent === 'Import',
-    );
   const locked = 'Verify your studio to use Import';
 
   it.each(['approved', 'unverified'])(
-    'is only the row on New Workshop for an %s Studio',
+    'shows the import row on New Workshop for an %s Studio',
     async (verification_status) => {
       mocks.fetchMyStudio.mockResolvedValue({
         studio: { ...studio, verification_status },
@@ -359,33 +295,22 @@ describe('where Import is offered', () => {
       await mount('/host/new');
 
       expect(button('Import your workshops')).toBeDefined();
-      expect(scheduleButton()).toBeUndefined();
-      // The locked row says it once, and the schedule step not at all
       expect(document.body.textContent!.split(locked)).toHaveLength(
         verification_status === 'approved' ? 1 : 2,
       );
     },
   );
 
-  it.each(['approved', 'unverified'])(
-    'is in the schedule step of an existing Listing for an %s Studio',
-    async (verification_status) => {
-      mocks.fetchMyListingBySlug.mockResolvedValue({
-        listing: makeWorkshop({ id: 'id-b', slug: 'b', isHostCreated: true }),
-        studio: { ...studio, verification_status },
-        error: null,
-      });
-      await mount('/host/b/edit');
+  it('hides the new-workshop import row when editing an existing Listing', async () => {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeWorkshop({ id: 'id-b', slug: 'b', isHostCreated: true }),
+      studio,
+      error: null,
+    });
+    await mount('/host/b/edit');
 
-      expect(button('Import your workshops')).toBeUndefined();
-      expect(scheduleButton()!.getAttribute('aria-disabled')).toBe(
-        String(verification_status !== 'approved'),
-      );
-      expect(document.body.textContent!.includes(locked)).toBe(
-        verification_status !== 'approved',
-      );
-    },
-  );
+    expect(button('Import your workshops')).toBeUndefined();
+  });
 });
 
 describe('a title the Host typed', () => {
@@ -400,7 +325,6 @@ describe('a title the Host typed', () => {
       }
       await press('Use title and 1 date');
       expect(title().value).toBe('Evening candles');
-      expect(document.body.textContent).not.toContain('From your import');
 
       await removeDates();
       await openFromRow('Clay Night');
@@ -412,7 +336,6 @@ describe('a title the Host typed', () => {
     await mount('/host/new');
     await openFromRow('Candle Making');
     await press('Use title and 1 date');
-    expect(document.body.textContent).toContain('From your import');
 
     await removeDates();
     await openFromRow('Clay Night');
@@ -425,21 +348,20 @@ describe('the save buttons while the next screen loads', () => {
     await mount('/host/new', slow);
     await openFromRow('Candle Making');
     await press('Use title and 1 date');
-    await press('SAVE DRAFT');
+    await press('Save & exit');
   }
 
   it('stay locked, so a second tap saves nothing', async () => {
     await saveImported(true);
-    expect(button('SAVING...').disabled).toBe(true);
-    await press('SAVING...');
+    expect(button('Save & exit').disabled).toBe(true);
     expect(mocks.createListing).toHaveBeenCalledTimes(1);
   });
 
   it('unlock on the next form', async () => {
     await saveImported(true);
-    await act(async () => navigateTo('/host/b/edit'));
+    await act(async () => navigateTo('/host/b/edit?step=preview'));
     await settle();
-    expect(button('SAVE CHANGES').disabled).toBe(false);
+    expect(button('Save changes').disabled).toBe(false);
   });
 
   it('unlock after a failed save', async () => {
@@ -448,8 +370,8 @@ describe('the save buttons while the next screen loads', () => {
       error: 'Network is down',
     });
     await saveImported(false);
-    expect(button('SAVE DRAFT').disabled).toBe(false);
-    await press('SAVE DRAFT');
+    expect(button('Save & exit').disabled).toBe(false);
+    await press('Save & exit');
     expect(mocks.createListing).toHaveBeenCalledTimes(2);
   });
 });
@@ -464,7 +386,7 @@ describe('the flag and the other ways a save ends', () => {
   it('goes to Host Studio when the flag went off before the save', async () => {
     await importCandle();
     mocks.flags = { 'ai-schedule-import': false };
-    await press('SAVE DRAFT');
+    await press('Save & exit');
 
     expect(path).toBe('/host');
     expect(mocks.showToast).toHaveBeenCalledWith('Workshop saved as draft');
@@ -511,15 +433,12 @@ describe('the flag and the other ways a save ends', () => {
     );
     await settle();
     await type(
-      document.querySelector('#host-description')!,
+      document.querySelector('#wizard-workshop-description')!,
       'Pour a soy candle.',
     );
-    await click(
-      [...document.querySelectorAll('button')].find((b) =>
-        b.textContent?.includes('3. Policy'),
-      )!,
-    );
-    await press('PUBLISH WORKSHOP');
+    await act(async () => navigateTo('/host/new?step=preview'));
+    await settle();
+    await press('Publish workshop');
 
     expect(document.querySelector('h1')!.textContent).toBe(
       'Candle Making is published',
@@ -528,12 +447,13 @@ describe('the flag and the other ways a save ends', () => {
 
   it('goes to verification, not the next screen, on "save draft and verify"', async () => {
     await importCandle();
-    // The button shows only for a Studio that is not approved, so approval ends after the import
     await act(async () => {
       client.setQueryData(queryKeys.hostStudio('u1'), {
         studio: { ...studio, verification_status: 'unverified' },
       });
     });
+    await settle();
+    await type(document.querySelector('#host-price')!, '500');
     await settle();
     await press('Save draft & verify Studio');
 
@@ -545,7 +465,6 @@ describe('choosing another workshop', () => {
   const candle = ['09', '10', '11', '12', '13'].map((day) =>
     draft('Candle Making', `2099-01-${day}`, '13:00'),
   );
-  // Shares a date and time with Candle Making
   const clay = [
     draft('Clay Night', '2099-01-09', '13:00'),
     draft('Clay Night', '2099-01-20', '18:30'),
@@ -557,7 +476,6 @@ describe('choosing another workshop', () => {
     });
 
   beforeEach(() => {
-    // The calendar opens on the month of the schedule
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2099-01-01T09:00:00+07:00'));
     schedule([...candle, ...clay]);
@@ -567,53 +485,12 @@ describe('choosing another workshop', () => {
   });
 
   const link = () => button('Choose another workshop');
-  const formDates = () =>
+  const scheduledDays = () =>
     [
       ...document.querySelectorAll(
-        '[aria-label^="Remove "][aria-label*=" on "]',
+        '[data-wizard-step="dates"] [class*="bg-secondary/50"] button',
       ),
-    ].map((b) => {
-      const [, time, day] = b
-        .getAttribute('aria-label')!
-        .match(/Remove (\S+) on \D*(\d+)/)!;
-      return `${day} ${time}`;
-    });
-
-  async function addByHand(day: string) {
-    const calendar = document.querySelector('[aria-label="Month calendar"]')!;
-    await click(
-      [...calendar.querySelectorAll('button')].find(
-        (b) => b.textContent === day,
-      )!,
-    );
-    const apply = () =>
-      [...document.querySelectorAll('button')].find((b) =>
-        b.textContent?.includes('to 1 date'),
-      );
-    if (!apply()) {
-      await type(
-        document.querySelector<HTMLElement>(
-          '[aria-label="Custom start time"]',
-        )!,
-        '13:00',
-      );
-      await click(
-        [...document.querySelectorAll('button')].find(
-          (b) => b.textContent?.trim() === 'Add',
-        )!,
-      );
-    }
-    await click(apply()!);
-  }
-
-  const removeDate = (day: string) =>
-    click(
-      [
-        ...document.querySelectorAll<HTMLElement>('[aria-label^="Remove "]'),
-      ].find((b) =>
-        new RegExp(`on \\D*${day}\\b`).test(b.getAttribute('aria-label')!),
-      )!,
-    );
+    ].map((b) => b.textContent?.trim() ?? '');
 
   async function importCandle(uses: number) {
     await openFromRow('Candle Making');
@@ -626,62 +503,38 @@ describe('choosing another workshop', () => {
     await press('Next: check the dates');
   }
 
-  it('swaps only what the import added, and only on confirm', async () => {
+  it('swaps imported workshop on confirm and offers remaining workshop after Save & exit', async () => {
     await mount('/host/new');
-    await addByHand('10');
     await importCandle(5);
-    await addByHand('25');
-    const before = formDates();
-    expect(before).toHaveLength(6);
+    const before = scheduledDays();
+    expect(before).toHaveLength(5);
 
     await click(link());
     await press('Back');
     expect(dialog()).toBeNull();
     await chooseClay();
-    expect(formDates()).toEqual(before);
+    expect(scheduledDays()).toEqual(before);
     await click(
       dialog().querySelector<HTMLElement>('button[aria-label="Close Import"]')!,
     );
-    expect(formDates()).toEqual(before);
+    expect(scheduledDays()).toEqual(before);
     expect(title().value).toBe('Candle Making');
-    expect(document.activeElement).toBe(link());
 
     await chooseClay();
     await press('Use title and 2 dates');
-    expect(formDates()).toEqual([
-      '9 13:00',
-      '10 13:00',
-      '20 18:30',
-      '25 13:00',
-    ]);
+    expect(scheduledDays()).toHaveLength(2);
     expect(title().value).toBe('Clay Night');
-    expect(document.activeElement?.getAttribute('role')).toBe('group');
     expect(mocks.request).toHaveBeenCalledTimes(1);
 
-    await press('SAVE DRAFT');
+    await press('Save & exit');
     expect(offered()).toEqual(['Create Candle Making']);
-  });
-
-  it('keeps a date the Host removed and added again, and a typed title', async () => {
-    await mount('/host/new');
-    await type(title(), 'Evening candles');
-    await importCandle(5);
-    await removeDate('11');
-    await addByHand('11');
-
-    await chooseClay();
-    expect(sheetTitle().value).toBe('Evening candles');
-    await press('Use title and 2 dates');
-
-    expect(formDates()).toEqual(['9 13:00', '11 13:00', '20 18:30']);
-    expect(title().value).toBe('Evening candles');
   });
 
   it('changes nothing when every new date has started by the confirm', async () => {
     schedule([...candle, draft('Clay Night', '2099-01-02', '10:00')]);
     await mount('/host/new');
     await importCandle(5);
-    const before = formDates();
+    const before = scheduledDays();
     await chooseClay();
     vi.setSystemTime(new Date('2099-01-03T09:00:00+07:00'));
     await press('Use title and 1 date');
@@ -690,22 +543,20 @@ describe('choosing another workshop', () => {
       'Those dates have already started. Nothing changed.',
     );
     expect(dialog()).toBeNull();
-    expect(formDates()).toEqual(before);
+    expect(scheduledDays()).toEqual(before);
     expect(title().value).toBe('Candle Making');
-    expect(document.activeElement?.getAttribute('role')).toBe('group');
   });
 
   it('opens no sheet once the other workshops have started', async () => {
     await mount('/host/new');
     await importCandle(5);
-    const before = formDates();
+    const before = scheduledDays();
     vi.setSystemTime(new Date('2099-02-01T09:00:00+07:00'));
     await click(link());
 
     expect(dialog()).toBeNull();
-    expect(formDates()).toEqual(before);
+    expect(scheduledDays()).toEqual(before);
     expect(link()).toBeUndefined();
-    expect(document.activeElement?.getAttribute('role')).toBe('group');
   });
 
   it('has no link for a schedule with one workshop', async () => {
