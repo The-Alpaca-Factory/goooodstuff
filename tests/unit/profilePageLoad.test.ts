@@ -131,36 +131,14 @@ describe('Profile page before the profile has loaded', () => {
     expect(container.textContent).not.toContain('Panisara');
   });
 
-  it('keeps the saved name and lists on a contact-only save after loading', async () => {
+  it('shows the loaded profile details and edit link after loading', () => {
     mount(makeAuth('ready', REAL_PROFILE));
-    const name = container.querySelector<HTMLInputElement>(
-      '#profile-display-name',
-    );
-    expect(name?.value).toBe('Real Name');
-    const contact = container.querySelector<HTMLInputElement>(
-      '#profile-contact-phone-line',
-    )!;
-    await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        'value',
-      )!.set!;
-      setter.call(contact, '0812345678');
-      contact.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => {
-      container
-        .querySelector('form')!
-        .dispatchEvent(
-          new Event('submit', { bubbles: true, cancelable: true }),
-        );
-    });
-    expect(saveProfileToDb).toHaveBeenCalledTimes(1);
-    const patch = saveProfileToDb.mock.calls[0][0];
-    expect(patch.display_name).toBe('Real Name');
-    expect(patch).not.toHaveProperty('interests');
-    expect(patch).not.toHaveProperty('favorite_neighborhoods');
-    expect(patch.contact_phone_or_line).toBe('0812345678');
+    expect(container.textContent).toContain('Real Name');
+    expect(container.textContent).toContain('real@example.com');
+    expect(container.textContent).not.toContain('Panisara');
+    expect(
+      container.querySelector('a[href="/profile/contact"]'),
+    ).not.toBeNull();
   });
 });
 

@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react';
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { useState } from 'react';
 import { disablePush, enablePush, pushClient } from '../../pwa/pushClient';
@@ -42,21 +43,21 @@ export function NotificationsSection() {
   };
 
   return (
-    <section
-      aria-label={t('notifications.title')}
-      className="border-t border-border pt-5"
-    >
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h3 className="text-[15px] font-bold text-foreground">
+    <section aria-label={t('notifications.title')} className="p-4">
+      <div className="flex items-center gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
+          <Bell size={17} strokeWidth={2} aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h4 className="text-[14px] font-bold leading-5 text-foreground">
             {t('notifications.title')}
-          </h3>
-          <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+          </h4>
+          <p className="mt-0.5 text-[12px] font-medium leading-4 text-muted-foreground">
             {state === 'needs-install'
               ? t('notifications.needsInstall')
               : state === 'blocked'
                 ? t('notifications.blocked')
-                : t('notifications.description')}
+                : t('notifications.shortDescription')}
           </p>
         </div>
         {(state === 'off' || state === 'on') && (
@@ -72,7 +73,7 @@ export function NotificationsSection() {
             }`}
           >
             <span
-              className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+              className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-card shadow transition-transform ${
                 on ? 'translate-x-5' : 'translate-x-0'
               }`}
             />
@@ -80,7 +81,7 @@ export function NotificationsSection() {
         )}
       </div>
       {state === 'blocked' && (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 pl-12 text-xs text-muted-foreground">
           {t('notifications.blockedHelp')}
         </p>
       )}
@@ -92,13 +93,16 @@ export function NotificationsSection() {
             pushClient.emit({ type: 'guide_opened' });
             setGuideOpen(true);
           }}
-          className="mt-3 inline-flex items-center rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-ink-foreground transition active:scale-95"
+          className="mt-3 ml-12 inline-flex items-center rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-ink-foreground transition active:scale-95"
         >
           {t('notifications.showMeHow')}
         </button>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-xs font-medium text-destructive">
+        <p
+          role="alert"
+          className="mt-2 pl-12 text-xs font-medium text-destructive"
+        >
           {t(`notifications.${error}`)}
         </p>
       )}

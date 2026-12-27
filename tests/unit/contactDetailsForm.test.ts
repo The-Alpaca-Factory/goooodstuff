@@ -1,39 +1,117 @@
 // @vitest-environment jsdom
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ContactDetailsSection } from '../../src/components/profile/ContactDetailsSection';
+import ProfileContactPage, {
+  ContactDetailsForm,
+} from '../../src/pages/ProfileContactPage';
+import {
+  buildContactDetailsUpdate,
+  extractContactFormValues,
+  validateContactDetailsForm,
+} from '../../src/utils/profileDetails';
 import type { UserProfile } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
+const mockStore = {
+  profile: {
+    id: 'u1',
+    name: 'Ann',
+    phone: '081-234-5678',
+    contact: '081-234-5678',
+    email: 'ann@example.com',
+  } as UserProfile,
+  updateProfile: vi.fn(),
+  showToast: vi.fn(),
+};
+
+const mockAuth = {
+  authLoading: false,
+  user: { id: 'u1', email: 'ann@example.com' } as {
+    id: string;
+    email?: string;
+  } | null,
+};
+
+const mockAccount = {
+  profileStatus: 'ready' as 'loading' | 'ready' | 'failed',
+  retryProfile: vi.fn(),
+};
+
+vi.mock('../../src/store/appStore', () => ({
+  useAppStore: () => mockStore,
+}));
+
+vi.mock('../../src/store/auth', () => ({
+  useAuthSession: () => mockAuth,
+  useAccount: () => mockAccount,
+}));
+
 const NAME = '#profile-display-name';
-const CONTACT = '#profile-contact-phone-line';
+const PHONE = '#profile-phone';
+const LINE_ID = '#profile-line-id';
+const EMAIL = '#profile-email';
 
 let container: HTMLDivElement;
 let root: Root;
 const updateProfile = vi.fn();
 const showToast = vi.fn();
+const onSaved = vi.fn();
 
-function profile(overrides: Partial<UserProfile> = {}): UserProfile {
-  return { name: 'Ann', contact: '081-234-5678', ...overrides } as UserProfile;
+function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
+  return {
+    id: 'u1',
+    name: 'Ann',
+    phone: '081-234-5678',
+    contact: '081-234-5678',
+    email: 'ann@example.com',
+    ...overrides,
+  } as UserProfile;
 }
 
-async function render(p: UserProfile, requiresSignIn = false) {
+async function renderForm(p: UserProfile) {
   await act(async () => {
     root.render(
       createElement(
         MemoryRouter,
         null,
-        createElement(ContactDetailsSection, {
+        createElement(ContactDetailsForm, {
           profile: p,
-          requiresSignIn,
           updateProfile,
           showToast,
+          onSaved,
         }),
+      ),
+    );
+  });
+}
+
+async function renderPage() {
+  await act(async () => {
+    root.render(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/profile/contact'] },
+        createElement(
+          Routes,
+          null,
+          createElement(Route, {
+            path: '/profile/contact',
+            element: createElement(ProfileContactPage),
+          }),
+          createElement(Route, {
+            path: '/profile',
+            element: createElement(
+              'div',
+              { 'data-testid': 'profile-home' },
+              'Profile Home',
+            ),
+          }),
+        ),
       ),
     );
   });
@@ -62,172 +140,311 @@ async function submit() {
   });
 }
 
-function saveButton() {
-  return container.querySelector('button[type="submit"]')!;
-}
-
 beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
   updateProfile.mockReset();
   showToast.mockReset();
+  onSaved.mockReset();
+  mockStore.updateProfile.mockReset();
+  mockStore.showToast.mockReset();
+  mockAccount.retryProfile.mockReset();
+  mockStore.profile = makeProfile();
+  mockAuth.authLoading = false;
+  mockAuth.user = { id: 'u1', email: 'ann@example.com' };
+  mockAccount.profileStatus = 'ready';
 });
 
 afterEach(() => {
-  vi.useRealTimers();
   act(() => root.unmount());
   container.remove();
 });
 
-describe('Profile contact form', () => {
-  it('starts from the saved name and contact', async () => {
-    await render(profile());
-    expect(field(NAME).value).toBe('Ann');
-    expect(field(CONTACT).value).toBe('081-234-5678');
+describe('profileDetails contact helpers', () => {
+  it('extracts phone-only, LINE-only, and combined contact values', () => {
+    expect(
+      extractContactFormValues(
+        makeProfile({ phone: '081-234-5678', contact: '081-234-5678' }),
+      ),
+    ).toEqual({
+      name: 'Ann',
+      phone: '081-234-5678',
+      lineId: '',
+      email: 'ann@example.com',
+    });
+
+    expect(
+      extractContactFormValues(
+        makeProfile({ phone: '', contact: '@annline', email: '' }),
+      ),
+    ).toEqual({
+      name: 'Ann',
+      phone: '',
+      lineId: '@annline',
+      email: '',
+    });
+
+    expect(
+      extractContactFormValues(
+        makeProfile({
+          phone: '081-234-5678 · LINE: LineID123',
+          contact: '081-234-5678 · LINE: LineID123',
+        }),
+      ),
+    ).toEqual({
+      name: 'Ann',
+      phone: '081-234-5678',
+      lineId: 'LineID123',
+      email: 'ann@example.com',
+    });
   });
 
-  it('starts with an empty contact when none is saved', async () => {
-    await render(profile({ contact: undefined }));
-    expect(field(CONTACT).value).toBe('');
+  it('builds a clean profile patch and round-trips phone + LINE ID', () => {
+    const patch = buildContactDetailsUpdate(
+      { name: 'Ann', email: 'ann@example.com' },
+      {
+        name: '  Por ',
+        phone: ' 081-234-5678 ',
+        lineId: ' LineID123 ',
+        email: 'ann@example.com',
+      },
+    );
+    expect(patch).toEqual({
+      name: 'Por',
+      phone: '081-234-5678',
+      contact: '081-234-5678 · LINE: LineID123',
+    });
+    expect('email' in patch).toBe(false);
+
+    const parsed = extractContactFormValues({
+      name: patch.name!,
+      phone: patch.contact!,
+      contact: patch.contact,
+      email: 'ann@example.com',
+    });
+    expect(parsed).toEqual({
+      name: 'Por',
+      phone: '081-234-5678',
+      lineId: 'LineID123',
+      email: 'ann@example.com',
+    });
+  });
+
+  it('validates optional email format', () => {
+    expect(
+      validateContactDetailsForm({
+        name: 'Ann',
+        phone: '',
+        lineId: '',
+        email: '',
+      }),
+    ).toEqual({});
+    expect(
+      validateContactDetailsForm({
+        name: 'Ann',
+        phone: '',
+        lineId: '',
+        email: 'not-an-email',
+      }).email,
+    ).toBeTruthy();
+    expect(
+      validateContactDetailsForm({
+        name: 'Ann',
+        phone: '',
+        lineId: '',
+        email: 'por@example.com',
+      }),
+    ).toEqual({});
+  });
+});
+
+describe('ContactDetailsForm', () => {
+  it('starts from the saved name, phone, LINE ID, and email', async () => {
+    await renderForm(
+      makeProfile({
+        phone: '081-234-5678',
+        contact: '081-234-5678 · LINE: LineID123',
+      }),
+    );
+    expect(field(NAME).value).toBe('Ann');
+    expect(field(PHONE).value).toBe('081-234-5678');
+    expect(field(LINE_ID).value).toBe('LineID123');
+    expect(field(EMAIL).value).toBe('ann@example.com');
+  });
+
+  it('starts with empty phone and LINE ID when none is saved', async () => {
+    await renderForm(makeProfile({ phone: '', contact: undefined }));
+    expect(field(PHONE).value).toBe('');
+    expect(field(LINE_ID).value).toBe('');
   });
 
   it('shows the saved values when the profile loads late', async () => {
-    await render(profile({ name: '', contact: undefined }));
+    await renderForm(
+      makeProfile({
+        id: undefined,
+        name: '',
+        phone: '',
+        contact: undefined,
+        email: '',
+      }),
+    );
     expect(field(NAME).value).toBe('');
-    await render(profile({ name: 'Late', contact: '@late' }));
+    await renderForm(
+      makeProfile({
+        id: 'u1',
+        name: 'Late',
+        phone: '',
+        contact: '@late',
+        email: 'late@example.com',
+      }),
+    );
     expect(field(NAME).value).toBe('Late');
-    expect(field(CONTACT).value).toBe('@late');
+    expect(field(LINE_ID).value).toBe('@late');
+    expect(field(EMAIL).value).toBe('late@example.com');
   });
 
   it('keeps typed text when the saved values load late or change', async () => {
-    await render(profile({ name: '', contact: undefined }));
+    await renderForm(
+      makeProfile({ id: undefined, name: '', phone: '', contact: undefined }),
+    );
     await type(NAME, 'Typed');
-    await type(CONTACT, 'Typed contact');
-    await render(profile({ id: 'u1', name: 'Late', contact: '@late' }));
-    await render(profile({ id: 'u1', name: 'Later', contact: '0999' }));
+    await type(PHONE, '089-000-0000');
+    await renderForm(makeProfile({ id: 'u1', name: 'Late', contact: '@late' }));
+    await renderForm(makeProfile({ id: 'u1', name: 'Later', contact: '0999' }));
     expect(field(NAME).value).toBe('Typed');
-    expect(field(CONTACT).value).toBe('Typed contact');
+    expect(field(PHONE).value).toBe('089-000-0000');
   });
 
   it('keeps a cleared field empty when the saved values change', async () => {
-    await render(profile());
-    await type(CONTACT, '');
-    await render(profile({ contact: '0999' }));
-    expect(field(CONTACT).value).toBe('');
+    await renderForm(makeProfile());
+    await type(PHONE, '');
+    await renderForm(makeProfile({ phone: '0999', contact: '0999' }));
+    expect(field(PHONE).value).toBe('');
   });
 
-  it('keeps what the User typed while the saved values stay the same', async () => {
-    await render(profile());
+  it('updates only the fields that the User has not changed', async () => {
+    await renderForm(makeProfile());
     await type(NAME, 'Typed');
-    await render(profile());
+    await renderForm(makeProfile({ phone: '0888', contact: '0888' }));
     expect(field(NAME).value).toBe('Typed');
-  });
-
-  it('updates only the field that the User has not changed', async () => {
-    await render(profile());
-    await type(NAME, 'Typed');
-    await render(profile({ contact: '0999' }));
-    await render(profile({ name: 'Saved', contact: '0888' }));
-    expect(field(NAME).value).toBe('Typed');
-    expect(field(CONTACT).value).toBe('0888');
+    expect(field(PHONE).value).toBe('0888');
   });
 
   it("shows another User's values and drops typed text", async () => {
-    await render(profile({ id: 'u1' }));
+    await renderForm(makeProfile({ id: 'u1' }));
     await type(NAME, 'Typed');
-    await type(CONTACT, 'Typed contact');
-    await render(profile({ id: 'u2', name: 'Bo', contact: '@bo' }));
+    await type(LINE_ID, 'TypedLine');
+    await renderForm(
+      makeProfile({
+        id: 'u2',
+        name: 'Bo',
+        phone: '',
+        contact: '@bo',
+        email: 'bo@example.com',
+      }),
+    );
     expect(field(NAME).value).toBe('Bo');
-    expect(field(CONTACT).value).toBe('@bo');
-  });
-
-  it('drops typed text on sign-out, even when the saved values stay the same', async () => {
-    await render(profile({ id: 'u1' }));
-    await type(NAME, 'Typed');
-    await render(profile({ id: undefined }), true);
-    await render(profile({ id: 'u1' }));
-    expect(field(NAME).value).toBe('Ann');
+    expect(field(LINE_ID).value).toBe('@bo');
+    expect(field(EMAIL).value).toBe('bo@example.com');
   });
 
   it('follows the saved values again after a save', async () => {
-    await render(profile());
+    await renderForm(makeProfile());
     await type(NAME, '  Bea ');
-    await type(CONTACT, ' 0812345678 ');
+    await type(PHONE, ' 0812345678 ');
     await submit();
     expect(field(NAME).value).toBe('Bea');
-    expect(field(CONTACT).value).toBe('0812345678');
-    await render(profile({ name: 'Bea', contact: '0812345678' }));
-    await render(profile({ name: 'Cleo', contact: '@cleo' }));
+    expect(field(PHONE).value).toBe('0812345678');
+    await renderForm(
+      makeProfile({ name: 'Cleo', phone: '', contact: '@cleo' }),
+    );
     expect(field(NAME).value).toBe('Cleo');
-    expect(field(CONTACT).value).toBe('@cleo');
+    expect(field(LINE_ID).value).toBe('@cleo');
   });
 
-  it('shows the kept name after a save with a blank name', async () => {
-    await render(profile());
-    await type(NAME, '   ');
-    await submit();
-    expect(field(NAME).value).toBe('Ann');
-  });
-
-  it('saves trimmed details, shows Saved, then goes back to the label', async () => {
-    vi.useFakeTimers();
-    await render(profile());
+  it('saves trimmed details, calls updateProfile, showToast, and onSaved', async () => {
+    await renderForm(makeProfile());
     await type(NAME, '  Bea ');
-    await type(CONTACT, ' 0812345678 ');
+    await type(PHONE, ' 0812345678 ');
+    await type(LINE_ID, ' bea_line ');
+    await type(EMAIL, ' bea@example.com ');
     await submit();
+
     expect(updateProfile).toHaveBeenCalledExactlyOnceWith({
       name: 'Bea',
-      contact: '0812345678',
       phone: '0812345678',
+      contact: '0812345678 · LINE: bea_line',
+      email: 'bea@example.com',
     });
-    expect(showToast).toHaveBeenCalledWith('Profile details saved');
-    expect(saveButton().textContent).toBe('Saved');
-    await act(async () => vi.advanceTimersByTime(1799));
-    expect(saveButton().textContent).toBe('Saved');
-    await act(async () => vi.advanceTimersByTime(2));
-    expect(saveButton().textContent).toBe('Save contact details');
+    expect(showToast).toHaveBeenCalledOnce();
+    expect(onSaved).toHaveBeenCalledOnce();
   });
 
-  it('keeps the saved name when the name is blank and drops an empty contact', async () => {
-    await render(profile());
+  it('keeps the saved name when blank and clears empty phone and LINE ID', async () => {
+    await renderForm(makeProfile());
     await type(NAME, '   ');
-    await type(CONTACT, '');
+    await type(PHONE, '');
+    await type(LINE_ID, '');
     await submit();
+
     expect(updateProfile).toHaveBeenCalledWith({
       name: 'Ann',
+      phone: '',
       contact: undefined,
     });
+    expect(field(NAME).value).toBe('Ann');
   });
 
-  it('does not set a phone for a LINE ID', async () => {
-    await render(profile());
-    await type(CONTACT, '@line');
+  it('blocks submit on invalid email and recovers on valid submit', async () => {
+    await renderForm(makeProfile());
+    await type(EMAIL, 'bad-email');
     await submit();
+
+    expect(updateProfile).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+
+    await type(EMAIL, 'valid@example.com');
+    await submit();
+
     expect(updateProfile).toHaveBeenCalledWith({
       name: 'Ann',
-      contact: '@line',
+      phone: '081-234-5678',
+      contact: '081-234-5678',
+      email: 'valid@example.com',
     });
+    expect(onSaved).toHaveBeenCalledOnce();
   });
+});
 
-  it('shows the form again with the new saved values after a save', async () => {
-    await render(profile());
-    await type(NAME, 'Bea');
-    await submit();
-    await render(profile({ name: 'Bea' }));
-    expect(field(NAME).value).toBe('Bea');
-    expect(field(CONTACT).value).toBe('081-234-5678');
-  });
+describe('ProfileContactPage', () => {
+  it('shows a sign-in prompt linking to /login when signed out', async () => {
+    mockAuth.user = null;
+    await renderPage();
 
-  it('shows a sign-in prompt and no form when signed out', async () => {
-    await render(profile(), true);
     expect(container.querySelector('form')).toBeNull();
-    expect(container.textContent).toContain('Sign in to sync your profile');
+    const loginLink = container.querySelector(
+      'a[href="/login?redirect=%2Fprofile%2Fcontact"]',
+    );
+    expect(loginLink).not.toBeNull();
+    const backLink = container.querySelector('a[href="/profile"]');
+    expect(backLink).not.toBeNull();
   });
 
-  it('shows the saved values again after sign-in', async () => {
-    await render(profile(), true);
-    await render(profile(), false);
-    expect(field(NAME).value).toBe('Ann');
+  it('navigates back to /profile after saving changes', async () => {
+    await renderPage();
+
+    await type(NAME, 'Por');
+    await submit();
+
+    expect(mockStore.updateProfile).toHaveBeenCalledWith({
+      name: 'Por',
+      phone: '081-234-5678',
+      contact: '081-234-5678',
+    });
+    expect(mockStore.showToast).toHaveBeenCalledOnce();
+    expect(
+      container.querySelector('[data-testid="profile-home"]'),
+    ).not.toBeNull();
   });
 });

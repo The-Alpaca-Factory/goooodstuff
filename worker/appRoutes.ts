@@ -17,6 +17,8 @@ export const APP_ROUTES = [
   '/bookings',
   '/notifications',
   '/profile',
+  '/profile/contact',
+  '/profile/saved',
   '/host',
   '/host/studio',
   '/host/verify',
