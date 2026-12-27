@@ -272,6 +272,7 @@ A deploy runs the quality gate and the `Migrations` workflow in parallel, and it
 ### Roll back production
 
 - Fast: `bunx wrangler rollback --env production` returns the Worker to the previous version.
+- Limit: no rollback, on dev or production, can go back past the deploy that added the `TaskRunner` Durable Object class (#884, ADR 0024). Fix an older problem with a revert commit that keeps the class, its export in `worker/index.ts` and `migrations` in `wrangler.jsonc`.
 - Durable: run `Deploy production` with the previous tag.
 - Migrations never roll back automatically. Fix a bad migration with a new forward migration.
 

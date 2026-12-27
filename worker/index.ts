@@ -27,6 +27,9 @@ import { handleSlipCheckBatch, type SlipCheckMessage } from './slipCheck';
 import { STUDIOS_PREFIX, handleStudioRequest } from './studio';
 import type { Env } from './types';
 
+// Cloudflare finds the Durable Object class by this export
+export { TaskRunner } from './taskRunner';
+
 const API_PREFIX = '/api/';
 
 async function route(req: Request, env: Env, ctx: ExecutionContext) {

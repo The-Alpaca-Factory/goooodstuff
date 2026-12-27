@@ -1,0 +1,7 @@
+{
+  "name": "task-runner-runtime-test",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-07",
+  "compatibility_flags": ["nodejs_als"],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TaskRunner"] }],
+}

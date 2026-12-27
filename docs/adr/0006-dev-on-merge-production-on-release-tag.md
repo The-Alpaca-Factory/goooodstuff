@@ -23,6 +23,6 @@ This replaces the Environments section of ADR 0005, where every push to `main` d
 
 Each deploy applies migrations, then builds and deploys the frontend. For a short time the new schema runs under the old frontend, so migrations must stay backward-compatible (`AGENTS.md` rule 7).
 
-- **Fast rollback**: `wrangler rollback --env <dev|production>`.
+- **Fast rollback**: `wrangler rollback --env <dev|production>`. It cannot go back past the deploy that added the `TaskRunner` Durable Object class (ADR 0024). Fix an older problem with a revert commit that keeps the class.
 - **Durable rollback**: for production, run `Deploy production` with the previous tag.
 - **Migrations**: never roll back automatically. Fix a bad migration with a new forward migration.
