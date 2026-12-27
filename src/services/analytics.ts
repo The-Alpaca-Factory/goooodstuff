@@ -2,7 +2,7 @@ import { sanitizeCapture, sanitizeProps } from '../utils/analyticsSanitize';
 import { isHandledError } from '../utils/handledErrors';
 import { scrubDeep } from '../utils/scrubPii';
 import { detectStandalone } from '../pwa/installState';
-import { readStoredAuthUserId } from '../lib/storedAuthUser';
+import { readSignedInStoredUserId } from '../lib/staleAuthAnswers';
 
 export type AnalyticsEvent =
   | 'discover_viewed'
@@ -29,6 +29,7 @@ export type AnalyticsEvent =
   | 'notification_opened'
   | 'app_update_applied'
   | 'schedule_shared'
+  | 'schedule_text_copied'
   | 'studio_schedule_viewed';
 
 export type AnalyticsProps = {
@@ -329,7 +330,7 @@ const analytics = createAnalytics({
   isWebdriver: typeof navigator !== 'undefined' && navigator.webdriver === true,
   errorsWithoutConsent: POSTHOG_ENV === 'dev',
   origin: typeof window === 'undefined' ? '' : window.location.origin,
-  storedUserId: () => readStoredAuthUserId(),
+  storedUserId: () => readSignedInStoredUserId(),
   load: loadPostHog,
 });
 

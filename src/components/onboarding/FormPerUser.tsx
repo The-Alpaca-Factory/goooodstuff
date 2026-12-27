@@ -1,6 +1,6 @@
 import { useCallback, useState, type ComponentType } from 'react';
 import { useLocation } from 'react-router-dom';
-import { readStoredAuthUserId } from '../../lib/storedAuthUser';
+import { readSignedInStoredUserId } from '../../lib/staleAuthAnswers';
 import { useAuthSession } from '../../store/auth';
 import {
   readOnboardingDraft,
@@ -25,7 +25,7 @@ export function FormPerUser({
 }) {
   const { user } = useAuthSession();
   // No User with a saved session means not read yet, or no connection: not a sign-out
-  const userId = user?.id ?? readStoredAuthUserId();
+  const userId = user?.id ?? readSignedInStoredUserId();
   const draft = readOnboardingDraft(useLocation().state);
   const [owner, setOwner] = useState(() => {
     const id = draft?.userId ?? userId;

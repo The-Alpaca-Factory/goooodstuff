@@ -1,4 +1,4 @@
-import { storageWorks } from './staleAuthAnswers';
+import { authSavesSession } from './staleAuthAnswers';
 import { authStorageKey, readStoredAuthUserId } from './storedAuthUser';
 
 export const STORAGE_SYNC_WAIT_MS = 500;
@@ -14,7 +14,7 @@ export function waitForStoredAuthUser(
   const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
   if (!authStorageKey(url ?? '')) return null;
   const stored = readStoredAuthUserId();
-  if (stored === userId || (stored === null && !storageWorks())) return null;
+  if (stored === userId || !authSavesSession()) return null;
   let limitPassed = false;
   const cancel = () => {
     clearTimeout(timer);

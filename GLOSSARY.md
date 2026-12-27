@@ -231,6 +231,12 @@ _Avoid_: Receipt, Payment proof
 Money the **Host** sends back to a **Guest** outside Goooodstuff, then marks as done. Goooodstuff never holds or moves **Guest** money.
 _Avoid_: Chargeback, Platform refund
 
+### AI features
+
+**AI Credit**:
+The unit that pays for one AI feature run by a **Host**, such as a schedule import. A **Host** with an **Approved** **Studio** gets 10 each calendar month (Asia/Bangkok), plus any a **Platform Admin** grants. Monthly ones are used first and unused ones expire; granted ones carry over. A schedule import spends one only when it finds an upcoming date. AI Credits are not money and cannot be bought.
+_Avoid_: Token, Quota, Coin
+
 ## Thai terms
 
 The Thai word for each term that people see in the app. Use these words in every Thai message, so one thing has one name on every screen. Terms that people never see, such as **PromptPay Target**, have no Thai word. Stored values stay in English.
@@ -327,6 +333,12 @@ My Bookings tabs: Upcoming = กำลังจะถึง, Completed = เส�
 | Non-refundable          | ไม่สามารถยกเลิกหรือขอคืนเงินได้                  |
 
 Short forms, only for a small chip such as on a Host Listing card: Free Cancellation (24h) = ยกเลิกฟรีก่อนเริ่ม >24 ชม., 48-hour Reschedule = เลื่อนรอบได้ ≥48 ชม., Non-refundable = ยกเลิก/คืนเงินไม่ได้.
+
+### AI features
+
+| English   | Thai     |
+| --------- | -------- |
+| AI Credit | เครดิต AI |
 
 ### Stays in English
 

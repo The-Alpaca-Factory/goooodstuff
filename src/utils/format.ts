@@ -162,6 +162,23 @@ export function formatDayMonth(iso: string, language: Language): string {
   return d ? dayAndMonth(d, language) : iso;
 }
 
+// "1–31 Jan", "15 Jan – 14 Feb" or "3 Jan", with no years
+export function formatDayRange(
+  fromIso: string,
+  toIso: string,
+  language: Language,
+): string {
+  const from = utcCalendarDate(fromIso);
+  const to = utcCalendarDate(toIso);
+  if (!from || !to) return `${fromIso} – ${toIso}`;
+  const { months } = TEXT[language];
+  const end = `${to.getUTCDate()} ${months[to.getUTCMonth()]}`;
+  if (fromIso === toIso) return end;
+  return fromIso.slice(0, 7) === toIso.slice(0, 7)
+    ? `${from.getUTCDate()}–${end}`
+    : `${from.getUTCDate()} ${months[from.getUTCMonth()]} – ${end}`;
+}
+
 export function formatSessionBadge(
   dateIso: string,
   time: string,

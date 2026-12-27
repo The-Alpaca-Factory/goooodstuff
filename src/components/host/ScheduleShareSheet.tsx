@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
+import { ScheduleTextView } from './ScheduleTextView';
+
+const FOCUSABLE =
+  'button:not(:disabled), input, a[href], [tabindex]:not([tabindex="-1"])';
+
+interface ScheduleShareSheetProps {
+  slug: string;
+  onShareLink: () => void;
+  // Must be stable, or the focus moves on every render
+  onClose: () => void;
+}
+
+export function ScheduleShareSheet({
+  slug,
+  onShareLink,
+  onClose,
+}: ScheduleShareSheetProps) {
+  const { t } = useHostDashboardTranslation();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [view, setView] = useState<'menu' | 'text'>('menu');
+  const focusTitle = useCallback(() => titleRef.current?.focus(), []);
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const items = [
+        ...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
+      ];
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      // The title has the focus first, and it is not one of the items
+      const outside = !items.includes(active as HTMLElement);
+      if (e.shiftKey && (active === first || outside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      previous?.focus?.();
+    };
+  }, [onClose]);
+
+  // After the effect above, so it saves the opener before the focus moves in
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, [view]);
+
+  const rows = [
+    {
+      title: t('scheduleShare.link'),
+      hint: t('scheduleShare.linkHint'),
+      onClick: () => {
+        onShareLink();
+        onClose();
+      },
+    },
+    {
+      title: t('scheduleShare.text'),
+      hint: t('scheduleShare.textHint'),
+      onClick: () => setView('text'),
+    },
+  ];
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[60] flex justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="schedule-share-title"
+    >
+      <div className="relative flex h-full w-full max-w-md items-end">
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={t('common:close')}
+          onClick={onClose}
+          className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
+        />
+        <div
+          ref={panelRef}
+          className="relative z-10 max-h-[90dvh] w-full overflow-y-auto rounded-t-[28px] bg-background px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl"
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('scheduleShare.close')}
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-foreground transition active:scale-95"
+          >
+            <X size={17} aria-hidden="true" />
+          </button>
+          <h2
+            id="schedule-share-title"
+            ref={titleRef}
+            tabIndex={-1}
+            className="gs-title pr-10 text-[26px] text-foreground outline-none"
+          >
+            {t(
+              view === 'menu'
+                ? 'scheduleShare.title'
+                : 'scheduleShare.textTitle',
+            )}
+          </h2>
+          {view === 'menu' ? (
+            <ul className="mt-4 space-y-2">
+              {rows.map((row) => (
+                <li key={row.title}>
+                  <button
+                    type="button"
+                    onClick={row.onClick}
+                    className="w-full rounded-2xl border border-border bg-card px-4 py-3 text-left transition hover:bg-secondary active:scale-[0.99]"
+                  >
+                    <span className="block text-[14px] font-bold text-foreground">
+                      {row.title}
+                    </span>
+                    <span className="block text-[12px] text-muted-foreground">
+                      {row.hint}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ScheduleTextView slug={slug} onFocusLost={focusTitle} />
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

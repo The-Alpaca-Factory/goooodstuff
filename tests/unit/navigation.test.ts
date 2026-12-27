@@ -172,11 +172,12 @@ describe('Studio Schedule origins', () => {
     );
   });
 
-  it('reads the URL only for a Studio Schedule and only with no state', () => {
+  it('reads the URL only with no state', () => {
     const search = `?from=${encodeURIComponent(studio)}`;
     expect(getListingOrigin(null, search)).toBe(studio);
     expect(getListingOrigin({ from: '/bookings' }, search)).toBe('/bookings');
-    expect(getListingOrigin(null, '?from=%2Fhost')).toBe('/discover');
+    expect(getListingOrigin(null, '?from=%2Fhost')).toBe('/host');
+    expect(getListingOrigin(null, '?from=%2Fadmin')).toBe('/discover');
   });
 
   it('gives a Studio Schedule its origin back in state', () => {
@@ -198,13 +199,20 @@ describe('Studio Schedule origins', () => {
     expect(getScheduleOrigin({ from: '/listings/a/book' })).toBe('/discover');
   });
 
-  it('adds only a Studio Schedule origin to a sign-in return URL', () => {
-    const url = '/listings/wheel-1/book?sessionId=s1';
-    expect(withOriginParam(url, '/host')).toBe(url);
-    const marked = withOriginParam(url, fromListing);
-    const search = marked.slice(marked.indexOf('?'));
-    expect(getListingOrigin(null, search)).toBe(fromListing);
-    expect(new URLSearchParams(search).get('sessionId')).toBe('s1');
+  it.each(['/profile', '/bookings', '/host', fromListing] as const)(
+    'adds %s to a sign-in return URL',
+    (origin) => {
+      const url = '/listings/wheel-1/book?sessionId=s1';
+      const marked = withOriginParam(url, origin);
+      const search = marked.slice(marked.indexOf('?'));
+      expect(getListingOrigin(null, search)).toBe(origin);
+      expect(new URLSearchParams(search).get('sessionId')).toBe('s1');
+    },
+  );
+
+  it('leaves a sign-in return URL as it is for Discover', () => {
+    const url = '/listings/wheel-1/book';
+    expect(withOriginParam(url, '/discover')).toBe(url);
   });
 });
 

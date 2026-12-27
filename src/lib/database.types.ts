@@ -5,7 +5,21 @@ export type Database = {
   
   "public": {
           Tables: {
-            "booking_promptpay_targets": {
+            "ai_credit_ledger": {
+                  Row: {
+                    "created_at": string,"credit_spent": boolean | null,"credits": number | null,"expires_at": string | null,"feature": string,"id": string,"kind": string,"neurons_reserved": number | null,"neurons_used": number | null,"settled_at": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"credit_spent"?: boolean | null,"credits"?: number | null,"expires_at"?: string | null,"feature"?: string,"id"?: string,"kind": string,"neurons_reserved"?: number | null,"neurons_used"?: number | null,"settled_at"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"credit_spent"?: boolean | null,"credits"?: number | null,"expires_at"?: string | null,"feature"?: string,"id"?: string,"kind"?: string,"neurons_reserved"?: number | null,"neurons_used"?: number | null,"settled_at"?: string | null,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"booking_promptpay_targets": {
                   Row: {
                     "booking_id": string,"created_at": string,"target": string,"target_type": string
                   }
@@ -357,7 +371,12 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "assert_booking_rate_limit":
+            "ai_credit_balance":
+{ Args: { "p_now": string,"p_user_id": string }; Returns: {
+              "credits_left": number,"granted_left": number,"monthly_total": number,"reset_date": string
+            }[]
+                           },
+"assert_booking_rate_limit":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
 "backfill_booking_promptpay_targets":
@@ -903,6 +922,11 @@ isOneToOne: false
 "mark_notification_read":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"my_ai_credits":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "credits_left": number,"granted_left": number,"monthly_total": number,"reset_date": string
+            }[]
+                           },
 "my_booked_studio_ids":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -918,6 +942,16 @@ isOneToOne: false
 "record_listing_promptpay_qr":
 { Args: { "p_listing_id": string }; Returns: undefined
                            },
+"reserve_ai_credit":
+{ Args: { "p_daily_neuron_budget": number,"p_reserve_neurons": number,"p_user_id": string }; Returns: {
+              "credits_left": number,"reservation_id": string
+            }[]
+                           },
+"reserve_ai_credit_at":
+{ Args: { "p_daily_neuron_budget": number,"p_now": string,"p_reserve_neurons": number,"p_user_id": string }; Returns: {
+              "credits_left": number,"reservation_id": string
+            }[]
+                           },
 "resolve_booking_selected_options":
 { Args: { "p_listing_pricing_options": Json,"p_selected_options": Json }; Returns: {
               "selected_options": Json,"subtotal": number,"total_seats": number
@@ -925,6 +959,12 @@ isOneToOne: false
                            },
 "save_push_subscription":
 { Args: { "p_auth": string,"p_device_label"?: string,"p_endpoint": string,"p_p256dh": string }; Returns: undefined
+                           },
+"settle_ai_credit":
+{ Args: { "p_neurons_used"?: number,"p_reservation_id": string,"p_spend_credit": boolean }; Returns: number
+                           },
+"settle_ai_credit_at":
+{ Args: { "p_neurons_used": number,"p_now": string,"p_reservation_id": string,"p_spend_credit": boolean }; Returns: number
                            },
 "slip_ref_active_elsewhere":
 { Args: { "p_except_booking_id"?: string,"p_provider_ref": string }; Returns: boolean

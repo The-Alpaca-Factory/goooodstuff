@@ -9,9 +9,12 @@ import { isInvalidAuthSessionError } from '../utils/authSessionError';
 import { clearCheckoutSignIn } from '../checkout/checkout';
 import { track } from '../services/analytics';
 import { isEmailLinkSignIn } from '../utils/emailLinkSignIn';
-import { authStorageKey, readStoredAuthUserId } from '../lib/storedAuthUser';
+import { authStorageKey } from '../lib/storedAuthUser';
 import { waitForStoredAuthUser } from '../lib/storedAuthWait';
-import { storageWorks } from '../lib/staleAuthAnswers';
+import {
+  authSavesSession,
+  readSignedInStoredUserId,
+} from '../lib/staleAuthAnswers';
 
 // Read when the module loads, before supabase-js clears the tokens from the URL
 const OPENED_FROM_EMAIL_LINK =
@@ -48,9 +51,9 @@ export interface AuthSessionEnv {
 export const SESSION_WAIT_MS = 3000;
 
 const realEnv: AuthSessionEnv = {
-  storedUserId: () => readStoredAuthUserId(),
+  storedUserId: () => readSignedInStoredUserId(),
   waitForStoredUser: waitForStoredAuthUser,
-  keepsOwnSession: () => typeof window !== 'undefined' && !storageWorks(),
+  keepsOwnSession: () => typeof window !== 'undefined' && !authSavesSession(),
   onRetrySignal: onRecoverySignal,
 };
 
@@ -81,7 +84,7 @@ export function startAuthSession(
   // True while another User's sign-in waits for storage, which may drop the earlier session first
   let signInWaits = false;
 
-  // Read first: keepsOwnSession() writes to storage. With blocked storage, nothing saved says nothing.
+  // Read first: keepsOwnSession() can write to storage before the client is made. With blocked storage, nothing saved says nothing.
   const sessionDropped = () =>
     !signInWaits && !env.storedUserId() && !(env.keepsOwnSession?.() ?? false);
 
