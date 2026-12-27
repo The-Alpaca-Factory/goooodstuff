@@ -160,6 +160,43 @@ describe('toDrafts', () => {
     ]);
   });
 
+  it('reports a class whose time it cannot read, beside its readable ones', () => {
+    const value = reading({
+      entries: [entry({ times: ['10:00', '7-9 pm'], dates: ['12-20'] })],
+    });
+    const drafts = toDrafts(value, '2026-12-10');
+    expect(drafts.sessions).toHaveLength(1);
+    expect(drafts.titlesWithoutTime).toEqual(['Clay Night']);
+  });
+
+  it('keeps a mark that only the second copy of a Session has', () => {
+    const value = reading({
+      entries: [
+        entry({ dates: ['12-20'] }),
+        entry({ dates: ['12-20'], timeUnclear: true }),
+      ],
+    });
+    expect(toDrafts(value, '2026-12-10').sessions).toMatchObject([
+      { unclear: true, reason: 'AM or PM not clear' },
+    ]);
+  });
+
+  it('marks a date with no printed year that lands far ahead', () => {
+    const value = reading({
+      month: 11,
+      entries: [entry({ dates: ['11-07'] })],
+    });
+    expect(toDrafts(value, '2026-12-27').sessions).toMatchObject([
+      { date: '2027-11-07', reason: 'date is more than six months ahead' },
+    ]);
+    const printed = reading({
+      month: 11,
+      year: 2027,
+      entries: [entry({ dates: ['11-07'] })],
+    });
+    expect(toDrafts(printed, '2026-12-27').sessions[0].unclear).toBe(false);
+  });
+
   it('reports a title with no start time and imports nothing for it', () => {
     const value = reading({
       entries: [entry({ title: 'Open Studio', times: [], dates: ['12-20'] })],
@@ -330,19 +367,28 @@ describe('schedule reading helpers', () => {
     );
   });
 
-  it('reads a trailing am or pm and rejects what it cannot place', () => {
-    const values = ['1:30 pm', '12:00 am', '12:30 p.m.', '9.00am', '13:00 pm'];
-    expect(values.map(normalizeTime)).toEqual([
-      '13:30',
-      '00:00',
-      '12:30',
-      '09:00',
-      '13:00',
-    ]);
-    expect(['14:00 am', '1:00-3:00 pm'].map(normalizeTime)).toEqual([
-      null,
-      null,
-    ]);
+  it('reads the am or pm that follows the start time', () => {
+    const values = {
+      '1:30 pm': '13:30',
+      '12:00 am': '00:00',
+      '12:30 p.m.': '12:30',
+      '9.00am': '09:00',
+      '13:00 pm': '13:00',
+      '11:00 am - 1:00 pm': '11:00',
+      '7:30 pm onwards': '19:30',
+      '10.00 น. - 12.00 น.': '10:00',
+      '13.00 น. เป็นต้นไป': '13:00',
+      '7:00 pm เป็นต้นไป': '19:00',
+      '18:00 Jam Night': '18:00',
+    };
+    expect(Object.keys(values).map(normalizeTime)).toEqual(
+      Object.values(values),
+    );
+  });
+
+  it('does not guess when am or pm only comes later, or is not possible', () => {
+    const values = ['1:00-3:00 pm', '7-9 pm', '7:00 ถึง 9:00 pm', '14:00 am'];
+    expect(values.map(normalizeTime)).toEqual([null, null, null, null]);
   });
 
   it('reads JSON inside a code fence and rejects other answers', () => {

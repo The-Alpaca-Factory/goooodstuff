@@ -160,6 +160,8 @@ const DAY_MS = 86_400_000;
 const MIN_COLUMN_AGREEMENT = 3;
 // A date without a year this far back is read as next year, not as a past date.
 const PAST_GRACE_DAYS = 31;
+// Without a printed year, a date further ahead than this may be one that already passed.
+const FAR_AHEAD_DAYS = 183;
 // A heading year that is over, with the date this close ahead, is most likely the year before's typo
 const HEADING_SLIP_DAYS = 62;
 
@@ -227,9 +229,14 @@ function resolveDate(token: string, reading: ScheduleReading, today: string) {
     yearDoubt = heading !== null;
   }
   if (!date) return null;
+  const farAhead =
+    !printedYear &&
+    heading === null &&
+    Date.parse(date) - Date.parse(today) > FAR_AHEAD_DAYS * DAY_MS;
   return {
     date,
     relative: false,
+    farAhead,
     yearDoubt,
     weekday: weekday && weekdayKey(weekday),
   };
@@ -237,16 +244,18 @@ function resolveDate(token: string, reading: ScheduleReading, today: string) {
 
 export function normalizeTime(value: string) {
   const text = value.trim().toLowerCase();
-  const match = /^(\d{1,2})[:.;](\d{2})/.exec(text);
+  const match = /^(\d{1,2})[:.;](\d{2})(?:\s*([ap])\.?m\.?(?![a-z]))?/.exec(
+    text,
+  );
   if (!match) return null;
   let hour = Number(match[1]);
-  const minute = match[2];
-  const half = /([ap])\.?m\.?$/.exec(text)?.[1];
+  const [, , minute, half] = match;
   if (half) {
-    // In a range such as "1:00-3:00 pm" the suffix belongs to the end, so the start is unknown.
-    if (/\d\s*(?:-|–|to)\s*\d/.test(text)) return null;
     if (hour === 0 || (half === 'a' && hour > 12)) return null;
     if (hour <= 12) hour = (hour % 12) + (half === 'p' ? 12 : 0);
+  } else if (/(?<![a-z])[ap]\.?m\.?(?![a-z])/.test(text)) {
+    // "1:00-3:00 pm": the suffix may or may not cover the start, so do not guess.
+    return null;
   }
   if (hour > 23 || Number(minute) > 59) return null;
   return `${String(hour).padStart(2, '0')}:${minute}`;
@@ -350,7 +359,19 @@ export function toDrafts(
   ) => {
     const key = sessionKey(title, date, startTime);
     if (date < today) return onPast?.(key);
-    if (sessions.has(key)) return;
+    const same = sessions.get(key);
+    if (same) {
+      // A doubt from either copy stands.
+      if (reasons.length > 0) {
+        const all = new Set([...(same.reason?.split(', ') ?? []), ...reasons]);
+        sessions.set(key, {
+          ...same,
+          unclear: true,
+          reason: [...all].join(', '),
+        });
+      }
+      return;
+    }
     if (sessions.size >= SCHEDULE_MAX_SESSIONS) {
       throw new ScheduleTooLargeError(true);
     }
@@ -404,6 +425,7 @@ export function toDrafts(
       if (resolved.yearDoubt) {
         reasons.push('year in the heading does not match the date');
       }
+      if (resolved.farAhead) reasons.push('date is more than six months ahead');
       if (resolved.weekday && resolved.weekday !== weekdayOf(resolved.date)) {
         reasons.push('weekday does not match the date');
       }
@@ -451,8 +473,11 @@ export function toDrafts(
     }
   }
 
+  // A time that cannot be read is reported too, so its class does not just vanish.
   const untimed = entries
-    .filter((entry) => !entry.times.some(normalizeTime))
+    .filter(
+      (entry) => entry.times.length === 0 || !entry.times.every(normalizeTime),
+    )
     .map((entry) => entry.title);
   const titles = new Map(
     [...reading.titlesWithoutTime, ...untimed].map((title) => [
