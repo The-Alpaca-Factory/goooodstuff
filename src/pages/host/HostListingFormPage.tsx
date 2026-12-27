@@ -37,6 +37,7 @@ import {
   useListingForm,
 } from '../../components/host/useListingForm';
 import {
+  ScheduleImport,
   ScheduleImportRow,
   type ImportedDatesRecord,
   type WorkshopImport,
@@ -74,6 +75,7 @@ import {
 } from '../../../shared/utils/navigation';
 import type {
   Listing,
+  ListingScheduleConfig,
   ListingStatus,
   PromptPayQrConfig,
   StudioVerificationStatus,
@@ -621,6 +623,7 @@ function ListingFormScreen({
   } = useListingForm({
     existingListing,
     isEditMode,
+    includeHostProfile,
     activeStudio: formStudio,
     validationContext,
     setSubmitError,
@@ -670,6 +673,25 @@ function ListingFormScreen({
       clearListingErrors(form, 'sessionTimes');
     }
     setWorkshopImport(imported);
+  };
+
+  const changeSchedule = (
+    nextTimes: Record<string, string[]>,
+    nextConfig: ListingScheduleConfig,
+  ) => {
+    noteRemovedSessionTimes(
+      Object.entries(form.state.values.sessionTimes).flatMap(
+        ([dateIso, times]) =>
+          times
+            .filter((time) => !nextTimes[dateIso]?.includes(time))
+            .map((time) => `${dateIso}|${time}`),
+      ),
+    );
+    form.setFieldValue('sessionTimes', nextTimes, { dontValidate: true });
+    form.setFieldValue('scheduleConfig', nextConfig, { dontValidate: true });
+    if (Object.values(nextTimes).some((times) => times.length > 0)) {
+      clearListingErrors(form, 'sessionTimes');
+    }
   };
 
   const formSubmitting = useSelector(form.store, (state) => state.isSubmitting);
@@ -1065,6 +1087,16 @@ function ListingFormScreen({
               form={form}
               existingSessions={existingListing?.sessions}
               isEditMode={isEditMode}
+              importSlot={
+                isEditMode && importEnabled ? (
+                  <ScheduleImport
+                    approved={studioVerificationStatus === 'approved'}
+                    getSchedule={() => form.state.values}
+                    onChange={changeSchedule}
+                    onImported={noteImported}
+                  />
+                ) : undefined
+              }
             />
           </div>
 

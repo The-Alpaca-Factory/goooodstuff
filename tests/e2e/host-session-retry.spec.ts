@@ -38,6 +38,14 @@ const at = (days: number, time = '10:00') => {
   return new Date(`${date}T${time}:00+07:00`).toISOString();
 };
 
+const format12Hour = (hhmm: string) => {
+  const [hStr, mStr] = hhmm.split(':');
+  const h = Number(hStr);
+  const period = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${mStr} ${period}`;
+};
+
 // "Fri 15 Jan", the start of the label of a date in the editor
 const label = (iso: string) => {
   const d = new Date(Date.parse(iso) + 7 * HOUR);
@@ -197,7 +205,7 @@ test.describe('Saving Sessions again in the same form', () => {
     );
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`/host/${slug}/edit?step=2`);
+    await page.goto(`/host/${slug}/edit?step=dates`);
     await expect(page.getByText('Scheduled sessions')).toBeVisible();
     return page;
   }
@@ -216,27 +224,44 @@ test.describe('Saving Sessions again in the same form', () => {
     for (let i = 0; i < Math.abs(months); i++) await arrow.click();
     await page
       .getByLabel('Month calendar')
-      .getByRole('button', { name: new RegExp(`^${label(iso)}\\b`) })
+      .getByRole('button', { name: String(date.getUTCDate()), exact: true })
       .click();
-    const time = page.getByRole('button', {
-      name: bangkok(iso).time,
-      exact: true,
-    });
-    if ((await time.getAttribute('aria-pressed')) !== 'true') {
-      await time.click();
-    }
-    await page.getByRole('button', { name: /^Apply / }).click();
+    await page.getByRole('button', { name: 'Add time', exact: true }).click();
+    await page
+      .getByRole('button', {
+        name: format12Hour(bangkok(iso).time),
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole('button', { name: 'Apply times', exact: true })
+      .click();
   }
 
-  const remove = (page: Page, iso: string) =>
-    page
+  const remove = async (page: Page, iso: string) => {
+    await page
+      .locator('[data-wizard-step="dates"] button')
+      .filter({ hasText: new RegExp(`^${label(iso)}\\s*\\(`) })
+      .click();
+    await page
       .getByRole('button', {
         name: new RegExp(`^Remove ${bangkok(iso).time} on ${label(iso)}`),
       })
       .click();
+  };
+
+  const goToPreview = async (page: Page) => {
+    // dates (10) -> pricing (11) -> discounts (12) -> preview (13)
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  };
+
+  const editSchedule = (page: Page) =>
+    page.getByRole('button', { name: 'Edit Schedule', exact: true }).click();
 
   const save = (page: Page) =>
-    page.getByRole('button', { name: 'SAVE CHANGES' }).click();
+    page.getByRole('button', { name: 'Save changes', exact: true }).click();
 
   const saved = async (page: Page) => {
     await save(page);
@@ -263,13 +288,21 @@ test.describe('Saving Sessions again in the same form', () => {
 
     await remove(page, a);
     await add(page, c);
+    await goToPreview(page);
     await failed(page);
     // A second failure in a row, with another new date
+    await editSchedule(page);
     await add(page, d);
+    await goToPreview(page);
     await failed(page);
+    await editSchedule(page);
     await remove(page, c);
-    await page.getByRole('button', { name: 'Decrease capacity' }).click();
     await add(page, a);
+    // Step 11: Pricing -> lower capacity from 6 to 5
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Decrease capacity' }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
     await page.unroute(removeRoute);
     await saved(page);
 
@@ -291,6 +324,7 @@ test.describe('Saving Sessions again in the same form', () => {
 
     await remove(page, a);
     await add(page, c);
+    await goToPreview(page);
     await saved(page);
 
     expect((await listing.sessions()).map((s) => s.status)).toEqual([
@@ -317,12 +351,15 @@ test.describe('Saving Sessions again in the same form', () => {
     });
 
     await add(page, c);
+    await goToPreview(page);
     await save(page);
     await expect(
       page.getByText('Could not connect. Check your connection and try again.'),
     ).toBeVisible();
     expect(await listing.saved()).toHaveLength(2);
+    await editSchedule(page);
     await remove(page, c);
+    await goToPreview(page);
     await saved(page);
 
     expect(await listing.saved()).toEqual([[a, 6]]);
@@ -341,6 +378,7 @@ test.describe('Saving Sessions again in the same form', () => {
     // Removed and added again. The untouched date stays gone
     await remove(page, a);
     await add(page, a);
+    await goToPreview(page);
     await saved(page);
 
     expect(await listing.saved()).toEqual([
@@ -366,15 +404,17 @@ test.describe('Saving Sessions again in the same form', () => {
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     await page.clock.install({ time: nine });
-    await page.goto(`/host/${listing.slug}/edit?step=2`);
+    await page.goto(`/host/${listing.slug}/edit?step=dates`);
     await expect(page.getByText('Scheduled sessions')).toBeVisible();
     const before = await listing.saved();
+    const datePills = page
+      .locator('[data-wizard-step="dates"] button')
+      .filter({ hasText: /\(\d+\)/ });
 
     await add(page, at(0, '10:00'));
-    await expect(page.getByText('2 sessions across 2 days')).toBeVisible();
+    await expect(datePills).toHaveCount(2);
+    await goToPreview(page);
     await page.clock.fastForward(2 * HOUR);
-    await page.getByRole('tab', { name: 'Fixed Dates' }).click();
-    await page.getByRole('button', { name: /3\. Policy/ }).click();
     await save(page);
     const passed = page.getByText(
       '10:00 today has already passed. Remove it to save.',
@@ -383,11 +423,14 @@ test.describe('Saving Sessions again in the same form', () => {
     expect(await listing.saved()).toEqual(before);
 
     await remove(page, at(0, '10:00'));
+    await expect(datePills).toHaveCount(1);
     await add(page, at(0, '10:00'));
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(
-      page.getByRole('alert').getByText('10:00 today has already passed.'),
+      page.getByRole('alert').getByText(/10:00 today has already passed\./),
     ).toBeVisible();
-    await expect(page.getByText('1 session across 1 day')).toBeVisible();
+    await remove(page, at(0, '10:00'));
+    await expect(datePills).toHaveCount(1);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
@@ -399,6 +442,7 @@ test.describe('Saving Sessions again in the same form', () => {
         path: path.join(SCREENSHOT_DIR, 'past-time-refused.png'),
       });
     }
+    await goToPreview(page);
     await saved(page);
     expect(await listing.saved()).toEqual(before);
     expect(errors).toEqual([]);

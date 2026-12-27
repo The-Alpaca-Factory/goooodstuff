@@ -188,7 +188,7 @@ test.describe('Listing Video (#550)', () => {
       },
       { key: SUPABASE_STORAGE_KEY, serialized: JSON.stringify(hostSession) },
     );
-    await page.goto(`/host/${listingSlug}/edit`);
+    await page.goto(`/host/${listingSlug}/edit?step=photos`);
 
     const link = page.getByLabel('Video link');
     await expect(link).toHaveValue(`https://www.tiktok.com/video/${TIKTOK_ID}`);
@@ -207,7 +207,15 @@ test.describe('Listing Video (#550)', () => {
       page.getByRole('button', { name: /Watch on Instagram/ }),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: 'SAVE CHANGES' }).click();
+    // Advance from photos (06) through discounts (12) to preview (13) to save
+    const nextBtn = page.getByRole('button', { name: 'Continue', exact: true });
+    for (let i = 0; i < 6; i += 1) {
+      await nextBtn.click();
+    }
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Save changes', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/host$/);
 
     const { data } = await adminClient

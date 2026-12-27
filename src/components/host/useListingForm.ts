@@ -24,6 +24,7 @@ import { hostErrorText } from '../../i18n/hostText';
 interface UseListingFormArgs {
   existingListing: Listing | undefined;
   isEditMode: boolean;
+  includeHostProfile?: boolean;
   activeStudio: StudioRow | null | undefined;
   validationContext: ListingValidationContext;
   setSubmitError: (value: string | null) => void;
@@ -40,6 +41,7 @@ interface UseListingFormArgs {
 export function useListingForm({
   existingListing,
   isEditMode,
+  includeHostProfile = false,
   activeStudio,
   validationContext,
   setSubmitError,
@@ -100,6 +102,7 @@ export function useListingForm({
     const dirty = (
       name:
         | 'categories'
+        | 'customCategoriesText'
         | 'useStudioLocation'
         | 'googleMapsUrl'
         | 'saveLocationAsStudioDefault'
@@ -122,16 +125,32 @@ export function useListingForm({
       );
     }
 
+    const studioCategories = normalizeListingCategories(
+      activeStudio.teaching_categories,
+    );
     if (!dirty('categories')) {
-      const studioCategories = normalizeListingCategories(
-        activeStudio.teaching_categories,
-      );
-      const categories =
-        studioCategories.length === 1 ? [studioCategories[0]] : [];
+      // Returning hosts skip Step 01 (categories), so inherit all Studio categories
+      const categories = includeHostProfile
+        ? studioCategories.length === 1
+          ? [studioCategories[0]]
+          : []
+        : studioCategories;
       form.setFieldValue('categories', categories, options);
       if (isYouthOptionRequired(categories)) {
         form.setFieldValue('youthAllowed', true, options);
       }
+    }
+    if (
+      !includeHostProfile &&
+      !dirty('customCategoriesText') &&
+      studioCategories.length === 0 &&
+      activeStudio.custom_categories?.length
+    ) {
+      form.setFieldValue(
+        'customCategoriesText',
+        activeStudio.custom_categories.join(', '),
+        options,
+      );
     }
 
     const studioHasLoc = hasStudioDefaultLocation(activeStudio);
@@ -141,7 +160,7 @@ export function useListingForm({
     if (!dirty('saveLocationAsStudioDefault')) {
       form.setFieldValue('saveLocationAsStudioDefault', !studioHasLoc, options);
     }
-  }, [form, isEditMode, activeStudio]);
+  }, [form, isEditMode, activeStudio, includeHostProfile]);
 
   // Fills once per opened Listing: a later read has a new object but must not replace what the Host typed
   const filledListingId = useRef<string | null>(null);

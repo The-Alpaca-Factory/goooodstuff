@@ -199,7 +199,7 @@ test.describe('Replacing the PromptPay QR of a Published Paid Listing', () => {
       return data!;
     };
 
-    await page.goto(`/host/${slug}/edit?step=3`);
+    await page.goto(`/host/${slug}/edit?step=preview`);
     const preview = page.getByAltText('Uploaded PromptPay QR preview');
     await expect(preview).toHaveAttribute('src', signedLinkTo(oldQrUrl));
     await page
@@ -208,7 +208,7 @@ test.describe('Replacing the PromptPay QR of a Published Paid Listing', () => {
     await expect(preview).not.toHaveAttribute('src', signedLinkTo(oldQrUrl));
     const newQrUrl = referenceOf((await preview.getAttribute('src'))!);
 
-    await page.getByRole('button', { name: 'SAVE CHANGES' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
     const dialog = page.getByRole('dialog', {
       name: 'Change your PromptPay QR?',
     });
@@ -240,7 +240,7 @@ test.describe('Replacing the PromptPay QR of a Published Paid Listing', () => {
       promptpay_target: '0812345678',
     });
 
-    await page.getByRole('button', { name: 'SAVE CHANGES' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
     await dialog.getByRole('button', { name: 'CONFIRM AND SAVE' }).click();
     await expect(page).toHaveURL(/\/host$/);
     expect(await savedQr()).toEqual({

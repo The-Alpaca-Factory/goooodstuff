@@ -181,12 +181,11 @@ test.describe('A Published Listing with only past Sessions', () => {
         .data;
     const sessionsBefore = await sessions();
 
-    await page.goto(`/host/${slug}/edit?step=2`);
+    await page.goto(`/host/${slug}/edit?step=dates`);
     const heading = page.getByText('Scheduled sessions');
     await expect(heading).toBeVisible();
-    await expect(page.getByText('1 session across 1 day')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Schedule & capacity' }),
+      page.getByRole('heading', { name: 'Dates & times' }),
     ).toBeVisible();
     // The other steps stay mounted and hidden, with their own "Required to publish"
     await expect(
@@ -194,7 +193,7 @@ test.describe('A Published Listing with only past Sessions', () => {
     ).toHaveCount(0);
     await shot('past-listing-schedule.png');
 
-    await page.goto(`/host/${slug}/edit?step=3`);
+    await page.goto(`/host/${slug}/edit?step=preview`);
     const preview = page.getByAltText('Uploaded PromptPay QR preview');
     await expect(preview).toHaveAttribute('src', signedLinkTo(oldQrUrl));
     await page
@@ -203,7 +202,9 @@ test.describe('A Published Listing with only past Sessions', () => {
     await expect(preview).not.toHaveAttribute('src', signedLinkTo(oldQrUrl));
     const newQrUrl = referenceOf((await preview.getAttribute('src'))!);
 
-    await page.getByRole('button', { name: 'SAVE CHANGES' }).click();
+    await page
+      .getByRole('button', { name: 'Save changes', exact: true })
+      .click();
     const dialog = page.getByRole('dialog', {
       name: 'Change your PromptPay QR?',
     });
@@ -215,10 +216,12 @@ test.describe('A Published Listing with only past Sessions', () => {
     await expect(page.getByText(`Past Class ${run}`)).toBeVisible();
     await shot('past-listing-saved.png');
 
-    await page.goto(`/host/${slug}/edit?step=3`);
+    await page.goto(`/host/${slug}/edit?step=preview`);
     await page.reload();
     await expect(preview).toHaveAttribute('src', signedLinkTo(newQrUrl));
-    await page.getByRole('button', { name: 'Back to Host Studio' }).click();
+    await page
+      .getByRole('button', { name: 'Save & exit', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/host$/);
 
     const { data: saved } = await admin
@@ -278,44 +281,51 @@ test.describe('A Published Listing with only past Sessions', () => {
         await page.screenshot({ path: path.join(SCREENSHOT_DIR, name) });
       }
     };
-    const locked = page.getByText(', past session, locked');
-    const removeDate = page.getByRole('button', {
-      name: /^Clear all sessions on/,
-    });
+    const locked = page.locator('[title="Past session, locked"]');
+    const datePills = page
+      .locator('[data-wizard-step="dates"] button')
+      .filter({ hasText: /\(\d+\)/ });
 
-    await page.goto(`/host/${slug}/edit?step=2`);
+    await page.goto(`/host/${slug}/edit?step=dates`);
+    await expect(datePills).toHaveCount(1);
+    await datePills.first().click();
     await expect(locked).toHaveCount(1);
-    await expect(removeDate).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: /^Remove 11:00/ }),
     ).toHaveCount(0);
     await shot('past-date-locked.png');
 
-    // A new schedule keeps the past date
-    await page.getByRole('tab', { name: 'Weekly' }).click();
-    await expect(locked).toHaveCount(1);
-    await page.getByRole('tab', { name: 'Fixed Dates' }).click();
-    await expect(locked).toHaveCount(1);
-
-    await page.getByRole('button', { name: 'Decrease capacity' }).click();
     await page.getByRole('button', { name: 'Next month' }).click();
     await page.getByLabel('Month calendar').getByRole('button').nth(14).click();
-    await page.getByRole('button', { name: '10:00', exact: true }).click();
-    await page.getByRole('button', { name: /^Apply / }).click();
-    await expect(
-      page.getByText('2 sessions across 2 days (1 past)'),
-    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Add start time', exact: true })
+      .click();
+    await page.getByRole('button', { name: '10:00 AM', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Apply times', exact: true })
+      .click();
+    await expect(datePills).toHaveCount(2);
     await shot('past-date-with-upcoming.png');
 
-    await page.getByRole('button', { name: 'SAVE CHANGES' }).click();
+    // Step 11: Pricing -> lower capacity from 4 to 3
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Decrease capacity' }).click();
+    // Step 12: Discounts -> Step 13: Preview -> Save changes
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Save changes', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/host$/);
 
-    await page.goto(`/host/${slug}/edit?step=2`);
-    await expect(
-      page.getByText('2 sessions across 2 days (1 past)'),
-    ).toBeVisible();
+    await page.goto(`/host/${slug}/edit?step=dates`);
+    await expect(datePills).toHaveCount(2);
+    await datePills.first().click();
     await expect(locked).toHaveCount(1);
-    await expect(removeDate).toHaveCount(1);
+    await datePills.nth(1).click();
+    await expect(
+      page.getByRole('button', { name: /^Remove 10:00/ }),
+    ).toHaveCount(1);
     const after = await sessions();
     expect(after).toHaveLength(2);
     expect(after[0]).toEqual(past);

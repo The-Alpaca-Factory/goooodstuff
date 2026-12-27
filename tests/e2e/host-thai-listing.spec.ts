@@ -28,19 +28,25 @@ const PHOTO = path.resolve(
 const LABELS = {
   'th-TH': {
     photos: 'อัปโหลดรูปกิจกรรม',
-    next: 'ถัดไป',
+    next: 'ดำเนินการต่อ',
+    preview: 'ดูตัวอย่าง',
     calendar: 'ปฏิทินรายเดือน',
     nextMonth: 'เดือนถัดไป',
-    apply: /^เพิ่ม 1 รอบ/,
+    addStartTime: 'เพิ่มเวลาเริ่ม',
+    applyTime: 'ใช้เวลาที่เลือก',
     publish: 'เผยแพร่กิจกรรม',
+    goToStudio: 'ไปที่โฮสต์สตูดิโอ',
   },
   'en-US': {
     photos: 'Upload workshop photos',
-    next: 'NEXT',
+    next: 'Continue',
+    preview: 'Preview',
     calendar: 'Month calendar',
     nextMonth: 'Next month',
-    apply: /^Apply 1 round/,
-    publish: 'PUBLISH WORKSHOP',
+    addStartTime: 'Add start time',
+    applyTime: 'Apply times',
+    publish: 'Publish workshop',
+    goToStudio: 'Go to Host Studio',
   },
 } as const;
 
@@ -115,25 +121,62 @@ test.describe('Host Studio in Thai (#667)', () => {
     const page = await context.newPage();
     await page.goto('/host/new');
 
+    const nextBtn = page.getByRole('button', {
+      name: labels.next,
+      exact: true,
+    });
+
+    // Step 04: About workshop
+    await page.locator('#wizard-workshop-title').fill(title);
+    await page.locator('#wizard-workshop-description').fill('ปั้นเซรามิกกลุ่มเล็ก');
+    await nextBtn.click();
+
+    // Step 05: Meeting point (uses Studio default location)
+    await nextBtn.click();
+
+    // Step 06: Photos & video
     await page.getByLabel(labels.photos).setInputFiles(PHOTO);
     await expect(
       page.locator('img[src*="/listing-covers/"]').first(),
     ).toBeVisible();
-    await page.locator('#host-workshop-title').fill(title);
-    await page.locator('#host-description').fill('ปั้นเซรามิกกลุ่มเล็ก');
-    await page.getByRole('button', { name: labels.next, exact: true }).click();
+    await nextBtn.click();
 
+    // Step 07: Duration -> Step 08: Itinerary -> Step 09: Included -> Step 10: Dates
+    await nextBtn.click();
+    await nextBtn.click();
+    await nextBtn.click();
+
+    // Step 10: Dates & times
     await page.getByRole('button', { name: labels.nextMonth }).click();
     await page
       .getByLabel(labels.calendar)
       .locator('button:not([disabled])')
       .nth(4)
       .click();
-    await page.getByRole('button', { name: '14:00', exact: true }).click();
-    await page.getByRole('button', { name: labels.apply }).click();
-    await page.getByRole('button', { name: labels.next, exact: true }).click();
+    await page
+      .getByRole('button', { name: labels.addStartTime, exact: true })
+      .click();
+    await page.getByRole('button', { name: '2:00 PM', exact: true }).click();
+    await page
+      .getByRole('button', { name: labels.applyTime, exact: true })
+      .click();
+    await nextBtn.click();
 
-    await page.getByRole('button', { name: labels.publish }).click();
+    // Step 11: Pricing (defaults to Free ฿0) -> Step 12: Discounts
+    await nextBtn.click();
+
+    // Step 12: Discounts -> Step 13: Preview
+    await page
+      .getByRole('button', { name: labels.preview, exact: true })
+      .click();
+
+    // Step 13: Preview -> Step 14: Published
+    await page
+      .getByRole('button', { name: labels.publish, exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: labels.goToStudio, exact: true })
+      .click();
     await expect(page).toHaveURL(/\/host$/);
     await expect(page.getByText(title).first()).toBeVisible();
     await context.close();
