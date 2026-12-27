@@ -39,6 +39,7 @@ const REASONS = {
   'not checked twice': 'once',
   'the two reads disagree': 'disagree',
   'date is more than six months ahead': 'farAhead',
+  'date does not match the text': 'textDate',
 } as const;
 
 export type ImportReason = (typeof REASONS)[keyof typeof REASONS] | 'other';

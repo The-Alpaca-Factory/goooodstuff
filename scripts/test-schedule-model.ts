@@ -23,6 +23,7 @@ import { encode } from 'jpeg-js';
 import { PNG } from 'pngjs';
 import { getPlatformProxy } from 'wrangler';
 import {
+  checkAgainstText,
   combineReads,
   isCalendarGrid,
   normalizeTitle,
@@ -137,9 +138,20 @@ function userContent(path: string, secondRead: boolean) {
 const worstFor = (path: string) =>
   neuronsFor(
     path.endsWith('.txt')
-      ? SCHEDULE_MAX_INPUT_TOKENS
+      ? textInputBound(readFileSync(path, 'utf8'))
       : SCHEDULE_MAX_IMAGE_INPUT_TOKENS,
     SCHEDULE_MAX_OUTPUT_TOKENS,
+  );
+
+// A token is at least one byte; the margin covers what the chat template adds.
+const textInputBound = (text: string) =>
+  Math.min(
+    SCHEDULE_MAX_INPUT_TOKENS,
+    Buffer.byteLength(
+      scheduleSystemPrompt('2026-01-01') +
+        JSON.stringify(SCHEDULE_READING_SCHEMA) +
+        text,
+    ) + 500,
   );
 
 function requireRoom(neurons: number) {
@@ -229,10 +241,15 @@ async function importSchedule(path: string, today: string) {
   }
 }
 
-function draftsFrom(raw: Read & { second?: Read | null }, today: string) {
+function draftsFrom(
+  raw: Read & { second?: Read | null },
+  today: string,
+  text: string | null,
+) {
   const reading = parseScheduleReading(raw.answer);
   if (!reading) return null;
-  const drafts = toDrafts(reading, today);
+  const read = toDrafts(reading, today);
+  const drafts = text === null ? read : checkAgainstText(read, text);
   if (!isCalendarGrid(reading)) return drafts;
   const second = raw.second && parseScheduleReading(raw.second.answer);
   return combineReads(drafts, second ? toDrafts(second, today) : null);
@@ -278,7 +295,10 @@ try {
     }
     if (!existsSync(rawPath)) continue;
     const raw = JSON.parse(readFileSync(rawPath, 'utf8'));
-    const drafts = draftsFrom(raw, answers.today);
+    const text = file.path.endsWith('.txt')
+      ? readFileSync(file.path, 'utf8')
+      : null;
+    const drafts = draftsFrom(raw, answers.today, text);
     const { missed, wrong, ...counts } = score(
       answers,
       drafts ?? { sessions: [], titlesWithoutTime: [] },

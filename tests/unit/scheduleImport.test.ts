@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  checkAgainstText,
   combineReads,
   scheduleGridCrops,
   normalizeTime,
@@ -423,5 +424,78 @@ describe('schedule reading helpers', () => {
     const second = scheduleGridCrops(1600);
     expect(second[0].top).toBe(0);
     expect(second[2].top + second[2].height).toBe(1600);
+  });
+});
+
+describe('checkAgainstText', () => {
+  const session = (date: string, startTime: string) => ({
+    title: 'Clay Night',
+    date,
+    startTime,
+    unclear: false,
+    reason: null,
+  });
+  const check = (text: string, ...sessions: ReturnType<typeof session>[]) =>
+    checkAgainstText({ sessions, titlesWithoutTime: [] }, text).sessions.map(
+      (s) => s.reason,
+    );
+  const date = 'date does not match the text';
+  const time = 'AM or PM not clear';
+
+  it('marks a Session when a printed day/month date is missing', () => {
+    const wrongMonth = session('2027-01-05', '14:00');
+    const other = session('2027-01-27', '15:00');
+    expect(check('5/2 14:00\n27 Jan 15:00', wrongMonth, other)).toEqual([
+      date,
+      null,
+    ]);
+    expect(check('5/2 14:00', session('2027-05-02', '14:00'))).toEqual([date]);
+    expect(check('5/2/70 14:00', session('2027-02-05', '14:00'))).toEqual([
+      null,
+    ]);
+    expect(
+      check('5/1 and 5/2', session('2027-01-05', '14:00')),
+      'a date the text also prints is not the misread one',
+    ).toEqual([null]);
+  });
+
+  it('marks a bare hour on the day of its line', () => {
+    const sessions = [
+      session('2027-01-20', '14:00'),
+      session('2027-01-05', '14:00'),
+      session('2027-01-20', '14:30'),
+    ];
+    expect(check('Wed 20 Jan at 2\n5 Jan 14:00', ...sessions)).toEqual([
+      time,
+      null,
+      null,
+    ]);
+    expect(check('เวลา 2', ...sessions)).toEqual([time, time, null]);
+  });
+
+  it('leaves a time that says morning or evening', () => {
+    const sessions = [session('2027-01-20', '14:00')];
+    const clear = [
+      'at 2 pm',
+      'at 2-4pm',
+      'at 2 in the afternoon',
+      'at 14:00',
+      'เวลา 2 ทุ่ม',
+      'เวลา 2 น.',
+      'at 2/7 Sukhumvit',
+    ];
+    for (const text of clear) {
+      expect(check(text, ...sessions), text).toEqual([null]);
+    }
+  });
+
+  it('keeps an earlier reason and does not change the input', () => {
+    const marked = {
+      ...session('2027-01-20', '14:00'),
+      unclear: true,
+      reason: 'relative date',
+    };
+    expect(check('at 2', marked)).toEqual([`relative date, ${time}`]);
+    expect(marked.reason).toBe('relative date');
   });
 });

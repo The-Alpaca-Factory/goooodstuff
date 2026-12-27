@@ -141,7 +141,7 @@ entries: every date of an entry gets every time of that entry. So when two dates
 - times: start times only, never end times, as 24-hour "HH:MM". "9.00" is "09:00". "12 pm, 3 pm" is two times. "17:00 onwards" is "17:00". Read an obvious typing mistake such as "12;00" as "12:00".
 - dates: the specific dates of this entry, each as "MM-DD", or "YYYY-MM-DD" only when a year is printed for that date (copy the printed year, Buddhist years too). When a weekday is written beside the date, add it after a space in English: "12-04 fri" ("ศ. 4" is Friday). Copy the printed weekday even when it looks wrong. In a calendar grid, add no weekday. For "today" or "พรุ่งนี้" or "tomorrow", write "today" or "tomorrow" and do not work out the date.
 - weekdays: only for a pattern that repeats every week ("Wed Thu", "ทุกวันเสาร์"), as "mon","tue","wed","thu","fri","sat","sun". Then dates is [].
-- timeUnclear: true only when you cannot tell AM from PM, such as a bare "3" or "7.30" with nothing to show morning or evening.
+- timeUnclear: true whenever nothing printed says if a time is morning or evening, such as "at 2", "เวลา 7", a bare "3" or "7.30". Still give your best guess in times, and give such a time its own entry.
 closed: weekdays ("mon") or dates ("12-31") on which the place is closed or the class is cancelled.
 titlesWithoutTime: titles of classes or workshops that have no start time anywhere. Do not put them in entries.
 
@@ -151,6 +151,7 @@ Rules:
 - A list of special or holiday dates is its own entry with every one of those dates, even when a weekday table covers the same days.
 - A calendar grid (one box for each day of a month): put its classes in "cells", not in "entries". One item for each class in each day box, and never one item for two boxes, even when the title or the time is the same. An item looks like {"date":"12-05","column":6,"title":"Clay Night","times":["18:30"]}. date: the number printed in that box, as "MM-DD". times: only the times written in that box. column: the position of the box in its row, 1 to 7 counted from the left edge of the grid, empty boxes too; count the boxes and do not use the header words. Read the grid box by box.
 - A weekday table: a box or column headed by several days ("Tue Thu") applies every class in it to every one of those days. List all those days in weekdays of each class.
+- A numeric date such as "5/2" or "5/2/70" is always day/month: "5/2" is "02-05" (5 February), also when the heading or the other dates name a different month.
 - A list of dates: include every date, also a date on a closed day. Dates after 31 December are in month 01.
 - Include every date and every time. Do not summarise and do not invent.`;
 }
@@ -550,6 +551,97 @@ export function combineReads(
       `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`),
     ),
   };
+}
+
+// "5/2" is 5 February. A year after it is not read.
+const NUMERIC_DATE =
+  /(?<![\d/])(\d{1,2})\/(\d{1,2})(?=(?:\/\d{2,4})?(?![\d/]))/g;
+// An hour with nothing around it that says morning or evening, such as "at 2"
+const BARE_HOUR =
+  /(?:\bat|@|เวลา)\s*(1[0-2]|[1-9])(?!\d|[:.;/]\d|\s*(?:[ap]\.?m\b|โมง|ทุ่ม|น\.|นาฬิกา))/i;
+const DAY_HALF =
+  /\d\s*[ap]\.?m\b|morning|afternoon|evening|night|noon|เช้า|บ่าย|เย็น|ค่ำ|กลางวัน|กลางคืน/i;
+
+/** Marks Sessions that the pasted text does not clearly support. A photo has no text to check. */
+export function checkAgainstText(
+  drafts: ScheduleDrafts,
+  text: string,
+): ScheduleDrafts {
+  const sessions = drafts.sessions.map((session) => ({ ...session }));
+  const mark = (session: DraftSession, why: string) => {
+    const reasons = new Set(session.reason?.split(', '));
+    reasons.add(why);
+    session.unclear = true;
+    session.reason = [...reasons].join(', ');
+  };
+  const two = (value: string) => value.padStart(2, '0');
+  // Indexed, so a long text costs no more than one pass over the Sessions per printed value
+  const byDay = new Map<string, DraftSession[]>();
+  const byHour = new Map<number, DraftSession[]>();
+  const push = <K>(map: Map<K, DraftSession[]>, key: K, s: DraftSession) => {
+    const list = map.get(key);
+    if (list) list.push(s);
+    else map.set(key, [s]);
+  };
+  for (const session of sessions) {
+    push(byDay, session.date.slice(8), session);
+    if (session.startTime.endsWith(':00')) {
+      push(byHour, Number(session.startTime.slice(0, 2)) % 12, session);
+    }
+  }
+
+  const printed = new Map<string, { day: string; month: string }>();
+  for (const [, d, m] of text.matchAll(NUMERIC_DATE)) {
+    const [day, month] = [two(d), two(m)];
+    if (Number(day) <= 31 && Number(month) <= 12) {
+      printed.set(`${month}-${day}`, { day, month });
+    }
+  }
+  const found = new Set(sessions.map((s) => s.date.slice(5)));
+  for (const [expected, { day, month }] of printed) {
+    if (found.has(expected)) continue;
+    // The printed date is missing: a Session on its day, or with the two swapped, may be it.
+    const swapped = `${day}-${month}`;
+    for (const session of [
+      ...(byDay.get(day) ?? []),
+      ...(byDay.get(month) ?? []).filter((s) => s.date.slice(5) === swapped),
+    ]) {
+      if (!printed.has(session.date.slice(5))) {
+        mark(session, 'date does not match the text');
+      }
+    }
+  }
+
+  const daysAt = new Map(
+    [...byHour].map(([hour, list]) => [
+      hour,
+      new Set(list.map((s) => Number(s.date.slice(8)))),
+    ]),
+  );
+  // Days to mark per hour; null means every day
+  const doubts = new Map<number, Set<number> | null>();
+  for (const line of text.split('\n')) {
+    const match = BARE_HOUR.exec(line);
+    if (!match || DAY_HALF.test(line)) continue;
+    const hour = Number(match[1]) % 12;
+    const days = daysAt.get(hour);
+    if (!days || doubts.get(hour) === null) continue;
+    // Narrowed to the day written on the same line, when there is one
+    const rest = line.replace(match[0], ' ');
+    const onLine = (rest.match(/\d+/g) ?? [])
+      .map(Number)
+      .filter((d) => days.has(d));
+    if (onLine.length === 0) doubts.set(hour, null);
+    else doubts.set(hour, new Set([...(doubts.get(hour) ?? []), ...onLine]));
+  }
+  for (const [hour, days] of doubts) {
+    for (const session of byHour.get(hour) ?? []) {
+      if (!days || days.has(Number(session.date.slice(8)))) {
+        mark(session, 'AM or PM not clear');
+      }
+    }
+  }
+  return { ...drafts, sessions };
 }
 
 export function parseScheduleReading(answer: string): ScheduleReading | null {

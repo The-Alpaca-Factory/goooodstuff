@@ -313,6 +313,7 @@ export default {
       once: 'Read only once, not checked again',
       disagree: 'Two reads of the picture disagree',
       farAhead: 'The date is more than 6 months ahead',
+      textDate: 'A date in your text is read differently',
       other: 'Please check this date',
     },
     noTime: 'No start time found for: {{titles}}. Add these by hand.',
