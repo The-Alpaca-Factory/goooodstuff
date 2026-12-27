@@ -73,7 +73,7 @@ async function signOutAndExpectDiscover(page: Page) {
 }
 
 test.describe('My Profile and Sign out (#659)', () => {
-  test('signed out, the menu shows Sign In then My Profile, marked active', async ({
+  test('signed out, the menu shows My Profile, Log in, and Sign up, marked active', async ({
     page,
   }) => {
     await page.goto('/discover');
@@ -81,9 +81,9 @@ test.describe('My Profile and Sign out (#659)', () => {
     const menu = page.getByRole('dialog', { name: 'Navigation menu' });
     await expect(
       menu.getByRole('link', {
-        name: /^(Sign In \/ Create Account|My Profile)$/,
+        name: /^(My Profile|Log in|Sign up)$/,
       }),
-    ).toHaveText(['Sign In / Create Account', 'My Profile']);
+    ).toHaveText(['My Profile', 'Log in', 'Sign up']);
     await menu.getByRole('button', { name: 'Close menu' }).click();
 
     await openProfileFromMenu(page);

@@ -160,7 +160,7 @@ describe('Booking count in the menu', () => {
 
   it('starts no request for a Visitor', async () => {
     await mount(menu(true), visitor);
-    expect(menuRow()).toBe('My Bookings');
+    expect(menuRow()).toBeUndefined();
     expect(mocks.fetchMyBookings).not.toHaveBeenCalled();
   });
 });

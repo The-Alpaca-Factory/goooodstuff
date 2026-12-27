@@ -76,9 +76,9 @@ test.describe('Landing on Discover (#515)', () => {
     await expect(bar(page)).toHaveCount(0);
     await page.reload();
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await expect(
-      page.getByRole('link', { name: 'Sign In / Create Account' }),
-    ).toBeVisible();
+    const menu = page.getByRole('dialog', { name: 'Navigation menu' });
+    await expect(menu.getByRole('link', { name: 'Log in' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Sign up' })).toBeVisible();
     await expect(bar(page)).toHaveCount(0);
   });
 
