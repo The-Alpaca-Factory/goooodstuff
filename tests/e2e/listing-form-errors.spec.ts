@@ -230,7 +230,7 @@ test.describe('A failed save of the Listing form', () => {
           duration_hours: 2,
           max_group_size: maxGroupSize,
           cancellation_policy: 'non_refundable',
-          images: [{ url: 'http://127.0.0.1:1/a.png', alt: 'Cover' }],
+          images: [{ url: '/images/preview-default.png', alt: 'Cover' }],
           about: {
             intro: 'A class.',
             steps: [],

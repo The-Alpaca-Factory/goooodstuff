@@ -105,7 +105,7 @@ test.describe('Listing Video (#550)', () => {
         neighborhood: 'Ari',
         meeting_point: 'Soi Ari 4',
         google_maps_url: 'https://maps.google.com/?q=Ari',
-        images: [{ url: 'https://example.com/pottery.jpg', alt: 'Pottery' }],
+        images: [{ url: '/images/preview-default.png', alt: 'Pottery' }],
         about: { intro: 'Wheel throwing for beginners.' },
         price: 0,
         status: 'published',

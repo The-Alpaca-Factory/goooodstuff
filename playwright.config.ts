@@ -25,7 +25,8 @@ export default defineConfig({
     timeout: 15_000,
   },
   fullyParallel: false,
-  workers: 1,
+  // Spec files share one database and one Worker, so a spec must not publish data that breaks another.
+  workers: process.env.CI ? 2 : 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never' }]]
