@@ -72,7 +72,7 @@ test.describe('Schedule Import (#590)', () => {
           meeting_point: 'Soi Ari 4',
           images: [
             {
-              url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+              url: '/icons/icon-192.png',
               alt: 'Cover',
             },
           ],

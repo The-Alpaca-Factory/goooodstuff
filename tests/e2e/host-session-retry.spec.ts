@@ -51,7 +51,7 @@ const label = (iso: string) => {
   const d = new Date(Date.parse(iso) + 7 * HOUR);
   const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()];
   const month = d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' });
-  return `${day} ${d.getUTCDate()} ${month}`;
+  return `${day} ${d.getUTCDate()} ${month} ${d.getUTCFullYear()}`;
 };
 
 test.describe('Saving Sessions again in the same form', () => {
