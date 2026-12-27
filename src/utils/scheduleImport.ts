@@ -13,7 +13,7 @@ export const SCHEDULE_MAX_IMAGE_PARTS = MAX_STRIPS + 1;
 export const SCHEDULE_GRID_PARTS = 3;
 // Sized for the Worker's 10 ms of CPU: the phone lowers the JPEG quality until the parts fit
 export const SCHEDULE_MAX_IMAGE_PART_BYTES = 512 * 1024;
-export const SCHEDULE_MAX_IMAGE_TOTAL_BYTES = 1.5 * 1024 * 1024;
+export const SCHEDULE_MAX_IMAGE_TOTAL_BYTES = 1024 * 1024;
 // Far above a real month; a small answer can otherwise expand to tens of thousands of Sessions
 export const SCHEDULE_MAX_SESSIONS = 300;
 export const SCHEDULE_MAX_TITLE_LENGTH = 200;
@@ -192,8 +192,11 @@ function resolveDate(token: string, today: string) {
   let year = printedYear
     ? toGregorianYear(Number(printedYear))
     : Number(today.slice(0, 4));
-  let date = validDate(year, Number(month), Number(day));
   const earliest = iso(Date.parse(today) - PAST_GRACE_DAYS * DAY_MS);
+  // In January a December date is last month, not eleven months ahead
+  const last = validDate(year - 1, Number(month), Number(day));
+  if (!printedYear && last && last >= earliest) year -= 1;
+  let date = validDate(year, Number(month), Number(day));
   if (!printedYear && (!date || date < earliest)) {
     year += 1;
     date = validDate(year, Number(month), Number(day));
@@ -222,8 +225,11 @@ export function normalizeTitle(title: string) {
 }
 
 export class ScheduleTooLargeError extends Error {
-  constructor() {
+  // A plain field: the scoring script runs under Node, which only strips types
+  readonly tooManySessions: boolean;
+  constructor(tooManySessions = false) {
     super('schedule too large');
+    this.tooManySessions = tooManySessions;
   }
 }
 
@@ -235,7 +241,10 @@ function patternDates(reading: ScheduleReading, today: string) {
     let fullYear = year ? toGregorianYear(year) : Number(today.slice(0, 4));
     // The same grace as for a listed date: a month that just ended is past, not next year's
     const earliest = iso(Date.parse(today) - PAST_GRACE_DAYS * DAY_MS);
-    if (!year && iso(Date.UTC(fullYear, month, 0)) < earliest) fullYear += 1;
+    if (!year) {
+      if (iso(Date.UTC(fullYear - 1, month, 0)) >= earliest) fullYear -= 1;
+      else if (iso(Date.UTC(fullYear, month, 0)) < earliest) fullYear += 1;
+    }
     // The whole month: toDrafts drops the past dates and reports them
     start = Date.UTC(fullYear, month - 1, 1);
     end = Date.UTC(fullYear, month, 0);
@@ -303,7 +312,7 @@ export function toDrafts(
     if (date < today) return onPast?.(key);
     if (sessions.has(key)) return;
     if (sessions.size >= SCHEDULE_MAX_SESSIONS) {
-      throw new ScheduleTooLargeError();
+      throw new ScheduleTooLargeError(true);
     }
     sessions.set(key, {
       title,

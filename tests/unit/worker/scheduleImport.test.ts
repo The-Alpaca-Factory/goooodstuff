@@ -301,7 +301,7 @@ describe('input checks, before any credit is taken', () => {
   const heavy = () =>
     Buffer.concat([
       Buffer.from(PART, 'base64'),
-      Buffer.alloc(270_000),
+      Buffer.alloc(180_000),
     ]).toString('base64');
 
   it.each([
@@ -327,7 +327,7 @@ describe('input checks, before any credit is taken', () => {
     ['2 grid parts', imageBody([PART], [PART, PART]), 'invalid_input'],
     ['a part over 512 KB', imageBody([big()]), 'too_large'],
     [
-      'parts over 1.5 MB together',
+      'parts over 1 MB together',
       imageBody(Array(6).fill(heavy())),
       'too_large',
     ],
@@ -517,7 +517,10 @@ describe('a successful import', () => {
     ['fails', () => Promise.reject(new Error(`boom ${SECRET}`)), undefined],
     [
       'finds the free allocation used up',
-      () => Promise.reject(new Error('3036: daily free allocation')),
+      () =>
+        Promise.reject(
+          new Error('3036: You have used up your daily free allocation'),
+        ),
       NEURONS,
     ],
     ['is invalid', () => Promise.resolve(answer('nope')), 2 * NEURONS],
@@ -698,6 +701,27 @@ describe('a refunded import', () => {
     expect(settled()[0].p_neurons_used).toBe(0);
   });
 
+  // Workers AI errors can quote the input, so only the leading code counts
+  it.each([
+    'bad input near "Clay Night 3040 THB"',
+    'bad input near "Room 3036"',
+    'bad input near "ref: 4006: daily free allocation"',
+    '8007: Invalid input: 3040: capacity temporarily exceeded',
+  ])('keeps the reservation counted for the error %s', async (message) => {
+    run.mockRejectedValue(new Error(message));
+    const res = await post(textBody);
+    expect(res.status).toBe(502);
+    expect(settled()).toEqual([
+      { p_reservation_id: 'r-1', p_spend_credit: false },
+    ]);
+  });
+
+  it('records no Neurons for code 4006, seen for the same allocation', async () => {
+    run.mockRejectedValue(new Error('4006: daily free allocation used up'));
+    expect((await post(textBody)).status).toBe(429);
+    expect(settled()[0].p_neurons_used).toBe(0);
+  });
+
   it('refunds when the Host disconnects during the second read', async () => {
     run
       .mockResolvedValueOnce(answer(gridReading()))
@@ -849,28 +873,78 @@ describe('the cap on what one answer expands to', () => {
   const of = (entries: object[], extra: object = {}) =>
     reading([], { entries, ...extra });
 
+  const refunded = async (status: number, error: string) => {
+    const res = await post(textBody);
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ ok: false, error, creditsLeft: 10 });
+    expect(settled()[0]).toMatchObject({
+      p_spend_credit: false,
+      p_neurons_used: NEURONS,
+    });
+  };
+
   it.each([
-    ['too many Sessions', of([entry({ times: times(11) })])],
-    ['the same Sessions over and over', of(list(41, () => entry({})))],
+    ['one entry', of([entry({ times: times(11) })])],
     [
-      'a pattern with too many times',
-      of([entry({ dates: [], weekdays: ['mon'], times: times(400) })], {
-        month: 1,
-      }),
+      'a weekly pattern',
+      of(
+        [
+          entry({
+            dates: [],
+            weekdays: ['mon'],
+            times: list(
+              100,
+              (i) => `${10 + Math.floor(i / 60)}:${pad(i % 60)}`,
+            ),
+          }),
+        ],
+        {
+          month: 1,
+        },
+      ),
     ],
+  ])('says too many dates for over 300 from %s', async (_name, content) => {
+    run.mockResolvedValue(answer(content));
+    await refunded(422, 'too_many_dates');
+  });
+
+  it.each([
+    ['the same Sessions over and over', of(list(41, () => entry({})))],
     ['a long title', reading([{ title: 'a'.repeat(201) }])],
     [
       'a long title without a time',
       of([], { titlesWithoutTime: ['a'.repeat(201)] }),
     ],
-  ])('refunds an answer with %s', async (_name, content) => {
+  ])('calls %s a failed read', async (_name, content) => {
     run.mockResolvedValue(answer(content));
-    const res = await post(textBody);
-    expect(res.status).toBe(502);
-    expect(settled()[0]).toMatchObject({
-      p_spend_credit: false,
-      p_neurons_used: NEURONS,
+    await refunded(502, 'import_failed');
+  });
+
+  const cells = (title: string) =>
+    reading([], {
+      cells: list(200, (i) => ({
+        date: `01-${pad((i % 28) + 1)}`,
+        column: 1,
+        title: `${title} ${Math.floor(i / 28)}`,
+        times: ['18:30'],
+      })),
     });
+
+  it('says too many dates when two reads add up to over 300', async () => {
+    run
+      .mockResolvedValueOnce(answer(cells('Clay')))
+      .mockResolvedValueOnce(answer(cells('Wood')));
+    const res = await post(imageBody());
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ error: 'too_many_dates' });
+    expect(settled()[0].p_neurons_used).toBeCloseTo(2 * NEURONS);
+  });
+
+  it('keeps the first read when only the second is too large', async () => {
+    run
+      .mockResolvedValueOnce(answer(gridReading()))
+      .mockResolvedValueOnce(answer(of([entry({ times: times(11) })])));
+    expect((await post(imageBody())).status).toBe(200);
   });
 
   it(`allows ${SCHEDULE_MAX_SESSIONS} Sessions`, async () => {
@@ -936,6 +1010,49 @@ describe('a weekly pattern for a named month', () => {
 
   it('counts the past days of the current month', () => {
     expect(drafts(weekly(12))).toEqual({ dates: ['2026-12-28'], past: 3 });
+  });
+});
+
+describe('a December schedule without a year, read in January', () => {
+  const read = (content: unknown, today = '2027-01-05') => {
+    const past: string[] = [];
+    const { sessions } = toDrafts(content as never, today, (key) =>
+      past.push(key.slice(0, 10)),
+    );
+    return { dates: sessions.map((s) => s.date), past };
+  };
+  const saturdays = reading([], {
+    month: 12,
+    entries: [
+      {
+        title: 'Clay',
+        times: ['18:30'],
+        dates: [],
+        weekdays: ['sat'],
+        timeUnclear: false,
+      },
+    ],
+  });
+
+  it('is last month for a weekly pattern', () => {
+    expect(read(saturdays)).toEqual({
+      dates: [],
+      past: ['2026-12-05', '2026-12-12', '2026-12-19', '2026-12-26'],
+    });
+  });
+
+  it('is last month for a listed date', () => {
+    expect(read(reading([{ date: '12-30' }]))).toEqual({
+      dates: [],
+      past: ['2026-12-30'],
+    });
+  });
+
+  it('stays upcoming once it is over 31 days past', () => {
+    expect(read(reading([{ date: '12-30' }]), '2027-01-31').dates).toEqual([
+      '2027-12-30',
+    ]);
+    expect(read(saturdays, '2027-02-01').dates[0]).toBe('2027-12-04');
   });
 });
 
