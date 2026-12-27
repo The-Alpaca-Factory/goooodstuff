@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  LANGUAGE_TIMEOUT_MS,
   LISTINGS_MAX_STALE_MS,
   LISTINGS_TIMEOUT_MS,
   handleDiscoverRequest,
@@ -82,7 +84,11 @@ function expectPlain(html: string) {
   expect(html).toContain('<div id="root"></div>');
   expect(html).not.toContain(INJECTED_LISTINGS_ELEMENT_ID);
   expect(html).toContain('property="og:image"');
+  // The app reads the rows itself, and the script starts that read before the JS runs
+  expect(html.match(/<script data-early-listings>/g)).toHaveLength(1);
 }
+
+const textOf = async (res: Promise<Response>) => (await res).text();
 
 describe('handleDiscoverRequest', () => {
   beforeEach(() => {
@@ -150,7 +156,7 @@ describe('handleDiscoverRequest', () => {
           : rows(),
       );
       const pending = handleDiscoverRequest(thaiRequest(), e, ctx, fetcher);
-      await vi.advanceTimersByTimeAsync(LISTINGS_TIMEOUT_MS);
+      await vi.advanceTimersByTimeAsync(LANGUAGE_TIMEOUT_MS);
       const html = await (await pending).text();
       expect(html).toContain('href="/listings/a"');
       expect(html).not.toContain('lang="th"');
@@ -162,7 +168,6 @@ describe('handleDiscoverRequest', () => {
     const res = await handleDiscoverRequest(request(), env(), ctx, fetcher);
     const html = await res.text();
 
-    expect(res.headers.get('x-first-screen')).toBe('worker');
     expect(res.headers.get('etag')).toBeNull();
     expect(res.headers.get('cache-control')).toBe(
       'public, max-age=0, must-revalidate',
@@ -191,7 +196,6 @@ describe('handleDiscoverRequest', () => {
         make(),
       );
       expectPlain(await res.text());
-      expect(res.headers.get('x-first-screen')).toBeNull();
     }
     resetDiscoverCache();
     const res = await handleDiscoverRequest(request(), env(), ctx, async () => {
@@ -214,9 +218,9 @@ describe('handleDiscoverRequest', () => {
     const fetcher = vi.fn(
       () => new Promise<Response>((resolve) => (release = resolve)),
     );
-    const first = handleDiscoverRequest(request(), env(), ctx, fetcher);
+    const first = textOf(handleDiscoverRequest(request(), env(), ctx, fetcher));
     await vi.advanceTimersByTimeAsync(LISTINGS_TIMEOUT_MS + 1);
-    expectPlain(await (await first).text());
+    expectPlain(await first);
 
     release(jsonResponse([row('a')]));
     await vi.advanceTimersByTimeAsync(1);
@@ -224,6 +228,88 @@ describe('handleDiscoverRequest', () => {
     const second = await handleDiscoverRequest(request(), env(), ctx, fetcher);
     expect(await second.text()).toContain('href="/listings/a"');
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  describe('while the Listings are on their way', () => {
+    const decoder = new TextDecoder();
+    async function open(language: 'en' | 'th') {
+      vi.useFakeTimers();
+      clearFeatureFlagCache();
+      let release: (res: Response) => void = () => {};
+      const res = await handleDiscoverRequest(
+        request({ headers: { 'accept-language': language } }),
+        { ...env(), FLAG_OVERRIDES: 'thai-language=true' },
+        ctx,
+        () => new Promise<Response>((resolve) => (release = resolve)),
+      );
+      const reader = res.body!.getReader();
+      const start = decoder.decode((await reader.read()).value);
+      const rest = (async () => {
+        let text = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) return text;
+          text += decoder.decode(value);
+        }
+      })();
+      return { start, rest, release: (r: Response) => release(r) };
+    }
+
+    it.each([
+      ['en', 'Open menu'],
+      ['th', 'เปิดเมนู'],
+    ] as const)(
+      'sends the page start first, then the cards (%s)',
+      async (language, label) => {
+        const { start, rest, release } = await open(language);
+        expect(start.includes('<html lang="th">')).toBe(language === 'th');
+        expect(start).toMatch(/<div id="root">$/);
+        expect(start).not.toContain('data-early-listings');
+
+        await vi.advanceTimersByTimeAsync(LISTINGS_TIMEOUT_MS - 100);
+        release(jsonResponse([row('a')]));
+        await vi.advanceTimersByTimeAsync(1);
+        const end = await rest;
+        expect(end).toContain(`aria-label="${label}"`);
+        expect(end).toContain('href="/listings/a"');
+        expect(end).toContain(`id="${INJECTED_LISTINGS_ELEMENT_ID}"`);
+        expect(end).not.toContain('data-early-listings');
+        expect(end).toMatch(/<\/html>$/);
+      },
+    );
+
+    it.each([
+      ['late', null],
+      ['empty', () => jsonResponse([])],
+      ['an error', () => jsonResponse({ message: 'no' }, 500)],
+    ])('ends with the plain page when they are %s', async (_name, answer) => {
+      for (const language of ['en', 'th'] as const) {
+        resetDiscoverCache();
+        const { start, rest, release } = await open(language);
+        if (answer) release(answer());
+        await vi.advanceTimersByTimeAsync(LISTINGS_TIMEOUT_MS);
+        expectPlain(start + (await rest));
+      }
+    });
+  });
+
+  it('finds the empty root in the real index.html', () => {
+    expect(readFileSync('index.html', 'utf8')).toContain(
+      '<div id="root"></div>',
+    );
+  });
+
+  it('serves the page as it is when it has no empty root', async () => {
+    const e = env();
+    const html = '<html><head><title>x</title></head><body></body></html>';
+    e.ASSETS.fetch = vi.fn(
+      async () =>
+        new Response(html, { headers: { 'Content-Type': 'text/html' } }),
+    );
+    const res = await handleDiscoverRequest(request(), e, ctx, async () =>
+      jsonResponse([row('a')]),
+    );
+    expect(await res.text()).toContain('<body></body></html>');
   });
 
   it('caches the rows for a minute', async () => {
@@ -365,9 +451,11 @@ describe('stale rows', () => {
     fetcher.mockImplementationOnce(
       () => new Promise<Response>((r) => (release = r)),
     );
-    const pending = handleDiscoverRequest(request(), env(), ctx, fetcher);
+    const pending = textOf(
+      handleDiscoverRequest(request(), env(), ctx, fetcher),
+    );
     await vi.advanceTimersByTimeAsync(LISTINGS_TIMEOUT_MS + 1);
-    expectPlain(await (await pending).text());
+    expectPlain(await pending);
     release(jsonResponse([row('a')]));
   });
 
