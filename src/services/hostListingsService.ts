@@ -119,7 +119,7 @@ export type HostListingMutationResult = Result<{
   listing: Listing | null;
   // An edit saves the Listing before its Sessions, so a Session error can follow a Listing that changed
   listingSaved?: boolean;
-  // New Sessions of an edit that then failed. Unconfirmed: the insert gave an error, or no answer
+  // New Sessions of an edit, also of one that then failed. Unconfirmed: the insert gave an error, or no answer
   insertedSessions?: Session[];
   unconfirmedSessions?: LoadedSession[];
 }>;
@@ -1474,7 +1474,7 @@ export async function updateListingWithSessions(
 
   const fetched = await fetchListingById(client, listingId);
   return fetched.error === null
-    ? fetched
+    ? { ...fetched, ...newSessions }
     : { ...fetched, listingSaved: true, ...newSessions };
 }
 
