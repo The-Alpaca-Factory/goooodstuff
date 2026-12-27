@@ -225,8 +225,28 @@ describe('toDrafts', () => {
     expect(drafts.titlesWithoutTime).toEqual([]);
   });
 
+  it('keeps a closed date closed when words follow it', () => {
+    const value = reading({
+      closed: ['12-19 cancelled'],
+      entries: [entry({ weekdays: ['sat'] })],
+    });
+    const dates = toDrafts(value, '2026-12-10').sessions.map((s) => s.date);
+    expect(dates).not.toContain('2026-12-19');
+    expect(dates).toContain('2026-12-12');
+  });
+
   it('reports a class with a listed date that it cannot read', () => {
     const unreadable = [
+      '01-09 sat cancelled',
+      '01-09 cancelled',
+      '01-09 sat closed',
+      '01-09 sat no class',
+      '01-09 ยกเลิก',
+      '01-09 งด',
+      '01-09 ปิด',
+      '01-09 sat and sun',
+      '01-09 sat to',
+      '01-09 sat-sun',
       '01-09 to 01-12',
       '01-09 sat 01-12',
       '01-09 to sat',
@@ -511,13 +531,74 @@ describe('checkAgainstText', () => {
       'at 2-4pm',
       'at 2 in the afternoon',
       'at 14:00',
-      'เวลา 2 ทุ่ม',
       'เวลา 2 น.',
       'at 2/7 Sukhumvit',
     ];
     for (const text of clear) {
       expect(check(text, ...sessions), text).toEqual([null]);
     }
+  });
+
+  it('marks every doubtful hour, narrowed only by one real date', () => {
+    const sessions = [
+      session('2027-01-02', '14:00'),
+      session('2027-01-09', '14:00'),
+      session('2027-01-16', '14:00'),
+      session('2027-01-20', '14:00'),
+      session('2027-01-21', '15:00'),
+      session('2027-01-20', '19:00'),
+    ];
+    const all = [time, time, time, time, null, null];
+    const cases: [string, (string | null)[]][] = [
+      ['Every Saturday in January at 2, 2 hours, 900 baht', all],
+      ['at 2, 9 seats', all],
+      ['9-23 Jan every Saturday at 2', all],
+      ['2, 9, 16 Jan at 2', all],
+      ['20 Jan at 2, 21 Jan at 3', [time, time, time, time, time, null]],
+      ['20 Jan at 2, 21 Jan 5 pm', all],
+      ['at 2 and 3', [time, time, time, time, time, null]],
+      ['Clay Night 20 Jan at 7', [null, null, null, null, null, time]],
+      ['Good morning! Clay 20 Jan at 2', [null, null, null, time, null, null]],
+      ['Jan 20 at 2', [null, null, null, time, null, null]],
+    ];
+    for (const [text, reasons] of cases) {
+      expect(check(text, ...sessions), text).toEqual(reasons);
+    }
+  });
+
+  it('does not take a duration, a price or a clear time for a bare hour', () => {
+    const sessions = [session('2027-01-20', '14:00')];
+    const clear = [
+      'เสาร์ 14.00 น. ใช้เวลา 2 ชั่วโมง',
+      'ใช้เวลา 2-3 ชม.',
+      '14:00 start, at 2,500 baht',
+      'บ่าย เวลา 2',
+      'in the evening at 7',
+    ];
+    for (const text of clear) {
+      expect(check(text, ...sessions), text).toEqual([null]);
+    }
+  });
+
+  it('marks a Session at another hour than the words give', () => {
+    const at = (startTime: string) => session('2027-01-20', startTime);
+    expect(check('เวลา 2 ทุ่ม', at('14:00'), at('20:00'))).toEqual([time, null]);
+    expect(check('2 in the afternoon', at('02:00'), at('14:00'))).toEqual([
+      time,
+      null,
+    ]);
+  });
+
+  it('checks every day of a day/month list or range', () => {
+    const got = (text: string) =>
+      check(
+        text,
+        session('2027-01-05', '10:00'),
+        session('2027-01-06', '10:00'),
+        session('2027-02-19', '10:00'),
+      );
+    expect(got('5, 12, 19/2')).toEqual([date, null, null]);
+    expect(got('5-7/2')).toEqual([date, date, null]);
   });
 
   it('keeps an earlier reason and does not change the input', () => {
