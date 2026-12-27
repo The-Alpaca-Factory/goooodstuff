@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { test, expect } from './fixtures';
@@ -393,5 +394,114 @@ test.describe('Studio Schedule (#806)', () => {
     );
     await expect(sheet.getByText('Downloaded to this device.')).toBeVisible();
     expect(violations).toEqual([]);
+  });
+
+  test('the Host puts a workshop photo in the schedule image (#863)', async ({
+    page,
+  }) => {
+    const files = ['pottery-1.webp', 'pottery-3.webp'];
+    const paths = files.map((file) => `${studioId}/e2e-${token}-${file}`);
+    const bucket = admin.storage.from('listing-covers');
+    for (const [i, file] of files.entries()) {
+      const { error } = await bucket.upload(
+        paths[i],
+        readFileSync(path.resolve('public/images/activities', file)),
+        { contentType: 'image/webp' },
+      );
+      if (error) throw new Error(error.message);
+    }
+    const urls = paths.map((p) => bucket.getPublicUrl(p).data.publicUrl);
+    const { error } = await admin
+      .from('listings')
+      .update({
+        images: [
+          { url: '/images/activities/pottery-2.webp', alt: 'Preset' },
+          { url: urls[0], alt: 'Hands at the wheel' },
+          { url: urls[1], alt: 'Clay tools' },
+        ],
+      })
+      .eq('id', listingIds[0]);
+    if (error) throw new Error(error.message);
+
+    try {
+      await page.goto('/login');
+      await page.locator('#login-email').fill(hostEmail);
+      await page.locator('#login-password').fill(password);
+      await page.getByRole('button', { name: 'Log in', exact: true }).click();
+      await expect(page).not.toHaveURL(/\/login/);
+      await page.goto('/host');
+      await page
+        .getByRole('button', { name: 'Share the Studio Schedule' })
+        .click();
+      await page.getByRole('button', { name: /^Make an image/ }).click();
+
+      const sheet = page.getByRole('dialog', { name: 'Schedule image' });
+      const photos = sheet.getByRole('group', {
+        name: 'Add a workshop photo?',
+      });
+      const image = sheet.getByRole('img').first();
+      // The average color of the top of the image, which only a photo can change
+      const top = () =>
+        image.evaluate(async (img: HTMLImageElement) => {
+          await img.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 1;
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(img, 0, 40, 1080, 200, 0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).join();
+        });
+
+      await expect(photos.getByRole('button', { name: /^Photo/ })).toHaveCount(
+        2,
+      );
+      await expect(
+        photos.getByRole('button', { name: 'Photo 1: Hands at the wheel' }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(image).toBeVisible();
+      const first = await top();
+      expect(first).not.toBe('255,255,255');
+      await photos.getByRole('button', { name: 'Photo 2: Clay tools' }).click();
+      await expect(image).toBeVisible();
+      expect(await top()).not.toBe(first);
+      await photos.getByRole('button', { name: 'No photo' }).click();
+      await expect(image).toBeVisible();
+      expect(await top()).toBe('255,255,255');
+
+      const requests: string[] = [];
+      page.on('request', (request) => {
+        if (/^https?:/.test(request.url())) requests.push(request.url());
+      });
+      await photos
+        .getByLabel('Upload', { exact: true })
+        .setInputFiles(path.resolve('public/images/activities/cooking-2.webp'));
+      await expect(
+        photos.getByRole('button', { name: 'Your uploaded photo' }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(image).toBeVisible();
+      expect(await top()).not.toBe('255,255,255');
+      expect(requests).toEqual([]);
+
+      await photos.getByLabel('Upload', { exact: true }).setInputFiles({
+        name: 'broken.jpg',
+        mimeType: 'image/jpeg',
+        buffer: Buffer.from('not an image'),
+      });
+      await expect(sheet.getByRole('alert')).toContainText(
+        'Could not load this photo.',
+      );
+      await expect(
+        sheet.getByRole('button', { name: 'Share image' }),
+      ).toBeDisabled();
+      await photos.getByRole('button', { name: /^Photo 1/ }).click();
+      await expect(image).toBeVisible();
+      expect(await top()).toBe(first);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+    } finally {
+      await bucket.remove(paths);
+    }
   });
 });

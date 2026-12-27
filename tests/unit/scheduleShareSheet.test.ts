@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { changeAppLanguage } from '../../src/i18n/i18n';
 import { createQueryClient } from '../../src/lib/queryClient';
-import { track } from '../../src/services/analytics';
+import { captureException, track } from '../../src/services/analytics';
 import { makeWorkshop } from './fixtures';
 
 (
@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   copy: vi.fn(),
   draw: vi.fn(),
   download: vi.fn(),
+  PhotoError: class extends Error {},
 }));
 
 vi.mock('../../src/services/analytics', () => ({
@@ -33,6 +34,7 @@ vi.mock('../../src/utils/browserActions', () => ({
 // Canvas and fonts do not exist in jsdom
 vi.mock('../../src/utils/scheduleImageDraw', () => ({
   drawScheduleImages: mocks.draw,
+  PhotoError: mocks.PhotoError,
 }));
 
 import { ScheduleShareSheet } from '../../src/components/host/ScheduleShareSheet';
@@ -364,7 +366,9 @@ describe('ScheduleShareSheet image (#848)', () => {
   });
 
   const alts = () =>
-    [...dialog().querySelectorAll('img')].map((img) => img.alt);
+    [...dialog().querySelectorAll<HTMLImageElement>('[role="region"] img')].map(
+      (img) => img.alt,
+    );
 
   async function open() {
     await mount();
@@ -385,8 +389,11 @@ describe('ScheduleShareSheet image (#848)', () => {
       design: 'list',
       studioName: 'Clay House',
       neighborhood: 'Ari',
-      address: `${window.location.host}/studios/clay-house`,
+      photo: 'https://x.test/w.jpg',
     });
+    expect(JSON.stringify(mocks.draw.mock.calls[0][0])).not.toContain(
+      '/studios/',
+    );
     await press('Calendar');
     expect(alts()).toEqual(['calendar image 1', 'calendar image 2']);
   });
@@ -402,6 +409,7 @@ describe('ScheduleShareSheet image (#848)', () => {
     expect(mocks.download).not.toHaveBeenCalled();
     expect(track).toHaveBeenCalledWith('schedule_image_shared', {
       design: 'list',
+      photo: 'listing',
       images: 2,
       result: 'shared',
     });
@@ -435,6 +443,7 @@ describe('ScheduleShareSheet image (#848)', () => {
     ]);
     expect(track).toHaveBeenCalledWith('schedule_image_shared', {
       design: 'list',
+      photo: 'listing',
       images: 2,
       result: 'downloaded',
     });
@@ -472,5 +481,117 @@ describe('ScheduleShareSheet image (#848)', () => {
     expect(button('Share image').disabled).toBe(true);
     await press('Try again');
     expect(alts()).toHaveLength(2);
+  });
+
+  const lastPhoto = () => mocks.draw.mock.calls.at(-1)![0].photo;
+  const photoButton = (label: string) =>
+    dialog().querySelector<HTMLButtonElement>(
+      `button[aria-label^="${label}"]`,
+    )!;
+  const pressed = () =>
+    [
+      ...dialog().querySelectorAll<HTMLButtonElement>(
+        '[role="group"][aria-labelledby] button[aria-pressed="true"]',
+      ),
+    ].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+
+  async function upload(file: File) {
+    const input = dialog().querySelector<HTMLInputElement>('[type="file"]')!;
+    Object.defineProperty(input, 'files', {
+      value: [file],
+      configurable: true,
+    });
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle();
+  }
+
+  it('selects the first photo, and draws without one on request (#863)', async () => {
+    await open();
+    expect(pressed()).toEqual(['Photo 1: Clay']);
+    await press('No photo');
+    expect(pressed()).toEqual(['No photo']);
+    expect(lastPhoto()).toBeNull();
+    await press('Share image');
+    expect(track).toHaveBeenCalledWith(
+      'schedule_image_shared',
+      expect.objectContaining({ photo: 'none' }),
+    );
+  });
+
+  it('starts on "No photo" when the Studio has only preset photos (#863)', async () => {
+    mocks.fetch.mockResolvedValue({
+      ...data,
+      listings: data.listings.map((listing) => ({
+        ...listing,
+        images: [{ url: '/images/activities/pottery-1.webp', alt: 'Pot' }],
+      })),
+    });
+    await open();
+    expect(pressed()).toEqual(['No photo']);
+    expect(lastPhoto()).toBeNull();
+  });
+
+  it('uses an uploaded photo, and frees it when the screen closes (#863)', async () => {
+    await open();
+    await upload(new File(['x'], 'my-secret-name.jpg', { type: 'image/jpeg' }));
+    expect(pressed()).toEqual(['Your uploaded photo']);
+    const url = lastPhoto();
+    expect(url).toMatch(/^blob:/);
+    await press('Calendar');
+    expect(lastPhoto()).toBe(url);
+    await press('Share image');
+    expect(track).toHaveBeenCalledWith('schedule_image_shared', {
+      design: 'calendar',
+      photo: 'upload',
+      images: 2,
+      result: 'shared',
+    });
+    await act(async () => root.render(null));
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(url);
+  });
+
+  it('keeps the chosen photo when the dates change (#863)', async () => {
+    await open();
+    setDate(inputs()[1], '2027-01-01');
+    expect(pressed()).toEqual(['Photo 1: Clay']);
+    setDate(inputs()[1], '2027-01-20');
+    await settle();
+    expect(lastPhoto()).toBe('https://x.test/w.jpg');
+  });
+
+  it('says when the photo fails, and can try again or go without (#863)', async () => {
+    mocks.draw.mockImplementation((input: { design: string; photo: unknown }) =>
+      input.photo ? Promise.reject(new mocks.PhotoError()) : drawn(input),
+    );
+    await mount();
+    await press('Make an image');
+    await vi.waitFor(() =>
+      expect(dialog().querySelector('[role="alert"]')?.textContent).toContain(
+        'Could not load this photo.',
+      ),
+    );
+    expect(captureException).not.toHaveBeenCalled();
+    expect(button('Share image').disabled).toBe(true);
+    const tries = mocks.draw.mock.calls.length;
+    await press('Try again');
+    expect(mocks.draw).toHaveBeenCalledTimes(tries + 1);
+    await press('No photo');
+    expect(alts()).toHaveLength(2);
+  });
+
+  it('never shows the images of an earlier photo (#863)', async () => {
+    await open();
+    let finish: (images: unknown) => void;
+    mocks.draw.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    await press('No photo');
+    expect(alts()).toEqual([]);
+    await act(async () => photoButton('Photo 1').click());
+    await settle();
+    await act(async () => finish!([{ blob: new Blob(['old']), alt: 'old' }]));
+    expect(alts()).toEqual(['list image 1', 'list image 2']);
   });
 });

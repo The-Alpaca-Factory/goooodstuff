@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useScheduleImages } from '../../hooks/useScheduleImages';
+import { useSchedulePhoto } from '../../hooks/useSchedulePhoto';
 import { useScheduleRange } from '../../hooks/useScheduleRange';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import { useLanguage } from '../../i18n/useLanguage';
 import { track } from '../../services/analytics';
 import { triggerDownload } from '../../utils/browserActions';
-import { getStudioSchedulePath } from '../../utils/navigation';
 import type {
   ScheduleImageDesign,
   ScheduleImageInput,
@@ -14,7 +14,8 @@ import {
   groupScheduleDays,
   type ScheduleRange,
 } from '../../utils/scheduleText';
-import { buildShareUrl } from '../../utils/shareLink';
+import { schedulePhotos } from '../../utils/schedulePhotos';
+import { SchedulePhotoPicker } from './SchedulePhotoPicker';
 import { ScheduleRangeFields } from './ScheduleRangeFields';
 
 // Browsers can drop downloads that start in the same moment
@@ -48,6 +49,10 @@ export default function ScheduleImageView({
     { kind: 'changed' } | { kind: 'downloaded'; key: string } | null
   >(null);
 
+  const { photos, photo, select, addUpload } = useSchedulePhoto(
+    schedule && range ? schedulePhotos(schedule, range, now) : null,
+  );
+
   // Everything an image shows, so a change in any of it makes new images
   const keyFor = (dates: ScheduleRange, at: Date): string | null => {
     if (!schedule) return null;
@@ -57,11 +62,7 @@ export default function ScheduleImageView({
       design,
       studioName: schedule.studio.name,
       neighborhood: schedule.studio.neighborhood,
-      address: buildShareUrl(
-        getStudioSchedulePath(schedule.studio.slug),
-        window.location.origin,
-        import.meta.env.BASE_URL,
-      ).replace(/^https?:\/\//, ''),
+      photo: photo?.url ?? null,
       range: dates,
       days,
       language,
@@ -76,6 +77,7 @@ export default function ScheduleImageView({
   const {
     images,
     failed: drawFailed,
+    photoFailed,
     retry: redraw,
   } = useScheduleImages(key, `${slug}-schedule`);
 
@@ -118,6 +120,7 @@ export default function ScheduleImageView({
     setNotice({ kind: 'downloaded', key: madeKey });
     track('schedule_image_shared', {
       design,
+      photo: photo?.kind ?? 'none',
       images: made.length,
       result: 'downloaded',
     });
@@ -144,6 +147,7 @@ export default function ScheduleImageView({
       () =>
         track('schedule_image_shared', {
           design,
+          photo: photo?.kind ?? 'none',
           images: files.length,
           result: 'shared',
         }),
@@ -189,6 +193,18 @@ export default function ScheduleImageView({
           </button>
         ))}
       </div>
+      <SchedulePhotoPicker
+        photos={photos}
+        selected={photo?.url ?? null}
+        onSelect={(url) => {
+          setNotice(null);
+          select(url);
+        }}
+        onUpload={(file) => {
+          setNotice(null);
+          addUpload(file);
+        }}
+      />
       <div
         role="region"
         aria-label={t('scheduleShare.imagePreview')}
@@ -217,7 +233,11 @@ export default function ScheduleImageView({
               role="alert"
               className="text-[13px] font-semibold text-destructive"
             >
-              {t('scheduleShare.imageFailed')}
+              {t(
+                photoFailed
+                  ? 'scheduleShare.photoFailed'
+                  : 'scheduleShare.imageFailed',
+              )}
             </p>
             <button
               type="button"

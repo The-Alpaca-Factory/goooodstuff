@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { captureException } from '../services/analytics';
 import type { ScheduleImageInput } from '../utils/scheduleImage';
-import { drawScheduleImages } from '../utils/scheduleImageDraw';
+import { drawScheduleImages, PhotoError } from '../utils/scheduleImageDraw';
 
 export interface ScheduleImageFile {
   file: File;
@@ -19,6 +19,7 @@ export function useScheduleImages(key: string | null, filePrefix: string) {
     key: string;
     attempt: number;
     images: ScheduleImageFile[] | null;
+    photoFailed?: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -43,8 +44,10 @@ export function useScheduleImages(key: string | null, filePrefix: string) {
       },
       (error: unknown) => {
         if (stopped) return;
-        captureException(error);
-        setMade({ key, attempt, images: null });
+        const photoFailed = error instanceof PhotoError;
+        // A photo that cannot be read is not a fault of the app
+        if (!photoFailed) captureException(error);
+        setMade({ key, attempt, images: null, photoFailed });
       },
     );
     return () => {
@@ -62,6 +65,7 @@ export function useScheduleImages(key: string | null, filePrefix: string) {
   return {
     images: current?.images ?? null,
     failed: current !== null && current.images === null,
+    photoFailed: current?.photoFailed ?? false,
     retry,
   };
 }

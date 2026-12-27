@@ -59,6 +59,8 @@ export type AnalyticsProps = {
   target?: 'studio' | 'listing';
   result?: 'shared' | 'copied' | 'downloaded';
   design?: 'list' | 'calendar';
+  // Where the photo came from, never its address or file name
+  photo?: 'listing' | 'upload' | 'none';
   // How many images, never what is on them
   images?: number;
 };
