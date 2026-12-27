@@ -21,6 +21,8 @@ export const queryKeys = {
   bookingHostContact: (userId: string, bookingId: string) =>
     [...user(userId), 'bookings', bookingId, 'hostContact'] as const,
   hostStudio: (userId: string) => [...user(userId), 'host', 'studio'] as const,
+  hostScheduleStyle: (userId: string, studioId: string) =>
+    [...user(userId), 'host', 'scheduleStyle', studioId] as const,
   hostListings: (userId: string) =>
     [...user(userId), 'host', 'listings'] as const,
   hostListing: (userId: string, slug: string) =>

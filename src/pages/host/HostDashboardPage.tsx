@@ -405,6 +405,8 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
       {shareSheetOpen && studioSchedulePath && studio?.slug && (
         <ScheduleShareSheet
           slug={studio.slug}
+          studioId={studio.id}
+          userId={userId}
           onShareLink={() =>
             void share('studio', studio.name, studioSchedulePath)
           }

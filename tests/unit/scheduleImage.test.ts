@@ -12,6 +12,14 @@ import {
   type FontSpec,
   type Measure,
 } from '../../src/utils/scheduleImageText';
+import {
+  contrast,
+  DEFAULT_STYLE,
+  FONT_CHOICES,
+  LOOKS,
+  type HexColor,
+  type ScheduleStyle,
+} from '../../src/utils/scheduleStyle';
 import type { ScheduleDay } from '../../src/utils/scheduleText';
 
 // Half the font size for each character
@@ -29,6 +37,7 @@ const day = (
     id: `${dateIso} ${time}`,
     time,
     title,
+    price: '฿900',
     full,
   })),
 });
@@ -38,6 +47,8 @@ const input = (
   overrides: Partial<ScheduleImageInput> = {},
 ): ScheduleImageInput => ({
   design: 'list',
+  style: DEFAULT_STYLE,
+  title: '',
   studioName: 'Clay House',
   neighborhood: 'Ari',
   photo: null,
@@ -416,6 +427,129 @@ describe('the images with a photo (#863)', () => {
     });
     expectInside(page.ops);
     expectReadable(page.ops);
+  });
+});
+
+describe('the images with a style (#864)', () => {
+  const days = [
+    day(january(2), ['10:00', '19:30'], 'Clay class', true),
+    day(january(9), ['14:00']),
+  ];
+  const page = (
+    style: Partial<ScheduleStyle>,
+    overrides: Partial<ScheduleImageInput> = {},
+  ) =>
+    layoutScheduleImages(
+      input(days, { style: { ...DEFAULT_STYLE, ...style }, ...overrides }),
+      measure,
+    )[0];
+
+  it('shows a title of the Host, and keeps the month in the Studio line', () => {
+    for (const design of ['list', 'calendar'] as const) {
+      const { ops, alt } = page({}, { design, title: ' Clay days ' });
+      expect(words(ops)).toContain('Clay days');
+      expect(words(ops)).toContain('January · Clay House · Ari');
+      expect(alt).toMatch(/^Clay days\. January · Clay House · Ari\./);
+    }
+  });
+
+  it('shows names, prices and times as chosen, also in the text alternative', () => {
+    const shown = page({ showPrices: true, timeFormat: 'ampm' });
+    expect(words(shown.ops)).toEqual(
+      expect.arrayContaining(['7:30 pm', 'Clay class · Full', '฿900']),
+    );
+    expect(shown.alt).toContain('7:30 pm Clay class ฿900 (Full)');
+    const bare = page({ showNames: false, timeFormat: 'dot' });
+    expect(words(bare.ops)).toEqual(expect.arrayContaining(['19.30', 'Full']));
+    expect(bare.alt).toContain('19.30 (Full)');
+    expect(JSON.stringify(bare)).not.toMatch(/Clay class|฿/);
+    expect(page({ timeFormat: 'ampm' }, { design: 'calendar' }).alt).toContain(
+      '2:00 pm',
+    );
+  });
+
+  it('puts the note left of the logo and in the text alternative', () => {
+    const note = 'Glazing and firing are in the price of every class';
+    const { ops, alt } = page({ note });
+    const lines = texts(ops).filter((op) => note.includes(op.text));
+    const logo = texts(ops).find((op) => op.text === 'Goooodstuff')!;
+    expect(lines.map((op) => op.text).join(' ')).toBe(note);
+    for (const op of lines) {
+      expect(op.x + measure(op.text, op.font)).toBeLessThan(
+        logo.x - measure(logo.text, logo.font),
+      );
+    }
+    expect(alt.endsWith(note)).toBe(true);
+  });
+
+  it('moves the photo behind the list, under the background color', () => {
+    const photo = 'https://x.test/w.jpg';
+    const { ops } = page(
+      { ...LOOKS.clay, photoPlace: 'background' },
+      { photo },
+    );
+    expect(ops.find((op) => op.kind === 'photo')).toMatchObject({
+      height: IMAGE_HEIGHT,
+    });
+    const alpha = (photoFade: number) => {
+      const shade = page(
+        { photoFade, photoPlace: 'background' },
+        { photo },
+      ).ops.find((op) => op.kind === 'shade');
+      return shade?.kind === 'shade' ? shade.stops[0][1] : 0;
+    };
+    expect(alpha(0)).toBeLessThan(alpha(50));
+    expect(alpha(50)).toBeLessThan(alpha(100));
+  });
+
+  it('keeps the logo and the text on the highlight color readable', () => {
+    const colors = {
+      background: '#ffe066',
+      ink: '#ffffff',
+      highlight: '#ffff00',
+    } as const;
+    const { ops } = page({ colors, dateStyle: 'block' });
+    const color = (text: string) =>
+      texts(ops).find((op) => op.text === text)!.color as HexColor;
+    expect(color('10:00')).toBe('#ffffff');
+    expect(contrast(color('Goooodstuff'), colors.background)).toBeGreaterThan(
+      4.5,
+    );
+    expect(contrast(color('9'), colors.highlight)).toBeGreaterThan(4.5);
+  });
+
+  it.each(
+    FONT_CHOICES.flatMap((font) => [
+      [font, 'list'] as const,
+      [font, 'calendar'] as const,
+    ]),
+  )('keeps the longest texts inside in %s (%s)', (font, design) => {
+    const pages = layoutScheduleImages(
+      input(
+        [1, 2, 3, 4, 5].map((n) =>
+          day(january(n), ['10:30', '22:30'], 'Pottery '.repeat(40), n === 2),
+        ),
+        {
+          design,
+          title: 'W'.repeat(30),
+          studioName: 'The Very Long Pottery Studio '.repeat(6),
+          style: {
+            ...DEFAULT_STYLE,
+            titleFont: font,
+            bodyFont: font,
+            titleSize: 160,
+            note: 'W'.repeat(50),
+            showPrices: true,
+            timeFormat: 'ampm',
+            dateStyle: 'block',
+          },
+        },
+      ),
+      measure,
+    );
+    expect(new Set(pages.flatMap((p) => p.sessionIds)).size).toBe(10);
+    expect(pages.flatMap((p) => p.sessionIds)).toHaveLength(10);
+    pages.forEach((p) => expectInside(p.ops));
   });
 });
 

@@ -81,6 +81,14 @@ _Avoid_: Home, Explore, Feed
 The public page of one **Studio** that lists the upcoming **Sessions** of all its **Published** **Listings**.
 _Avoid_: Timetable, Calendar, Studio page
 
+**Schedule Image**:
+A picture of the **Studio Schedule**, as a list or a calendar, that a **Host** makes in **Host Studio** to post on social media.
+_Avoid_: Poster, Story, Flyer
+
+**Schedule Image Style**:
+The fonts, colors, layout and details that a **Host** chooses for the **Schedule Images** of their **Studio**. One is saved for each **Studio**.
+_Avoid_: Theme, Template, Design
+
 **Interests**:
 The **Categories** a **Guest** picks during onboarding to personalize **Discover**.
 
@@ -274,6 +282,8 @@ Verification Status: Unverified = ยังไม่ได้ตรวจสอ�
 | English               | Thai              |
 | --------------------- | ----------------- |
 | Studio Schedule       | ตารางรอบ          |
+| Schedule Image        | รูปตารางรอบ        |
+| Schedule Image Style  | สไตล์รูปตารางรอบ    |
 | Interests             | ความสนใจ          |
 | Favorite Neighborhood | ย่านโปรด           |
 | For You               | สำหรับคุณ           |

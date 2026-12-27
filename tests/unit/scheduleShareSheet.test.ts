@@ -6,6 +6,11 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { changeAppLanguage } from '../../src/i18n/i18n';
 import { createQueryClient } from '../../src/lib/queryClient';
 import { captureException, track } from '../../src/services/analytics';
+import {
+  DEFAULT_STYLE,
+  LOOKS,
+  type ScheduleStyle,
+} from '../../src/utils/scheduleStyle';
 import { makeWorkshop } from './fixtures';
 
 (
@@ -16,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   copy: vi.fn(),
   draw: vi.fn(),
+  fetchStyle: vi.fn(),
+  saveStyle: vi.fn(),
   download: vi.fn(),
   PhotoError: class extends Error {},
 }));
@@ -26,6 +33,10 @@ vi.mock('../../src/services/analytics', () => ({
 }));
 vi.mock('../../src/services/studioScheduleService', () => ({
   fetchStudioSchedule: mocks.fetch,
+}));
+vi.mock('../../src/services/scheduleStyleService', () => ({
+  fetchScheduleStyle: mocks.fetchStyle,
+  saveScheduleStyle: mocks.saveStyle,
 }));
 vi.mock('../../src/utils/browserActions', () => ({
   copyTextToClipboard: mocks.copy,
@@ -93,6 +104,8 @@ async function mount() {
         { client: createQueryClient() },
         createElement(ScheduleShareSheet, {
           slug: 'clay-house',
+          studioId: 'studio-1',
+          userId: 'host-1',
           onClose,
           onShareLink,
         }),
@@ -107,6 +120,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.fetch.mockResolvedValue(data);
   mocks.copy.mockResolvedValue(true);
+  mocks.fetchStyle.mockResolvedValue(null);
+  mocks.saveStyle.mockResolvedValue(undefined);
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -359,10 +374,22 @@ describe('ScheduleShareSheet image (#848)', () => {
     canShare.mockReturnValue(true);
     Object.assign(navigator, { share, canShare });
     mocks.draw.mockImplementation(drawn);
+    // The editor loads font samples
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        load = () => Promise.resolve(this);
+      },
+    );
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { add: vi.fn() },
+    });
   });
 
   afterEach(() => {
     Object.assign(navigator, { share: undefined, canShare: undefined });
+    vi.unstubAllGlobals();
   });
 
   const alts = () =>
@@ -410,6 +437,7 @@ describe('ScheduleShareSheet image (#848)', () => {
     expect(track).toHaveBeenCalledWith('schedule_image_shared', {
       design: 'list',
       photo: 'listing',
+      look: 'goooodstuff',
       images: 2,
       result: 'shared',
     });
@@ -444,6 +472,7 @@ describe('ScheduleShareSheet image (#848)', () => {
     expect(track).toHaveBeenCalledWith('schedule_image_shared', {
       design: 'list',
       photo: 'listing',
+      look: 'goooodstuff',
       images: 2,
       result: 'downloaded',
     });
@@ -545,6 +574,7 @@ describe('ScheduleShareSheet image (#848)', () => {
     expect(track).toHaveBeenCalledWith('schedule_image_shared', {
       design: 'calendar',
       photo: 'upload',
+      look: 'goooodstuff',
       images: 2,
       result: 'shared',
     });
@@ -593,5 +623,221 @@ describe('ScheduleShareSheet image (#848)', () => {
     await settle();
     await act(async () => finish!([{ blob: new Blob(['old']), alt: 'old' }]));
     expect(alts()).toEqual(['list image 1', 'list image 2']);
+  });
+
+  // ---- #864
+
+  const lastInput = () =>
+    mocks.draw.mock.calls.at(-1)![0] as {
+      design: string;
+      style: ScheduleStyle;
+      title: string;
+      photo: string | null;
+      days: { sessions: { title: string }[] }[];
+    };
+  const clay: ScheduleStyle = {
+    ...DEFAULT_STYLE,
+    ...LOOKS.clay,
+    design: 'calendar',
+  };
+
+  async function customize() {
+    await press('Customize');
+    await vi.waitFor(() => expect(button('Save my style')).toBeTruthy());
+  }
+  const drawnWith = (check: () => void) => vi.waitFor(check);
+  function type(input: HTMLInputElement, value: string) {
+    setDate(input, value);
+  }
+  const field = (label: string) =>
+    [...dialog().querySelectorAll('label')]
+      .find((l) => l.textContent?.startsWith(label))!
+      .querySelector('input')!;
+  const toggle = (label: string) =>
+    [...dialog().querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
+      (b) => b.textContent === label,
+    )!;
+  const escape = () =>
+    act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+
+  it('uses the saved style of the Studio', async () => {
+    mocks.fetchStyle.mockResolvedValue({ ...clay, noPhoto: true });
+    await open();
+    expect(mocks.fetchStyle).toHaveBeenCalledWith('host-1', 'studio-1');
+    expect(mocks.draw).toHaveBeenCalledTimes(1);
+    expect(lastInput()).toMatchObject({
+      design: 'calendar',
+      photo: null,
+      style: { titleFont: 'elegant' },
+    });
+    await press('Share image');
+    expect(track).toHaveBeenCalledWith('schedule_image_shared', {
+      design: 'calendar',
+      photo: 'none',
+      look: 'clay',
+      images: 2,
+      result: 'shared',
+    });
+  });
+
+  it('saves a look, but not the title and the hidden Listings', async () => {
+    await open();
+    await customize();
+    expect(document.activeElement?.textContent).toBe('Customize');
+    await press('Clay');
+    await press('Text');
+    type(field('Title'), 'Clay days');
+    type(field('Short note'), 'Firing included ');
+    await drawnWith(() =>
+      expect(lastInput()).toMatchObject({
+        title: 'Clay days',
+        style: { colors: LOOKS.clay.colors, note: 'Firing included ' },
+      }),
+    );
+    await press('Save my style');
+    expect(mocks.saveStyle).toHaveBeenCalledWith('host-1', 'studio-1', {
+      ...DEFAULT_STYLE,
+      ...LOOKS.clay,
+      note: 'Firing included',
+    });
+    expect(dialog().textContent).toContain('Schedule image');
+    await vi.waitFor(() => expect(button('Share image').disabled).toBe(false));
+    expect(lastInput().title).toBe('Clay days');
+  });
+
+  it('asks before it drops changes, and puts everything back', async () => {
+    await open();
+    await customize();
+    await press('Night');
+    await press('Photo');
+    await press('No photo');
+    await escape();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog().textContent).toContain('Drop your changes?');
+    expect(document.activeElement?.textContent).toBe('Keep editing');
+    await press('Keep editing');
+    expect(dialog().textContent).not.toContain('Drop your changes?');
+    await press('Cancel');
+    await press('Drop changes');
+    await vi.waitFor(() => expect(button('Share image').disabled).toBe(false));
+    expect(lastInput()).toMatchObject({
+      photo: 'https://x.test/w.jpg',
+      style: DEFAULT_STYLE,
+    });
+    expect(mocks.saveStyle).not.toHaveBeenCalled();
+  });
+
+  it('cancels at once when nothing changed', async () => {
+    await open();
+    await customize();
+    await press('Cancel');
+    expect(dialog().textContent).toContain('Schedule image');
+    expect(onClose).not.toHaveBeenCalled();
+    await escape();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts the Goooodstuff look back with Reset, and does not save it', async () => {
+    mocks.fetchStyle.mockResolvedValue(clay);
+    await open();
+    await customize();
+    await press('Reset');
+    await drawnWith(() => expect(lastInput().style).toEqual(DEFAULT_STYLE));
+    expect(mocks.saveStyle).not.toHaveBeenCalled();
+  });
+
+  it('keeps every choice when the save fails', async () => {
+    mocks.saveStyle.mockRejectedValueOnce(new Error('offline'));
+    await open();
+    await customize();
+    await press('Sunny');
+    await press('Save my style');
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not save your style.',
+    );
+    expect(button('Sunny').getAttribute('aria-pressed')).toBe('true');
+    await press('Save my style');
+    expect(mocks.saveStyle).toHaveBeenCalledTimes(2);
+    expect(dialog().textContent).toContain('Schedule image');
+  });
+
+  it('cannot save over a style that did not load', async () => {
+    mocks.fetchStyle.mockRejectedValueOnce(new Error('offline'));
+    await open();
+    expect(dialog().textContent).toContain('Could not load your saved style.');
+    expect(lastInput().style).toEqual(DEFAULT_STYLE);
+    await customize();
+    await press('Night');
+    expect(button('Save my style').disabled).toBe(true);
+    await press('Cancel');
+    await press('Drop changes');
+    mocks.fetchStyle.mockResolvedValue({ ...clay, noPhoto: true });
+    await press('Try again');
+    await drawnWith(() =>
+      expect(lastInput()).toMatchObject({
+        design: 'calendar',
+        photo: null,
+        style: { titleFont: 'elegant' },
+      }),
+    );
+    await customize();
+    expect(button('Save my style').disabled).toBe(false);
+  });
+
+  it('hides a Listing, and turns sharing off when nothing is left', async () => {
+    await open();
+    await customize();
+    await press('Schedule');
+    await act(async () => toggle('Wheel Throwing').click());
+    await vi.waitFor(() =>
+      expect(dialog().textContent).toContain('Nothing to show.'),
+    );
+    await press('Save my style');
+    expect(dialog().textContent).toContain('hides every Session');
+    expect(button('Share image').disabled).toBe(true);
+  });
+
+  it('warns about text that is hard to read, and fixes it', async () => {
+    await open();
+    await customize();
+    await press('Colors');
+    expect(dialog().textContent).not.toContain('hard to read');
+    await act(async () =>
+      dialog()
+        .querySelector<HTMLButtonElement>('[aria-label="Text: White"]')!
+        .click(),
+    );
+    expect(dialog().textContent).toContain('This text is hard to read.');
+    expect(button('Save my style').disabled).toBe(false);
+    await press('Fix it');
+    expect(dialog().textContent).not.toContain('hard to read');
+  });
+
+  it('shows only the settings that a calendar uses', async () => {
+    mocks.fetchStyle.mockResolvedValue(clay);
+    await open();
+    await customize();
+    await press('Schedule');
+    const text = dialog().textContent!;
+    expect(text).toContain('Full Sessions');
+    for (const label of ['Workshop names', 'Prices', 'Dates in the list']) {
+      expect(text).not.toContain(label);
+    }
+    await press('Photo');
+    expect(dialog().querySelector('[aria-label="Photo position"]')).toBeNull();
+    expect(dialog().textContent).toContain('Fade the photo');
+  });
+
+  it('has the editor in Thai', async () => {
+    await changeAppLanguage('th');
+    await mount();
+    await press('สร้างรูปภาพ');
+    await vi.waitFor(() => expect(alts()).toHaveLength(2));
+    await press('ปรับแต่ง');
+    await vi.waitFor(() =>
+      expect(dialog().textContent).toContain('บันทึกสไตล์ของฉัน'),
+    );
   });
 });

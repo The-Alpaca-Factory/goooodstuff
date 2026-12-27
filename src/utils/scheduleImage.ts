@@ -9,17 +9,32 @@ import {
   toIsoDate,
 } from './format';
 import type { ScheduleDay, ScheduleRange } from './scheduleText';
+import { bodyFont, titleFont } from './scheduleImageFonts';
 import {
   fitFont,
+  fitLines,
   wrapText,
   type FontSpec,
   type Measure,
 } from './scheduleImageText';
+import {
+  colorsOf,
+  contrast,
+  contrastOverPhoto,
+  formatImageTime,
+  MIN_CONTRAST,
+  readableOn,
+  type HexColor,
+  type ScheduleStyle,
+} from './scheduleStyle';
 
 export type ScheduleImageDesign = 'list' | 'calendar';
 
 export interface ScheduleImageInput {
   design: ScheduleImageDesign;
+  style: ScheduleStyle;
+  // Empty for the month or the dates
+  title: string;
   studioName: string;
   neighborhood: string;
   // The address of the photo, or null for none
@@ -41,6 +56,8 @@ export type ColorToken =
   | 'muted-foreground'
   | 'border';
 
+export type ImageColor = ColorToken | HexColor;
+
 export type DrawOp =
   | { kind: 'photo'; x: number; y: number; width: number; height: number }
   | {
@@ -50,7 +67,7 @@ export type DrawOp =
       y: number;
       width: number;
       height: number;
-      color: ColorToken;
+      color: ImageColor;
       stops: [at: number, alpha: number][];
     }
   | {
@@ -60,7 +77,7 @@ export type DrawOp =
       width: number;
       height: number;
       radius?: number;
-      color: ColorToken;
+      color: ImageColor;
       alpha?: number;
     }
   | {
@@ -70,7 +87,7 @@ export type DrawOp =
       // The middle of the line
       y: number;
       font: FontSpec;
-      color: ColorToken;
+      color: ImageColor;
       alpha?: number;
       align?: 'left' | 'center' | 'right';
     };
@@ -92,40 +109,85 @@ const RIGHT = IMAGE_WIDTH - LEFT;
 const CONTENT = RIGHT - LEFT;
 const BOTTOM = IMAGE_HEIGHT - COVERED;
 
-const TITLE: FontSpec = { family: 'display', weight: 400, size: 116 };
-const STUDIO: FontSpec = { family: 'sans', weight: 600, size: 40 };
 const LOGO: FontSpec = { family: 'logo', weight: 700, size: 54 };
 const STUDIO_PITCH = 52;
 const FOOTER_TOP = BOTTOM - 70;
-// The title and the first Studio line, from middle to middle
-const TITLE_GAP = 102;
 const LIST_PHOTO_HEIGHT = 640;
 const PHOTO_RULE = 12;
-// Dark enough for 4.5:1 with white, or with the brand color, on a white photo
-const TEXT_SHADE = 0.62;
-const CALENDAR_SHADE = 0.74;
+const NOTE_SIZE = { from: 32, to: 20 };
 
-interface Theme {
-  background: ColorToken;
-  title: ColorToken;
-  studio: ColorToken;
-  footer: ColorToken;
+// The alpha of the color over a photo at a fade of 0, 50 and 100. All keep 4.5:1 with white on a white photo.
+const TOP_SHADE = {
+  start: [0, 0.05, 0.45],
+  title: [0.58, 0.62, 0.9],
+  end: [0.8, 0.88, 0.97],
+};
+const FULL_SHADE = [0.58, 0.74, 0.95];
+
+function shadeAt([low, middle, high]: number[], fade: number): number {
+  return fade <= 50
+    ? low + ((middle - low) * fade) / 50
+    : middle + ((high - middle) * (fade - 50)) / 50;
 }
 
-const THEMES: Record<ScheduleImageDesign, Theme> = {
-  list: {
-    background: 'background',
-    title: 'ink',
-    studio: 'muted-foreground',
-    footer: 'ink',
-  },
-  calendar: {
-    background: 'ink',
-    title: 'brand',
-    studio: 'ink-foreground',
-    footer: 'ink-foreground',
-  },
-};
+interface Paint {
+  background: ImageColor;
+  text: ImageColor;
+  // The Studio and the weekdays
+  soft: ImageColor;
+  title: ImageColor;
+  logo: ImageColor;
+  rule: { color: ImageColor; alpha?: number };
+  highlight: ImageColor;
+  onHighlight: ImageColor;
+}
+
+const photoOnTop = ({ design, style, photo }: ScheduleImageInput) =>
+  photo !== null && design === 'list' && style.photoPlace === 'top';
+
+const photoBehind = (input: ScheduleImageInput) =>
+  input.photo !== null && !photoOnTop(input);
+
+function paintOf(input: ScheduleImageInput): Paint {
+  const { design, style } = input;
+  const colors = colorsOf({ ...style, design });
+  const behind = photoBehind(input);
+  // A calendar has its title in the highlight color where that is easy to read
+  const highlightTitle =
+    design === 'calendar' &&
+    (behind
+      ? contrastOverPhoto(
+          colors.highlight,
+          colors.background,
+          shadeAt(FULL_SHADE, style.photoFade),
+        )
+      : contrast(colors.highlight, colors.background)) >= MIN_CONTRAST;
+  if (!style.colors) {
+    const text = design === 'list' ? 'ink' : 'ink-foreground';
+    return {
+      background: design === 'list' ? 'background' : 'ink',
+      text,
+      soft: design === 'list' && !behind ? 'muted-foreground' : text,
+      title: highlightTitle ? 'brand' : text,
+      logo: text,
+      rule: behind ? { color: text, alpha: 0.2 } : { color: 'border' },
+      highlight: 'brand',
+      onHighlight: 'brand-foreground',
+    };
+  }
+  const { background, ink, highlight } = colors;
+  return {
+    background,
+    text: ink,
+    soft: ink,
+    title: highlightTitle ? highlight : ink,
+    logo:
+      contrast(ink, background) >= MIN_CONTRAST ? ink : readableOn(background),
+    rule: { color: ink, alpha: 0.2 },
+    highlight,
+    onHighlight: readableOn(highlight),
+  };
+}
 
 function isWholeMonth(from: string, to: string): boolean {
   const [year, month] = from.split('-').map(Number);
@@ -135,49 +197,142 @@ function isWholeMonth(from: string, to: string): boolean {
   );
 }
 
-function periodTitle(from: string, to: string, language: Language): string {
+export function periodTitle(
+  from: string,
+  to: string,
+  language: Language,
+): string {
   return isWholeMonth(from, to)
     ? formatMonthName(Number(from.slice(5, 7)) - 1, language)
     : formatDayRange(from, to, language);
 }
 
 interface Frame {
+  title: FontSpec;
+  studio: FontSpec;
   studioLines: string[];
-  // The middle of the title, and where the header ends
+  // The middle of the title and of the first Studio line, and where the header ends
   titleY: number;
+  studioY: number;
   top: number;
 }
 
-function frame(input: ScheduleImageInput, measure: Measure): Frame {
-  const studio = [input.studioName, input.neighborhood]
-    .filter(Boolean)
-    .join(' · ');
-  const studioLines = wrapText(measure, studio, STUDIO, CONTENT, 3);
-  // The header sits at the bottom of a list photo
-  const onPhoto = input.design === 'list' && input.photo !== null;
-  const titleY = onPhoto
-    ? LIST_PHOTO_HEIGHT - studioLines.length * STUDIO_PITCH - TITLE_GAP
-    : 288;
+// A title of the Host replaces the month, so the month moves to the Studio line
+const headings = (input: ScheduleImageInput, period: string) => {
+  const own = input.title.trim();
   return {
+    title: own || period,
+    studio: [own && period, input.studioName, input.neighborhood]
+      .filter(Boolean)
+      .join(' · '),
+  };
+};
+
+function frame(
+  input: ScheduleImageInput,
+  measure: Measure,
+  period: string,
+): Frame {
+  const title = titleFont(input.style.titleFont, input.style.titleSize);
+  const studio = bodyFont(input.style.bodyFont, 600, 40);
+  const studioLines = wrapText(
+    measure,
+    headings(input, period).studio,
+    studio,
+    CONTENT,
+    3,
+  );
+  const studioHeight = studioLines.length * STUDIO_PITCH;
+  // Thai vowels under the line need more room
+  const below = /\u0E0E|\u0E0F|\u0E38|\u0E39/.test(
+    headings(input, period).title,
+  )
+    ? Math.round(title.size * 0.14)
+    : 0;
+  const gap = title.size / 2 + 44 + below;
+  // The header sits at the bottom of a photo at the top
+  const onPhoto = photoOnTop(input);
+  const titleY = onPhoto
+    ? LIST_PHOTO_HEIGHT - studioHeight - gap
+    : COVERED + title.size / 2;
+  return {
+    title,
+    studio,
     studioLines,
     titleY,
+    studioY: titleY + gap,
     top: onPhoto
       ? LIST_PHOTO_HEIGHT + PHOTO_RULE
-      : 364 + studioLines.length * STUDIO_PITCH,
+      : titleY + title.size / 2 + 18 + below + studioHeight,
   };
+}
+
+function photoOps(input: ScheduleImageInput, titleTop: number): DrawOp[] {
+  if (input.photo === null) return [];
+  const onTop = photoOnTop(input);
+  const area = {
+    x: 0,
+    y: 0,
+    width: IMAGE_WIDTH,
+    height: onTop ? LIST_PHOTO_HEIGHT : IMAGE_HEIGHT,
+  };
+  const at = (levels: number[]) => shadeAt(levels, input.style.photoFade);
+  return [
+    { kind: 'photo', ...area },
+    {
+      kind: 'shade',
+      ...area,
+      color: onTop ? 'ink' : paintOf(input).background,
+      stops: onTop
+        ? [
+            [0, at(TOP_SHADE.start)],
+            [titleTop / area.height, at(TOP_SHADE.title)],
+            [1, at(TOP_SHADE.end)],
+          ]
+        : [
+            [0, at(FULL_SHADE)],
+            [1, at(FULL_SHADE)],
+          ],
+    },
+  ];
+}
+
+function noteOps(input: ScheduleImageInput, measure: Measure): DrawOp[] {
+  const note = input.style.note.trim();
+  if (!note) return [];
+  const { font, lines } = fitLines(
+    measure,
+    note,
+    bodyFont(input.style.bodyFont, 600, NOTE_SIZE.from),
+    CONTENT - measure('Goooodstuff', LOGO) - 48,
+    2,
+    NOTE_SIZE.to,
+  );
+  const pitch = font.size * 1.3;
+  const half = ((lines.length - 1) * pitch + font.size) / 2;
+  // Two lines move up a little, out of the part that Instagram covers
+  const middle = Math.min((FOOTER_TOP + BOTTOM) / 2, BOTTOM - half);
+  return lines.map((text, i) => ({
+    kind: 'text',
+    text,
+    x: LEFT,
+    y: middle + (i - (lines.length - 1) / 2) * pitch,
+    font,
+    color: paintOf(input).text,
+  }));
 }
 
 function frameOps(
   input: ScheduleImageInput,
   measure: Measure,
-  { studioLines, titleY }: Frame,
-  title: string,
+  layout: Frame,
+  period: string,
   mark: string,
 ): DrawOp[] {
-  const listPhoto = input.design === 'list' && input.photo !== null;
-  const theme: Theme = listPhoto
-    ? { ...THEMES.list, title: 'ink-foreground', studio: 'ink-foreground' }
-    : THEMES[input.design];
+  const paint = paintOf(input);
+  const onTop = photoOnTop(input);
+  const { title } = headings(input, period);
+  const studioColor = onTop ? 'ink-foreground' : paint.soft;
   const ops: DrawOp[] = [
     {
       kind: 'rect',
@@ -185,82 +340,56 @@ function frameOps(
       y: 0,
       width: IMAGE_WIDTH,
       height: IMAGE_HEIGHT,
-      color: theme.background,
+      color: paint.background,
     },
+    ...photoOps(input, layout.titleY - layout.title.size / 2),
   ];
-  if (input.photo !== null) {
-    const area = {
-      x: 0,
-      y: 0,
-      width: IMAGE_WIDTH,
-      height: listPhoto ? LIST_PHOTO_HEIGHT : IMAGE_HEIGHT,
-    };
-    const titleTop = (titleY - TITLE.size / 2) / area.height;
-    ops.push(
-      { kind: 'photo', ...area },
-      {
-        kind: 'shade',
-        ...area,
-        color: 'ink',
-        stops: listPhoto
-          ? [
-              [0, 0.05],
-              [titleTop, TEXT_SHADE],
-              [1, 0.88],
-            ]
-          : [
-              [0, CALENDAR_SHADE],
-              [1, CALENDAR_SHADE],
-            ],
-      },
-    );
-  }
   if (input.design === 'list') {
     ops.push({
       kind: 'rect',
       x: 0,
-      y: listPhoto ? LIST_PHOTO_HEIGHT : 0,
+      y: onTop ? LIST_PHOTO_HEIGHT : 0,
       width: IMAGE_WIDTH,
-      height: listPhoto ? PHOTO_RULE : 26,
-      color: 'brand',
+      height: onTop ? PHOTO_RULE : 26,
+      color: paint.highlight,
     });
   }
   ops.push({
     kind: 'text',
     text: title,
     x: LEFT,
-    y: titleY,
-    font: fitFont(measure, title, TITLE, CONTENT - (mark ? 130 : 0)),
-    color: theme.title,
+    y: layout.titleY,
+    font: fitFont(measure, title, layout.title, CONTENT - (mark ? 130 : 0)),
+    color: onTop ? 'ink-foreground' : paint.title,
   });
   if (mark) {
     ops.push({
       kind: 'text',
       text: mark,
       x: RIGHT,
-      y: titleY + 12,
-      font: STUDIO,
-      color: theme.studio,
+      y: layout.titleY + 12,
+      font: layout.studio,
+      color: studioColor,
       align: 'right',
     });
   }
-  studioLines.forEach((text, i) =>
+  layout.studioLines.forEach((text, i) =>
     ops.push({
       kind: 'text',
       text,
       x: LEFT,
-      y: titleY + TITLE_GAP + i * STUDIO_PITCH,
-      font: STUDIO,
-      color: theme.studio,
+      y: layout.studioY + i * STUDIO_PITCH,
+      font: layout.studio,
+      color: studioColor,
     }),
   );
-  ops.push({
+  ops.push(...noteOps(input, measure), {
     kind: 'text',
     text: 'Goooodstuff',
     x: RIGHT,
     y: (FOOTER_TOP + BOTTOM) / 2,
     font: LOGO,
-    color: theme.footer,
+    color: paint.logo,
     align: 'right',
   });
   return ops;
@@ -268,14 +397,19 @@ function frameOps(
 
 function altText(
   input: ScheduleImageInput,
-  title: string,
+  period: string,
+  mark: string,
   days: string[],
 ): string {
+  const { title, studio } = headings(input, period);
   return [
-    title,
-    [input.studioName, input.neighborhood].filter(Boolean).join(' · '),
+    mark ? `${title} (${mark})` : title,
+    studio,
     ...days,
-  ].join('. ');
+    input.style.note.trim(),
+  ]
+    .filter(Boolean)
+    .join('. ');
 }
 
 // ---- Day list
@@ -287,16 +421,15 @@ const DAY_BLOCK = 110;
 const SESSION_GAP = 10;
 const SESSION_PITCH = 46;
 const WRAPPED_PITCH = 44;
+const TIME_X = 236;
 const TITLE_X = 367;
-const WEEKDAY: FontSpec = { family: 'sans', weight: 600, size: 28 };
-const DAY_NUMBER: FontSpec = { family: 'display', weight: 400, size: 74 };
-const TIME: FontSpec = { family: 'sans', weight: 700, size: 35 };
-const SESSION: FontSpec = { family: 'sans', weight: 400, size: 35 };
+const DAY_X = 140;
 
 interface Row {
   id: string;
   time: string;
   title: string;
+  price: string;
   lines: string[];
   full: boolean;
 }
@@ -342,34 +475,60 @@ function paginate(blocks: Block[], space: number): Block[][] {
 }
 
 function listPages(input: ScheduleImageInput, measure: Measure): ImagePage[] {
-  const { range, language, labels, days } = input;
-  const layout = frame(input, measure);
+  const { range, language, labels, days, style } = input;
+  const period = periodTitle(range.from, range.to, language);
+  const layout = frame(input, measure, period);
+  const paint = paintOf(input);
+  const weekdayFont = bodyFont(style.bodyFont, 600, 28);
+  const timeFont = bodyFont(style.bodyFont, 700, 35);
+  const sessionFont = bodyFont(style.bodyFont, 400, 35);
+  const block = style.dateStyle === 'block';
+  const numberFont = titleFont(style.titleFont, block ? 64 : 74);
+
+  const sessions = days.flatMap((day) => day.sessions);
+  const time = (value: string) => formatImageTime(value, style.timeFormat);
+  // A long time, such as 10:30 pm, moves the names to the right
+  const titleX = Math.max(
+    TITLE_X,
+    ...sessions.map((session) =>
+      Math.ceil(TIME_X + measure(time(session.time), timeFont) + 24),
+    ),
+  );
   const blocks = days.map((day) => ({
     day,
-    rows: day.sessions.map((session) => ({
-      id: session.id,
-      time: session.time,
-      title: session.title,
-      full: session.full,
-      lines: wrapText(
-        measure,
-        session.title,
-        SESSION,
-        RIGHT - TITLE_X,
-        3,
-        session.full ? `· ${labels.full}` : '',
-      ),
-    })),
+    rows: day.sessions.map((session) => {
+      const price = style.showPrices ? session.price : '';
+      const title = style.showNames ? session.title : '';
+      const full = session.full ? labels.full : '';
+      return {
+        id: session.id,
+        time: time(session.time),
+        title,
+        price,
+        full: session.full,
+        lines: title
+          ? wrapText(
+              measure,
+              title,
+              sessionFont,
+              RIGHT - titleX - (price ? measure(price, timeFont) + 24 : 0),
+              3,
+              full && `· ${full}`,
+            )
+          : [full],
+      };
+    }),
   }));
   const listTop = layout.top + LIST_GAP;
   const pages = paginate(blocks, FOOTER_TOP - 12 - listTop);
-  const title = periodTitle(range.from, range.to, language);
   // A day number alone is not enough when the dates cross months
   const showMonth = range.from.slice(0, 7) !== range.to.slice(0, 7);
+  // A photo or a color behind the text needs a stronger one than white
+  const fullAlpha = photoBehind(input) || style.colors ? 0.6 : 0.45;
 
   return pages.map((page, index) => {
     const mark = pages.length > 1 ? `${index + 1}/${pages.length}` : '';
-    const ops = frameOps(input, measure, layout, title, mark);
+    const ops = frameOps(input, measure, layout, period, mark);
     let y = listTop;
     for (const { day, rows } of page) {
       const height = blockHeight(rows);
@@ -380,8 +539,19 @@ function listPages(input: ScheduleImageInput, measure: Measure): ImagePage[] {
         y,
         width: CONTENT,
         height: 2,
-        color: 'border',
+        ...paint.rule,
       });
+      if (block) {
+        ops.push({
+          kind: 'rect',
+          x: LEFT,
+          y: content,
+          width: (DAY_X - LEFT) * 2,
+          height: DAY_BLOCK,
+          radius: 24,
+          color: paint.highlight,
+        });
+      }
       const date = parseIsoDate(day.dateIso)!;
       const weekday = [
         formatWeekday(date.getDay(), language),
@@ -391,19 +561,19 @@ function listPages(input: ScheduleImageInput, measure: Measure): ImagePage[] {
         {
           kind: 'text',
           text: weekday,
-          x: 140,
-          y: content + 18,
-          font: fitFont(measure, weekday, WEEKDAY, 140),
-          color: 'muted-foreground',
+          x: DAY_X,
+          y: content + (block ? 26 : 18),
+          font: fitFont(measure, weekday, weekdayFont, block ? 104 : 140),
+          color: block ? paint.onHighlight : paint.soft,
           align: 'center',
         },
         {
           kind: 'text',
           text: String(date.getDate()),
-          x: 140,
+          x: DAY_X,
           y: content + 73,
-          font: DAY_NUMBER,
-          color: 'ink',
+          font: numberFont,
+          color: block ? paint.onHighlight : paint.text,
           align: 'center',
         },
       );
@@ -412,27 +582,39 @@ function listPages(input: ScheduleImageInput, measure: Measure): ImagePage[] {
         (height - 2 - DAY_PADDING * 2 - sessionsHeight(rows)) / 2 +
         SESSION_PITCH / 2;
       for (const row of rows) {
-        const alpha = row.full ? 0.45 : 1;
+        const alpha = row.full ? fullAlpha : 1;
         ops.push({
           kind: 'text',
           text: row.time,
-          x: 236,
+          x: TIME_X,
           y: line,
-          font: TIME,
-          color: 'ink',
+          font: timeFont,
+          color: paint.text,
           alpha,
         });
         row.lines.forEach((text, i) =>
           ops.push({
             kind: 'text',
             text,
-            x: TITLE_X,
+            x: titleX,
             y: line + i * WRAPPED_PITCH,
-            font: SESSION,
-            color: 'ink',
+            font: sessionFont,
+            color: paint.text,
             alpha,
           }),
         );
+        if (row.price) {
+          ops.push({
+            kind: 'text',
+            text: row.price,
+            x: RIGHT,
+            y: line,
+            font: timeFont,
+            color: paint.text,
+            alpha,
+            align: 'right',
+          });
+        }
         line += rowHeight(row) + SESSION_GAP;
       }
       y += height;
@@ -441,13 +623,15 @@ function listPages(input: ScheduleImageInput, measure: Measure): ImagePage[] {
       ops,
       alt: altText(
         input,
-        mark ? `${title} (${mark})` : title,
+        period,
+        mark,
         page.map(
           ({ day, rows }) =>
             `${day.label}: ${rows
-              .map(
-                (row) =>
-                  `${row.time} ${row.title}${row.full ? ` (${labels.full})` : ''}`,
+              .map((row) =>
+                [row.time, row.title, row.price, row.full && `(${labels.full})`]
+                  .filter(Boolean)
+                  .join(' '),
               )
               .join(', ')}`,
         ),
@@ -462,11 +646,8 @@ function listPages(input: ScheduleImageInput, measure: Measure): ImagePage[] {
 const CELL_GAP = 10;
 const CELL_WIDTH = (CONTENT - CELL_GAP * 6) / 7;
 const CELL_HEIGHT = 182;
-const WEEKDAY_HEAD: FontSpec = { family: 'sans', weight: 600, size: 26 };
-const CELL_NUMBER: FontSpec = { family: 'display', weight: 400, size: 50 };
-const CELL_TIME: FontSpec = { family: 'sans', weight: 700, size: 26 };
 
-// Faded, but still readable on the green of the cell
+// Faded, but still readable on the color of the cell
 const FULL_ALPHA = 0.6;
 
 export interface CellLine {
@@ -523,18 +704,21 @@ function calendarPage(
   measure: Measure,
   monthKey: string,
 ): ImagePage {
-  const { range, language, labels } = input;
+  const { range, language, labels, style } = input;
   const [year, month] = monthKey.split('-').map(Number);
   const lastDate = new Date(year, month, 0).getDate();
   const first = toIsoDate(year, month - 1, 1);
   const last = toIsoDate(year, month - 1, lastDate);
-  const title = periodTitle(
+  const period = periodTitle(
     range.from > first ? range.from : first,
     range.to < last ? range.to : last,
     language,
   );
-  const layout = frame(input, measure);
-  const ops = frameOps(input, measure, layout, title, '');
+  const layout = frame(input, measure, period);
+  const paint = paintOf(input);
+  const ops = frameOps(input, measure, layout, period, '');
+  const numberFont = titleFont(style.titleFont, 50);
+  const timeFont = bodyFont(style.bodyFont, 700, 26);
 
   const offset = new Date(year, month - 1, 1).getDay();
   const rows = Math.ceil((offset + lastDate) / 7);
@@ -543,11 +727,13 @@ function calendarPage(
     CELL_HEIGHT,
     Math.floor((FOOTER_TOP - 24 - gridTop - CELL_GAP * (rows - 1)) / rows),
   );
-  // A photo needs lighter text and cells than plain black
+  // A photo or a color needs stronger text and cells than plain black
   const dim =
-    input.photo === null
-      ? { cell: 0.07, text: 0.52, outside: 0.2 }
-      : { cell: 0.13, text: 0.86, outside: 0.72 };
+    input.photo !== null
+      ? { cell: 0.13, text: 0.86, outside: 0.72 }
+      : style.colors
+        ? { cell: 0.1, text: 0.8, outside: 0.4 }
+        : { cell: 0.07, text: 0.52, outside: 0.2 };
   const columnX = (column: number) => LEFT + column * (CELL_WIDTH + CELL_GAP);
 
   for (let column = 0; column < 7; column += 1) {
@@ -556,8 +742,8 @@ function calendarPage(
       text: formatWeekday(column, language),
       x: columnX(column) + CELL_WIDTH / 2,
       y: layout.top + 61,
-      font: WEEKDAY_HEAD,
-      color: 'ink-foreground',
+      font: bodyFont(style.bodyFont, 600, 26),
+      color: paint.text,
       alpha: dim.text,
       align: 'center',
     });
@@ -585,7 +771,7 @@ function calendarPage(
         width: CELL_WIDTH,
         height,
         radius: 20,
-        color: day ? 'brand' : 'ink-foreground',
+        color: day ? paint.highlight : paint.text,
         alpha: day ? 1 : dim.cell,
       });
     }
@@ -594,17 +780,24 @@ function calendarPage(
       text: String(date),
       x: center,
       y: y + 37,
-      font: CELL_NUMBER,
-      color: day ? 'brand-foreground' : 'ink-foreground',
+      font: numberFont,
+      color: day ? paint.onHighlight : paint.text,
       alpha: day ? 1 : inRange ? dim.text : dim.outside,
       align: 'center',
     });
     if (!day) continue;
-    const lines = cellLines(day.sessions, maxLines, labels);
+    const lines = cellLines(
+      day.sessions.map((session) => ({
+        ...session,
+        time: formatImageTime(session.time, style.timeFormat),
+      })),
+      maxLines,
+      labels,
+    );
     // Three lines start higher and sit closer, to stay inside the cell
     const [start, pitch] = lines.length > 2 ? [84, 35] : [87, 42];
     lines.forEach(({ text, full, struck }, i) => {
-      const font = fitFont(measure, text, CELL_TIME, CELL_WIDTH - 8);
+      const font = fitFont(measure, text, timeFont, CELL_WIDTH - 8);
       const middle = y + start + i * pitch;
       ops.push({
         kind: 'text',
@@ -612,7 +805,7 @@ function calendarPage(
         x: center,
         y: middle,
         font,
-        color: 'brand-foreground',
+        color: paint.onHighlight,
         alpha: full ? FULL_ALPHA : 1,
         align: 'center',
       });
@@ -624,7 +817,7 @@ function calendarPage(
         y: middle - 1.5,
         width,
         height: 3,
-        color: 'brand-foreground',
+        color: paint.onHighlight,
         alpha: FULL_ALPHA,
       });
     });
@@ -633,13 +826,13 @@ function calendarPage(
       `${formatDayMonth(iso, language)}: ${day.sessions
         .map(
           (session) =>
-            `${session.time}${session.full ? ` (${labels.full})` : ''}`,
+            `${formatImageTime(session.time, style.timeFormat)}${session.full ? ` (${labels.full})` : ''}`,
         )
         .join(', ')}`,
     );
   }
 
-  return { ops, alt: altText(input, title, altDays), sessionIds };
+  return { ops, alt: altText(input, period, '', altDays), sessionIds };
 }
 
 // What goes on each image; no Sessions gives no image

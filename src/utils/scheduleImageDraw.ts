@@ -3,27 +3,35 @@ import {
   IMAGE_WIDTH,
   layoutScheduleImages,
   type DrawOp,
+  type ImageColor,
   type ImagePage,
   type ScheduleImageInput,
 } from './scheduleImage';
+import { formatWeekday } from './format';
 import { coverCrop } from './schedulePhotos';
 import { CANVAS_FAMILIES, loadScheduleFonts } from './scheduleImageFonts';
-import type { FontSpec, Measure } from './scheduleImageText';
+import type { FontFamily, FontSpec, Measure } from './scheduleImageText';
 
 // From the line middle to the baseline, as CSS places these fonts
 const BASELINE = 0.34;
+
+const FALLBACK: Partial<Record<FontFamily, string>> = {
+  classic: 'font-display',
+  logo: 'font-logo',
+};
 
 function cssTokens() {
   const style = getComputedStyle(document.documentElement);
   const value = (name: string) => style.getPropertyValue(`--${name}`).trim();
   return {
-    color: (token: string) => value(`story-${token}`),
+    color: (color: ImageColor) =>
+      color.startsWith('#') ? color : value(`story-${color}`),
     font: ({ family, weight, size }: FontSpec) =>
-      `${weight} ${size}px '${CANVAS_FAMILIES[family]}', ${value(`font-${family}`)}`,
+      `${weight} ${size}px '${CANVAS_FAMILIES[family]}', ${value(FALLBACK[family] ?? 'font-sans')}`,
   };
 }
 
-// The --story-* tokens are #rrggbb
+// The --story-* tokens and the colors of a style are #rrggbb
 const withAlpha = (hex: string, alpha: number) =>
   `${hex}${Math.round(alpha * 255)
     .toString(16)
@@ -132,7 +140,12 @@ export async function drawScheduleImages(
 ): Promise<ScheduleImage[]> {
   const [photo] = await Promise.all([
     input.photo === null ? null : loadPhoto(input.photo),
-    loadScheduleFonts(),
+    // The names of months and days follow the language
+    loadScheduleFonts(
+      input.style.titleFont,
+      input.style.bodyFont,
+      `${JSON.stringify(input)}${formatWeekday(0, input.language)}`,
+    ),
   ]);
   const canvas = document.createElement('canvas');
   canvas.width = IMAGE_WIDTH;

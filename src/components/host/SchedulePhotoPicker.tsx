@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import type { SchedulePhoto } from '../../hooks/useSchedulePhoto';
@@ -8,11 +8,14 @@ const TILE =
 const SELECTED = 'ring-2 ring-ink ring-offset-2 ring-offset-background';
 
 export function SchedulePhotoPicker({
+  action,
   photos,
   selected,
   onSelect,
   onUpload,
 }: {
+  // At the end of the title line
+  action?: ReactNode;
   photos: SchedulePhoto[];
   selected: string | null;
   onSelect: (url: string | null) => void;
@@ -25,9 +28,12 @@ export function SchedulePhotoPicker({
 
   return (
     <div role="group" aria-labelledby={titleId} className="mt-3">
-      <h3 id={titleId} className="text-[14px] font-bold text-foreground">
-        {t('scheduleShare.addPhoto')}
-      </h3>
+      <div className="flex items-center justify-between gap-3">
+        <h3 id={titleId} className="text-[14px] font-bold text-foreground">
+          {t('scheduleShare.addPhoto')}
+        </h3>
+        {action}
+      </div>
       <div className="-mx-1 mt-1 flex gap-1">
         {photos.length > 0 && (
           // The padding keeps the ring of a selected photo from being cut off
