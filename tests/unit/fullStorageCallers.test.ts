@@ -45,6 +45,8 @@ vi.mock('../../src/store/toast', () => ({
 }));
 
 const KEY = 'sb-x-auth-token';
+const NOT_STORED =
+  'Could not update your saved activities. The browser storage is full or blocked.';
 const original = Storage.prototype.setItem;
 const fillStorage = () =>
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -120,7 +122,7 @@ describe('with full storage and an old saved session of another User', () => {
     expect(m.resync).not.toHaveBeenCalledWith('other');
   });
 
-  it('lets a visitor save a Listing', async () => {
+  it('treats a visitor who saves a Listing as a visitor', async () => {
     await makeClient(true);
     const { useSavedListingsStore } =
       await import('../../src/store/useSavedListingsStore');
@@ -131,7 +133,8 @@ describe('with full storage and an old saved session of another User', () => {
     };
     await render(visitor, Probe);
     await act(async () => store.toggleSave('pottery'));
-    expect(store.saved.savedSlugs).toEqual(['pottery']);
+    expect(store.saved.savedStatus).toBe('ready');
+    expect(m.showToast).toHaveBeenLastCalledWith(NOT_STORED);
   });
 
   // The record was written while the storage still had room
