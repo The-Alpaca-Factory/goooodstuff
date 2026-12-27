@@ -8,6 +8,7 @@ import type { DraftSession } from '../../src/utils/scheduleImport';
 import {
   addImportRows,
   checkImportFile,
+  dropPastSessions,
   importRows,
   importTitles,
 } from '../../src/utils/scheduleImportReview';
@@ -28,6 +29,45 @@ const session = (
 const now = new Date('2027-01-05T12:00:00+07:00');
 
 describe('the reasons the Worker gives', () => {
+  it.each(['a reason from a newer Worker', null])(
+    'asks to check the date for %s',
+    (reason) => {
+      const [row] = importRows(
+        [
+          {
+            title: 'Clay',
+            date: '2027-01-10',
+            startTime: '10:00',
+            unclear: true,
+            reason,
+          },
+        ],
+        new Set([normalizeTitle('Clay')]),
+      );
+      expect(row.reasons).toEqual(['other']);
+    },
+  );
+
+  it('drops the Sessions of a reused result that have started', () => {
+    const session = (startTime: string) => ({
+      title: 'Clay',
+      date: '2027-01-10',
+      startTime,
+      unclear: false,
+      reason: null,
+    });
+    const result = dropPastSessions(
+      {
+        sessions: [session('10:00'), session('12:00')],
+        titlesWithoutTime: [],
+        pastDropped: 1,
+      },
+      new Date('2027-01-10T11:00:00+07:00'),
+    );
+    expect(result.sessions).toEqual([session('12:00')]);
+    expect(result.pastDropped).toBe(2);
+  });
+
   it('has its own message for each one', () => {
     const reasons = [
       'relative date',
@@ -39,6 +79,7 @@ describe('the reasons the Worker gives', () => {
       'not found in its calendar box',
       'not checked twice',
       'the two reads disagree',
+      'date is more than six months ahead',
     ];
     const [row] = importRows(
       [

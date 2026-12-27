@@ -1,3 +1,4 @@
+import type { ScheduleImportResult } from '../services/scheduleImportService';
 import { applyFixedDatesTimes } from './scheduleGenerator';
 import { normalizeTitle, type DraftSession } from './scheduleImport';
 
@@ -34,6 +35,7 @@ const REASONS = {
   'not found in its calendar box': 'box',
   'not checked twice': 'once',
   'the two reads disagree': 'disagree',
+  'date is more than six months ahead': 'farAhead',
 } as const;
 
 export type ImportReason = (typeof REASONS)[keyof typeof REASONS] | 'other';
@@ -71,6 +73,24 @@ export function importRows(
   return [...rows.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
+const hasStarted = (date: string, time: string, now: Date) =>
+  Date.parse(`${date}T${time}:00+07:00`) <= now.getTime();
+
+// A reused result can hold Sessions that have started since it was read
+export function dropPastSessions(
+  result: ScheduleImportResult,
+  now: Date = new Date(),
+): ScheduleImportResult {
+  const sessions = result.sessions.filter(
+    (session) => !hasStarted(session.date, session.startTime, now),
+  );
+  return {
+    ...result,
+    sessions,
+    pastDropped: result.pastDropped + result.sessions.length - sessions.length,
+  };
+}
+
 // Import only adds: a time already in the form, or already started, is counted as skipped
 export function addImportRows(
   sessionTimes: Record<string, string[]>,
@@ -80,8 +100,7 @@ export function addImportRows(
   let next = sessionTimes;
   let added = 0;
   for (const { date, time } of rows) {
-    const past = Date.parse(`${date}T${time}:00+07:00`) <= now.getTime();
-    if (past || next[date]?.includes(time)) continue;
+    if (hasStarted(date, time, now) || next[date]?.includes(time)) continue;
     const merged = applyFixedDatesTimes(next, [date], [time]);
     if (merged[date]?.includes(time)) {
       next = merged;

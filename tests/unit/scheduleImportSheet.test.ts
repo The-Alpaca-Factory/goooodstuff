@@ -346,6 +346,59 @@ describe('the Import sheet', () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it('tracks a cancel when the sheet closes while waiting', async () => {
+    mocks.request.mockImplementation(() => new Promise(() => {}));
+    await render();
+    await openAndRead();
+    await press(
+      button('Cancel')
+        .closest('[role="dialog"]')!
+        .querySelector<HTMLElement>('[aria-label="Close Import"]')!,
+    );
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ['schedule_import_started', { input: 'text' }],
+      ['schedule_import_failed', { input: 'text', reason: 'cancelled' }],
+    ]);
+  });
+
+  it.each(['Cancel', 'Close Import'])(
+    'does not say there are no credits right after %s',
+    async (way) => {
+      mocks.credits.mockResolvedValue({ left: 1, resetDate: '2099-02-01' });
+      mocks.request.mockImplementation(() => new Promise(() => {}));
+      await render();
+      await openAndRead();
+      // The Worker still holds the only credit
+      mocks.credits.mockResolvedValue({ left: 0, resetDate: '2099-02-01' });
+      if (way === 'Cancel') await press(button('Cancel'));
+      else {
+        await press(
+          dialog()!.querySelector<HTMLElement>('[aria-label="Close Import"]')!,
+        );
+        await press(button('Import'));
+      }
+      const text = dialog()!.textContent;
+      expect(text).toContain('Checking your AI Credits');
+      expect(text).not.toContain('0 AI Credits');
+      expect(text).not.toContain('no AI Credits left');
+      expect(button('Read schedule').disabled).toBe(true);
+    },
+  );
+
+  it('reads the credits again after a cancel', async () => {
+    mocks.credits.mockResolvedValue({ left: 1, resetDate: '2099-02-01' });
+    mocks.request.mockImplementation(() => new Promise(() => {}));
+    await render();
+    await openAndRead();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mocks.credits.mockResolvedValue({ left: 0, resetDate: '2099-02-01' });
+    await press(button('Cancel'));
+    mocks.credits.mockResolvedValue({ left: 1, resetDate: '2099-02-01' });
+    await act(async () => vi.advanceTimersByTimeAsync(5_100));
+    expect(dialog()!.textContent).toContain('1 AI Credit left');
+    vi.useRealTimers();
+  });
+
   it('tracks counts and reasons only', async () => {
     mocks.request.mockResolvedValueOnce({
       ok: false,

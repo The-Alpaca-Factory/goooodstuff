@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImageUp, LoaderCircle, X } from 'lucide-react';
@@ -23,6 +23,7 @@ import {
 } from '../../utils/scheduleImportImage';
 import {
   checkImportFile,
+  dropPastSessions,
   IMPORT_FILE_TYPES,
   importRows,
   importTitles,
@@ -31,6 +32,10 @@ import {
 
 const FOCUSABLE =
   'button:not(:disabled), input:not([type="file"]), textarea, a[href]';
+
+// The Worker waits up to 100 s for the model, and holds the AI Credit until it settles
+const SETTLE_MS = 110_000;
+const SETTLE_POLL_MS = 5_000;
 
 type Source = 'image' | 'text';
 // The Worker's answers, and what the phone refuses before it sends
@@ -66,6 +71,8 @@ export function ScheduleImportSheet({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef<AbortController | null>(null);
+  // Set while an import is waiting; `sent` once the Worker may hold a credit for it
+  const pendingRef = useRef<{ input: Source; sent: boolean } | null>(null);
 
   const [source, setSource] = useState<Source>('image');
   const [file, setFile] = useState<File | null>(null);
@@ -84,12 +91,21 @@ export function ScheduleImportSheet({
     ),
   );
 
+  const settledBy = () =>
+    (client.getQueryData<number>(queryKeys.scheduleImportLeft(userId)) ??
+      -SETTLE_MS) + SETTLE_MS;
   const credits = useQuery({
     queryKey: queryKeys.aiCredits(userId),
     queryFn: (context) => ownRead(context, fetchAiCredits),
     staleTime: 0,
+    // Reads again until one is made after the left request must have settled
+    refetchInterval: (query) =>
+      query.state.dataUpdatedAt < settledBy() ? SETTLE_POLL_MS : false,
   });
-  const noCredits = credits.data?.left === 0;
+  const unsettled = credits.dataUpdatedAt < settledBy();
+  // A 0 read while a credit may still be held is not yet "no credits"
+  const checking = unsettled && credits.data?.left === 0;
+  const noCredits = !unsettled && credits.data?.left === 0;
   const resetDate = credits.data
     ? formatDateShort(credits.data.resetDate, language)
     : null;
@@ -129,10 +145,39 @@ export function ScheduleImportSheet({
     titleRef.current?.focus();
   }, [step]);
 
-  // Closing the sheet, or leaving the form, cancels the request
-  useEffect(() => () => requestRef.current?.abort(), []);
+  const markUnsettled = useCallback(() => {
+    if (getUserId() !== userId) return;
+    const key = queryKeys.scheduleImportLeft(userId);
+    client.setQueryDefaults(key, { gcTime: Infinity });
+    client.setQueryData(key, Date.now());
+    void client.invalidateQueries({ queryKey: queryKeys.aiCredits(userId) });
+  }, [client, getUserId, userId]);
 
-  const showResult = (result: ScheduleImportResult, reused: boolean) => {
+  const abandon = useCallback(() => {
+    requestRef.current?.abort();
+    const pending = pendingRef.current;
+    if (!pending) return;
+    pendingRef.current = null;
+    track('schedule_import_failed', {
+      input: pending.input,
+      reason: 'cancelled',
+    });
+    if (pending.sent) markUnsettled();
+  }, [markUnsettled]);
+
+  // Closing the sheet, or leaving the form, cancels the request. Only on unmount, not on each render
+  const abandonRef = useRef(abandon);
+  useEffect(() => {
+    abandonRef.current = abandon;
+  }, [abandon]);
+  useEffect(() => () => abandonRef.current(), []);
+
+  const showResult = (found: ScheduleImportResult, reused: boolean) => {
+    const result = reused ? dropPastSessions(found) : found;
+    if (result.sessions.length === 0) {
+      setError({ error: 'only_past' });
+      return;
+    }
     const titles = importTitles(result.sessions);
     setPicked(new Set(titles.length === 1 ? [titles[0].key] : []));
     setTicks({});
@@ -147,11 +192,14 @@ export function ScheduleImportSheet({
     }
     const controller = new AbortController();
     requestRef.current = controller;
+    const pending = { input: source, sent: false };
+    pendingRef.current = pending;
     setError(null);
     setWaiting(true);
     track('schedule_import_started', { input: source });
 
     const fail = (failure: SheetError) => {
+      pendingRef.current = null;
       track('schedule_import_failed', {
         input: source,
         reason: failure.error,
@@ -176,16 +224,25 @@ export function ScheduleImportSheet({
     }
     if (controller.signal.aborted) return;
 
+    pending.sent = true;
     const answer = await requestScheduleImport(input, controller.signal);
     void client.invalidateQueries({ queryKey: queryKeys.aiCredits(userId) });
     if (controller.signal.aborted || getUserId() !== userId) return;
     if (!answer.ok) {
+      // Without the Worker's word on the credit, it may still be held
+      if (
+        answer.creditsLeft === undefined &&
+        ['connection', 'interrupted', 'import_failed'].includes(answer.error)
+      ) {
+        markUnsettled();
+      }
       fail(answer);
       return;
     }
     const key = queryKeys.lastScheduleImport(userId);
     client.setQueryDefaults(key, { gcTime: Infinity });
     client.setQueryData(key, answer.result);
+    pendingRef.current = null;
     track('schedule_import_succeeded', {
       input: source,
       dates_found: answer.result.sessions.length,
@@ -195,8 +252,7 @@ export function ScheduleImportSheet({
   };
 
   const cancel = () => {
-    requestRef.current?.abort();
-    track('schedule_import_failed', { input: source, reason: 'cancelled' });
+    abandon();
     setWaiting(false);
   };
 
@@ -219,6 +275,9 @@ export function ScheduleImportSheet({
   const ticked = rows.filter(isTicked);
 
   const errorText = (failure: SheetError) => {
+    if (failure.error === 'no_ai_credits' && Date.now() < settledBy()) {
+      return t('scheduleImport.checking');
+    }
     if (failure.error === 'no_ai_credits') {
       const date = failure.resetDate
         ? formatDateShort(failure.resetDate, language)
@@ -238,7 +297,9 @@ export function ScheduleImportSheet({
     ) : null;
 
   const canSend =
-    !noCredits && (source === 'image' ? Boolean(file) : Boolean(text.trim()));
+    !noCredits &&
+    !checking &&
+    (source === 'image' ? Boolean(file) : Boolean(text.trim()));
 
   const primary =
     'w-full rounded-2xl bg-ink px-4 py-3 text-[14px] font-bold text-ink-foreground transition active:scale-[0.99] disabled:opacity-40';
@@ -262,7 +323,12 @@ export function ScheduleImportSheet({
         />
         <div
           ref={panelRef}
-          className="relative z-10 max-h-[90dvh] w-full overflow-y-auto rounded-t-[28px] bg-background px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl"
+          // In review the sticky bar is the bottom edge, and focus must scroll clear of it
+          className={`relative z-10 max-h-[90dvh] w-full overflow-y-auto rounded-t-[28px] bg-background px-6 pt-6 shadow-2xl ${
+            step === 'review'
+              ? 'scroll-pb-40'
+              : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+          }`}
         >
           <button
             type="button"
@@ -288,13 +354,13 @@ export function ScheduleImportSheet({
           {/* Always mounted: a live region that arrives with its text is often not read out */}
           <p role="status" className="sr-only">
             {step === 'waiting' &&
-              `${t('scheduleImport.waiting')} ${t('scheduleImport.waitingHint')}`}
+              `${t('scheduleImport.waiting')} ${t('scheduleImport.waitingHint')} ${t('scheduleImport.cancelNote')}`}
           </p>
 
           {step === 'input' && (
             <div className="mt-3 space-y-3">
               <div className="rounded-2xl bg-secondary/60 px-4 py-3 text-[13px]">
-                {credits.data ? (
+                {credits.data && !checking ? (
                   <p className="flex flex-wrap justify-between gap-x-3">
                     <span className="font-bold text-foreground">
                       {t('scheduleImport.creditsLeft', {
@@ -308,9 +374,11 @@ export function ScheduleImportSheet({
                 ) : (
                   <p className="text-muted-foreground">
                     {t(
-                      credits.isPending
-                        ? 'scheduleImport.creditsLoading'
-                        : 'scheduleImport.creditsFailed',
+                      checking
+                        ? 'scheduleImport.checking'
+                        : credits.isPending
+                          ? 'scheduleImport.creditsLoading'
+                          : 'scheduleImport.creditsFailed',
                     )}
                   </p>
                 )}
@@ -480,7 +548,18 @@ export function ScheduleImportSheet({
                   {t('scheduleImport.waitingHint')}
                 </p>
               </div>
-              <button type="button" onClick={cancel} className={secondary}>
+              <p
+                id="schedule-import-cancel-note"
+                className="text-[13px] text-muted-foreground"
+              >
+                {t('scheduleImport.cancelNote')}
+              </p>
+              <button
+                type="button"
+                onClick={cancel}
+                aria-describedby="schedule-import-cancel-note"
+                className={secondary}
+              >
                 {t('scheduleImport.cancel')}
               </button>
             </div>
@@ -488,7 +567,7 @@ export function ScheduleImportSheet({
 
           {review && (
             <div className="mt-3 space-y-4">
-              <fieldset>
+              <fieldset className="min-w-0">
                 <legend className="text-[13px] font-bold text-foreground">
                   {t('scheduleImport.titles')}
                 </legend>
@@ -520,7 +599,7 @@ export function ScheduleImportSheet({
               </fieldset>
 
               {rows.length > 0 ? (
-                <fieldset>
+                <fieldset className="min-w-0">
                   <legend className="text-[13px] font-bold text-foreground">
                     {t('scheduleImport.dates')}
                   </legend>
@@ -582,7 +661,7 @@ export function ScheduleImportSheet({
                 )}
               </div>
 
-              <div className="sticky bottom-0 -mx-6 space-y-2 bg-background px-6 py-2">
+              <div className="sticky bottom-0 -mx-6 space-y-2 bg-background px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
                 <button
                   type="button"
                   disabled={ticked.length === 0}

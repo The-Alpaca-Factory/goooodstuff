@@ -34,13 +34,13 @@ describe('an import request that gets no answer from the Worker', () => {
     });
   });
 
-  it('reads a dropped connection as a failed read', async () => {
+  it('does not blame the schedule for a dropped connection', async () => {
     fetchGives(async () => {
       throw new TypeError('Failed to fetch');
     });
     await expect(send()).resolves.toStrictEqual({
       ok: false,
-      error: 'import_failed',
+      error: 'interrupted',
     });
   });
 

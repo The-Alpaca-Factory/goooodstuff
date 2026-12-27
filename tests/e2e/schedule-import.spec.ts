@@ -150,4 +150,32 @@ test.describe('Schedule Import (#590)', () => {
     await page.goto(`/host/${slugs[0]}/edit`);
     await expect(title).toHaveValue(`Typed ${token}`);
   });
+
+  test('leaves the Listing form as before while the flag is off', async ({
+    page,
+  }) => {
+    await page.route('**/api/flags', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: { ...(await response.json()), 'schedule-import': false },
+      });
+    });
+    await page.goto('/login');
+    await page.locator('#login-email').fill(email);
+    await page.locator('#login-password').fill(password);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL(/\/discover$/);
+
+    const flags = page.waitForResponse('**/api/flags');
+    await page.goto(`/host/${slugs[0]}/edit?step=2`);
+    await flags;
+    await expect(
+      page.getByRole('button', { name: 'SAVE DRAFT' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Import', exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
 });

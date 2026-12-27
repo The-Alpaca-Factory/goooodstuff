@@ -30,6 +30,7 @@ const REFUSALS = [
   'ai_budget_exhausted',
   'import_failed',
   'too_many_dates',
+  'interrupted',
   'unavailable',
   'invalid_input',
   'unsupported_type',
@@ -123,9 +124,9 @@ export async function requestScheduleImport(
     const body = (await response.json().catch(() => null)) as Body | null;
     return readImportAnswer(response.status, body);
   } catch {
-    // A dropped connection says nothing about the credit either
+    // No answer arrived, so neither the schedule nor the credit is known
     const offline = navigator.onLine === false;
-    return { ok: false, error: offline ? 'connection' : 'import_failed' };
+    return { ok: false, error: offline ? 'connection' : 'interrupted' };
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', abort);

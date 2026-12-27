@@ -62,6 +62,8 @@ export async function prepareScheduleImage(file: File) {
   const source = await resizeImageToCanvas(file, {
     maxDimension: SCHEDULE_MAX_IMAGE_EDGE,
     smoothOnDownscale: true,
+    // The model's accuracy was measured on pictures enlarged to this edge as well
+    enlarge: true,
     errors: {
       read: 'Could not read the file.',
       invalid: 'Invalid picture.',

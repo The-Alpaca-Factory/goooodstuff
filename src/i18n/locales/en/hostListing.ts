@@ -252,6 +252,9 @@ export default {
     waiting: 'Reading your schedule...',
     waitingHint: 'This can take up to 2 minutes. Keep this screen open.',
     cancel: 'Cancel',
+    cancelNote: 'A cancelled import may still use an AI Credit.',
+    checking:
+      'Checking your AI Credits after the last import. This can take up to 2 minutes.',
     back: 'Back',
     titles: 'Titles found',
     titlesHint: 'Pick the titles that are this workshop.',
@@ -268,7 +271,8 @@ export default {
       box: 'Not found in its calendar box',
       once: 'Read only once, not checked again',
       disagree: 'Two reads of the picture disagree',
-      other: 'This one is not certain',
+      farAhead: 'The date is more than 6 months ahead',
+      other: 'Please check this date',
     },
     noTime: 'No start time found for: {{titles}}. Add these by hand.',
     pastDropped_one: '{{count}} past date was left out.',
@@ -291,6 +295,8 @@ export default {
       import_failed: 'The schedule could not be read. Try again.',
       too_many_dates:
         'This schedule has too many dates for one import. Import a smaller part of it, such as one month.',
+      interrupted:
+        'The connection was lost before an answer came. Try again in a moment.',
       only_past: 'All the dates found are in the past. Use a newer schedule.',
       no_schedule:
         'No dates with start times were found. Try a clearer picture or text.',
