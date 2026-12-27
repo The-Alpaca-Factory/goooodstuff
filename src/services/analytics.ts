@@ -30,6 +30,7 @@ export type AnalyticsEvent =
   | 'app_update_applied'
   | 'schedule_shared'
   | 'schedule_text_copied'
+  | 'schedule_image_shared'
   | 'studio_schedule_viewed'
   | 'schedule_import_started'
   | 'schedule_import_succeeded'
@@ -56,7 +57,10 @@ export type AnalyticsProps = {
   // The kind of notification (a plain name); never an endpoint, ID or text
   notification_kind?: string;
   target?: 'studio' | 'listing';
-  result?: 'shared' | 'copied';
+  result?: 'shared' | 'copied' | 'downloaded';
+  design?: 'list' | 'calendar';
+  // How many images, never what is on them
+  images?: number;
 };
 
 export interface AnalyticsClient {

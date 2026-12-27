@@ -84,8 +84,8 @@ function read(): SavedDeviceState {
 // Reads storage again for each change, so a change of another tab stays. False when storage refused.
 function write(
   change: (state: SavedDeviceState) => Partial<SavedDeviceState>,
-  // For a claim: a list that storage still shows to everyone must not also go to an account
-  { onlyIfStored = false } = {},
+  // When storage refuses: may this tab keep the change in memory, given the list that storage still holds?
+  keepInMemory: (stored: readonly string[]) => boolean = () => true,
 ): boolean {
   const before = read();
   const next = { ...before, ...change(before) };
@@ -102,8 +102,8 @@ function write(
       }),
     );
   } catch {
-    const kept = parse(readRaw(STORAGE_KEY), readRaw(SAVED_MOVE_KEY)).saved;
-    if (onlyIfStored && kept.length > 0) return false;
+    const stored = parse(readRaw(STORAGE_KEY), readRaw(SAVED_MOVE_KEY)).saved;
+    if (!keepInMemory(stored)) return false;
     unsaved = next;
     listeners.forEach((listener) => listener());
     return false;
