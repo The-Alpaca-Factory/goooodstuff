@@ -9,8 +9,6 @@ import { parseIsoDate, toIsoDate } from '../utils/format';
 const RAW_BASE_URL = (import.meta.env?.BASE_URL as string | undefined) ?? '/';
 const BASE_URL = RAW_BASE_URL.endsWith('/') ? RAW_BASE_URL : `${RAW_BASE_URL}/`;
 
-export const BANGKOK_TIMEZONE = 'Asia/Bangkok';
-
 const listingImage = (filename: string) =>
   `${BASE_URL}images/activities/${filename}`;
 
@@ -171,15 +169,15 @@ export function getPresetPhotoForCategory(
   };
 }
 
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+// Bangkok is always UTC+7. Intl.DateTimeFormat took most of the CPU of /discover, which formats every Session (#881).
+const toBangkokIso = (date: Date): string =>
+  new Date(date.getTime() + BANGKOK_OFFSET_MS).toISOString();
+
 /** Returns YYYY-MM-DD in Asia/Bangkok local time */
 export function getBangkokDateIso(date: Date = new Date()): string {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: BANGKOK_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  return formatter.format(date);
+  return toBangkokIso(date).slice(0, 10);
 }
 
 /** Extracts Bangkok local YYYY-MM-DD and HH:mm from an ISO timestamptz string */
@@ -191,27 +189,8 @@ export function extractBangkokDateAndTime(isoTimestamp: string): {
   if (Number.isNaN(parsed.getTime())) {
     return { dateIso: getBangkokDateIso(), time: '14:00' };
   }
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: BANGKOK_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(parsed);
-
-  const map = new Map(parts.map((p) => [p.type, p.value]));
-  const year = map.get('year') ?? '2026';
-  const month = map.get('month') ?? '01';
-  const day = map.get('day') ?? '01';
-  const rawHour = map.get('hour') ?? '14';
-  const hour = rawHour === '24' ? '00' : rawHour;
-  const minute = map.get('minute') ?? '00';
-  return {
-    dateIso: `${year}-${month}-${day}`,
-    time: `${hour}:${minute}`,
-  };
+  const iso = toBangkokIso(parsed);
+  return { dateIso: iso.slice(0, 10), time: iso.slice(11, 16) };
 }
 
 export function buildDiscoverDates(
