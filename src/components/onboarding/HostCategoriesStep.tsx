@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
-import { ALL_CATEGORIES } from '../../data/listings';
+import { ALL_CATEGORIES } from '../../../shared/data/listings';
 import { parseCustomCategories } from '../../utils/personalization';
 import { CategoryIcon } from '../CategoryIcon';
-import type { ListingCategory } from '../../types';
+import type { ListingCategory } from '../../../shared/types';
 import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 import { useCategoryLabel } from '../../i18n/useLabels';
 

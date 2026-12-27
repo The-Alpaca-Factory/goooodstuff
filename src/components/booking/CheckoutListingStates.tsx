@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   createListingNavState,
   getListingOrigin,
-} from '../../utils/navigation';
+} from '../../../shared/utils/navigation';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 

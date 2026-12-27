@@ -1,7 +1,7 @@
 import type {
   StudioVerificationStatus,
   SubmitStudioVerificationInput,
-} from '../types';
+} from '../../shared/types';
 
 export function resolveVerificationContactPrefill(
   dbContact?: string | null,

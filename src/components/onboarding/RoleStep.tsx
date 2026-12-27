@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Compass, Store } from 'lucide-react';
-import type { UserRole } from '../../types';
+import type { UserRole } from '../../../shared/types';
 import { useAccountTranslation } from '../../i18n/useAccountTranslation';
 
 export interface RoleStepProps {

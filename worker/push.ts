@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   isNotificationKind,
   type NotificationKind,
-} from '../src/pwa/notificationKinds';
+} from '../shared/pwa/notificationKinds';
 import { errorFields, log } from './log';
 import type { Env, RouteContext } from './types';
 

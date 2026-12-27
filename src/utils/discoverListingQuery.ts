@@ -1,8 +1,8 @@
 import type { SheetFilters } from './discoverFilters';
 import { listingMatchesCategories } from './discoverFilters';
 import { getPersonalizationScore } from './personalization';
-import { compareByTopRated } from './listingSort';
-import type { Listing, SortOption, UserProfile } from '../types';
+import { compareByTopRated } from '../../shared/utils/listingSort';
+import type { Listing, SortOption, UserProfile } from '../../shared/types';
 
 const NEAR_ME_MAX_KM = 3.0;
 

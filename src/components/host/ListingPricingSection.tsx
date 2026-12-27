@@ -9,12 +9,12 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import type { StudioVerificationStatus } from '../../types';
+import type { StudioVerificationStatus } from '../../../shared/types';
 import {
   formatFreeWithZero,
   formatFromFree,
   formatFromPrice,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 import {
   MAX_OPTION_SEATS,
   MAX_PRICING_OPTIONS,

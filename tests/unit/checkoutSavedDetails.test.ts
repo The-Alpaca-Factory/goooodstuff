@@ -12,7 +12,7 @@ import { saveGuestHandoff } from '../../src/checkout/guestHandoff';
 import {
   createListingNavState,
   getGuestDetails,
-} from '../../src/utils/navigation';
+} from '../../shared/utils/navigation';
 
 const DETAILS = 'goooodstuff_checkout_details_v1';
 const SIGN_OUT = 'goooodstuff_checkout_sign_out';

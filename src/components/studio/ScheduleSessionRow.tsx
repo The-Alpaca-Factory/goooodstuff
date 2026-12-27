@@ -1,18 +1,18 @@
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../i18n/useLanguage';
-import type { Listing, Session } from '../../types';
+import type { Listing, Session } from '../../../shared/types';
 import { isSessionOpen } from '../../utils/bookingSessionSelection';
 import {
   formatDuration,
   formatListingPriceLabel,
   formatSeatsLeft,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 import {
   createListingNavState,
   getListingPath,
   type StudioScheduleOrigin,
-} from '../../utils/navigation';
+} from '../../../shared/utils/navigation';
 
 const HOUR_MS = 60 * 60 * 1000;
 

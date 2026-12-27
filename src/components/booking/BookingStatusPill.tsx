@@ -1,7 +1,7 @@
 import { type LiveBooking } from '../../services/bookingsService';
 import { getBookingStatusDisplay } from '../../services/bookingDisplay';
 import { BOOKING_TONE_STYLES } from './bookingToneStyles';
-import type { Booking } from '../../types';
+import type { Booking } from '../../../shared/types';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 
 export function BookingStatusPill({

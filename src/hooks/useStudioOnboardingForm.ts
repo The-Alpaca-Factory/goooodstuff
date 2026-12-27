@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ALL_CATEGORIES } from '../data/listings';
+import { ALL_CATEGORIES } from '../../shared/data/listings';
 import type { StudioRow } from '../lib/supabase';
-import type { ListingCategory, StudioAddress } from '../types';
+import type { ListingCategory, StudioAddress } from '../../shared/types';
 import { parseCustomCategories } from '../utils/personalization';
 
 export function useStudioOnboardingForm(dbStudio: StudioRow | null) {

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LISTING_HERO_BOX_CLASS } from '../../../src/components/listing/ListingHeroImage';
 import { PhotoCarousel } from '../../../src/components/listing/PhotoCarousel';
-import { INJECTED_LISTING_HERO_ELEMENT_ID } from '../../../src/services/listingCardQuery';
+import { INJECTED_LISTING_HERO_ELEMENT_ID } from '../../../shared/services/listingCardQuery';
 import { readInjectedListingHero } from '../../../src/services/listingHero';
 import { buildHeroData, buildHeroPlaceholder } from '../../../worker/listing';
 

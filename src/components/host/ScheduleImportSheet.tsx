@@ -14,8 +14,8 @@ import {
   type ScheduleImportResult,
 } from '../../services/scheduleImportService';
 import { useAuthSession } from '../../store/auth';
-import { formatDateShort } from '../../utils/format';
-import { SCHEDULE_MAX_TEXT_LENGTH } from '../../utils/scheduleImport';
+import { formatDateShort } from '../../../shared/utils/format';
+import { SCHEDULE_MAX_TEXT_LENGTH } from '../../../shared/utils/scheduleImport';
 import type { ScheduleImportPayload } from '../../../worker/routes/scheduleImport';
 import {
   ImageTooLarge,

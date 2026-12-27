@@ -1,6 +1,9 @@
 import type { ScheduleImportResult } from '../services/scheduleImportService';
 import { applyFixedDatesTimes } from './scheduleGenerator';
-import { normalizeTitle, type DraftSession } from './scheduleImport';
+import {
+  normalizeTitle,
+  type DraftSession,
+} from '../../shared/utils/scheduleImport';
 
 export const IMPORT_MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const IMPORT_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -24,7 +27,7 @@ export function importTitles(sessions: DraftSession[]): ImportTitle[] {
   return [...titles].map(([key, label]) => ({ key, label }));
 }
 
-// The reasons the Worker sends (src/utils/scheduleImport.ts), as message keys
+// The reasons the Worker sends (shared/utils/scheduleImport.ts), as message keys
 const REASONS = {
   'relative date': 'relativeDate',
   'year in the heading does not match the date': 'year',

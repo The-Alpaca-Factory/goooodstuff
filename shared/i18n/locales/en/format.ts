@@ -1,4 +1,4 @@
-// The words of src/utils/format.ts, which imports both languages directly (ADR 0020).
+// The words of shared/utils/format.ts, which imports both languages directly (ADR 0020).
 const format = {
   weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   months: [

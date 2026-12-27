@@ -6,7 +6,7 @@ import {
   getSoonestKey,
   sortDiscoverListings,
 } from '../../src/utils/discoverListingQuery';
-import type { UserProfile } from '../../src/types';
+import type { UserProfile } from '../../shared/types';
 import { makeWorkshop } from './fixtures';
 
 const profile: UserProfile = {

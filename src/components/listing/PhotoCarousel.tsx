@@ -9,8 +9,8 @@ import {
   Share2,
   X,
 } from 'lucide-react';
-import type { ListingImage, ListingVideo } from '../../types/index';
-import { listingVideoPlatformName } from '../../utils/listingVideo';
+import type { ListingImage, ListingVideo } from '../../../shared/types/index';
+import { listingVideoPlatformName } from '../../../shared/utils/listingVideo';
 import { LISTING_HERO_BOX_CLASS, ListingHeroImage } from './ListingHeroImage';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 

@@ -7,7 +7,7 @@ import {
   type ImagePage,
   type ScheduleImageInput,
 } from './scheduleImage';
-import { formatWeekday } from './format';
+import { formatWeekday } from '../../shared/utils/format';
 import { coverCrop } from './schedulePhotos';
 import { CANVAS_FAMILIES, loadScheduleFonts } from './scheduleImageFonts';
 import type { FontFamily, FontSpec, Measure } from './scheduleImageText';

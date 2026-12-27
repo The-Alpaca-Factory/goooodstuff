@@ -11,8 +11,8 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useDiscoverViewed } from '../hooks/useDiscoverViewed';
-import { ALL_CATEGORIES } from '../data/listings';
-import { formatDateShort } from '../utils/format';
+import { ALL_CATEGORIES } from '../../shared/data/listings';
+import { formatDateShort } from '../../shared/utils/format';
 import { useProfileSlice } from '../store/appStore';
 import { discoverListingsQueryOptions } from '../services/listingCardQueries';
 import { useAuthSession } from '../store/auth';
@@ -27,7 +27,7 @@ import {
   filterDiscoverListings,
   sortDiscoverListings,
 } from '../utils/discoverListingQuery';
-import type { Listing, ListingCategory, SortOption } from '../types';
+import type { Listing, ListingCategory, SortOption } from '../../shared/types';
 import { lazyPage } from '../i18n/lazyPage';
 import { useDiscoverTranslation } from '../i18n/useDiscoverTranslation';
 import { usePageTitle } from '../hooks/usePageTitle';

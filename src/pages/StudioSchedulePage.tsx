@@ -6,7 +6,7 @@ import { ConnectionFailed } from '../components/ConnectionFailed';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { OfflineScreen } from '../components/OfflineScreen';
 import { ScheduleSessionRow } from '../components/studio/ScheduleSessionRow';
-import { getBangkokDateIso } from '../data/listings';
+import { getBangkokDateIso } from '../../shared/data/listings';
 import { useOnline } from '../hooks/useConnectivity';
 import { useRetryOnRecovery } from '../hooks/useRetryOnRecovery';
 import { useShareScheduleLink } from '../hooks/useShareScheduleLink';
@@ -16,13 +16,13 @@ import { useStudioScheduleTranslation } from '../i18n/useStudioScheduleTranslati
 import { queryKeys } from '../lib/queryKeys';
 import { track } from '../services/analytics';
 import { fetchStudioSchedule } from '../services/studioScheduleService';
-import { formatDateShort } from '../utils/format';
+import { formatDateShort } from '../../shared/utils/format';
 import {
   createStudioScheduleOrigin,
   getScheduleOrigin,
   getScheduleTarget,
   getStudioSchedulePath,
-} from '../utils/navigation';
+} from '../../shared/utils/navigation';
 import { scheduleEndDate } from '../utils/scheduleWindows';
 import { usePageTitle } from '../hooks/usePageTitle';
 

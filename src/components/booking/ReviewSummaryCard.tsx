@@ -5,9 +5,9 @@ import {
   formatDateShort,
   formatListingPriceLabel,
   getListingPriceSubtext,
-} from '../../utils/format';
-import type { Listing, Session } from '../../types';
-import type { ListingNavState } from '../../utils/navigation';
+} from '../../../shared/utils/format';
+import type { Listing, Session } from '../../../shared/types';
+import type { ListingNavState } from '../../../shared/utils/navigation';
 import { CheckoutStepLink } from './CheckoutStepLink';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 import { filledText } from './bookingText';

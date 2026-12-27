@@ -16,11 +16,11 @@ import {
   formatYouthNoteText,
   formatPrice,
   getListingPriceSubtext,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 import { isSkillLevel } from '../../utils/skillLevel';
 import { hasUpcomingDates } from '../../utils/bookingSessionSelection';
 import { getSafeGoogleMapsUrl } from '../../utils/studioProfile';
-import type { Listing } from '../../types';
+import type { Listing } from '../../../shared/types';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 import { useListingDefaults } from '../../i18n/useListingDefaults';
 import { useNeighborhoodLabel } from '../../i18n/useLabels';

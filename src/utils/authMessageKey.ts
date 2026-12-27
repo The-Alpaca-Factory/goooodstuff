@@ -1,4 +1,4 @@
-import errors from '../i18n/locales/en/account';
+import errors from '../../shared/i18n/locales/en/account';
 import { isNetworkFailureMessage } from './offlineCopy';
 
 // Sign-in and onboarding keep error text in English; this finds its message, so raw provider text never shows.

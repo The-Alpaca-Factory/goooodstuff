@@ -1,5 +1,5 @@
 import { ChevronRight, Star } from 'lucide-react';
-import type { ListingAbout } from '../../types';
+import type { ListingAbout } from '../../../shared/types';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface ListingLinkRowsProps {

@@ -12,7 +12,7 @@ import {
   readSignedInStoredUserId,
 } from '../lib/staleAuthAnswers';
 import { readStoredAuthUserId } from '../lib/storedAuthUser';
-import { parseSafeRedirectPath } from '../utils/navigation';
+import { parseSafeRedirectPath } from '../../shared/utils/navigation';
 import { buildOAuthCallbackUrl, buildReturnUrl } from '../utils/oauthCallback';
 import { beginOAuthSignIn, type OAuthLoginMethod } from '../checkout/checkout';
 import { authErrorText } from '../utils/authErrorText';

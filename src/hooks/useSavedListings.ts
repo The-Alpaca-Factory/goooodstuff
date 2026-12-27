@@ -11,7 +11,7 @@ import {
   savedListingsQueryOptions,
 } from '../services/listingCardQueries';
 import type { SavedSlice } from '../store/appStore';
-import type { Listing } from '../types';
+import type { Listing } from '../../shared/types';
 
 type SavedData = { listings: Listing[] };
 

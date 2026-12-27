@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isListingUsingStudioLocation } from '../../src/utils/listingForm';
-import { getSafeGoogleMapsUrl } from '../../src/utils/url';
+import { getSafeGoogleMapsUrl } from '../../shared/utils/url';
 import {
   ACCEPTED_MAPS_URLS,
   REFUSED_MAPS_URLS,

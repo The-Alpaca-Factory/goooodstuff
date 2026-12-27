@@ -13,7 +13,7 @@ A sign-in flag only hides a button: Supabase decides if a provider works. A sign
 
 ## Add a flag
 
-1. Add the key to `FEATURE_FLAG_KEYS` in `src/lib/featureFlags.ts`. Use kebab-case named after the feature, for example `schedule-import`.
+1. Add the key to `FEATURE_FLAG_KEYS` in `shared/lib/featureFlags.ts`. Use kebab-case named after the feature, for example `schedule-import`.
 2. In PostHog, create a boolean flag with the same key. Add a release condition on the person property `environment`: `dev` to turn it on in dev, `production` for production. Leave production out until the feature is ready. To try it with chosen Hosts, add a condition on the property `distinct_id` (their user UUIDs) together with `environment`. PostHog adds the request distinct id to the person properties, so no person profile is needed.
 3. In a component, read it with `useFeatureFlag('schedule-import')`. It is `false` while loading and on any error, so render the flagged UI only when it is `true`.
 4. On the Worker, check it again before doing the work: `(await evaluateFlags(env, ctx, userId))['schedule-import']`. Return 404 when it is off, so a hidden button cannot be bypassed.

@@ -14,7 +14,7 @@ import type { DbBookingRow } from '../../services/bookingsService';
 import { queryKeys } from '../../lib/queryKeys';
 import { unwrapService } from '../../lib/queryResult';
 import { ownRead } from '../../lib/ownRead';
-import type { Session } from '../../types';
+import type { Session } from '../../../shared/types';
 
 interface LiveListOptions {
   slug: string | undefined;

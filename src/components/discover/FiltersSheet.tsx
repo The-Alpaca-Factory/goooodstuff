@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { ALL_CATEGORIES } from '../../data/listings';
+import { ALL_CATEGORIES } from '../../../shared/data/listings';
 import { CategoryIcon } from '../CategoryIcon';
 import type {
   ListingCategory,
   BudgetTier,
   DurationBucket,
   TimeOfDay,
-} from '../../types';
+} from '../../../shared/types';
 import {
   EMPTY_SHEET_FILTERS,
   type SheetFilters,

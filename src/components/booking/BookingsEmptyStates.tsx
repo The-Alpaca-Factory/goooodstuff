@@ -8,7 +8,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { BookingTab } from '../../types';
+import type { BookingTab } from '../../../shared/types';
 import { OfflineScreen } from '../OfflineScreen';
 import { useOnline } from '../../hooks/useConnectivity';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';

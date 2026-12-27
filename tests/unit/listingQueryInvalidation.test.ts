@@ -74,7 +74,7 @@ const {
 } = await import('../../src/services/listingPrefetch');
 const { discoverListingsQueryOptions } =
   await import('../../src/services/listingCardQueries');
-import type { Session as AppSession } from '../../src/types';
+import type { Session as AppSession } from '../../shared/types';
 
 const sessionOf = (id: string) => ({ user: { id } }) as unknown as Session;
 const flush = () =>

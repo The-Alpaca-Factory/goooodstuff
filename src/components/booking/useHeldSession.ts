@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Session } from '../../types';
+import type { Session } from '../../../shared/types';
 import { pickCheckoutSession } from '../../utils/bookingSessionSelection';
 
 // The same Session in a later read. Guests cannot read a cancelled one, so one that is gone was cancelled

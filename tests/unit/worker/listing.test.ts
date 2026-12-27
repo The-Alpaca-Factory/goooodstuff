@@ -8,7 +8,7 @@ import {
 import {
   LISTING_HERO_SIZES,
   getActivityImageSrcSet,
-} from '../../../src/utils/responsiveImage';
+} from '../../../shared/utils/responsiveImage';
 import { FakeHTMLRewriter } from './htmlRewriter';
 
 const PAGE =

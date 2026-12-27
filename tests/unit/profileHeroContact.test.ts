@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { ProfileHero } from '../../src/components/profile/ProfileHero';
-import type { UserProfile } from '../../src/types';
+import type { UserProfile } from '../../shared/types';
 
 function lines(contact: string | undefined, email: string): string[] {
   const html = renderToStaticMarkup(

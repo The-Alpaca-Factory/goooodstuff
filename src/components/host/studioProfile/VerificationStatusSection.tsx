@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import type { getStudioVerificationNotice } from '../../../utils/studioProfile';
 import { useHostStudioTranslation } from '../../../i18n/useHostStudioTranslation';
-import type { StudioVerificationStatus } from '../../../types';
+import type { StudioVerificationStatus } from '../../../../shared/types';
 
 export function VerificationStatusSection({
   status,

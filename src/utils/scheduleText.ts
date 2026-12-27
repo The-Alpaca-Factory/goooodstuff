@@ -1,5 +1,5 @@
-import { getBangkokDateIso } from '../data/listings';
-import type { Language } from '../i18n/language';
+import { getBangkokDateIso } from '../../shared/data/listings';
+import type { Language } from '../../shared/i18n/language';
 import type { StudioSchedule } from '../services/studioScheduleService';
 import { isSessionOpen } from './bookingSessionSelection';
 import {
@@ -8,7 +8,7 @@ import {
   formatListingPriceLabel,
   parseIsoDate,
   toIsoDate,
-} from './format';
+} from '../../shared/utils/format';
 import { addDays } from './scheduleWindows';
 
 const MAX_MONTHS = 3;

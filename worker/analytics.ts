@@ -1,4 +1,4 @@
-import { scrubDeep } from '../src/utils/scrubPii';
+import { scrubDeep } from '../shared/utils/scrubPii';
 import type { Env } from './types';
 
 const CAPTURE_URL = 'https://eu.i.posthog.com/capture/';

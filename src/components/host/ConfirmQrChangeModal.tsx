@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { QrCode } from 'lucide-react';
-import type { PromptPayQrConfig } from '../../types';
+import type { PromptPayQrConfig } from '../../../shared/types';
 import { describePromptPayTarget } from '../../utils/promptpayQr';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 import { hostErrorText } from '../../i18n/hostText';

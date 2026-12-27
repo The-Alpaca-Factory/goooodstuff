@@ -1,5 +1,5 @@
 // Pure rules for push messages, kept apart so unit tests can import them without a worker scope.
-import { isNotificationKind } from '../src/pwa/notificationKinds';
+import { isNotificationKind } from '../shared/pwa/notificationKinds';
 
 export const FALLBACK_TITLE = 'Goooodstuff';
 export const FALLBACK_BODY = 'You have a new update.';

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { test, expect } from './fixtures';
-import { formatDateShort } from '../../src/utils/format';
+import { formatDateShort } from '../../shared/utils/format';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });

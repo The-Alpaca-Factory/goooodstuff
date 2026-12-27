@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactDetailsSection } from '../../src/components/profile/ContactDetailsSection';
-import type { UserProfile } from '../../src/types';
+import type { UserProfile } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

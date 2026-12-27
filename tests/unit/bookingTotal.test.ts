@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PricingOption, Session } from '../../src/types';
+import type { PricingOption, Session } from '../../shared/types';
 import {
   clampGuestsToSeats,
   computeBookingTotal,

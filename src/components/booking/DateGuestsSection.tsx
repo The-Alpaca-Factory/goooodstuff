@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react';
-import type { Listing, Session } from '../../types';
+import type { Listing, Session } from '../../../shared/types';
 import {
   getTotalOptionSeats,
   type OptionQuantities,

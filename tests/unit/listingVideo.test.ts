@@ -5,7 +5,7 @@ import {
   listingVideoPageUrl,
   parseListingVideoUrl,
   parseStoredListingVideo,
-} from '../../src/utils/listingVideo';
+} from '../../shared/utils/listingVideo';
 
 const TIKTOK_ID = '7312345678901234567';
 

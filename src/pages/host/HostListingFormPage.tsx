@@ -84,7 +84,7 @@ import type {
   ListingStatus,
   PromptPayQrConfig,
   StudioVerificationStatus,
-} from '../../types';
+} from '../../../shared/types';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 import { usePageTitle } from '../../hooks/usePageTitle';
 

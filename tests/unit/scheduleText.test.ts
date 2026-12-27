@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StudioSchedule } from '../../src/services/studioScheduleService';
-import type { Listing, Session } from '../../src/types';
+import type { Listing, Session } from '../../shared/types';
 import {
   buildScheduleText,
   clampScheduleRange,

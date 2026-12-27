@@ -1,5 +1,5 @@
 import { ArrowLeft, X } from 'lucide-react';
-import type { ListingVideo } from '../../types';
+import type { ListingVideo } from '../../../shared/types';
 import { ListingVideoPlayer } from './ListingVideoPlayer';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 

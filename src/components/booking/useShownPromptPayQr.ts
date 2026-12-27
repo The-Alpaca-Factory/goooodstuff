@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PromptPayQrConfig } from '../../types';
+import type { PromptPayQrConfig } from '../../../shared/types';
 import {
   hasQrChanged,
   NO_SHOWN_QR,

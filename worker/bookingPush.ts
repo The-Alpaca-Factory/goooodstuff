@@ -1,6 +1,6 @@
-import { DEFAULT_LANGUAGE, type Language } from '../src/i18n/language';
-import type { NotificationKind } from '../src/pwa/notificationKinds';
-import { formatClockTime, formatDayMonth } from '../src/utils/format';
+import { DEFAULT_LANGUAGE, type Language } from '../shared/i18n/language';
+import type { NotificationKind } from '../shared/pwa/notificationKinds';
+import { formatClockTime, formatDayMonth } from '../shared/utils/format';
 import { isPushEnabled, sendPush, type PushMessage } from './push';
 import { readPushLanguages, type PushLanguages } from './pushLanguage';
 import { PUSH_TEXTS } from './pushTexts';
@@ -15,7 +15,7 @@ export interface BookingPushRows {
   session: { starts_at: string } | null;
 }
 
-// Stable names with no IDs, for analytics (#454); the list they must belong to is in src/pwa/notificationKinds.ts
+// Stable names with no IDs, for analytics (#454); the list they must belong to is in shared/pwa/notificationKinds.ts
 export const PUSH_KINDS = {
   slipToReview: 'slip_to_review',
   newBookingHost: 'new_booking_host',

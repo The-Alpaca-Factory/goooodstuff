@@ -33,7 +33,7 @@ import {
   fetchHostStudioBookingSummaries,
   fetchListingBookingsForHost,
 } from '../../src/services/hostGuestsService';
-import hostErrors from '../../src/i18n/locales/en/hostErrors';
+import hostErrors from '../../shared/i18n/locales/en/hostErrors';
 
 const MAPS_ERROR =
   'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';

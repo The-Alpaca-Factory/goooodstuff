@@ -4,8 +4,8 @@ import {
   formatPrice,
   formatPriceEach,
   formatYouthNoteText,
-} from '../../utils/format';
-import type { Listing } from '../../types';
+} from '../../../shared/utils/format';
+import type { Listing } from '../../../shared/types';
 import type { OptionQuantities } from '../../utils/bookingOptions';
 import { PackageOptionsSteppers } from './PackageOptionsSteppers';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';

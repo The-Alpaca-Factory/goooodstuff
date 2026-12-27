@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../../i18n/useLanguage';
-import { formatReviewDate } from '../../utils/format';
+import { formatReviewDate } from '../../../shared/utils/format';
 import { WriteReviewForm } from './WriteReviewForm';
 import { CheckCircle2, MessageSquare, RefreshCw, Star } from 'lucide-react';
-import type { ListingReview } from '../../types/index';
+import type { ListingReview } from '../../../shared/types/index';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface ReviewsListProps {

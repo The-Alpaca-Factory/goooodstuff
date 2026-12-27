@@ -1,7 +1,7 @@
 import { createApiClient } from '../lib/notificationApi';
 import { supabase, type DbClient } from '../lib/supabase';
-import type { ListingVideo } from '../types';
-import { isListingVideo } from '../utils/listingVideo';
+import type { ListingVideo } from '../../shared/types';
+import { isListingVideo } from '../../shared/utils/listingVideo';
 
 export type ResolveTikTokShortLinkResult =
   | { video: ListingVideo; error: null }

@@ -1,4 +1,4 @@
-import type { StudioAddress } from '../types';
+import type { StudioAddress } from '../../shared/types';
 import { FAVORITE_NEIGHBORHOODS } from './personalization';
 
 export function derivePrimaryAreaFromAddress(address: StudioAddress): string {

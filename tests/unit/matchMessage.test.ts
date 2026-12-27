@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import booking from '../../src/i18n/locales/en/booking';
-import review from '../../src/i18n/locales/en/review';
+import booking from '../../shared/i18n/locales/en/booking';
+import review from '../../shared/i18n/locales/en/review';
 import { matchMessage } from '../../src/utils/matchMessage';
 
 const sources = import.meta.glob<string>(

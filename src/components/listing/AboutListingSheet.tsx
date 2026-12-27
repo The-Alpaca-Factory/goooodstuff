@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
-import type { Listing } from '../../types/index';
+import type { Listing } from '../../../shared/types/index';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 import { useListingDefaults } from '../../i18n/useListingDefaults';
 

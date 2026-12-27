@@ -10,7 +10,7 @@ import { useProviderSignIn } from '../hooks/useProviderSignIn';
 import { useSignInProviders } from '../hooks/useSignInProviders';
 import { useStudioOnboardingForm } from '../hooks/useStudioOnboardingForm';
 import { useAuthSession, useAccount } from '../store/auth';
-import type { StudioAddress } from '../types';
+import type { StudioAddress } from '../../shared/types';
 import { useAuthActions } from '../store/useAuthActions';
 import { submitHostApplication } from '../services/studioService';
 import { getHostFirstName } from '../utils/hostOnboardingSummary';

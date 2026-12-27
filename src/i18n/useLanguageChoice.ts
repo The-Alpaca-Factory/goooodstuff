@@ -1,7 +1,11 @@
 import { useAccount, useAuthSession } from '../store/auth';
 import { useToastActions } from '../store/toast';
 import i18n, { changeAppLanguage } from './i18n';
-import { isLanguage, readLanguageCookie, type Language } from './language';
+import {
+  isLanguage,
+  readLanguageCookie,
+  type Language,
+} from '../../shared/i18n/language';
 import { recordLanguageChoice } from './languageCookie';
 import {
   rememberLanguageSettingOn,

@@ -1,5 +1,5 @@
-import type { Language } from '../i18n/language';
-import { formatSavedCopy } from './format';
+import type { Language } from '../../shared/i18n/language';
+import { formatSavedCopy } from '../../shared/utils/format';
 
 export function formatSavedCopyLabel(
   savedAt: number,

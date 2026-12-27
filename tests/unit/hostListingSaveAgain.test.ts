@@ -8,7 +8,7 @@ import { createQueryClient } from '../../src/lib/queryClient';
 import type { DbClient, StudioRow } from '../../src/lib/supabase';
 import { mapDbSession } from '../../src/services/listingsService';
 import type { HostListingInput } from '../../src/services/hostListingsService';
-import { formatDateShort } from '../../src/utils/format';
+import { formatDateShort } from '../../shared/utils/format';
 import { makeWorkshop } from './fixtures';
 import {
   fail,

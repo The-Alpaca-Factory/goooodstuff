@@ -11,7 +11,7 @@ import {
   type DbBookingStatus,
   type LiveBooking,
 } from './bookingsService';
-import type { SelectedBookingOptionInput } from '../types';
+import type { SelectedBookingOptionInput } from '../../shared/types';
 import type { DbClient } from '../lib/supabase';
 import {
   asJson,

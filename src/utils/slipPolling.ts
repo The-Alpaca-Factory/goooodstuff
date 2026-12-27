@@ -1,5 +1,5 @@
 import type { LiveBooking } from '../services/bookingsService';
-import { PREVIOUS_QR_REASON } from './slipCheck';
+import { PREVIOUS_QR_REASON } from '../../shared/utils/slipCheck';
 
 export const SLIP_POLL_INTERVAL_MS = 2500;
 export const SLIP_POLL_TIMEOUT_MS = 45_000;

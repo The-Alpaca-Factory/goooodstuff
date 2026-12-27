@@ -8,7 +8,7 @@ import {
   buildWizardSubmissionInput,
   validatePublishListing,
 } from '../../src/utils/listingForm';
-import { extractBangkokDateAndTime } from '../../src/data/listings';
+import { extractBangkokDateAndTime } from '../../shared/data/listings';
 import {
   createAdminClient,
   TestUserRegistry,

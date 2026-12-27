@@ -1,7 +1,7 @@
 import { createApiClient } from '../lib/notificationApi';
 import { getSupabase } from '../lib/supabase';
 import type { ScheduleImportPayload } from '../../worker/routes/scheduleImport';
-import type { DraftSession } from '../utils/scheduleImport';
+import type { DraftSession } from '../../shared/utils/scheduleImport';
 
 export interface AiCredits {
   left: number;

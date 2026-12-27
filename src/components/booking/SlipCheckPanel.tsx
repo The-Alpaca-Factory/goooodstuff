@@ -8,7 +8,10 @@ import {
   type LiveBooking,
 } from '../../services/bookingsService';
 import { readSlipRef, requestSlipCheck } from '../../services/slipCheckService';
-import { canReplaceSlip, guestSlipState } from '../../utils/slipCheck';
+import {
+  canReplaceSlip,
+  guestSlipState,
+} from '../../../shared/utils/slipCheck';
 import { useAuthSession } from '../../store/auth';
 import { setUpdateUploading } from '../../pwa/updateState';
 import { compressSlipImage } from '../../utils/transferSlipImage';

@@ -1,24 +1,24 @@
-import type { Language } from '../src/i18n/language';
-import enCommon from '../src/i18n/locales/en/common';
-import thCommon from '../src/i18n/locales/th/common';
+import type { Language } from '../shared/i18n/language';
+import enCommon from '../shared/i18n/locales/en/common';
+import thCommon from '../shared/i18n/locales/th/common';
 import {
   mapPublishedListingRows,
   type DbListingCardRow,
-} from '../src/services/listingCardMapper';
+} from '../shared/services/listingCardMapper';
 import {
   INJECTED_LISTING_HERO_ELEMENT_ID,
   LISTING_CARD_COLUMNS,
   PUBLIC_LISTINGS_VIEW,
-} from '../src/services/listingCardQuery';
-import type { Listing } from '../src/types';
-import { formatListingPriceLabel } from '../src/utils/format';
-import { getListingPath } from '../src/utils/navigation';
-import { neighborhoodLabel } from '../src/utils/neighborhoodLabel';
-import { pageTitle } from '../src/utils/pageTitle';
+} from '../shared/services/listingCardQuery';
+import type { Listing } from '../shared/types';
+import { formatListingPriceLabel } from '../shared/utils/format';
+import { getListingPath } from '../shared/utils/navigation';
+import { neighborhoodLabel } from '../shared/utils/neighborhoodLabel';
+import { pageTitle } from '../shared/utils/pageTitle';
 import {
   LISTING_HERO_SIZES,
   getActivityImageSrcSet,
-} from '../src/utils/responsiveImage';
+} from '../shared/utils/responsiveImage';
 import { isAppRoute } from './appRoutes';
 import { asNotFound, fetchAppShell } from './appShell';
 import { withBrandPreview } from './brandPreview';

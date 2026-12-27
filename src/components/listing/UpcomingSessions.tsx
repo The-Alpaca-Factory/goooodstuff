@@ -1,14 +1,14 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatDateShort } from '../../utils/format';
+import { formatDateShort } from '../../../shared/utils/format';
 import { beginSignIn } from '../../checkout/checkout';
 import {
   createListingNavState,
   withOriginParam,
   type ListingOrigin,
-} from '../../utils/navigation';
-import type { Listing } from '../../types';
+} from '../../../shared/utils/navigation';
+import type { Listing } from '../../../shared/types';
 import { useListingTranslation } from '../../i18n/useListingTranslation';
 
 interface UpcomingSessionsProps {

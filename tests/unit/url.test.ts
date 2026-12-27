@@ -3,7 +3,7 @@ import {
   isSafeListingImageUrl,
   isSafeQrImageUrl,
   migrateLegacyActivityImageUrl,
-} from '../../src/utils/url';
+} from '../../shared/utils/url';
 
 describe('migrateLegacyActivityImageUrl', () => {
   it.each([

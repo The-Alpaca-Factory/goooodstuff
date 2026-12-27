@@ -39,7 +39,7 @@ vi.mock('../../../src/components/booking/useLiveListing', () => ({
 }));
 vi.mock('../../../src/services/analytics', () => ({ track: vi.fn() }));
 
-import { getGuestDetails } from '../../../src/utils/navigation';
+import { getGuestDetails } from '../../../shared/utils/navigation';
 import BookingPayPage from '../../../src/pages/BookingPayPage';
 import BookingReviewPage from '../../../src/pages/BookingReviewPage';
 

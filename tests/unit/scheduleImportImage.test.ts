@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   SCHEDULE_MAX_IMAGE_PART_BYTES,
   SCHEDULE_MAX_IMAGE_TOTAL_BYTES,
-} from '../../src/utils/scheduleImport';
+} from '../../shared/utils/scheduleImport';
 import {
   encodeWithinLimits,
   ImageTooLarge,

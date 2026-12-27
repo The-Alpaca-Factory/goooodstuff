@@ -3,7 +3,7 @@ import {
   latestSlipCheck,
   type SlipCheckStatus,
   type SlipCheckSummary,
-} from '../utils/slipCheck';
+} from '../../shared/utils/slipCheck';
 import { getSessionUser } from '../lib/sessionUser';
 import { supabase } from '../lib/supabase';
 import {
@@ -14,14 +14,14 @@ import {
   ALL_CATEGORIES,
   extractBangkokDateAndTime,
   getPresetPhotoForCategory,
-} from '../data/listings';
+} from '../../shared/data/listings';
 import {
   buildUploadObjectPath,
   sanitizeUploadFilename,
   unwrapJoin,
   getOwnerError,
 } from './serviceHelpers';
-import { migrateLegacyActivityImageUrl } from '../utils/url';
+import { migrateLegacyActivityImageUrl } from '../../shared/utils/url';
 import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
 import type {
   ListingCategory,
@@ -31,7 +31,7 @@ import type {
   PaymentMethod,
   SelectedBookingOption,
   SelectedBookingOptionInput,
-} from '../types';
+} from '../../shared/types';
 import type { DbClient } from '../lib/supabase';
 import {
   asJson,

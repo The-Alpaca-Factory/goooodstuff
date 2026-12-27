@@ -14,7 +14,7 @@ import { ScheduleImport, type ImportedDatesRecord } from './ScheduleImport';
 import type {
   ListingScheduleConfig,
   StudioVerificationStatus,
-} from '../../types';
+} from '../../../shared/types';
 import {
   clearListingErrors,
   fieldError,

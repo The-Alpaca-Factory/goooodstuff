@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeWorkshop } from './fixtures';
 import { createQueryClient } from '../../src/lib/queryClient';
-import type { Session } from '../../src/types';
+import type { Session } from '../../shared/types';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -90,7 +90,7 @@ import {
 import BookingPayPage from '../../src/pages/BookingPayPage';
 import BookingReviewPage from '../../src/pages/BookingReviewPage';
 import { createSupabaseBookingActions } from '../../src/services/bookingActions';
-import { getGuestDetails } from '../../src/utils/navigation';
+import { getGuestDetails } from '../../shared/utils/navigation';
 
 const session: Session = {
   id: 's1',

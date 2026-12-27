@@ -19,17 +19,17 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import type { Booking } from '../../types';
+import type { Booking } from '../../../shared/types';
 import {
   formatClockTime,
   formatDateShort,
   formatPartySummary,
   formatPrice,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 import { isLiveBooking } from '../../services/bookingDisplay';
 import { checkInOpensAt } from '../../utils/checkInWindow';
 import { useRenderAt } from '../booking/useRenderAt';
-import { extractBangkokDateAndTime } from '../../data/listings';
+import { extractBangkokDateAndTime } from '../../../shared/data/listings';
 import type { HostGuestBooking } from '../../services/hostGuestsService';
 import { guestDisplayName } from '../../utils/guestName';
 import { deriveGuestStatus } from '../../utils/guestStatus';

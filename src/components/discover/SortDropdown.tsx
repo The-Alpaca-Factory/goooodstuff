@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
-import type { SortOption } from '../../types';
+import type { SortOption } from '../../../shared/types';
 import { SORT_OPTIONS } from '../../utils/discoverFilters';
 import { useDiscoverTranslation } from '../../i18n/useDiscoverTranslation';
 

@@ -1,5 +1,5 @@
 import { formatPaymentMethodLabel } from '../utils/payment';
-import type { Booking, BookingTab } from '../types';
+import type { Booking, BookingTab } from '../../shared/types';
 import type { DbBookingStatus, LiveBooking } from './bookingsService';
 
 export interface BookingStatusDisplay {

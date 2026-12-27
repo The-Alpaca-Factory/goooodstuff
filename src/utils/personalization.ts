@@ -1,4 +1,4 @@
-import type { Listing, UserProfile } from '../types';
+import type { Listing, UserProfile } from '../../shared/types';
 import { getListingCategories } from './discoverFilters';
 
 export const FAVORITE_NEIGHBORHOODS: string[] = [

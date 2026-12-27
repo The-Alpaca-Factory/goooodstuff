@@ -27,7 +27,7 @@ import {
   type ListingWizardValues,
 } from '../../src/utils/listingForm';
 import { makeWorkshop } from './fixtures';
-import type { Session } from '../../src/types';
+import type { Session } from '../../shared/types';
 
 const NOW = new Date('2026-12-10T00:00:00Z');
 

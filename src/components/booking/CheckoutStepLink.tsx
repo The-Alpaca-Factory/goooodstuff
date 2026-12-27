@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { ListingNavState } from '../../utils/navigation';
+import type { ListingNavState } from '../../../shared/utils/navigation';
 
 interface CheckoutStepLinkProps {
   to: string;

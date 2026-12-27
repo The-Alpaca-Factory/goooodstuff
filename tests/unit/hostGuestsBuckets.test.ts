@@ -10,7 +10,7 @@ import {
   searchGuestBookings,
 } from '../../src/utils/hostGuestsBuckets';
 import type { HostGuestBooking } from '../../src/services/hostGuestsService';
-import type { Booking, Listing, Session } from '../../src/types';
+import type { Booking, Listing, Session } from '../../shared/types';
 import { makeWorkshop } from './fixtures';
 
 function makeBooking(overrides: Partial<Booking> = {}): Booking {

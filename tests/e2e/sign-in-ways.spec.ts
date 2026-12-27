@@ -3,7 +3,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { BrowserContext, Page } from '@playwright/test';
-import th from '../../src/i18n/locales/th/account';
+import th from '../../shared/i18n/locales/th/account';
 import { openTransaction } from '../integration/helpers/openTransaction';
 import { test, expect } from './fixtures';
 

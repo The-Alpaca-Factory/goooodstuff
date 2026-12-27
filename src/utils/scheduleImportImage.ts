@@ -5,7 +5,7 @@ import {
   SCHEDULE_MAX_IMAGE_TOTAL_BYTES,
   scheduleGridCrops,
   scheduleImageCrops,
-} from './scheduleImport';
+} from '../../shared/utils/scheduleImport';
 
 // The model was tested at the first one; the lower ones are only for a picture that does not fit
 export const IMPORT_JPEG_QUALITIES = [

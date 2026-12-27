@@ -1,4 +1,4 @@
-import type { PricingOption, Session } from '../types';
+import type { PricingOption, Session } from '../../shared/types';
 import {
   buildInitialOptionQuantities,
   clampOptionQuantities,

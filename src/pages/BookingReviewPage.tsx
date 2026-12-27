@@ -31,14 +31,17 @@ import {
 } from '../components/booking/ReviewPriceSummary';
 import { ReviewSummaryCard } from '../components/booking/ReviewSummaryCard';
 import { SignInNotice } from '../components/booking/SignInNotice';
-import type { Session } from '../types';
+import type { Session } from '../../shared/types';
 import { requiresUserSignIn } from '../utils/authStatus';
 import {
   beginSignInWithHandoff,
   saveCheckoutInHistory,
   resumeCheckout,
 } from '../checkout/checkout';
-import { createListingNavState, getListingOrigin } from '../utils/navigation';
+import {
+  createListingNavState,
+  getListingOrigin,
+} from '../../shared/utils/navigation';
 import { resolveInitialContact } from '../utils/bookingContact';
 import { cutGuestName, type GuestDetailsValues } from '../utils/guestDetails';
 import {

@@ -1,7 +1,7 @@
 import { useLanguage } from '../../i18n/useLanguage';
 import { Link } from 'react-router-dom';
 import { Loader2, Upload } from 'lucide-react';
-import { formatPrice } from '../../utils/format';
+import { formatPrice } from '../../../shared/utils/format';
 import { useOnline } from '../../hooks/useConnectivity';
 import { OfflineReason } from '../OfflineReason';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';

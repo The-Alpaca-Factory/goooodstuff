@@ -1,7 +1,7 @@
 import { useProfileTranslation } from '../../i18n/useProfileTranslation';
 import { isAnalyticsEnabled } from '../../services/analytics';
 import { hasAnalyticsConsent } from '../../utils/analyticsConsent';
-import type { AnalyticsConsent } from '../../types';
+import type { AnalyticsConsent } from '../../../shared/types';
 
 interface AnalyticsSectionProps {
   consent: AnalyticsConsent | null;

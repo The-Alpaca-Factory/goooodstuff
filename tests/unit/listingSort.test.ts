@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareByTopRated } from '../../src/utils/listingSort';
+import { compareByTopRated } from '../../shared/utils/listingSort';
 import { makeWorkshop } from './fixtures';
 
 describe('compareByTopRated', () => {

@@ -1,11 +1,14 @@
 import { getAnonSupabase } from '../lib/supabase';
-import type { Listing } from '../types';
-import { LISTING_CARD_COLUMNS, PUBLIC_LISTINGS_VIEW } from './listingCardQuery';
+import type { Listing } from '../../shared/types';
+import {
+  LISTING_CARD_COLUMNS,
+  PUBLIC_LISTINGS_VIEW,
+} from '../../shared/services/listingCardQuery';
 import {
   mapPublishedListingRows,
   type DbListingCardRow,
   type DbSessionCardRow,
-} from './listingCardMapper';
+} from '../../shared/services/listingCardMapper';
 import { rowFrom } from './typedSupabase';
 
 // At most the API's max_rows, so one request is one page

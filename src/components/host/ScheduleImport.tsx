@@ -7,7 +7,7 @@ import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';
 import { queryKeys } from '../../lib/queryKeys';
 import { track } from '../../services/analytics';
-import type { ListingScheduleConfig } from '../../types';
+import type { ListingScheduleConfig } from '../../../shared/types';
 import { normalizeScheduleConfigForEditor } from '../../utils/scheduleGenerator';
 import {
   addImportRows,

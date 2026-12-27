@@ -6,12 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { changeAppLanguage } from '../../../src/i18n/i18n';
 import { MobileShell } from '../../../src/components/MobileShell';
 import { DiscoverScreen } from '../../../src/components/discover/DiscoverScreen';
-import { ALL_CATEGORIES } from '../../../src/data/listings';
+import { ALL_CATEGORIES } from '../../../shared/data/listings';
 import {
   mapPublishedListingRows,
   type DbListingCardRow,
-} from '../../../src/services/listingCardMapper';
-import type { Listing, ListingCategory } from '../../../src/types';
+} from '../../../shared/services/listingCardMapper';
+import type { Listing, ListingCategory } from '../../../shared/types';
 import {
   escapeHtml,
   pickFirstScreenListings,

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { getBangkokDateIso } from '../../data/listings';
-import type { Session } from '../../types';
+import { getBangkokDateIso } from '../../../shared/data/listings';
+import type { Session } from '../../../shared/types';
 import { useLanguage } from '../../i18n/useLanguage';
 import {
   formatLongDate,
   formatMonthTitle,
   formatWeekday,
   toIsoDate,
-} from '../../utils/format';
+} from '../../../shared/utils/format';
 import { WEEKDAY_ORDER } from '../../utils/scheduleGenerator';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 

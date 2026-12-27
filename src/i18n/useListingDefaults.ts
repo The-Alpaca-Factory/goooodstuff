@@ -4,8 +4,8 @@ import {
   DEFAULT_HOST_NAME,
   defaultHostBio,
   defaultIntro,
-} from '../services/listingCardMapper';
-import type { Listing } from '../types';
+} from '../../shared/services/listingCardMapper';
+import type { Listing } from '../../shared/types';
 
 // Translates only the text the app filled in; what a Host wrote shows as written.
 export function useListingDefaults(listing: Listing) {

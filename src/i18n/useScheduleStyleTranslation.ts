@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { registerMessages } from './i18n';
-import scheduleStyle from './locales/en/scheduleStyle';
+import scheduleStyle from '../../shared/i18n/locales/en/scheduleStyle';
 
 registerMessages(
   'scheduleStyle',
   scheduleStyle,
-  () => import('./locales/th/scheduleStyle'),
+  () => import('../../shared/i18n/locales/th/scheduleStyle'),
 );
 
 export const useScheduleStyleTranslation = () =>

@@ -8,7 +8,11 @@ import { ListingGridSkeleton } from './ListingGridSkeleton';
 import { ListingsLoadError } from './ListingsLoadError';
 import { SortDropdown } from './SortDropdown';
 import { useOnline } from '../../hooks/useConnectivity';
-import type { Listing, ListingCategory, SortOption } from '../../types';
+import type {
+  Listing,
+  ListingCategory,
+  SortOption,
+} from '../../../shared/types';
 
 export interface DiscoverScreenProps {
   listings: Listing[];

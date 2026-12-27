@@ -8,14 +8,17 @@ import { RoleStep } from '../components/onboarding/RoleStep';
 import { SignUpMethodStep } from '../components/onboarding/SignUpMethodStep';
 import { useAuthSession, useAccount } from '../store/auth';
 import { useAuthActions } from '../store/useAuthActions';
-import type { UserRole } from '../types';
+import type { UserRole } from '../../shared/types';
 import { useAuthFormState } from '../hooks/useAuthFormState';
 import { useEmailOtp } from '../hooks/useEmailOtp';
 import { useExistingAccountKeepingSaved } from '../hooks/useExistingAccountKeepingSaved';
 import { useProviderSignIn } from '../hooks/useProviderSignIn';
 import { useSignInProviders } from '../hooks/useSignInProviders';
 import { LoadingScreen } from '../components/LoadingScreen';
-import { appendRedirectQuery, resolveAuthRedirect } from '../utils/navigation';
+import {
+  appendRedirectQuery,
+  resolveAuthRedirect,
+} from '../../shared/utils/navigation';
 import {
   FormPerUser,
   type OnboardingFormProps,

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BRAND_TITLE, pageTitle } from '../utils/pageTitle';
+import { BRAND_TITLE, pageTitle } from '../../shared/utils/pageTitle';
 
 // Null while there is no name yet, so the tab never keeps the name of the page before
 export function usePageTitle(name: string | null | undefined): void {

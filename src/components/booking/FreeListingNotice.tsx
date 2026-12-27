@@ -1,4 +1,4 @@
-import type { ListingNavState } from '../../utils/navigation';
+import type { ListingNavState } from '../../../shared/utils/navigation';
 import { CheckoutStepLink } from './CheckoutStepLink';
 import { useBookingTranslation } from '../../i18n/useBookingTranslation';
 

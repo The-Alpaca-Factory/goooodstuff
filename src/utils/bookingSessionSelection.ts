@@ -1,4 +1,4 @@
-import type { Listing, Session } from '../types';
+import type { Listing, Session } from '../../shared/types';
 
 export function isSessionOpen(session: Session): boolean {
   return session.status === 'open' && session.remainingSeats > 0;
