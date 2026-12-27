@@ -363,10 +363,11 @@ function ListingFormScreen({
     values: ListingWizardValues,
     targetStatus: ListingStatus,
   ) => {
+    const history = getSessionHistory();
     const dbInput = {
       ownerId: userId,
       ...buildWizardSubmissionInput(values, targetStatus, activeStudio),
-      ...getSessionHistory(),
+      ...history,
     };
 
     // False when another User is signed in: the message would name the earlier User's Listing
@@ -404,6 +405,12 @@ function ListingFormScreen({
       if (hasLeftForm()) tellClosedSave('form.notSavedAfterClose');
       return;
     }
+
+    noteSavedSessions(
+      values.sessionTimes,
+      history.removedSessionTimes,
+      result.insertedSessions,
+    );
 
     // Saved, so its titles are used, even if the Host already left the form
     const importKey = queryKeys.lastScheduleImport(userId);
@@ -573,6 +580,7 @@ function ListingFormScreen({
     loadedListing,
     noteRemovedSessionTimes,
     noteNewSessions,
+    noteSavedSessions,
     getSessionHistory,
   } = useListingForm({
     existingListing,
