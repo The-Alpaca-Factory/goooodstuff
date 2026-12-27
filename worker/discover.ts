@@ -19,7 +19,9 @@ import type { Env } from './types';
 
 export const DISCOVER_PATH = '/discover';
 export const LISTINGS_TTL_MS = 60_000;
-export const LISTINGS_TIMEOUT_MS = 300;
+// The page start is already sent, but the app starts only after the last byte, so the wait has a limit.
+export const LISTINGS_TIMEOUT_MS = 1_500;
+export const LANGUAGE_TIMEOUT_MS = 300;
 export const LISTINGS_MAX_STALE_MS = 10 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 3_000;
 
@@ -212,7 +214,7 @@ export async function pageLanguage(
   ctx.waitUntil(flags);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), LISTINGS_TIMEOUT_MS);
+    timer = setTimeout(() => resolve(null), LANGUAGE_TIMEOUT_MS);
   });
   try {
     const answer = await Promise.race([flags, timeout]);
@@ -299,6 +301,80 @@ export async function handleRootRequest(
   return res;
 }
 
+const ROOT_OPEN = '<div id="root">';
+const EMPTY_ROOT = `${ROOT_OPEN}</div>`;
+const EARLY_SCRIPT = /<script data-early-listings>[\s\S]*?<\/script>/;
+
+// The cards and their rows, or null for the plain page
+function firstScreen(
+  rows: unknown[] | null,
+  language: Language,
+): { markup: string; data: string } | null {
+  if (!rows) {
+    log('warn', 'discover first screen skipped', { reason: 'no_rows' });
+    return null;
+  }
+  try {
+    const listings = mapPublishedListingRows(rows, new Date());
+    if (listings.length === 0) return null;
+    return {
+      markup: renderDiscoverFirstScreen(listings, language),
+      data: `<script type="application/json" id="${INJECTED_LISTINGS_ELEMENT_ID}">${serializeForScript(rows)}</script>`,
+    };
+  } catch (error) {
+    log('error', 'discover first screen skipped', {
+      reason: 'render_error',
+      ...errorFields(error),
+    });
+    return null;
+  }
+}
+
+// Sends the page up to #root at once, so the browser loads the CSS and JS while the rows are on their way.
+// Not HTMLRewriter: it holds the page start back until an async handler ends.
+async function streamFirstScreen(
+  shell: Response,
+  pendingRows: Promise<unknown[] | null>,
+  language: Language,
+): Promise<Response> {
+  const html = await shell.text();
+  const headers = new Headers(shell.headers);
+  headers.delete('etag');
+  headers.delete('content-length');
+  const init = { status: shell.status, headers };
+
+  // Without cards the script moves behind #root, so the browser never reads the rows twice
+  const earlyScript = EARLY_SCRIPT.exec(html)?.[0] ?? '';
+  const page = html.replace(EARLY_SCRIPT, '');
+  const root = page.indexOf(EMPTY_ROOT);
+  if (root === -1) {
+    log('error', 'discover first screen skipped', { reason: 'no_root' });
+    return new Response(html, init);
+  }
+  const start = page.slice(0, root + ROOT_OPEN.length);
+  const end = page.slice(root + EMPTY_ROOT.length);
+
+  const encoder = new TextEncoder();
+  let started = false;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (!started) {
+        started = true;
+        controller.enqueue(encoder.encode(start));
+        return;
+      }
+      const screen = firstScreen(await pendingRows, language);
+      controller.enqueue(
+        encoder.encode(
+          `${screen?.markup ?? ''}</div>${screen?.data ?? earlyScript}${end}`,
+        ),
+      );
+      controller.close();
+    },
+  });
+  return new Response(body, init);
+}
+
 export async function handleDiscoverRequest(
   req: Request,
   env: DiscoverEnv,
@@ -311,13 +387,15 @@ export async function handleDiscoverRequest(
     return withBrandPreview(plain, req, 'en');
   }
 
+  const rows = loadRows(env, ctx, fetcher).catch((error: unknown) => {
+    log('error', 'discover listings failed', errorFields(error));
+    return null;
+  });
   let page: Response;
-  let rows: unknown[] | null;
   let language: Language;
   try {
-    [page, rows, language] = await Promise.all([
+    [page, language] = await Promise.all([
       env.ASSETS.fetch(plainRequest(req)),
-      loadRows(env, ctx, fetcher),
       pageLanguage(req, env, ctx, fetcher),
     ]);
   } catch (error) {
@@ -335,43 +413,9 @@ export async function handleDiscoverRequest(
   if (!page.ok || !page.headers.get('content-type')?.includes('text/html')) {
     return page;
   }
-  const plain = () =>
-    withBrandPreview(withLanguage(page, language), req, language);
-  if (!rows) {
-    log('warn', 'discover first screen skipped', { reason: 'no_rows' });
-    return plain();
-  }
-
-  let markup: string;
-  try {
-    const listings = mapPublishedListingRows(rows, new Date());
-    if (listings.length === 0) return plain();
-    markup = renderDiscoverFirstScreen(listings, language);
-  } catch (error) {
-    log('error', 'discover first screen skipped', {
-      reason: 'render_error',
-      ...errorFields(error),
-    });
-    return plain();
-  }
-
-  const data = `<script type="application/json" id="${INJECTED_LISTINGS_ELEMENT_ID}">${serializeForScript(rows)}</script>`;
-  const rewritten = new HTMLRewriter()
-    .on('script[data-early-listings]', {
-      element(el) {
-        el.remove();
-      },
-    })
-    .on('div#root', {
-      element(el) {
-        el.setInnerContent(markup, { html: true });
-        el.after(data, { html: true });
-      },
-    })
-    .transform(plain());
-
-  const headers = new Headers(rewritten.headers);
-  headers.delete('etag');
-  headers.set('x-first-screen', 'worker');
-  return new Response(rewritten.body, { status: rewritten.status, headers });
+  return streamFirstScreen(
+    withBrandPreview(withLanguage(page, language), req, language),
+    rows,
+    language,
+  );
 }
