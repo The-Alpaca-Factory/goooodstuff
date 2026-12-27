@@ -280,11 +280,17 @@ test.describe('Saving a Listing while a new PromptPay QR uploads', () => {
     });
     await save.click();
     await dialog.getByRole('button', { name: 'CONFIRM AND SAVE' }).click();
-    // No file can change while the save runs
+    // No file can change while the save runs (payment step stays mounted while hidden on preview)
     await expect(
-      page.getByRole('button', { name: 'Replace QR' }),
+      page.locator('[data-wizard-step="payment"] button', {
+        hasText: 'Replace QR',
+      }),
     ).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    await expect(
+      page.locator('[data-wizard-step="payment"] button', {
+        hasText: 'Remove',
+      }),
+    ).toBeDisabled();
     await screenshot(page, 'saving-step-3');
     finishSave();
     await expect(page).toHaveURL(/\/host$/);
