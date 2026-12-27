@@ -3,14 +3,22 @@
 export const SCHEDULE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const SCHEDULE_MAX_OUTPUT_TOKENS = 4096;
 export const SCHEDULE_MAX_IMAGE_EDGE = 1600;
-// A token is at least one byte: 5,000 characters are at most 15,000 bytes, plus the prompt.
-export const SCHEDULE_MAX_INPUT_TOKENS = 16_000;
+// A token is at least one byte: 15,000 bytes of text, plus about 4,400 of prompt and schema.
+export const SCHEDULE_MAX_INPUT_TOKENS = 20_000;
 // Seven pictures of about 280 tokens plus the prompt, with room to spare.
 export const SCHEDULE_MAX_IMAGE_INPUT_TOKENS = 4_000;
 const MAX_STRIPS = 6;
 export const SCHEDULE_MAX_TEXT_LENGTH = 5_000;
 export const SCHEDULE_MAX_IMAGE_PARTS = MAX_STRIPS + 1;
 export const SCHEDULE_GRID_PARTS = 3;
+// Sized for the Worker's 10 ms of CPU: the phone lowers the JPEG quality until the parts fit
+export const SCHEDULE_MAX_IMAGE_PART_BYTES = 512 * 1024;
+export const SCHEDULE_MAX_IMAGE_TOTAL_BYTES = 1.5 * 1024 * 1024;
+// Far above a real month; a small answer can otherwise expand to tens of thousands of Sessions
+export const SCHEDULE_MAX_SESSIONS = 300;
+export const SCHEDULE_MAX_TITLE_LENGTH = 200;
+// Cells, entries and patterns name the same Session more than once
+const MAX_EXPANSIONS = SCHEDULE_MAX_SESSIONS * 4;
 
 export interface DraftSession {
   title: string;
@@ -213,14 +221,23 @@ export function normalizeTitle(title: string) {
     .join('');
 }
 
+export class ScheduleTooLargeError extends Error {
+  constructor() {
+    super('schedule too large');
+  }
+}
+
 function patternDates(reading: ScheduleReading, today: string) {
   let start = Date.parse(today);
   let end = start + 27 * DAY_MS;
   const { month, year } = reading;
   if (month && month >= 1 && month <= 12) {
     let fullYear = year ? toGregorianYear(year) : Number(today.slice(0, 4));
-    if (!year && iso(Date.UTC(fullYear, month, 0)) < today) fullYear += 1;
-    start = Math.max(start, Date.UTC(fullYear, month - 1, 1));
+    // The same grace as for a listed date: a month that just ended is past, not next year's
+    const earliest = iso(Date.parse(today) - PAST_GRACE_DAYS * DAY_MS);
+    if (!year && iso(Date.UTC(fullYear, month, 0)) < earliest) fullYear += 1;
+    // The whole month: toDrafts drops the past dates and reports them
+    start = Date.UTC(fullYear, month - 1, 1);
     end = Date.UTC(fullYear, month, 0);
   }
   const dates: string[] = [];
@@ -262,6 +279,19 @@ export function toDrafts(
   today: string,
   onPast?: (key: string) => void,
 ): ScheduleDrafts {
+  const titled = [...reading.entries, ...reading.cells].map((e) => e.title);
+  if (
+    [...titled, ...reading.titlesWithoutTime].some(
+      (title) => title.length > SCHEDULE_MAX_TITLE_LENGTH,
+    )
+  ) {
+    throw new ScheduleTooLargeError();
+  }
+  // Counted per date and time, before any work on it
+  let expansions = 0;
+  const count = () => {
+    if (++expansions > MAX_EXPANSIONS) throw new ScheduleTooLargeError();
+  };
   const sessions = new Map<string, DraftSession>();
   const add = (
     title: string,
@@ -272,6 +302,9 @@ export function toDrafts(
     const key = sessionKey(title, date, startTime);
     if (date < today) return onPast?.(key);
     if (sessions.has(key)) return;
+    if (sessions.size >= SCHEDULE_MAX_SESSIONS) {
+      throw new ScheduleTooLargeError();
+    }
     sessions.set(key, {
       title,
       date,
@@ -285,9 +318,10 @@ export function toDrafts(
   const boxed = new Set(
     reading.cells.flatMap((cell) => {
       const date = resolveDate(cell.date, today)?.date;
-      return cell.times.map((time) =>
-        sessionKey(cell.title, date ?? '', normalizeTime(time) ?? ''),
-      );
+      return cell.times.map((time) => {
+        count();
+        return sessionKey(cell.title, date ?? '', normalizeTime(time) ?? '');
+      });
     }),
   );
   const entries = [
@@ -316,6 +350,7 @@ export function toDrafts(
         reasons.push('calendar column does not match the date');
       }
       for (const value of entry.times) {
+        count();
         const time = normalizeTime(value);
         if (!time) continue;
         const unconfirmed =
@@ -351,6 +386,7 @@ export function toDrafts(
     const reasons = entry.timeUnclear ? ['AM or PM not clear'] : [];
     for (const date of open.filter((value) => days.has(weekdayOf(value)))) {
       for (const value of entry.times) {
+        count();
         const time = normalizeTime(value);
         if (time) add(entry.title, date, time, reasons);
       }

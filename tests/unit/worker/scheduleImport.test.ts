@@ -3,7 +3,12 @@ import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SCHEDULE_GRID_PARTS,
+  SCHEDULE_MAX_INPUT_TOKENS,
   SCHEDULE_MAX_OUTPUT_TOKENS,
+  SCHEDULE_MAX_SESSIONS,
+  SCHEDULE_READING_SCHEMA,
+  ScheduleTooLargeError,
+  scheduleSystemPrompt,
   SCHEDULE_MODEL,
   scheduleGridCrops,
   toDrafts,
@@ -290,13 +295,13 @@ describe('input checks, before any credit is taken', () => {
   const big = () =>
     Buffer.concat([
       Buffer.from(PART, 'base64'),
-      Buffer.alloc(2 * 1024 * 1024),
+      Buffer.alloc(512 * 1024),
     ]).toString('base64');
   // Under the limit for one part, over the limit for all of them together
   const heavy = () =>
     Buffer.concat([
       Buffer.from(PART, 'base64'),
-      Buffer.alloc(1_410_000),
+      Buffer.alloc(270_000),
     ]).toString('base64');
 
   it.each([
@@ -320,9 +325,9 @@ describe('input checks, before any credit is taken', () => {
     ['no parts', imageBody([]), 'invalid_input'],
     ['8 parts', imageBody(Array(8).fill(PART)), 'invalid_input'],
     ['2 grid parts', imageBody([PART], [PART, PART]), 'invalid_input'],
-    ['a part over 2 MB', imageBody([big()]), 'too_large'],
+    ['a part over 512 KB', imageBody([big()]), 'too_large'],
     [
-      'parts over 8 MB together',
+      'parts over 1.5 MB together',
       imageBody(Array(6).fill(heavy())),
       'too_large',
     ],
@@ -334,6 +339,24 @@ describe('input checks, before any credit is taken', () => {
     expectNothingCalled();
   });
 
+  it.each([
+    ['a bad character', `${PART.slice(0, -8)}!!!!${PART.slice(-4)}`],
+    ['white space', `${PART.slice(0, -8)}    ${PART.slice(-4)}`],
+    ['padding in the middle', `${PART.slice(0, -8)}AA==${PART.slice(-4)}`],
+    ['a cut length', PART.slice(0, -1)],
+  ])('refuses base64 with %s past the header', async (_name, part) => {
+    const res = await post(imageBody([part]));
+    expect(await res.json()).toEqual({ ok: false, error: 'unsupported_type' });
+    expectNothingCalled();
+  });
+
+  it('parses the body once', async () => {
+    const parse = vi.spyOn(JSON, 'parse');
+    const body = JSON.stringify(imageBody());
+    await post(body);
+    expect(parse.mock.calls.filter(([text]) => text === body)).toHaveLength(1);
+  });
+
   it('refuses a body over the limit, another content type and bad JSON', async () => {
     const large = await post(' '.repeat(MAX_SCHEDULE_BODY_BYTES + 1));
     expect(large.status).toBe(413);
@@ -343,6 +366,7 @@ describe('input checks, before any credit is taken', () => {
     expect(form.status).toBe(415);
     const broken = await post(`{"kind":"text","text":"${SECRET}`);
     expect(broken.status).toBe(400);
+    expect(await broken.json()).toEqual({ ok: false, error: 'invalid_input' });
     expectNothingCalled();
     expect(logged.join()).not.toContain(SECRET);
   });
@@ -403,7 +427,7 @@ describe('a successful import', () => {
         'reserve_ai_credit',
         {
           p_user_id: 'host-1',
-          p_reserve_neurons: 258,
+          p_reserve_neurons: 294,
           p_daily_neuron_budget: 2000,
         },
       ],
@@ -490,29 +514,24 @@ describe('a successful import', () => {
   });
 
   it.each([
-    ['fails', () => Promise.reject(new Error(`boom ${SECRET}`)), false],
+    ['fails', () => Promise.reject(new Error(`boom ${SECRET}`)), undefined],
     [
       'finds the free allocation used up',
-      () => Promise.reject(new Error('4006: daily free allocation used')),
-      false,
+      () => Promise.reject(new Error('3036: daily free allocation')),
+      NEURONS,
     ],
-    ['is invalid', () => Promise.resolve(answer('nope')), true],
-  ])(
-    'keeps the first read when the second %s',
-    async (_name, second, known) => {
-      run
-        .mockResolvedValueOnce(answer(gridReading()))
-        .mockImplementation(second);
-      const res = await post(imageBody());
-      expect(res.status).toBe(200);
-      expect(await res.json()).toMatchObject({
-        sessions: [{ unclear: true, reason: 'not checked twice' }],
-      });
-      expect(settled()[0].p_spend_credit).toBe(true);
-      expect('p_neurons_used' in settled()[0]).toBe(known);
-      expect(logged.join()).not.toContain(SECRET);
-    },
-  );
+    ['is invalid', () => Promise.resolve(answer('nope')), 2 * NEURONS],
+  ])('keeps the first read when the second %s', async (_name, second, used) => {
+    run.mockResolvedValueOnce(answer(gridReading())).mockImplementation(second);
+    const res = await post(imageBody());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      sessions: [{ unclear: true, reason: 'not checked twice' }],
+    });
+    expect(settled()[0].p_spend_credit).toBe(true);
+    expect(settled()[0].p_neurons_used).toEqual(used);
+    expect(logged.join()).not.toContain(SECRET);
+  });
 });
 
 describe('a refunded import', () => {
@@ -596,7 +615,7 @@ describe('a refunded import', () => {
 
   it('gives the budget answer when Cloudflare says the allocation is used', async () => {
     run.mockRejectedValue(
-      new Error('4006: you have used up your daily free allocation'),
+      new Error('3036: You have used up your daily free allocation'),
     );
     const res = await post(textBody);
     expect(res.status).toBe(429);
@@ -605,7 +624,9 @@ describe('a refunded import', () => {
       error: 'ai_budget_exhausted',
       creditsLeft: 10,
     });
-    expect(settled()[0].p_spend_credit).toBe(false);
+    expect(settled()).toEqual([
+      { p_reservation_id: 'r-1', p_spend_credit: false, p_neurons_used: 0 },
+    ]);
   });
 
   it('refunds a model call that does not answer in time', async () => {
@@ -651,6 +672,30 @@ describe('a refunded import', () => {
     expect(settled()).toEqual([
       { p_reservation_id: 'r-1', p_spend_credit: false },
     ]);
+  });
+
+  it('records no Neurons when the Host left before the first call', async () => {
+    const client = new AbortController();
+    const data = { reservation_id: 'r-1', credits_left: 9 };
+    rpc.mockImplementationOnce(() => {
+      client.abort();
+      return { single: async () => ({ data, error: null }) };
+    });
+    await post(textBody, { signal: client.signal });
+    expect(run).not.toHaveBeenCalled();
+    expect(settled()).toEqual([
+      { p_reservation_id: 'r-1', p_spend_credit: false, p_neurons_used: 0 },
+    ]);
+  });
+
+  it('records no Neurons when Cloudflare has no capacity', async () => {
+    run.mockRejectedValue(
+      new Error('3040: Capacity temporarily exceeded, please try again.'),
+    );
+    const res = await post(textBody);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual(failed());
+    expect(settled()[0].p_neurons_used).toBe(0);
   });
 
   it('refunds when the Host disconnects during the second read', async () => {
@@ -769,15 +814,140 @@ describe('the stub model', () => {
   it.each([
     ['in production', { ...local, ENVIRONMENT: 'production' }],
     ['with a hosted Supabase', { ...local, SUPABASE_URL: env().SUPABASE_URL }],
-  ])('is never used %s', async (_name, overrides) => {
-    await scheduleReader(env(overrides), null)?.(
-      SCHEDULE_MODEL,
-      {},
-      {
-        signal: new AbortController().signal,
-      },
+  ])('%s, refuses the import and calls no model', async (_name, vars) => {
+    expect(scheduleReader(env(vars), null)).toBeNull();
+    // Production ignores FLAG_OVERRIDES, so PostHog turns the flag on here
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ flags: { 'schedule-import': { enabled: true } } }),
+      ),
     );
-    expect(run).toHaveBeenCalledTimes(1);
+    const res = await post(textBody, {
+      bindings: env({ ...vars, POSTHOG_KEY: 'phc_test' }),
+    });
+    expect(res.status).toBe(503);
+    expectNothingCalled();
+  });
+});
+
+describe('the cap on what one answer expands to', () => {
+  const list = <T>(length: number, of: (i: number) => T) =>
+    Array.from({ length }, (_, i) => of(i));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const times = (length: number) =>
+    list(length, (i) => `${pad(10 + (i % 10))}:${pad(i % 60)}`);
+  const dates = list(30, (i) => `01-${pad(i + 1)}`);
+  const entry = (extra: object) => ({
+    title: 'Clay',
+    times: ['18:30'],
+    dates,
+    weekdays: [],
+    timeUnclear: false,
+    ...extra,
+  });
+  const of = (entries: object[], extra: object = {}) =>
+    reading([], { entries, ...extra });
+
+  it.each([
+    ['too many Sessions', of([entry({ times: times(11) })])],
+    ['the same Sessions over and over', of(list(41, () => entry({})))],
+    [
+      'a pattern with too many times',
+      of([entry({ dates: [], weekdays: ['mon'], times: times(400) })], {
+        month: 1,
+      }),
+    ],
+    ['a long title', reading([{ title: 'a'.repeat(201) }])],
+    [
+      'a long title without a time',
+      of([], { titlesWithoutTime: ['a'.repeat(201)] }),
+    ],
+  ])('refunds an answer with %s', async (_name, content) => {
+    run.mockResolvedValue(answer(content));
+    const res = await post(textBody);
+    expect(res.status).toBe(502);
+    expect(settled()[0]).toMatchObject({
+      p_spend_credit: false,
+      p_neurons_used: NEURONS,
+    });
+  });
+
+  it(`allows ${SCHEDULE_MAX_SESSIONS} Sessions`, async () => {
+    run.mockResolvedValue(answer(of([entry({ times: times(10) })])));
+    const body = (await (await post(textBody)).json()) as {
+      sessions: unknown[];
+    };
+    expect(body.sessions).toHaveLength(SCHEDULE_MAX_SESSIONS);
+  });
+
+  it('stops early on a small answer that would expand to 62,500', () => {
+    const huge = of([
+      entry({
+        dates: list(250, (i) => `${(i % 12) + 1}-${(i % 28) + 1}`),
+        times: times(250),
+      }),
+    ]);
+    expect(() => toDrafts(huge as never, '2026-12-27')).toThrow(
+      ScheduleTooLargeError,
+    );
+  });
+});
+
+describe('a weekly pattern for a named month', () => {
+  const weekly = (month: number, year: number | null = null) =>
+    reading([], {
+      month,
+      year,
+      entries: [
+        {
+          title: 'Clay',
+          times: ['18:30'],
+          dates: [],
+          weekdays: ['mon'],
+          timeUnclear: false,
+        },
+      ],
+    });
+  const drafts = (content: unknown) => {
+    const past: string[] = [];
+    const { sessions } = toDrafts(content as never, '2026-12-27', (key) =>
+      past.push(key),
+    );
+    return { dates: sessions.map((s) => s.date), past: past.length };
+  };
+
+  it('reports a month that is wholly past as only past', async () => {
+    run.mockResolvedValue(answer(weekly(12, 2025)));
+    expect(await (await post(textBody)).json()).toMatchObject({
+      outcome: 'only_past',
+      pastDropped: 5,
+    });
+    expect(settled()[0].p_spend_credit).toBe(false);
+  });
+
+  it('reads a month that just ended as past, not as next year', () => {
+    expect(drafts(weekly(11))).toEqual({ dates: [], past: 5 });
+  });
+
+  it('reads a month that ended over 31 days ago as next year', () => {
+    expect(drafts(weekly(10)).dates[0]).toBe('2027-10-04');
+  });
+
+  it('counts the past days of the current month', () => {
+    expect(drafts(weekly(12))).toEqual({ dates: ['2026-12-28'], past: 3 });
+  });
+});
+
+describe('the reservation', () => {
+  // A token is at least one byte, so bytes are the most the text call can take
+  it('covers the longest text with the prompt and schema', () => {
+    const fixed =
+      scheduleSystemPrompt('2026-12-27') +
+      JSON.stringify(SCHEDULE_READING_SCHEMA);
+    expect(15_000 + Buffer.byteLength(fixed)).toBeLessThanOrEqual(
+      SCHEDULE_MAX_INPUT_TOKENS,
+    );
   });
 });
 
