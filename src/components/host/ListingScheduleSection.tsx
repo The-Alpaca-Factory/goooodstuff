@@ -10,6 +10,11 @@ import {
   MIN_DURATION_HOURS,
 } from '../../utils/listingForm';
 import { SessionBuilder } from './SessionBuilder';
+import { ScheduleImport } from './ScheduleImport';
+import type {
+  ListingScheduleConfig,
+  StudioVerificationStatus,
+} from '../../types';
 import {
   clearListingErrors,
   fieldError,
@@ -27,6 +32,7 @@ interface ListingScheduleSectionProps {
   refusePassedTimes: boolean;
   onRemoveTimes: (keys: string[]) => void;
   upcomingSessionRequired: boolean;
+  studioVerificationStatus: StudioVerificationStatus;
 }
 
 export function ListingScheduleSection({
@@ -38,6 +44,7 @@ export function ListingScheduleSection({
   refusePassedTimes,
   onRemoveTimes,
   upcomingSessionRequired,
+  studioVerificationStatus,
 }: ListingScheduleSectionProps) {
   const minAllowedGroupSize = Math.max(MIN_CAPACITY, maxBookedSeats);
   const { t } = useHostListingTranslation();
@@ -45,6 +52,26 @@ export function ListingScheduleSection({
     form.store,
     (state) => state.values.scheduleConfig,
   );
+
+  // The one way the schedule changes, for the builder and for Import
+  const changeSchedule = (
+    nextTimes: Record<string, string[]>,
+    nextConfig: ListingScheduleConfig,
+  ) => {
+    onRemoveTimes(
+      Object.entries(form.state.values.sessionTimes).flatMap(
+        ([dateIso, times]) =>
+          times
+            .filter((time) => !nextTimes[dateIso]?.includes(time))
+            .map((time) => `${dateIso}|${time}`),
+      ),
+    );
+    form.setFieldValue('sessionTimes', nextTimes, { dontValidate: true });
+    form.setFieldValue('scheduleConfig', nextConfig, { dontValidate: true });
+    if (Object.values(nextTimes).some((times) => times.length > 0)) {
+      clearListingErrors(form, 'sessionTimes');
+    }
+  };
 
   return (
     <section ref={sectionRef} className="space-y-5">
@@ -247,6 +274,11 @@ export function ListingScheduleSection({
             </span>
           )}
         </div>
+        <ScheduleImport
+          approved={studioVerificationStatus === 'approved'}
+          getSchedule={() => form.state.values}
+          onChange={changeSchedule}
+        />
         <form.Field name="sessionTimes">
           {(field) => (
             <SessionBuilder
@@ -255,23 +287,7 @@ export function ListingScheduleSection({
               bookedCountsBySessionTime={bookedCountsBySessionTime}
               lockedSessionKeys={lockedSessionKeys}
               refusePassedTimes={refusePassedTimes}
-              onChange={(nextTimes, nextConfig) => {
-                onRemoveTimes(
-                  Object.entries(field.state.value).flatMap(
-                    ([dateIso, times]) =>
-                      times
-                        .filter((time) => !nextTimes[dateIso]?.includes(time))
-                        .map((time) => `${dateIso}|${time}`),
-                  ),
-                );
-                field.setValue(nextTimes, { dontValidate: true });
-                form.setFieldValue('scheduleConfig', nextConfig, {
-                  dontValidate: true,
-                });
-                if (Object.values(nextTimes).some((t) => t.length > 0)) {
-                  clearListingErrors(form, 'sessionTimes');
-                }
-              }}
+              onChange={changeSchedule}
               error={fieldError(field.state.meta.errors)}
             />
           )}
