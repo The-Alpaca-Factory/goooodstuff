@@ -170,6 +170,27 @@ const HEADING_SLIP_DAYS = 62;
 const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
 const WEEKDAY_WORD = /^(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*[.,]?$/;
 const HARMLESS_WORD = /^(?:indeed|only|เท่านั้น)$/;
+const THAI_WEEKDAYS: Record<string, string> = {
+  อาทิตย์: 'sun',
+  'อา.': 'sun',
+  จันทร์: 'mon',
+  'จ.': 'mon',
+  อังคาร: 'tue',
+  'อ.': 'tue',
+  พุธ: 'wed',
+  'พ.': 'wed',
+  พฤหัสบดี: 'thu',
+  พฤหัส: 'thu',
+  'พฤ.': 'thu',
+  ศุกร์: 'fri',
+  'ศ.': 'fri',
+  เสาร์: 'sat',
+  'ส.': 'sat',
+};
+const weekdayWord = (word: string) =>
+  WEEKDAY_WORD.test(word)
+    ? word.slice(0, 3)
+    : THAI_WEEKDAYS[word.replace(/^วัน/, '').replace(/,$/, '')];
 const weekdayOf = (date: string) => WEEKDAYS[new Date(date).getUTCDay()];
 const weekdayKey = (value: string) =>
   WEEKDAYS.find((day) => value.trim().toLowerCase().startsWith(day));
@@ -203,12 +224,15 @@ function resolveDate(token: string, reading: ScheduleReading, today: string) {
   if (text.startsWith('tomorrow')) {
     return { date: iso(Date.parse(today) + DAY_MS), relative: true };
   }
-  const match = /^(?:(\d{2,4})-)?(\d{1,2})-(\d{1,2})((?:\s+\S+)*)$/.exec(text);
+  const match = /^(?:(\d{2,4})-)?(\d{1,2})-(\d{1,2})((?:[\s([].*)?)$/.exec(
+    text,
+  );
   if (!match) return null;
   const [, printedYear, month, day, rest] = match;
   // Only a weekday and harmless words may follow: "cancelled" or "and sun" changes what the date means.
-  const words = rest.split(/\s+/).filter(Boolean);
-  const weekday = WEEKDAY_WORD.test(words[0] ?? '') ? words.shift() : undefined;
+  const words = rest.split(/[\s()[\]]+/).filter(Boolean);
+  const weekday = weekdayWord(words[0] ?? '');
+  if (weekday) words.shift();
   if (words.some((word) => !HARMLESS_WORD.test(word))) return null;
   const inYear = (year: number) => validDate(year, Number(month), Number(day));
   const heading = headingYear(reading, Number(month));
@@ -246,7 +270,7 @@ function resolveDate(token: string, reading: ScheduleReading, today: string) {
     relative: false,
     farAhead,
     yearDoubt,
-    weekday: weekday && weekdayKey(weekday),
+    weekday,
   };
 }
 
@@ -580,46 +604,32 @@ const NEXT_HOUR = new RegExp(
   String.raw`\s*(?:,|&|/|and\b|or\b|และ|หรือ)\s*${HOUR}`,
   'iy',
 );
-// Words next to an hour that say morning or evening
+// Words next to an hour that say morning or evening. Spaces are collapsed first, so ' ?' is enough.
 const HALF_AFTER =
-  /^(?:\s*(?:-|–|to|ถึง)\s*\d{1,2}(?:[:.]\d{2})?)?\s*(?:o'?clock\s*)?(?:[ap]\.?m\b|โมง|ทุ่ม|น\.|นาฬิกา|(?:in the )?(?:morning|afternoon|evening)|at night|tonight|noon|เช้า|บ่าย|เย็น|ค่ำ|กลางวัน|กลางคืน)/i;
+  /^ ?(?:(?:-|–|to|ถึง) ?\d{1,2}(?:[:.]\d{2})? ?)?(?:o'?clock ?)?(?:[ap]\.?m\b|โมง|ทุ่ม|น\.|นาฬิกา|(?:in the )?(?:morning|afternoon|evening)|at night|tonight|noon|เช้า|บ่าย|เย็น|ค่ำ|กลางวัน|กลางคืน)/i;
 const HALF_BEFORE =
-  /(?:เช้า|บ่าย|เย็น|ค่ำ|กลางวัน|กลางคืน|(?:in the|this|every) (?:morning|afternoon|evening)|tonight)\s*(?:ตอน)?\s*$/i;
-// "เวลา 2 ชั่วโมง" is a duration and "at 2 baht" a price
-const NOT_A_TIME =
-  /^(?:\s*[-–]\s*\d+)?\s*(?:ชั่วโมง|ชม|นาที|บาท|ที่นั่ง|คน|(?:hours?|hrs?|minutes?|mins?|baht|thb|seats?|people|days?)\b)/i;
-const SPOKEN_HOUR =
-  /(?<![\d:.])(1[0-2]|[1-9])\s*(ทุ่ม|in the (?:morning|afternoon|evening))/gi;
-
-const EN_MONTH = String.raw`(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:uary|ruary|ch|il|e|y|ust|t|tember|ober|ember)?\b`;
-const TH_MONTH = String.raw`ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา`;
-const DATE_ON_LINE = new RegExp(
-  String.raw`(\d{1,2})(?:\s*(?:${EN_MONTH}|${TH_MONTH})|/\d{1,2})|\b${EN_MONTH}\s+(\d{1,2})(?![\d:.])`,
-  'gi',
+  /(?:เช้า|บ่าย|เย็น|ค่ำ|กลางวัน|กลางคืน|(?:in the|this|every) (?:morning|afternoon|evening)|tonight)(?: ?ตอน)?$/i;
+// Longer than any of those words; looking no further keeps a long line cheap
+const HALF_REACH = 40;
+// "เวลา 2 ชั่วโมง" or "2-3 ชม." is a duration and "at 2 baht" a price, but "at 2 - 900 baht" is a time
+const DURATION = String.raw`ชั่วโมง|ชม|นาที|(?:hours?|hrs?|minutes?|mins?)\b`;
+const NOT_A_TIME = new RegExp(
+  String.raw`^(?: ?[-–] ?\d{1,2} ?(?:${DURATION})| ?(?:${DURATION}|บาท|ที่นั่ง|คน(?!ละ)|(?:baht|thb|seats?|people|days?)\b))`,
+  'i',
 );
-const WEEKLY = /every|weekly|daily|ทุก/i;
-const MORE_DATES_BEFORE = /\d\s*(?:,|-|–|&|and|to|ถึง|และ)\s*$/i;
-const MORE_DATES_AFTER = /^\s*(?:,|-|–|&|and|to|ถึง|และ)\s*\d/i;
-
-/** The day of the only date on a line, or null when the line may mean more days. */
-function dayOnLine(line: string) {
-  const [match, second] = line.matchAll(DATE_ON_LINE);
-  if (!match || second || WEEKLY.test(line)) return null;
-  const more =
-    MORE_DATES_BEFORE.test(line.slice(0, match.index)) ||
-    MORE_DATES_AFTER.test(line.slice(match.index + match[0].length));
-  return more ? null : Number(match[1] ?? match[2]);
-}
+const SPOKEN_HOUR =
+  /(?<![\d:.])(1[0-2]|[1-9]) ?(ทุ่ม|in the (?:morning|afternoon|evening))/gi;
 
 // The hours on a line that may be read wrong; `right` is the 24-hour value when the words give one
 function doubtfulHours(line: string) {
   const hours: { hour: number; right: number | null }[] = [];
   for (const match of line.matchAll(TRIGGERED_HOUR)) {
-    if (HALF_BEFORE.test(line.slice(0, match.index))) continue;
+    const start = Math.max(0, match.index - HALF_REACH);
+    if (HALF_BEFORE.test(line.slice(start, match.index).trimEnd())) continue;
     let [, hour] = match;
     let end = match.index + match[0].length;
     for (;;) {
-      const rest = line.slice(end);
+      const rest = line.slice(end, end + HALF_REACH);
       if (!HALF_AFTER.test(rest) && !NOT_A_TIME.test(rest)) {
         hours.push({ hour: Number(hour), right: null });
       }
@@ -654,6 +664,8 @@ export function checkAgainstText(
     session.reason = [...reasons].join(', ');
   };
   const two = (value: string) => value.trim().padStart(2, '0');
+  // One space or line break at a time, so no pattern can backtrack over a long run
+  const source = text.replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n');
   // Indexed, so a long text costs no more than one pass over the Sessions per printed value
   const byDay = new Map<string, DraftSession[]>();
   const byHour = new Map<number, DraftSession[]>();
@@ -670,7 +682,7 @@ export function checkAgainstText(
   }
 
   const printed = new Map<string, { day: string; month: string }>();
-  for (const [, list, m] of text.matchAll(NUMERIC_DATE)) {
+  for (const [, list, m] of source.matchAll(NUMERIC_DATE)) {
     const month = two(m);
     // "5-7" is every day from 5 to 7
     const days = list.split(/,|&|and|และ/).flatMap((part) => {
@@ -701,27 +713,18 @@ export function checkAgainstText(
     }
   }
 
-  // Keyed, so a repeated line is checked once
-  const doubts = new Map<
-    string,
-    { hour: number; right: number | null; day: number | null }
-  >();
-  for (const line of text.split('\n')) {
-    const hours = doubtfulHours(line);
-    if (hours.length === 0) continue;
-    const day = dayOnLine(line);
-    for (const { hour, right } of hours) {
-      doubts.set(`${hour} ${right} ${day}`, { hour, right, day });
+  // A day on the line may be a start, an end or a deadline, so every Session at the hour counts
+  const doubts = new Map<string, { hour: number; right: number | null }>();
+  for (const line of source.split('\n')) {
+    for (const doubt of doubtfulHours(line)) {
+      doubts.set(`${doubt.hour} ${doubt.right}`, doubt);
     }
   }
-  for (const { hour, right, day } of doubts.values()) {
-    const atHour = (byHour.get(hour % 12) ?? []).filter(
-      (s) => Number(s.startTime.slice(0, 2)) !== right,
-    );
-    // A day that no Session has may itself be misread, so then every Session at the hour counts
-    const onDay = atHour.filter((s) => Number(s.date.slice(8)) === day);
-    for (const session of onDay.length > 0 ? onDay : atHour) {
-      mark(session, 'AM or PM not clear');
+  for (const { hour, right } of doubts.values()) {
+    for (const session of byHour.get(hour % 12) ?? []) {
+      if (Number(session.startTime.slice(0, 2)) !== right) {
+        mark(session, 'AM or PM not clear');
+      }
     }
   }
   return { ...drafts, sessions };

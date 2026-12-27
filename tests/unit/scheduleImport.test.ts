@@ -225,6 +225,27 @@ describe('toDrafts', () => {
     expect(drafts.titlesWithoutTime).toEqual([]);
   });
 
+  it('accepts a weekday in brackets or in Thai after a listed date', () => {
+    const got = (token: string) =>
+      toDrafts(
+        reading({ entries: [entry({ dates: [token] })] }),
+        '2026-12-28',
+      ).sessions.map((s) => [s.date, s.reason]);
+    for (const token of [
+      '01-09 (sat)',
+      '01-09(sat)',
+      '01-09 [sat]',
+      '01-09 เสาร์',
+      '01-09 ส.',
+      '01-09 (วันเสาร์)',
+    ]) {
+      expect(got(token), token).toEqual([['2027-01-09', null]]);
+    }
+    expect(got('01-09 ศ.')).toEqual([
+      ['2027-01-09', 'weekday does not match the date'],
+    ]);
+  });
+
   it('keeps a closed date closed when words follow it', () => {
     const value = reading({
       closed: ['12-19 cancelled'],
@@ -510,18 +531,15 @@ describe('checkAgainstText', () => {
     ).toEqual([null]);
   });
 
-  it('marks a bare hour on the day of its line', () => {
+  it('marks every Session at a bare hour, whatever day its line names', () => {
     const sessions = [
       session('2027-01-20', '14:00'),
       session('2027-01-05', '14:00'),
       session('2027-01-20', '14:30'),
     ];
-    expect(check('Wed 20 Jan at 2\n5 Jan 14:00', ...sessions)).toEqual([
-      time,
-      null,
-      null,
-    ]);
-    expect(check('เวลา 2', ...sessions)).toEqual([time, time, null]);
+    for (const text of ['Wed 20 Jan at 2\n5 Jan 14:00', 'เวลา 2']) {
+      expect(check(text, ...sessions), text).toEqual([time, time, null]);
+    }
   });
 
   it('leaves a time that says morning or evening', () => {
@@ -539,31 +557,69 @@ describe('checkAgainstText', () => {
     }
   });
 
-  it('marks every doubtful hour, narrowed only by one real date', () => {
+  it('marks every doubtful hour on every day', () => {
     const sessions = [
       session('2027-01-02', '14:00'),
       session('2027-01-09', '14:00'),
       session('2027-01-16', '14:00'),
-      session('2027-01-20', '14:00'),
       session('2027-01-21', '15:00'),
       session('2027-01-20', '19:00'),
     ];
-    const all = [time, time, time, time, null, null];
+    const at2 = [time, time, time, null, null];
+    const at2and3 = [time, time, time, time, null];
     const cases: [string, (string | null)[]][] = [
-      ['Every Saturday in January at 2, 2 hours, 900 baht', all],
-      ['at 2, 9 seats', all],
-      ['9-23 Jan every Saturday at 2', all],
-      ['2, 9, 16 Jan at 2', all],
-      ['20 Jan at 2, 21 Jan at 3', [time, time, time, time, time, null]],
-      ['20 Jan at 2, 21 Jan 5 pm', all],
-      ['at 2 and 3', [time, time, time, time, time, null]],
-      ['Clay Night 20 Jan at 7', [null, null, null, null, null, time]],
-      ['Good morning! Clay 20 Jan at 2', [null, null, null, time, null, null]],
-      ['Jan 20 at 2', [null, null, null, time, null, null]],
+      ['Every Saturday in January at 2, 2 hours, 900 baht', at2],
+      ['at 2, 9 seats', at2],
+      ['9-23 Jan every Saturday at 2', at2],
+      ['2, 9, 16 Jan at 2', at2],
+      ['Saturdays from 9 Jan at 2', at2],
+      ['Saturdays at 2 until 30 Jan', at2],
+      ['Book by 9 Jan, class at 2', at2],
+      ['9 / 16 / 23 Jan at 2', at2],
+      ['เริ่ม 9 ม.ค. เวลา 2', at2],
+      ['20 Jan at 2 - 900 baht', at2],
+      ['at 2 – 900 THB', at2],
+      ['เวลา 2 - 900 บาท', at2],
+      ['at 2 - 12 people max', at2],
+      ['20 Jan at 2, 21 Jan at 3', at2and3],
+      ['20 Jan at 2, 21 Jan 5 pm', at2],
+      ['at 2 and 3', at2and3],
+      ['Clay Night 20 Jan at 7', [null, null, null, null, time]],
+      ['Good morning! Clay 20 Jan at 2', at2],
     ];
     for (const [text, reasons] of cases) {
       expect(check(text, ...sessions), text).toEqual(reasons);
     }
+    expect(
+      check('เวลา 2 คนละ 500 บาท', session('2027-01-09', '02:00')),
+    ).toEqual([time]);
+  });
+
+  it('stays fast on a long hostile text', () => {
+    const long = (value: string) =>
+      value.repeat(Math.ceil(5000 / value.length)).slice(0, 5000);
+    const gap = (value: string) => value.repeat(2400);
+    const texts = [
+      long(`บ่าย${gap(' ')}x at 2`),
+      long(`at 2${gap(' ')}x`),
+      long(`at 2 -${gap(' ')}x`),
+      long(`5/2${gap(' ')}x`),
+      long(' '),
+      long('\n'),
+      long('1'),
+      long('1,'),
+      long('1-'),
+      long('1 , '),
+      `at 2${long(',2')}`,
+      long('at 2 '),
+    ];
+    const many = Array.from({ length: 300 }, (_, i) =>
+      session(`2027-01-${String((i % 28) + 1).padStart(2, '0')}`, '14:00'),
+    );
+    const started = performance.now();
+    for (const text of texts) check(text, ...many);
+    // Seconds before the fix; the margin is for a slow runner
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('does not take a duration, a price or a clear time for a bare hour', () => {
