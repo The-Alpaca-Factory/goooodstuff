@@ -222,6 +222,7 @@ function cellEntries(cells: ScheduleReading['cells'], today: string) {
     return count >= MIN_COLUMN_AGREEMENT && count * 2 > known.length;
   });
   return cells.map(({ date, title, times, timeUnclear }, index) => ({
+    grouped: false,
     title,
     times,
     timeUnclear,
@@ -233,6 +234,9 @@ function cellEntries(cells: ScheduleReading['cells'], today: string) {
       offsets[index] !== usual,
   }));
 }
+
+export const sessionKey = (title: string, date: string, startTime: string) =>
+  `${date} ${startTime} ${normalizeTitle(title)}`;
 
 export function toDrafts(
   reading: ScheduleReading,
@@ -246,7 +250,7 @@ export function toDrafts(
     reasons: string[],
   ) => {
     if (date < today) return;
-    const key = `${date} ${startTime} ${normalizeTitle(title)}`;
+    const key = sessionKey(title, date, startTime);
     if (sessions.has(key)) return;
     sessions.set(key, {
       title,
@@ -257,9 +261,22 @@ export function toDrafts(
     });
   };
 
+  // The model often reports a grid twice; what only the grouped entries say is not confirmed.
+  const boxed = new Set(
+    reading.cells.flatMap((cell) => {
+      const date = resolveDate(cell.date, today)?.date;
+      return cell.times.map((time) =>
+        sessionKey(cell.title, date ?? '', normalizeTime(time) ?? ''),
+      );
+    }),
+  );
   const entries = [
-    ...reading.entries.map((entry) => ({ ...entry, offColumn: false })),
     ...cellEntries(reading.cells, today),
+    ...reading.entries.map((entry) => ({
+      ...entry,
+      offColumn: false,
+      grouped: boxed.size > 0,
+    })),
   ];
 
   // A date listed by itself wins over the weekly pattern and closed days.
@@ -280,7 +297,16 @@ export function toDrafts(
       }
       for (const value of entry.times) {
         const time = normalizeTime(value);
-        if (time) add(entry.title, resolved.date, time, reasons);
+        if (!time) continue;
+        const unconfirmed =
+          entry.grouped &&
+          !boxed.has(sessionKey(entry.title, resolved.date, time));
+        add(
+          entry.title,
+          resolved.date,
+          time,
+          unconfirmed ? [...reasons, 'not found in its calendar box'] : reasons,
+        );
       }
     }
   }

@@ -161,6 +161,14 @@ describe('toDrafts with calendar cells', () => {
     expect(unclear(cells)).toEqual([]);
   });
 
+  it('marks a grouped entry that its calendar box does not confirm', () => {
+    const grouped = entry({ dates: ['12-07', '12-09'] });
+    const value = reading({ cells: [cell('12-07', 1)], entries: [grouped] });
+    expect(toDrafts(value, '2026-11-30').sessions.map((s) => s.reason)).toEqual(
+      [null, 'not found in its calendar box'],
+    );
+  });
+
   it('marks nothing when the columns do not agree on a layout', () => {
     expect(unclear([cell('12-07', 1), cell('12-08', 5)])).toEqual([]);
   });
