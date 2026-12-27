@@ -32,6 +32,7 @@ interface ListingScheduleSectionProps {
   refusePassedTimes: boolean;
   onRemoveTimes: (keys: string[]) => void;
   onImported: (imported: ImportedDatesRecord) => void;
+  isEditMode: boolean;
   upcomingSessionRequired: boolean;
   studioVerificationStatus: StudioVerificationStatus;
 }
@@ -45,6 +46,7 @@ export function ListingScheduleSection({
   refusePassedTimes,
   onRemoveTimes,
   onImported,
+  isEditMode,
   upcomingSessionRequired,
   studioVerificationStatus,
 }: ListingScheduleSectionProps) {
@@ -276,12 +278,15 @@ export function ListingScheduleSection({
             </span>
           )}
         </div>
-        <ScheduleImport
-          approved={studioVerificationStatus === 'approved'}
-          getSchedule={() => form.state.values}
-          onChange={changeSchedule}
-          onImported={onImported}
-        />
+        {/* A new Listing imports from the row in step 1 */}
+        {isEditMode && (
+          <ScheduleImport
+            approved={studioVerificationStatus === 'approved'}
+            getSchedule={() => form.state.values}
+            onChange={changeSchedule}
+            onImported={onImported}
+          />
+        )}
         <form.Field name="sessionTimes">
           {(field) => (
             <SessionBuilder

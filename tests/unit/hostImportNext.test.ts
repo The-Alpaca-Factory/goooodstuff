@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   fetchMyStudio: vi.fn(),
   fetchMyListingBySlug: vi.fn(),
   createListing: vi.fn(),
+  updateListing: vi.fn(),
   request: vi.fn(),
   showToast: vi.fn(),
   // Undefined while the Worker has not answered
@@ -40,7 +41,7 @@ vi.mock('../../src/services/studioService', () => ({
 vi.mock('../../src/services/hostListingsService', () => ({
   fetchMyListingBySlug: mocks.fetchMyListingBySlug,
   createListingWithSessions: mocks.createListing,
-  updateListingWithSessions: vi.fn(),
+  updateListingWithSessions: mocks.updateListing,
   uploadListingAsset: async () => ({
     url: 'https://cdn.test/uploaded.jpg',
     path: 'u1/uploaded.jpg',
@@ -240,6 +241,10 @@ beforeEach(() => {
     listing: makeWorkshop({ id: 'id-n', slug: 'n', title: input.title }),
     error: null,
   }));
+  mocks.updateListing.mockReset().mockResolvedValue({
+    listing: makeWorkshop({ id: 'id-b', slug: 'b' }),
+    error: null,
+  });
   mocks.request.mockReset().mockResolvedValue({
     ok: true,
     result: {
@@ -260,18 +265,6 @@ afterEach(async () => {
 });
 
 describe('the titles a saved Listing used', () => {
-  it('offers again a schedule step title whose dates were removed', async () => {
-    await mount('/host/new');
-    await importInScheduleStep('Candle Making');
-    await removeDates();
-    await importInScheduleStep('Clay Night');
-    await type(title(), 'Clay Night');
-    await press('SAVE DRAFT');
-
-    expect(path).toBe('/host/import-next');
-    expect(offered()).toEqual(['Create Candle Making']);
-  });
-
   it('counts a row title that the saved Listing still has', async () => {
     await mount('/host/new');
     await openFromRow('Candle Making');
@@ -295,28 +288,104 @@ describe('the titles a saved Listing used', () => {
   });
 });
 
-describe('a date that a second import shares with a removed one', () => {
-  it('does not count for the first title', async () => {
-    mocks.request.mockResolvedValue({
-      ok: true,
-      result: {
-        sessions: [
-          draft('Candle Making', '2099-01-09', '13:00'),
-          draft('Clay Night', '2099-01-09', '13:00'),
-        ],
-        titlesWithoutTime: [],
-        pastDropped: 0,
-      },
+describe('an import in the schedule step of an existing Listing', () => {
+  async function editDraft() {
+    mocks.fetchMyListingBySlug.mockResolvedValue({
+      listing: makeWorkshop({
+        id: 'id-b',
+        slug: 'b',
+        isHostCreated: true,
+        status: 'paused',
+        slots: {},
+        sessions: [],
+      }),
+      studio,
+      error: null,
     });
-    await mount('/host/new');
-    await importInScheduleStep('Candle Making');
-    await removeDates();
-    await importInScheduleStep('Clay Night');
-    await type(title(), 'Clay Night');
-    await press('SAVE DRAFT');
+    await mount('/host/b/edit');
+  }
 
-    expect(offered()).toEqual(['Create Candle Making']);
-  });
+  it.each([
+    ['dates of its own', '2099-01-10', '18:30'],
+    ['a date and time shared with the next import', '2099-01-09', '13:00'],
+  ])(
+    'leaves a title to create when its %s are removed',
+    async (_, date, time) => {
+      mocks.request.mockResolvedValue({
+        ok: true,
+        result: {
+          sessions: [
+            draft('Candle Making', '2099-01-09', '13:00'),
+            draft('Clay Night', date, time),
+            draft('Matcha Lab', '2099-01-11', '10:00'),
+          ],
+          titlesWithoutTime: [],
+          pastDropped: 0,
+        },
+      });
+      await editDraft();
+      await importInScheduleStep('Candle Making');
+      await removeDates();
+      await importInScheduleStep('Clay Night');
+      await press('SAVE DRAFT');
+      expect(path).toBe('/host');
+
+      // The same schedule on New Workshop: the saved edit used only its second title
+      await act(async () => navigateTo('/host/new'));
+      await settle();
+      await openFromRow('Matcha Lab');
+      await press('Use title and 1 date');
+      await press('SAVE DRAFT');
+
+      expect(offered()).toEqual(['Create Candle Making']);
+    },
+  );
+});
+
+describe('where Import is offered', () => {
+  const scheduleButton = () =>
+    [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Import',
+    );
+  const locked = 'Verify your studio to use Import';
+
+  it.each(['approved', 'unverified'])(
+    'is only the row on New Workshop for an %s Studio',
+    async (verification_status) => {
+      mocks.fetchMyStudio.mockResolvedValue({
+        studio: { ...studio, verification_status },
+        error: null,
+      });
+      await mount('/host/new');
+
+      expect(button('Import your workshops')).toBeDefined();
+      expect(scheduleButton()).toBeUndefined();
+      // The locked row says it once, and the schedule step not at all
+      expect(document.body.textContent!.split(locked)).toHaveLength(
+        verification_status === 'approved' ? 1 : 2,
+      );
+    },
+  );
+
+  it.each(['approved', 'unverified'])(
+    'is in the schedule step of an existing Listing for an %s Studio',
+    async (verification_status) => {
+      mocks.fetchMyListingBySlug.mockResolvedValue({
+        listing: makeWorkshop({ id: 'id-b', slug: 'b', isHostCreated: true }),
+        studio: { ...studio, verification_status },
+        error: null,
+      });
+      await mount('/host/b/edit');
+
+      expect(button('Import your workshops')).toBeUndefined();
+      expect(scheduleButton()!.getAttribute('aria-disabled')).toBe(
+        String(verification_status !== 'approved'),
+      );
+      expect(document.body.textContent!.includes(locked)).toBe(
+        verification_status !== 'approved',
+      );
+    },
+  );
 });
 
 describe('a title the Host typed', () => {
