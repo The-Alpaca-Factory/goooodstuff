@@ -212,6 +212,37 @@ describe('toDrafts', () => {
     expect(near.some((s) => s.unclear)).toBe(false);
   });
 
+  it('ignores words after the weekday of a date', () => {
+    const value = reading({
+      month: 1,
+      year: 2570,
+      entries: [entry({ dates: ['01-09 sat indeed'] })],
+    });
+    const drafts = toDrafts(value, '2026-12-28');
+    expect(drafts.sessions).toMatchObject([
+      { date: '2027-01-09', unclear: false },
+    ]);
+    expect(drafts.titlesWithoutTime).toEqual([]);
+  });
+
+  it('reports a class with a listed date that it cannot read', () => {
+    const unreadable = [
+      '01-09 to 01-12',
+      '01-09 sat 01-12',
+      '01-09 to sat',
+      '02-30',
+      'next week',
+    ];
+    for (const token of unreadable) {
+      const value = reading({
+        entries: [entry({ dates: ['12-20', token] })],
+      });
+      const drafts = toDrafts(value, '2026-12-10');
+      expect(drafts.sessions, token).toHaveLength(1);
+      expect(drafts.titlesWithoutTime, token).toEqual(['Clay Night']);
+    }
+  });
+
   it('reports a title with no start time and imports nothing for it', () => {
     const value = reading({
       entries: [entry({ title: 'Open Studio', times: [], dates: ['12-20'] })],

@@ -201,9 +201,14 @@ function resolveDate(token: string, reading: ScheduleReading, today: string) {
   if (text.startsWith('tomorrow')) {
     return { date: iso(Date.parse(today) + DAY_MS), relative: true };
   }
-  const match = /^(?:(\d{2,4})-)?(\d{1,2})-(\d{1,2})(?:\s+(\S+))?$/.exec(text);
+  // Words after the weekday are ignored ("01-09 sat indeed"). Digits are not: they can be a range.
+  const match =
+    /^(?:(\d{2,4})-)?(\d{1,2})-(\d{1,2})(?:\s+(\S+)((?:\s+[^\s\d]+)*))?$/.exec(
+      text,
+    );
   if (!match) return null;
-  const [, printedYear, month, day, weekday] = match;
+  const [, printedYear, month, day, weekday, trailing] = match;
+  if (trailing && !weekdayKey(weekday)) return null;
   const inYear = (year: number) => validDate(year, Number(month), Number(day));
   const heading = headingYear(reading, Number(month));
   const earliest = iso(Date.parse(today) - PAST_GRACE_DAYS * DAY_MS);
@@ -417,10 +422,15 @@ export function toDrafts(
 
   // A date listed by itself wins over the weekly pattern and closed days.
   const listed = new Set<string>();
+  // A class with a date that cannot be read is reported, so it does not just vanish.
+  const undated: string[] = [];
   for (const entry of entries) {
     for (const token of entry.dates) {
       const resolved = resolveDate(token, reading, today);
-      if (!resolved) continue;
+      if (!resolved) {
+        undated.push(entry.title);
+        continue;
+      }
       if (entry.times.some(normalizeTime)) listed.add(resolved.date);
       const reasons: string[] = [];
       if (resolved.relative) reasons.push('relative date');
@@ -486,7 +496,7 @@ export function toDrafts(
     )
     .map((entry) => entry.title);
   const titles = new Map(
-    [...reading.titlesWithoutTime, ...untimed].map((title) => [
+    [...reading.titlesWithoutTime, ...untimed, ...undated].map((title) => [
       normalizeTitle(title),
       title,
     ]),
