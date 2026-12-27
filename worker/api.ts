@@ -8,16 +8,15 @@ import {
   serializeLanguageCookie,
 } from '../shared/i18n/language';
 import { readBearerToken, verifyAccessToken } from './auth';
-import { apiError, jsonResponse, MAX_BODY_BYTES } from './http';
+import { apiError, jsonResponse, MAX_BODY_BYTES, readJsonBytes } from './http';
 import { reportError } from './errorTracking';
 import { ANONYMOUS_DISTINCT_ID, evaluateFlags } from './featureFlags';
 import { handleHealthRequest } from './health';
 import { errorFields, log } from './log';
 import { handleDeleteEmptyUser } from './routes/account';
-import {
-  MAX_SCHEDULE_BODY_BYTES,
-  handleScheduleImport,
-  parseScheduleImportPayload,
+import type {
+  ScheduleImportPayload,
+  ScheduleImportResponse,
 } from './routes/scheduleImport';
 import {
   handleBookingLifecycle,
@@ -40,42 +39,14 @@ import {
 } from './routes/push';
 import { defaultFeedbackDeps, handleFeedback } from './routes/feedback';
 import { handleVerifySlip, readStubCode } from './routes/verifySlip';
+import { runTask } from './runTask';
+import { CLIENT_OPTIONS, serviceClientFactory } from './serviceClient';
 import type { Env, RouteContext } from './types';
 
 type ApiEnv = {
   Bindings: Env;
-  Variables: { token: string; userId: string; clientSignal: AbortSignal };
+  Variables: { token: string; userId: string };
 };
-
-// Reads at most `limit` bytes, so a large body never sits in memory; null means it was too large
-async function readBodyWithLimit(
-  req: Request,
-  limit: number,
-): Promise<Uint8Array<ArrayBuffer> | null> {
-  const declared = Number(req.headers.get('Content-Length') ?? '0');
-  if (declared > limit) return null;
-  if (!req.body) return new Uint8Array();
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-}
 
 const methodNotAllowed = () =>
   apiError('Method not allowed', 405, { Allow: 'POST' });
@@ -84,17 +55,8 @@ const methodNotAllowed = () =>
 const jsonBodyUpTo =
   (limit: number): MiddlewareHandler<ApiEnv> =>
   async (c, next) => {
-    const mediaType = (c.req.header('Content-Type') ?? '')
-      .split(';')[0]
-      .trim()
-      .toLowerCase();
-    if (mediaType !== 'application/json') {
-      return apiError('Content-Type must be application/json', 415);
-    }
-    const body = await readBodyWithLimit(c.req.raw, limit);
-    if (body === null) {
-      return apiError('Request body is too large', 413);
-    }
+    const body = await readJsonBytes(c.req.raw, limit);
+    if (body instanceof Response) return body;
     c.req.raw = new Request(c.req.raw, { method: 'POST', body });
     await next();
   };
@@ -172,20 +134,14 @@ function jsonPayload<T extends object>(parse: (value: unknown) => T | string) {
 
 function routeContext(c: Context<ApiEnv>): RouteContext {
   const { env } = c;
-  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
-  const clientOptions = {
-    auth: { persistSession: false, autoRefreshToken: false },
-  };
   return {
     env,
     userId: c.get('userId'),
     userClient: createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
-      ...clientOptions,
+      ...CLIENT_OPTIONS,
       global: { headers: { Authorization: `Bearer ${c.get('token')}` } },
     }),
-    createServiceClient: serviceKey
-      ? () => createClient(env.SUPABASE_URL, serviceKey, clientOptions)
-      : null,
+    createServiceClient: serviceClientFactory(env),
     fetch: (input, init) => fetch(input, init),
     waitUntil: (promise) => {
       try {
@@ -225,10 +181,15 @@ const requireScheduleImport: MiddlewareHandler<ApiEnv> = async (c, next) => {
     await flagsDistinctId(c),
   );
   if (!flags['ai-schedule-import']) return apiError('Not found', 404);
-  // Taken before the body middleware replaces the request
-  c.set('clientSignal', c.req.raw.signal);
   await next();
 };
+
+// Gives the typed client its input type. TaskRunner checks the body, so this Worker never reads it (ADR 0024).
+const scheduleImportInput: MiddlewareHandler<
+  ApiEnv,
+  string,
+  { in: { json: ScheduleImportPayload } }
+> = (_c, next) => next();
 
 export const app = new Hono<ApiEnv>()
   // Public: the flags this visitor sees, evaluated here so the browser never needs PostHog or consent (ADR 0018)
@@ -294,19 +255,20 @@ export const app = new Hono<ApiEnv>()
     jsonPayload(parseResolveListingVideoPayload),
     (c) => handleResolveListingVideo(c.req.valid('json'), routeContext(c)),
   )
-  // Its own chain: the flag comes first, and the large body is read only for a signed-in caller
+  // Its own chain: the flag comes first, then TaskRunner does the work that does not fit 10 ms of CPU (ADR 0024)
   .post(
     '/api/schedule-import',
     requireScheduleImport,
     every(requireConfig, requireUser, rateLimitPerUser),
-    jsonBodyUpTo(MAX_SCHEDULE_BODY_BYTES),
-    // No requireParsableJson: it would parse a large body twice. onError answers malformed JSON.
-    jsonPayload(parseScheduleImportPayload),
+    scheduleImportInput,
     (c) =>
-      handleScheduleImport(c.req.valid('json'), routeContext(c), {
-        signal: c.get('clientSignal'),
-        stubCode: c.req.header('X-Stub-Schedule') ?? null,
-      }),
+      runTask(
+        'schedule-import',
+        c.req.raw,
+        c.get('userId'),
+        c.env,
+        executionContextOf(c),
+      ) as Promise<ScheduleImportResponse>,
   )
   .post('/api/account/delete-empty', guard, (c) =>
     handleDeleteEmptyUser(routeContext(c)),

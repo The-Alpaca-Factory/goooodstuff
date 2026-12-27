@@ -22,7 +22,7 @@ import {
   type ScheduleDrafts,
   type ScheduleReading,
 } from '../../shared/utils/scheduleImport';
-import { apiError, jsonResponse } from '../http';
+import { apiError, jsonResponse, readJsonBytes } from '../http';
 import { log } from '../log';
 import { imageTypeOf, readImagePart } from '../schedule/imagePart';
 import { scheduleReader, type ScheduleReader } from '../schedule/reader';
@@ -297,9 +297,37 @@ type Refusal = keyof typeof REFUSALS;
 const isRefusal = (message: string): message is Refusal =>
   Object.hasOwn(REFUSALS, message);
 
-export function handleScheduleImport(
+type ImportContext = Pick<
+  RouteContext,
+  'env' | 'userId' | 'createServiceClient' | 'waitUntil'
+>;
+
+export type ScheduleImportResponse = Awaited<
+  ReturnType<typeof handleScheduleImport>
+>;
+
+// Runs in TaskRunner (ADR 0024)
+export async function scheduleImportTask(req: Request, ctx: ImportContext) {
+  const body = await readJsonBytes(req, MAX_SCHEDULE_BODY_BYTES);
+  if (body instanceof Response) return body;
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    // Never logged: the message can quote the schedule
+    return apiError('invalid_input', 400);
+  }
+  const payload = parseScheduleImportPayload(value);
+  if (typeof payload === 'string') return apiError(payload, 400);
+  return handleScheduleImport(payload, ctx, {
+    signal: req.signal,
+    stubCode: req.headers.get('X-Stub-Schedule'),
+  });
+}
+
+function handleScheduleImport(
   payload: ScheduleImportPayload,
-  ctx: RouteContext,
+  ctx: ImportContext,
   request: { signal: AbortSignal; stubCode: string | null },
 ) {
   const work = importSchedule(payload, ctx, request);
@@ -310,7 +338,7 @@ export function handleScheduleImport(
 
 async function importSchedule(
   payload: ScheduleImportPayload,
-  ctx: RouteContext,
+  ctx: ImportContext,
   request: { signal: AbortSignal; stubCode: string | null },
 ) {
   const rawBudget = String(ctx.env.AI_DAILY_NEURON_BUDGET ?? '').trim();

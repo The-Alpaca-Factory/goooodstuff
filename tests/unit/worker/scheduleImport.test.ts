@@ -23,6 +23,7 @@ import {
 import { readImagePart } from '../../../worker/schedule/imagePart';
 import { scheduleReader } from '../../../worker/schedule/reader';
 import type { Env } from '../../../worker/types';
+import { contextWithTaskRunner } from './taskRunnerContext';
 
 vi.mock('../../../worker/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../worker/auth')>()),
@@ -145,6 +146,7 @@ const post = (
       signal,
     },
     bindings,
+    contextWithTaskRunner(bindings),
   );
 
 const settled = () =>
