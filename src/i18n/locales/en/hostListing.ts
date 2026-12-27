@@ -287,11 +287,15 @@ export default {
         'Import is used up for today for all Hosts. Try again tomorrow.',
       rate_limited: 'Too many requests. Wait a minute, then try again.',
       import_failed: 'The schedule could not be read. Try again.',
+      too_many_dates:
+        'This schedule has too many dates for one import. Import a smaller part of it, such as one month.',
       only_past: 'All the dates found are in the past. Use a newer schedule.',
       no_schedule:
         'No dates with start times were found. Try a clearer picture or text.',
       unsupported_type: 'Use a JPG, PNG or WebP picture.',
       file_too_large: 'This picture is over 10 MB. Choose a smaller one.',
+      picture_too_large:
+        'This picture is too large to send. Crop it to the schedule, or choose a simpler one.',
       unreadable: 'This picture could not be opened. Choose another one.',
       too_large:
         'This is too large to send. Use a smaller picture or less text.',

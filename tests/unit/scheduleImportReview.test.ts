@@ -138,6 +138,7 @@ describe('the Worker answer', () => {
       [429, 'ai_minute_limit'],
       [429, 'ai_budget_exhausted'],
       [502, 'import_failed'],
+      [502, 'too_many_dates'],
       [503, 'unavailable'],
       [400, 'invalid_input'],
       [400, 'unsupported_type'],
@@ -147,9 +148,20 @@ describe('the Worker answer', () => {
     }
     expect(error(401, { error: 'Authentication required' })).toBe('signed_out');
     expect(error(404, { error: 'Not found' })).toBe('off');
-    expect(error(413, null)).toBe('too_large');
+    expect(error(413, { error: 'Request body is too large' })).toBe(
+      'too_large',
+    );
     expect(error(429, { error: 'Too many requests' })).toBe('rate_limited');
-    expect(error(500, null)).toBe('unknown');
+    expect(error(500, { error: 'Internal error' })).toBe('unknown');
+  });
+
+  it('says nothing about the credit for an answer that is not JSON', () => {
+    for (const status of [200, 429, 500, 503, 524]) {
+      expect(readImportAnswer(status, null)).toStrictEqual({
+        ok: false,
+        error: 'import_failed',
+      });
+    }
   });
 
   it('keeps a credit count that the Worker could not settle as null', () => {

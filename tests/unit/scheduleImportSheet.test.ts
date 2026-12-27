@@ -39,6 +39,7 @@ vi.mock('../../src/services/scheduleImportService', () => ({
   requestScheduleImport: mocks.request,
 }));
 vi.mock('../../src/utils/scheduleImportImage', () => ({
+  ImageTooLarge: class extends Error {},
   prepareScheduleImage: mocks.image,
 }));
 
@@ -307,6 +308,26 @@ describe('the Import sheet', () => {
     expect(dialog()!.textContent).toContain(
       'Check your AI Credits again in a few minutes.',
     );
+  });
+
+  it('says a picture that cannot be made small enough is too large', async () => {
+    const { ImageTooLarge } =
+      await import('../../src/utils/scheduleImportImage');
+    mocks.image.mockRejectedValue(new ImageTooLarge());
+    await render();
+    await press(button('Import'));
+    const input = dialog()!.querySelector<HTMLInputElement>('[type="file"]')!;
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'poster.png', { type: 'image/png' })],
+    });
+    await act(async () =>
+      input.dispatchEvent(new Event('change', { bubbles: true })),
+    );
+    await press(button('Read schedule'));
+    expect(dialog()!.textContent).toContain(
+      'This picture is too large to send.',
+    );
+    expect(mocks.request).not.toHaveBeenCalled();
   });
 
   it('cancels the request when the sheet closes', async () => {

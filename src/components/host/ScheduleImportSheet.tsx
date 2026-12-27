@@ -17,7 +17,10 @@ import { useAuthSession } from '../../store/auth';
 import { formatDateShort } from '../../utils/format';
 import { SCHEDULE_MAX_TEXT_LENGTH } from '../../utils/scheduleImport';
 import type { ScheduleImportPayload } from '../../../worker/routes/scheduleImport';
-import { prepareScheduleImage } from '../../utils/scheduleImportImage';
+import {
+  ImageTooLarge,
+  prepareScheduleImage,
+} from '../../utils/scheduleImportImage';
 import {
   checkImportFile,
   IMPORT_FILE_TYPES,
@@ -35,6 +38,7 @@ interface SheetError {
   error:
     | ScheduleImportError
     | 'file_too_large'
+    | 'picture_too_large'
     | 'unreadable'
     | 'text_too_long';
   creditsLeft?: number | null;
@@ -162,8 +166,12 @@ export function ScheduleImportSheet({
         source === 'text'
           ? { kind: 'text', text }
           : { kind: 'image', ...(await prepareScheduleImage(file!)) };
-    } catch {
-      if (!controller.signal.aborted) fail({ error: 'unreadable' });
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      fail({
+        error:
+          cause instanceof ImageTooLarge ? 'picture_too_large' : 'unreadable',
+      });
       return;
     }
     if (controller.signal.aborted) return;

@@ -29,6 +29,7 @@ const REFUSALS = [
   'ai_minute_limit',
   'ai_budget_exhausted',
   'import_failed',
+  'too_many_dates',
   'unavailable',
   'invalid_input',
   'unsupported_type',
@@ -87,6 +88,8 @@ export function readImportAnswer(
       },
     };
   }
+  // A platform error page, such as Cloudflare 1102, says nothing about the credit
+  if (!body) return { ok: false, error: 'import_failed' };
   const error =
     REFUSALS.find((code) => code === body?.error) ??
     BY_STATUS[status as keyof typeof BY_STATUS] ??
@@ -120,7 +123,9 @@ export async function requestScheduleImport(
     const body = (await response.json().catch(() => null)) as Body | null;
     return readImportAnswer(response.status, body);
   } catch {
-    return { ok: false, error: 'connection' };
+    // A dropped connection says nothing about the credit either
+    const offline = navigator.onLine === false;
+    return { ok: false, error: offline ? 'connection' : 'import_failed' };
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', abort);
