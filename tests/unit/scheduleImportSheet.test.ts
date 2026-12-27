@@ -262,7 +262,7 @@ describe('the Import sheet', () => {
     expect(boxes()).toHaveLength(2);
     expect(dialog()!.textContent).toContain('Pick a title to see its dates.');
     expect(dialog()!.textContent).toContain(
-      'No start time found for: Open Studio.',
+      'Could not read the time or date for: Open Studio.',
     );
     expect(dialog()!.textContent).toContain('2 past dates were left out.');
 

@@ -316,7 +316,8 @@ export default {
       textDate: 'A date in your text is read differently',
       other: 'Please check this date',
     },
-    noTime: 'No start time found for: {{titles}}. Add these by hand.',
+    noTime:
+      'Could not read the time or date for: {{titles}}. Add these by hand.',
     pastDropped_one: '{{count}} past date was left out.',
     pastDropped_other: '{{count}} past dates were left out.',
     add_one: 'Add {{count}} date',

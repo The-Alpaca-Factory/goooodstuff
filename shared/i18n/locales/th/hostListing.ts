@@ -305,7 +305,7 @@ const th: SameKeys<typeof hostListing> = {
       textDate: 'วันที่ไม่ตรงกับในข้อความ',
       other: 'กรุณาตรวจสอบวันที่นี้',
     },
-    noTime: 'ไม่พบเวลาเริ่มของ: {{titles}} กรุณาเพิ่มเอง',
+    noTime: 'อ่านเวลาหรือวันที่ของรายการนี้ไม่ได้: {{titles}} กรุณาเพิ่มเอง',
     pastDropped_one: 'ตัดวันที่ผ่านมาแล้วออก {{count}} รอบ',
     pastDropped_other: 'ตัดวันที่ผ่านมาแล้วออก {{count}} รอบ',
     add_one: 'เพิ่ม {{count}} รอบ',
