@@ -192,11 +192,20 @@ function resolveDate(token: string, today: string) {
 }
 
 export function normalizeTime(value: string) {
-  const match = /^(\d{1,2})[:.;](\d{2})/.exec(value.trim());
+  const text = value.trim().toLowerCase();
+  const match = /^(\d{1,2})[:.;](\d{2})/.exec(text);
   if (!match) return null;
-  const [, hour, minute] = match;
-  if (Number(hour) > 23 || Number(minute) > 59) return null;
-  return `${hour.padStart(2, '0')}:${minute}`;
+  let hour = Number(match[1]);
+  const minute = match[2];
+  const half = /([ap])\.?m\.?$/.exec(text)?.[1];
+  if (half) {
+    // In a range such as "1:00-3:00 pm" the suffix belongs to the end, so the start is unknown.
+    if (/\d\s*(?:-|–|to)\s*\d/.test(text)) return null;
+    if (hour === 0 || (half === 'a' && hour > 12)) return null;
+    if (hour <= 12) hour = (hour % 12) + (half === 'p' ? 12 : 0);
+  }
+  if (hour > 23 || Number(minute) > 59) return null;
+  return `${String(hour).padStart(2, '0')}:${minute}`;
 }
 
 export function normalizeTitle(title: string) {
@@ -295,13 +304,23 @@ export function toDrafts(
     })),
   ];
 
+  const confirmed = (
+    entry: (typeof entries)[number],
+    date: string,
+    time: string,
+    reasons: string[],
+  ) =>
+    entry.grouped && !boxed.has(sessionKey(entry.title, date, time))
+      ? [...reasons, 'not found in its calendar box']
+      : reasons;
+
   // A date listed by itself wins over the weekly pattern and closed days.
   const listed = new Set<string>();
   for (const entry of entries) {
     for (const token of entry.dates) {
       const resolved = resolveDate(token, today);
       if (!resolved) continue;
-      listed.add(resolved.date);
+      if (entry.times.some(normalizeTime)) listed.add(resolved.date);
       const reasons: string[] = [];
       if (resolved.relative) reasons.push('relative date');
       if (resolved.weekday && resolved.weekday !== weekdayOf(resolved.date)) {
@@ -314,15 +333,8 @@ export function toDrafts(
       for (const value of entry.times) {
         const time = normalizeTime(value);
         if (!time) continue;
-        const unconfirmed =
-          entry.grouped &&
-          !boxed.has(sessionKey(entry.title, resolved.date, time));
-        add(
-          entry.title,
-          resolved.date,
-          time,
-          unconfirmed ? [...reasons, 'not found in its calendar box'] : reasons,
-        );
+        const checked = confirmed(entry, resolved.date, time, reasons);
+        add(entry.title, resolved.date, time, checked);
       }
     }
   }
@@ -341,14 +353,13 @@ export function toDrafts(
       !closedDays.has(weekdayOf(date)),
   );
   for (const entry of entries) {
-    // The model sometimes puts a weekday name in dates; that entry is still a weekly one.
-    if (entry.dates.some((token) => resolveDate(token, today))) continue;
     const days = new Set(entry.weekdays.map(weekdayKey));
     const reasons = entry.timeUnclear ? ['AM or PM not clear'] : [];
     for (const date of open.filter((value) => days.has(weekdayOf(value)))) {
       for (const value of entry.times) {
         const time = normalizeTime(value);
-        if (time) add(entry.title, date, time, reasons);
+        if (!time) continue;
+        add(entry.title, date, time, confirmed(entry, date, time, reasons));
       }
     }
   }
@@ -391,14 +402,30 @@ export function combineReads(
     };
   }
   const inFirst = new Set(first.sessions.map(keyOf));
-  const inSecond = new Set(second.sessions.map(keyOf));
+  const inSecond = new Map(second.sessions.map((s) => [keyOf(s), s]));
   const why = 'the two reads disagree';
+  const both = (session: DraftSession) => {
+    const other = inSecond.get(keyOf(session));
+    if (!other) return doubt(session, why);
+    const reasons = new Set(
+      [session.reason, other.reason].flatMap((r) => r?.split(', ') ?? []),
+    );
+    return {
+      ...session,
+      unclear: session.unclear || other.unclear,
+      reason: [...reasons].join(', ') || null,
+    };
+  };
+  const titles = new Map(
+    [...second.titlesWithoutTime, ...first.titlesWithoutTime].map((title) => [
+      normalizeTitle(title),
+      title,
+    ]),
+  );
   return {
-    titlesWithoutTime: first.titlesWithoutTime,
+    titlesWithoutTime: [...titles.values()],
     sessions: [
-      ...first.sessions.map((s) =>
-        inSecond.has(keyOf(s)) ? s : doubt(s, why),
-      ),
+      ...first.sessions.map(both),
       ...second.sessions
         .filter((s) => !inFirst.has(keyOf(s)))
         .map((s) => doubt(s, why)),
