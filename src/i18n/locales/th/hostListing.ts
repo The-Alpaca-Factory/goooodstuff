@@ -237,6 +237,8 @@ const th: SameKeys<typeof hostListing> = {
     use_other: 'ใช้ชื่อและ {{count}} รอบ',
     filled_one: 'กรอกชื่อและ {{count}} รอบให้แล้ว',
     filled_other: 'กรอกชื่อและ {{count}} รอบให้แล้ว',
+    chooseAnother: 'เลือกกิจกรรมอื่น',
+    swapPast: 'รอบที่เลือกเริ่มไปแล้ว จึงไม่มีอะไรเปลี่ยนแปลง',
     filledHint: 'ต่อไปเพิ่มรูป ราคา และรายละเอียดอื่น ตอนนี้ยังไม่มีการบันทึก',
     fromImport: 'จากการนำเข้า',
     schedule: 'ตารางรอบ',

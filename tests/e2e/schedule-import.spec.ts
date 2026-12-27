@@ -200,6 +200,28 @@ test.describe('Schedule Import (#590)', () => {
     await expect(title).toHaveValue('Stub Candle Making');
     await expect(row).toHaveCount(0);
 
+    // Swaps to another workshop of the same result, and back
+    const swap = async (name: RegExp, count: string) => {
+      await page
+        .getByRole('button', { name: 'Choose another workshop' })
+        .click();
+      await sheet.getByRole('checkbox', { name }).check();
+      await sheet
+        .getByRole('button', { name: 'Next: check the dates' })
+        .click();
+      await use(count);
+      await expect(
+        page.getByRole('group', { name: `Title and ${count} filled in` }),
+      ).toBeFocused();
+    };
+    await swap(/Stub Clay Night/, '1 date');
+    await expect(title).toHaveValue('Stub Clay Night');
+    await page.getByRole('button', { name: 'NEXT' }).click();
+    await expect(rounds).toHaveCount(1);
+    await page.getByRole('button', { name: '1. Details' }).click();
+    await swap(/Stub Candle Making/, '2 dates');
+    await expect(title).toHaveValue('Stub Candle Making');
+
     // A failed save keeps the form
     await page.route('**/rest/v1/listings*', (route) =>
       route.request().method() === 'POST'

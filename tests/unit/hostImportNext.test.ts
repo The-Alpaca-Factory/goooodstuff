@@ -540,3 +540,212 @@ describe('the flag and the other ways a save ends', () => {
     expect(path).toBe('/host/verify');
   });
 });
+
+describe('choosing another workshop', () => {
+  const candle = ['09', '10', '11', '12', '13'].map((day) =>
+    draft('Candle Making', `2099-01-${day}`, '13:00'),
+  );
+  // Shares a date and time with Candle Making
+  const clay = [
+    draft('Clay Night', '2099-01-09', '13:00'),
+    draft('Clay Night', '2099-01-20', '18:30'),
+  ];
+  const schedule = (sessions: ReturnType<typeof draft>[]) =>
+    mocks.request.mockResolvedValue({
+      ok: true,
+      result: { sessions, titlesWithoutTime: [], pastDropped: 0 },
+    });
+
+  beforeEach(() => {
+    // The calendar opens on the month of the schedule
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2099-01-01T09:00:00+07:00'));
+    schedule([...candle, ...clay]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const link = () => button('Choose another workshop');
+  const formDates = () =>
+    [
+      ...document.querySelectorAll(
+        '[aria-label^="Remove "][aria-label*=" on "]',
+      ),
+    ].map((b) => {
+      const [, time, day] = b
+        .getAttribute('aria-label')!
+        .match(/Remove (\S+) on \D*(\d+)/)!;
+      return `${day} ${time}`;
+    });
+
+  async function addByHand(day: string) {
+    const calendar = document.querySelector('[aria-label="Month calendar"]')!;
+    await click(
+      [...calendar.querySelectorAll('button')].find(
+        (b) => b.textContent === day,
+      )!,
+    );
+    const apply = () =>
+      [...document.querySelectorAll('button')].find((b) =>
+        b.textContent?.includes('to 1 date'),
+      );
+    if (!apply()) {
+      await type(
+        document.querySelector<HTMLElement>(
+          '[aria-label="Custom start time"]',
+        )!,
+        '13:00',
+      );
+      await click(
+        [...document.querySelectorAll('button')].find(
+          (b) => b.textContent?.trim() === 'Add',
+        )!,
+      );
+    }
+    await click(apply()!);
+  }
+
+  const removeDate = (day: string) =>
+    click(
+      [
+        ...document.querySelectorAll<HTMLElement>('[aria-label^="Remove "]'),
+      ].find((b) =>
+        new RegExp(`on \\D*${day}\\b`).test(b.getAttribute('aria-label')!),
+      )!,
+    );
+
+  async function importCandle(uses: number) {
+    await openFromRow('Candle Making');
+    await press(`Use title and ${uses} date`);
+  }
+
+  async function chooseClay() {
+    await click(link());
+    await click(pick('Clay Night'));
+    await press('Next: check the dates');
+  }
+
+  it('swaps only what the import added, and only on confirm', async () => {
+    await mount('/host/new');
+    await addByHand('10');
+    await importCandle(5);
+    await addByHand('25');
+    const before = formDates();
+    expect(before).toHaveLength(6);
+
+    await click(link());
+    await press('Back');
+    expect(dialog()).toBeNull();
+    await chooseClay();
+    expect(formDates()).toEqual(before);
+    await click(
+      dialog().querySelector<HTMLElement>('button[aria-label="Close Import"]')!,
+    );
+    expect(formDates()).toEqual(before);
+    expect(title().value).toBe('Candle Making');
+    expect(document.activeElement).toBe(link());
+
+    await chooseClay();
+    await press('Use title and 2 dates');
+    expect(formDates()).toEqual([
+      '9 13:00',
+      '10 13:00',
+      '20 18:30',
+      '25 13:00',
+    ]);
+    expect(title().value).toBe('Clay Night');
+    expect(document.activeElement?.getAttribute('role')).toBe('group');
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+
+    await press('SAVE DRAFT');
+    expect(offered()).toEqual(['Create Candle Making']);
+  });
+
+  it('keeps a date the Host removed and added again, and a typed title', async () => {
+    await mount('/host/new');
+    await type(title(), 'Evening candles');
+    await importCandle(5);
+    await removeDate('11');
+    await addByHand('11');
+
+    await chooseClay();
+    expect(sheetTitle().value).toBe('Evening candles');
+    await press('Use title and 2 dates');
+
+    expect(formDates()).toEqual(['9 13:00', '11 13:00', '20 18:30']);
+    expect(title().value).toBe('Evening candles');
+  });
+
+  it('changes nothing when every new date has started by the confirm', async () => {
+    schedule([...candle, draft('Clay Night', '2099-01-02', '10:00')]);
+    await mount('/host/new');
+    await importCandle(5);
+    const before = formDates();
+    await chooseClay();
+    vi.setSystemTime(new Date('2099-01-03T09:00:00+07:00'));
+    await press('Use title and 1 date');
+
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      'Those dates have already started. Nothing changed.',
+    );
+    expect(dialog()).toBeNull();
+    expect(formDates()).toEqual(before);
+    expect(title().value).toBe('Candle Making');
+    expect(document.activeElement?.getAttribute('role')).toBe('group');
+  });
+
+  it('opens no sheet once the other workshops have started', async () => {
+    await mount('/host/new');
+    await importCandle(5);
+    const before = formDates();
+    vi.setSystemTime(new Date('2099-02-01T09:00:00+07:00'));
+    await click(link());
+
+    expect(dialog()).toBeNull();
+    expect(formDates()).toEqual(before);
+    expect(link()).toBeUndefined();
+    expect(document.activeElement?.getAttribute('role')).toBe('group');
+  });
+
+  it('has no link for a schedule with one workshop', async () => {
+    schedule(candle);
+    await mount('/host/new');
+    await press('Import your workshops');
+    await readSchedule();
+    await press('Use title and 5 dates');
+
+    expect(document.body.textContent).toContain('5 dates filled in');
+    expect(link()).toBeUndefined();
+  });
+
+  it.each([
+    'the flag is off',
+    'the result is gone',
+    'the Studio is not approved',
+  ])('has no link once %s', async (why) => {
+    await mount('/host/new');
+    await importCandle(5);
+    expect(link()).toBeDefined();
+
+    if (why === 'the flag is off') mocks.flags = { 'schedule-import': false };
+    if (why === 'the result is gone') {
+      client.removeQueries({
+        queryKey: queryKeys.lastScheduleImport('u1'),
+      });
+    }
+    if (why === 'the Studio is not approved') {
+      mocks.fetchMyStudio.mockResolvedValue({
+        studio: { ...studio, verification_status: 'unverified' },
+        error: null,
+      });
+      await act(() =>
+        client.invalidateQueries({ queryKey: queryKeys.hostStudio('u1') }),
+      );
+    }
+    await type(title(), 'Anything');
+
+    expect(document.body.textContent).toContain('5 dates filled in');
+    expect(link()).toBeUndefined();
+  });
+});
