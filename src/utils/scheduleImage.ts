@@ -433,9 +433,14 @@ const WEEKDAY_HEAD: FontSpec = { family: 'sans', weight: 600, size: 26 };
 const CELL_NUMBER: FontSpec = { family: 'display', weight: 400, size: 50 };
 const CELL_TIME: FontSpec = { family: 'sans', weight: 700, size: 26 };
 
+// Faded, but still readable on the green of the cell
+const FULL_ALPHA = 0.6;
+
 export interface CellLine {
   text: string;
+  // Faded, and a time is also crossed out
   full: boolean;
+  struck: boolean;
 }
 
 // One line for each time, and the last one counts the times that do not fit
@@ -448,14 +453,21 @@ export function cellLines(
   for (const { time, full } of sessions) {
     times.set(time, full && (times.get(time) ?? true));
   }
+  if ([...times.values()].every(Boolean)) {
+    return [{ text: labels.full, full: true, struck: false }];
+  }
   const lines = [...times].map(([time, full]) => ({
-    text: full ? labels.full : time,
+    text: time,
     full,
+    struck: full,
   }));
   if (lines.length <= maxLines) return lines;
   const shown = lines.slice(0, maxLines - 1);
   const count = String(lines.length - shown.length);
-  return [...shown, { text: labels.more.replace('#', count), full: false }];
+  return [
+    ...shown,
+    { text: labels.more.replace('#', count), full: false, struck: false },
+  ];
 }
 
 function monthsOf({ from, to }: ScheduleRange): string[] {
@@ -555,18 +567,31 @@ function calendarPage(
     const lines = cellLines(day.sessions, maxLines, labels);
     // Three lines start higher and sit closer, to stay inside the cell
     const [start, pitch] = lines.length > 2 ? [84, 35] : [87, 42];
-    lines.forEach(({ text, full }, i) =>
+    lines.forEach(({ text, full, struck }, i) => {
+      const font = fitFont(measure, text, CELL_TIME, CELL_WIDTH - 8);
+      const middle = y + start + i * pitch;
       ops.push({
         kind: 'text',
         text,
         x: center,
-        y: y + start + i * pitch,
-        font: fitFont(measure, text, CELL_TIME, CELL_WIDTH - 8),
+        y: middle,
+        font,
         color: 'brand-foreground',
-        alpha: full ? 0.45 : 1,
+        alpha: full ? FULL_ALPHA : 1,
         align: 'center',
-      }),
-    );
+      });
+      if (!struck) return;
+      const width = measure(text, font) + 8;
+      ops.push({
+        kind: 'rect',
+        x: center - width / 2,
+        y: middle - 1.5,
+        width,
+        height: 3,
+        color: 'brand-foreground',
+        alpha: FULL_ALPHA,
+      });
+    });
     sessionIds.push(...day.sessions.map((session) => session.id));
     altDays.push(
       `${formatDayMonth(iso, language)}: ${day.sessions

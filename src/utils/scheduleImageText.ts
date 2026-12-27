@@ -78,6 +78,8 @@ export function wrapText(
     }
   }
   if (line) lines.push(line.trimEnd());
+  // Blank text still takes a line, or the next one is drawn over it
+  if (lines.length === 0) return [''];
   if (lines.length <= maxLines) return lines;
 
   const tail = suffix ? `… ${suffix}` : '…';

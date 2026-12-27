@@ -6,28 +6,11 @@ import {
   type ImagePage,
   type ScheduleImageInput,
 } from './scheduleImage';
+import { CANVAS_FAMILIES, loadScheduleFonts } from './scheduleImageFonts';
 import type { FontSpec, Measure } from './scheduleImageText';
 
 // From the line middle to the baseline, as CSS places these fonts
 const BASELINE = 0.34;
-
-// Faces that only canvas draws are not loaded by the page
-const FACES = [
-  "400 40px 'DM Sans'",
-  "600 40px 'DM Sans'",
-  "700 40px 'DM Sans'",
-  "400 40px 'Instrument Serif'",
-  "700 40px 'Caveat'",
-];
-
-async function loadFonts(): Promise<void> {
-  const loaded = await Promise.all(
-    FACES.map((face) => document.fonts.load(face)),
-  );
-  if (loaded.some((faces) => faces.length === 0)) {
-    throw new Error('A font for the schedule image is missing');
-  }
-}
 
 function cssTokens() {
   const style = getComputedStyle(document.documentElement);
@@ -35,7 +18,7 @@ function cssTokens() {
   return {
     color: (token: string) => value(`story-${token}`),
     font: ({ family, weight, size }: FontSpec) =>
-      `${weight} ${size}px ${value(`font-${family}`)}`,
+      `${weight} ${size}px '${CANVAS_FAMILIES[family]}', ${value(`font-${family}`)}`,
   };
 }
 
@@ -85,7 +68,7 @@ export async function drawScheduleImages(
   input: ScheduleImageInput,
   stopped: () => boolean,
 ): Promise<ScheduleImage[]> {
-  await loadFonts();
+  await loadScheduleFonts();
   const canvas = document.createElement('canvas');
   canvas.width = IMAGE_WIDTH;
   canvas.height = IMAGE_HEIGHT;

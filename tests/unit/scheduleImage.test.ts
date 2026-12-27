@@ -212,27 +212,76 @@ describe('the calendar images (#848)', () => {
     expect(words(page.ops)).toContain('13:00');
   });
 
-  it('shows a time once, Full only when all of its Sessions are', () => {
-    const session = (time: string, full: boolean) => ({
-      id: time,
-      time,
-      title: 'x',
-      full,
-    });
+  const session = (time: string, full: boolean) => ({
+    id: `${time} ${full}`,
+    time,
+    title: 'x',
+    full,
+  });
+  const lines = (sessions: ReturnType<typeof session>[], max = 3) =>
+    cellLines(sessions, max, { full: 'Full', more: '+# more' }).map(
+      ({ text, struck }) => (struck ? `-${text}-` : text),
+    );
+
+  it('crosses out a time only when all of its Sessions are full', () => {
     expect(
-      cellLines(
-        [
-          session('10:00', true),
-          session('10:00', false),
-          session('14:00', true),
-        ],
-        3,
-        { full: 'Full', more: '+# more' },
-      ),
-    ).toEqual([
-      { text: '10:00', full: false },
-      { text: 'Full', full: true },
+      lines([
+        session('10:00', true),
+        session('10:00', false),
+        session('14:00', true),
+      ]),
+    ).toEqual(['10:00', '-14:00-']);
+  });
+
+  it('says Full once when every Session of a day is full', () => {
+    expect(
+      lines([
+        session('09:00', true),
+        session('11:00', true),
+        session('13:00', true),
+        session('15:00', true),
+      ]),
+    ).toEqual(['Full']);
+  });
+
+  it('keeps the order of the times before the "more" line', () => {
+    expect(
+      lines([
+        session('09:00', true),
+        session('11:00', false),
+        session('13:00', false),
+        session('15:00', false),
+      ]),
+    ).toEqual(['-09:00-', '11:00', '+2 more']);
+  });
+
+  it('draws the line over a full time, and the text still says Full', () => {
+    const [page] = calendar([
+      {
+        ...day(january(2)),
+        sessions: [session('10:00', true), session('14:00', false)],
+      },
     ]);
+    const time = texts(page.ops).find((op) => op.text === '10:00')!;
+    const line = page.ops.find(
+      (op) => op.kind === 'rect' && op.height === 3,
+    ) as Extract<DrawOp, { kind: 'rect' }>;
+    expect(line.y + line.height / 2).toBe(time.y);
+    expect(line.x).toBeLessThan(time.x - measure(time.text, time.font) / 2);
+    expect(
+      page.ops.filter((op) => op.kind === 'rect' && op.height === 3),
+    ).toHaveLength(1);
+    expect(page.alt).toContain('10:00 (Full), 14:00');
+  });
+
+  it('draws no line in the list', () => {
+    const [page] = layoutScheduleImages(
+      input([day(january(2), ['10:00'], 'x', true)]),
+      measure,
+    );
+    expect(page.ops.some((op) => op.kind === 'rect' && op.height === 3)).toBe(
+      false,
+    );
   });
 });
 
@@ -263,6 +312,10 @@ describe('text wrapping (#848)', () => {
       expect(line).not.toMatch(/^\p{M}/u);
       expect(measure(line, font)).toBeLessThanOrEqual(100);
     }
+  });
+
+  it('gives blank text one empty line', () => {
+    expect(wrapText(measure, '   ', font, 200, 3)).toEqual(['']);
   });
 
   it('ends a cut text with an ellipsis and keeps the suffix', () => {
