@@ -108,6 +108,7 @@ import { StepIncluded } from '../../components/host/wizard/StepIncluded';
 import { StepDatesTimes } from '../../components/host/wizard/StepDatesTimes';
 import { StepPricing } from '../../components/host/wizard/StepPricing';
 import { StepDiscounts } from '../../components/host/wizard/StepDiscounts';
+import { StepPaymentQr } from '../../components/host/wizard/StepPaymentQr';
 import { StepPreview } from '../../components/host/wizard/StepPreview';
 import { StepPublished } from '../../components/host/wizard/StepPublished';
 
@@ -149,7 +150,7 @@ function getFirstErrorStepId(
     return 'pricing';
   }
   if (errors.earlyBirdPercentStr || errors.duoPriceStr) return 'discounts';
-  if (errors.promptPayQr) return 'preview';
+  if (errors.promptPayQr) return 'payment';
   return null;
 }
 
@@ -894,7 +895,7 @@ function ListingFormScreen({
   };
 
   const primaryVariant: WizardPrimaryVariant =
-    activeStep === 'discounts'
+    activeStep === 'payment'
       ? 'preview'
       : activeStep === 'preview'
         ? isEditMode && existingListing?.status === 'published'
@@ -1129,6 +1130,19 @@ function ListingFormScreen({
           </div>
 
           <div
+            data-wizard-step="payment"
+            hidden={activeStep !== 'payment'}
+            aria-hidden={activeStep !== 'payment'}
+          >
+            <StepPaymentQr
+              form={form}
+              studio={activeStudio}
+              onUploadStart={startFileUpload}
+              isSaving={isSubmitting || formSubmitting}
+            />
+          </div>
+
+          <div
             data-wizard-step="preview"
             hidden={activeStep !== 'preview'}
             aria-hidden={activeStep !== 'preview'}
@@ -1137,10 +1151,7 @@ function ListingFormScreen({
               sectionRef={previewRef}
               form={form}
               studio={activeStudio}
-              isEditMode={isEditMode}
               onJumpToStep={handleStepChange}
-              onUploadStart={startFileUpload}
-              isSaving={isSubmitting || formSubmitting}
             />
           </div>
         </div>

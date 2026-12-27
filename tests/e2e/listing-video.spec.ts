@@ -207,9 +207,9 @@ test.describe('Listing Video (#550)', () => {
       page.getByRole('button', { name: /Watch on Instagram/ }),
     ).toBeVisible();
 
-    // Advance from photos (06) through discounts (12) to preview (13) to save
+    // Advance from photos (06) through payment (13) to preview (14) to save
     const nextBtn = page.getByRole('button', { name: 'Continue', exact: true });
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 7; i += 1) {
       await nextBtn.click();
     }
     await page.getByRole('button', { name: 'Preview', exact: true }).click();

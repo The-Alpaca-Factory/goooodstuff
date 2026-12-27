@@ -16,6 +16,7 @@ export type WizardStepId =
   | 'dates'
   | 'pricing'
   | 'discounts'
+  | 'payment'
   | 'preview'
   | 'published';
 
@@ -65,7 +66,7 @@ export const WIZARD_PHASES: readonly WizardPhaseMeta[] = [
     segment: '03',
     label: 'Pricing & publish',
     labelKey: 'wizard.phases.pricing_publish',
-    steps: ['pricing', 'discounts', 'preview', 'published'],
+    steps: ['pricing', 'discounts', 'payment', 'preview', 'published'],
   },
 ] as const;
 
@@ -82,8 +83,9 @@ export const WIZARD_STEPS: readonly WizardStepMeta[] = [
   { id: 'dates', number: 10, phaseId: 'workshop_info' },
   { id: 'pricing', number: 11, phaseId: 'pricing_publish' },
   { id: 'discounts', number: 12, phaseId: 'pricing_publish' },
-  { id: 'preview', number: 13, phaseId: 'pricing_publish' },
-  { id: 'published', number: 14, phaseId: 'pricing_publish', isTerminal: true },
+  { id: 'payment', number: 13, phaseId: 'pricing_publish' },
+  { id: 'preview', number: 14, phaseId: 'pricing_publish' },
+  { id: 'published', number: 15, phaseId: 'pricing_publish', isTerminal: true },
 ] as const;
 
 const STEP_META_BY_ID: Record<WizardStepId, WizardStepMeta> =

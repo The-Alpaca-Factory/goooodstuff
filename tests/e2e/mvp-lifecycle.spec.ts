@@ -732,15 +732,10 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       .getByRole('button', { name: 'Continue', exact: true })
       .click();
 
-    // Step 12: Discounts (optional)
+    // Step 12: Discounts (optional) -> Step 13: Upload bank QR
     await hostPage
-      .getByRole('button', { name: 'Preview', exact: true })
+      .getByRole('button', { name: 'Continue', exact: true })
       .click();
-
-    // Step 13: Preview & PromptPay QR
-    await expect(
-      hostPage.getByRole('button', { name: 'Publish workshop' }),
-    ).toBeEnabled();
 
     // New Listings default to Non-refundable and display the direct-contact policy card
     await expect(
@@ -779,6 +774,14 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
         'We could not read this QR. Bookings paid to it will need your review.',
       ),
     ).toBeVisible();
+
+    // Step 13 -> Step 14: Preview
+    await hostPage
+      .getByRole('button', { name: 'Preview', exact: true })
+      .click();
+    await expect(
+      hostPage.getByRole('button', { name: 'Publish workshop' }),
+    ).toBeEnabled();
 
     // Publish Listing -> Step 14 Published celebration screen -> Go to Host Studio
     await hostPage.getByRole('button', { name: 'Publish workshop' }).click();
