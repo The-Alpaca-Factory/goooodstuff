@@ -667,3 +667,77 @@ describe('checkAgainstText', () => {
     expect(marked.reason).toBe('relative date');
   });
 });
+
+describe('combineReads and weekday copies', () => {
+  // A day box for 2 December (a Wednesday), and an entry that the model also gave a weekday.
+  const cell = {
+    date: '12-02',
+    column: 3,
+    title: 'Clay Night',
+    times: ['18:30'],
+    timeUnclear: false,
+  };
+  const plain = reading({ cells: [cell] });
+  const copying = reading({
+    cells: [cell],
+    entries: [entry({ times: ['18:30'], dates: ['12-02'], weekdays: ['wed'] })],
+  });
+  const dates = (drafts: { sessions: { date: string }[] }) =>
+    drafts.sessions.map((s) => s.date);
+  const read = (value: ReturnType<typeof reading>) =>
+    toDrafts(value, '2026-12-01');
+
+  it('drops a weekday copy that only one read holds, from either read', () => {
+    expect(dates(read(copying))).toContain('2026-12-09');
+    expect(dates(combineReads(read(copying), read(plain)))).toEqual([
+      '2026-12-02',
+    ]);
+    expect(dates(combineReads(read(plain), read(copying)))).toEqual([
+      '2026-12-02',
+    ]);
+  });
+
+  it('keeps a copy that both reads hold', () => {
+    const both = combineReads(read(copying), read(copying));
+    expect(dates(both)).toContain('2026-12-09');
+  });
+
+  it('keeps a weekly class that lists no dates', () => {
+    const weekly = reading({
+      cells: [cell],
+      entries: [entry({ title: 'Glaze Day', weekdays: ['wed'] })],
+    });
+    const combined = combineReads(read(weekly), read(plain));
+    expect(
+      combined.sessions.filter((s) => s.title === 'Glaze Day').length,
+    ).toBeGreaterThan(1);
+  });
+
+  it('keeps a Session that a box holds, or that another entry gives', () => {
+    const boxedTwice = reading({
+      cells: [cell, { ...cell, date: '12-09' }],
+      entries: [
+        entry({ times: ['18:30'], dates: ['12-02'], weekdays: ['wed'] }),
+      ],
+    });
+    expect(dates(combineReads(read(boxedTwice), read(plain)))).toEqual([
+      '2026-12-02',
+      '2026-12-09',
+    ]);
+    const alsoWeekly = reading({
+      cells: [cell],
+      entries: [
+        entry({ times: ['18:30'], dates: ['12-02'], weekdays: ['wed'] }),
+        entry({ times: ['18:30'], weekdays: ['wed'] }),
+      ],
+    });
+    expect(dates(combineReads(read(alsoWeekly), read(plain)))).toContain(
+      '2026-12-09',
+    );
+  });
+
+  it('drops nothing when the second read failed', () => {
+    const first = read(copying);
+    expect(dates(combineReads(first, null))).toEqual(dates(first));
+  });
+});
