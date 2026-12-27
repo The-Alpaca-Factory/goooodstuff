@@ -28,7 +28,7 @@ import { scheduleReader, type ScheduleReader } from '../schedule/reader';
 import type { RouteContext } from '../types';
 
 // Base64 adds a third; the rest is room for the JSON around it
-export const MAX_SCHEDULE_BODY_BYTES = 2.25 * 1024 * 1024;
+export const MAX_SCHEDULE_BODY_BYTES = 1.5 * 1024 * 1024;
 
 // Both stay far below the 5 minutes after which an unsettled reservation gives its credit back
 export const MODEL_CALL_TIMEOUT_MS = 60_000;
@@ -171,16 +171,17 @@ type Failure =
   | 'error'
   | 'invalid'
   | 'allowance'
-  | 'capacity';
+  | 'capacity'
+  | 'too_many';
 
 // https://developers.cloudflare.com/workers-ai/platform/errors/
 function failureOf(error: unknown): Failure {
   if (error instanceof ModelStopped) return error.reason;
+  if (error instanceof ScheduleTooLargeError) return 'too_many';
   const message = error instanceof Error ? error.message : '';
-  if (/\b3036\b|daily free allocation/i.test(message)) return 'allowance';
-  return /\b3040\b|capacity temporarily exceeded/i.test(message)
-    ? 'capacity'
-    : 'error';
+  // Only the leading code of workerd's "<code>: <description>": the rest can quote the schedule
+  if (/^(3036|4006):/.test(message)) return 'allowance';
+  return message.startsWith('3040:') ? 'capacity' : 'error';
 }
 
 // Cloudflare refused these before running the model, so they used nothing
@@ -241,7 +242,10 @@ async function readSchedule(
         drafts: toDrafts(reading, today, (key) => past.add(key)),
       };
     } catch (error) {
-      if (error instanceof ScheduleTooLargeError) return null;
+      // Too many Sessions is the Host's schedule, so it gets its own answer; the rest is a bad read
+      if (error instanceof ScheduleTooLargeError && !error.tooManySessions) {
+        return null;
+      }
       throw error;
     }
   };
@@ -269,7 +273,7 @@ async function readSchedule(
     const drafts = combineReads(first.drafts, second);
     // Two reads that disagree add up
     return drafts.sessions.length > SCHEDULE_MAX_SESSIONS
-      ? { ok: false, failure: 'invalid' }
+      ? { ok: false, failure: 'too_many' }
       : { ok: true, drafts, past };
   } catch (error) {
     return { ok: false, failure: failureOf(error) };
@@ -377,15 +381,13 @@ async function importSchedule(
     const failure = result.ok ? 'disconnected' : result.failure;
     log('warn', 'schedule import failed', { failure });
     const creditsLeft = await settle(false, usage);
-    const spent = failure === 'allowance';
-    return jsonResponse(
-      {
-        ok: false as const,
-        error: spent ? 'ai_budget_exhausted' : 'import_failed',
-        creditsLeft,
-      },
-      spent ? 429 : 502,
-    );
+    const [error, status] =
+      failure === 'allowance'
+        ? (['ai_budget_exhausted', 429] as const)
+        : failure === 'too_many'
+          ? (['too_many_dates', 422] as const)
+          : (['import_failed', 502] as const);
+    return jsonResponse({ ok: false as const, error, creditsLeft }, status);
   }
 
   const { drafts, past } = result;
