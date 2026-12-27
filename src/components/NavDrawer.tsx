@@ -8,10 +8,9 @@ import {
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  Bell,
   Compass,
   Download,
-  LogIn,
+  Headset,
   MessageSquare,
   ShieldCheck,
   Store,
@@ -20,13 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuthSession, useAccount } from '../store/auth';
-import { useUnreadNotificationCount } from '../hooks/useNotifications';
 import { useBookingTabCounts } from '../hooks/useGuestBookings';
-import { formatUnreadBadge } from '../utils/unreadBadge';
-import {
-  createNotificationsNavState,
-  getNotificationsOriginForPath,
-} from '../../shared/utils/navigation';
 import { isUserSignedIn } from '../utils/authStatus';
 import { GooodStuffLogo } from './Brand';
 import { useInstall } from '../pwa/useInstall';
@@ -48,7 +41,7 @@ function CountPill({
 }) {
   return (
     <span
-      className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+      className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold leading-4 ${
         active
           ? 'bg-brand text-brand-foreground'
           : 'bg-brand/25 text-brand-foreground'
@@ -60,16 +53,21 @@ function CountPill({
 }
 
 // Own component so the count query runs only while the drawer is open
-function UnreadBadge({ active }: { active: boolean }) {
-  const { data } = useUnreadNotificationCount();
-  const badge = formatUnreadBadge(data ?? 0);
-  return badge ? <CountPill active={active}>{badge}</CountPill> : null;
-}
-
 function UpcomingBadge({ active }: { active: boolean }) {
   const upcoming = useBookingTabCounts()?.upcoming;
   return upcoming ? <CountPill active={active}>{upcoming}</CountPill> : null;
 }
+
+const sectionHeadingClass =
+  'px-4 text-[11px] font-bold uppercase leading-[15px] tracking-[0.12em] text-muted-foreground';
+
+const navRowClass = (active: boolean) =>
+  `flex items-center justify-between rounded-2xl px-4 py-3.5 text-[15px] font-semibold leading-5 transition active:scale-[0.98] ${
+    active ? 'bg-ink text-ink-foreground' : 'text-foreground hover:bg-secondary'
+  }`;
+
+const utilityButtonClass =
+  'flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold leading-5 text-foreground transition hover:bg-secondary active:scale-[0.98]';
 
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { pathname } = useLocation();
@@ -142,34 +140,57 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
 
   if (!open) return null;
 
-  const navItems = [
+  const explorerItems = [
     {
       to: '/discover',
       label: t('discover'),
       icon: Compass,
-      state: undefined as
-        | ReturnType<typeof createNotificationsNavState>
-        | undefined,
-    },
-    {
-      to: '/bookings',
-      label: t('myBookings'),
-      icon: Ticket,
-      state: undefined,
+      isActive:
+        pathname === '/discover' ||
+        pathname.startsWith('/listings/') ||
+        pathname.startsWith('/activity/'),
     },
     ...(signedIn
       ? [
           {
-            to: '/notifications',
-            label: t('notifications'),
-            icon: Bell,
-            state: createNotificationsNavState(
-              getNotificationsOriginForPath(pathname),
-            ),
+            to: '/bookings',
+            label: t('myBookings'),
+            icon: Ticket,
+            isActive: pathname === '/bookings',
           },
         ]
       : []),
+    {
+      to: '/profile',
+      label: t('common:myProfile'),
+      icon: User,
+      isActive: pathname === '/profile' || pathname.startsWith('/profile/'),
+    },
   ];
+
+  const explorerNav = (
+    <nav
+      className={
+        signedIn ? 'mt-3 flex flex-col gap-2' : 'mt-7 flex flex-col gap-2'
+      }
+      aria-label={t('mainNav')}
+    >
+      {explorerItems.map(({ to, label, icon: Icon, isActive }) => (
+        <Link
+          key={to}
+          to={to}
+          onClick={onClose}
+          className={navRowClass(isActive)}
+        >
+          <span className="flex items-center gap-3">
+            <Icon size={19} strokeWidth={2} className="shrink-0" />
+            <span>{label}</span>
+          </span>
+          {to === '/bookings' && <UpcomingBadge active={isActive} />}
+        </Link>
+      ))}
+    </nav>
+  );
 
   return (
     <div
@@ -189,9 +210,9 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
 
         <aside
           ref={panelRef}
-          className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[310px] flex-col justify-between gap-5 overflow-y-auto bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-2xl"
+          className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[304px] flex-col justify-between gap-5 overflow-y-auto bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-2xl"
         >
-          {/* The rows scroll so My Profile stays in view; min-h lets the whole drawer scroll on a very short screen */}
+          {/* The rows scroll so the bottom section stays in view; min-h lets the whole drawer scroll on a very short screen */}
           <div className="-mx-6 min-h-40 flex-1 overflow-y-auto px-6">
             <div className="flex items-start justify-between">
               <Link
@@ -206,170 +227,134 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 type="button"
                 onClick={dismiss}
                 aria-label={t('close')}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
+                className="flex size-10 items-center justify-center rounded-full bg-secondary text-foreground transition hover:bg-border/70 active:scale-95"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <nav className="mt-7 flex flex-col gap-2" aria-label={t('mainNav')}>
-              {navItems.map(({ to, label, icon: Icon, state }) => {
-                const isActive =
-                  pathname === to ||
-                  (to === '/discover' &&
-                    (pathname.startsWith('/listings/') ||
-                      pathname.startsWith('/activity/')));
+            {signedIn ? (
+              <>
+                <div className="mt-6 border-t border-border pt-5">
+                  <p className={sectionHeadingClass}>{t('forExplorers')}</p>
+                  {explorerNav}
+                </div>
 
-                return (
-                  <Link
-                    key={to}
-                    to={to}
-                    state={state}
-                    onClick={onClose}
-                    className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
-                      isActive
-                        ? 'bg-ink text-ink-foreground'
-                        : 'text-foreground hover:bg-secondary'
-                    }`}
+                <div className="mt-6 border-t border-border pt-5">
+                  <p className={sectionHeadingClass}>{t('forHosts')}</p>
+                  <nav
+                    className="mt-3 flex flex-col gap-2"
+                    aria-label={t('studioDashboard')}
                   >
-                    <span className="flex items-center gap-3">
-                      <Icon size={19} strokeWidth={2} />
-                      <span>{label}</span>
-                    </span>
-                    {to === '/notifications' && (
-                      <UnreadBadge active={isActive} />
-                    )}
-                    {to === '/bookings' && <UpcomingBadge active={isActive} />}
-                  </Link>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => setFeedbackKey(userKey)}
-                className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.98]"
-              >
-                <MessageSquare size={19} strokeWidth={2} />
-                <span>{t('feedback')}</span>
-              </button>
-              {offer && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    install.start();
-                    if (offer === 'native') dismiss();
-                  }}
-                  className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.98]"
-                >
-                  <Download size={19} strokeWidth={2} />
-                  <span>{t('installApp')}</span>
-                </button>
-              )}
-            </nav>
-
-            <div className="mt-6 border-t border-border pt-5">
-              <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                {t('forHosts')}
-              </p>
-              <nav
-                className="mt-2.5 flex flex-col gap-1.5"
-                aria-label={t('hostStudio')}
-              >
-                <Link
-                  to="/host"
-                  onClick={onClose}
-                  className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
-                    isHostActive
-                      ? 'bg-ink text-ink-foreground'
-                      : 'text-foreground hover:bg-secondary'
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <Store size={19} strokeWidth={2} />
-                    <span>{t('hostStudio')}</span>
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                        isHostActive
-                          ? 'bg-white/15 text-white'
-                          : 'bg-secondary text-muted-foreground'
-                      }`}
+                    <Link
+                      to="/host"
+                      onClick={onClose}
+                      className={navRowClass(isHostActive)}
                     >
-                      CRM
-                    </span>
-                  </span>
-                </Link>
-              </nav>
-            </div>
+                      <span className="flex items-center gap-3">
+                        <Store size={19} strokeWidth={2} className="shrink-0" />
+                        <span>{t('studioDashboard')}</span>
+                      </span>
+                    </Link>
+                  </nav>
+                </div>
 
-            {isAdmin && (
-              <div className="mt-5 border-t border-border pt-5">
-                <p className="px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                  {t('platformAdmin')}
-                </p>
-                <nav
-                  className="mt-2.5 flex flex-col gap-1.5"
-                  aria-label={t('adminNav')}
-                >
-                  <Link
-                    to="/admin"
-                    onClick={onClose}
-                    className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
-                      isAdminActive
-                        ? 'bg-ink text-ink-foreground'
-                        : 'text-foreground hover:bg-secondary'
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      <ShieldCheck size={19} strokeWidth={2} />
-                      <span>{t('adminVerification')}</span>
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                        isAdminActive
-                          ? 'bg-brand text-brand-foreground'
-                          : 'bg-brand/25 text-brand-foreground'
-                      }`}
+                {isAdmin && (
+                  <div className="mt-6 border-t border-border pt-5">
+                    <p className={sectionHeadingClass}>{t('platformAdmin')}</p>
+                    <nav
+                      className="mt-3 flex flex-col gap-2"
+                      aria-label={t('adminNav')}
                     >
-                      {t('adminBadge')}
-                    </span>
-                  </Link>
-                </nav>
-              </div>
+                      <Link
+                        to="/admin"
+                        onClick={onClose}
+                        className={navRowClass(isAdminActive)}
+                      >
+                        <span className="flex items-center gap-3">
+                          <ShieldCheck
+                            size={19}
+                            strokeWidth={2}
+                            className="shrink-0"
+                          />
+                          <span>{t('adminVerification')}</span>
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            isAdminActive
+                              ? 'bg-brand text-brand-foreground'
+                              : 'bg-brand/25 text-brand-foreground'
+                          }`}
+                        >
+                          {t('adminBadge')}
+                        </span>
+                      </Link>
+                    </nav>
+                  </div>
+                )}
+              </>
+            ) : (
+              explorerNav
             )}
           </div>
 
-          <div className="border-t border-border pt-4">
+          <div className="flex flex-col gap-6">
+            <div className="border-t border-border pt-5">
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFeedbackKey(userKey)}
+                  className={utilityButtonClass}
+                >
+                  <MessageSquare
+                    size={19}
+                    strokeWidth={2}
+                    className="shrink-0"
+                  />
+                  <span className="min-w-0 flex-1">{t('feedback')}</span>
+                </button>
+                {signedIn && offer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      install.start();
+                      if (offer === 'native') dismiss();
+                    }}
+                    className={utilityButtonClass}
+                  >
+                    <Download size={19} strokeWidth={2} className="shrink-0" />
+                    <span className="min-w-0 flex-1">{t('installApp')}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setFeedbackKey(userKey)}
+                  className={utilityButtonClass}
+                >
+                  <Headset size={19} strokeWidth={2} className="shrink-0" />
+                  <span className="min-w-0 flex-1">{t('corporateEvents')}</span>
+                </button>
+              </div>
+            </div>
+
             {!signedIn && (
-              <Link
-                to="/login"
-                onClick={onClose}
-                className="mb-3.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--brand)] px-3.5 py-1.5 text-xs font-bold text-[var(--brand-foreground)] transition hover:opacity-90 active:scale-95"
-              >
-                <LogIn size={13} strokeWidth={2.2} aria-hidden="true" />
-                <span>{t('common:signInOrCreate')}</span>
-              </Link>
+              <div className="flex w-full gap-2">
+                <Link
+                  to="/login"
+                  onClick={onClose}
+                  className="flex h-14 flex-1 items-center justify-center rounded-full border-[1.5px] border-border bg-background px-3 text-[15px] font-bold uppercase tracking-[0.08em] text-foreground transition hover:bg-secondary active:scale-[0.98]"
+                >
+                  {t('logIn')}
+                </Link>
+                <Link
+                  to="/onboarding"
+                  onClick={onClose}
+                  className="flex h-14 flex-1 items-center justify-center rounded-full bg-brand px-3 text-[15px] font-bold uppercase tracking-[0.08em] text-brand-foreground transition hover:opacity-90 active:scale-[0.98]"
+                >
+                  {t('signUp')}
+                </Link>
+              </div>
             )}
-            <nav className="mb-3.5" aria-label={t('accountNav')}>
-              <Link
-                to="/profile"
-                onClick={onClose}
-                className={`flex items-center gap-3 rounded-2xl px-4 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] ${
-                  pathname === '/profile'
-                    ? 'bg-ink text-ink-foreground'
-                    : 'text-foreground hover:bg-secondary'
-                }`}
-              >
-                <User size={19} strokeWidth={2} />
-                <span>{t('common:myProfile')}</span>
-              </Link>
-            </nav>
-            <p className="gs-title text-2xl text-foreground">
-              Go out. Find out.
-            </p>
-            <p className="mt-1 text-xs font-medium text-muted-foreground">
-              {t('about')}
-            </p>
           </div>
         </aside>
         {install.sheet}

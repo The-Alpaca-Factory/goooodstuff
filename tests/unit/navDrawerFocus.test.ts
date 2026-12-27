@@ -29,6 +29,27 @@ const visitor = {
   profileStatus: 'ready',
 } as unknown as AuthFakeValue;
 
+const signedIn = {
+  ...visitor,
+  user: { id: 'u1', email: 'a@example.com' },
+  dbProfile: {
+    id: 'u1',
+    display_name: 'Ann',
+    email: 'a@example.com',
+    is_admin: false,
+  },
+} as unknown as AuthFakeValue;
+
+const adminUser = {
+  ...signedIn,
+  dbProfile: {
+    id: 'u1',
+    display_name: 'Admin',
+    email: 'admin@example.com',
+    is_admin: true,
+  },
+} as unknown as AuthFakeValue;
+
 let container: HTMLDivElement;
 let root: Root;
 let rerenderParent: () => void;
@@ -59,7 +80,15 @@ const flush = () =>
     for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0));
   });
 
-async function openMenu({ mountWhenOpen = false } = {}) {
+async function openMenu({
+  mountWhenOpen = false,
+  auth = visitor,
+  initialEntries = ['/discover'],
+}: {
+  mountWhenOpen?: boolean;
+  auth?: AuthFakeValue;
+  initialEntries?: string[];
+} = {}) {
   await act(async () =>
     root.render(
       createElement(
@@ -67,10 +96,10 @@ async function openMenu({ mountWhenOpen = false } = {}) {
         null,
         createElement(
           MemoryRouter,
-          null,
+          { initialEntries },
           createElement(
             AuthFake,
-            { value: visitor },
+            { value: auth },
             createElement(
               ToastProvider,
               null,
@@ -210,7 +239,7 @@ describe('menu Tab order', () => {
 
 describe('menu links', () => {
   it('do not pull focus back to the opener', async () => {
-    await openMenu();
+    await openMenu({ auth: signedIn });
     await click(menuButton('My Bookings'));
     expect(menu()).toBeNull();
     expect(document.activeElement).not.toBe(opener());
@@ -219,7 +248,7 @@ describe('menu links', () => {
 
 describe('sheets opened from the menu', () => {
   it('leave focus and Escape to the install guide', async () => {
-    await openMenu();
+    await openMenu({ auth: signedIn });
     await click(menuButton('Install app'));
     expect(sheet()!.contains(document.activeElement)).toBe(true);
     await press('Tab');
@@ -247,5 +276,75 @@ describe('sheets opened from the menu', () => {
     expect(sheet()).toBeNull();
     expect(menu()).toBeNull();
     expect(document.activeElement).toBe(opener());
+  });
+
+  it('opens the feedback sheet from Contact us for corporate events', async () => {
+    await openMenu();
+    await click(menuButton('Contact us for corporate events'));
+    expect(sheet()).not.toBeNull();
+    expect(document.activeElement?.tagName).toBe('TEXTAREA');
+    await press('Escape');
+    expect(sheet()).toBeNull();
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(opener());
+  });
+});
+
+describe('menu layout by auth state', () => {
+  it('shows explorer, profile, utility, and auth links when logged out', async () => {
+    await openMenu({ auth: visitor });
+    const text = panel().textContent ?? '';
+    expect(text).toContain('Discover');
+    expect(text).toContain('My Profile');
+    expect(text).toContain('Something to tell us?');
+    expect(text).toContain('Contact us for corporate events');
+    expect(text).not.toContain('For explorers');
+    expect(text).not.toContain('For Hosts');
+    expect(text).not.toContain('My Bookings');
+    expect(text).not.toContain('Studio Dashboard');
+    expect(text).not.toContain('Install app');
+    expect(text).not.toContain('Platform Admin');
+    expect(text).not.toContain('Notifications');
+
+    const logIn = panel().querySelector<HTMLAnchorElement>('a[href="/login"]');
+    const signUp = panel().querySelector<HTMLAnchorElement>(
+      'a[href="/onboarding"]',
+    );
+    expect(logIn?.textContent).toBe('Log in');
+    expect(signUp?.textContent).toBe('Sign up');
+  });
+
+  it('shows explorer, host, and install items when logged in without CRM or Notifications', async () => {
+    await openMenu({ auth: signedIn });
+    const text = panel().textContent ?? '';
+    expect(text).toContain('For explorers');
+    expect(text).toContain('Discover');
+    expect(text).toContain('My Bookings');
+    expect(text).toContain('My Profile');
+    expect(text).toContain('For Hosts');
+    expect(text).toContain('Studio Dashboard');
+    expect(text).toContain('Something to tell us?');
+    expect(text).toContain('Install app');
+    expect(text).toContain('Contact us for corporate events');
+    expect(text).not.toContain('CRM');
+    expect(text).not.toContain('Notifications');
+    expect(text).not.toContain('Platform Admin');
+    expect(panel().querySelector('a[href="/login"]')).toBeNull();
+    expect(panel().querySelector('a[href="/onboarding"]')).toBeNull();
+  });
+
+  it('shows Platform Admin only for admins', async () => {
+    await openMenu({ auth: adminUser });
+    const text = panel().textContent ?? '';
+    expect(text).toContain('Platform Admin');
+    expect(text).toContain('Admin Verification');
+    expect(panel().querySelector('a[href="/admin"]')).not.toBeNull();
+  });
+
+  it('marks My Profile active on nested profile routes', async () => {
+    await openMenu({ auth: visitor, initialEntries: ['/profile/saved'] });
+    const profileLink =
+      panel().querySelector<HTMLAnchorElement>('a[href="/profile"]');
+    expect(profileLink?.className).toContain('bg-ink');
   });
 });

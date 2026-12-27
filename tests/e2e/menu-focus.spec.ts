@@ -14,7 +14,7 @@ test('keeps Tab inside the menu and returns focus to Open menu (#674)', async ({
   await expect(close).toBeFocused();
 
   const first = menu.locator('aside a[href="/discover"]').first();
-  const last = menu.getByRole('link', { name: 'My Profile' });
+  const last = menu.getByRole('link', { name: 'Sign up' });
   await page.keyboard.press('Shift+Tab');
   await expect(first).toBeFocused();
   await page.keyboard.press('Shift+Tab');
