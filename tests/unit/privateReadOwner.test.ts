@@ -104,7 +104,7 @@ const answers: Record<string, unknown> = {
   guests: { bookings: [], error: null },
   notifications: { notifications: [], error: null },
   unread: { count: 2, error: null },
-  flags: { 'schedule-import': true },
+  flags: { 'ai-schedule-import': true },
   qr: 'https://x.test/qr.png',
   saved: { slugs: [], error: null },
 };

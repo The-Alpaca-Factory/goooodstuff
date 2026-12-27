@@ -39,7 +39,7 @@ export interface EvaluateFlagsDeps {
   timeoutMs?: number;
 }
 
-// "schedule-import=true,other=false"; unknown keys and values other than true/false are ignored
+// "ai-schedule-import=true,other=false"; unknown keys and values other than true/false are ignored
 export function parseFlagOverrides(
   raw: string | undefined,
 ): Partial<FeatureFlags> {

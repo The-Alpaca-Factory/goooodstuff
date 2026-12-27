@@ -26,12 +26,12 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   showToast: vi.fn(),
   // Undefined while the Worker has not answered
-  flags: { 'schedule-import': true } as Record<string, boolean> | undefined,
+  flags: { 'ai-schedule-import': true } as Record<string, boolean> | undefined,
 }));
 
 vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../src/hooks/useFeatureFlag', () => ({
-  useFeatureFlag: () => mocks.flags?.['schedule-import'] === true,
+  useFeatureFlag: () => mocks.flags?.['ai-schedule-import'] === true,
   useFeatureFlagsQuery: () => ({ data: mocks.flags, isError: false }),
 }));
 vi.mock('../../src/services/studioService', () => ({
@@ -230,7 +230,7 @@ beforeEach(() => {
   client = createQueryClient();
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.scrollTo = vi.fn();
-  mocks.flags = { 'schedule-import': true };
+  mocks.flags = { 'ai-schedule-import': true };
   mocks.fetchMyStudio.mockReset().mockResolvedValue({ studio, error: null });
   mocks.fetchMyListingBySlug.mockReset().mockResolvedValue({
     listing: makeWorkshop({ id: 'id-b', slug: 'b', isHostCreated: true }),
@@ -463,7 +463,7 @@ describe('the flag and the other ways a save ends', () => {
 
   it('goes to Host Studio when the flag went off before the save', async () => {
     await importCandle();
-    mocks.flags = { 'schedule-import': false };
+    mocks.flags = { 'ai-schedule-import': false };
     await press('SAVE DRAFT');
 
     expect(path).toBe('/host');
@@ -471,7 +471,7 @@ describe('the flag and the other ways a save ends', () => {
   });
 
   it.each([
-    [{ 'schedule-import': false }, '/host'],
+    [{ 'ai-schedule-import': false }, '/host'],
     [undefined, '/host/import-next'],
   ])('opens the next screen with flags %o at %s', async (flags, at) => {
     client.setQueryData(queryKeys.lastScheduleImport('u1'), {
@@ -728,7 +728,8 @@ describe('choosing another workshop', () => {
     await importCandle(5);
     expect(link()).toBeDefined();
 
-    if (why === 'the flag is off') mocks.flags = { 'schedule-import': false };
+    if (why === 'the flag is off')
+      mocks.flags = { 'ai-schedule-import': false };
     if (why === 'the result is gone') {
       client.removeQueries({
         queryKey: queryKeys.lastScheduleImport('u1'),

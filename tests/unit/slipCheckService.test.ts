@@ -123,7 +123,7 @@ describe('requestSlipCheck', () => {
 
   function enable(enabled: boolean) {
     fetchFeatureFlags.mockResolvedValue({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': enabled,
     });
   }

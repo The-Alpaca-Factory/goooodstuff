@@ -45,7 +45,7 @@ export default function HostImportNextPage() {
   const last = user ? client.getQueryData<LastScheduleImport>(key) : undefined;
   const workshops = last ? unusedWorkshops(last) : [];
   if (
-    flags.data?.['schedule-import'] !== true ||
+    flags.data?.['ai-schedule-import'] !== true ||
     !last?.saved ||
     workshops.length === 0
   ) {

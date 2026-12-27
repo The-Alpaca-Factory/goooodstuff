@@ -108,7 +108,7 @@ const limit = vi.fn(async () => ({ success: true }));
 const env = (overrides: Record<string, unknown> = {}) =>
   ({
     ENVIRONMENT: 'dev',
-    FLAG_OVERRIDES: 'schedule-import=true',
+    FLAG_OVERRIDES: 'ai-schedule-import=true',
     SUPABASE_URL: 'https://proj.supabase.co',
     SUPABASE_ANON_KEY: 'anon',
     SUPABASE_SERVICE_ROLE_KEY: 'service',
@@ -207,7 +207,7 @@ const expectNothingCalled = () => {
   expect(run).not.toHaveBeenCalled();
 };
 
-describe('the schedule-import flag', () => {
+describe('the ai-schedule-import flag', () => {
   it('answers 404 and calls nothing while the flag is off', async () => {
     const res = await post(textBody, {
       bindings: env({ FLAG_OVERRIDES: '' }),
@@ -256,7 +256,7 @@ describe('the schedule-import flag', () => {
           chosen.includes(person.distinct_id) &&
           person.environment === 'production';
         return new Response(
-          JSON.stringify({ flags: { 'schedule-import': { enabled } } }),
+          JSON.stringify({ flags: { 'ai-schedule-import': { enabled } } }),
         );
       }),
     );
@@ -844,7 +844,7 @@ describe('the stub model', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
-        Response.json({ flags: { 'schedule-import': { enabled: true } } }),
+        Response.json({ flags: { 'ai-schedule-import': { enabled: true } } }),
       ),
     );
     const res = await post(textBody, {

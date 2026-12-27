@@ -84,7 +84,7 @@ export function ScheduleImport({
   onChange,
   onImported,
 }: ScheduleImportProps) {
-  const enabled = useFeatureFlag('schedule-import');
+  const enabled = useFeatureFlag('ai-schedule-import');
   const { t } = useHostListingTranslation();
   const { showToast } = useAppStore();
   const { user } = useAuthSession();
@@ -189,7 +189,7 @@ export function ScheduleImportRow({
   getAdded,
   onUse,
 }: ScheduleImportRowProps & { imported: { date: string; time: string }[] }) {
-  const enabled = useFeatureFlag('schedule-import');
+  const enabled = useFeatureFlag('ai-schedule-import');
   const { t } = useHostListingTranslation();
   const { showToast } = useAppStore();
   const { user } = useAuthSession();

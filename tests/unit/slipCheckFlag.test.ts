@@ -20,7 +20,7 @@ beforeEach(() => {
 describe('isSlipCheckEnabled (browser)', () => {
   it('is true when /api/flags has slip-check on', async () => {
     fetchFeatureFlags.mockResolvedValue({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': true,
     });
     expect(await isSlipCheckEnabled()).toBe(true);
@@ -28,7 +28,7 @@ describe('isSlipCheckEnabled (browser)', () => {
 
   it('is false when slip-check is off', async () => {
     fetchFeatureFlags.mockResolvedValue({
-      'schedule-import': true,
+      'ai-schedule-import': true,
       'slip-check': false,
     });
     expect(await isSlipCheckEnabled()).toBe(false);
@@ -43,8 +43,14 @@ describe('isSlipCheckEnabled (browser)', () => {
 
   it('asks again on each call, so a sign-in change is picked up', async () => {
     fetchFeatureFlags
-      .mockResolvedValueOnce({ 'schedule-import': false, 'slip-check': false })
-      .mockResolvedValueOnce({ 'schedule-import': false, 'slip-check': true });
+      .mockResolvedValueOnce({
+        'ai-schedule-import': false,
+        'slip-check': false,
+      })
+      .mockResolvedValueOnce({
+        'ai-schedule-import': false,
+        'slip-check': true,
+      });
     expect(await isSlipCheckEnabled()).toBe(false);
     expect(await isSlipCheckEnabled()).toBe(true);
     expect(fetchFeatureFlags).toHaveBeenCalledTimes(2);

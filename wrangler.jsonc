@@ -68,7 +68,7 @@
     "SLIP2GO_API_URL": "https://connect.slip2go.com",
     // Declared so .dev.vars can set it to "stub" for local runs and E2E (undeclared names are not read).
     "SLIP_VERIFIER": "",
-    // Local runs and E2E only: forces feature flags, e.g. "schedule-import=true". Ignored when ENVIRONMENT is production.
+    // Local runs and E2E only: forces feature flags, e.g. "ai-schedule-import=true". Ignored when ENVIRONMENT is production.
     "FLAG_OVERRIDES": "",
     // Neurons per UTC day for schedule imports. The free 10,000 are shared by the whole Cloudflare account (ADR 0019).
     "AI_DAILY_NEURON_BUDGET": "2000",
