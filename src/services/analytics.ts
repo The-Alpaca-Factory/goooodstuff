@@ -1,3 +1,4 @@
+import type { LookName } from '../utils/scheduleStyle';
 import { sanitizeCapture, sanitizeProps } from '../utils/analyticsSanitize';
 import { isHandledError } from '../utils/handledErrors';
 import { scrubDeep } from '../utils/scrubPii';
@@ -61,6 +62,8 @@ export type AnalyticsProps = {
   design?: 'list' | 'calendar';
   // Where the photo came from, never its address or file name
   photo?: 'listing' | 'upload' | 'none';
+  // The look of the image, or custom for any change to it
+  look?: LookName | 'custom';
   // How many images, never what is on them
   images?: number;
 };

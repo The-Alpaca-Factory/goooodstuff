@@ -7,8 +7,11 @@ export interface SchedulePhoto {
   kind: 'listing' | 'upload';
 }
 
-// `offered` is null until the schedule is there. The choice then stays when the dates change.
-export function useSchedulePhoto(offered: ListingImage[] | null) {
+// `offered` is null until the schedule and the saved style are there. `none` starts without a photo. The choice then stays when the dates change.
+export function useSchedulePhoto(
+  offered: ListingImage[] | null,
+  none: boolean,
+) {
   const [chosen, setChosen] = useState<SchedulePhoto | null>();
   const [upload, setUpload] = useState<SchedulePhoto | null>(null);
   const uploadUrls = useRef<string[]>([]);
@@ -23,7 +26,8 @@ export function useSchedulePhoto(offered: ListingImage[] | null) {
     alt,
     kind: 'listing',
   }));
-  if (offered && chosen === undefined) setChosen(listing[0] ?? null);
+  if (offered && chosen === undefined)
+    setChosen((none ? null : listing[0]) ?? null);
 
   if (
     chosen?.kind === 'listing' &&
@@ -36,6 +40,11 @@ export function useSchedulePhoto(offered: ListingImage[] | null) {
   return {
     photos,
     photo: chosen ?? null,
+    // Puts back the photos of an earlier moment
+    snapshot: () => () => {
+      setChosen(chosen);
+      setUpload(upload);
+    },
     select: (url: string | null) =>
       setChosen(photos.find((photo) => photo.url === url) ?? null),
     // The file stays on this device

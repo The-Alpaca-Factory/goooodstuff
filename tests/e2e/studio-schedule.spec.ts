@@ -501,7 +501,78 @@ test.describe('Studio Schedule (#806)', () => {
         ),
       ).toBe(true);
     } finally {
+      await admin
+        .from('listings')
+        .update({ images: [] })
+        .eq('id', listingIds[0]);
       await bucket.remove(paths);
     }
+  });
+
+  test('the Host customizes the schedule image and saves the style (#864)', async ({
+    page,
+  }) => {
+    const storyFonts: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.includes('/fonts/story/')) storyFonts.push(pathname);
+    });
+    await page.goto('/login');
+    await page.locator('#login-email').fill(hostEmail);
+    await page.locator('#login-password').fill(password);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+    const sheet = page.getByRole('dialog');
+    const image = sheet.getByRole('img').first();
+    const openImage = async () => {
+      await page.goto('/host');
+      await page
+        .getByRole('button', { name: 'Share the Studio Schedule' })
+        .click();
+      await page.getByRole('button', { name: /^Make an image/ }).click();
+      await expect(image).toBeVisible();
+    };
+    // The color of the bottom left corner, where nothing is drawn
+    const corner = () =>
+      image.evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(img, 0, 1900, 1, 1, 0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).join();
+      });
+
+    await openImage();
+    expect(await corner()).toBe('255,255,255');
+    expect(storyFonts).toEqual([]);
+
+    await sheet.getByRole('button', { name: 'Customize' }).click();
+    await sheet.getByRole('button', { name: 'Clay' }).click();
+    await expect.poll(corner).toBe('243,233,220');
+    await sheet.getByRole('button', { name: 'Text', exact: true }).click();
+    await sheet.getByLabel('Title', { exact: true }).fill('ปั้นดินกับเรา');
+    await expect(image).toHaveAttribute('alt', /^ปั้นดินกับเรา\./);
+    await sheet.getByRole('button', { name: 'Schedule', exact: true }).click();
+    await sheet.getByRole('switch', { name: 'Prices' }).click();
+    await expect(image).toHaveAttribute('alt', /฿950/);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+
+    await page.keyboard.press('Escape');
+    await sheet.getByRole('button', { name: 'Keep editing' }).click();
+    await sheet.getByRole('button', { name: 'Save my style' }).click();
+    await expect(
+      sheet.getByRole('button', { name: 'Share image' }),
+    ).toBeEnabled();
+
+    // The style is there after a reload, and the title of this month is not
+    await openImage();
+    expect(await corner()).toBe('243,233,220');
+    await expect(image).toHaveAttribute('alt', /฿950/);
+    await expect(image).not.toHaveAttribute('alt', /ปั้นดินกับเรา/);
   });
 });

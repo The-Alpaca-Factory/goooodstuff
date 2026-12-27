@@ -77,6 +77,12 @@ export default {
     design: 'Design',
     list: 'List',
     calendar: 'Calendar',
+    customize: 'Customize',
+    customizeTitle: 'Customize',
+    styleFailed:
+      'Could not load your saved style. You see the Goooodstuff look for now.',
+    nothingToShow:
+      'Your style hides every Session on these dates. Tap Customize to show some.',
     addPhoto: 'Add a workshop photo?',
     photo: 'Photo {{number}}: {{description}}',
     uploadPhoto: 'Upload',

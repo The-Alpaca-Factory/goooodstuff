@@ -5,6 +5,7 @@ import { isSessionOpen } from './bookingSessionSelection';
 import {
   formatDayMonth,
   formatDayRange,
+  formatListingPriceLabel,
   parseIsoDate,
   toIsoDate,
 } from './format';
@@ -22,7 +23,14 @@ export interface ScheduleRange {
 export interface ScheduleDay {
   dateIso: string;
   label: string;
-  sessions: { id: string; time: string; title: string; full: boolean }[];
+  sessions: {
+    id: string;
+    time: string;
+    title: string;
+    // As Discover shows it
+    price: string;
+    full: boolean;
+  }[];
 }
 
 // The read can be older than a Session's start, so this checks again
@@ -66,6 +74,7 @@ export function groupScheduleDays(
       id: session.id,
       time: session.startTime,
       title: listing.title,
+      price: formatListingPriceLabel(listing, language),
       full: !isSessionOpen(session),
     });
   }

@@ -325,6 +325,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"studio_schedule_styles": {
+                  Row: {
+                    "background": string | null,"body_font": string,"date_style": string,"design": string,"highlight": string | null,"ink": string | null,"no_photo": boolean,"note": string,"photo_fade": number,"photo_place": string,"show_full": boolean,"show_names": boolean,"show_prices": boolean,"studio_id": string,"time_format": string,"title_font": string,"title_size": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "background"?: string | null,"body_font": string,"date_style": string,"design": string,"highlight"?: string | null,"ink"?: string | null,"no_photo": boolean,"note": string,"photo_fade": number,"photo_place": string,"show_full": boolean,"show_names": boolean,"show_prices": boolean,"studio_id": string,"time_format": string,"title_font": string,"title_size": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "background"?: string | null,"body_font"?: string,"date_style"?: string,"design"?: string,"highlight"?: string | null,"ink"?: string | null,"no_photo"?: boolean,"note"?: string,"photo_fade"?: number,"photo_place"?: string,"show_full"?: boolean,"show_names"?: boolean,"show_prices"?: boolean,"studio_id"?: string,"time_format"?: string,"title_font"?: string,"title_size"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "studio_schedule_styles_studio_id_fkey"
+      columns: ["studio_id"]
+isOneToOne: true
+      referencedRelation: "studios"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"studios": {
                   Row: {
                     "bio": string,"created_at": string,"custom_categories": (string)[],"default_google_maps_url": string | null,"default_meeting_note": string,"default_meeting_point": string,"default_promptpay_account_name": string | null,"default_promptpay_id": string | null,"default_promptpay_qr_url": string | null,"default_promptpay_target": string | null,"default_promptpay_target_type": string | null,"host_contact": string | null,"id": string,"name": string,"owner_id": string,"primary_neighborhood": string,"rejection_note": string | null,"slug": string,"teaching_categories": (string)[],"updated_at": string,"verification_documents": NonNullable<Json>,"verification_link": string | null,"verification_note": string | null,"verification_status": string,"verified_at": string | null

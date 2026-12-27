@@ -1,5 +1,9 @@
+import type { FontChoice } from './scheduleStyle';
+
+export type FontFamily = FontChoice | 'logo';
+
 export interface FontSpec {
-  family: 'display' | 'sans' | 'logo';
+  family: FontFamily;
   weight: 400 | 600 | 700;
   size: number;
 }
@@ -99,4 +103,25 @@ export function fitFont(
   return wide <= width
     ? font
     : { ...font, size: Math.floor((font.size * width) / wide) };
+}
+
+// Makes the font smaller until the text fits its lines, and cuts it only at the smallest size
+export function fitLines(
+  measure: Measure,
+  text: string,
+  font: FontSpec,
+  width: number,
+  maxLines: number,
+  minSize: number,
+): { font: FontSpec; lines: string[] } {
+  for (let { size } = font; size > minSize; size -= 1) {
+    const smaller = { ...font, size };
+    const lines = wrapText(measure, text, smaller, width, Infinity);
+    if (lines.length <= maxLines) return { font: smaller, lines };
+  }
+  const smallest = { ...font, size: minSize };
+  return {
+    font: smallest,
+    lines: wrapText(measure, text, smallest, width, maxLines),
+  };
 }
