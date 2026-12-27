@@ -245,6 +245,8 @@ export default {
     use_other: 'Use title and {{count}} dates',
     filled_one: 'Title and {{count}} date filled in',
     filled_other: 'Title and {{count}} dates filled in',
+    chooseAnother: 'Choose another workshop',
+    swapPast: 'Those dates have already started. Nothing changed.',
     filledHint:
       'Next, add your photos, price and the other details. Nothing is saved yet.',
     fromImport: 'From your import',

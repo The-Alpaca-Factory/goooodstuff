@@ -110,6 +110,19 @@ export function addImportRows(
   return { sessionTimes: next, added, skipped: rows.length - added };
 }
 
+export function removeImportRows(
+  sessionTimes: Record<string, string[]>,
+  rows: readonly { date: string; time: string }[],
+) {
+  const next = { ...sessionTimes };
+  for (const { date, time } of rows) {
+    const left = next[date]?.filter((other) => other !== time);
+    if (left?.length) next[date] = left;
+    else delete next[date];
+  }
+  return next;
+}
+
 // Kept in memory only, under the User's query key: titles are never stored
 export interface LastScheduleImport extends ScheduleImportResult {
   // Normalized titles that went into a saved Listing

@@ -113,7 +113,8 @@ function RowHarness({
     createElement(ScheduleImportRow, {
       approved,
       ready,
-      hidden: false,
+      imported: [],
+      getAdded: () => [],
       getTitle: () => typedTitle,
       getSchedule: () => ({
         sessionTimes: {},

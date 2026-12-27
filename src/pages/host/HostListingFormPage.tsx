@@ -51,10 +51,7 @@ import {
   type ImportedDatesRecord,
   type WorkshopImport,
 } from '../../components/host/ScheduleImport';
-import {
-  ImportedDates,
-  ImportedNote,
-} from '../../components/host/ImportedNotes';
+import { ImportedDates } from '../../components/host/ImportedNotes';
 import {
   unusedWorkshops,
   usedTitles,
@@ -612,6 +609,19 @@ function ListingFormScreen({
     ) ?? [];
 
   const applyWorkshopImport = (imported: WorkshopImport) => {
+    if (imported.replaces) {
+      const times = imported.schedule?.sessionTimes;
+      if (times) {
+        noteRemovedSessionTimes(
+          importsRef.current
+            .flatMap(({ added }) => added)
+            .filter(({ date, time }) => !times[date]?.includes(time))
+            .map(({ date, time }) => `${date}|${time}`),
+        );
+      }
+      // The swapped-out workshop is not used, even where a date or title matches
+      importsRef.current = [];
+    }
     noteImported(imported);
     form.setFieldValue('title', imported.title, { dontValidate: true });
     clearListingErrors(form, 'title');
@@ -810,7 +820,7 @@ function ListingFormScreen({
                 <ScheduleImportRow
                   approved={studioVerificationStatus === 'approved'}
                   ready={!loadingInitial}
-                  hidden={importedRows.length > 0}
+                  imported={importedRows}
                   getTitle={() => {
                     // An unchanged title from the schedule is not one the Host typed
                     const { title } = form.state.values;
@@ -820,11 +830,11 @@ function ListingFormScreen({
                       : title;
                   }}
                   getSchedule={() => form.state.values}
+                  getAdded={() =>
+                    importsRef.current.flatMap(({ added }) => added)
+                  }
                   onUse={applyWorkshopImport}
                 />
-                {importedRows.length > 0 && (
-                  <ImportedNote rows={importedRows} />
-                )}
               </>
             )}
             <ListingPhotosSection

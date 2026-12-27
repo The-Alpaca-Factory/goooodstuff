@@ -64,7 +64,8 @@ export interface ImportChoice {
 interface ScheduleImportSheetProps {
   userId: string;
   // Set on New Workshop: the Host picks a workshop, then checks its title and dates
-  newWorkshop?: { currentTitle: string; pick?: string };
+  // `swap` opens at the pick step with the last result, and reads no other schedule
+  newWorkshop?: { currentTitle: string; pick?: string; swap?: boolean };
   onAdd: (
     rows: ImportRow[],
     found: number,
@@ -127,7 +128,9 @@ export function ScheduleImportSheet({
   );
   // "Create" on the screen after a save opens at the check step
   const [first] = useState(() =>
-    newWorkshop?.pick && last ? openResult(last, true, newWorkshop.pick) : null,
+    last && (newWorkshop?.pick || newWorkshop?.swap)
+      ? openResult(last, true, newWorkshop.pick)
+      : null,
   );
   const [review, setReview] = useState<Review | null>(first?.review ?? null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(
@@ -820,6 +823,7 @@ export function ScheduleImportSheet({
                   type="button"
                   onClick={() => {
                     if (step === 'check' && titles.length > 1) setStage('pick');
+                    else if (newWorkshop?.swap) onClose();
                     else setReview(null);
                   }}
                   className={secondary}

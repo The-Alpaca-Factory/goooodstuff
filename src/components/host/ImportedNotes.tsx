@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type Ref } from 'react';
 import { CalendarDays, Check, ChevronRight } from 'lucide-react';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
 import { useLanguage } from '../../i18n/useLanguage';
@@ -10,7 +10,14 @@ interface ImportedProps {
 
 const SHOWN = 4;
 
-export function ImportedNote({ rows }: ImportedProps) {
+export function ImportedNote({
+  rows,
+  linkRef,
+  onChooseAnother,
+}: ImportedProps & {
+  linkRef: Ref<HTMLButtonElement>;
+  onChooseAnother?: () => void;
+}) {
   const { t } = useHostListingTranslation();
   const ref = useRef<HTMLDivElement>(null);
   // The row that had the focus is gone, and this is what took its place
@@ -36,6 +43,17 @@ export function ImportedNote({ rows }: ImportedProps) {
         <p className="text-[12px] leading-snug text-muted-foreground">
           {t('scheduleImport.filledHint')}
         </p>
+        {onChooseAnother && (
+          <button
+            ref={linkRef}
+            type="button"
+            aria-haspopup="dialog"
+            onClick={onChooseAnother}
+            className="-mb-2 flex min-h-11 items-center text-left text-[13px] font-semibold text-foreground underline underline-offset-2"
+          >
+            {t('scheduleImport.chooseAnother')}
+          </button>
+        )}
       </div>
     </div>
   );
