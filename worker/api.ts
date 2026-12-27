@@ -224,7 +224,7 @@ const requireScheduleImport: MiddlewareHandler<ApiEnv> = async (c, next) => {
     executionContextOf(c),
     await flagsDistinctId(c),
   );
-  if (!flags['schedule-import']) return apiError('Not found', 404);
+  if (!flags['ai-schedule-import']) return apiError('Not found', 404);
   // Taken before the body middleware replaces the request
   c.set('clientSignal', c.req.raw.signal);
   await next();

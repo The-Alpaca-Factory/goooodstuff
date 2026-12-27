@@ -29,7 +29,7 @@ function stubPostHog() {
         return new Response(
           JSON.stringify({
             flags: {
-              'schedule-import': { enabled: true },
+              'ai-schedule-import': { enabled: true },
               'internal-only': { enabled: true },
             },
           }),
@@ -52,7 +52,7 @@ describe('GET /api/flags', () => {
     const res = await app.request('/api/flags', {}, env);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      'schedule-import': true,
+      'ai-schedule-import': true,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -88,7 +88,7 @@ describe('GET /api/flags', () => {
     const res = await app.request('/api/flags', {}, {} as Env);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,

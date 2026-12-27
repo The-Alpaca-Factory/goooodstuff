@@ -29,7 +29,7 @@ function authAs(userId: string | null): AuthFakeValue {
 }
 
 function Probe({ seen }: { seen: boolean[] }) {
-  seen.push(useFeatureFlag('schedule-import'));
+  seen.push(useFeatureFlag('ai-schedule-import'));
   return null;
 }
 
@@ -69,23 +69,23 @@ afterEach(() => {
 describe('readFeatureFlags', () => {
   it('keeps only registered keys and treats anything but true as off', () => {
     expect(
-      readFeatureFlags({ 'schedule-import': 'true', 'internal-only': true }),
+      readFeatureFlags({ 'ai-schedule-import': 'true', 'internal-only': true }),
     ).toEqual({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
     });
-    expect(readFeatureFlags({ 'schedule-import': true })).toEqual({
-      'schedule-import': true,
+    expect(readFeatureFlags({ 'ai-schedule-import': true })).toEqual({
+      'ai-schedule-import': true,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
     });
     expect(readFeatureFlags(null)).toEqual({
-      'schedule-import': false,
+      'ai-schedule-import': false,
       'slip-check': false,
       'thai-language': false,
       'line-sign-in': false,
@@ -113,7 +113,7 @@ describe('useFeatureFlag', () => {
     const client = new QueryClient();
     const view = await mount(client, authAs(null), seen);
     expect(seen.at(-1)).toBe(false);
-    resolve({ 'schedule-import': true });
+    resolve({ 'ai-schedule-import': true });
     await flush();
     expect(seen.at(-1)).toBe(true);
     await view.unmount();
@@ -129,13 +129,13 @@ describe('useFeatureFlag', () => {
   });
 
   it('switches to the signed-in user and back to the anonymous answer on sign-out', async () => {
-    fetchFeatureFlags.mockResolvedValue({ 'schedule-import': false });
+    fetchFeatureFlags.mockResolvedValue({ 'ai-schedule-import': false });
     const seen: boolean[] = [];
     const view = await mount(new QueryClient(), authAs(null), seen);
     await flush();
     expect(fetchFeatureFlags).toHaveBeenCalledTimes(1);
 
-    fetchFeatureFlags.mockResolvedValue({ 'schedule-import': true });
+    fetchFeatureFlags.mockResolvedValue({ 'ai-schedule-import': true });
     await view.render(authAs('u1'));
     await flush();
     expect(fetchFeatureFlags).toHaveBeenCalledTimes(2);
@@ -148,7 +148,7 @@ describe('useFeatureFlag', () => {
   });
 
   it('does not fetch while auth is still loading', async () => {
-    fetchFeatureFlags.mockResolvedValue({ 'schedule-import': true });
+    fetchFeatureFlags.mockResolvedValue({ 'ai-schedule-import': true });
     const seen: boolean[] = [];
     const loading = { ...authAs(null), authLoading: true } as AuthFakeValue;
     const view = await mount(new QueryClient(), loading, seen);
