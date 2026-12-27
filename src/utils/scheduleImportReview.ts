@@ -26,6 +26,8 @@ export function importTitles(sessions: DraftSession[]): ImportTitle[] {
 // The reasons the Worker sends (src/utils/scheduleImport.ts), as message keys
 const REASONS = {
   'relative date': 'relativeDate',
+  'year in the heading does not match the date': 'year',
+  'listed both by date and by weekday': 'dateAndWeekday',
   'weekday does not match the date': 'weekday',
   'AM or PM not clear': 'amPm',
   'calendar column does not match the date': 'column',

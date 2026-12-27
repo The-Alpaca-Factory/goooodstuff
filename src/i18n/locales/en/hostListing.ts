@@ -261,6 +261,8 @@ export default {
     reason: {
       relativeDate: 'The date was written as today or tomorrow',
       weekday: 'The weekday does not match the date',
+      year: 'The year in the heading does not match this date',
+      dateAndWeekday: 'Listed both as a date and as a weekly class',
       amPm: 'AM or PM is not clear',
       column: 'The calendar column does not match the date',
       box: 'Not found in its calendar box',

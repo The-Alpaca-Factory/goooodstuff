@@ -1,3 +1,4 @@
+import { normalizeTitle } from '../../src/utils/scheduleImport';
 import { describe, expect, it } from 'vitest';
 import {
   readImportAnswer,
@@ -25,6 +26,36 @@ const session = (
 });
 
 const now = new Date('2027-01-05T12:00:00+07:00');
+
+describe('the reasons the Worker gives', () => {
+  it('has its own message for each one', () => {
+    const reasons = [
+      'relative date',
+      'year in the heading does not match the date',
+      'listed both by date and by weekday',
+      'weekday does not match the date',
+      'AM or PM not clear',
+      'calendar column does not match the date',
+      'not found in its calendar box',
+      'not checked twice',
+      'the two reads disagree',
+    ];
+    const [row] = importRows(
+      [
+        {
+          title: 'Clay',
+          date: '2027-01-10',
+          startTime: '10:00',
+          unclear: true,
+          reason: reasons.join(', '),
+        } as never,
+      ],
+      new Set([normalizeTitle('Clay')]),
+    );
+    expect(row.reasons).toHaveLength(reasons.length);
+    expect(row.reasons).not.toContain('other');
+  });
+});
 
 describe('adding imported dates', () => {
   it('only adds: the times already in the form stay', () => {
