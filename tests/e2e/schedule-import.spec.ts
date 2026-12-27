@@ -227,6 +227,10 @@ test.describe('Schedule Import (#590)', () => {
     await expect(title).toHaveValue('Stub Clay Night');
     await page.getByRole('button', { name: 'NEXT' }).click();
     await expect(rounds).toHaveCount(1);
+    // Only the row in step 1 offers Import on a new Listing
+    await expect(
+      page.getByRole('button', { name: 'Import', exact: true }),
+    ).toHaveCount(0);
     await save();
 
     await expect(heading('Stub Clay Night is saved as a draft')).toBeVisible();

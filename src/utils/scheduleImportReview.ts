@@ -142,18 +142,18 @@ export function usedTitles(
   imports: readonly {
     keys: string[];
     added: readonly { date: string; time: string }[];
-    // From New Workshop, where the title alone also counts
-    fromRow: boolean;
   }[],
   saved: { title: string; sessionTimes: Record<string, string[]> },
+  // True where the import also filled in the title, so the title alone counts
+  titleCounts: boolean,
 ): string[] {
   const title = normalizeTitle(saved.title);
   const used = imports.filter(
-    ({ keys, added, fromRow }) =>
+    ({ keys, added }) =>
       added.some(({ date, time }) =>
         saved.sessionTimes[date]?.includes(time),
       ) ||
-      (fromRow && keys.includes(title)),
+      (titleCounts && keys.includes(title)),
   );
   return [...new Set(used.flatMap(({ keys }) => keys))];
 }

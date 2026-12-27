@@ -202,9 +202,9 @@ function ListingFormScreen({
   const [isSavingHere, setIsSavingHere] = useState(false);
 
   // What each import put into this form, for the save to tell which titles it used
-  const importsRef = useRef<(ImportedDatesRecord & { fromRow: boolean })[]>([]);
+  const importsRef = useRef<ImportedDatesRecord[]>([]);
   const noteImported = (imported: ImportedDatesRecord) => {
-    importsRef.current.push({ ...imported, fromRow: false });
+    importsRef.current.push(imported);
   };
   const [workshopImport, setWorkshopImport] = useState<WorkshopImport | null>(
     null,
@@ -414,7 +414,8 @@ function ListingFormScreen({
 
     // Saved, so its titles are used, even if the Host already left the form
     const importKey = queryKeys.lastScheduleImport(userId);
-    const usedKeys = usedTitles(importsRef.current, values);
+    // Only the row on a new Listing fills in the title, so only there does the title alone count
+    const usedKeys = usedTitles(importsRef.current, values, !isEditMode);
     if (usedKeys.length > 0 && getUserId() === userId) {
       queryClient.setQueryData<LastScheduleImport>(
         importKey,
@@ -611,7 +612,7 @@ function ListingFormScreen({
     ) ?? [];
 
   const applyWorkshopImport = (imported: WorkshopImport) => {
-    importsRef.current.push({ ...imported, fromRow: true });
+    noteImported(imported);
     form.setFieldValue('title', imported.title, { dontValidate: true });
     clearListingErrors(form, 'title');
     if (imported.schedule) {
@@ -876,6 +877,7 @@ function ListingFormScreen({
               refusePassedTimes={loadedListing?.status === 'published'}
               onRemoveTimes={noteRemovedTimes}
               onImported={noteImported}
+              isEditMode={isEditMode}
               upcomingSessionRequired={needsUpcomingSession(loadedListing)}
               studioVerificationStatus={studioVerificationStatus}
             />

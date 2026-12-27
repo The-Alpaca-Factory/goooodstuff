@@ -12,6 +12,7 @@ import {
   importRows,
   importTitles,
   unusedWorkshops,
+  usedTitles,
 } from '../../src/utils/scheduleImportReview';
 
 const session = (
@@ -283,5 +284,29 @@ describe('the workshops still to create', () => {
     expect(
       unusedWorkshops({ ...last, used: [clay.key] }, now).map((w) => w.label),
     ).toEqual(['Glaze Day']);
+  });
+});
+
+describe('the titles a save used', () => {
+  const imported = (keys: string[], date: string) => ({
+    keys,
+    added: [{ date, time: '18:30' }],
+  });
+  const saved = {
+    title: 'Clay Night',
+    sessionTimes: { '2027-01-16': ['18:30'] },
+  };
+
+  it('needs a date the import added, or the title from New Workshop', () => {
+    const imports = [
+      imported(['glazeday'], '2027-01-09'),
+      imported(['candlelab'], '2027-01-16'),
+      imported(['claynight'], '2027-01-09'),
+    ];
+    expect(usedTitles(imports, saved, false)).toEqual(['candlelab']);
+    expect(usedTitles(imports, saved, true)).toEqual([
+      'candlelab',
+      'claynight',
+    ]);
   });
 });
