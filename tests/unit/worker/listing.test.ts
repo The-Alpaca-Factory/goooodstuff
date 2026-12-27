@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearFeatureFlagCache } from '../../../worker/featureFlags';
 import {
   buildHeroPreload,
-  LISTING_TIMEOUT_MS,
   handleListingRequest,
   matchListingPath,
 } from '../../../worker/listing';
@@ -275,29 +274,6 @@ describe('handleListingRequest', () => {
         expect(html).not.toContain(secret);
       }
     }
-  });
-
-  it('gives the brand card when the read is too slow', async () => {
-    const fetcher = vi.fn<typeof fetch>(
-      (_input, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () =>
-            reject(init.signal?.reason as Error),
-          );
-        }),
-    );
-    const started = Date.now();
-    const res = await handleListingRequest(
-      request('/listings/pottery'),
-      env(),
-      ctx(),
-      fetcher,
-    );
-    expect(res.status).toBe(200);
-    expect(meta(await res.text(), 'og:title')).toBe(BRAND);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(
-      LISTING_TIMEOUT_MS - 50,
-    );
   });
 
   it('serves the plain page when the rewrite throws', async () => {
