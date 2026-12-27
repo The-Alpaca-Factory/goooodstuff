@@ -170,11 +170,11 @@ test.describe('Sign-in methods in My Profile (#770)', () => {
     for (const name of ['LINE', 'Google', 'Facebook']) {
       await expect(connect(page, name)).toBeEnabled();
     }
-    const contact = await page
-      .getByRole('region', { name: 'Contact Details' })
+    const editLink = await page
+      .getByRole('link', { name: 'Edit' })
       .boundingBox();
     const methods = await section(page).boundingBox();
-    expect(methods!.y).toBeGreaterThan(contact!.y + contact!.height);
+    expect(methods!.y).toBeGreaterThan(editLink!.y + editLink!.height);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -186,7 +186,7 @@ test.describe('Sign-in methods in My Profile (#770)', () => {
   test('shows nothing to a Visitor', async ({ page, context }) => {
     await answerFlags(context, BOTH);
     await page.goto('/profile');
-    await expect(page.getByText('Contact & Display Name')).toBeVisible();
+    await expect(page.getByText('Browsing as guest')).toBeVisible();
     await expect(section(page)).toHaveCount(0);
   });
 
@@ -196,7 +196,7 @@ test.describe('Sign-in methods in My Profile (#770)', () => {
     const flags = page.waitForResponse('**/api/flags');
     await openProfile(page, user.session);
     await flags;
-    await expect(page.getByText('Contact & Display Name')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Edit' })).toBeVisible();
     await expect(section(page)).toHaveCount(0);
   });
 
