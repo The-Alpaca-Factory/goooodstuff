@@ -197,6 +197,20 @@ describe('toDrafts', () => {
     expect(toDrafts(printed, '2026-12-27').sessions[0].unclear).toBe(false);
   });
 
+  it('marks a weekly month with no printed year that lands far ahead', () => {
+    const value = reading({
+      month: 10,
+      entries: [entry({ weekdays: ['mon'] })],
+    });
+    const { sessions } = toDrafts(value, '2026-12-27');
+    expect(sessions.map((s) => s.date)).toContain('2027-10-04');
+    expect(
+      sessions.every((s) => s.reason === 'date is more than six months ahead'),
+    ).toBe(true);
+    const near = toDrafts({ ...value, month: 1 }, '2026-12-27').sessions;
+    expect(near.some((s) => s.unclear)).toBe(false);
+  });
+
   it('reports a title with no start time and imports nothing for it', () => {
     const value = reading({
       entries: [entry({ title: 'Open Studio', times: [], dates: ['12-20'] })],

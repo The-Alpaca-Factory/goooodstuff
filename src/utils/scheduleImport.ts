@@ -162,6 +162,7 @@ const MIN_COLUMN_AGREEMENT = 3;
 const PAST_GRACE_DAYS = 31;
 // Without a printed year, a date further ahead than this may be one that already passed.
 const FAR_AHEAD_DAYS = 183;
+const FAR_AHEAD_REASON = 'date is more than six months ahead';
 // A heading year that is over, with the date this close ahead, is most likely the year before's typo
 const HEADING_SLIP_DAYS = 62;
 
@@ -425,7 +426,7 @@ export function toDrafts(
       if (resolved.yearDoubt) {
         reasons.push('year in the heading does not match the date');
       }
-      if (resolved.farAhead) reasons.push('date is more than six months ahead');
+      if (resolved.farAhead) reasons.push(FAR_AHEAD_REASON);
       if (resolved.weekday && resolved.weekday !== weekdayOf(resolved.date)) {
         reasons.push('weekday does not match the date');
       }
@@ -468,7 +469,11 @@ export function toDrafts(
         count();
         const time = normalizeTime(value);
         if (!time) continue;
-        add(entry.title, date, time, confirmed(entry, date, time, reasons));
+        const farAhead =
+          !reading.year &&
+          Date.parse(date) - Date.parse(today) > FAR_AHEAD_DAYS * DAY_MS;
+        const doubts = farAhead ? [...reasons, FAR_AHEAD_REASON] : reasons;
+        add(entry.title, date, time, confirmed(entry, date, time, doubts));
       }
     }
   }
