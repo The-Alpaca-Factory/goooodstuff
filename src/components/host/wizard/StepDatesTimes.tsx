@@ -49,6 +49,7 @@ export interface StepDatesTimesProps {
   existingSessions?: Session[];
   isEditMode?: boolean;
   importSlot?: ReactNode;
+  onRemoveSessionTime?: (key: string) => void;
 }
 
 function format12Hour(hhmm: string): string {
@@ -83,6 +84,7 @@ export function StepDatesTimes({
   existingSessions = [],
   isEditMode = false,
   importSlot,
+  onRemoveSessionTime,
 }: StepDatesTimesProps) {
   const { t } = useHostListingTranslation();
   const language = useLanguage();
@@ -208,6 +210,7 @@ export function StepDatesTimes({
               next[dateIso] = remaining;
             }
             field.setValue(next, { dontValidate: true });
+            onRemoveSessionTime?.(key);
             clearListingErrors(form, 'sessionTimes');
           };
 

@@ -1087,6 +1087,7 @@ function ListingFormScreen({
               form={form}
               existingSessions={existingListing?.sessions}
               isEditMode={isEditMode}
+              onRemoveSessionTime={(key) => noteRemovedSessionTimes([key])}
               importSlot={
                 isEditMode && importEnabled ? (
                   <ScheduleImport
