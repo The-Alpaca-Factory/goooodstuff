@@ -160,6 +160,8 @@ const DAY_MS = 86_400_000;
 const MIN_COLUMN_AGREEMENT = 3;
 // A date without a year this far back is read as next year, not as a past date.
 const PAST_GRACE_DAYS = 31;
+// A heading year that is over, with the date this close ahead, is most likely the year before's typo
+const HEADING_SLIP_DAYS = 62;
 
 const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
 const weekdayOf = (date: string) => WEEKDAYS[new Date(date).getUTCDay()];
@@ -180,7 +182,16 @@ function validDate(year: number, month: number, day: number) {
   return iso(time);
 }
 
-function resolveDate(token: string, today: string) {
+// The heading's year for a month, shifted when a list runs between December and January
+function headingYear({ year, month }: ScheduleReading, of: number) {
+  if (!year) return null;
+  const gregorian = toGregorianYear(year);
+  if (!month || month < 1 || month > 12) return gregorian;
+  if (of - month < -6) return gregorian + 1;
+  return of - month > 6 ? gregorian - 1 : gregorian;
+}
+
+function resolveDate(token: string, reading: ScheduleReading, today: string) {
   const text = token.trim().toLowerCase();
   if (text.startsWith('today')) return { date: today, relative: true };
   if (text.startsWith('tomorrow')) {
@@ -189,28 +200,56 @@ function resolveDate(token: string, today: string) {
   const match = /^(?:(\d{2,4})-)?(\d{1,2})-(\d{1,2})(?:\s+(\S+))?$/.exec(text);
   if (!match) return null;
   const [, printedYear, month, day, weekday] = match;
-  let year = printedYear
-    ? toGregorianYear(Number(printedYear))
-    : Number(today.slice(0, 4));
+  const inYear = (year: number) => validDate(year, Number(month), Number(day));
+  const heading = headingYear(reading, Number(month));
   const earliest = iso(Date.parse(today) - PAST_GRACE_DAYS * DAY_MS);
-  // In January a December date is last month, not eleven months ahead
-  const last = validDate(year - 1, Number(month), Number(day));
-  if (!printedYear && last && last >= earliest) year -= 1;
-  let date = validDate(year, Number(month), Number(day));
-  if (!printedYear && (!date || date < earliest)) {
-    year += 1;
-    date = validDate(year, Number(month), Number(day));
+  let date: string | null = null;
+  let yearDoubt = false;
+  if (printedYear) {
+    const year = toGregorianYear(Number(printedYear));
+    date = inYear(year);
+    yearDoubt = heading !== null && heading !== year;
+  } else if (heading !== null && inYear(heading)) {
+    date = inYear(heading)!;
+    const next = date < earliest ? inYear(heading + 1) : null;
+    const latest = iso(Date.parse(today) + HEADING_SLIP_DAYS * DAY_MS);
+    if (next && next >= today && next <= latest) {
+      date = next;
+      yearDoubt = true;
+    }
+  } else {
+    let year = Number(today.slice(0, 4));
+    // In January a December date is last month, not eleven months ahead
+    const last = inYear(year - 1);
+    if (last && last >= earliest) year -= 1;
+    date = inYear(year);
+    if (!date || date < earliest) date = inYear(year + 1);
+    yearDoubt = heading !== null;
   }
   if (!date) return null;
-  return { date, relative: false, weekday: weekday && weekdayKey(weekday) };
+  return {
+    date,
+    relative: false,
+    yearDoubt,
+    weekday: weekday && weekdayKey(weekday),
+  };
 }
 
 export function normalizeTime(value: string) {
-  const match = /^(\d{1,2})[:.;](\d{2})/.exec(value.trim());
+  const text = value.trim().toLowerCase();
+  const match = /^(\d{1,2})[:.;](\d{2})/.exec(text);
   if (!match) return null;
-  const [, hour, minute] = match;
-  if (Number(hour) > 23 || Number(minute) > 59) return null;
-  return `${hour.padStart(2, '0')}:${minute}`;
+  let hour = Number(match[1]);
+  const minute = match[2];
+  const half = /([ap])\.?m\.?$/.exec(text)?.[1];
+  if (half) {
+    // In a range such as "1:00-3:00 pm" the suffix belongs to the end, so the start is unknown.
+    if (/\d\s*(?:-|–|to)\s*\d/.test(text)) return null;
+    if (hour === 0 || (half === 'a' && hour > 12)) return null;
+    if (hour <= 12) hour = (hour % 12) + (half === 'p' ? 12 : 0);
+  }
+  if (hour > 23 || Number(minute) > 59) return null;
+  return `${String(hour).padStart(2, '0')}:${minute}`;
 }
 
 export function normalizeTitle(title: string) {
@@ -255,9 +294,10 @@ function patternDates(reading: ScheduleReading, today: string) {
 }
 
 // The header can sit beside its columns, so the grid's own majority says which column is which weekday.
-function cellEntries(cells: ScheduleReading['cells'], today: string) {
+function cellEntries(reading: ScheduleReading, today: string) {
+  const { cells } = reading;
   const offsets = cells.map((cell) => {
-    const resolved = resolveDate(cell.date, today);
+    const resolved = resolveDate(cell.date, reading, today);
     if (!resolved || cell.column < 1 || cell.column > 7) return null;
     return (new Date(resolved.date).getUTCDay() - cell.column + 7) % 7;
   });
@@ -326,7 +366,7 @@ export function toDrafts(
   // The model often reports a grid twice; what only the grouped entries say is not confirmed.
   const boxed = new Set(
     reading.cells.flatMap((cell) => {
-      const date = resolveDate(cell.date, today)?.date;
+      const date = resolveDate(cell.date, reading, today)?.date;
       return cell.times.map((time) => {
         count();
         return sessionKey(cell.title, date ?? '', normalizeTime(time) ?? '');
@@ -334,7 +374,7 @@ export function toDrafts(
     }),
   );
   const entries = [
-    ...cellEntries(reading.cells, today),
+    ...cellEntries(reading, today),
     ...reading.entries.map((entry) => ({
       ...entry,
       offColumn: false,
@@ -342,15 +382,28 @@ export function toDrafts(
     })),
   ];
 
+  const confirmed = (
+    entry: (typeof entries)[number],
+    date: string,
+    time: string,
+    reasons: string[],
+  ) =>
+    entry.grouped && !boxed.has(sessionKey(entry.title, date, time))
+      ? [...reasons, 'not found in its calendar box']
+      : reasons;
+
   // A date listed by itself wins over the weekly pattern and closed days.
   const listed = new Set<string>();
   for (const entry of entries) {
     for (const token of entry.dates) {
-      const resolved = resolveDate(token, today);
+      const resolved = resolveDate(token, reading, today);
       if (!resolved) continue;
-      listed.add(resolved.date);
+      if (entry.times.some(normalizeTime)) listed.add(resolved.date);
       const reasons: string[] = [];
       if (resolved.relative) reasons.push('relative date');
+      if (resolved.yearDoubt) {
+        reasons.push('year in the heading does not match the date');
+      }
       if (resolved.weekday && resolved.weekday !== weekdayOf(resolved.date)) {
         reasons.push('weekday does not match the date');
       }
@@ -362,15 +415,8 @@ export function toDrafts(
         count();
         const time = normalizeTime(value);
         if (!time) continue;
-        const unconfirmed =
-          entry.grouped &&
-          !boxed.has(sessionKey(entry.title, resolved.date, time));
-        add(
-          entry.title,
-          resolved.date,
-          time,
-          unconfirmed ? [...reasons, 'not found in its calendar box'] : reasons,
-        );
+        const checked = confirmed(entry, resolved.date, time, reasons);
+        add(entry.title, resolved.date, time, checked);
       }
     }
   }
@@ -378,7 +424,7 @@ export function toDrafts(
   const closedDays = new Set<string>();
   const closedDates = new Set<string>();
   for (const value of reading.closed) {
-    const resolved = resolveDate(value, today);
+    const resolved = resolveDate(value, reading, today);
     if (resolved) closedDates.add(resolved.date);
     else closedDays.add(weekdayKey(value) ?? '');
   }
@@ -389,15 +435,18 @@ export function toDrafts(
       !closedDays.has(weekdayOf(date)),
   );
   for (const entry of entries) {
-    // The model sometimes puts a weekday name in dates; that entry is still a weekly one.
-    if (entry.dates.some((token) => resolveDate(token, today))) continue;
     const days = new Set(entry.weekdays.map(weekdayKey));
     const reasons = entry.timeUnclear ? ['AM or PM not clear'] : [];
+    // The weekdays may only describe the listed dates, so the weekly Sessions are a guess.
+    if (entry.dates.some((token) => resolveDate(token, reading, today))) {
+      reasons.push('listed both by date and by weekday');
+    }
     for (const date of open.filter((value) => days.has(weekdayOf(value)))) {
       for (const value of entry.times) {
         count();
         const time = normalizeTime(value);
-        if (time) add(entry.title, date, time, reasons);
+        if (!time) continue;
+        add(entry.title, date, time, confirmed(entry, date, time, reasons));
       }
     }
   }
@@ -440,14 +489,30 @@ export function combineReads(
     };
   }
   const inFirst = new Set(first.sessions.map(keyOf));
-  const inSecond = new Set(second.sessions.map(keyOf));
+  const inSecond = new Map(second.sessions.map((s) => [keyOf(s), s]));
   const why = 'the two reads disagree';
+  const both = (session: DraftSession) => {
+    const other = inSecond.get(keyOf(session));
+    if (!other) return doubt(session, why);
+    const reasons = new Set(
+      [session.reason, other.reason].flatMap((r) => r?.split(', ') ?? []),
+    );
+    return {
+      ...session,
+      unclear: session.unclear || other.unclear,
+      reason: [...reasons].join(', ') || null,
+    };
+  };
+  const titles = new Map(
+    [...second.titlesWithoutTime, ...first.titlesWithoutTime].map((title) => [
+      normalizeTitle(title),
+      title,
+    ]),
+  );
   return {
-    titlesWithoutTime: first.titlesWithoutTime,
+    titlesWithoutTime: [...titles.values()],
     sessions: [
-      ...first.sessions.map((s) =>
-        inSecond.has(keyOf(s)) ? s : doubt(s, why),
-      ),
+      ...first.sessions.map(both),
       ...second.sessions
         .filter((s) => !inFirst.has(keyOf(s)))
         .map((s) => doubt(s, why)),

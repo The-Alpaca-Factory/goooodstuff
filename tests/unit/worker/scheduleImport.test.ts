@@ -1056,6 +1056,113 @@ describe('a December schedule without a year, read in January', () => {
   });
 });
 
+describe('the year in the heading', () => {
+  const read = (
+    heading: { month?: number | null; year?: number | null },
+    dates: string[],
+    today = '2026-12-27',
+  ) => {
+    const past: string[] = [];
+    const entry = {
+      title: 'Clay',
+      times: ['18:30'],
+      dates,
+      weekdays: [],
+      timeUnclear: false,
+    };
+    const { sessions } = toDrafts(
+      reading([], { entries: [entry], ...heading }),
+      today,
+      (key) => past.push(key.slice(0, 10)),
+    );
+    return {
+      dates: sessions.map((s) => `${s.date}${s.unclear ? ' ?' : ''}`),
+      past,
+    };
+  };
+
+  it('is used for a month far ahead', () => {
+    expect(read({ month: 3, year: 2028 }, ['03-10']).dates).toEqual([
+      '2028-03-10',
+    ]);
+  });
+
+  it.each([
+    ['December', 12, 2569],
+    ['January', 1, 2027],
+  ])(
+    'follows a list from December into January, headed %s',
+    (_n, month, year) => {
+      expect(read({ month, year }, ['12-30', '01-05']).dates).toEqual([
+        '2026-12-30',
+        '2027-01-05',
+      ]);
+    },
+  );
+
+  it.each([1, null])(
+    'keeps the next date, marked, when the year just ended (month %s)',
+    (month) => {
+      expect(read({ month, year: 2569 }, ['01-05'])).toEqual({
+        dates: ['2027-01-05 ?'],
+        past: [],
+      });
+    },
+  );
+
+  it('leaves an old schedule in the past', () => {
+    expect(read({ month: 6, year: 2569 }, ['06-10'])).toEqual({
+      dates: [],
+      past: ['2026-06-10'],
+    });
+    expect(
+      read({ month: 12, year: 2569 }, ['12-30'], '2027-01-05').past,
+    ).toEqual(['2026-12-30']);
+  });
+
+  it('marks a printed year that disagrees with it', () => {
+    expect(read({ month: 1, year: 2027 }, ['2028-01-05']).dates).toEqual([
+      '2028-01-05 ?',
+    ]);
+  });
+
+  it('marks a date that does not exist in that year', () => {
+    expect(
+      read({ month: 2, year: 2027 }, ['02-29'], '2028-01-10').dates,
+    ).toEqual(['2028-02-29 ?']);
+  });
+
+  it('applies to the listed date of an entry that also has weekdays', () => {
+    const entry = {
+      title: 'Clay',
+      times: ['18:30'],
+      dates: ['03-10'],
+      weekdays: ['sat'],
+      timeUnclear: false,
+    };
+    const { sessions } = toDrafts(
+      reading([], { entries: [entry], month: 3, year: 2028 }),
+      '2026-12-27',
+    );
+    expect(sessions.map((s) => s.date)).toContain('2028-03-10');
+    expect(sessions.find((s) => s.date === '2028-03-04')?.reason).toBe(
+      'listed both by date and by weekday',
+    );
+  });
+
+  it('is used for calendar boxes', () => {
+    const { sessions } = toDrafts(
+      reading([], {
+        month: 3,
+        year: 2028,
+        cells: [{ date: '03-10', column: 1, title: 'Clay', times: ['18:30'] }],
+      }),
+      '2026-12-27',
+    );
+    expect(sessions.map((s) => s.date)).toEqual(['2028-03-10']);
+  });
+});
+
 describe('the reservation', () => {
   // A token is at least one byte, so bytes are the most the text call can take
   it('covers the longest text with the prompt and schema', () => {

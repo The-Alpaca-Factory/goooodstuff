@@ -9,7 +9,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import {
+  basename,
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from 'node:path';
 import { parseArgs } from 'node:util';
 import { encode } from 'jpeg-js';
 import { PNG } from 'pngjs';
@@ -55,18 +63,29 @@ const { values: options, positionals } = parseArgs({
   },
 });
 const [samples, out] = positionals.map((path) => resolve(path));
+const repo = resolve(import.meta.dirname, '..');
 const rates = RATES[options.model];
 if (!samples || !out || !rates) {
   throw new Error('Give <samples folder> <output folder> and a priced model');
+}
+// The raw answers hold real schedule text.
+const fromRepo = relative(repo, out);
+if (!isAbsolute(fromRepo) && !fromRepo.startsWith('..')) {
+  throw new Error('Give an output folder outside the repo');
 }
 mkdirSync(out, { recursive: true });
 
 // One file per machine, so no samples or output folder can reset the count.
 const ledgerPath = join(homedir(), '.cache', 'goooodstuff-neurons.json');
 mkdirSync(dirname(ledgerPath), { recursive: true });
-const ledger: Record<string, number> = existsSync(ledgerPath)
-  ? JSON.parse(readFileSync(ledgerPath, 'utf8'))
-  : {};
+// Read again before each use, so a second run cannot overwrite this run's count.
+const readLedger = (): Record<string, number> =>
+  existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, 'utf8')) : {};
+function addNeurons(day: string, neurons: number) {
+  const ledger = readLedger();
+  ledger[day] = (ledger[day] ?? 0) + neurons;
+  writeFileSync(ledgerPath, JSON.stringify(ledger));
+}
 const utcDay = () => new Date().toISOString().slice(0, 10);
 const neuronsFor = (input: number, output: number) =>
   (input * rates[0] + output * rates[1]) / 1_000_000;
@@ -124,11 +143,10 @@ const worstFor = (path: string) =>
   );
 
 function requireRoom(neurons: number) {
-  const used = ledger[utcDay()] ?? 0;
+  const used = readLedger()[utcDay()] ?? 0;
   if (used + neurons > DAILY_NEURON_LIMIT) {
     throw new Error(`Daily limit: ${used.toFixed(0)} Neurons already used`);
   }
-  return used;
 }
 
 type Env = { AI: { run: (model: string, input: object) => Promise<unknown> } };
@@ -136,7 +154,7 @@ let proxy: Awaited<ReturnType<typeof getPlatformProxy<Env>>> | undefined;
 async function callModel(path: string, today: string, secondRead = false) {
   const content = userContent(path, secondRead);
   const worst = worstFor(path);
-  const used = requireRoom(worst);
+  requireRoom(worst);
   if (!proxy) {
     const config = join(out, 'wrangler.json');
     writeFileSync(
@@ -150,8 +168,8 @@ async function callModel(path: string, today: string, secondRead = false) {
     proxy = await getPlatformProxy<Env>({ configPath: config, persist: false });
   }
   // Counted before the call, so a failed or interrupted call still counts.
-  ledger[utcDay()] = used + worst;
-  writeFileSync(ledgerPath, JSON.stringify(ledger));
+  const day = utcDay();
+  addNeurons(day, worst);
   const started = Date.now();
   const response = (await proxy.env.AI.run(options.model, {
     messages: [
@@ -178,8 +196,7 @@ async function callModel(path: string, today: string, secondRead = false) {
   const latency = Date.now() - started;
   const input = response.usage.prompt_tokens;
   const output = response.usage.completion_tokens;
-  ledger[utcDay()] = used + neuronsFor(input, output);
-  writeFileSync(ledgerPath, JSON.stringify(ledger));
+  addNeurons(day, neuronsFor(input, output) - worst);
   const answer =
     response.choices?.[0]?.message.content ??
     (typeof response.response === 'string'
@@ -305,4 +322,6 @@ for (const set of ['real', 'made-up']) {
       `missing mark ${sum('missingMark')}, ${sum('neurons').toFixed(0)} Neurons`,
   );
 }
-console.log(`Used today (UTC): ${(ledger[utcDay()] ?? 0).toFixed(0)} Neurons`);
+console.log(
+  `Used today (UTC): ${(readLedger()[utcDay()] ?? 0).toFixed(0)} Neurons`,
+);
