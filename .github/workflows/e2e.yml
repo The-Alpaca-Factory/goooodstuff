@@ -1,13 +1,9 @@
 name: E2E
 
 on:
+  # No path filter: a required check that never starts blocks the merge. The changes job finds docs-only pull requests.
   pull_request:
     branches: [main]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - '.claude/**'
-      - '.github/ISSUE_TEMPLATE/**'
   workflow_call:
     inputs:
       ref:
@@ -24,7 +20,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      docs-only: ${{ steps.find.outputs.docs-only }}
+    steps:
+      # The merge commit and its first parent, which is the base branch.
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: find
+        if: github.event_name == 'pull_request'
+        run: |
+          # Without --no-renames, a code file moved into docs/ would look like a docs change.
+          files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+          echo "$files"
+          if [ -n "$files" ] && ! grep -qvE '\.md$|^docs/|^\.claude/|^\.github/ISSUE_TEMPLATE/' <<< "$files"; then
+            echo "docs-only=true" >> "$GITHUB_OUTPUT"
+          fi
+
   e2e:
+    needs: changes
+    # A required check counts a skipped job as passed, so skip only docs-only pull requests, not a failed changes job.
+    if: ${{ !cancelled() && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
