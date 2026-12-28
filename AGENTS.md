@@ -96,6 +96,8 @@ Run `bun run dev` and check the changed screens:
 4. Name the branch `<type>/<issue-number>-<description>`, for example `feat/12-booking-time-slots`.
 5. Build the change, then pass the [quality gate](#quality-gate).
 6. Open the pull request with a linked issue (`Closes #<n>` or `Refs #<n>`). Read `docs/agents/pull-requests.md` first: it covers issue links, the PR template, evidence and the pre-merge checklist.
+   - Copy `.github/pull_request_template.md`, fill in every section, and pass the file with `gh pr create --body-file`. `gh` does not load the template when you pass `--body`, so never write a body from scratch.
+   - Merge only after the `build`, `e2e` and `description` checks pass on the latest commit. A docs-only pull request has no `e2e` check.
 
 ### When to write an ADR
 
