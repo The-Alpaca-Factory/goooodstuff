@@ -3,7 +3,8 @@ name: PR description
 on:
   pull_request:
     branches: [main]
-    types: [opened, edited, reopened]
+    # A required check must report on every head commit, so this also runs on synchronize.
+    types: [opened, edited, reopened, synchronize]
 
 permissions:
   contents: read
@@ -15,10 +16,8 @@ concurrency:
 jobs:
   description:
     # Dependabot PRs have no issue or evidence; the quality gate still checks them.
-    # An edit that leaves the body unchanged (a title edit) would bill a minute for nothing.
-    if: >-
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event.action != 'edited' || github.event.changes.body != null || github.event.changes.base != null)
+    # Never skip a title edit: GitHub counts a skipped required check as passed.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
