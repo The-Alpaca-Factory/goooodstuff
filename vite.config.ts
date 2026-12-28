@@ -84,6 +84,8 @@ export default defineConfig(({ mode }) => {
                 name: 'tanstack-form',
                 test: /node_modules[\\/]@tanstack[\\/](react-form|form-core|react-store|store|pacer-lite|devtools-event-client)[\\/]/,
               },
+              // Own chunk so the QR decoder loads only when an uploaded image is read
+              { name: 'jsqr', test: /node_modules[\\/]jsqr[\\/]/ },
               { name: 'vendor', test: /node_modules[\\/]/ },
             ],
           },
