@@ -210,10 +210,9 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
 
         <aside
           ref={panelRef}
-          className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[304px] flex-col justify-between gap-5 overflow-y-auto bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-2xl"
+          className="animate-slide-in-left relative z-10 flex h-full w-[78%] max-w-[304px] flex-col justify-between gap-6 overflow-y-auto bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-2xl"
         >
-          {/* The rows scroll so the bottom section stays in view; min-h lets the whole drawer scroll on a very short screen */}
-          <div className="-mx-6 min-h-40 flex-1 overflow-y-auto px-6">
+          <div className="shrink-0">
             <div className="flex items-start justify-between">
               <Link
                 to="/discover"
@@ -298,7 +297,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
             )}
           </div>
 
-          <div className="flex flex-col gap-6">
+          <div className="flex shrink-0 flex-col gap-6">
             <div className="border-t border-border pt-5">
               <div className="flex flex-col gap-2">
                 <button
