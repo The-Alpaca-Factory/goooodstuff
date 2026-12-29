@@ -133,11 +133,11 @@ export default {
   video: {
     title: 'Listing video',
     intro:
-      'Paste a public TikTok video or Instagram Reel link. It must be about this Listing.',
+      'Paste a public TikTok video, TikTok photo post or Instagram Reel link. It must be about this Listing.',
     link: 'Video link',
     placeholder: 'https://www.tiktok.com/@… or instagram.com/reel/…',
     checking: 'Checking the TikTok link…',
-    foundTikTok: 'TikTok video found',
+    foundTikTok: 'TikTok post found',
     foundReel: 'Instagram Reel found',
     watchOn: 'Watch on {{platform}}',
     tapPreview: 'Tap to preview',

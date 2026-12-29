@@ -111,7 +111,7 @@ A reusable catalog entry for any host-led local gathering (hands-on classes, soc
 _Avoid_: Activity, Experience, Workshop (in domain/code)
 
 **Listing Video**:
-An optional public TikTok video or Instagram Reel that a **Host** embeds on a **Listing**. It is stored as the platform and the video ID, never the link, and it loads only when a **Guest** taps play.
+An optional public TikTok video, TikTok photo post or Instagram Reel that a **Host** embeds on a **Listing**. It is stored as the platform and the post ID, never the link, and it loads only when a **Guest** taps play.
 _Avoid_: Reel (for both platforms), clip, promo video
 
 **Category**:

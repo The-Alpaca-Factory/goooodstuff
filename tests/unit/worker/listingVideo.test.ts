@@ -83,6 +83,21 @@ describe('handleResolveListingVideo', () => {
     ]);
   });
 
+  it('returns the post ID behind a short link to a photo post', async () => {
+    const fetchImpl = fetchSequence(
+      redirect(
+        `https://www.tiktok.com/@ari.ceramics/photo/${TIKTOK_ID}?_t=abc&_r=1`,
+      ),
+    );
+    const res = await handleResolveListingVideo(
+      { url: SHORT },
+      makeContext({ userId: HOST_ID, userTables: hostTables, fetchImpl }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ platform: 'tiktok', id: TIKTOK_ID });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it('follows more than one hop while it stays on tiktok.com', async () => {
     const fetchImpl = fetchSequence(
       redirect('https://vm.tiktok.com/ZMother/', 302),

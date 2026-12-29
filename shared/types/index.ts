@@ -127,7 +127,7 @@ export interface ListingImage {
 
 export type ListingVideoPlatform = 'tiktok' | 'instagram';
 
-// A public TikTok video or Instagram Reel embedded on a Listing (GLOSSARY: Listing Video)
+// A public TikTok video, TikTok photo post or Instagram Reel embedded on a Listing (GLOSSARY: Listing Video)
 export interface ListingVideo {
   platform: ListingVideoPlatform;
   id: string;

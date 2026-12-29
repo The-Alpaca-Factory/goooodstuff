@@ -1,7 +1,7 @@
 import type { ListingVideo, ListingVideoPlatform } from '../types';
 
 export const LISTING_VIDEO_ERROR =
-  'Paste a TikTok video or Instagram Reel link.';
+  'Paste a TikTok video, TikTok photo post or Instagram Reel link.';
 
 // Keep in step with the listings_video_valid check in the database
 export const TIKTOK_VIDEO_ID_PATTERN = /^[0-9]{8,25}$/;
@@ -32,8 +32,10 @@ function toUrl(raw: string): URL | null {
 
 export function parseTikTokVideoPath(pathname: string): string | null {
   const segments = pathname.split('/').filter(Boolean);
-  // /@user/video/{id}, plus the canonical /video/{id} that the form shows for a saved video
-  const videoIndex = segments.indexOf('video');
+  // /@user/video/{id} or /@user/photo/{id}, plus the /video/{id} that the form shows for a saved video or photo post
+  const videoIndex = segments.findIndex(
+    (segment) => segment === 'video' || segment === 'photo',
+  );
   if (
     videoIndex !== -1 &&
     (videoIndex === 0 || (videoIndex === 1 && segments[0]?.startsWith('@'))) &&

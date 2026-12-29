@@ -130,11 +130,12 @@ const th: SameKeys<typeof hostListing> = {
   },
   video: {
     title: 'วิดีโอกิจกรรม',
-    intro: 'วางลิงก์วิดีโอ TikTok หรือ Instagram Reel แบบสาธารณะ ต้องเกี่ยวกับกิจกรรมนี้',
+    intro:
+      'วางลิงก์วิดีโอ TikTok โพสต์รูปภาพ TikTok หรือ Instagram Reel แบบสาธารณะ ต้องเกี่ยวกับกิจกรรมนี้',
     link: 'ลิงก์วิดีโอ',
     placeholder: 'https://www.tiktok.com/@… หรือ instagram.com/reel/…',
     checking: 'กำลังตรวจลิงก์ TikTok…',
-    foundTikTok: 'พบวิดีโอ TikTok',
+    foundTikTok: 'พบโพสต์ TikTok',
     foundReel: 'พบ Instagram Reel',
     watchOn: 'ดูบน {{platform}}',
     tapPreview: 'แตะเพื่อดูตัวอย่าง',
