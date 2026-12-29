@@ -146,7 +146,7 @@ function HostVerifyForm() {
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background px-5 pb-3 pt-5">
         <Link
-          to="/host"
+          to="/host/studio"
           aria-label={t('backToStudio')}
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
@@ -203,7 +203,7 @@ function HostVerifyForm() {
             </p>
             <p className="mt-1 text-[13px]">{hostErrorText(loadError)}</p>
             <Link
-              to="/host"
+              to="/host/studio"
               className="mt-4 inline-flex items-center justify-center rounded-full bg-[var(--ink)] px-5 py-2.5 text-[12px] font-bold text-[var(--ink-foreground)] transition hover:opacity-90"
             >
               {t('backToStudio')}

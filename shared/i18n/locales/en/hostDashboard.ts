@@ -23,6 +23,16 @@ export default {
     policyFree24: '24h free cancel',
     promptPay: 'PromptPay QR',
     shareScheduleNamed: 'Share the schedule of {{title}}',
+    markAsFull: 'Mark as full',
+    moreOptions: 'More options',
+    menu: {
+      viewWorkshop: 'View workshop',
+      viewGuests: 'View guests',
+      viewPayment: 'View payment',
+      share: 'Share',
+      duplicate: 'Duplicate',
+      delete: 'Delete',
+    },
   },
   delete: {
     dialog: 'Delete workshop confirmation',
@@ -113,8 +123,20 @@ export default {
     published: 'Published',
     drafts: 'Drafts',
   },
+  empty: {
+    sectionTitle: 'Your workshops',
+  },
+  fab: {
+    createWorkshop: 'Create workshop',
+  },
   openMenu: 'Open menu',
-  title: 'Host Studio',
+  title: 'Studio Dashboard',
+  studioStatus: {
+    approved: 'Verified',
+    unverified: 'Unverified',
+    pending: 'Pending',
+    rejected: 'Rejected',
+  },
   new: 'New',
   bangkok: 'Bangkok',
   studioLine: '{{neighborhood}} · Studio Profile',
