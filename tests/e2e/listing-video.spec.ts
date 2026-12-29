@@ -173,7 +173,7 @@ test.describe('Listing Video (#550)', () => {
     const box = await player.boundingBox();
     expect(box!.height).toBeGreaterThan(box!.width);
 
-    await page.getByRole('button', { name: 'Close video' }).click();
+    await page.getByRole('button', { name: 'Close post' }).click();
     await expect(player).toHaveCount(0);
     await expect(play).toBeVisible();
   });
