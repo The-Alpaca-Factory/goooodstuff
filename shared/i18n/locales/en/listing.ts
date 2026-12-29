@@ -66,7 +66,7 @@ const listing = {
   openMaps: 'Open in Google Maps',
   goBack: 'Go back',
   closeVideo: 'Close video',
-  videoTitle: '{{platform}} video',
+  videoTitle: '{{platform}} post',
   sessions: {
     title: 'Upcoming sessions',
     timezone: 'Bangkok time (ICT)',
