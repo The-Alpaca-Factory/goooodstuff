@@ -254,8 +254,8 @@ describe('updateStudioProfile', () => {
       expect.objectContaining({
         name: 'Ari Clay',
         bio: 'Wheel throwing',
-        primaryNeighborhood: 'Ari',
-        defaultMeetingPoint: 'Ari Soi 4',
+        primaryNeighborhood: 'Bangkok',
+        address: 'Ari Soi 4',
         teachingCategories: ['Craft'],
       }),
     );

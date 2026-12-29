@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../src/services/studioService', () => ({
   fetchMyStudio: mocks.fetchMyStudio,
+  uploadStudioPhoto: vi.fn(),
 }));
 vi.mock('../../src/store/appStore', () => ({
   useAppStore: () => ({
@@ -37,23 +38,37 @@ const studio = {
   id: 's1',
   owner_id: 'u1',
   name: 'Ari Clay',
+  slug: 'ari-clay',
   bio: 'Clay for all',
+  photo_url: 'https://cdn.example.com/studio.jpg',
   primary_neighborhood: 'Ari',
   default_meeting_point: 'Soi Ari 4',
-  default_google_maps_url: 'https://maps.app.goo.gl/abc',
-  default_meeting_note: 'Green gate',
-  host_contact: '081-234-5678',
+  default_google_maps_url: null,
+  default_meeting_note: '',
+  host_contact: '@ariclay',
+  social_links: ['https://instagram.com/ariclay'],
+  hosts: [
+    {
+      id: 'owner',
+      name: 'Ploy',
+      bio: 'Lead potter',
+      photoUrl: '',
+      isOwner: true,
+    },
+  ],
   verification_status: 'unverified',
   teaching_categories: ['Craft'],
   custom_categories: ['Glazing'],
 } as unknown as StudioRow;
 
 const NAME = '#studio-profile-name';
-const MAPS = '#studio-profile-google-maps-url';
-const CUSTOM = '#studio-profile-custom-neighborhood';
+const BIO = '#studio-profile-bio';
+const ADDRESS = '#studio-profile-address';
+const LINE_OA = '#studio-profile-line-oa';
+const SOCIAL_0 = '#studio-profile-social-link-0';
 const NAME_ERROR = 'Studio name is required.';
-const AREA_ERROR = 'Select or enter your Studio neighborhood.';
-const MAPS_ERROR = 'Enter a valid https:// Google Maps link';
+const SOCIAL_ERROR =
+  'Enter a valid website or social link starting with https:// or http://.';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -148,26 +163,14 @@ describe('Studio Profile form: loading', () => {
   it('fills every field from the loaded Studio', async () => {
     await render();
     expect(field(NAME).value).toBe('Ari Clay');
-    expect(field('#studio-profile-bio').value).toBe('Clay for all');
-    expect(field('#studio-profile-meeting-point').value).toBe('Soi Ari 4');
-    expect(field(MAPS).value).toBe('https://maps.app.goo.gl/abc');
-    expect(field('#studio-profile-meeting-note').value).toBe('Green gate');
-    expect(field('#studio-profile-custom-categories').value).toBe('Glazing');
-    expect(button('Ari').getAttribute('aria-checked')).toBe('true');
-    expect(field(CUSTOM)).toBeNull();
+    expect(field(BIO).value).toBe('Clay for all');
+    expect(field(ADDRESS).value).toBe('Soi Ari 4');
+    expect(field(LINE_OA).value).toBe('@ariclay');
+    expect(field(SOCIAL_0).value).toBe('https://instagram.com/ariclay');
+    expect(button('Arts & Crafts').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('opens Other for a custom neighborhood', async () => {
-    mocks.fetchMyStudio.mockResolvedValue({
-      studio: { ...studio, primary_neighborhood: 'Silom Soi 3' },
-      error: null,
-    });
-    await render();
-    expect(button('Other').getAttribute('aria-checked')).toBe('true');
-    expect(field(CUSTOM).value).toBe('Silom Soi 3');
-  });
-
-  it('keeps the form as it is when the Studio loads again for the same User', async () => {
+  it('keeps dirty fields when the Studio loads again for the same User', async () => {
     await render();
     await type(NAME, 'Typed name');
     mocks.fetchMyStudio.mockResolvedValue({
@@ -178,8 +181,8 @@ describe('Studio Profile form: loading', () => {
     await settle();
     expect(mocks.fetchMyStudio).toHaveBeenCalledTimes(2);
     expect(field(NAME).value).toBe('Typed name');
-    // A field the Host did not touch may take the new value
-    expect(field('#studio-profile-bio').value).toBe('Reloaded bio');
+    // A field the Host did not touch takes the refreshed value
+    expect(field(BIO).value).toBe('Reloaded bio');
   });
 
   it('fills the form again for another User', async () => {
@@ -201,24 +204,30 @@ describe('Studio Profile form: saving', () => {
     mocks.updateStudioProfile.mockResolvedValue({ studio: saved, error: null });
     await render();
     await type(NAME, '  New name ');
-    await type('#studio-profile-custom-categories', 'Glazing, Matcha');
-    await click('Culture');
+    await click('Arts & Culture');
     await submit();
     expect(mocks.updateStudioProfile).toHaveBeenCalledExactlyOnceWith({
+      photoUrl: 'https://cdn.example.com/studio.jpg',
       name: 'New name',
       bio: 'Clay for all',
+      address: 'Soi Ari 4',
       primaryNeighborhood: 'Ari',
-      defaultMeetingPoint: 'Soi Ari 4',
-      defaultGoogleMapsUrl: 'https://maps.app.goo.gl/abc',
-      defaultMeetingNote: 'Green gate',
-      hostContact: '081-234-5678',
+      lineOfficialAccount: '@ariclay',
+      socialLinks: ['https://instagram.com/ariclay'],
       teachingCategories: ['Craft', 'Culture'],
-      customCategories: ['Glazing', 'Matcha'],
+      hosts: [
+        {
+          id: 'owner',
+          name: 'Ploy',
+          bio: 'Lead potter',
+          isOwner: true,
+        },
+      ],
     });
     expect(field(NAME).value).toBe('Saved Studio');
     await render();
     expect(field(NAME).value).toBe('Saved Studio');
-    expect(field('#studio-profile-bio').value).toBe('Saved bio');
+    expect(field(BIO).value).toBe('Saved bio');
   });
 
   it('shows the normalized values when the save returns no Studio', async () => {
@@ -226,17 +235,7 @@ describe('Studio Profile form: saving', () => {
     await type(NAME, '  New name ');
     await submit();
     expect(field(NAME).value).toBe('New name');
-    expect(field('#studio-profile-bio').value).toBe('Clay for all');
-  });
-
-  it('keeps Other open after a custom neighborhood is saved', async () => {
-    await render();
-    await click('Other');
-    await type(CUSTOM, 'Ari');
-    mocks.updateStudioProfile.mockResolvedValue({ studio, error: null });
-    await submit();
-    expect(button('Other').getAttribute('aria-checked')).toBe('true');
-    expect(field(CUSTOM).value).toBe('Ari');
+    expect(field(BIO).value).toBe('Clay for all');
   });
 
   it('shows a server error, keeps the typed values and can save again', async () => {
@@ -267,15 +266,15 @@ describe('Studio Profile form: saving', () => {
     );
     await render();
     await submit();
-    expect(button('SAVING...').disabled).toBe(true);
+    expect(button('Saving...').disabled).toBe(true);
     await submit();
     expect(mocks.updateStudioProfile).toHaveBeenCalledTimes(1);
     await act(async () => finish({ studio, error: null }));
-    expect(button('SAVE STUDIO PROFILE').disabled).toBe(false);
+    expect(button('Save studio profile').disabled).toBe(false);
   });
 });
 
-describe('Studio Profile form: errors', () => {
+describe('Studio Profile form: errors & tabs', () => {
   it('shows the name error, focuses the field and clears it on real text', async () => {
     await render();
     await type(NAME, '');
@@ -290,52 +289,22 @@ describe('Studio Profile form: errors', () => {
     expect(container.textContent).not.toContain(NAME_ERROR);
   });
 
-  it('shows the neighborhood error and clears it on text or on a preset', async () => {
+  it('shows the social link error and preserves it across tab switches', async () => {
     await render();
-    await click('Other');
+    await type(SOCIAL_0, 'instagram.com/no-scheme');
     await submit();
-    expect(container.textContent).toContain(AREA_ERROR);
-    expect(document.activeElement).toBe(field(CUSTOM));
-    await type(CUSTOM, ' ');
-    expect(container.textContent).toContain(AREA_ERROR);
-    await type(CUSTOM, 'Silom');
-    expect(container.textContent).not.toContain(AREA_ERROR);
-    await type(CUSTOM, '');
-    await submit();
-    expect(container.textContent).toContain(AREA_ERROR);
-    await click('Ari');
-    expect(container.textContent).not.toContain(AREA_ERROR);
-    await submit();
-    expect(mocks.updateStudioProfile).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the custom neighborhood text when the Host switches to a preset and back', async () => {
-    await render();
-    await click('Other');
-    await type(CUSTOM, 'Silom');
-    await click('Ari');
-    expect(field(CUSTOM)).toBeNull();
-    await click('Other');
-    expect(field(CUSTOM).value).toBe('Silom');
-    await submit();
-    expect(mocks.updateStudioProfile.mock.calls[0][0].primaryNeighborhood).toBe(
-      'Silom',
-    );
-  });
-
-  it('shows the Google Maps error and clears it on any change', async () => {
-    await render();
-    await type(MAPS, 'http://bad');
-    await submit();
-    expect(container.textContent).toContain(MAPS_ERROR);
-    expect(document.activeElement).toBe(field(MAPS));
-    await type(MAPS, 'still bad');
-    expect(container.textContent).not.toContain(MAPS_ERROR);
+    expect(container.textContent).toContain(SOCIAL_ERROR);
+    expect(document.activeElement).toBe(field(SOCIAL_0));
+    await click('About host');
+    await click('About studio');
+    expect(container.textContent).toContain(SOCIAL_ERROR);
+    await type(SOCIAL_0, 'https://instagram.com/valid');
+    expect(container.textContent).not.toContain(SOCIAL_ERROR);
   });
 
   it('keeps a shown error while the Studio loads again', async () => {
     await render();
-    await type(MAPS, 'http://bad');
+    await type(SOCIAL_0, 'bad-url');
     await submit();
     let finish!: (value: unknown) => void;
     mocks.fetchMyStudio.mockReturnValue(
@@ -344,26 +313,25 @@ describe('Studio Profile form: errors', () => {
       }),
     );
     await act(async () => void client.invalidateQueries());
-    // The form stays on screen while the Studio loads again
     expect(container.textContent).not.toContain('Loading your Host Studio...');
-    expect(container.textContent).toContain(MAPS_ERROR);
+    expect(container.textContent).toContain(SOCIAL_ERROR);
     await act(async () => finish({ studio, error: null }));
     await settle();
-    expect(field(MAPS).value).toBe('http://bad');
-    expect(container.textContent).toContain(MAPS_ERROR);
+    expect(field(SOCIAL_0).value).toBe('bad-url');
+    expect(container.textContent).toContain(SOCIAL_ERROR);
   });
 
   it('shows all errors at once and scrolls to the first', async () => {
     await render();
     await type(NAME, '');
-    await type(MAPS, 'http://bad');
+    await type(SOCIAL_0, 'bad-url');
     await submit();
     expect(container.textContent).toContain(NAME_ERROR);
-    expect(container.textContent).toContain(MAPS_ERROR);
+    expect(container.textContent).toContain(SOCIAL_ERROR);
     expect(scrolledTo).toEqual([field(NAME)]);
     await type(NAME, 'Clay');
-    expect(container.textContent).toContain(MAPS_ERROR);
+    expect(container.textContent).toContain(SOCIAL_ERROR);
     await submit();
-    expect(scrolledTo).toEqual([field(NAME), field(MAPS)]);
+    expect(scrolledTo).toEqual([field(NAME), field(SOCIAL_0)]);
   });
 });

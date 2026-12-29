@@ -1,39 +1,64 @@
 import { ALL_CATEGORIES } from '../../shared/data/listings';
 import type { StudioRow, StudioVerificationStatus } from '../lib/supabase';
-import type { ListingCategory, UserProfile } from '../../shared/types';
+import type {
+  ListingCategory,
+  StudioHostMember,
+  UserProfile,
+} from '../../shared/types';
 import { parseCustomCategories } from './personalization';
+import { derivePrimaryAreaFromAddress } from './studioAddress';
 import { getSafeGoogleMapsUrl } from '../../shared/utils/url';
 
 export { getSafeGoogleMapsUrl };
 
+export const STUDIO_BIO_MAX_LENGTH = 300;
+export const HOST_BIO_MAX_LENGTH = 300;
+
+export const STUDIO_CATEGORY_OPTIONS: ListingCategory[] = [
+  'Craft',
+  'Food',
+  'Wellness',
+  'Outdoor',
+  'Culture',
+  'Social',
+  'Kids',
+];
+
 export interface StudioProfileFormValues {
+  photoUrl: string;
   name: string;
   bio: string;
+  address: string;
   primaryNeighborhood: string;
-  defaultMeetingPoint: string;
-  defaultGoogleMapsUrl: string;
-  defaultMeetingNote: string;
-  hostContact: string;
+  lineOfficialAccount: string;
+  socialLinks: string[];
   teachingCategories: ListingCategory[];
-  customCategoriesText: string;
+  hosts: StudioHostMember[];
 }
 
 export interface NormalizedStudioProfileInput {
+  photoUrl: string | null;
   name: string;
   bio: string;
+  address: string;
   primaryNeighborhood: string;
-  defaultMeetingPoint: string;
-  defaultGoogleMapsUrl: string | null;
-  defaultMeetingNote: string;
-  hostContact: string | null;
+  lineOfficialAccount: string | null;
+  socialLinks: string[];
   teachingCategories: ListingCategory[];
-  customCategories: string[];
+  hosts: StudioHostMember[];
+  // Optional legacy fields retained for backward compatibility with older callers
+  defaultMeetingPoint?: string;
+  defaultGoogleMapsUrl?: string | null;
+  defaultMeetingNote?: string;
+  hostContact?: string | null;
+  customCategories?: string[];
 }
 
 export interface StudioProfileFormErrors {
   name?: string;
-  primaryNeighborhood?: string;
-  defaultGoogleMapsUrl?: string;
+  bio?: string;
+  socialLinks?: string;
+  hosts?: string;
 }
 
 export interface StudioVerificationNotice {
@@ -61,45 +86,123 @@ function normalizeCategoryList(
   return result;
 }
 
+export function isValidSocialUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      Boolean(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function parseStudioHosts(raw: unknown): StudioHostMember[] {
+  if (!Array.isArray(raw)) return [];
+  const parsed: StudioHostMember[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object') continue;
+    const record = item as Record<string, unknown>;
+    const isOwner =
+      typeof record.isOwner === 'boolean' ? record.isOwner : i === 0;
+    const rawId = typeof record.id === 'string' ? record.id.trim() : '';
+    const id = rawId || (isOwner ? 'owner' : `host-${i}`);
+    const name = typeof record.name === 'string' ? record.name.trim() : '';
+    const bio = typeof record.bio === 'string' ? record.bio.trim() : '';
+    const photoUrl =
+      typeof record.photoUrl === 'string' ? record.photoUrl.trim() : '';
+    parsed.push({
+      id,
+      name,
+      bio,
+      photoUrl,
+      isOwner,
+    });
+  }
+  if (parsed.length > 0 && !parsed.some((host) => host.isOwner)) {
+    parsed[0] = { ...parsed[0], isOwner: true };
+  }
+  return parsed;
+}
+
+export function normalizeStudioHosts(
+  hosts: readonly StudioHostMember[],
+): StudioHostMember[] {
+  const result: StudioHostMember[] = [];
+  for (let i = 0; i < hosts.length; i += 1) {
+    const host = hosts[i];
+    const name = host.name.trim();
+    const bio = host.bio.trim();
+    const photoUrl = host.photoUrl?.trim() ?? '';
+    const isOwner = Boolean(host.isOwner);
+    if (!isOwner && !name && !bio && !photoUrl) continue;
+    const id = host.id.trim() || (isOwner ? 'owner' : `host-${i}`);
+    result.push({
+      id,
+      name,
+      bio,
+      ...(photoUrl ? { photoUrl } : {}),
+      ...(isOwner ? { isOwner: true } : {}),
+    });
+  }
+  return result;
+}
+
+function normalizeSocialLinks(raw: readonly string[] | undefined): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+  }
+  return result;
+}
+
 export function buildInitialStudioProfileForm(
-  profile: UserProfile,
-  studio?: StudioRow | null,
+  studio: StudioRow | null | undefined,
+  fallbackOwnerName?: string,
 ): StudioProfileFormValues {
-  const name = studio?.name?.trim() || profile.studioName?.trim() || '';
-  const bio = studio?.bio?.trim() || profile.hostBio?.trim() || '';
-  const primaryNeighborhood =
-    studio?.primary_neighborhood?.trim() ||
-    profile.savedAreas?.[0]?.trim() ||
-    'Ari';
-  const defaultMeetingPoint = studio
-    ? (studio.default_meeting_point?.trim() ?? '')
-    : (profile.defaultMeetingPoint?.trim() ?? '');
-  const defaultGoogleMapsUrl = studio
-    ? (studio.default_google_maps_url?.trim() ?? '')
-    : (profile.defaultGoogleMapsUrl?.trim() ?? '');
-  const defaultMeetingNote = studio
-    ? (studio.default_meeting_note?.trim() ?? '')
-    : (profile.defaultMeetingNote?.trim() ?? '');
-  const hostContact = studio
-    ? (studio.host_contact?.trim() ?? '')
-    : (profile.hostContact?.trim() ?? '');
-  const teachingCategories = normalizeCategoryList(
-    studio ? studio.teaching_categories : profile.interests,
-  );
-  const customCategories = studio
-    ? (studio.custom_categories ?? [])
-    : (profile.customCategories ?? []);
+  const photoUrl = studio?.photo_url?.trim() ?? '';
+  const name = studio?.name?.trim() ?? '';
+  const bio = studio?.bio?.trim() ?? '';
+  const address = studio?.default_meeting_point?.trim() ?? '';
+  const primaryNeighborhood = studio?.primary_neighborhood?.trim() || 'Bangkok';
+  const lineOfficialAccount = studio?.host_contact?.trim() ?? '';
+  const parsedSocialLinks = normalizeSocialLinks(studio?.social_links);
+  const socialLinks = parsedSocialLinks.length > 0 ? parsedSocialLinks : [''];
+  const teachingCategories = normalizeCategoryList(studio?.teaching_categories);
+  const parsedHosts = parseStudioHosts(studio?.hosts);
+  const hosts =
+    parsedHosts.length > 0
+      ? parsedHosts
+      : [
+          {
+            id: 'owner',
+            name: fallbackOwnerName?.trim() ?? '',
+            bio: '',
+            photoUrl: '',
+            isOwner: true,
+          },
+        ];
 
   return {
+    photoUrl,
     name,
     bio,
+    address,
     primaryNeighborhood,
-    defaultMeetingPoint,
-    defaultGoogleMapsUrl,
-    defaultMeetingNote,
-    hostContact,
+    lineOfficialAccount,
+    socialLinks,
     teachingCategories,
-    customCategoriesText: customCategories.join(', '),
+    hosts,
   };
 }
 
@@ -110,15 +213,19 @@ export function validateStudioProfileForm(
   if (!values.name.trim()) {
     errors.name = 'Studio name is required.';
   }
-  if (!values.primaryNeighborhood.trim()) {
-    errors.primaryNeighborhood = 'Select or enter your Studio neighborhood.';
+  if (values.bio.length > STUDIO_BIO_MAX_LENGTH) {
+    errors.bio = 'Studio bio must be 300 characters or fewer.';
   }
   if (
-    values.defaultGoogleMapsUrl.trim() &&
-    !getSafeGoogleMapsUrl(values.defaultGoogleMapsUrl)
+    values.socialLinks.some(
+      (link) => link.trim() !== '' && !isValidSocialUrl(link),
+    )
   ) {
-    errors.defaultGoogleMapsUrl =
-      'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
+    errors.socialLinks =
+      'Enter a valid website or social link starting with https:// or http://.';
+  }
+  if (values.hosts.some((host) => host.bio.length > HOST_BIO_MAX_LENGTH)) {
+    errors.hosts = 'Host bio must be 300 characters or fewer.';
   }
   return errors;
 }
@@ -126,16 +233,29 @@ export function validateStudioProfileForm(
 export function normalizeStudioProfileInput(
   values: StudioProfileFormValues,
 ): NormalizedStudioProfileInput {
+  const cleanAddress = values.address.trim();
+  const matchedFromAddress = cleanAddress
+    ? derivePrimaryAreaFromAddress({
+        line1: cleanAddress,
+        city: '',
+        postalCode: '',
+      })
+    : '';
+  const primaryNeighborhood =
+    matchedFromAddress && matchedFromAddress !== 'Bangkok'
+      ? matchedFromAddress
+      : values.primaryNeighborhood.trim() || 'Bangkok';
+
   return {
+    photoUrl: values.photoUrl.trim() || null,
     name: values.name.trim(),
     bio: values.bio.trim(),
-    primaryNeighborhood: values.primaryNeighborhood.trim() || 'Ari',
-    defaultMeetingPoint: values.defaultMeetingPoint.trim(),
-    defaultGoogleMapsUrl: getSafeGoogleMapsUrl(values.defaultGoogleMapsUrl),
-    defaultMeetingNote: values.defaultMeetingNote.trim(),
-    hostContact: values.hostContact.trim() || null,
+    address: cleanAddress,
+    primaryNeighborhood,
+    lineOfficialAccount: values.lineOfficialAccount.trim() || null,
+    socialLinks: normalizeSocialLinks(values.socialLinks),
     teachingCategories: normalizeCategoryList(values.teachingCategories),
-    customCategories: parseCustomCategories(values.customCategoriesText),
+    hosts: normalizeStudioHosts(values.hosts),
   };
 }
 
@@ -146,13 +266,30 @@ export function applyStudioProfileUpdateToUserProfile(
   const cleanName =
     input.name.trim() || prev.studioName || `${prev.name}'s Studio`;
   const cleanBio = input.bio.trim();
-  const cleanNeighborhood = input.primaryNeighborhood.trim() || 'Ari';
-  const cleanMeetingPoint = input.defaultMeetingPoint.trim();
-  const cleanGoogleMapsUrl = getSafeGoogleMapsUrl(input.defaultGoogleMapsUrl);
-  const cleanMeetingNote = input.defaultMeetingNote.trim();
-  const cleanHostContact = input.hostContact?.trim() || undefined;
+  const cleanNeighborhood = input.primaryNeighborhood.trim() || 'Bangkok';
+  const cleanMeetingPoint = (
+    input.address ??
+    input.defaultMeetingPoint ??
+    ''
+  ).trim();
+  const cleanGoogleMapsUrl =
+    input.defaultGoogleMapsUrl !== undefined
+      ? getSafeGoogleMapsUrl(input.defaultGoogleMapsUrl)
+      : prev.defaultGoogleMapsUrl;
+  const cleanMeetingNote =
+    input.defaultMeetingNote !== undefined
+      ? input.defaultMeetingNote.trim()
+      : (prev.defaultMeetingNote ?? '');
+  const rawContact =
+    input.lineOfficialAccount !== undefined
+      ? input.lineOfficialAccount
+      : input.hostContact;
+  const cleanHostContact = rawContact?.trim() || undefined;
   const cleanCategories = normalizeCategoryList(input.teachingCategories);
-  const cleanCustom = parseCustomCategories(input.customCategories.join(','));
+  const cleanCustom =
+    input.customCategories !== undefined
+      ? parseCustomCategories(input.customCategories.join(','))
+      : prev.customCategories;
 
   return {
     ...prev,
@@ -165,7 +302,8 @@ export function applyStudioProfileUpdateToUserProfile(
     hostContact: cleanHostContact,
     tagline: `${cleanName} · Bangkok host`,
     interests: cleanCategories,
-    customCategories: cleanCustom.length > 0 ? cleanCustom : undefined,
+    customCategories:
+      cleanCustom && cleanCustom.length > 0 ? cleanCustom : undefined,
     savedAreas: [cleanNeighborhood],
     // Preserve existing verification status (e.g., 'approved') across profile edits
     studioVerificationStatus: prev.studioVerificationStatus ?? 'unverified',

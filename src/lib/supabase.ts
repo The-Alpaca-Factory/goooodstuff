@@ -1,4 +1,5 @@
 import type { SupabaseClient as BaseSupabaseClient } from '@supabase/supabase-js';
+import type { StudioHostMember } from '../../shared/types';
 import type { Database } from './database.types';
 import { connectivity, reportingFetch } from './connectivity';
 import { nameEmptyErrors } from './nameEmptyErrors';
@@ -38,9 +39,12 @@ export interface StudioRow {
   name: string;
   slug: string;
   bio: string;
+  photo_url?: string | null;
   primary_neighborhood: string;
   teaching_categories: string[];
   custom_categories: string[];
+  social_links?: string[];
+  hosts?: StudioHostMember[];
   verification_status: StudioVerificationStatus;
   verification_link: string | null;
   verification_note: string | null;
@@ -66,7 +70,7 @@ export type StudioPublicRow = Omit<StudioRow, StudioPrivateField>;
 
 // Anon and non-owners cannot SELECT the private columns; owners and admins read them via studioPrivateFields.ts.
 export const STUDIO_PUBLIC_COLUMNS =
-  'id, owner_id, name, slug, bio, primary_neighborhood, teaching_categories, custom_categories, verification_status, verified_at, default_meeting_point, default_meeting_note, default_google_maps_url, created_at, updated_at';
+  'id, owner_id, name, slug, bio, photo_url, primary_neighborhood, teaching_categories, custom_categories, social_links, hosts, verification_status, verified_at, default_meeting_point, default_meeting_note, default_google_maps_url, created_at, updated_at';
 
 const supabaseUrl =
   (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';

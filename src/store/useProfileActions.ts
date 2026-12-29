@@ -147,16 +147,37 @@ export function useProfileActions({ setState, stateRef }: Params) {
       }
 
       const normalized: NormalizedStudioProfileInput = {
+        photoUrl: input.photoUrl?.trim() || null,
         name: cleanName,
         bio: input.bio.trim(),
-        primaryNeighborhood: input.primaryNeighborhood.trim() || 'Ari',
-        defaultMeetingPoint: input.defaultMeetingPoint.trim(),
-        defaultGoogleMapsUrl: getSafeGoogleMapsUrl(input.defaultGoogleMapsUrl),
-        defaultMeetingNote: input.defaultMeetingNote.trim(),
-        hostContact: input.hostContact?.trim() || null,
+        address: (input.address ?? input.defaultMeetingPoint ?? '').trim(),
+        primaryNeighborhood: input.primaryNeighborhood.trim() || 'Bangkok',
+        lineOfficialAccount:
+          (input.lineOfficialAccount !== undefined
+            ? input.lineOfficialAccount
+            : input.hostContact
+          )?.trim() || null,
+        socialLinks: Array.isArray(input.socialLinks)
+          ? input.socialLinks.map((link) => link.trim()).filter(Boolean)
+          : [],
         teachingCategories: Array.from(new Set(input.teachingCategories)),
-        customCategories:
-          sanitizeCustomCategories(input.customCategories) ?? [],
+        hosts: Array.isArray(input.hosts) ? input.hosts : [],
+        ...(input.defaultGoogleMapsUrl !== undefined
+          ? {
+              defaultGoogleMapsUrl: getSafeGoogleMapsUrl(
+                input.defaultGoogleMapsUrl,
+              ),
+            }
+          : {}),
+        ...(input.defaultMeetingNote !== undefined
+          ? { defaultMeetingNote: input.defaultMeetingNote.trim() }
+          : {}),
+        ...(input.customCategories !== undefined
+          ? {
+              customCategories:
+                sanitizeCustomCategories(input.customCategories) ?? [],
+            }
+          : {}),
       };
 
       if (!user) {
@@ -167,15 +188,24 @@ export function useProfileActions({ setState, stateRef }: Params) {
       }
 
       const res = await updateStudioProfileService(user.id, {
+        photoUrl: normalized.photoUrl,
         name: normalized.name,
         bio: normalized.bio,
+        address: normalized.address,
         primaryNeighborhood: normalized.primaryNeighborhood,
-        defaultMeetingPoint: normalized.defaultMeetingPoint,
-        defaultGoogleMapsUrl: normalized.defaultGoogleMapsUrl,
-        defaultMeetingNote: normalized.defaultMeetingNote,
-        hostContact: normalized.hostContact,
+        lineOfficialAccount: normalized.lineOfficialAccount,
+        socialLinks: normalized.socialLinks,
         teachingCategories: normalized.teachingCategories,
-        customCategories: normalized.customCategories,
+        hosts: normalized.hosts,
+        ...(normalized.defaultGoogleMapsUrl !== undefined
+          ? { defaultGoogleMapsUrl: normalized.defaultGoogleMapsUrl }
+          : {}),
+        ...(normalized.defaultMeetingNote !== undefined
+          ? { defaultMeetingNote: normalized.defaultMeetingNote }
+          : {}),
+        ...(normalized.customCategories !== undefined
+          ? { customCategories: normalized.customCategories }
+          : {}),
       });
 
       if (res.error || !res.studio) {

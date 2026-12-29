@@ -326,6 +326,14 @@ export interface StudioAddress {
   postalCode: string;
 }
 
+export interface StudioHostMember {
+  id: string;
+  name: string;
+  bio: string;
+  photoUrl?: string;
+  isOwner?: boolean;
+}
+
 export type StudioVerificationStatus =
   | 'unverified'
   | 'pending'
