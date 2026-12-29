@@ -229,24 +229,26 @@ test.describe('The app shell has nothing to scroll (#725)', () => {
       );
       await signIn(page, hostSession);
       await page.goto('/host/studio');
-      await page.getByRole('radio', { name: 'Other', exact: true }).click();
+      await expect(page.locator('#studio-profile-name')).toBeVisible();
       const fields = page.locator(
         'form input:not([type="file"]), form textarea',
       );
-      await expect(
-        page.locator('#studio-profile-custom-neighborhood'),
-      ).toBeVisible();
       await expectStillShell(page, 'studio-loaded');
+      let tested = 0;
       for (let i = 0; i < (await fields.count()); i += 1) {
         const field = fields.nth(i);
         if (!(await field.isVisible()) || !(await field.isEditable())) continue;
+        tested += 1;
         await page.setViewportSize({ width: 390, height: 844 });
         await field.tap();
         await page.setViewportSize({ width: 390, height: 500 });
         // The keyboard handler centres the focused field 300 ms after focus
         await page.waitForTimeout(800);
         await expectStillShell(page, `studio-field-${i}`);
+        // Dismiss any open autocomplete listbox so it does not cover the next field
+        await page.keyboard.press('Escape');
       }
+      expect(tested).toBeGreaterThan(0);
     });
   });
 });
