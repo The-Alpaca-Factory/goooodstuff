@@ -387,6 +387,79 @@ describe('Phase 02 & Phase 03 step interactions', () => {
     expect(text()).toContain('8/8');
   });
 
+  it('shows one named tile per free slot in the photo sheet, and a tap opens the device picker', async () => {
+    await mount('/host/new?step=photos');
+    await press('Add photos');
+    const dialog = el('[role="dialog"]');
+    const tiles = () =>
+      [...dialog.querySelectorAll('button[aria-label^="Add photo "]')].map(
+        (tile) => tile.getAttribute('aria-label'),
+      );
+    expect(dialog.textContent).toContain('0 / 8 photos');
+    expect(tiles()).toHaveLength(8);
+
+    const files = (count: number) =>
+      Array.from(
+        { length: count },
+        (_, idx) => new File(['x'], `${idx}.jpg`, { type: 'image/jpeg' }),
+      );
+    await uploadFiles(files(4));
+    expect(dialog.textContent).toContain('4 / 8 photos');
+    expect(tiles()).toEqual([
+      'Add photo 5',
+      'Add photo 6',
+      'Add photo 7',
+      'Add photo 8',
+    ]);
+
+    const openPicker = vi.spyOn(
+      el<HTMLInputElement>('input[aria-label="Upload workshop photos"]'),
+      'click',
+    );
+    await click(dialog.querySelector('button[aria-label="Add photo 6"]'));
+    expect(openPicker).toHaveBeenCalledTimes(1);
+
+    await uploadFiles(files(6));
+    expect(dialog.textContent).toContain('8 / 8 photos');
+    expect(dialog.textContent).toContain('Maximum 8 photos reached.');
+    expect(tiles()).toEqual([]);
+  });
+
+  it('shows upload progress, notices and errors inside the open photo sheet only', async () => {
+    await mount('/host/new?step=photos');
+    await press('Add photos');
+    const dialog = el('[role="dialog"]');
+    const pending = Promise.withResolvers<{ url: null; error: string }>();
+    mocks.uploadListingAsset.mockReturnValueOnce(pending.promise);
+
+    await uploadFiles(
+      Array.from(
+        { length: 9 },
+        (_, idx) => new File(['x'], `${idx}.jpg`, { type: 'image/jpeg' }),
+      ),
+    );
+    expect(dialog.textContent).toContain('Uploading 8 photos...');
+    expect(dialog.textContent).toContain('You can upload up to 8 photos.');
+
+    await act(async () =>
+      pending.resolve({
+        url: null,
+        error: 'Failed to upload photo to storage.',
+      }),
+    );
+    await settle();
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toBe(
+      'Failed to upload photo to storage.',
+    );
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+
+    await press('Done');
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'Failed to upload photo to storage.',
+    );
+  });
+
   it('supports Per guest / Private group pricing, optional discounts, and Preview Edit jumps', async () => {
     await mount('/host/new?step=pricing');
     expect(stepPanel('pricing').hidden).toBe(false);

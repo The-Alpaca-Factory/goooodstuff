@@ -2,7 +2,6 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import {
   AlertCircle,
   Check,
-  ImagePlus,
   Loader2,
   Plus,
   Star,
@@ -19,6 +18,7 @@ import {
   MAX_LISTING_PHOTOS,
 } from '../../../utils/imageResize';
 import { ListingVideoSection } from '../ListingVideoSection';
+import { PhotoUploadSheet } from './PhotoUploadSheet';
 import {
   clearListingErrors,
   fieldError,
@@ -181,6 +181,33 @@ export function StepPhotosVideo({
             setImages([images[index], ...images.filter((_, i) => i !== index)]);
           };
 
+          const feedback = (
+            <>
+              {selectionNotice && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-950"
+                >
+                  <AlertCircle
+                    size={14}
+                    className="mt-0.5 shrink-0 text-amber-700"
+                    aria-hidden="true"
+                  />
+                  <span>{selectionNotice}</span>
+                </div>
+              )}
+
+              {uploadError && (
+                <p
+                  role="alert"
+                  className="text-[12px] font-semibold text-destructive"
+                >
+                  {hostErrorText(uploadError)}
+                </p>
+              )}
+            </>
+          );
+
           return (
             <div className="space-y-3">
               <input
@@ -331,28 +358,7 @@ export function StepPhotosVideo({
                 </div>
               )}
 
-              {selectionNotice && (
-                <div
-                  role="status"
-                  className="flex items-start gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-950"
-                >
-                  <AlertCircle
-                    size={14}
-                    className="mt-0.5 shrink-0 text-amber-700"
-                    aria-hidden="true"
-                  />
-                  <span>{selectionNotice}</span>
-                </div>
-              )}
-
-              {uploadError && (
-                <p
-                  role="alert"
-                  className="text-[12px] font-semibold text-destructive"
-                >
-                  {hostErrorText(uploadError)}
-                </p>
-              )}
+              {!modalOpen && feedback}
 
               {error && (
                 <p
@@ -364,144 +370,14 @@ export function StepPhotosVideo({
               )}
 
               {modalOpen && (
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="wizard-upload-photos-title"
-                  className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4"
-                >
-                  <div className="w-full max-w-[360px] space-y-4 rounded-2xl bg-card p-4 shadow-xl">
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setModalOpen(false)}
-                        aria-label={t('wizard.photos.closeModal')}
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-foreground transition hover:bg-secondary"
-                      >
-                        <X size={18} aria-hidden="true" />
-                      </button>
-                      <div className="min-w-0 flex-1 text-center">
-                        <h3
-                          id="wizard-upload-photos-title"
-                          className="text-[14px] font-bold text-foreground"
-                        >
-                          {t('wizard.photos.uploadModalTitle')}
-                        </h3>
-                        <p className="text-[12px] text-muted-foreground">
-                          {images.length}/{MAX_LISTING_PHOTOS}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={!canAddMore || isUploading}
-                        onClick={() => fileInputRef.current?.click()}
-                        aria-label={t('wizard.photos.chooseFromDevice')}
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-foreground transition hover:bg-secondary disabled:pointer-events-none disabled:opacity-45"
-                      >
-                        <Plus size={18} aria-hidden="true" />
-                      </button>
-                    </div>
-
-                    <p className="text-center text-[12px] text-muted-foreground">
-                      {t('wizard.photos.uploadModalBody')}
-                    </p>
-
-                    {images.length > 0 ? (
-                      <div className="grid max-h-[280px] grid-cols-2 gap-2 overflow-y-auto">
-                        {images.map((photo, idx) => (
-                          <div
-                            key={`modal-${photo.url.slice(0, 48)}-${idx}`}
-                            className="relative aspect-[4/3] overflow-hidden rounded-xl bg-secondary"
-                          >
-                            <img
-                              src={photo.url}
-                              alt={photo.alt}
-                              className="h-full w-full object-cover"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleRemove(idx)}
-                              aria-label={t('photos.remove', {
-                                number: idx + 1,
-                              })}
-                              className="absolute top-1.5 right-1.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-ink text-ink-foreground transition hover:bg-destructive"
-                            >
-                              <X size={13} aria-hidden="true" />
-                            </button>
-                          </div>
-                        ))}
-                        {canAddMore && (
-                          <button
-                            type="button"
-                            disabled={isUploading}
-                            onClick={() => fileInputRef.current?.click()}
-                            className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl bg-secondary text-foreground transition hover:bg-secondary/80 disabled:pointer-events-none disabled:opacity-45"
-                          >
-                            {isUploading ? (
-                              <Loader2
-                                size={18}
-                                className="animate-spin"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <ImagePlus size={18} aria-hidden="true" />
-                            )}
-                            <span className="text-[12px] font-bold">
-                              {t('wizard.photos.addPhotos')}
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={isUploading}
-                        onClick={() => fileInputRef.current?.click()}
-                        className="flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-secondary/40 px-4 py-8 text-center transition hover:bg-secondary/70 disabled:pointer-events-none disabled:opacity-45"
-                      >
-                        {isUploading ? (
-                          <Loader2
-                            size={22}
-                            className="animate-spin text-foreground"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <ImagePlus
-                            size={22}
-                            className="text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="text-[13px] font-bold text-foreground">
-                          {isUploading
-                            ? t('photos.uploadingCount', {
-                                count: uploadingCount,
-                              })
-                            : t('wizard.photos.chooseFromDevice')}
-                        </span>
-                      </button>
-                    )}
-
-                    <div className="flex items-center justify-between gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        disabled={isUploading || !canAddMore}
-                        onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 bg-card px-4 text-[14px] font-bold text-foreground transition hover:bg-secondary disabled:pointer-events-none disabled:opacity-45"
-                      >
-                        {t('wizard.photos.chooseFromDevice')}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isUploading}
-                        onClick={() => setModalOpen(false)}
-                        className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-brand px-6 text-[14px] font-bold text-brand-foreground transition hover:brightness-[0.98] disabled:pointer-events-none disabled:opacity-45"
-                      >
-                        {t('wizard.photos.closeModal')}
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <PhotoUploadSheet
+                  images={images}
+                  uploadingCount={uploadingCount}
+                  feedback={feedback}
+                  onPick={() => fileInputRef.current?.click()}
+                  onRemove={handleRemove}
+                  onClose={() => setModalOpen(false)}
+                />
               )}
             </div>
           );

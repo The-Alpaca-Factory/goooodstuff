@@ -537,6 +537,8 @@ const th: SameKeys<typeof hostListing> = {
       removePhoto: 'ลบรูปภาพ',
       uploadModalTitle: 'อัปโหลดรูปภาพกิจกรรม',
       uploadModalBody: 'เลือกรูปที่สว่างและชัดเจนเพื่อแสดงสิ่งที่ผู้เข้าร่วมจะได้ทำ',
+      used: '{{used}} / {{max}} รูป',
+      addPhotoSlot: 'เพิ่มรูปที่ {{number}}',
       chooseFromDevice: 'เลือกจากอุปกรณ์',
       closeModal: 'เสร็จสิ้น',
       videoSectionTitle: 'วิดีโอตัวอย่าง (ไม่บังคับ)',
