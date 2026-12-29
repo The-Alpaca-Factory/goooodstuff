@@ -3,6 +3,8 @@ ALTER TABLE public.studios
   ADD COLUMN IF NOT EXISTS social_links text[] NOT NULL DEFAULT '{}',
   ADD COLUMN IF NOT EXISTS hosts jsonb NOT NULL DEFAULT '[]'::jsonb;
 
+GRANT SELECT (photo_url, social_links, hosts) ON public.studios TO anon, authenticated;
+
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'studio-photos',
