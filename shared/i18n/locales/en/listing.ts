@@ -65,7 +65,7 @@ const listing = {
   smallGroup: 'Small group',
   openMaps: 'Open in Google Maps',
   goBack: 'Go back',
-  closeVideo: 'Close video',
+  closeVideo: 'Close post',
   videoTitle: '{{platform}} post',
   sessions: {
     title: 'Upcoming sessions',

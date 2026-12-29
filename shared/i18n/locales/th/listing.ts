@@ -68,7 +68,7 @@ const listing: SameKeys<typeof en> = {
   smallGroup: 'กลุ่มเล็ก',
   openMaps: 'เปิดใน Google Maps',
   goBack: 'ย้อนกลับ',
-  closeVideo: 'ปิดวิดีโอ',
+  closeVideo: 'ปิดโพสต์',
   videoTitle: 'โพสต์จาก {{platform}}',
   sessions: {
     title: 'รอบที่กำลังจะถึง',

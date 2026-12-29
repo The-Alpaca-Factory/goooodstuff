@@ -2,6 +2,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ListingVideoHero } from '../../src/components/listing/ListingVideoHero';
 import { ListingVideoPlayer } from '../../src/components/listing/ListingVideoPlayer';
 import { changeAppLanguage } from '../../src/i18n/i18n';
 import type { ListingVideo } from '../../shared/types';
@@ -38,4 +39,29 @@ describe('ListingVideoPlayer accessible name', () => {
       expect(await playerName(video, language)).toBe(name);
     },
   );
+});
+
+describe('ListingVideoHero close button', () => {
+  afterEach(async () => {
+    await changeAppLanguage('en');
+  });
+
+  it.each([
+    ['en', 'Close post'],
+    ['th', 'ปิดโพสต์'],
+  ] as const)('in %s fits every kind of post', async (language, name) => {
+    await changeAppLanguage(language);
+    const html = renderToStaticMarkup(
+      createElement(ListingVideoHero, {
+        video: TIKTOK,
+        onBack: () => {},
+        onClose: () => {},
+      }),
+    );
+    const page = new DOMParser().parseFromString(html, 'text/html');
+    const names = [...page.querySelectorAll('button')].map((button) =>
+      button.getAttribute('aria-label'),
+    );
+    expect(names[1]).toBe(name);
+  });
 });
