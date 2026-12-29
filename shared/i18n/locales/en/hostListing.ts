@@ -568,6 +568,8 @@ export default {
       uploadModalTitle: 'Upload workshop photos',
       uploadModalBody:
         'Pick bright, clear photos that show what guests will create.',
+      used: '{{used}} / {{max}} photos',
+      addPhotoSlot: 'Add photo {{number}}',
       chooseFromDevice: 'Choose from device',
       closeModal: 'Done',
       videoSectionTitle: 'Optional video preview',
