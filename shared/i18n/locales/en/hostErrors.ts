@@ -43,10 +43,10 @@ export default {
   priceVerify:
     'Your Studio must be verified before publishing a paid workshop. Set price to ฿0 or save as a draft.',
   completeDetails: 'Complete the required workshop details before publishing.',
-  videoLink: 'Paste a TikTok video or Instagram Reel link.',
-  videoNotTikTok: 'That link does not open a TikTok video.',
+  videoLink: 'Paste a TikTok video, TikTok photo post or Instagram Reel link.',
+  videoNotTikTok: 'That link does not open a TikTok video or photo post.',
   videoShortLink:
-    'Could not check this short link. Open it in TikTok, then copy the full video link.',
+    'Could not check this short link. Open it in TikTok, then copy the full link.',
   passedToday: '{{time}} today has already passed.',
   passedOn: '{{time}} on {{date}} has already passed.',
   passedTodayRemove: '{{time}} today has already passed. Remove it to save.',

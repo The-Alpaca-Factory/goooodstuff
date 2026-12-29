@@ -114,7 +114,7 @@ describe('Listing Video in the form', () => {
         { ...validValues, videoUrl: 'https://example.com/x', video: null },
         'paused',
       ).video,
-    ).toBe('Paste a TikTok video or Instagram Reel link.');
+    ).toBe('Paste a TikTok video, TikTok photo post or Instagram Reel link.');
   });
 
   it('accepts no link, or a link that found a video', () => {

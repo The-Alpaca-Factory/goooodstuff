@@ -44,9 +44,9 @@ const th: SameKeys<typeof hostErrors> = {
   priceVerify:
     'สตูดิโอต้องผ่านการตรวจสอบก่อนเผยแพร่กิจกรรมแบบมีค่าใช้จ่าย ตั้งราคาเป็น ฿0 หรือบันทึกเป็นฉบับร่าง',
   completeDetails: 'กรอกข้อมูลกิจกรรมที่จำเป็นให้ครบก่อนเผยแพร่',
-  videoLink: 'วางลิงก์วิดีโอ TikTok หรือ Instagram Reel',
-  videoNotTikTok: 'ลิงก์นี้ไม่ได้เปิดวิดีโอ TikTok',
-  videoShortLink: 'ตรวจลิงก์แบบสั้นนี้ไม่ได้ เปิดใน TikTok แล้วคัดลอกลิงก์วิดีโอแบบเต็ม',
+  videoLink: 'วางลิงก์วิดีโอ TikTok โพสต์รูปภาพ TikTok หรือ Instagram Reel',
+  videoNotTikTok: 'ลิงก์นี้ไม่ได้เปิดวิดีโอหรือโพสต์รูปภาพ TikTok',
+  videoShortLink: 'ตรวจลิงก์แบบสั้นนี้ไม่ได้ เปิดใน TikTok แล้วคัดลอกลิงก์แบบเต็ม',
   passedToday: '{{time}} ของวันนี้ผ่านไปแล้ว',
   passedOn: '{{time}} ของวันที่ {{date}} ผ่านไปแล้ว',
   passedTodayRemove: '{{time}} ของวันนี้ผ่านไปแล้ว ลบออกก่อนบันทึก',

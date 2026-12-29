@@ -8,7 +8,7 @@ export type ResolveTikTokShortLinkResult =
   | { video: null; error: string };
 
 const UNREACHABLE =
-  'Could not check this short link. Open it in TikTok, then copy the full video link.';
+  'Could not check this short link. Open it in TikTok, then copy the full link.';
 
 export async function resolveTikTokShortLink(
   url: string,
@@ -23,7 +23,10 @@ export async function resolveTikTokShortLink(
       return { video: { platform: body.platform, id: body.id }, error: null };
     }
     if (res.status === 422) {
-      return { video: null, error: 'That link does not open a TikTok video.' };
+      return {
+        video: null,
+        error: 'That link does not open a TikTok video or photo post.',
+      };
     }
     return { video: null, error: UNREACHABLE };
   } catch {

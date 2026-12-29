@@ -195,11 +195,16 @@ test.describe('Listing Video (#550)', () => {
 
     await link.fill('https://www.instagram.com/p/C9xYz12AbCd/');
     await expect(
-      page.getByText('Paste a TikTok video or Instagram Reel link.'),
+      page.getByText(
+        'Paste a TikTok video, TikTok photo post or Instagram Reel link.',
+      ),
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Remove video' }),
     ).toHaveCount(0);
+
+    await link.fill(`https://www.tiktok.com/@ari.ceramics/photo/${TIKTOK_ID}`);
+    await expect(page.getByText('TikTok post found')).toBeVisible();
 
     await link.fill('https://www.instagram.com/reel/C9xYz12AbCd/?igsh=abc');
     await expect(page.getByText('Instagram Reel found')).toBeVisible();
