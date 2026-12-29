@@ -17,6 +17,7 @@ import { makeWorkshop } from './fixtures';
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mocks = vi.hoisted(() => ({
+  fetchMyStudio: vi.fn(),
   fetchMyStudioListings: vi.fn(),
   fetchSummaries: vi.fn(),
   toggle: vi.fn(),
@@ -27,6 +28,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../src/services/analytics', () => ({ track: vi.fn() }));
+vi.mock('../../src/services/studioService', () => ({
+  fetchMyStudio: mocks.fetchMyStudio,
+}));
 vi.mock('../../src/services/hostListingsService', () => ({
   fetchMyStudioListings: mocks.fetchMyStudioListings,
   toggleListingStatus: mocks.toggle,
@@ -48,6 +52,7 @@ vi.mock('../../src/store/appStore', () => ({
 vi.mock('../../src/components/NavDrawer', () => ({ NavDrawer: () => null }));
 
 import HostDashboardPage from '../../src/pages/host/HostDashboardPage';
+import HostStudioProfilePage from '../../src/pages/host/HostStudioProfilePage';
 
 const approvedStudio = {
   id: 's1',
@@ -154,7 +159,8 @@ async function settle() {
   });
 }
 
-async function mountDashboard() {
+async function mountRoute(initialPath: string) {
+  currentLocation = initialPath;
   await act(async () =>
     root.render(
       createElement(
@@ -165,13 +171,17 @@ async function mountDashboard() {
           { value: auth },
           createElement(
             MemoryRouter,
-            { initialEntries: ['/host'] },
+            { initialEntries: [initialPath] },
             createElement(
               Routes,
               null,
               createElement(Route, {
                 path: '/host',
                 element: createElement(HostDashboardPage),
+              }),
+              createElement(Route, {
+                path: '/host/studio',
+                element: createElement(HostStudioProfilePage),
               }),
               createElement(Route, {
                 path: '/host/:slug/edit',
@@ -187,6 +197,22 @@ async function mountDashboard() {
       ),
     ),
   );
+  await settle();
+}
+
+async function mountDashboard() {
+  await mountRoute('/host');
+}
+
+async function openCardMenu(title: string) {
+  const card = [...container.querySelectorAll('article')].find((el) =>
+    el.textContent?.includes(title),
+  );
+  const trigger = card?.querySelector<HTMLButtonElement>(
+    '[aria-label="More options"]',
+  );
+  if (!trigger) throw new Error(`More options menu not found for: ${title}`);
+  await act(async () => trigger.click());
   await settle();
 }
 
@@ -233,6 +259,10 @@ beforeEach(() => {
   } as unknown as AuthFakeValue;
 
   for (const m of Object.values(mocks)) m.mockReset();
+  mocks.fetchMyStudio.mockResolvedValue({
+    studio: approvedStudio,
+    error: null,
+  });
   mocks.fetchSummaries.mockResolvedValue({
     summariesByListingId: {},
     error: null,
@@ -406,6 +436,7 @@ describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => 
     }>();
     mocks.duplicate.mockReturnValue(dupRequest.promise);
 
+    await openCardMenu('Wheel Throwing');
     const dupBtn = container.querySelector(
       '[aria-label="Duplicate Wheel Throwing"]',
     ) as HTMLButtonElement;
@@ -413,15 +444,12 @@ describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => 
 
     await act(async () => dupBtn.click());
 
-    expect(dupBtn.disabled).toBe(true);
-    expect(dupBtn.textContent).toContain('Duplicating');
-    expect(
-      (
-        container.querySelector(
-          '[aria-label="Delete Wheel Throwing"]',
-        ) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+    await openCardMenu('Wheel Throwing');
+    const busyDupBtn = container.querySelector(
+      '[aria-label="Duplicate Wheel Throwing"]',
+    ) as HTMLButtonElement;
+    expect(busyDupBtn.disabled).toBe(true);
+    expect(busyDupBtn.textContent).toContain('Duplicating');
     expect(mocks.duplicate).toHaveBeenCalledWith('l-pub', {
       queryClient: client,
       userId: 'u1',
@@ -460,6 +488,7 @@ describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => 
       error: 'Unable to clone workshop right now.',
     });
 
+    await openCardMenu('Wheel Throwing');
     await clickButton('Duplicate Wheel Throwing');
 
     expect(currentLocation).toBe('/host');
@@ -468,6 +497,7 @@ describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => 
     expect(mocks.showToast).toHaveBeenCalledWith(
       'Unable to duplicate workshop.',
     );
+    await openCardMenu('Wheel Throwing');
     expect(
       (
         container.querySelector(
@@ -480,6 +510,7 @@ describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => 
   it('updates DeleteListingModal copy to avoid suggesting pausing', async () => {
     await mountDashboard();
 
+    await openCardMenu('Matcha Bowl Draft');
     await clickButton('Delete Matcha Bowl Draft');
     const dialog = container.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain('draft workshop');
@@ -487,17 +518,12 @@ describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => 
 
     await clickButton('KEEP WORKSHOP');
     expect(container.querySelector('[role="dialog"]')).toBeNull();
-
-    await clickButton('Delete Wheel Throwing');
-    const publishedDialog = container.querySelector('[role="dialog"]');
-    expect(publishedDialog?.textContent).toContain('published workshop');
-    expect(publishedDialog?.textContent).not.toMatch(/pause/i);
   });
 
   it('names what blocks a delete and offers no delete button (#693)', async () => {
     mocks.fetchSummaries.mockResolvedValue({
       summariesByListingId: {
-        'l-pub': {
+        'l-ready': {
           pendingSlipsCount: 1,
           refundPendingCount: 2,
           upcomingConfirmedCount: 1,
@@ -507,7 +533,8 @@ describe('HostDashboardPage: 1-tap Duplicate & Delete modal copy (#195)', () => 
     });
     await mountDashboard();
 
-    await clickButton('Delete Wheel Throwing');
+    await openCardMenu('Matcha Bowl Draft');
+    await clickButton('Delete Matcha Bowl Draft');
     const text = container.querySelector('[role="dialog"]')?.textContent;
     expect(text).toContain('You cannot delete this workshop yet');
     expect(text).toContain('1 booking waits for verification');
@@ -540,11 +567,17 @@ describe('HostDashboardPage: share a Listing schedule (#807)', () => {
   async function shareWith(stub: Record<string, unknown>) {
     vi.stubGlobal('navigator', stub);
     await mountDashboard();
+    await openCardMenu('Wheel Throwing');
     await clickButton(label);
   }
 
   it('shows one share button, on the Listing with upcoming Sessions', async () => {
     await mountDashboard();
+    await openCardMenu('Wheel Throwing');
+    expect(
+      container.querySelectorAll('[aria-label^="Share the schedule"]'),
+    ).toHaveLength(1);
+    await openCardMenu('Matcha Bowl Draft');
     expect(
       container.querySelectorAll('[aria-label^="Share the schedule"]'),
     ).toHaveLength(1);
@@ -596,7 +629,7 @@ async function shareStudioLink() {
   await clickButton('Share link');
 }
 
-describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
+describe('HostStudioProfilePage: share the Studio Schedule (#808)', () => {
   const label = 'Share the Studio Schedule';
   const url = `${window.location.origin}/studios/ari-clay-studio`;
   const paidWorkshop: Listing = { ...publishedWorkshop, price: 900 };
@@ -606,13 +639,15 @@ describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
   const shareButton = () =>
     container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
 
-  async function mountWith(listings: Listing[], studio = approvedStudio) {
+  async function mountStudioWith(listings: Listing[], studio = approvedStudio) {
+    auth = { ...auth, dbStudio: studio } as AuthFakeValue;
+    mocks.fetchMyStudio.mockResolvedValue({ studio, error: null });
     mocks.fetchMyStudioListings.mockResolvedValue({
       studio,
       listings,
       error: null,
     });
-    await mountDashboard();
+    await mountRoute('/host/studio');
   }
 
   it.each([
@@ -620,7 +655,7 @@ describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
     ['a Free Listing while unverified', publishedWorkshop, unverifiedStudio],
     ['a Paid Listing while approved', paidWorkshop, approvedStudio],
   ])('shows the icon with %s', async (_name, listing, studio) => {
-    await mountWith([listing], studio);
+    await mountStudioWith([listing], studio);
     expect(shareButton()).not.toBeNull();
   });
 
@@ -629,15 +664,14 @@ describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
     ['no Listings', [], approvedStudio],
     ['only Paid Listings while not approved', [paidWorkshop], unverifiedStudio],
   ])('hides the icon with %s', async (_name, listings, studio) => {
-    await mountWith(listings, studio);
-    expect(container.querySelector('a[href="/host/studio"]')).not.toBeNull();
+    await mountStudioWith(listings, studio);
     expect(shareButton()).toBeNull();
   });
 
-  it('shares the Studio Schedule URL with the Studio name and stays on Host Studio', async () => {
+  it('shares the Studio Schedule URL with the Studio name and stays on Studio Profile', async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { share });
-    await mountWith([publishedWorkshop]);
+    await mountStudioWith([publishedWorkshop]);
     expect(shareButton()?.closest('a')).toBeNull();
 
     await shareStudioLink();
@@ -647,13 +681,13 @@ describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
       target: 'studio',
       result: 'shared',
     });
-    expect(currentLocation).toBe('/host');
+    expect(currentLocation).toBe('/host/studio');
   });
 
   it('opens a menu first and shares nothing yet (#847)', async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { share });
-    await mountWith([publishedWorkshop]);
+    await mountStudioWith([publishedWorkshop]);
 
     await clickButton(label);
 
@@ -668,7 +702,7 @@ describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
   it('copies the URL when there is no share sheet', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    await mountWith([publishedWorkshop]);
+    await mountStudioWith([publishedWorkshop]);
 
     await shareStudioLink();
 
@@ -679,20 +713,28 @@ describe('HostDashboardPage: share the Studio Schedule (#808)', () => {
   it('shows the URL when it cannot be copied', async () => {
     const writeText = vi.fn().mockRejectedValue(new Error('denied'));
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    await mountWith([publishedWorkshop]);
+    await mountStudioWith([publishedWorkshop]);
 
     await shareStudioLink();
 
     expect(container.textContent).toContain(url);
   });
 
-  it('opens the Studio profile from the rest of the card', async () => {
-    await mountWith([publishedWorkshop]);
+  it('opens the Studio profile from the Studio card on the dashboard', async () => {
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [publishedWorkshop],
+      error: null,
+    });
+    await mountDashboard();
     await act(async () =>
       container
         .querySelector<HTMLAnchorElement>('a[href="/host/studio"]')
         ?.click(),
     );
-    expect(currentLocation).toBe('/host/studio');
+    await settle();
+    expect(container.querySelector('h1')?.textContent).toContain(
+      'Studio Profile',
+    );
   });
 });

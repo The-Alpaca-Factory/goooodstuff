@@ -269,7 +269,7 @@ test.describe('Studio Schedule (#806)', () => {
     await page.locator('#login-password').fill(password);
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await expect(page).not.toHaveURL(/\/login/);
-    await page.goto('/host');
+    await page.goto('/host/studio');
 
     await page
       .getByRole('button', { name: 'Share the Studio Schedule' })
@@ -338,7 +338,7 @@ test.describe('Studio Schedule (#806)', () => {
     await page.locator('#login-password').fill(password);
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await expect(page).not.toHaveURL(/\/login/);
-    await page.goto('/host');
+    await page.goto('/host/studio');
     await page
       .getByRole('button', { name: 'Share the Studio Schedule' })
       .click();
@@ -429,7 +429,7 @@ test.describe('Studio Schedule (#806)', () => {
       await page.locator('#login-password').fill(password);
       await page.getByRole('button', { name: 'Log in', exact: true }).click();
       await expect(page).not.toHaveURL(/\/login/);
-      await page.goto('/host');
+      await page.goto('/host/studio');
       await page
         .getByRole('button', { name: 'Share the Studio Schedule' })
         .click();
@@ -525,7 +525,7 @@ test.describe('Studio Schedule (#806)', () => {
     const sheet = page.getByRole('dialog');
     const image = sheet.getByRole('img').first();
     const openImage = async () => {
-      await page.goto('/host');
+      await page.goto('/host/studio');
       await page
         .getByRole('button', { name: 'Share the Studio Schedule' })
         .click();
