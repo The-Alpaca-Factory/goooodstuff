@@ -69,7 +69,7 @@ const listing: SameKeys<typeof en> = {
   openMaps: 'เปิดใน Google Maps',
   goBack: 'ย้อนกลับ',
   closeVideo: 'ปิดวิดีโอ',
-  videoTitle: 'วิดีโอจาก {{platform}}',
+  videoTitle: 'โพสต์จาก {{platform}}',
   sessions: {
     title: 'รอบที่กำลังจะถึง',
     timezone: 'เวลากรุงเทพฯ (ICT)',
