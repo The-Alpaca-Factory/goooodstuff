@@ -164,7 +164,7 @@ test.describe('Listing Video (#550)', () => {
     expect(hasHorizontalScroll).toBe(false);
 
     await play.click();
-    const player = page.locator('iframe[title="TikTok video"]');
+    const player = page.locator('iframe[title="TikTok post"]');
     await expect(player).toHaveAttribute(
       'src',
       `https://www.tiktok.com/player/v1/${TIKTOK_ID}?autoplay=1&rel=0`,
