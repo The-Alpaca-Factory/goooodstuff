@@ -83,7 +83,10 @@ export async function handleResolveListingVideo(
     return apiError('Could not reach TikTok', 502);
   }
   if (!id) {
-    return apiError('That link does not open a TikTok video', 422);
+    return apiError(
+      'That link does not open a TikTok video or photo post',
+      422,
+    );
   }
   return jsonResponse({ platform: 'tiktok' as const, id });
 }

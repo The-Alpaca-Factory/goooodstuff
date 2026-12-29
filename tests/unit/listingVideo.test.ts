@@ -16,8 +16,10 @@ describe('parseListingVideoUrl', () => {
     `tiktok.com/@ari/video/${TIKTOK_ID}/`,
     `https://m.tiktok.com/v/${TIKTOK_ID}.html`,
     `https://www.tiktok.com/video/${TIKTOK_ID}`,
+    `https://www.tiktok.com/@ari.ceramics/photo/${TIKTOK_ID}`,
+    `https://www.tiktok.com/@ari/photo/${TIKTOK_ID}?_r=1&_t=abc`,
     `  https://www.tiktok.com/@ari/video/${TIKTOK_ID}  `,
-  ])('reads a TikTok video ID from %s', (url) => {
+  ])('reads a TikTok post ID from %s', (url) => {
     expect(parseListingVideoUrl(url)).toEqual({
       kind: 'video',
       video: { platform: 'tiktok', id: TIKTOK_ID },
@@ -54,7 +56,9 @@ describe('parseListingVideoUrl', () => {
     'https://www.instagram.com/p/C9xYz12AbCd/',
     'https://www.instagram.com/ari.ceramics/',
     'https://www.tiktok.com/@ari.ceramics',
-    'https://www.tiktok.com/@ari/photo/7312345678901234567',
+    'https://www.tiktok.com/@ari/photo/abc',
+    'https://www.tiktok.com/@ari/photo/7312345678901234567/extra',
+    'https://www.tiktok.com/@ari/photo',
     'https://www.youtube.com/shorts/abc123',
     'https://evil.example/www.tiktok.com/@ari/video/7312345678901234567',
     'https://www.tiktok.com.evil.example/@ari/video/7312345678901234567',
