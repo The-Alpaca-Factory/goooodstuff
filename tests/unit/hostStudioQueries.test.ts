@@ -478,8 +478,12 @@ describe('Host Studio: Dashboard on queries', () => {
   });
 
   it('removes a deleted Listing and refreshes Discover', async () => {
+    mocks.fetchMyStudioListings.mockResolvedValue(
+      listingsOk([{ ...listingA, status: 'paused' }, listingB]),
+    );
     await mount('/host');
     mocks.remove.mockResolvedValue({ error: null });
+    await click('More options');
     await click('Delete Clay A');
     await click('DELETE WORKSHOP');
     expect(text()).not.toContain('Clay A');
@@ -843,13 +847,13 @@ describe('Host Studio: failed booking summaries on a revisit', () => {
       error: null,
     });
     await mount('/host');
-    expect(text()).toContain('7 guests booked');
+    expect(text()).toContain('7/8');
     mocks.fetchSummaries.mockResolvedValue({
       summariesByListingId: {},
       error: 'down',
     });
     await refresh();
-    expect(text()).not.toContain('7 guests booked');
+    expect(text()).not.toContain('7/8');
   });
 });
 

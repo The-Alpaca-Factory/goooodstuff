@@ -614,9 +614,17 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     // 2. Host Verification via /admin
     // -------------------------------------------------------------------------
     await hostPage.goto('/host');
+    const studioProfileLink = hostPage.getByRole('link', {
+      name: new RegExp(studioName),
+    });
+    await expect(studioProfileLink).toBeVisible();
+    await expect(studioProfileLink.getByText('Pending')).toBeVisible();
+    await studioProfileLink.click();
+    await expect(hostPage).toHaveURL(/\/host\/studio$/);
+    await expect(hostPage.getByText('Verification in review')).toBeVisible();
     await expect(
       hostPage.getByText(
-        /Host Verification pending — you can publish free \(฿0\) workshops now/i,
+        /Our team is reviewing your Studio\. You can publish free workshops now/i,
       ),
     ).toBeVisible();
 

@@ -110,3 +110,46 @@ export function getLiveGuestMetrics(
     overdueSlipsCount: liveSummary?.overdueSlipsCount ?? 0,
   };
 }
+
+export function getListingTotalCapacity(listing: Listing): number {
+  const activeSessions = (listing.sessions ?? []).filter(
+    (s) => s.status !== 'cancelled',
+  );
+  if (activeSessions.length > 0) {
+    return activeSessions.reduce((sum, s) => sum + (s.capacity || 0), 0);
+  }
+  return Math.max(0, listing.maxGroupSize || 0);
+}
+
+export function isListingPast(
+  listing: Listing,
+  now: number = Date.now(),
+): boolean {
+  if (listing.status === 'paused') return false;
+  const activeSessions = (listing.sessions ?? []).filter(
+    (s) => s.status !== 'cancelled',
+  );
+  if (activeSessions.length > 0) {
+    return activeSessions.every((s) => {
+      const endMs = Date.parse(s.endsAt || s.startsAt);
+      return !Number.isNaN(endMs) && endMs < now;
+    });
+  }
+  return false;
+}
+
+export function getListingCardSlot(
+  listing: Listing,
+): { dateIso: string; time: string } | null {
+  if (listing.nextSlot) {
+    return listing.nextSlot;
+  }
+  const activeSessions = (listing.sessions ?? []).filter(
+    (s) => s.status !== 'cancelled',
+  );
+  if (activeSessions.length === 0) return null;
+  const latest = activeSessions.reduce((best, s) =>
+    Date.parse(s.startsAt) > Date.parse(best.startsAt) ? s : best,
+  );
+  return { dateIso: latest.dateIso, time: latest.startTime };
+}

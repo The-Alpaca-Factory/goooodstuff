@@ -26,6 +26,16 @@ const th: SameKeys<typeof hostDashboard> = {
     policyFree24: 'ยกเลิกฟรีก่อนเริ่ม >24 ชม.',
     promptPay: 'QR พร้อมเพย์',
     shareScheduleNamed: 'แชร์ตารางรอบของ {{title}}',
+    markAsFull: 'ทำเครื่องหมายว่าเต็ม',
+    moreOptions: 'ตัวเลือกเพิ่มเติม',
+    menu: {
+      viewWorkshop: 'ดูกิจกรรม',
+      viewGuests: 'ดูผู้เข้าร่วม',
+      viewPayment: 'ดูการชำระเงิน',
+      share: 'แชร์',
+      duplicate: 'ทำสำเนา',
+      delete: 'ลบ',
+    },
   },
   delete: {
     dialog: 'ยืนยันการลบกิจกรรม',
@@ -110,8 +120,20 @@ const th: SameKeys<typeof hostDashboard> = {
     published: 'เผยแพร่แล้ว',
     drafts: 'ฉบับร่าง',
   },
+  empty: {
+    sectionTitle: 'กิจกรรมของคุณ',
+  },
+  fab: {
+    createWorkshop: 'สร้างกิจกรรม',
+  },
   openMenu: 'เปิดเมนู',
   title: 'โฮสต์สตูดิโอ',
+  studioStatus: {
+    approved: 'ผ่านการตรวจสอบ',
+    unverified: 'ยังไม่ได้ตรวจสอบ',
+    pending: 'รอตรวจสอบ',
+    rejected: 'ไม่ผ่านการตรวจสอบ',
+  },
   new: 'สร้าง',
   bangkok: 'กรุงเทพฯ',
   studioLine: '{{neighborhood}} · โปรไฟล์สตูดิโอ',

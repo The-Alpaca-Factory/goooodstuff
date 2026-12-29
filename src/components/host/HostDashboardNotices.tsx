@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useHostTranslation } from '../../i18n/useHostTranslation';
+import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 
 export function VerificationOptionalNotice() {
   const { t } = useHostTranslation();
@@ -193,44 +194,36 @@ export function HostStudioOnboardingPrompt() {
 
 export function HostFirstListingPrompt() {
   const { t } = useHostTranslation();
+  const { t: tDashboard } = useHostDashboardTranslation();
   return (
-    <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-2">
-      <div className="w-full rounded-[32px] border border-border bg-secondary/45 px-6 py-9 text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-foreground">
-          <Sparkles size={12} />
-          {t('prompt.crmBadge')}
-        </span>
+    <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-6">
+      <h2 className="text-[16px] font-bold leading-[22px] tracking-[-0.1px] text-foreground">
+        {tDashboard('empty.sectionTitle')}
+      </h2>
 
-        <div className="relative mx-auto mt-6 flex h-20 w-20 items-center justify-center rounded-[26px] bg-ink text-brand shadow-md">
-          <Store size={32} strokeWidth={1.8} />
+      <div className="flex w-full flex-col items-center rounded-[32px] border border-border bg-secondary px-6 py-9 text-center">
+        <div className="relative mt-6 flex h-20 w-20 items-center justify-center rounded-[26px] border border-border bg-background text-foreground shadow-md">
+          <Store size={32} strokeWidth={1.8} aria-hidden="true" />
           <span
             aria-hidden="true"
-            className="absolute -bottom-1.5 -right-1.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-brand text-brand-foreground shadow-xs"
+            className="absolute -bottom-1.5 -right-1.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-brand text-brand-foreground"
           >
             <Plus size={14} strokeWidth={3} />
           </span>
         </div>
 
-        <h2 className="gs-title mt-6 text-[32px] leading-[1.04] text-foreground">
+        <h3 className="gs-title mt-6 text-[32px] leading-[34px] tracking-[-0.32px] text-foreground">
           {t('prompt.firstTitle')}
-        </h2>
-        <p className="mx-auto mt-3 max-w-[285px] text-[14px] leading-relaxed text-muted-foreground">
+        </h3>
+        <p className="mt-3 text-[14px] leading-[22px] text-muted-foreground">
           {t('prompt.firstBody')}
         </p>
 
         <Link
           to="/host/new"
-          className="gs-btn mt-7 w-full bg-brand px-6 text-brand-foreground shadow-sm hover:brightness-[0.98]"
+          className="gs-btn mt-7 h-[56px] w-full rounded-3xl bg-brand px-6 text-[15px] font-bold uppercase tracking-[0.08em] text-brand-foreground shadow-sm hover:brightness-[0.98]"
         >
           {t('prompt.createWorkshop')}
-        </Link>
-
-        <Link
-          to="/discover"
-          className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-bold text-foreground/80 transition hover:text-foreground"
-        >
-          <span>{t('prompt.exploreDiscover')}</span>
-          <ArrowRight size={14} />
         </Link>
       </div>
     </div>

@@ -163,6 +163,10 @@ describe('Host actions drop the cached Listing page copy', () => {
       'deleting',
       '/host',
       async (app) => {
+        backend.status = 'paused';
+        await app.go('/discover');
+        await app.go('/host');
+        await app.click('More options');
         await app.click('Delete Pottery Night');
         await app.click('DELETE WORKSHOP');
       },

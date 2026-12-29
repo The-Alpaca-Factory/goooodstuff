@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronRight, Menu, Plus, Share2, Store } from 'lucide-react';
+import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
 import { invalidateListingCache } from '../../services/listingPrefetch';
 import { useAppStore } from '../../store/appStore';
 import { useAuthSession } from '../../store/auth';
@@ -23,16 +23,11 @@ import {
 import { NavDrawer } from '../../components/NavDrawer';
 import { DeleteListingModal } from '../../components/host/DeleteListingModal';
 import { HostListingCard } from '../../components/host/HostListingCard';
-import { ShareFallbackLink } from '../../components/host/ShareFallbackLink';
-import { ScheduleShareSheet } from '../../components/host/ScheduleShareSheet';
 import {
   ActionErrorNotice,
   HostFirstListingPrompt,
   HostSignInPrompt,
   HostStudioOnboardingPrompt,
-  VerificationOptionalNotice,
-  VerificationPendingNotice,
-  VerificationRejectedNotice,
 } from '../../components/host/HostDashboardNotices';
 import { NotificationBell } from '../../components/notifications/NotificationBell';
 import { InstallCard } from '../../components/install/InstallCard';
@@ -47,17 +42,10 @@ import {
 } from '../../utils/hostDashboardMetrics';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
 import type { Listing } from '../../../shared/types';
-import {
-  canShareListingSchedule,
-  canShareStudioSchedule,
-} from '../../utils/listingSchedule';
-import {
-  getListingPath,
-  getStudioSchedulePath,
-} from '../../../shared/utils/navigation';
+import { canShareListingSchedule } from '../../utils/listingSchedule';
+import { getListingPath } from '../../../shared/utils/navigation';
 import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslation';
 import { hostErrorText } from '../../i18n/hostText';
-import { useNeighborhoodLabel } from '../../i18n/useLabels';
 import { usePageTitle } from '../../hooks/usePageTitle';
 
 interface DashboardErrorState {
@@ -80,7 +68,7 @@ export default function HostDashboardPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
+    <div className="relative flex min-h-0 flex-1 flex-col bg-background">
       <UserDashboard key={userKey} onOpenMenu={() => setDrawerOpen(true)} />
       {/* Outside the key: a visitor's feedback text must survive a sign-in */}
       <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
@@ -93,7 +81,6 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { t } = useHostDashboardTranslation();
   usePageTitle(t('title'));
   const { share, fallback } = useShareSchedule();
-  const neighborhoodName = useNeighborhoodLabel();
   const { user, authLoading, getUserId } = useAuthSession();
   const dbStudio = useOwnDbStudio();
   const location = useLocation();
@@ -104,8 +91,6 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
     ),
   );
 
-  const [shareSheetOpen, setShareSheetOpen] = useState(false);
-  const closeShareSheet = useCallback(() => setShareSheetOpen(false), []);
   const [filter, setFilter] = useState<HostStatusFilter>('all');
   const [listingToDelete, setListingToDelete] = useState<Listing | null>(null);
 
@@ -312,113 +297,66 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
     !loading && !authLoading && !needsAuth && !needsStudioOnboarding;
   const hasStudio = Boolean(studio);
   const studioDisplayName = studio?.name;
-  const studioNeighborhood = studio?.primary_neighborhood;
   const effectiveStatus = studio?.verification_status ?? 'unverified';
   const statusBadge = getStatusBadgeConfig(effectiveStatus);
-  const studioSchedulePath =
-    studio?.slug &&
-    canShareStudioSchedule(dbListings, studio.verification_status)
-      ? getStudioSchedulePath(studio.slug)
-      : null;
 
   return (
     <>
-      <header className="relative flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
+      <header className="relative flex shrink-0 items-center justify-between px-6 pb-3 pt-5">
         <button
           type="button"
           onClick={onOpenMenu}
           aria-label={t('openMenu')}
           className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95"
         >
-          <Menu size={20} />
+          <Menu size={20} aria-hidden="true" />
         </button>
 
-        <h1 className="gs-title text-[26px] text-foreground">{t('title')}</h1>
+        <h1 className="gs-title text-[26px] leading-[27px] tracking-[-0.26px] text-foreground">
+          {t('title')}
+        </h1>
 
-        <div className="flex items-center gap-2">
+        {user ? (
           <NotificationBell from="/host" />
-          <Link
-            to={needsStudioOnboarding ? '/onboarding/host' : '/host/new'}
-            className="inline-flex h-10 items-center gap-1 rounded-full bg-brand px-3.5 text-[12px] font-extrabold uppercase tracking-wider text-brand-foreground shadow-xs transition hover:brightness-95 active:scale-95"
-          >
-            <Plus size={15} strokeWidth={2.75} />
-            <span>{t('new')}</span>
-          </Link>
-        </div>
+        ) : (
+          <div className="h-10 w-10 shrink-0" aria-hidden="true" />
+        )}
       </header>
 
       {isDashboardReady && (
-        <div className="shrink-0 px-5 pb-2.5">
-          {/* The Link's overlay makes the whole card open the profile, so the share button is its sibling */}
-          <div className="relative flex items-center gap-1.5 rounded-2xl border border-border bg-card px-3.5 py-2.5 transition hover:bg-secondary/50 has-[a:active]:scale-[0.99]">
-            <Link
-              to="/host/studio"
-              className="flex min-w-0 flex-1 items-center justify-between gap-3 after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ink"
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
-                  <Store size={17} strokeWidth={2} aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-bold text-foreground">
-                    {studioDisplayName}
-                  </p>
-                  <p className="truncate text-[11.5px] font-medium text-muted-foreground">
-                    {hasStudio
-                      ? t('studioLine', {
-                          neighborhood: studioNeighborhood
-                            ? neighborhoodName(studioNeighborhood)
-                            : t('bangkok'),
-                        })
-                      : t('setUpStudio')}
-                  </p>
-                </div>
+        <div className="shrink-0 px-6 pb-2.5 pt-3">
+          <Link
+            to="/host/studio"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-2.5 transition hover:bg-secondary/50 active:scale-[0.99]"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
+                <Store size={24} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                {hasStudio && (
+                  <span
+                    className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[13px] font-semibold leading-4 tracking-[0.1px] ${statusBadge.className}`}
+                  >
+                    {t(`studioStatus.${effectiveStatus}`)}
+                  </span>
+                )}
+                <p className="w-full truncate text-[16px] font-bold leading-[22px] tracking-[-0.1px] text-foreground">
+                  {studioDisplayName ?? t('setUpStudio')}
+                </p>
               </div>
-              {hasStudio && (
-                <span
-                  className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${statusBadge.className}`}
-                >
-                  {t(`host:status.${effectiveStatus}`)}
-                </span>
-              )}
-            </Link>
-            {studioSchedulePath && (
-              <button
-                type="button"
-                onClick={() => setShareSheetOpen(true)}
-                aria-haspopup="dialog"
-                aria-label={t('shareStudioSchedule')}
-                className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-secondary active:scale-95 after:absolute after:-inset-1.5 after:rounded-full"
-              >
-                <Share2 size={14} aria-hidden="true" />
-              </button>
-            )}
+            </div>
             <ChevronRight
-              size={16}
-              className="shrink-0 text-muted-foreground"
+              size={24}
+              className="shrink-0 text-foreground"
               aria-hidden="true"
             />
-          </div>
-          {studioSchedulePath && fallback?.path === studioSchedulePath && (
-            <ShareFallbackLink url={fallback.url} />
-          )}
+          </Link>
         </div>
       )}
 
-      {shareSheetOpen && studioSchedulePath && studio?.slug && (
-        <ScheduleShareSheet
-          slug={studio.slug}
-          studioId={studio.id}
-          userId={userId}
-          onShareLink={() =>
-            void share('studio', studio.name, studioSchedulePath)
-          }
-          onClose={closeShareSheet}
-        />
-      )}
-
       {isDashboardReady && hasStudio && justOnboarded && (
-        <div className="shrink-0 px-5">
+        <div className="shrink-0 px-6">
           <InstallCard surface="host_studio" flag="justOnboarded" />
           <PushCard
             surface="host_studio"
@@ -429,18 +367,6 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
             }}
           />
         </div>
-      )}
-
-      {isDashboardReady && hasStudio && effectiveStatus === 'unverified' && (
-        <VerificationOptionalNotice />
-      )}
-
-      {isDashboardReady && hasStudio && effectiveStatus === 'pending' && (
-        <VerificationPendingNotice />
-      )}
-
-      {isDashboardReady && hasStudio && effectiveStatus === 'rejected' && (
-        <VerificationRejectedNotice rejectionNote={studio?.rejection_note} />
       )}
 
       {shownError && (
@@ -464,9 +390,9 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
         <HostFirstListingPrompt />
       ) : (
         <>
-          <div className="shrink-0 px-5 pb-3 pt-1">
+          <div className="shrink-0 px-6 pb-3 pt-1">
             <div
-              className="grid grid-cols-3 rounded-full border border-border bg-white p-1"
+              className="flex h-[52px] w-full items-center rounded-full border border-border bg-secondary p-1"
               role="tablist"
               aria-label={t('filterLabel')}
             >
@@ -479,18 +405,18 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilter(id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-full border py-2 text-[13px] font-bold transition ${
+                    className={`flex h-full min-h-[44px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[14px] font-semibold leading-5 transition ${
                       active
-                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-foreground)] shadow-xs'
-                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                        ? 'bg-ink text-ink-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     <span>{label}</span>
                     <span
-                      className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${
+                      className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-[10px] ${
                         active
                           ? 'bg-brand text-brand-foreground'
-                          : 'bg-secondary text-foreground'
+                          : 'bg-background text-foreground'
                       }`}
                     >
                       {count}
@@ -501,7 +427,7 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1">
+          <div className="flex-1 overflow-y-auto px-6 pb-24 pt-1">
             {filteredListings.length === 0 ? (
               <div className="mt-6 rounded-3xl border border-dashed border-border bg-secondary/40 px-6 py-10 text-center">
                 <p className="gs-title text-[24px] text-foreground">
@@ -557,6 +483,14 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
               </div>
             )}
           </div>
+
+          <Link
+            to="/host/new"
+            className="absolute bottom-5 right-5 z-10 inline-flex h-12 items-center gap-2 rounded-full bg-brand px-5 text-[13px] font-bold uppercase tracking-[0.06em] text-brand-foreground shadow-lg transition hover:brightness-95 active:scale-95"
+          >
+            <Plus size={18} strokeWidth={2.75} aria-hidden="true" />
+            <span>{t('fab.createWorkshop')}</span>
+          </Link>
         </>
       )}
 

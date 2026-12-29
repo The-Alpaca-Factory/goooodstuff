@@ -65,7 +65,7 @@ vi.mock('../../src/services/hostListingsService', async (orig) => ({
     },
     listings:
       mocks.userId === 'a'
-        ? [makeWorkshop({ id: 'l1', title: 'Listing of A' })]
+        ? [makeWorkshop({ id: 'l1', title: 'Listing of A', status: 'paused' })]
         : [],
     error: null,
   }),
@@ -305,6 +305,7 @@ describe('Host dashboard', () => {
   async function openDialog() {
     page = HostDashboardPage;
     await render(auth('a'));
+    await click(button('More options'));
     await click(button('Delete Listing of A'));
     expect(dialog()?.textContent).toContain('Listing of A');
   }
