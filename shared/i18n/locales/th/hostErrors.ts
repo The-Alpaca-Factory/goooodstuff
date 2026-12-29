@@ -4,6 +4,11 @@ import type { SameKeys } from '../shape';
 const th: SameKeys<typeof hostErrors> = {
   general: 'เกิดข้อผิดพลาด กรุณาลองอีกครั้ง',
   studioName: 'กรุณากรอกชื่อสตูดิโอ',
+  studioBioTooLong: 'รายละเอียดสตูดิโอต้องยาวไม่เกิน 300 ตัวอักษร',
+  socialLinkInvalid:
+    'กรุณากรอกลิงก์เว็บไซต์หรือโซเชียลมีเดียที่ขึ้นต้นด้วย https:// หรือ http://',
+  hostBioTooLong: 'ข้อมูลเกี่ยวกับโฮสต์ต้องยาวไม่เกิน 300 ตัวอักษร',
+  studioPhotoUpload: 'อัปโหลดรูปภาพไม่สำเร็จ กรุณาลองอีกครั้ง',
   studioNeighborhood: 'กรุณาเลือกหรือกรอกย่านของสตูดิโอ',
   mapsLink:
     'กรุณากรอกลิงก์ Google Maps แบบ https:// ให้ถูกต้อง (เช่น https://maps.app.goo.gl/...)',

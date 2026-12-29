@@ -13,7 +13,10 @@ import {
   buildInitialStudioProfileForm,
   getSafeGoogleMapsUrl,
   getStudioVerificationNotice,
+  HOST_BIO_MAX_LENGTH,
   normalizeStudioProfileInput,
+  STUDIO_BIO_MAX_LENGTH,
+  STUDIO_CATEGORY_OPTIONS,
   validateStudioProfileForm,
   type StudioProfileFormValues,
 } from '../../src/utils/studioProfile';
@@ -40,15 +43,23 @@ function makeFormValues(
   overrides: Partial<StudioProfileFormValues> = {},
 ): StudioProfileFormValues {
   return {
+    photoUrl: '',
     name: 'Ari Clay',
     bio: '',
+    address: '',
     primaryNeighborhood: 'Ari',
-    defaultMeetingPoint: '',
-    defaultGoogleMapsUrl: '',
-    defaultMeetingNote: '',
-    hostContact: '',
+    lineOfficialAccount: '',
+    socialLinks: [''],
     teachingCategories: [],
-    customCategoriesText: '',
+    hosts: [
+      {
+        id: 'owner',
+        name: 'Ploy',
+        bio: '',
+        photoUrl: '',
+        isOwner: true,
+      },
+    ],
     ...overrides,
   };
 }
@@ -58,10 +69,14 @@ function makeStudioRow(overrides: Partial<StudioRow> = {}): StudioRow {
     id: 'studio-1',
     owner_id: 'user-1',
     name: 'Ari Clay Collective',
+    slug: 'ari-clay-collective',
     bio: 'Sunlit stoneware studio in Ari.',
+    photo_url: null,
     primary_neighborhood: 'Ari',
     teaching_categories: ['Craft', 'Culture'],
     custom_categories: ['Wheel Throwing', 'Glazing'],
+    social_links: [],
+    hosts: [],
     verification_status: 'unverified',
     verification_link: null,
     verification_note: null,
@@ -79,104 +94,175 @@ function makeStudioRow(overrides: Partial<StudioRow> = {}): StudioRow {
 }
 
 describe('studioProfile helpers', () => {
+  it('exports bio limits and the 7 studio category options', () => {
+    expect(STUDIO_BIO_MAX_LENGTH).toBe(300);
+    expect(HOST_BIO_MAX_LENGTH).toBe(300);
+    expect(STUDIO_CATEGORY_OPTIONS).toEqual([
+      'Craft',
+      'Food',
+      'Wellness',
+      'Outdoor',
+      'Culture',
+      'Social',
+      'Kids',
+    ]);
+  });
+
   it('builds initial form values from studio when present', () => {
-    const profile = makeProfile({
-      studioName: 'Old Local Name',
-      savedAreas: ['Thonglor'],
-      defaultMeetingPoint: 'Old local venue',
-      defaultGoogleMapsUrl: 'https://maps.app.goo.gl/old',
-      hostContact: '@oldlocal',
-    });
     const studio = makeStudioRow({
+      photo_url: '  https://cdn.example.com/studio.jpg  ',
       name: '  Ari Clay Studio  ',
       bio: '  Handbuilt ceramics  ',
       primary_neighborhood: 'Sathorn',
       default_meeting_point: '  Ari Clay Studio, Soi Ari 4  ',
-      default_google_maps_url: '  https://maps.app.goo.gl/ariclay  ',
-      default_meeting_note: '  2nd floor above matcha cafe  ',
       host_contact: '  @ariclay  ',
+      social_links: [
+        '  https://instagram.com/ariclay  ',
+        '',
+        'https://instagram.com/ariclay',
+        'https://ariclay.com',
+      ],
       teaching_categories: ['Craft', 'InvalidCat', 'Craft'],
-      custom_categories: ['Stoneware', 'Kiln'],
+      hosts: [
+        {
+          id: 'owner',
+          name: '  Ploy  ',
+          bio: '  Lead potter  ',
+          photoUrl: '  https://cdn.example.com/ploy.jpg  ',
+          isOwner: true,
+        },
+        {
+          id: 'host-2',
+          name: '  Mint  ',
+          bio: '  Glaze specialist  ',
+          photoUrl: '',
+          isOwner: false,
+        },
+      ],
     });
 
-    expect(buildInitialStudioProfileForm(profile, studio)).toEqual({
+    expect(buildInitialStudioProfileForm(studio, 'Fallback Name')).toEqual({
+      photoUrl: 'https://cdn.example.com/studio.jpg',
       name: 'Ari Clay Studio',
       bio: 'Handbuilt ceramics',
+      address: 'Ari Clay Studio, Soi Ari 4',
       primaryNeighborhood: 'Sathorn',
-      defaultMeetingPoint: 'Ari Clay Studio, Soi Ari 4',
-      defaultGoogleMapsUrl: 'https://maps.app.goo.gl/ariclay',
-      defaultMeetingNote: '2nd floor above matcha cafe',
-      hostContact: '@ariclay',
+      lineOfficialAccount: '@ariclay',
+      socialLinks: ['https://instagram.com/ariclay', 'https://ariclay.com'],
       teachingCategories: ['Craft'],
-      customCategoriesText: 'Stoneware, Kiln',
+      hosts: [
+        {
+          id: 'owner',
+          name: 'Ploy',
+          bio: 'Lead potter',
+          photoUrl: 'https://cdn.example.com/ploy.jpg',
+          isOwner: true,
+        },
+        {
+          id: 'host-2',
+          name: 'Mint',
+          bio: 'Glaze specialist',
+          photoUrl: '',
+          isOwner: false,
+        },
+      ],
     });
   });
 
-  it('falls back to UserProfile in localStorage mode', () => {
-    const profile = makeProfile({
-      studioName: 'Matcha Lab',
-      hostBio: undefined,
-      savedAreas: [],
-      defaultMeetingPoint: 'Soi Thonglor 13',
-      defaultGoogleMapsUrl: 'https://maps.app.goo.gl/matcha',
-      defaultMeetingNote: 'Ring green bell',
-      hostContact: '089-111-2233',
-      interests: ['Food'],
-      customCategories: undefined,
+  it('seeds default socialLinks and owner host entry when studio has none', () => {
+    const studio = makeStudioRow({
+      photo_url: null,
+      social_links: [],
+      hosts: [],
+      primary_neighborhood: '',
     });
 
-    expect(buildInitialStudioProfileForm(profile, null)).toEqual({
-      name: 'Matcha Lab',
+    expect(buildInitialStudioProfileForm(studio, '  Ploy K.  ')).toMatchObject({
+      photoUrl: '',
+      primaryNeighborhood: 'Bangkok',
+      socialLinks: [''],
+      hosts: [
+        {
+          id: 'owner',
+          name: 'Ploy K.',
+          bio: '',
+          photoUrl: '',
+          isOwner: true,
+        },
+      ],
+    });
+
+    expect(buildInitialStudioProfileForm(null)).toEqual({
+      photoUrl: '',
+      name: '',
       bio: '',
-      primaryNeighborhood: 'Ari',
-      defaultMeetingPoint: 'Soi Thonglor 13',
-      defaultGoogleMapsUrl: 'https://maps.app.goo.gl/matcha',
-      defaultMeetingNote: 'Ring green bell',
-      hostContact: '089-111-2233',
-      teachingCategories: ['Food'],
-      customCategoriesText: '',
+      address: '',
+      primaryNeighborhood: 'Bangkok',
+      lineOfficialAccount: '',
+      socialLinks: [''],
+      teachingCategories: [],
+      hosts: [
+        {
+          id: 'owner',
+          name: '',
+          bio: '',
+          photoUrl: '',
+          isOwner: true,
+        },
+      ],
     });
   });
 
-  it('validates non-empty studio name, primary neighborhood, and safe https:// Google Maps URLs', () => {
+  it('validates required name, 300-char bio limits, and http/https social links', () => {
+    const overLimit = 'a'.repeat(301);
+    const atLimit = 'a'.repeat(300);
+
     expect(
       validateStudioProfileForm(
         makeFormValues({
           name: '   ',
-          primaryNeighborhood: '  ',
-          defaultGoogleMapsUrl: 'http://maps.google.com/?q=ari',
+          bio: overLimit,
+          socialLinks: ['https://instagram.com/ok', 'instagram.com/no-scheme'],
+          hosts: [{ id: 'owner', name: 'Ploy', bio: overLimit, isOwner: true }],
         }),
       ),
     ).toEqual({
       name: 'Studio name is required.',
-      primaryNeighborhood: 'Select or enter your Studio neighborhood.',
-      defaultGoogleMapsUrl:
-        'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).',
+      bio: 'Studio bio must be 300 characters or fewer.',
+      socialLinks:
+        'Enter a valid website or social link starting with https:// or http://.',
+      hosts: 'Host bio must be 300 characters or fewer.',
     });
 
     expect(
       validateStudioProfileForm(
         makeFormValues({
-          defaultGoogleMapsUrl: 'javascript:alert(1)',
+          socialLinks: ['javascript:alert(1)'],
         }),
-      ).defaultGoogleMapsUrl,
-    ).toBeTruthy();
+      ).socialLinks,
+    ).toBe(
+      'Enter a valid website or social link starting with https:// or http://.',
+    );
 
     expect(
       validateStudioProfileForm(
         makeFormValues({
-          defaultGoogleMapsUrl: 'https://maps.app.goo.gl/invalid space',
+          socialLinks: ['https://example.com/with space'],
         }),
-      ).defaultGoogleMapsUrl,
+      ).socialLinks,
     ).toBeTruthy();
 
     expect(
       validateStudioProfileForm(
         makeFormValues({
           name: 'Ari Clay',
-          primaryNeighborhood: 'Ari',
-          defaultGoogleMapsUrl: 'https://maps.app.goo.gl/ari123',
-          teachingCategories: ['Craft'],
+          bio: atLimit,
+          socialLinks: [
+            '  ',
+            'https://instagram.com/ariclay',
+            'http://ariclay.th',
+          ],
+          hosts: [{ id: 'owner', name: 'Ploy', bio: atLimit, isOwner: true }],
         }),
       ),
     ).toEqual({});
@@ -196,32 +282,91 @@ describe('studioProfile helpers', () => {
     expect(getSafeGoogleMapsUrl('   ')).toBeNull();
   });
 
-  it('normalizes form input, trims defaults, and deduplicates categories', () => {
+  it('normalizes form input, derives neighborhood from address, and cleans social links and hosts', () => {
     expect(
       normalizeStudioProfileInput(
         makeFormValues({
+          photoUrl: '  https://cdn.example.com/studio.jpg  ',
           name: '  Ari Clay  ',
           bio: '  Cozy studio  ',
-          primaryNeighborhood: '  Thonglor  ',
-          defaultMeetingPoint: '  Ari Clay Studio, Soi Ari 4  ',
-          defaultGoogleMapsUrl: '  https://maps.app.goo.gl/ari  ',
-          defaultMeetingNote: '  Ring green gate  ',
-          hostContact: '  @ariclay  ',
+          address: '  12 Soi Thonglor 13, Bangkok  ',
+          primaryNeighborhood: 'Ari',
+          lineOfficialAccount: '  @ariclay  ',
+          socialLinks: [
+            '  https://instagram.com/ariclay  ',
+            '   ',
+            'https://instagram.com/ariclay',
+            'https://ariclay.com',
+          ],
           teachingCategories: ['Craft', 'Craft', 'Food'],
-          customCategoriesText: 'Glazing, glazing, Wheel Throwing,  ',
+          hosts: [
+            {
+              id: 'owner',
+              name: '  ',
+              bio: '  ',
+              photoUrl: '  ',
+              isOwner: true,
+            },
+            {
+              id: 'empty-cohost',
+              name: '   ',
+              bio: ' ',
+              photoUrl: '',
+              isOwner: false,
+            },
+            {
+              id: 'cohost-1',
+              name: '  Mint  ',
+              bio: '  Pottery teacher  ',
+              photoUrl: '  https://cdn.example.com/mint.jpg  ',
+              isOwner: false,
+            },
+          ],
         }),
       ),
     ).toEqual({
+      photoUrl: 'https://cdn.example.com/studio.jpg',
       name: 'Ari Clay',
       bio: 'Cozy studio',
+      address: '12 Soi Thonglor 13, Bangkok',
       primaryNeighborhood: 'Thonglor',
-      defaultMeetingPoint: 'Ari Clay Studio, Soi Ari 4',
-      defaultGoogleMapsUrl: 'https://maps.app.goo.gl/ari',
-      defaultMeetingNote: 'Ring green gate',
-      hostContact: '@ariclay',
+      lineOfficialAccount: '@ariclay',
+      socialLinks: ['https://instagram.com/ariclay', 'https://ariclay.com'],
       teachingCategories: ['Craft', 'Food'],
-      customCategories: ['Glazing', 'Wheel Throwing'],
+      hosts: [
+        {
+          id: 'owner',
+          name: '',
+          bio: '',
+          isOwner: true,
+        },
+        {
+          id: 'cohost-1',
+          name: 'Mint',
+          bio: 'Pottery teacher',
+          photoUrl: 'https://cdn.example.com/mint.jpg',
+        },
+      ],
     });
+
+    // Falls back to existing primaryNeighborhood when address has no preset match, then Bangkok
+    expect(
+      normalizeStudioProfileInput(
+        makeFormValues({
+          address: '123 Silom Road, Bangkok',
+          primaryNeighborhood: 'Sathorn',
+        }),
+      ).primaryNeighborhood,
+    ).toBe('Sathorn');
+
+    expect(
+      normalizeStudioProfileInput(
+        makeFormValues({
+          address: '123 Silom Road',
+          primaryNeighborhood: '   ',
+        }),
+      ).primaryNeighborhood,
+    ).toBe('Bangkok');
   });
 
   it('updates UserProfile while preserving approved verification status', () => {
@@ -230,14 +375,17 @@ describe('studioProfile helpers', () => {
     });
 
     const updated = applyStudioProfileUpdateToUserProfile(approvedProfile, {
+      photoUrl: 'https://cdn.example.com/studio.jpg',
       name: 'Ari Clay Atelier',
       bio: 'Updated studio bio',
+      address: 'Sukhumvit Soi 39',
       primaryNeighborhood: 'Phrom Phong',
-      defaultMeetingPoint: 'Sukhumvit Soi 39',
+      lineOfficialAccount: '@ariclay.bkk',
+      socialLinks: ['https://instagram.com/ariclay'],
+      teachingCategories: ['Craft', 'Culture'],
+      hosts: [{ id: 'owner', name: 'Ploy', bio: '', isOwner: true }],
       defaultGoogleMapsUrl: 'https://maps.app.goo.gl/soi39',
       defaultMeetingNote: 'Ring intercom 2B',
-      hostContact: '@ariclay.bkk',
-      teachingCategories: ['Craft', 'Culture'],
       customCategories: ['Porcelain'],
     });
 
@@ -259,15 +407,15 @@ describe('studioProfile helpers', () => {
       applyStudioProfileUpdateToUserProfile(
         makeProfile({ studioVerificationStatus: 'pending' }),
         {
+          photoUrl: null,
           name: 'Studio P',
           bio: '',
+          address: '',
           primaryNeighborhood: 'Ari',
-          defaultMeetingPoint: '',
-          defaultGoogleMapsUrl: null,
-          defaultMeetingNote: '',
-          hostContact: null,
+          lineOfficialAccount: null,
+          socialLinks: [],
           teachingCategories: [],
-          customCategories: [],
+          hosts: [],
         },
       ).studioVerificationStatus,
     ).toBe('pending');
@@ -276,15 +424,15 @@ describe('studioProfile helpers', () => {
       applyStudioProfileUpdateToUserProfile(
         makeProfile({ studioVerificationStatus: 'rejected' }),
         {
+          photoUrl: null,
           name: 'Studio R',
           bio: '',
+          address: '',
           primaryNeighborhood: 'Ari',
-          defaultMeetingPoint: '',
-          defaultGoogleMapsUrl: null,
-          defaultMeetingNote: '',
-          hostContact: null,
+          lineOfficialAccount: null,
+          socialLinks: [],
           teachingCategories: [],
-          customCategories: [],
+          hosts: [],
         },
       ).studioVerificationStatus,
     ).toBe('rejected');
@@ -298,14 +446,17 @@ describe('studioProfile helpers', () => {
         hostContact: '@old',
       }),
       {
+        photoUrl: null,
         name: 'Studio U',
         bio: '  ',
+        address: '  ',
         primaryNeighborhood: 'Ari',
-        defaultMeetingPoint: '  ',
+        lineOfficialAccount: '  ',
+        socialLinks: [],
+        teachingCategories: [],
+        hosts: [],
         defaultGoogleMapsUrl: null,
         defaultMeetingNote: '  ',
-        hostContact: '  ',
-        teachingCategories: [],
         customCategories: [],
       },
     );
@@ -345,13 +496,13 @@ describe('studioProfile helpers', () => {
 });
 
 describe('studioService onboarding and profile updates', () => {
-  it('validates non-empty name and safe Google Maps URL before hitting Supabase in updateStudioProfile', async () => {
+  it('validates name, bio limit, social links, host bio limit, and Google Maps URL before hitting Supabase', async () => {
     const getSession = vi.fn();
     const mockClient = {
       auth: { getSession },
     } as unknown as SupabaseClient;
 
-    const res = await updateStudioProfile(
+    const emptyNameRes = await updateStudioProfile(
       'user-1',
       {
         name: '   ',
@@ -361,9 +512,58 @@ describe('studioService onboarding and profile updates', () => {
       },
       { client: mockClient },
     );
+    expect(emptyNameRes).toEqual({
+      studio: null,
+      error: 'Studio name is required.',
+    });
 
-    expect(res).toEqual({ studio: null, error: 'Studio name is required.' });
-    expect(getSession).not.toHaveBeenCalled();
+    const longBioRes = await updateStudioProfile(
+      'user-1',
+      {
+        name: 'Ari Clay',
+        bio: 'x'.repeat(301),
+        primaryNeighborhood: 'Ari',
+        teachingCategories: ['Craft'],
+      },
+      { client: mockClient },
+    );
+    expect(longBioRes).toEqual({
+      studio: null,
+      error: 'Studio bio must be 300 characters or fewer.',
+    });
+
+    const badSocialRes = await updateStudioProfile(
+      'user-1',
+      {
+        name: 'Ari Clay',
+        primaryNeighborhood: 'Ari',
+        socialLinks: ['not-a-url'],
+        teachingCategories: ['Craft'],
+      },
+      { client: mockClient },
+    );
+    expect(badSocialRes).toEqual({
+      studio: null,
+      error:
+        'Enter a valid website or social link starting with https:// or http://.',
+    });
+
+    const longHostBioRes = await updateStudioProfile(
+      'user-1',
+      {
+        name: 'Ari Clay',
+        primaryNeighborhood: 'Ari',
+        teachingCategories: ['Craft'],
+        hosts: [
+          { id: 'owner', name: 'Ploy', bio: 'y'.repeat(301), isOwner: true },
+        ],
+      },
+      { client: mockClient },
+    );
+    expect(longHostBioRes).toEqual({
+      studio: null,
+      error: 'Host bio must be 300 characters or fewer.',
+    });
 
     const unsafeMapsRes = await updateStudioProfile(
       'user-1',
@@ -376,20 +576,30 @@ describe('studioService onboarding and profile updates', () => {
       },
       { client: mockClient },
     );
-
     expect(unsafeMapsRes.studio).toBeNull();
     expect(unsafeMapsRes.error).toMatch(/https:\/\//i);
     expect(getSession).not.toHaveBeenCalled();
   });
 
-  it('updates studio profile without resetting approved status or sending email', async () => {
+  it('persists redesigned studio profile fields without touching verification_status or sending email', async () => {
     const mockEmail = createMockEmailTransport();
     const approvedRow = makeStudioRow({
+      photo_url: 'https://cdn.example.com/studio.jpg',
       name: 'Updated Approved Studio',
       bio: 'New bio',
       primary_neighborhood: 'Thonglor',
+      default_meeting_point: '12 Soi Thonglor 13, Bangkok',
+      social_links: ['https://instagram.com/updated'],
       teaching_categories: ['Food'],
-      custom_categories: ['Matcha'],
+      hosts: [
+        {
+          id: 'owner',
+          name: 'Ploy',
+          bio: 'Matcha maker',
+          photoUrl: 'https://cdn.example.com/ploy.jpg',
+          isOwner: true,
+        },
+      ],
       verification_status: 'approved',
       verified_at: '2026-12-09T00:00:00Z',
     });
@@ -412,40 +622,87 @@ describe('studioService onboarding and profile updates', () => {
       },
       error: null,
     });
+    const rpc = vi.fn().mockResolvedValue({
+      data: [
+        {
+          studio_id: 'studio-1',
+          verification_link: null,
+          verification_note: null,
+          verification_documents: [],
+          rejection_note: null,
+          host_contact: '@matcha.bkk',
+        },
+      ],
+      error: null,
+    });
 
     const mockClient = {
       auth: { getSession },
       from,
-      rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
+      rpc,
     } as unknown as SupabaseClient;
 
     const res = await updateStudioProfile(
       'user-1',
       {
+        photoUrl: '  https://cdn.example.com/studio.jpg  ',
         name: '  Updated Approved Studio  ',
         bio: '  New bio  ',
+        address: '  12 Soi Thonglor 13, Bangkok  ',
         primaryNeighborhood: 'Thonglor',
+        lineOfficialAccount: '  @matcha.bkk  ',
+        socialLinks: ['  https://instagram.com/updated  ', ''],
         teachingCategories: ['Food', 'Food'],
-        customCategories: ['Matcha', ' matcha '],
+        hosts: [
+          {
+            id: 'owner',
+            name: '  Ploy  ',
+            bio: '  Matcha maker  ',
+            photoUrl: '  https://cdn.example.com/ploy.jpg  ',
+            isOwner: true,
+          },
+          {
+            id: 'empty',
+            name: ' ',
+            bio: '',
+            photoUrl: '',
+            isOwner: false,
+          },
+        ],
       },
       { client: mockClient, emailTransport: mockEmail.transport },
     );
 
     expect(res.error).toBeNull();
     expect(res.studio?.verification_status).toBe('approved');
+    expect(res.studio?.host_contact).toBe('@matcha.bkk');
     expect(updatePayloads).toEqual([
       {
+        photo_url: 'https://cdn.example.com/studio.jpg',
         name: 'Updated Approved Studio',
         bio: 'New bio',
         primary_neighborhood: 'Thonglor',
+        default_meeting_point: '12 Soi Thonglor 13, Bangkok',
+        host_contact: '@matcha.bkk',
+        social_links: ['https://instagram.com/updated'],
         teaching_categories: ['Food'],
-        custom_categories: ['Matcha'],
+        hosts: [
+          {
+            id: 'owner',
+            name: 'Ploy',
+            bio: 'Matcha maker',
+            photoUrl: 'https://cdn.example.com/ploy.jpg',
+            isOwner: true,
+          },
+        ],
       },
     ]);
+    expect(updatePayloads[0]).not.toHaveProperty('verification_status');
+    expect(updatePayloads[0]).not.toHaveProperty('custom_categories');
     expect(mockEmail.sentMessages).toHaveLength(0);
   });
 
-  it('updates studio default venue, Google Maps URL, and private host_contact', async () => {
+  it('keeps backward compatibility for legacy studio default venue, Maps URL, and host_contact fields', async () => {
     const updatedRow = makeStudioRow({
       default_meeting_point: 'Ari Clay Studio, Soi Ari 4',
       default_meeting_note: '2nd floor above the matcha cafe',

@@ -1,5 +1,7 @@
 import { getSessionUser } from '../lib/sessionUser';
+import type { Json } from '../lib/database.types';
 import {
+  getSupabase,
   STUDIO_PUBLIC_COLUMNS,
   type ProfileRow,
   type StudioPublicRow,
@@ -11,10 +13,29 @@ import {
   buildHostVerificationEmail,
   type HostVerificationEmailPayload,
 } from '../lib/hostVerificationEmail';
-import { getOwnerError, resolveClient } from './serviceHelpers';
+import {
+  buildUploadObjectPath,
+  getOwnerError,
+  resolveClient,
+  sanitizeUploadFilename,
+} from './serviceHelpers';
 import { createApiClient, readSuccess } from '../lib/notificationApi';
-import type { SubmitStudioVerificationInput } from '../../shared/types';
-import { getSafeGoogleMapsUrl } from '../utils/studioProfile';
+import type {
+  StudioHostMember,
+  SubmitStudioVerificationInput,
+} from '../../shared/types';
+import {
+  getSafeGoogleMapsUrl,
+  HOST_BIO_MAX_LENGTH,
+  isValidSocialUrl,
+  normalizeStudioHosts,
+  STUDIO_BIO_MAX_LENGTH,
+} from '../utils/studioProfile';
+import {
+  JPEG_MIME,
+  LISTING_PHOTO_RESIZE_ERRORS,
+  resizeImageToCanvas,
+} from '../utils/imageResize';
 import {
   getVerificationSubmissionRejection,
   validateStudioVerificationInput,
@@ -32,9 +53,14 @@ export type { SubmitStudioVerificationInput };
 export interface SubmitHostApplicationInput {
   name: string;
   bio?: string;
+  photoUrl?: string | null;
   primaryNeighborhood: string;
+  address?: string;
+  lineOfficialAccount?: string | null;
+  socialLinks?: string[];
   teachingCategories: string[];
   customCategories?: string[];
+  hosts?: StudioHostMember[];
   defaultMeetingPoint?: string;
   defaultMeetingNote?: string;
   defaultGoogleMapsUrl?: string | null;
@@ -263,13 +289,43 @@ export async function fetchMyStudio(
 interface StudioWriteFields {
   name: string;
   bio?: string;
+  photo_url?: string | null;
   primary_neighborhood: string;
   teaching_categories: string[];
-  custom_categories: string[];
+  custom_categories?: string[];
+  social_links?: string[];
+  hosts?: NonNullable<Json>;
   default_meeting_point?: string;
   default_meeting_note?: string;
   default_google_maps_url?: string | null;
   host_contact?: string | null;
+}
+
+const STUDIO_PHOTOS_BUCKET = 'studio-photos';
+const STUDIO_PHOTO_MAX_DIMENSION = 800;
+const STUDIO_PHOTO_JPEG_QUALITY = 0.85;
+const UPLOAD_PHOTO_ERROR = 'Could not upload photo. Please try again.';
+
+function validateAndCleanSocialLinks(
+  items: string[],
+): { links: string[]; error: null } | { links: null; error: string } {
+  const seen = new Set<string>();
+  const links: string[] = [];
+  for (const raw of items) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    if (!isValidSocialUrl(trimmed)) {
+      return {
+        links: null,
+        error:
+          'Enter a valid website or social link starting with https:// or http://.',
+      };
+    }
+    if (seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    links.push(trimmed);
+  }
+  return { links, error: null };
 }
 
 function validateAndNormalizeStudioWriteFields(
@@ -282,15 +338,52 @@ function validateAndNormalizeStudioWriteFields(
     return { fields: null, error: 'Studio name is required.' };
   }
 
+  if (
+    input.bio !== undefined &&
+    input.bio.trim().length > STUDIO_BIO_MAX_LENGTH
+  ) {
+    return {
+      fields: null,
+      error: 'Studio bio must be 300 characters or fewer.',
+    };
+  }
+
   const fields: StudioWriteFields = {
     name,
     ...(input.bio !== undefined ? { bio: input.bio.trim() } : {}),
-    primary_neighborhood: input.primaryNeighborhood.trim() || 'Ari',
+    primary_neighborhood: input.primaryNeighborhood.trim() || 'Bangkok',
     teaching_categories: cleanStringList(input.teachingCategories),
-    custom_categories: cleanStringList(input.customCategories),
   };
 
-  if (input.defaultMeetingPoint !== undefined) {
+  if (input.photoUrl !== undefined) {
+    fields.photo_url = input.photoUrl?.trim() || null;
+  }
+  if (input.customCategories !== undefined) {
+    fields.custom_categories = cleanStringList(input.customCategories);
+  }
+  if (input.socialLinks !== undefined) {
+    const cleanedLinks = validateAndCleanSocialLinks(input.socialLinks);
+    if (cleanedLinks.error !== null) {
+      return { fields: null, error: cleanedLinks.error };
+    }
+    fields.social_links = cleanedLinks.links;
+  }
+  if (input.hosts !== undefined) {
+    if (
+      input.hosts.some((host) => host.bio.trim().length > HOST_BIO_MAX_LENGTH)
+    ) {
+      return {
+        fields: null,
+        error: 'Host bio must be 300 characters or fewer.',
+      };
+    }
+    fields.hosts = normalizeStudioHosts(
+      input.hosts,
+    ) as unknown as NonNullable<Json>;
+  }
+  if (input.address !== undefined) {
+    fields.default_meeting_point = input.address.trim();
+  } else if (input.defaultMeetingPoint !== undefined) {
     fields.default_meeting_point = input.defaultMeetingPoint.trim();
   }
   if (input.defaultMeetingNote !== undefined) {
@@ -312,11 +405,95 @@ function validateAndNormalizeStudioWriteFields(
       fields.default_google_maps_url = safeMaps;
     }
   }
-  if (input.hostContact !== undefined) {
+  if (input.lineOfficialAccount !== undefined) {
+    fields.host_contact = input.lineOfficialAccount?.trim() || null;
+  } else if (input.hostContact !== undefined) {
     fields.host_contact = input.hostContact?.trim() || null;
   }
 
   return { fields, error: null };
+}
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number,
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error(UPLOAD_PHOTO_ERROR));
+        }
+      },
+      mimeType,
+      quality,
+    );
+  });
+}
+
+export async function uploadStudioPhoto(
+  ownerId: string,
+  file: File,
+  options?: StudioServiceOptions,
+): Promise<string> {
+  const client = resolveClient(options);
+
+  const ownerError = await getOwnerError(
+    client,
+    ownerId,
+    'Please sign in before uploading files.',
+  );
+  if (ownerError) {
+    throw new Error(ownerError);
+  }
+
+  const canvas = await resizeImageToCanvas(file, {
+    maxDimension: STUDIO_PHOTO_MAX_DIMENSION,
+    smoothOnDownscale: true,
+    errors: LISTING_PHOTO_RESIZE_ERRORS,
+  });
+  const blob = await canvasToBlob(canvas, JPEG_MIME, STUDIO_PHOTO_JPEG_QUALITY);
+
+  const safeName = sanitizeUploadFilename(
+    file.name || 'studio-photo.jpg',
+    JPEG_MIME,
+    {
+      defaultStem: 'studio-photo',
+      maxStemLength: 48,
+      keepRawExtension: false,
+    },
+  );
+  const objectPath = buildUploadObjectPath(ownerId, safeName, 6);
+
+  const { error: uploadError } = await client.storage
+    .from(STUDIO_PHOTOS_BUCKET)
+    .upload(objectPath, blob, {
+      contentType: JPEG_MIME,
+      upsert: false,
+      cacheControl: '3600',
+    });
+
+  if (uploadError) {
+    throw new Error(UPLOAD_PHOTO_ERROR);
+  }
+
+  const injectedBucket = options?.client?.storage.from(STUDIO_PHOTOS_BUCKET);
+  const publicUrlBucket =
+    injectedBucket && 'getPublicUrl' in injectedBucket
+      ? (injectedBucket as unknown as {
+          getPublicUrl(path: string): { data: { publicUrl: string } };
+        })
+      : (await getSupabase()).storage.from(STUDIO_PHOTOS_BUCKET);
+
+  const { data } = publicUrlBucket.getPublicUrl(objectPath);
+  if (!data?.publicUrl) {
+    throw new Error(UPLOAD_PHOTO_ERROR);
+  }
+
+  return data.publicUrl;
 }
 
 export async function updateStudioProfile(

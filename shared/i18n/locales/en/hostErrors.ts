@@ -1,6 +1,11 @@
 export default {
   general: 'Something went wrong. Please try again.',
   studioName: 'Studio name is required.',
+  studioBioTooLong: 'Studio bio must be 300 characters or fewer.',
+  socialLinkInvalid:
+    'Enter a valid website or social link starting with https:// or http://.',
+  hostBioTooLong: 'Host bio must be 300 characters or fewer.',
+  studioPhotoUpload: 'Could not upload photo. Please try again.',
   studioNeighborhood: 'Select or enter your Studio neighborhood.',
   mapsLink:
     'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).',
