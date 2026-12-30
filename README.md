@@ -12,7 +12,7 @@ Goooodstuff connects **Guests** with verified independent **Hosts** and **Studio
 - **Local state**: the `goooodstuff_poc_v1` `localStorage` key will keep only a visitor's Saved Listings and the analytics consent (#385); everything else, including a signed-in User's Saved Listings (`saved_listings`), is in Supabase. `goooodstuff_saved_move_v1` holds the device's Saved Listings, also those on their way to an account; `savedSlugs` in the first key is a copy for a rollback (`docs/adr/0023-saved-listings-in-the-account.md`)
 - **Frontend**: React 19 + TypeScript + Vite + TanStack Form + Tailwind CSS v4 (`Instrument Serif`, `DM Sans`, `Caveat`)
 - **Routing**: `react-router-dom` v7 (canonical `/listings/:slug` routes + legacy `/activity/:slug` redirects)
-- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth; Facebook and LINE are configured but off) + Storage (`listing-covers`, `promptpay-qrs-private`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
+- **Backend**: Supabase Postgres + Auth (Email OTP / Magic Link / Password + Google OAuth; Facebook and LINE are on in dev only) + Storage (`listing-covers`, `promptpay-qrs-private`, `transfer-slips`); server code on the Cloudflare Worker under `/api/*` (`/api/notify/host-verification`, `/api/notify/booking-lifecycle`, `GET /api/health`), see `docs/adr/0008-server-code-on-cloudflare-workers.md`
 - **Notifications**: in-app **Notification** rows, and Web Push for **Booking** events (`docs/adr/0016-web-push-direct-from-the-worker.md`). Push is on in dev and off in production, which has no `VAPID_*` Worker secrets yet. The app sends no transactional email: no `RESEND_API_KEY` is set, so the Worker email path only logs a dry run (#595). Supabase Auth sends its own emails (sign-in codes, magic links, password resets) through Brevo SMTP
 - **Testing**: Vitest unit tests (`bun run test`) + Vitest SQL/RLS integration suite (`bun run test:integration`) + Playwright multi-role E2E suite (`bun run test:e2e`)
 
@@ -170,7 +170,7 @@ Local development: run `supabase start` or point at a dev project, put the same 
 
 ### Facebook and LINE sign-in
 
-Both are off until their keys exist, and the app has no button for them yet. Each environment uses its own Meta app and LINE channel (ADR 0006). Never commit a key.
+Both are on in dev and off in production and local. The flags `facebook-sign-in` and `line-sign-in` show their buttons (`docs/feature-flags.md`). Each environment uses its own Meta app and LINE channel (ADR 0006). Never commit a key.
 
 | Variable                                    | Value                                            | Read by                          |
 | ------------------------------------------- | ------------------------------------------------ | -------------------------------- |
@@ -245,14 +245,15 @@ PR previews run in two steps. The `build` job of `quality-gate.yml` builds the p
 
 The `dev` environment also needs these secrets for the config drift check:
 
-| Name                                      | Kind   | Value                                                                                        |
-| ----------------------------------------- | ------ | -------------------------------------------------------------------------------------------- |
-| `SUPABASE_ACCESS_TOKEN`                   | Secret | A project-scoped token for `goooodstuff-dev` only, Read only on the permissions listed below |
-| `SUPABASE_AUTH_SMTP_USER`                 | Secret | The Brevo SMTP login set in the dev project's dashboard                                      |
-| `SUPABASE_AUTH_SMTP_ADMIN_EMAIL`          | Secret | The SMTP sender address set in the dev project's dashboard                                   |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Secret | The Google OAuth client ID set in the dev project's dashboard                                |
+| Name                                        | Kind   | Value                                                                                        |
+| ------------------------------------------- | ------ | -------------------------------------------------------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN`                     | Secret | A project-scoped token for `goooodstuff-dev` only, Read only on the permissions listed below |
+| `SUPABASE_AUTH_SMTP_USER`                   | Secret | The Brevo SMTP login set in the dev project's dashboard                                      |
+| `SUPABASE_AUTH_SMTP_ADMIN_EMAIL`            | Secret | The SMTP sender address set in the dev project's dashboard                                   |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`   | Secret | The Google OAuth client ID set in the dev project's dashboard                                |
+| `SUPABASE_AUTH_EXTERNAL_FACEBOOK_CLIENT_ID` | Secret | The Meta app ID set in the dev project's dashboard                                           |
 
-After the smoke check, `deploy-dev.yml` runs `supabase config diff` against the dev project. It writes any difference between `supabase/config.toml` and the hosted settings to the job summary and raises a warning, but never fails the deploy. Values of SMTP settings and credentials are hidden, because the repo is public. The SMTP password and Google secret are masked by the API and not compared, so they need no secret. CI never runs `supabase config push`, and the token has no write access. To fix drift, update `config.toml` to match the dashboard, or revert the dashboard change.
+After the smoke check, `deploy-dev.yml` runs `supabase config diff` against the dev project. It writes any difference between `supabase/config.toml` and the hosted settings to the job summary and raises a warning, but never fails the deploy. Values of SMTP settings and credentials are hidden, because the repo is public. The SMTP password and the Google and Facebook secrets are masked by the API and not compared, so they need no secret. CI never runs `supabase config push`, and the token has no write access. To fix drift, update `config.toml` to match the dashboard, or revert the dashboard change.
 
 ### Discord announcements
 
