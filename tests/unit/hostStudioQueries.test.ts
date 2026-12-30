@@ -760,17 +760,19 @@ describe('Host Studio: forms fill only from a real read', () => {
     auth = { ...auth, dbStudio: null } as AuthFakeValue;
     await mount('/host/new');
     await type('#wizard-workshop-title', 'Typed workshop');
-    await type('#wizard-meeting-point', 'Typed studio address');
+    await type('#wizard-google-maps-url', 'https://maps.app.goo.gl/typed');
     mocks.fetchMyStudio.mockResolvedValue({
       studio: {
         ...studio,
-        default_meeting_point: 'Server studio address',
+        default_google_maps_url: 'https://maps.app.goo.gl/studio',
       },
       error: null,
     });
     await refresh();
     expect(value('#wizard-workshop-title')).toBe('Typed workshop');
-    expect(value('#wizard-meeting-point')).toBe('Typed studio address');
+    expect(value('#wizard-google-maps-url')).toBe(
+      'https://maps.app.goo.gl/typed',
+    );
   });
 
   it('a Studio saved on Host Verification after a failed first read closes the form', async () => {
@@ -949,7 +951,7 @@ describe('Host Studio: one form per User', () => {
 
 describe('Host Studio: new Listing form follows the Studio that was read', () => {
   const TITLE_INPUT = '#wizard-workshop-title';
-  const ADDRESS_INPUT = '#wizard-meeting-point';
+  const MAPS_INPUT = '#wizard-google-maps-url';
 
   const categoryButton = (name: string) =>
     [...container.querySelectorAll('button')].find(
@@ -997,13 +999,13 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     auth = { ...auth, dbStudio: null } as unknown as AuthFakeValue;
     await mount('/host/new');
     await type(TITLE_INPUT, 'Typed workshop');
-    await type(ADDRESS_INPUT, 'Typed address');
+    await type(MAPS_INPUT, 'https://maps.app.goo.gl/typed');
     await act(async () => {
       read.resolve({
         studio: {
           ...studio,
           name: 'Renamed Studio',
-          default_meeting_point: 'Studio address',
+          default_google_maps_url: 'https://maps.app.goo.gl/studio',
         },
         error: null,
       });
@@ -1013,7 +1015,7 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     });
     await settle();
     expect(value(TITLE_INPUT)).toBe('Typed workshop');
-    expect(value(ADDRESS_INPUT)).toBe('Typed address');
+    expect(value(MAPS_INPUT)).toBe('https://maps.app.goo.gl/typed');
   });
 
   it('shows nothing of the saved profile of a signed-out User when the account of the next User load fails', async () => {
@@ -1034,51 +1036,7 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     expect(text()).not.toContain('A bio');
     expect(text()).not.toContain('Thonglor');
     expect(text()).not.toContain('A Specialty');
-    expect(value(ADDRESS_INPUT)).toBe('');
+    expect(value(MAPS_INPUT)).toBe('');
     expect(categoryButton('Craft')?.getAttribute('aria-checked')).toBe('false');
-  });
-
-  it('pre-fills Step 1.3 address from Studio and preserves values across TBD toggle', async () => {
-    const studioWithAddress = {
-      ...studio,
-      default_meeting_point: 'Red building, Talat Noi, Bangkok',
-      default_meeting_note: 'Enter through the green gate',
-    } as unknown as StudioRow;
-    auth = { ...auth, dbStudio: studioWithAddress } as AuthFakeValue;
-    mocks.fetchMyStudio.mockResolvedValue({
-      studio: studioWithAddress,
-      error: null,
-    });
-    await mount('/host/new?step=meeting_point');
-
-    const step = container.querySelector('[data-wizard-step="meeting_point"]')!;
-    expect(value(ADDRESS_INPUT)).toBe('Red building, Talat Noi, Bangkok');
-    expect(
-      (container.querySelector('#wizard-meeting-note') as HTMLTextAreaElement)
-        .value,
-    ).toBe('Enter through the green gate');
-
-    const checkbox =
-      step.querySelector<HTMLButtonElement>('[role="checkbox"]')!;
-    expect(checkbox.getAttribute('aria-checked')).toBe('false');
-    await act(async () => checkbox.click());
-    await settle();
-
-    expect(checkbox.getAttribute('aria-checked')).toBe('true');
-    expect(step.textContent).toContain('What guests will see');
-    expect(step.textContent).toContain('Venue TBD (Bangkok)');
-    expect(
-      container.querySelector(ADDRESS_INPUT)!.closest('[hidden]'),
-    ).not.toBeNull();
-
-    await act(async () => checkbox.click());
-    await settle();
-
-    expect(checkbox.getAttribute('aria-checked')).toBe('false');
-    expect(value(ADDRESS_INPUT)).toBe('Red building, Talat Noi, Bangkok');
-    expect(
-      (container.querySelector('#wizard-meeting-note') as HTMLTextAreaElement)
-        .value,
-    ).toBe('Enter through the green gate');
   });
 });
