@@ -12,5 +12,21 @@
         ]
       }
     ]
+  },
+  "mistake-log": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./scripts/mistake-hook.mjs",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./scripts/mistake-hook.mjs",
+        "timeout": 10
+      }
+    ]
   }
 }
