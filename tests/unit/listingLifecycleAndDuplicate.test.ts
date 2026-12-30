@@ -37,6 +37,7 @@ const FULL_DB_ROW = {
   meeting_note: '2nd floor',
   google_maps_url: 'https://maps.app.goo.gl/ari',
   highlights: ['All materials included', 'Thai & English'],
+  host_ids: ['owner', 'host-2'],
   pricing_options: [
     { id: 'opt1', name: 'Couple Pass', price: 1600, seatsPerUnit: 2 },
   ],
@@ -105,7 +106,11 @@ describe('0-photo Draft mapping & multi-category write payload', () => {
       {
         ...FULL_DB_ROW,
         tagline: '',
-        images: [{ url: 'https://img.test/a.jpg', alt: 'Clay' }],
+        images: [
+          { url: 'https://img.test/a.jpg', alt: 'Clay 1' },
+          { url: 'https://img.test/b.jpg', alt: 'Clay 2' },
+          { url: 'https://img.test/c.jpg', alt: 'Clay 3' },
+        ],
         google_maps_url: 'https://maps.app.goo.gl/ari',
         about: {
           intro: '',
@@ -328,6 +333,7 @@ describe('duplicateListing', () => {
     meeting_note: '2nd floor',
     google_maps_url: 'https://maps.app.goo.gl/ari',
     highlights: ['All materials included', 'Thai & English'],
+    host_ids: ['owner', 'host-2'],
     pricing_options: [
       { id: 'opt1', name: 'Couple Pass', price: 1600, seatsPerUnit: 2 },
     ],
@@ -401,6 +407,7 @@ describe('duplicateListing', () => {
     expect(res.listing?.slug).toBe('clay-night-copy');
     expect(res.listing?.status).toBe('paused');
     expect(res.listing?.sessions).toEqual([]);
+    expect(res.listing?.hostIds).toEqual(['owner', 'host-2']);
 
     const insertCall = calls.find(
       (c) => c.target === 'from:listings' && c.ops[0]?.[0] === 'insert',
@@ -415,6 +422,7 @@ describe('duplicateListing', () => {
       custom_categories: ['Wheel Throwing'],
       google_maps_url: 'https://maps.app.goo.gl/ari',
       highlights: ['All materials included', 'Thai & English'],
+      host_ids: ['owner', 'host-2'],
       promptpay_qr_url: 'https://img.test/qr.png',
       promptpay_target_type: 'phone',
       promptpay_target: '0812345678',

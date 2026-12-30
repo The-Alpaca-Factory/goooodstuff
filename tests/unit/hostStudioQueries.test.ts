@@ -760,19 +760,18 @@ describe('Host Studio: forms fill only from a real read', () => {
     auth = { ...auth, dbStudio: null } as AuthFakeValue;
     await mount('/host/new');
     await type('#wizard-workshop-title', 'Typed workshop');
-    await type('#wizard-google-maps-url', 'https://maps.app.goo.gl/typed');
+    await type('#wizard-meeting-point', 'Typed meeting point');
     mocks.fetchMyStudio.mockResolvedValue({
       studio: {
         ...studio,
+        default_meeting_point: 'Studio meeting point',
         default_google_maps_url: 'https://maps.app.goo.gl/studio',
       },
       error: null,
     });
     await refresh();
     expect(value('#wizard-workshop-title')).toBe('Typed workshop');
-    expect(value('#wizard-google-maps-url')).toBe(
-      'https://maps.app.goo.gl/typed',
-    );
+    expect(value('#wizard-meeting-point')).toBe('Typed meeting point');
   });
 
   it('a Studio saved on Host Verification after a failed first read closes the form', async () => {
@@ -951,7 +950,7 @@ describe('Host Studio: one form per User', () => {
 
 describe('Host Studio: new Listing form follows the Studio that was read', () => {
   const TITLE_INPUT = '#wizard-workshop-title';
-  const MAPS_INPUT = '#wizard-google-maps-url';
+  const MAPS_INPUT = '#wizard-meeting-point';
 
   const categoryButton = (name: string) =>
     [...container.querySelectorAll('button')].find(
@@ -999,12 +998,13 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     auth = { ...auth, dbStudio: null } as unknown as AuthFakeValue;
     await mount('/host/new');
     await type(TITLE_INPUT, 'Typed workshop');
-    await type(MAPS_INPUT, 'https://maps.app.goo.gl/typed');
+    await type(MAPS_INPUT, 'Typed meeting point');
     await act(async () => {
       read.resolve({
         studio: {
           ...studio,
           name: 'Renamed Studio',
+          default_meeting_point: 'Studio meeting point',
           default_google_maps_url: 'https://maps.app.goo.gl/studio',
         },
         error: null,
@@ -1015,7 +1015,7 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     });
     await settle();
     expect(value(TITLE_INPUT)).toBe('Typed workshop');
-    expect(value(MAPS_INPUT)).toBe('https://maps.app.goo.gl/typed');
+    expect(value(MAPS_INPUT)).toBe('Typed meeting point');
   });
 
   it('shows nothing of the saved profile of a signed-out User when the account of the next User load fails', async () => {

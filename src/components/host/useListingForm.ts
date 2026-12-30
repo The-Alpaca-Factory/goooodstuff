@@ -15,6 +15,7 @@ import {
   type ListingWizardErrorField,
   type ListingWizardValues,
 } from '../../utils/listingForm';
+import { parseStudioHosts } from '../../utils/studioProfile';
 import { clearSubmitErrors, toFormErrors } from '../../utils/tanstackForm';
 import type { LoadedSession } from '../../services/hostListingsService';
 import { extractBangkokDateAndTime } from '../../../shared/data/listings';
@@ -105,9 +106,12 @@ export function useListingForm({
         | 'customCategoriesText'
         | 'useStudioLocation'
         | 'googleMapsUrl'
+        | 'meetingPoint'
+        | 'meetingNote'
         | 'saveLocationAsStudioDefault'
         | 'hostName'
         | 'hostBio'
+        | 'hostIds'
         | 'onlineProfiles',
     ) => form.getFieldMeta(name)?.isDirty;
 
@@ -123,6 +127,24 @@ export function useListingForm({
         parseStudioOnlineProfiles(activeStudio),
         options,
       );
+    }
+    if (!dirty('hostIds')) {
+      const studioHosts = parseStudioHosts(activeStudio.hosts);
+      const defaultHostId =
+        studioHosts.find((h) => h.isOwner)?.id ?? studioHosts[0]?.id ?? 'owner';
+      form.setFieldValue('hostIds', [defaultHostId], options);
+    }
+    if (!dirty('meetingPoint')) {
+      const defaultAddr = activeStudio.default_meeting_point?.trim() ?? '';
+      if (defaultAddr) {
+        form.setFieldValue('meetingPoint', defaultAddr, options);
+      }
+    }
+    if (!dirty('meetingNote')) {
+      const defaultNote = activeStudio.default_meeting_note?.trim() ?? '';
+      if (defaultNote) {
+        form.setFieldValue('meetingNote', defaultNote, options);
+      }
     }
 
     const studioCategories = normalizeListingCategories(

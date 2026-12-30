@@ -1,13 +1,13 @@
 import { useSelector } from '@tanstack/react-form';
-import { Check, ExternalLink, Link2, MapPin, Search } from 'lucide-react';
+import { Check, MapPin } from 'lucide-react';
 import { useHostListingTranslation } from '../../../i18n/useHostListingTranslation';
-import { VENUE_TBD_LABEL } from '../../../utils/listingForm';
-import { getSafeGoogleMapsUrl } from '../../../utils/studioProfile';
 import {
   clearListingErrors,
   fieldError,
   type ListingFormApi,
 } from '../useListingForm';
+
+const MAX_DIRECTIONS_LENGTH = 300;
 
 export interface StepMeetingPointProps {
   form: ListingFormApi;
@@ -18,16 +18,6 @@ export function StepMeetingPoint({ form }: StepMeetingPointProps) {
   const venueFlexible = useSelector(form.store, (state) =>
     Boolean(state.values.venueFlexible),
   );
-  const googleMapsUrl = useSelector(
-    form.store,
-    (state) => state.values.googleMapsUrl,
-  );
-  const meetingPoint = useSelector(
-    form.store,
-    (state) => state.values.meetingPoint,
-  );
-
-  const safeMapsUrl = getSafeGoogleMapsUrl(googleMapsUrl);
 
   const toggleFlexible = () => {
     const next = !venueFlexible;
@@ -39,222 +29,149 @@ export function StepMeetingPoint({ form }: StepMeetingPointProps) {
 
   return (
     <section className="space-y-5">
-      <div className="rounded-xl bg-secondary px-3.5 py-3">
-        <h2 className="gs-title text-[24px] text-foreground">
+      <div className="rounded-[8px] bg-slate-50 p-3">
+        <h2 className="gs-title text-[24px] leading-none text-foreground">
           {t('wizard.meetingPoint.title')}
         </h2>
-        <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
-          {t('wizard.meetingPoint.subtitle')}
-        </p>
       </div>
 
-      {/* Keep fields mounted when flexible is checked so TanStack Form preserves values and errors */}
-      <div hidden={venueFlexible} className="space-y-4">
-        <form.Field name="meetingPoint">
-          {(field) => {
-            const error = fieldError(field.state.meta.errors);
-            return (
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="wizard-meeting-point"
-                  className="block text-[13px] font-semibold text-foreground"
-                >
-                  {t('wizard.meetingPoint.venueNameLabel')}
-                </label>
-                <div className="relative">
-                  <input
-                    id="wizard-meeting-point"
-                    type="text"
-                    value={field.state.value}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      field.setValue(next, { dontValidate: true });
-                      if (next.trim()) {
-                        clearListingErrors(
-                          form,
-                          'meetingPoint',
-                          'googleMapsUrl',
-                        );
-                      }
-                    }}
-                    placeholder={t('wizard.meetingPoint.venueNamePlaceholder')}
-                    aria-invalid={Boolean(error)}
-                    className={`h-12 w-full rounded-xl border bg-card pr-10 pl-4 text-[14px] text-foreground placeholder:text-muted-foreground/70 focus:outline-none ${
-                      error
-                        ? 'border-destructive focus:border-destructive'
-                        : 'border-border focus:border-ink'
-                    }`}
-                  />
-                  <Search
-                    size={16}
-                    className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </div>
-                {error && (
-                  <p
-                    role="alert"
-                    className="text-[12px] font-semibold text-destructive"
+      <div className={venueFlexible ? 'space-y-3.5' : 'space-y-5'}>
+        {/* Keep fields mounted when flexible is checked so TanStack Form preserves values and errors */}
+        <div hidden={venueFlexible} className="space-y-5">
+          <form.Field name="meetingPoint">
+            {(field) => {
+              const error = fieldError(field.state.meta.errors);
+              return (
+                <div className="space-y-1">
+                  <label
+                    htmlFor="wizard-meeting-point"
+                    className="block text-[14px] font-medium leading-[18px] text-foreground"
                   >
-                    {error}
-                  </p>
-                )}
-              </div>
-            );
-          }}
-        </form.Field>
+                    {t('wizard.meetingPoint.addressInputLabel')}
+                  </label>
+                  <div
+                    className={`flex h-12 w-full items-center gap-2 rounded-[16px] border bg-background px-4 transition-colors ${
+                      error
+                        ? 'border-destructive focus-within:border-destructive'
+                        : 'border-border focus-within:border-ink'
+                    }`}
+                  >
+                    <MapPin
+                      size={20}
+                      className="shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="wizard-meeting-point"
+                      type="text"
+                      value={field.state.value}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        field.setValue(next, { dontValidate: true });
+                        if (next.trim()) {
+                          clearListingErrors(
+                            form,
+                            'meetingPoint',
+                            'googleMapsUrl',
+                          );
+                        }
+                      }}
+                      placeholder={t(
+                        'wizard.meetingPoint.addressInputPlaceholder',
+                      )}
+                      aria-invalid={Boolean(error)}
+                      className="min-w-0 flex-1 bg-transparent text-[14px] leading-[21px] text-foreground placeholder:text-muted-foreground focus:outline-none"
+                    />
+                  </div>
+                  {error && (
+                    <p
+                      role="alert"
+                      data-field-error
+                      className="text-[12px] font-semibold text-destructive"
+                    >
+                      {error}
+                    </p>
+                  )}
+                </div>
+              );
+            }}
+          </form.Field>
 
-        <div className="relative overflow-hidden rounded-xl border border-border bg-secondary">
-          <div className="flex h-36 flex-col items-center justify-center gap-2 bg-gradient-to-br from-secondary via-muted to-secondary/70 px-4 text-center">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-brand-foreground shadow-sm">
-              <MapPin size={20} strokeWidth={2.2} aria-hidden="true" />
-            </div>
-            <p className="max-w-full truncate text-[13px] font-semibold text-foreground">
-              {meetingPoint.trim() || t('wizard.meetingPoint.venueNameLabel')}
-            </p>
-            {safeMapsUrl && (
-              <a
-                href={safeMapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 text-[11px] font-bold text-success-foreground shadow-xs transition hover:opacity-85"
-              >
-                <span>{t('summary.mapsAdded')}</span>
-                <ExternalLink size={11} aria-hidden="true" />
-              </a>
+          <form.Field name="meetingNote">
+            {(field) => (
+              <div className="space-y-1">
+                <label
+                  htmlFor="wizard-meeting-note"
+                  className="block text-[14px] font-medium leading-[18px] text-foreground"
+                >
+                  {t('wizard.meetingPoint.directionsLabel')}
+                </label>
+                <div className="flex min-h-[120px] w-full flex-col justify-between gap-2 rounded-[16px] border border-border bg-background px-4 py-3 transition-colors focus-within:border-ink">
+                  <textarea
+                    id="wizard-meeting-note"
+                    rows={3}
+                    maxLength={MAX_DIRECTIONS_LENGTH}
+                    value={field.state.value}
+                    onChange={(e) =>
+                      field.setValue(
+                        e.target.value.slice(0, MAX_DIRECTIONS_LENGTH),
+                        { dontValidate: true },
+                      )
+                    }
+                    placeholder={t('wizard.meetingPoint.directionsPlaceholder')}
+                    className="w-full flex-1 resize-none bg-transparent text-[14px] leading-[21px] text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  />
+                  <p className="w-full text-right text-[12px] leading-[18px] text-muted-foreground">
+                    {field.state.value.length}/{MAX_DIRECTIONS_LENGTH}
+                  </p>
+                </div>
+              </div>
             )}
-          </div>
+          </form.Field>
         </div>
 
-        <form.Field name="googleMapsUrl">
-          {(field) => {
-            const error = fieldError(field.state.meta.errors);
-            return (
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="wizard-google-maps-url"
-                  className="block text-[13px] font-semibold text-foreground"
-                >
-                  {t('wizard.meetingPoint.mapsLinkLabel')}
-                </label>
-                <div className="relative">
-                  <Link2
-                    size={16}
-                    className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="wizard-google-maps-url"
-                    type="url"
-                    inputMode="url"
-                    autoComplete="off"
-                    value={field.state.value}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      field.setValue(next, { dontValidate: true });
-                      form.setFieldValue('useStudioLocation', false, {
-                        dontValidate: true,
-                      });
-                      if (getSafeGoogleMapsUrl(next)) {
-                        clearListingErrors(form, 'googleMapsUrl');
-                      }
-                    }}
-                    placeholder={t('wizard.meetingPoint.mapsLinkPlaceholder')}
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={
-                      error
-                        ? 'wizard-google-maps-error'
-                        : 'wizard-google-maps-hint'
-                    }
-                    className={`h-12 w-full rounded-xl border bg-card pr-4 pl-10 text-[14px] text-foreground placeholder:text-muted-foreground/70 focus:outline-none ${
-                      error
-                        ? 'border-destructive focus:border-destructive'
-                        : 'border-border focus:border-ink'
-                    }`}
-                  />
-                </div>
-                {error ? (
-                  <p
-                    id="wizard-google-maps-error"
-                    role="alert"
-                    className="text-[12px] font-semibold text-destructive"
-                  >
-                    {error}
-                  </p>
-                ) : (
-                  <p
-                    id="wizard-google-maps-hint"
-                    className="text-[12px] text-muted-foreground"
-                  >
-                    {t('wizard.meetingPoint.mapsLinkHint')}
-                  </p>
-                )}
-              </div>
-            );
-          }}
-        </form.Field>
+        <div className={venueFlexible ? 'space-y-3.5' : 'space-y-2'}>
+          {!venueFlexible && <div className="h-px w-full bg-border" />}
 
-        <form.Field name="meetingNote">
-          {(field) => (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="wizard-meeting-note"
-                className="block text-[13px] font-semibold text-foreground"
-              >
-                {t('wizard.meetingPoint.addressLabel')}
-              </label>
-              <input
-                id="wizard-meeting-note"
-                type="text"
-                value={field.state.value}
-                onChange={(e) =>
-                  field.setValue(e.target.value, { dontValidate: true })
-                }
-                placeholder={t('wizard.meetingPoint.addressPlaceholder')}
-                className="h-12 w-full rounded-xl border border-border bg-card px-4 text-[14px] text-foreground placeholder:text-muted-foreground/70 focus:border-ink focus:outline-none"
-              />
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={venueFlexible}
+            onClick={toggleFlexible}
+            className="flex min-h-11 w-full cursor-pointer items-center gap-3 text-left"
+          >
+            <span
+              aria-hidden="true"
+              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] transition-colors ${
+                venueFlexible
+                  ? 'border-2 border-success-foreground bg-emerald-50 text-success-foreground'
+                  : 'border-[1.5px] border-muted-foreground bg-card'
+              }`}
+            >
+              {venueFlexible && <Check size={14} strokeWidth={3} />}
+            </span>
+            <span className="min-w-0 flex-1 space-y-0.5">
+              <span className="block text-[14px] font-medium leading-[18px] text-foreground">
+                {t('wizard.meetingPoint.flexibleToggle')}
+              </span>
+              <span className="block text-[14px] leading-[21px] text-muted-foreground">
+                {t('wizard.meetingPoint.flexibleSublabel')}
+              </span>
+            </span>
+          </button>
+
+          {venueFlexible && (
+            <div className="space-y-1 rounded-[12px] border border-slate-300 bg-slate-50 px-4 py-3.5">
+              <p className="text-[14px] font-medium leading-[18px] text-foreground">
+                {t('wizard.meetingPoint.tbdCardTitle')}
+              </p>
+              <p className="text-[14px] leading-[21px] text-muted-foreground">
+                {t('wizard.meetingPoint.tbdCardBody')}
+              </p>
             </div>
           )}
-        </form.Field>
-      </div>
-
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={venueFlexible}
-        onClick={toggleFlexible}
-        className="flex min-h-11 w-full cursor-pointer items-center gap-3 text-left"
-      >
-        <span
-          aria-hidden="true"
-          className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border-[1.5px] transition ${
-            venueFlexible
-              ? 'border-brand bg-brand text-brand-foreground'
-              : 'border-muted-foreground/50 bg-card'
-          }`}
-        >
-          {venueFlexible && <Check size={14} strokeWidth={3} />}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[13px] font-semibold text-foreground">
-            {t('wizard.meetingPoint.flexibleToggle')}
-          </span>
-          <span className="block text-[12px] text-muted-foreground">
-            {t('wizard.meetingPoint.flexibleHint')}
-          </span>
-        </span>
-      </button>
-
-      {venueFlexible && (
-        <div className="rounded-xl border border-border bg-secondary px-4 py-3.5">
-          <p className="text-[13px] font-semibold text-foreground">
-            {VENUE_TBD_LABEL}
-          </p>
-          <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
-            {t('wizard.meetingPoint.flexibleHint')}
-          </p>
         </div>
-      )}
+      </div>
     </section>
   );
 }

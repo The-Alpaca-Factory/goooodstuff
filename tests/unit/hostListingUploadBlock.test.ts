@@ -66,6 +66,7 @@ const studio = {
   id: 's1',
   owner_id: 'u1',
   name: 'Ari Clay Studio',
+  bio: 'Clay studio in Ari.',
   teaching_categories: ['Craft'],
   custom_categories: [],
   verification_status: 'approved',
@@ -85,7 +86,11 @@ function makeListing(over: Partial<Listing> = {}): Listing {
     categories: ['Craft'],
     googleMapsUrl: 'https://maps.app.goo.gl/gate-a',
     price: 500,
-    images: [{ url: 'a.jpg', alt: 'A' }],
+    images: [
+      { url: 'a.jpg', alt: 'A' },
+      { url: 'b.jpg', alt: 'B' },
+      { url: 'c.jpg', alt: 'C' },
+    ],
     cancellationPolicyCode: 'non_refundable',
     isHostCreated: true,
     status: 'published',
@@ -157,9 +162,6 @@ const button = (label: string) =>
   [...container.querySelectorAll('button')].find(
     (b) => b.textContent?.trim() === label,
   )!;
-
-const labelled = (label: string) =>
-  container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
 
 async function click(el: Element) {
   await act(async () => (el as HTMLElement).click());
@@ -377,7 +379,7 @@ describe('Listing form: saving while photos upload', () => {
     await upload.succeed('https://img.test/photo.jpg');
     expect(waiting()).toBe(false);
     await press('Save changes');
-    expect(mocks.updateListing.mock.calls[0]![1].images).toHaveLength(2);
+    expect(mocks.updateListing.mock.calls[0]![1].images).toHaveLength(4);
   });
 
   it('blocks until the photo and the QR have both ended', async () => {
@@ -431,9 +433,9 @@ describe('Listing form: the QR confirmation dialog', () => {
   it('disables Back during the confirmed save', async () => {
     delaySave();
     await open();
-    expect(labelled('Go back').disabled).toBe(false);
+    expect(button('Back').disabled).toBe(false);
     await press('CONFIRM AND SAVE');
-    expect(labelled('Go back').disabled).toBe(true);
+    expect(button('Back').disabled).toBe(true);
   });
 
   it('returns focus to Save changes after Cancel', async () => {
@@ -494,5 +496,56 @@ describe('Listing form: QR files while a save runs', () => {
 
     await type('#host-price', '');
     expect(container.textContent).not.toContain('Upload a Static PromptPay QR');
+  });
+});
+
+describe('Step 1.4: Photos & video', () => {
+  it('shows empty state with example photos and disables Continue until 3 photos are uploaded', async () => {
+    const upload = delayUploads();
+    await mount('/host/new?step=photos');
+
+    const step = container.querySelector('[data-wizard-step="photos"]')!;
+    expect(step.textContent).toContain('Add photos & video');
+    expect(step.textContent).toContain('Add at least 3 photos (8 recommended)');
+    expect(
+      step.querySelectorAll('img[src*="images/wizard/example-"]'),
+    ).toHaveLength(2);
+    expect(button('Continue').disabled).toBe(true);
+
+    await choosePhotos(2);
+    await upload.succeed('https://img.test/p1.jpg');
+    await upload.succeed('https://img.test/p2.jpg');
+
+    expect(step.textContent).toContain('Your photos');
+    expect(step.textContent).toContain('2/8');
+    expect(step.textContent).toContain('Add at least 3 photos to continue');
+    expect(button('Continue').disabled).toBe(true);
+
+    await choosePhotos(1);
+    await upload.succeed('https://img.test/p3.jpg');
+
+    expect(step.textContent).toContain('3/8');
+    expect(step.textContent).not.toContain('Add at least 3 photos to continue');
+    expect(button('Continue').disabled).toBe(false);
+  });
+
+  it('reorders Cover when Make cover is clicked and shows wizard video input', async () => {
+    await edit({}, 'photos');
+
+    const step = container.querySelector('[data-wizard-step="photos"]')!;
+    const photoImgs = () =>
+      [...step.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+
+    expect(photoImgs()).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+    expect(step.textContent).toContain('Cover');
+    expect(step.textContent).toContain('Video link (optional)');
+
+    const makeCoverButtons = [...step.querySelectorAll('button')].filter(
+      (b) => b.textContent?.trim() === 'Make cover',
+    );
+    expect(makeCoverButtons).toHaveLength(2);
+
+    await click(makeCoverButtons[0]!);
+    expect(photoImgs()).toEqual(['b.jpg', 'a.jpg', 'c.jpg']);
   });
 });

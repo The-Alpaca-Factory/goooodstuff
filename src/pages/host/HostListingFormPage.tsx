@@ -58,6 +58,7 @@ import {
   getMaxBookedSeats,
   hasStudioDefaultLocation,
   isWizardPaidPublishBlocked,
+  MIN_LISTING_PHOTOS,
   validateDraftListing,
   validatePublishListing,
   validateWizardStep,
@@ -67,7 +68,11 @@ import {
   type ListingWizardValues,
 } from '../../utils/listingForm';
 import { parseCustomCategories } from '../../utils/personalization';
-import { getSafeGoogleMapsUrl } from '../../utils/studioProfile';
+import {
+  getSafeGoogleMapsUrl,
+  isStudioProfileComplete,
+  parseStudioHosts,
+} from '../../utils/studioProfile';
 import { scrollWithin } from '../../utils/scrollWithin';
 import {
   createListingNavState,
@@ -78,6 +83,7 @@ import type {
   ListingScheduleConfig,
   ListingStatus,
   PromptPayQrConfig,
+  StudioHostMember,
   StudioVerificationStatus,
 } from '../../../shared/types';
 import { useHostListingTranslation } from '../../i18n/useHostListingTranslation';
@@ -96,10 +102,12 @@ import {
   WizardActions,
   type WizardPrimaryVariant,
 } from '../../components/host/wizard/WizardActions';
+import { CompleteStudioProfileStep } from '../../components/host/wizard/CompleteStudioProfileStep';
 import { StepCategories } from '../../components/host/wizard/StepCategories';
 import { StepHostInfo } from '../../components/host/wizard/StepHostInfo';
 import { StepOnlineProfiles } from '../../components/host/wizard/StepOnlineProfiles';
 import { StepAboutWorkshop } from '../../components/host/wizard/StepAboutWorkshop';
+import { StepHosts } from '../../components/host/wizard/StepHosts';
 import { StepMeetingPoint } from '../../components/host/wizard/StepMeetingPoint';
 import { StepPhotosVideo } from '../../components/host/wizard/StepPhotosVideo';
 import { StepDuration } from '../../components/host/wizard/StepDuration';
@@ -142,6 +150,7 @@ function getFirstErrorStepId(
   ) {
     return 'about';
   }
+  if (errors.hostIds) return 'hosts';
   if (errors.googleMapsUrl || errors.meetingPoint) return 'meeting_point';
   if (errors.images || errors.videoUrl) return 'photos';
   if (errors.durationHours) return 'duration';
@@ -198,13 +207,14 @@ function ListingFormScreen({
   );
   const goToStudio = () =>
     navigate('/host', justOnboarded ? { state: { justOnboarded: true } } : {});
-  const { showToast } = useAppStore();
+  const { profile, showToast } = useAppStore();
   const { user, authLoading, getUserId } = useAuthSession();
   const dbStudio = useOwnDbStudio();
 
   const isEditMode = Boolean(slug);
 
   const [includeHostProfile, setIncludeHostProfile] = useState(false);
+  const [gateCompleted, setGateCompleted] = useState(false);
   const [flowInitialized, setFlowInitialized] = useState(isEditMode);
   const [activeStep, setActiveStep] = useState<WizardStepId>(() =>
     resolveInitialWizardStep(
@@ -217,6 +227,7 @@ function ListingFormScreen({
     null,
   );
   const [savingStudio, setSavingStudio] = useState(false);
+  const [addingHost, setAddingHost] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [pendingQrChange, setPendingQrChange] = useState<{
     values: ListingWizardValues;
@@ -330,15 +341,20 @@ function ListingFormScreen({
   const studioVerificationStatus: StudioVerificationStatus =
     activeStudio?.verification_status ?? 'unverified';
 
-  // Decided once after initial load: new host without Studio starts at Step 01; returning host skips to Step 04
+  const studioLoaded = !loadingInitial && (!user || read === 'success');
+  const showCompleteStudioGate =
+    !isEditMode &&
+    studioLoaded &&
+    !gateCompleted &&
+    !isStudioProfileComplete(activeStudio);
+
   if (!isEditMode && !loadingInitial && !flowInitialized) {
-    const needsProfile = !activeStudio;
     setFlowInitialized(true);
-    setIncludeHostProfile(needsProfile);
+    setIncludeHostProfile(false);
     setActiveStep(
       resolveInitialWizardStep(
         extractStepParam(location.search, location.state),
-        needsProfile,
+        false,
       ),
     );
   }
@@ -357,12 +373,36 @@ function ListingFormScreen({
     includeHostProfile,
   ]);
 
+  const studioHosts = useMemo<StudioHostMember[]>(() => {
+    const parsed = parseStudioHosts(activeStudio?.hosts);
+    if (parsed.length > 0) return parsed;
+    if (activeStudio) {
+      return [
+        {
+          id: 'owner',
+          name: activeStudio.name?.trim() || '',
+          bio: activeStudio.bio?.trim() || '',
+          ...(activeStudio.photo_url?.trim()
+            ? { photoUrl: activeStudio.photo_url.trim() }
+            : {}),
+          isOwner: true,
+        },
+      ];
+    }
+    return [];
+  }, [activeStudio]);
+
   const validationContext = useMemo<ListingValidationContext>(
     () => ({
       studioVerificationStatus,
       studioDefaultGoogleMapsUrl: activeStudio?.default_google_maps_url,
+      availableHostIds: studioHosts.map((h) => h.id),
     }),
-    [studioVerificationStatus, activeStudio?.default_google_maps_url],
+    [
+      studioVerificationStatus,
+      activeStudio?.default_google_maps_url,
+      studioHosts,
+    ],
   );
 
   const handleStepChange = (nextStep: WizardStepId) => {
@@ -829,6 +869,57 @@ function ListingFormScreen({
     }
   };
 
+  const handleAddHost = async (
+    member: Omit<StudioHostMember, 'id' | 'isOwner'>,
+  ): Promise<{ error: string | null }> => {
+    if (!userId || !activeStudio) {
+      return { error: t('form.saveFailed') };
+    }
+    const name = member.name.trim();
+    if (!name) {
+      return { error: t('wizard.hosts.nameRequired') };
+    }
+    const newId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? `host-${crypto.randomUUID().slice(0, 8)}`
+        : `host-${Date.now().toString(36)}`;
+    const newHost: StudioHostMember = {
+      id: newId,
+      name,
+      bio: member.bio.trim(),
+      ...(member.photoUrl?.trim() ? { photoUrl: member.photoUrl.trim() } : {}),
+    };
+    const nextHosts = [...studioHosts, newHost];
+    setAddingHost(true);
+    try {
+      const res = await updateStudioProfile(userId, {
+        name: activeStudio.name,
+        primaryNeighborhood: activeStudio.primary_neighborhood,
+        teachingCategories: activeStudio.teaching_categories,
+        hosts: nextHosts,
+      });
+      if (res.error || !res.studio) {
+        return { error: res.error ?? t('form.saveFailed') };
+      }
+      setCreatedStudio(res.studio);
+      await storeSavedStudio(queryClient, userId, res.studio);
+      const currentIds = form.state.values.hostIds ?? [];
+      if (!currentIds.includes(newId)) {
+        form.setFieldValue('hostIds', [...currentIds, newId], {
+          dontValidate: true,
+        });
+        clearListingErrors(form, 'hostIds');
+      }
+      return { error: null };
+    } catch (err) {
+      return {
+        error: err instanceof Error ? err.message : t('form.saveFailed'),
+      };
+    } finally {
+      setAddingHost(false);
+    }
+  };
+
   const prevStep = getPrevStepId(activeStep, includeHostProfile);
   const nextStep = getNextStepId(activeStep, includeHostProfile);
 
@@ -913,6 +1004,16 @@ function ListingFormScreen({
   const isPublishedScreen =
     activeStep === 'published' && publishedListing !== null;
 
+  const handleCompleteStudioGate = async (savedStudio: StudioRow) => {
+    setCreatedStudio(savedStudio);
+    setGateCompleted(true);
+    setIncludeHostProfile(false);
+    setActiveStep('about');
+    if (userId) {
+      await storeSavedStudio(queryClient, userId, savedStudio);
+    }
+  };
+
   const handleCopyPublishedLink = async () => {
     if (!publishedListing) return;
     const base = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -942,9 +1043,19 @@ function ListingFormScreen({
         />
       )}
 
-      {/* Hidden, not unmounted, while loading or on Published: a form.Field drops its error when it unmounts */}
+      {!loadingInitial && showCompleteStudioGate && (
+        <CompleteStudioProfileStep
+          studio={activeStudio}
+          userId={userId}
+          fallbackOwnerName={profile?.name}
+          onComplete={handleCompleteStudioGate}
+          onCancel={goToStudio}
+        />
+      )}
+
+      {/* Hidden, not unmounted, while loading, on Studio gate, or on Published: a form.Field drops its error when it unmounts */}
       <div
-        hidden={loadingInitial || isPublishedScreen}
+        hidden={loadingInitial || isPublishedScreen || showCompleteStudioGate}
         className="flex min-h-0 flex-1 flex-col bg-background"
       >
         <WizardHeader
@@ -1031,6 +1142,20 @@ function ListingFormScreen({
                   </div>
                 ) : undefined
               }
+            />
+          </div>
+
+          <div
+            data-wizard-step="hosts"
+            hidden={activeStep !== 'hosts'}
+            aria-hidden={activeStep !== 'hosts'}
+          >
+            <StepHosts
+              form={form}
+              hosts={studioHosts}
+              userId={userId}
+              onAddHost={handleAddHost}
+              isAddingHost={addingHost}
             />
           </div>
 
@@ -1156,26 +1281,49 @@ function ListingFormScreen({
           </div>
         </div>
 
-        <WizardActions
-          showBack={prevStep !== null}
-          onBack={handleStepBack}
-          primaryVariant={primaryVariant}
-          primaryButtonRef={primaryButtonRef}
-          onPrimary={handlePrimaryAction}
-          onSaveDraft={
-            !(isEditMode && existingListing?.status === 'published')
-              ? () => handleSubmit('paused')
-              : undefined
+        <form.Subscribe
+          selector={(state) =>
+            (activeStep === 'about' &&
+              (!state.values.title.trim() ||
+                !state.values.description.trim())) ||
+            (activeStep === 'hosts' &&
+              studioHosts.length > 0 &&
+              (state.values.hostIds ?? []).length === 0) ||
+            (activeStep === 'meeting_point' &&
+              !state.values.venueFlexible &&
+              !state.values.meetingPoint.trim()) ||
+            (activeStep === 'photos' &&
+              state.values.images.length < MIN_LISTING_PHOTOS)
           }
-          paidPublishBlocked={
-            activeStep === 'preview' ? paidPublishBlocked : false
-          }
-          studioVerificationStatus={studioVerificationStatus}
-          submitError={submitError}
-          errorCount={errorCount}
-          isSubmitting={isSubmitting || formSubmitting || savingStudio}
-          isUploading={anyUploading}
-        />
+        >
+          {(continueDisabled) => (
+            <WizardActions
+              showBack={true}
+              isFirstStep={prevStep === null}
+              backDisabled={
+                isSavingHere || hasSavedHere || formSubmitting || savingStudio
+              }
+              onBack={handleStepBack}
+              primaryVariant={primaryVariant}
+              primaryDisabled={continueDisabled}
+              primaryButtonRef={primaryButtonRef}
+              onPrimary={handlePrimaryAction}
+              onSaveDraft={
+                !(isEditMode && existingListing?.status === 'published')
+                  ? () => handleSubmit('paused')
+                  : undefined
+              }
+              paidPublishBlocked={
+                activeStep === 'preview' ? paidPublishBlocked : false
+              }
+              studioVerificationStatus={studioVerificationStatus}
+              submitError={submitError}
+              errorCount={errorCount}
+              isSubmitting={isSubmitting || formSubmitting || savingStudio}
+              isUploading={anyUploading}
+            />
+          )}
+        </form.Subscribe>
       </div>
 
       {pendingQrChange && (

@@ -51,6 +51,11 @@ function listing(overrides: Partial<Listing> = {}): Listing {
     youthAllowed: false,
     youthPrice: 0,
     slots: { '2099-01-01': ['10:00'] },
+    images: [
+      { url: 'https://img.test/p1.jpg', alt: 'Pottery 1' },
+      { url: 'https://img.test/p2.jpg', alt: 'Pottery 2' },
+      { url: 'https://img.test/p3.jpg', alt: 'Pottery 3' },
+    ],
     remainingSeats: backend.markedFull ? 0 : backend.seats,
     status: backend.status,
     ...overrides,

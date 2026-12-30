@@ -80,9 +80,11 @@ const studio = {
   id: 's1',
   owner_id: 'u1',
   name: 'Ari Clay Studio',
+  bio: 'Clay studio in Ari.',
   teaching_categories: ['Craft'],
   custom_categories: [],
   verification_status: 'approved',
+  default_meeting_point: 'Soi Ari 4, Bangkok',
   default_google_maps_url: 'https://maps.app.goo.gl/ari-clay',
 } as unknown as StudioRow;
 
@@ -426,7 +428,11 @@ describe('the flag and the other ways a save ends', () => {
       'input[aria-label="Upload workshop photos"]',
     )!;
     Object.defineProperty(input, 'files', {
-      value: [new File(['x'], 'cover.jpg', { type: 'image/jpeg' })],
+      value: [
+        new File(['x'], 'cover-1.jpg', { type: 'image/jpeg' }),
+        new File(['y'], 'cover-2.jpg', { type: 'image/jpeg' }),
+        new File(['z'], 'cover-3.jpg', { type: 'image/jpeg' }),
+      ],
     });
     await act(async () =>
       input.dispatchEvent(new Event('change', { bubbles: true })),
