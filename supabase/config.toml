@@ -327,7 +327,7 @@ client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 skip_nonce_check = false
 
-# Off until the keys exist; see README. A Facebook User can have no email.
+# Off here, on in dev; see README. A Facebook User can have no email.
 [auth.external.facebook]
 enabled = false
 client_id = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_CLIENT_ID)"
@@ -442,7 +442,7 @@ additional_redirect_urls = [
 enable_manual_linking = true
 
 [remotes.goooodstuff-dev.auth.external.facebook]
-enabled = false
+enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_SECRET)"
 email_optional = true
