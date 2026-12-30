@@ -702,7 +702,9 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
         })),
       );
     await expect(
-      hostPage.locator('img[src*="/storage/v1/object/public/listing-covers/"]'),
+      hostPage.locator(
+        '[data-wizard-step="photos"] img[src*="/storage/v1/object/public/listing-covers/"]',
+      ),
     ).toHaveCount(3);
     await hostPage
       .getByRole('button', { name: 'Continue', exact: true })

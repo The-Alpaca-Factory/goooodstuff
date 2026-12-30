@@ -228,6 +228,7 @@ test.describe('A failed save of the Listing form', () => {
       about: { intro: '', steps: [], included: [], goodToKnow: [] },
     });
     await addListing(locSlug, 'published', {
+      neighborhood: '',
       meeting_point: '',
       google_maps_url: null,
     });

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
@@ -140,8 +141,17 @@ test.describe('Host Studio in Thai (#667)', () => {
     await nextBtn.click();
 
     // Step 1.4: Photos & video (minimum 3 photos)
-    await page.getByLabel(labels.photos).setInputFiles([PHOTO, PHOTO, PHOTO]);
-    await expect(page.locator('img[src*="/listing-covers/"]')).toHaveCount(3);
+    const photoBuffer = fs.readFileSync(PHOTO);
+    await page.getByLabel(labels.photos).setInputFiles(
+      [1, 2, 3].map((n) => ({
+        name: `thai-photo-${n}.png`,
+        mimeType: 'image/png',
+        buffer: photoBuffer,
+      })),
+    );
+    await expect(
+      page.locator('[data-wizard-step="photos"] img[src*="/listing-covers/"]'),
+    ).toHaveCount(3);
     await nextBtn.click();
 
     // Step 07: Duration -> Step 08: Itinerary -> Step 09: Included -> Step 10: Dates
