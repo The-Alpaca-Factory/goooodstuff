@@ -29,6 +29,14 @@ Set `GOOOODSTUFF_INSIGHTS_LOG=off` in your environment. In Claude Code, you can 
 
 Do not put it in this repo. Copy `templates/interview.md` in the private repo to `interviews/`, fill it in, and push it. Get the person's consent first, and leave out names, contact details and recordings.
 
+## Who reads the records
+
+- **The weekly retro** reads everything.
+- **An agent that plans a product change** reads the interviews and product findings first. See **Read what users said first** in `docs/agents/triage-labels.md`.
+- **Workers and reviewers** do not read them. They get the lessons through checks, scripts and docs.
+
+`node .agents/scripts/get-insights.mjs` gets the latest records with your `gh` account and prints their folder.
+
 ## If it does not work
 
 - Run `node .agents/scripts/record-mistake.mjs --sync`. It sends what waits, or says why it cannot.

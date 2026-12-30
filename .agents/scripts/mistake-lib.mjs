@@ -67,6 +67,8 @@ const SECRETS = [
   /https?:\/\/(\w+\.)?(discord(app)?\.com\/api\/webhooks|hooks\.slack\.com)\/\S+/gi,
   // Long random strings: mixed case with digits, or hexadecimal.
   /(?<![\w-])(?=[\w-]{0,200}[a-z])(?=[\w-]{0,200}[A-Z])(?=[\w-]{0,200}\d)[\w-]{24,200}(?![\w-])/g,
+  // The same with the base64 characters. A file path ends in an extension, and a link has a dot before it.
+  /(?<![\w+/=.-])(?=[\w+/=-]{0,200}[a-z])(?=[\w+/=-]{0,200}[A-Z])(?=[\w+/=-]{0,200}\d)[\w+/=-]{32,200}(?![\w+/=-]|\.\w)/g,
   /(?<!\w)[a-f0-9]{32,}(?!\w)/gi,
 ];
 
@@ -77,8 +79,8 @@ export function redact(text) {
     .replace(/(\w{2,20}:\/\/[^\s:/@]{0,100}:)[^\s@]{1,200}@/g, '$1[secret]@')
     .replace(/\b(bearer|basic)\s+[\w.~+/=-]{8,}/gi, '$1 [secret]')
     .replace(
-      /(password|passwd|secret|token|api_?key|service_role_key)(["']?\s{0,3}(?:[=:]|\bis\b|\bwas\b)\s{0,3})["']?[^\s"',[]{6,200}["']?/gi,
-      '$1$2[secret]',
+      /([\w-]{0,40}(?:password|passwd|secret|token|credential|(?:api|private|access|service_role)[_-]?key)[\w-]{0,40}["']?\s{0,3}(?:[=:]|\bis\b|\bwas\b)\s{0,3})(?:"[^"\n]{4,200}"|'[^'\n]{4,200}'|["']?[^\s"']{6,200}["']?)/gi,
+      '$1[secret]',
     )
     .replace(
       /(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(\.[\w-]{1,63})+/g,
