@@ -163,6 +163,12 @@ test('redacts secrets and personal data, and keeps normal text', () => {
     'DB_PASSWORD=hunter2222',
     '"password": "hunter2222"',
     'the password is hunter2222',
+    'SECRET_KEY=abc123def456',
+    'credential: abcdef123456',
+    'password: "two words, here"',
+    '"private_key": "abcdef123456"',
+    'client_secret_value = abcdef12',
+    `the key ${'Zk9qLm2/Rt+8vXc1/Pw7'}+Yb4Nd6Hj0Se5Ua3Fg`,
     'Bearer abc123def456ghi',
     `${'AIza'}SyA1234567890abcdefghijklmnopqrstuv`,
     'cfat_abcdefghij1234567890',
@@ -186,6 +192,9 @@ test('redacts secrets and personal data, and keeps normal text', () => {
     'The token refresh failed in src/store/AuthContext.tsx on 2026-12-30.',
     'PR #913 at be55d485 changed 5,000 lines.',
     'tests/unit/hostListingsServiceCharacterization.test.ts',
+    'src/components/host/wizard/Step01Categories/StepDatesTimes.tsx',
+    'https://github.com/The-Alpaca-Factory/goooodstuff/pull/954',
+    'The key cause was a missing test.',
   ])
     assert.equal(redact(text), text);
 });
