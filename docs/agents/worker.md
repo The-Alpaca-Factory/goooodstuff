@@ -21,6 +21,7 @@ A worker implements one GitHub issue, or one named part of it, and opens a pull 
    - Attach screenshots with `gh --attach`, never on a branch. See **Attach screenshots** in `docs/agents/pull-requests.md`.
    - For more than 4 screenshots or more than about 30 lines of output, also publish a `ui-walkthrough` or `test-output` pull request artifact. If the `gh-pr-artifact` extension is missing, stop and ask the orchestrator. See **Publish long evidence as a pull request artifact** in `docs/agents/pull-requests.md`.
    - Start the body with `Closes #<n>`, or with `Refs #<n>` for a partial change.
+   - In a `fix` pull request, add `Caused by: #<n>` or `Caused by: unknown`. See **Name the cause of a fix** in `docs/agents/pull-requests.md`.
    - Tick a box only for what you did.
    - Write plain Global English: short sentences, no idioms, no em-dashes.
 9. Confirm that `gh pr checks <pr>` passes, including `description`, which runs on every push and every edit.
