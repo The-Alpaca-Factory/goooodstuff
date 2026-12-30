@@ -32,19 +32,42 @@ export interface DraftPublishValidationIssue {
   message: string;
 }
 
-export function getDraftPublishValidation(
+export interface DraftStepCompletion {
+  completedSteps: number;
+  totalSteps: 3;
+  isReadyToPublish: boolean;
+}
+
+export interface UpcomingListingSession {
+  id: string;
+  dateIso: string;
+  startTime: string;
+  startsAt: string;
+  bookedSeats: number;
+  capacity: number;
+}
+
+function getDraftPublishErrors(
   listing: Listing,
   studio?: StudioRow | null,
   now?: Date,
-): DraftPublishValidationIssue | null {
+) {
   const values = buildWizardFormValuesFromListing(listing, studio);
-  const errors = validatePublishListing(values, {
+  return validatePublishListing(values, {
     studioVerificationStatus: studio?.verification_status,
     studioDefaultGoogleMapsUrl: studio?.default_google_maps_url,
     // Its saved past Sessions are not new ones
     savedListing: listing,
     now,
   });
+}
+
+export function getDraftPublishValidation(
+  listing: Listing,
+  studio?: StudioRow | null,
+  now?: Date,
+): DraftPublishValidationIssue | null {
+  const errors = getDraftPublishErrors(listing, studio, now);
   const step = getFirstWizardErrorStep(errors);
   if (step === null) return null;
   const firstField = WIZARD_ERROR_ORDER.find((field) => Boolean(errors[field]));
@@ -52,6 +75,39 @@ export function getDraftPublishValidation(
     (firstField ? errors[firstField] : undefined) ??
     'Complete the required workshop details before publishing.';
   return { step, message };
+}
+
+export function getDraftStepCompletion(
+  listing: Listing,
+  studio?: StudioRow | null,
+  now?: Date,
+): DraftStepCompletion {
+  const errors = getDraftPublishErrors(listing, studio, now);
+  const hasStep1Error = Boolean(
+    errors.images ||
+    errors.videoUrl ||
+    errors.title ||
+    errors.categories ||
+    errors.description ||
+    errors.youthMinAgeStr ||
+    errors.youthMaxAgeStr ||
+    errors.googleMapsUrl,
+  );
+  const hasStep2Error = Boolean(
+    errors.durationHours ||
+    errors.maxGroupSize ||
+    errors.sessionTimes ||
+    errors.priceStr ||
+    errors.pricingOptions,
+  );
+  const hasStep3Error = Boolean(errors.promptPayQr);
+  const completedSteps =
+    (hasStep1Error ? 0 : 1) + (hasStep2Error ? 0 : 1) + (hasStep3Error ? 0 : 1);
+  return {
+    completedSteps,
+    totalSteps: 3,
+    isReadyToPublish: completedSteps === 3,
+  };
 }
 
 export interface HostGuestMetrics {
@@ -152,4 +208,36 @@ export function getListingCardSlot(
     Date.parse(s.startsAt) > Date.parse(best.startsAt) ? s : best,
   );
   return { dateIso: latest.dateIso, time: latest.startTime };
+}
+
+export function getUpcomingListingSessions(
+  listing: Listing,
+  now: number = Date.now(),
+  limit = 2,
+): UpcomingListingSession[] {
+  const maxItems = Math.max(0, limit);
+  if (maxItems === 0) return [];
+
+  const upcoming = (listing.sessions ?? [])
+    .filter((s) => {
+      if (s.status === 'cancelled') return false;
+      const endMs = Date.parse(s.endsAt || s.startsAt);
+      return !Number.isNaN(endMs) && endMs >= now;
+    })
+    .sort((a, b) => {
+      const aStart = Date.parse(a.startsAt);
+      const bStart = Date.parse(b.startsAt);
+      const aMs = Number.isNaN(aStart) ? Date.parse(a.endsAt) : aStart;
+      const bMs = Number.isNaN(bStart) ? Date.parse(b.endsAt) : bStart;
+      return aMs - bMs;
+    });
+
+  return upcoming.slice(0, maxItems).map((s) => ({
+    id: s.id,
+    dateIso: s.dateIso,
+    startTime: s.startTime,
+    startsAt: s.startsAt,
+    bookedSeats: s.bookedSeats || 0,
+    capacity: s.capacity || listing.maxGroupSize || 0,
+  }));
 }

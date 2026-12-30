@@ -27,11 +27,19 @@ const th: SameKeys<typeof hostDashboard> = {
     promptPay: 'QR พร้อมเพย์',
     shareScheduleNamed: 'แชร์ตารางรอบของ {{title}}',
     markAsFull: 'ทำเครื่องหมายว่าเต็ม',
+    viewPayment: 'ดูการชำระเงิน',
+    viewAll: 'ดูทั้งหมด',
+    stepCompleted: 'ทำแล้ว {{completed}}/{{total}} ขั้นตอน',
+    editToPublish: 'แก้ไขเพื่อเผยแพร่',
+    readyToPublish: 'พร้อมเผยแพร่',
+    allSessionsCompleted: 'จบรอบทั้งหมดแล้ว',
+    noSessionsScheduled: 'ยังไม่มีรอบที่กำหนดไว้',
     moreOptions: 'ตัวเลือกเพิ่มเติม',
     menu: {
       viewWorkshop: 'ดูกิจกรรม',
       viewGuests: 'ดูผู้เข้าร่วม',
       viewPayment: 'ดูการชำระเงิน',
+      markAsFull: 'ทำเครื่องหมายว่าเต็ม',
       share: 'แชร์',
       duplicate: 'ทำสำเนา',
       delete: 'ลบ',
@@ -122,6 +130,10 @@ const th: SameKeys<typeof hostDashboard> = {
   },
   empty: {
     sectionTitle: 'กิจกรรมของคุณ',
+    firstListingTitle: 'จัดกิจกรรมแรกของคุณ',
+    firstListingBody:
+      'สร้างกิจกรรมในกรุงเทพฯ แล้วเผยแพร่สู่หน้าสำรวจ จัดการรอบและเช็กอินผู้เข้าร่วมได้จากมือถือ',
+    createWorkshop: 'สร้างกิจกรรม',
   },
   fab: {
     createWorkshop: 'สร้างกิจกรรม',

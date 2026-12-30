@@ -452,6 +452,11 @@ describe('Host Studio: Dashboard on queries', () => {
         goodToKnow: [],
       },
       googleMapsUrl: 'https://maps.app.goo.gl/ari',
+      images: [
+        { url: 'a.jpg', alt: 'A' },
+        { url: 'b.jpg', alt: 'B' },
+        { url: 'c.jpg', alt: 'C' },
+      ],
       slots: { '2099-01-01': ['10:00'] },
       isHostCreated: true,
     });
@@ -755,19 +760,17 @@ describe('Host Studio: forms fill only from a real read', () => {
     auth = { ...auth, dbStudio: null } as AuthFakeValue;
     await mount('/host/new');
     await type('#wizard-workshop-title', 'Typed workshop');
-    await type('#wizard-google-maps-url', 'https://maps.app.goo.gl/typed');
+    await type('#wizard-meeting-point', 'Typed studio address');
     mocks.fetchMyStudio.mockResolvedValue({
       studio: {
         ...studio,
-        default_google_maps_url: 'https://maps.app.goo.gl/studio',
+        default_meeting_point: 'Server studio address',
       },
       error: null,
     });
     await refresh();
     expect(value('#wizard-workshop-title')).toBe('Typed workshop');
-    expect(value('#wizard-google-maps-url')).toBe(
-      'https://maps.app.goo.gl/typed',
-    );
+    expect(value('#wizard-meeting-point')).toBe('Typed studio address');
   });
 
   it('a Studio saved on Host Verification after a failed first read closes the form', async () => {
@@ -833,27 +836,61 @@ describe('Host Studio: reads cancelled by a save run again', () => {
 });
 
 describe('Host Studio: failed booking summaries on a revisit', () => {
-  it('fall back to the Listing numbers, not the old counts', async () => {
+  it('drop stale summary blockers instead of keeping old counts', async () => {
+    const draftA: Listing = { ...listingA, status: 'paused' };
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio,
+      listings: [draftA],
+      error: null,
+    });
     mocks.fetchSummaries.mockResolvedValue({
       summariesByListingId: {
         l1: {
           listingId: 'l1',
           bookedSeats: 7,
           checkedInSeats: 0,
-          pendingSlipsCount: 0,
+          pendingSlipsCount: 1,
           overdueSlipsCount: 0,
+          refundPendingCount: 0,
+          upcomingConfirmedCount: 0,
         },
       },
       error: null,
     });
     await mount('/host');
-    expect(text()).toContain('7/8');
+
+    const openDeleteDialog = async () => {
+      const more = container.querySelector<HTMLButtonElement>(
+        '[aria-label="More options"]',
+      );
+      await act(async () => more?.click());
+      await settle();
+      const del = container.querySelector<HTMLButtonElement>(
+        '[aria-label="Delete Clay A"]',
+      );
+      await act(async () => del?.click());
+      await settle();
+    };
+
+    await openDeleteDialog();
+    expect(container.querySelector('[role="dialog"]')?.textContent).toContain(
+      'You cannot delete this workshop yet',
+    );
+    const keep = [...container.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('KEEP WORKSHOP'),
+    );
+    await act(async () => keep?.click());
+    await settle();
+
     mocks.fetchSummaries.mockResolvedValue({
       summariesByListingId: {},
       error: 'down',
     });
     await refresh();
-    expect(text()).not.toContain('7/8');
+    await openDeleteDialog();
+    expect(
+      container.querySelector('[role="dialog"]')?.textContent,
+    ).not.toContain('You cannot delete this workshop yet');
   });
 });
 
@@ -912,7 +949,7 @@ describe('Host Studio: one form per User', () => {
 
 describe('Host Studio: new Listing form follows the Studio that was read', () => {
   const TITLE_INPUT = '#wizard-workshop-title';
-  const MAPS_INPUT = '#wizard-google-maps-url';
+  const ADDRESS_INPUT = '#wizard-meeting-point';
 
   const categoryButton = (name: string) =>
     [...container.querySelectorAll('button')].find(
@@ -960,13 +997,13 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     auth = { ...auth, dbStudio: null } as unknown as AuthFakeValue;
     await mount('/host/new');
     await type(TITLE_INPUT, 'Typed workshop');
-    await type(MAPS_INPUT, 'https://maps.app.goo.gl/typed');
+    await type(ADDRESS_INPUT, 'Typed address');
     await act(async () => {
       read.resolve({
         studio: {
           ...studio,
           name: 'Renamed Studio',
-          default_google_maps_url: 'https://maps.app.goo.gl/studio',
+          default_meeting_point: 'Studio address',
         },
         error: null,
       });
@@ -976,7 +1013,7 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     });
     await settle();
     expect(value(TITLE_INPUT)).toBe('Typed workshop');
-    expect(value(MAPS_INPUT)).toBe('https://maps.app.goo.gl/typed');
+    expect(value(ADDRESS_INPUT)).toBe('Typed address');
   });
 
   it('shows nothing of the saved profile of a signed-out User when the account of the next User load fails', async () => {
@@ -997,7 +1034,51 @@ describe('Host Studio: new Listing form follows the Studio that was read', () =>
     expect(text()).not.toContain('A bio');
     expect(text()).not.toContain('Thonglor');
     expect(text()).not.toContain('A Specialty');
-    expect(value(MAPS_INPUT)).toBe('');
+    expect(value(ADDRESS_INPUT)).toBe('');
     expect(categoryButton('Craft')?.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('pre-fills Step 1.3 address from Studio and preserves values across TBD toggle', async () => {
+    const studioWithAddress = {
+      ...studio,
+      default_meeting_point: 'Red building, Talat Noi, Bangkok',
+      default_meeting_note: 'Enter through the green gate',
+    } as unknown as StudioRow;
+    auth = { ...auth, dbStudio: studioWithAddress } as AuthFakeValue;
+    mocks.fetchMyStudio.mockResolvedValue({
+      studio: studioWithAddress,
+      error: null,
+    });
+    await mount('/host/new?step=meeting_point');
+
+    const step = container.querySelector('[data-wizard-step="meeting_point"]')!;
+    expect(value(ADDRESS_INPUT)).toBe('Red building, Talat Noi, Bangkok');
+    expect(
+      (container.querySelector('#wizard-meeting-note') as HTMLTextAreaElement)
+        .value,
+    ).toBe('Enter through the green gate');
+
+    const checkbox =
+      step.querySelector<HTMLButtonElement>('[role="checkbox"]')!;
+    expect(checkbox.getAttribute('aria-checked')).toBe('false');
+    await act(async () => checkbox.click());
+    await settle();
+
+    expect(checkbox.getAttribute('aria-checked')).toBe('true');
+    expect(step.textContent).toContain('What guests will see');
+    expect(step.textContent).toContain('Venue TBD (Bangkok)');
+    expect(
+      container.querySelector(ADDRESS_INPUT)!.closest('[hidden]'),
+    ).not.toBeNull();
+
+    await act(async () => checkbox.click());
+    await settle();
+
+    expect(checkbox.getAttribute('aria-checked')).toBe('false');
+    expect(value(ADDRESS_INPUT)).toBe('Red building, Talat Noi, Bangkok');
+    expect(
+      (container.querySelector('#wizard-meeting-note') as HTMLTextAreaElement)
+        .value,
+    ).toBe('Enter through the green gate');
   });
 });

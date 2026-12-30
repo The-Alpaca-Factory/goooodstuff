@@ -72,12 +72,19 @@ const unverifiedStudio = {
   verification_status: 'unverified',
 } as unknown as StudioRow;
 
+const THREE_PHOTOS = [
+  { url: 'https://img.test/1.jpg', alt: '1' },
+  { url: 'https://img.test/2.jpg', alt: '2' },
+  { url: 'https://img.test/3.jpg', alt: '3' },
+];
+
 const publishedWorkshop: Listing = makeWorkshop({
   id: 'l-pub',
   slug: 'wheel-throwing',
   title: 'Wheel Throwing',
   status: 'published',
   categories: ['Craft'],
+  images: THREE_PHOTOS,
   price: 0,
   youthAllowed: false,
   googleMapsUrl: 'https://maps.app.goo.gl/studio-ari',
@@ -90,6 +97,7 @@ const readyDraftWorkshop: Listing = makeWorkshop({
   title: 'Matcha Bowl Draft',
   status: 'paused',
   categories: ['Craft'],
+  images: THREE_PHOTOS,
   about: {
     intro: 'Hand-build your own matcha bowl',
     steps: [],
@@ -109,6 +117,7 @@ const incompleteZeroSessionDraft: Listing = makeWorkshop({
   title: 'Wheel Throwing (Copy)',
   status: 'paused',
   categories: ['Craft'],
+  images: THREE_PHOTOS,
   about: {
     intro: 'Copied workshop ready for dates',
     steps: [],
@@ -338,7 +347,7 @@ describe('HostDashboardPage: Draft/Published lifecycle (#195)', () => {
     );
   });
 
-  it('blocks publishing an incomplete Draft (0 sessions) and links to the wizard step', async () => {
+  it('disables Publish on an incomplete Draft (0 sessions) and shows step progress', async () => {
     mocks.fetchMyStudioListings.mockResolvedValue({
       studio: approvedStudio,
       listings: [incompleteZeroSessionDraft],
@@ -346,18 +355,15 @@ describe('HostDashboardPage: Draft/Published lifecycle (#195)', () => {
     });
     await mountDashboard();
 
-    await clickButton('Publish Wheel Throwing (Copy)');
-
+    const publishBtn = findButton('Publish Wheel Throwing (Copy)');
+    expect(publishBtn).toBeDefined();
+    expect(publishBtn?.disabled).toBe(true);
+    expect(container.textContent).toContain('Step 2/3 completed');
+    expect(container.textContent).toContain('Edit to publish');
     expect(mocks.toggle).not.toHaveBeenCalled();
-    const alert = container.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain(
-      'Add at least 1 upcoming session date and time.',
-    );
-    const link = alert?.querySelector('a');
-    expect(link?.getAttribute('href')).toBe('/host/clay-copy/edit?step=2');
   });
 
-  it('blocks publishing a 0-photo Draft and links to Step 1', async () => {
+  it('disables Publish on a 0-photo Draft and shows step progress', async () => {
     mocks.fetchMyStudioListings.mockResolvedValue({
       studio: approvedStudio,
       listings: [incompleteZeroPhotoDraft],
@@ -365,17 +371,15 @@ describe('HostDashboardPage: Draft/Published lifecycle (#195)', () => {
     });
     await mountDashboard();
 
-    await clickButton('Publish Blank Draft');
-
+    const publishBtn = findButton('Publish Blank Draft');
+    expect(publishBtn).toBeDefined();
+    expect(publishBtn?.disabled).toBe(true);
+    expect(container.textContent).toContain('Step 1/3 completed');
+    expect(container.textContent).toContain('Edit to publish');
     expect(mocks.toggle).not.toHaveBeenCalled();
-    const alert = container.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain('Add at least 1 photo.');
-    expect(alert?.querySelector('a')?.getAttribute('href')).toBe(
-      '/host/blank-draft/edit?step=1',
-    );
   });
 
-  it('blocks publishing a paid Draft when the Studio is unverified', async () => {
+  it('disables Publish on a paid Draft when the Studio is unverified', async () => {
     const unverifiedPaidDraft = {
       ...readyDraftWorkshop,
       price: 900,
@@ -389,14 +393,12 @@ describe('HostDashboardPage: Draft/Published lifecycle (#195)', () => {
     });
     await mountDashboard();
 
-    await clickButton('Publish Matcha Bowl Draft');
-
+    const publishBtn = findButton('Publish Matcha Bowl Draft');
+    expect(publishBtn).toBeDefined();
+    expect(publishBtn?.disabled).toBe(true);
+    expect(container.textContent).toContain('Step 2/3 completed');
+    expect(container.textContent).toContain('Edit to publish');
     expect(mocks.toggle).not.toHaveBeenCalled();
-    const alert = container.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain('Studio must be verified');
-    expect(alert?.querySelector('a')?.getAttribute('href')).toBe(
-      '/host/matcha-bowl-draft/edit?step=2',
-    );
   });
 
   it('publishes a complete Draft using Studio default location and drops Publish button', async () => {
@@ -411,6 +413,11 @@ describe('HostDashboardPage: Draft/Published lifecycle (#195)', () => {
     });
     await mountDashboard();
 
+    expect(container.textContent).toContain('Step 3/3 completed');
+    expect(container.textContent).toContain('Ready to publish');
+    const publishBtn = findButton('Publish Matcha Bowl Draft');
+    expect(publishBtn?.disabled).toBe(false);
+
     await clickButton('Publish Matcha Bowl Draft');
 
     expect(mocks.toggle).toHaveBeenCalledWith('l-ready', 'published');
@@ -423,6 +430,146 @@ describe('HostDashboardPage: Draft/Published lifecycle (#195)', () => {
     expect(mocks.showToast).toHaveBeenCalledWith(
       'Workshop published to Discover',
     );
+  });
+
+  it('renders upcoming session rows, View all link, and updated overflow menu for Published workshops', async () => {
+    const multiSessionListing: Listing = makeWorkshop({
+      ...publishedWorkshop,
+      maxGroupSize: 12,
+      sessions: [
+        {
+          id: 's-3',
+          dateIso: '2099-03-15',
+          startTime: '14:00',
+          startsAt: '2099-03-15T07:00:00Z',
+          endsAt: '2099-03-15T09:00:00Z',
+          bookedSeats: 1,
+          capacity: 12,
+          status: 'open',
+        },
+        {
+          id: 's-1',
+          dateIso: '2099-03-10',
+          startTime: '10:00',
+          startsAt: '2099-03-10T03:00:00Z',
+          endsAt: '2099-03-10T05:00:00Z',
+          bookedSeats: 3,
+          capacity: 12,
+          status: 'open',
+        },
+        {
+          id: 's-2',
+          dateIso: '2099-03-10',
+          startTime: '14:00',
+          startsAt: '2099-03-10T07:00:00Z',
+          endsAt: '2099-03-10T09:00:00Z',
+          bookedSeats: 12,
+          capacity: 12,
+          status: 'open',
+        },
+      ],
+    });
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [multiSessionListing],
+      error: null,
+    });
+    await mountDashboard();
+
+    const card = container.querySelector('article');
+    expect(card?.textContent).toContain('3/12');
+    expect(card?.textContent).toContain('12/12');
+    expect(card?.textContent).not.toContain('1/12');
+    expect(card?.textContent).toContain('View all');
+    expect(card?.textContent).toContain('Edit');
+    expect(card?.textContent).toContain('View payment');
+
+    const guestLinks = card?.querySelectorAll(
+      'a[href="/host/wheel-throwing/guests"]',
+    );
+    expect(guestLinks?.length).toBe(3);
+
+    await openCardMenu('Wheel Throwing');
+    const menuItems = [...container.querySelectorAll('[role="menuitem"]')].map(
+      (el) => el.textContent?.trim(),
+    );
+    expect(menuItems).toEqual(['View workshop', 'Mark as full', 'Duplicate']);
+  });
+
+  it('shows No sessions scheduled for a Published workshop without sessions', async () => {
+    const noSessionsPublished: Listing = makeWorkshop({
+      ...publishedWorkshop,
+      slots: {},
+      sessions: [],
+    });
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [noSessionsPublished],
+      error: null,
+    });
+    await mountDashboard();
+
+    expect(container.textContent).toContain('No sessions scheduled');
+  });
+
+  it('renders Past Published card with All sessions completed, Duplicate + View payment, and past overflow menu', async () => {
+    const pastWorkshop: Listing = makeWorkshop({
+      ...publishedWorkshop,
+      id: 'l-past',
+      slug: 'past-ceramics',
+      title: 'Past Ceramics',
+      slots: { '2020-01-10': ['10:00'] },
+      sessions: [
+        {
+          id: 's-past',
+          dateIso: '2020-01-10',
+          startTime: '10:00',
+          startsAt: '2020-01-10T03:00:00Z',
+          endsAt: '2020-01-10T05:00:00Z',
+          bookedSeats: 8,
+          capacity: 10,
+          status: 'open',
+        },
+      ],
+    });
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [pastWorkshop],
+      error: null,
+    });
+    await mountDashboard();
+
+    const card = container.querySelector('article');
+    expect(card?.textContent).toContain('All sessions completed');
+    expect(card?.textContent).toContain('Duplicate');
+    expect(card?.textContent).toContain('View payment');
+    expect(
+      card?.querySelector('[aria-label^="Share the schedule"]'),
+    ).toBeNull();
+
+    await openCardMenu('Past Ceramics');
+    const menuItems = [...container.querySelectorAll('[role="menuitem"]')].map(
+      (el) => el.textContent?.trim(),
+    );
+    expect(menuItems).toEqual(['View workshop', 'View guests']);
+  });
+
+  it('renders the empty state prompt when the Studio has no workshops', async () => {
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio: approvedStudio,
+      listings: [],
+      error: null,
+    });
+    await mountDashboard();
+
+    expect(container.textContent).toContain('Host your first workshop');
+    expect(container.textContent).toContain(
+      'Create a Bangkok experience and publish it live to Discover. Manage sessions and check in guests right from your phone.',
+    );
+    const cta = container.querySelector<HTMLAnchorElement>(
+      'a[href="/host/new"]',
+    );
+    expect(cta?.textContent).toContain('Create workshop');
   });
 });
 
@@ -567,20 +714,18 @@ describe('HostDashboardPage: share a Listing schedule (#807)', () => {
   async function shareWith(stub: Record<string, unknown>) {
     vi.stubGlobal('navigator', stub);
     await mountDashboard();
-    await openCardMenu('Wheel Throwing');
     await clickButton(label);
   }
 
-  it('shows one share button, on the Listing with upcoming Sessions', async () => {
+  it('shows one share button directly in the card header for the Listing with upcoming Sessions', async () => {
     await mountDashboard();
+    expect(
+      container.querySelectorAll('[aria-label^="Share the schedule"]'),
+    ).toHaveLength(1);
     await openCardMenu('Wheel Throwing');
     expect(
-      container.querySelectorAll('[aria-label^="Share the schedule"]'),
-    ).toHaveLength(1);
-    await openCardMenu('Matcha Bowl Draft');
-    expect(
-      container.querySelectorAll('[aria-label^="Share the schedule"]'),
-    ).toHaveLength(1);
+      container.querySelectorAll('[role="menuitem"][aria-label^="Share"]'),
+    ).toHaveLength(0);
   });
 
   it('shares the date step URL with the Listing title', async () => {

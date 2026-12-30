@@ -193,14 +193,9 @@ export function HostStudioOnboardingPrompt() {
 }
 
 export function HostFirstListingPrompt() {
-  const { t } = useHostTranslation();
-  const { t: tDashboard } = useHostDashboardTranslation();
+  const { t } = useHostDashboardTranslation();
   return (
-    <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-6">
-      <h2 className="text-[16px] font-bold leading-[22px] tracking-[-0.1px] text-foreground">
-        {tDashboard('empty.sectionTitle')}
-      </h2>
-
+    <div className="flex flex-1 flex-col overflow-y-auto px-6 py-6">
       <div className="flex w-full flex-col items-center rounded-[32px] border border-border bg-secondary px-6 py-9 text-center">
         <div className="relative mt-6 flex h-20 w-20 items-center justify-center rounded-[26px] border border-border bg-background text-foreground shadow-md">
           <Store size={32} strokeWidth={1.8} aria-hidden="true" />
@@ -212,18 +207,18 @@ export function HostFirstListingPrompt() {
           </span>
         </div>
 
-        <h3 className="gs-title mt-6 text-[32px] leading-[34px] tracking-[-0.32px] text-foreground">
-          {t('prompt.firstTitle')}
-        </h3>
+        <h2 className="gs-title mt-6 text-[32px] leading-[34px] tracking-[-0.32px] text-foreground">
+          {t('empty.firstListingTitle')}
+        </h2>
         <p className="mt-3 text-[14px] leading-[22px] text-muted-foreground">
-          {t('prompt.firstBody')}
+          {t('empty.firstListingBody')}
         </p>
 
         <Link
           to="/host/new"
           className="gs-btn mt-7 h-[56px] w-full rounded-3xl bg-brand px-6 text-[15px] font-bold uppercase tracking-[0.08em] text-brand-foreground shadow-sm hover:brightness-[0.98]"
         >
-          {t('prompt.createWorkshop')}
+          {t('empty.createWorkshop')}
         </Link>
       </div>
     </div>

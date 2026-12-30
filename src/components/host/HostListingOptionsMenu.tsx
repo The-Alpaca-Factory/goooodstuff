@@ -8,24 +8,24 @@ import { useHostDashboardTranslation } from '../../i18n/useHostDashboardTranslat
 interface HostListingOptionsMenuProps {
   listing: Listing;
   isDraft: boolean;
+  isPast: boolean;
   isBusy: boolean;
   isDuplicating?: boolean;
   onDuplicate: (listing: Listing) => void;
   onDelete: (listing: Listing) => void;
-  onShare?: (listing: Listing) => void;
 }
 
 const MENU_ITEM_CLASS =
-  'flex w-full items-center px-4 py-2.5 text-left text-[14px] font-medium text-foreground transition hover:bg-secondary disabled:opacity-50';
+  'flex h-11 w-full items-center rounded-lg px-3 text-left text-[14px] font-medium text-foreground transition hover:bg-secondary disabled:opacity-50';
 
 export function HostListingOptionsMenu({
   listing,
   isDraft,
+  isPast,
   isBusy,
   isDuplicating = false,
   onDuplicate,
   onDelete,
-  onShare,
 }: HostListingOptionsMenuProps) {
   const { t } = useHostDashboardTranslation();
   const [open, setOpen] = useState(false);
@@ -67,13 +67,13 @@ export function HostListingOptionsMenu({
         aria-expanded={open}
         className="flex h-7 w-7 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95"
       >
-        <MoreHorizontal size={20} aria-hidden="true" />
+        <MoreHorizontal size={24} aria-hidden="true" />
       </button>
 
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-20 mt-1.5 min-w-[176px] overflow-hidden rounded-2xl border border-border bg-card py-1.5 shadow-lg"
+          className="absolute right-0 top-full z-20 mt-1.5 min-w-[200px] overflow-hidden rounded-xl border border-border bg-card p-1.5 shadow-lg"
         >
           {isDraft ? (
             <>
@@ -107,7 +107,7 @@ export function HostListingOptionsMenu({
                 {t('card.menu.delete')}
               </button>
             </>
-          ) : (
+          ) : isPast ? (
             <>
               <Link
                 role="menuitem"
@@ -127,6 +127,18 @@ export function HostListingOptionsMenu({
               >
                 {t('card.menu.viewGuests')}
               </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                role="menuitem"
+                to={`/listings/${listing.slug}`}
+                state={createListingNavState('/host')}
+                onClick={() => setOpen(false)}
+                className={MENU_ITEM_CLASS}
+              >
+                {t('card.menu.viewWorkshop')}
+              </Link>
 
               <button
                 type="button"
@@ -137,25 +149,8 @@ export function HostListingOptionsMenu({
                 }}
                 className={MENU_ITEM_CLASS}
               >
-                {t('card.menu.viewPayment')}
+                {t('card.menu.markAsFull')}
               </button>
-
-              {onShare && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setOpen(false);
-                    onShare(listing);
-                  }}
-                  aria-label={t('card.shareScheduleNamed', {
-                    title: listing.title,
-                  })}
-                  className={MENU_ITEM_CLASS}
-                >
-                  {t('card.menu.share')}
-                </button>
-              )}
 
               <button
                 type="button"
