@@ -5,7 +5,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DeleteListingModal } from '../../src/components/host/DeleteListingModal';
 import { GuestSummaryPanel } from '../../src/components/host/GuestSummaryPanel';
-import { HostListingCard } from '../../src/components/host/HostListingCard';
 import i18n from '../../src/i18n/i18n';
 import type { Listing } from '../../shared/types';
 import { makeWorkshop } from './fixtures';
@@ -33,23 +32,6 @@ const free = makeWorkshop({
 const noop = () => {};
 
 const SCREENS: Array<[string, (listing: Listing) => ReactElement]> = [
-  [
-    'Host Studio card',
-    (listing) =>
-      createElement(HostListingCard, {
-        listing,
-        metrics: {
-          bookedGuests: 0,
-          checkedInGuests: 0,
-          pendingSlipsCount: 0,
-          overdueSlipsCount: 0,
-        },
-        isBusy: false,
-        onPublish: noop,
-        onDuplicate: noop,
-        onDelete: noop,
-      }),
-  ],
   [
     'Guest List header',
     (listing) =>

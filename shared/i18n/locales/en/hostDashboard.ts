@@ -24,11 +24,19 @@ export default {
     promptPay: 'PromptPay QR',
     shareScheduleNamed: 'Share the schedule of {{title}}',
     markAsFull: 'Mark as full',
+    viewPayment: 'View payment',
+    viewAll: 'View all',
+    stepCompleted: 'Step {{completed}}/{{total}} completed',
+    editToPublish: 'Edit to publish',
+    readyToPublish: 'Ready to publish',
+    allSessionsCompleted: 'All sessions completed',
+    noSessionsScheduled: 'No sessions scheduled',
     moreOptions: 'More options',
     menu: {
       viewWorkshop: 'View workshop',
       viewGuests: 'View guests',
       viewPayment: 'View payment',
+      markAsFull: 'Mark as full',
       share: 'Share',
       duplicate: 'Duplicate',
       delete: 'Delete',
@@ -125,6 +133,10 @@ export default {
   },
   empty: {
     sectionTitle: 'Your workshops',
+    firstListingTitle: 'Host your first workshop',
+    firstListingBody:
+      'Create a Bangkok experience and publish it live to Discover. Manage sessions and check in guests right from your phone.',
+    createWorkshop: 'Create workshop',
   },
   fab: {
     createWorkshop: 'Create workshop',

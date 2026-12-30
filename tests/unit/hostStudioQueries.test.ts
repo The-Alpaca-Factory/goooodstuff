@@ -452,6 +452,11 @@ describe('Host Studio: Dashboard on queries', () => {
         goodToKnow: [],
       },
       googleMapsUrl: 'https://maps.app.goo.gl/ari',
+      images: [
+        { url: 'a.jpg', alt: 'A' },
+        { url: 'b.jpg', alt: 'B' },
+        { url: 'c.jpg', alt: 'C' },
+      ],
       slots: { '2099-01-01': ['10:00'] },
       isHostCreated: true,
     });
@@ -833,27 +838,61 @@ describe('Host Studio: reads cancelled by a save run again', () => {
 });
 
 describe('Host Studio: failed booking summaries on a revisit', () => {
-  it('fall back to the Listing numbers, not the old counts', async () => {
+  it('drop stale summary blockers instead of keeping old counts', async () => {
+    const draftA: Listing = { ...listingA, status: 'paused' };
+    mocks.fetchMyStudioListings.mockResolvedValue({
+      studio,
+      listings: [draftA],
+      error: null,
+    });
     mocks.fetchSummaries.mockResolvedValue({
       summariesByListingId: {
         l1: {
           listingId: 'l1',
           bookedSeats: 7,
           checkedInSeats: 0,
-          pendingSlipsCount: 0,
+          pendingSlipsCount: 1,
           overdueSlipsCount: 0,
+          refundPendingCount: 0,
+          upcomingConfirmedCount: 0,
         },
       },
       error: null,
     });
     await mount('/host');
-    expect(text()).toContain('7/8');
+
+    const openDeleteDialog = async () => {
+      const more = container.querySelector<HTMLButtonElement>(
+        '[aria-label="More options"]',
+      );
+      await act(async () => more?.click());
+      await settle();
+      const del = container.querySelector<HTMLButtonElement>(
+        '[aria-label="Delete Clay A"]',
+      );
+      await act(async () => del?.click());
+      await settle();
+    };
+
+    await openDeleteDialog();
+    expect(container.querySelector('[role="dialog"]')?.textContent).toContain(
+      'You cannot delete this workshop yet',
+    );
+    const keep = [...container.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('KEEP WORKSHOP'),
+    );
+    await act(async () => keep?.click());
+    await settle();
+
     mocks.fetchSummaries.mockResolvedValue({
       summariesByListingId: {},
       error: 'down',
     });
     await refresh();
-    expect(text()).not.toContain('7/8');
+    await openDeleteDialog();
+    expect(
+      container.querySelector('[role="dialog"]')?.textContent,
+    ).not.toContain('You cannot delete this workshop yet');
   });
 });
 

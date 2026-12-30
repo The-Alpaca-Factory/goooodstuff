@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type UIEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight, Menu, Plus, Store } from 'lucide-react';
@@ -37,7 +37,7 @@ import {
   countListingsByStatus,
   filterListingsByStatus,
   getDraftPublishValidation,
-  getLiveGuestMetrics,
+  getDraftStepCompletion,
   type HostStatusFilter,
 } from '../../utils/hostDashboardMetrics';
 import { getStatusBadgeConfig } from '../../utils/studioApplicationDisplay';
@@ -92,6 +92,9 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
   );
 
   const [filter, setFilter] = useState<HostStatusFilter>('all');
+  const [hideStudioBar, setHideStudioBar] = useState(false);
+  const lastScrollTopRef = useRef(0);
+  const listScrollRef = useRef<HTMLDivElement>(null);
   const [listingToDelete, setListingToDelete] = useState<Listing | null>(null);
 
   const [actionError, setActionError] = useState<DashboardErrorState | null>(
@@ -151,11 +154,31 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
     [dbListings, filter],
   );
 
-  const getGuestMetrics = (listing: Listing) =>
-    getLiveGuestMetrics(
-      listing,
-      listing.id ? bookingSummaries?.[listing.id] : undefined,
-    );
+  const handleListScroll = (event: UIEvent<HTMLDivElement>) => {
+    const scrollTop = event.currentTarget.scrollTop;
+    if (scrollTop <= 8) {
+      setHideStudioBar(false);
+      lastScrollTopRef.current = scrollTop;
+      return;
+    }
+    const delta = scrollTop - lastScrollTopRef.current;
+    if (delta > 12) {
+      setHideStudioBar(true);
+      lastScrollTopRef.current = scrollTop;
+    } else if (delta < -12) {
+      setHideStudioBar(false);
+      lastScrollTopRef.current = scrollTop;
+    }
+  };
+
+  const handleSelectFilter = (nextFilter: HostStatusFilter) => {
+    setFilter(nextFilter);
+    setHideStudioBar(false);
+    lastScrollTopRef.current = 0;
+    if (listScrollRef.current) {
+      listScrollRef.current.scrollTop = 0;
+    }
+  };
 
   const handlePublishDraft = async (listing: Listing) => {
     clearErrors();
@@ -324,34 +347,48 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
       </header>
 
       {isDashboardReady && (
-        <div className="shrink-0 px-6 pb-2.5 pt-3">
-          <Link
-            to="/host/studio"
-            className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-2.5 transition hover:bg-secondary/50 active:scale-[0.99]"
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
-                <Store size={24} strokeWidth={1.8} aria-hidden="true" />
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                {hasStudio && (
-                  <span
-                    className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[13px] font-semibold leading-4 tracking-[0.1px] ${statusBadge.className}`}
-                  >
-                    {t(`studioStatus.${effectiveStatus}`)}
+        <div
+          className={`grid shrink-0 transition-[grid-template-rows,opacity] duration-200 ease-out ${
+            hideStudioBar && dbListings.length > 0
+              ? 'pointer-events-none grid-rows-[0fr] opacity-0'
+              : 'grid-rows-[1fr] opacity-100'
+          }`}
+          aria-hidden={hideStudioBar && dbListings.length > 0}
+        >
+          <div className="overflow-hidden">
+            <div className="px-6 pb-2.5 pt-3">
+              <Link
+                to="/host/studio"
+                tabIndex={
+                  hideStudioBar && dbListings.length > 0 ? -1 : undefined
+                }
+                className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-2.5 transition hover:bg-secondary/50 active:scale-[0.99]"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
+                    <Store size={24} strokeWidth={1.8} aria-hidden="true" />
                   </span>
-                )}
-                <p className="w-full truncate text-[16px] font-bold leading-[22px] tracking-[-0.1px] text-foreground">
-                  {studioDisplayName ?? t('setUpStudio')}
-                </p>
-              </div>
+                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                    {hasStudio && (
+                      <span
+                        className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[13px] font-semibold leading-4 tracking-[0.1px] ${statusBadge.className}`}
+                      >
+                        {t(`studioStatus.${effectiveStatus}`)}
+                      </span>
+                    )}
+                    <p className="w-full truncate text-[16px] font-bold leading-[22px] tracking-[-0.1px] text-foreground">
+                      {studioDisplayName ?? t('setUpStudio')}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight
+                  size={24}
+                  className="shrink-0 text-foreground"
+                  aria-hidden="true"
+                />
+              </Link>
             </div>
-            <ChevronRight
-              size={24}
-              className="shrink-0 text-foreground"
-              aria-hidden="true"
-            />
-          </Link>
+          </div>
         </div>
       )}
 
@@ -404,7 +441,7 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setFilter(id)}
+                    onClick={() => handleSelectFilter(id)}
                     className={`flex h-full min-h-[44px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[14px] font-semibold leading-5 transition ${
                       active
                         ? 'bg-ink text-ink-foreground'
@@ -427,7 +464,11 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-6 pb-24 pt-1">
+          <div
+            ref={listScrollRef}
+            onScroll={handleListScroll}
+            className="flex-1 overflow-y-auto px-6 pb-24 pt-1"
+          >
             {filteredListings.length === 0 ? (
               <div className="mt-6 rounded-3xl border border-dashed border-border bg-secondary/40 px-6 py-10 text-center">
                 <p className="gs-title text-[24px] text-foreground">
@@ -440,7 +481,7 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setFilter('all')}
+                  onClick={() => handleSelectFilter('all')}
                   className="mt-4 inline-flex items-center justify-center rounded-full bg-ink px-4 py-2 text-[12px] font-bold text-ink-foreground transition hover:opacity-90"
                 >
                   {t('showAll')}
@@ -457,7 +498,11 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
                     <HostListingCard
                       key={listing.id ?? listing.slug}
                       listing={listing}
-                      metrics={getGuestMetrics(listing)}
+                      draftCompletion={
+                        listing.status === 'paused'
+                          ? getDraftStepCompletion(listing, studio)
+                          : undefined
+                      }
                       isBusy={isBusy}
                       isPublishing={isBusy && busyAction?.action === 'publish'}
                       isDuplicating={
@@ -486,9 +531,9 @@ function UserDashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
 
           <Link
             to="/host/new"
-            className="absolute bottom-5 right-5 z-10 inline-flex h-12 items-center gap-2 rounded-full bg-brand px-5 text-[13px] font-bold uppercase tracking-[0.06em] text-brand-foreground shadow-lg transition hover:brightness-95 active:scale-95"
+            className="absolute bottom-4 right-6 z-10 inline-flex h-12 items-center gap-2 rounded-[20px] bg-brand px-5 text-[14px] font-bold uppercase tracking-[0.08em] text-brand-foreground shadow-lg transition hover:brightness-95 active:scale-95"
           >
-            <Plus size={18} strokeWidth={2.75} aria-hidden="true" />
+            <Plus size={20} strokeWidth={2.5} aria-hidden="true" />
             <span>{t('fab.createWorkshop')}</span>
           </Link>
         </>
