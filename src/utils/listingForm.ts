@@ -17,7 +17,7 @@ import {
   normalizeScheduleConfigForEditor,
   sanitizeScheduleConfigForSave,
 } from './scheduleGenerator';
-import { getSafeGoogleMapsUrl } from './studioProfile';
+import { getSafeGoogleMapsUrl, parseStudioHosts } from './studioProfile';
 import type { WizardStepId } from '../components/host/wizard/wizardSteps';
 import type {
   CancellationPolicy,
@@ -40,6 +40,7 @@ export const SKILL_LEVELS = [
   'Intermediate',
 ] as const;
 
+export const MIN_LISTING_PHOTOS = 3;
 export const MIN_DURATION_HOURS = 0.5;
 export const MAX_DURATION_HOURS = 8;
 export const DURATION_STEP_HOURS = 0.5;
@@ -762,8 +763,8 @@ export function resolveEffectiveListingLocation(
     const meetingNote =
       input.meetingNote.trim() || studio?.default_meeting_note?.trim() || '';
     const meetingPoint =
-      studio?.default_meeting_point?.trim() ||
       input.meetingPoint?.trim() ||
+      studio?.default_meeting_point?.trim() ||
       meetingNote ||
       neighborhood;
     return {
@@ -1165,6 +1166,7 @@ export interface ListingWizardValues {
   video: ListingVideo | null;
   hostName?: string;
   hostBio?: string;
+  hostIds: string[];
   onlineProfiles?: string[];
   venueFlexible?: boolean;
   datesFlexible?: boolean;
@@ -1191,6 +1193,7 @@ export type ListingWizardErrorField =
   | 'pricingOptions'
   | 'promptPayQr'
   | 'hostName'
+  | 'hostIds'
   | 'onlineProfiles'
   | 'earlyBirdPercentStr'
   | 'duoPriceStr';
@@ -1202,6 +1205,7 @@ export type ListingWizardErrors = Partial<
 export interface ListingValidationContext {
   studioVerificationStatus?: StudioVerificationStatus;
   studioDefaultGoogleMapsUrl?: string | null;
+  availableHostIds?: readonly string[];
   savedListing?: Pick<Listing, 'status' | 'sessions'>;
   now?: Date;
 }
@@ -1305,8 +1309,8 @@ export function validatePublishListing(
 ): ListingWizardErrors {
   const errors: ListingWizardErrors = {};
 
-  if (values.images.length === 0) {
-    errors.images = 'Add at least 1 photo.';
+  if (values.images.length < MIN_LISTING_PHOTOS) {
+    errors.images = `Add at least ${MIN_LISTING_PHOTOS} photos.`;
   }
 
   if (!values.title.trim()) {
@@ -1325,16 +1329,21 @@ export function validatePublishListing(
 
   Object.assign(errors, validateYouthAgeFields(values, true));
 
-  const studioMapsUrl = getSafeGoogleMapsUrl(
-    context?.studioDefaultGoogleMapsUrl,
-  );
-  const effectiveMapsUrl =
-    values.useStudioLocation && studioMapsUrl
-      ? studioMapsUrl
-      : getSafeGoogleMapsUrl(values.googleMapsUrl);
-  if (!effectiveMapsUrl) {
-    errors.googleMapsUrl =
-      'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
+  if (!values.venueFlexible) {
+    const studioMapsUrl = getSafeGoogleMapsUrl(
+      context?.studioDefaultGoogleMapsUrl,
+    );
+    const effectiveMapsUrl =
+      values.useStudioLocation && studioMapsUrl
+        ? studioMapsUrl
+        : getSafeGoogleMapsUrl(values.googleMapsUrl);
+    if (values.googleMapsUrl.trim() && !effectiveMapsUrl) {
+      errors.googleMapsUrl =
+        'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
+    } else if (!values.meetingPoint.trim() && !effectiveMapsUrl) {
+      errors.meetingPoint =
+        'Enter a meeting point address or check Venue not confirmed yet.';
+    }
   }
 
   if (!isValidDurationHours(values.durationHours)) {
@@ -1468,30 +1477,29 @@ export function validateWizardStep(
       return errors;
     }
 
+    case 'hosts': {
+      const available = context?.availableHostIds;
+      const selected = (values.hostIds ?? []).filter((id) => id.trim() !== '');
+      if (available && available.length > 0 && selected.length === 0) {
+        errors.hostIds = 'Select at least 1 host.';
+      }
+      return errors;
+    }
+
     case 'meeting_point': {
       if (values.venueFlexible) {
         return errors;
       }
-      const studioMapsUrl = getSafeGoogleMapsUrl(
-        context?.studioDefaultGoogleMapsUrl,
-      );
-      const effectiveMapsUrl =
-        values.useStudioLocation && studioMapsUrl
-          ? studioMapsUrl
-          : getSafeGoogleMapsUrl(values.googleMapsUrl);
-      if (values.googleMapsUrl.trim() && !effectiveMapsUrl) {
-        errors.googleMapsUrl =
-          'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
-      } else if (!effectiveMapsUrl && !values.meetingPoint.trim()) {
-        errors.googleMapsUrl =
-          'Enter a valid https:// Google Maps link (e.g. https://maps.app.goo.gl/...).';
+      if (!values.meetingPoint.trim()) {
+        errors.meetingPoint =
+          'Enter a meeting point address or check Venue not confirmed yet.';
       }
       return errors;
     }
 
     case 'photos': {
-      if (values.images.length === 0) {
-        errors.images = 'Add at least 1 photo.';
+      if (values.images.length < MIN_LISTING_PHOTOS) {
+        errors.images = `Add at least ${MIN_LISTING_PHOTOS} photos.`;
       }
       if (values.videoUrl?.trim() && !values.video) {
         errors.videoUrl = LISTING_VIDEO_ERROR;
@@ -1648,6 +1656,11 @@ export function buildNewWizardFormValues(
   );
   const studioHasLocation = hasStudioDefaultLocation(studio);
   const categories = studioCategories.length === 1 ? [studioCategories[0]] : [];
+  const studioHosts = parseStudioHosts(studio?.hosts);
+  const defaultHostId =
+    studioHosts.find((h) => h.isOwner)?.id ??
+    studioHosts[0]?.id ??
+    (studio ? 'owner' : undefined);
   return {
     images: [],
     title: '',
@@ -1662,8 +1675,8 @@ export function buildNewWizardFormValues(
     highlights: [],
     useStudioLocation: studioHasLocation,
     googleMapsUrl: '',
-    meetingPoint: '',
-    meetingNote: '',
+    meetingPoint: studio?.default_meeting_point?.trim() ?? '',
+    meetingNote: studio?.default_meeting_note?.trim() ?? '',
     saveLocationAsStudioDefault: !studioHasLocation,
     steps: [],
     included: [],
@@ -1681,6 +1694,7 @@ export function buildNewWizardFormValues(
     video: null,
     hostName: studio?.name?.trim() ?? '',
     hostBio: studio?.bio?.trim() ?? '',
+    hostIds: defaultHostId ? [defaultHostId] : [],
     onlineProfiles: parseStudioOnlineProfiles(studio),
     venueFlexible: false,
     datesFlexible: false,
@@ -1726,6 +1740,18 @@ export function buildWizardFormValuesFromListing(
     ? EARLY_BIRD_LINE_RE.exec(earlyBirdLine.trim())
     : null;
   const includedItems = parseIncludedItems(listing.about.included);
+  const studioHosts = parseStudioHosts(studio?.hosts);
+  const defaultHostId =
+    studioHosts.find((h) => h.isOwner)?.id ??
+    studioHosts[0]?.id ??
+    (studio ? 'owner' : undefined);
+  const hostIds =
+    listing.hostIds && listing.hostIds.length > 0
+      ? [...listing.hostIds]
+      : defaultHostId
+        ? [defaultHostId]
+        : [];
+  const isVenueTbd = listing.meetingPoint === VENUE_TBD_LABEL;
 
   return {
     images: listing.images.slice(0, 8),
@@ -1742,7 +1768,7 @@ export function buildWizardFormValuesFromListing(
     highlights: [...(listing.highlights ?? [])],
     useStudioLocation,
     googleMapsUrl: useStudioLocation ? '' : (listing.googleMapsUrl ?? ''),
-    meetingPoint: listing.meetingPoint ?? '',
+    meetingPoint: isVenueTbd ? '' : (listing.meetingPoint ?? ''),
     meetingNote: listing.meetingNote ?? '',
     saveLocationAsStudioDefault: false,
     steps: listing.about.steps.map((s) => ({ ...s })),
@@ -1771,8 +1797,9 @@ export function buildWizardFormValuesFromListing(
     video: listing.video ? { ...listing.video } : null,
     hostName: studio?.name?.trim() || listing.hostName || '',
     hostBio: studio?.bio?.trim() || listing.hostBio || '',
+    hostIds,
     onlineProfiles: parseStudioOnlineProfiles(studio),
-    venueFlexible: listing.meetingPoint === VENUE_TBD_LABEL,
+    venueFlexible: isVenueTbd,
     datesFlexible: false,
     pricingStyle: isPrivateGroupPackage ? 'private_group' : 'per_guest',
     earlyBirdPercentStr: earlyBirdMatch ? earlyBirdMatch[1] : '',
@@ -1878,6 +1905,7 @@ export function buildWizardSubmissionInput(
     meetingNote: location.meetingNote || undefined,
     googleMapsUrl: location.googleMapsUrl,
     highlights: cleanHighlights,
+    hostIds: (values.hostIds ?? []).map((id) => id.trim()).filter(Boolean),
     level: values.level.trim() || 'All levels',
     price: roundedPrice,
     pricingOptions: resolvedPricingOptions,

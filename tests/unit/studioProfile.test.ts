@@ -14,6 +14,7 @@ import {
   getSafeGoogleMapsUrl,
   getStudioVerificationNotice,
   HOST_BIO_MAX_LENGTH,
+  isStudioProfileComplete,
   normalizeStudioProfileInput,
   STUDIO_BIO_MAX_LENGTH,
   STUDIO_CATEGORY_OPTIONS,
@@ -106,6 +107,22 @@ describe('studioProfile helpers', () => {
       'Social',
       'Kids',
     ]);
+  });
+
+  it('checks whether a studio profile is complete', () => {
+    expect(isStudioProfileComplete(null)).toBe(false);
+    expect(isStudioProfileComplete(undefined)).toBe(false);
+    expect(isStudioProfileComplete(makeStudioRow())).toBe(true);
+    expect(isStudioProfileComplete(makeStudioRow({ name: '   ' }))).toBe(false);
+    expect(isStudioProfileComplete(makeStudioRow({ bio: '' }))).toBe(false);
+    expect(
+      isStudioProfileComplete(
+        makeStudioRow({ bio: null as unknown as string }),
+      ),
+    ).toBe(false);
+    expect(
+      isStudioProfileComplete(makeStudioRow({ teaching_categories: [] })),
+    ).toBe(false);
   });
 
   it('builds initial form values from studio when present', () => {

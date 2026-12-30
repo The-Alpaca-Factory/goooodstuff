@@ -137,7 +137,11 @@ test.describe('Saving Sessions again in the same form', () => {
         duration_hours: 2,
         max_group_size: 6,
         cancellation_policy: 'free_24h',
-        images: [{ url: '/icons/icon-192.png', alt: 'Cover' }],
+        images: [
+          { url: '/icons/icon-192.png', alt: 'Cover' },
+          { url: '/icons/icon-192.png', alt: 'Photo 2' },
+          { url: '/icons/icon-192.png', alt: 'Photo 3' },
+        ],
         about: {
           intro: 'A class.',
           steps: [],

@@ -7,6 +7,7 @@ import {
   resolveInitialWizardStep,
 } from '../../src/components/host/wizard/wizardSteps';
 import {
+  MIN_LISTING_PHOTOS,
   VENUE_TBD_LABEL,
   buildNewWizardFormValues,
   buildWizardFormValuesFromListing,
@@ -15,14 +16,15 @@ import {
 } from '../../src/utils/listingForm';
 import { makeWorkshop } from './fixtures';
 
-describe('15-step wizard flow progression', () => {
-  it('includes Phase 01–03 (15 steps) for a new host without Studio', () => {
+describe('16-step wizard flow progression', () => {
+  it('includes all 16 steps for a new host without Studio', () => {
     const steps = getFlowSteps(true);
     expect(steps).toEqual([
       'categories',
       'host_info',
       'online_profiles',
       'about',
+      'hosts',
       'meeting_point',
       'photos',
       'duration',
@@ -38,26 +40,31 @@ describe('15-step wizard flow progression', () => {
     expect(getPrevStepId('categories', true)).toBeNull();
     expect(getNextStepId('categories', true)).toBe('host_info');
     expect(getNextStepId('online_profiles', true)).toBe('about');
+    expect(getNextStepId('about', true)).toBe('hosts');
+    expect(getNextStepId('hosts', true)).toBe('meeting_point');
     expect(getNextStepId('discounts', true)).toBe('payment');
     expect(getNextStepId('payment', true)).toBe('preview');
     expect(getNextStepId('preview', true)).toBe('published');
     expect(getNextStepId('published', true)).toBeNull();
   });
 
-  it('skips Phase 01 (Steps 01–03) for a returning host with Studio', () => {
+  it('skips host profile steps (13 steps) for a returning host with Studio', () => {
     const steps = getFlowSteps(false);
-    expect(steps).toHaveLength(12);
+    expect(steps).toHaveLength(13);
     expect(steps[0]).toBe('about');
     expect(steps[steps.length - 1]).toBe('published');
     expect(getPrevStepId('about', false)).toBeNull();
-    expect(getNextStepId('about', false)).toBe('meeting_point');
-    expect(getPrevStepId('meeting_point', false)).toBe('about');
+    expect(getNextStepId('about', false)).toBe('hosts');
+    expect(getPrevStepId('hosts', false)).toBe('about');
+    expect(getNextStepId('hosts', false)).toBe('meeting_point');
+    expect(getPrevStepId('meeting_point', false)).toBe('hosts');
   });
 
   it('resolves legacy ?step=1|2|3 and named step IDs', () => {
     expect(resolveInitialWizardStep('1', false)).toBe('about');
     expect(resolveInitialWizardStep('2', false)).toBe('dates');
     expect(resolveInitialWizardStep('3', false)).toBe('pricing');
+    expect(resolveInitialWizardStep('hosts', false)).toBe('hosts');
     expect(resolveInitialWizardStep('preview', false)).toBe('preview');
     expect(resolveInitialWizardStep('categories', false)).toBe('about');
     expect(resolveInitialWizardStep('categories', true)).toBe('categories');
@@ -68,39 +75,57 @@ describe('15-step wizard flow progression', () => {
 
   it('computes 3-phase progress for new and returning hosts', () => {
     expect(getPhaseProgress('categories', true)).toEqual({
-      host_profile: 1 / 3,
-      workshop_info: 0,
-      pricing_publish: 0,
+      info: 1 / 7,
+      schedule: 0,
+      pricing: 0,
     });
 
     expect(getPhaseProgress('about', false)).toEqual({
-      host_profile: 1,
-      workshop_info: 1 / 7,
-      pricing_publish: 0,
+      info: 1 / 4,
+      schedule: 0,
+      pricing: 0,
+    });
+
+    expect(getPhaseProgress('hosts', false)).toEqual({
+      info: 2 / 4,
+      schedule: 0,
+      pricing: 0,
+    });
+
+    expect(getPhaseProgress('meeting_point', false)).toEqual({
+      info: 3 / 4,
+      schedule: 0,
+      pricing: 0,
+    });
+
+    expect(getPhaseProgress('photos', false)).toEqual({
+      info: 1,
+      schedule: 0,
+      pricing: 0,
     });
 
     expect(getPhaseProgress('pricing', false)).toEqual({
-      host_profile: 1,
-      workshop_info: 1,
-      pricing_publish: 1 / 4,
+      info: 1,
+      schedule: 1,
+      pricing: 1 / 4,
     });
 
     expect(getPhaseProgress('payment', false)).toEqual({
-      host_profile: 1,
-      workshop_info: 1,
-      pricing_publish: 3 / 4,
+      info: 1,
+      schedule: 1,
+      pricing: 3 / 4,
     });
 
     expect(getPhaseProgress('preview', false)).toEqual({
-      host_profile: 1,
-      workshop_info: 1,
-      pricing_publish: 1,
+      info: 1,
+      schedule: 1,
+      pricing: 1,
     });
 
     expect(getPhaseProgress('published', true)).toEqual({
-      host_profile: 1,
-      workshop_info: 1,
-      pricing_publish: 1,
+      info: 1,
+      schedule: 1,
+      pricing: 1,
     });
   });
 });
@@ -141,14 +166,59 @@ describe('validateWizardStep', () => {
       description: expect.any(String),
     });
 
+    expect(
+      validateWizardStep(
+        'hosts',
+        { ...base, hostIds: [] },
+        {
+          availableHostIds: ['owner'],
+        },
+      ),
+    ).toHaveProperty('hostIds');
+    expect(
+      validateWizardStep(
+        'hosts',
+        { ...base, hostIds: ['owner'] },
+        {
+          availableHostIds: ['owner'],
+        },
+      ),
+    ).toEqual({});
+
     expect(validateWizardStep('meeting_point', base)).toHaveProperty(
-      'googleMapsUrl',
+      'meetingPoint',
     );
+    expect(
+      validateWizardStep('meeting_point', {
+        ...base,
+        meetingPoint: 'Red building, Talat Noi, Bangkok',
+      }),
+    ).toEqual({});
     expect(
       validateWizardStep('meeting_point', { ...base, venueFlexible: true }),
     ).toEqual({});
 
+    expect(MIN_LISTING_PHOTOS).toBe(3);
     expect(validateWizardStep('photos', base)).toHaveProperty('images');
+    expect(
+      validateWizardStep('photos', {
+        ...base,
+        images: [
+          { url: 'https://img.test/1.jpg', alt: '1' },
+          { url: 'https://img.test/2.jpg', alt: '2' },
+        ],
+      }),
+    ).toHaveProperty('images');
+    expect(
+      validateWizardStep('photos', {
+        ...base,
+        images: [
+          { url: 'https://img.test/1.jpg', alt: '1' },
+          { url: 'https://img.test/2.jpg', alt: '2' },
+          { url: 'https://img.test/3.jpg', alt: '3' },
+        ],
+      }),
+    ).toEqual({});
     expect(
       validateWizardStep('duration', { ...base, durationHours: 0 }),
     ).toHaveProperty('durationHours');

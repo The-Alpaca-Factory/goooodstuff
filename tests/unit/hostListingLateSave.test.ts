@@ -62,6 +62,7 @@ const studio = {
   id: 's1',
   owner_id: 'u1',
   name: 'Ari Clay Studio',
+  bio: 'Clay studio in Ari.',
   teaching_categories: ['Craft'],
   custom_categories: [],
   verification_status: 'approved',
@@ -81,7 +82,11 @@ function makeListing(slug: string, over: Partial<Listing> = {}): Listing {
     categories: ['Craft'],
     googleMapsUrl: 'https://maps.app.goo.gl/gate-a',
     price: 500,
-    images: [{ url: 'a.jpg', alt: 'A' }],
+    images: [
+      { url: 'a.jpg', alt: 'A' },
+      { url: 'b.jpg', alt: 'B' },
+      { url: 'c.jpg', alt: 'C' },
+    ],
     cancellationPolicyCode: 'non_refundable',
     isHostCreated: true,
     status: 'published',
@@ -145,8 +150,7 @@ const button = (label: string) =>
     (b) => b.textContent?.trim() === label,
   )!;
 
-const back = () =>
-  container.querySelector<HTMLButtonElement>('[aria-label="Go back"]')!;
+const back = () => (button('Back') ?? button('Cancel'))!;
 
 async function press(label: string) {
   await act(async () => button(label).click());

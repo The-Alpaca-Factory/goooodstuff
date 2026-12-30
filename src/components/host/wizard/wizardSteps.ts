@@ -1,13 +1,11 @@
-export type WizardPhaseId =
-  | 'host_profile'
-  | 'workshop_info'
-  | 'pricing_publish';
+export type WizardPhaseId = 'info' | 'schedule' | 'pricing';
 
 export type WizardStepId =
   | 'categories'
   | 'host_info'
   | 'online_profiles'
   | 'about'
+  | 'hosts'
   | 'meeting_point'
   | 'photos'
   | 'duration'
@@ -22,12 +20,12 @@ export type WizardStepId =
 
 export interface WizardPhaseMeta {
   id: WizardPhaseId;
-  segment: '01' | '02' | '03';
+  segment: '1' | '2' | '3';
   label: string;
   labelKey:
-    | 'wizard.phases.host_profile'
-    | 'wizard.phases.workshop_info'
-    | 'wizard.phases.pricing_publish';
+    | 'wizard.phases.info'
+    | 'wizard.phases.schedule'
+    | 'wizard.phases.pricing';
   steps: readonly WizardStepId[];
 }
 
@@ -35,57 +33,65 @@ export interface WizardStepMeta {
   id: WizardStepId;
   number: number;
   phaseId: WizardPhaseId;
+  isHostProfile?: boolean;
   isTerminal?: boolean;
 }
 
+const HOST_PROFILE_STEPS: ReadonlySet<WizardStepId> = new Set([
+  'categories',
+  'host_info',
+  'online_profiles',
+]);
+
 export const WIZARD_PHASES: readonly WizardPhaseMeta[] = [
   {
-    id: 'host_profile',
-    segment: '01',
-    label: 'Host profile',
-    labelKey: 'wizard.phases.host_profile',
-    steps: ['categories', 'host_info', 'online_profiles'],
-  },
-  {
-    id: 'workshop_info',
-    segment: '02',
-    label: 'Workshop info',
-    labelKey: 'wizard.phases.workshop_info',
+    id: 'info',
+    segment: '1',
+    label: '1. Info',
+    labelKey: 'wizard.phases.info',
     steps: [
+      'categories',
+      'host_info',
+      'online_profiles',
       'about',
+      'hosts',
       'meeting_point',
       'photos',
-      'duration',
-      'itinerary',
-      'included',
-      'dates',
     ],
   },
   {
-    id: 'pricing_publish',
-    segment: '03',
-    label: 'Pricing & publish',
-    labelKey: 'wizard.phases.pricing_publish',
+    id: 'schedule',
+    segment: '2',
+    label: '2. Schedule',
+    labelKey: 'wizard.phases.schedule',
+    steps: ['duration', 'itinerary', 'included', 'dates'],
+  },
+  {
+    id: 'pricing',
+    segment: '3',
+    label: '3. Pricing',
+    labelKey: 'wizard.phases.pricing',
     steps: ['pricing', 'discounts', 'payment', 'preview', 'published'],
   },
 ] as const;
 
 export const WIZARD_STEPS: readonly WizardStepMeta[] = [
-  { id: 'categories', number: 1, phaseId: 'host_profile' },
-  { id: 'host_info', number: 2, phaseId: 'host_profile' },
-  { id: 'online_profiles', number: 3, phaseId: 'host_profile' },
-  { id: 'about', number: 4, phaseId: 'workshop_info' },
-  { id: 'meeting_point', number: 5, phaseId: 'workshop_info' },
-  { id: 'photos', number: 6, phaseId: 'workshop_info' },
-  { id: 'duration', number: 7, phaseId: 'workshop_info' },
-  { id: 'itinerary', number: 8, phaseId: 'workshop_info' },
-  { id: 'included', number: 9, phaseId: 'workshop_info' },
-  { id: 'dates', number: 10, phaseId: 'workshop_info' },
-  { id: 'pricing', number: 11, phaseId: 'pricing_publish' },
-  { id: 'discounts', number: 12, phaseId: 'pricing_publish' },
-  { id: 'payment', number: 13, phaseId: 'pricing_publish' },
-  { id: 'preview', number: 14, phaseId: 'pricing_publish' },
-  { id: 'published', number: 15, phaseId: 'pricing_publish', isTerminal: true },
+  { id: 'categories', number: 1, phaseId: 'info', isHostProfile: true },
+  { id: 'host_info', number: 2, phaseId: 'info', isHostProfile: true },
+  { id: 'online_profiles', number: 3, phaseId: 'info', isHostProfile: true },
+  { id: 'about', number: 4, phaseId: 'info' },
+  { id: 'hosts', number: 5, phaseId: 'info' },
+  { id: 'meeting_point', number: 6, phaseId: 'info' },
+  { id: 'photos', number: 7, phaseId: 'info' },
+  { id: 'duration', number: 8, phaseId: 'schedule' },
+  { id: 'itinerary', number: 9, phaseId: 'schedule' },
+  { id: 'included', number: 10, phaseId: 'schedule' },
+  { id: 'dates', number: 11, phaseId: 'schedule' },
+  { id: 'pricing', number: 12, phaseId: 'pricing' },
+  { id: 'discounts', number: 13, phaseId: 'pricing' },
+  { id: 'payment', number: 14, phaseId: 'pricing' },
+  { id: 'preview', number: 15, phaseId: 'pricing' },
+  { id: 'published', number: 16, phaseId: 'pricing', isTerminal: true },
 ] as const;
 
 const STEP_META_BY_ID: Record<WizardStepId, WizardStepMeta> =
@@ -100,11 +106,7 @@ const PHASE_META_BY_ID: Record<WizardPhaseId, WizardPhaseMeta> =
     WizardPhaseMeta
   >;
 
-const PHASE_ORDER: readonly WizardPhaseId[] = [
-  'host_profile',
-  'workshop_info',
-  'pricing_publish',
-];
+const PHASE_ORDER: readonly WizardPhaseId[] = ['info', 'schedule', 'pricing'];
 
 const LEGACY_STEP_MAP: Record<string, WizardStepId> = {
   '1': 'about',
@@ -132,9 +134,7 @@ export function getFlowSteps(includeHostProfile: boolean): WizardStepId[] {
   if (includeHostProfile) {
     return WIZARD_STEPS.map((s) => s.id);
   }
-  return WIZARD_STEPS.filter((s) => s.phaseId !== 'host_profile').map(
-    (s) => s.id,
-  );
+  return WIZARD_STEPS.filter((s) => !s.isHostProfile).map((s) => s.id);
 }
 
 export function getPhaseProgress(
@@ -144,9 +144,9 @@ export function getPhaseProgress(
   const activeMeta = STEP_META_BY_ID[stepId];
   const activePhaseIndex = PHASE_ORDER.indexOf(activeMeta.phaseId);
   const progress: Record<WizardPhaseId, number> = {
-    host_profile: 0,
-    workshop_info: 0,
-    pricing_publish: 0,
+    info: 0,
+    schedule: 0,
+    pricing: 0,
   };
 
   for (let i = 0; i < PHASE_ORDER.length; i++) {
@@ -159,22 +159,18 @@ export function getPhaseProgress(
       progress[phaseId] = 0;
       continue;
     }
-    // Active phase: fill proportionally across non-terminal steps so Preview fills segment 03
     const phase = PHASE_META_BY_ID[phaseId];
-    const countedSteps = phase.steps.filter(
-      (id) => !STEP_META_BY_ID[id].isTerminal,
-    );
+    const countedSteps = phase.steps.filter((id) => {
+      if (STEP_META_BY_ID[id].isTerminal) return false;
+      if (!includeHostProfile && HOST_PROFILE_STEPS.has(id)) return false;
+      return true;
+    });
     const idx = countedSteps.indexOf(stepId);
     if (idx === -1) {
       progress[phaseId] = 1;
     } else {
       progress[phaseId] = (idx + 1) / countedSteps.length;
     }
-  }
-
-  // Returning hosts already have a Host profile, so segment 01 starts complete
-  if (!includeHostProfile && progress.host_profile === 0) {
-    progress.host_profile = 1;
   }
 
   return progress;

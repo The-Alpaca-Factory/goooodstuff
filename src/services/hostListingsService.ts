@@ -80,6 +80,7 @@ export interface HostListingInput {
   meetingNote?: string;
   googleMapsUrl?: string | null;
   highlights?: string[];
+  hostIds?: string[];
   level?: string;
   price: number;
   pricingOptions?: PricingOption[];
@@ -146,6 +147,7 @@ const HOST_LISTING_SELECT = `
   meeting_note,
   google_maps_url,
   highlights,
+  host_ids,
   pricing_options,
   schedule_config,
   level,
@@ -644,6 +646,9 @@ function buildListingDbPayload(
       : {}),
     ...(input.highlights !== undefined
       ? { highlights: normalizeStringList(input.highlights) }
+      : {}),
+    ...(input.hostIds !== undefined
+      ? { host_ids: normalizeStringList(input.hostIds) }
       : {}),
     ...(sanitizedPricingOptions !== undefined
       ? { pricing_options: asJson(sanitizedPricingOptions) }
@@ -1607,6 +1612,7 @@ interface RawCloneSourceRow {
   meeting_note: string;
   google_maps_url: string | null;
   highlights: string[] | null;
+  host_ids?: string[] | null;
   pricing_options: unknown;
   level: string;
   price: number;
@@ -1634,6 +1640,7 @@ const CLONE_SOURCE_SELECT = `
   meeting_note,
   google_maps_url,
   highlights,
+  host_ids,
   pricing_options,
   level,
   price,
@@ -1715,6 +1722,7 @@ export async function duplicateListing(
     meeting_note: source.meeting_note ?? '',
     google_maps_url: getSafeGoogleMapsUrl(source.google_maps_url),
     highlights: Array.isArray(source.highlights) ? source.highlights : [],
+    host_ids: Array.isArray(source.host_ids) ? source.host_ids : [],
     pricing_options: asJson(
       Array.isArray(source.pricing_options) ? source.pricing_options : [],
     ),

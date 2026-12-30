@@ -184,6 +184,7 @@ export interface Listing {
   scheduleConfig?: ListingScheduleConfig | null;
   hostName: string;
   hostBio: string;
+  hostIds?: string[];
   price: number;
   youthPrice: number;
   youthAllowed: boolean;
@@ -278,6 +279,7 @@ export interface CreateHostListingInput {
   customCategories?: string[];
   hostName: string;
   hostBio?: string;
+  hostIds?: string[];
   neighborhood: string;
   meetingPoint: string;
   meetingNote?: string;

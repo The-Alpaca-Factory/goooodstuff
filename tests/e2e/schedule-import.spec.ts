@@ -73,7 +73,15 @@ test.describe('Schedule Import (#590)', () => {
           images: [
             {
               url: '/icons/icon-192.png',
-              alt: 'Cover',
+              alt: 'Cover 1',
+            },
+            {
+              url: '/icons/icon-192.png',
+              alt: 'Cover 2',
+            },
+            {
+              url: '/icons/icon-192.png',
+              alt: 'Cover 3',
             },
           ],
           about: {
@@ -127,7 +135,7 @@ test.describe('Schedule Import (#590)', () => {
       '[data-wizard-step="dates"] [class*="bg-secondary/50"] button',
     );
     const goToDates = async () => {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 7; i++) {
         await page
           .getByRole('button', { name: 'Continue', exact: true })
           .click();
@@ -244,7 +252,7 @@ test.describe('Schedule Import (#590)', () => {
     await page.getByRole('button', { name: /1 date/ }).click();
     await scheduledChip.click();
     await expect(rounds).toHaveCount(1);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       await page.getByRole('button', { name: 'Back', exact: true }).click();
     }
     await swap(/Stub Candle Making/, '2 dates');

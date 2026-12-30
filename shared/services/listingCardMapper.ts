@@ -78,6 +78,7 @@ export interface DbListingRow {
   meeting_note: string;
   google_maps_url?: string | null;
   highlights?: string[] | null;
+  host_ids?: string[] | null;
   pricing_options?: PricingOption[] | null;
   schedule_config?: ListingScheduleConfig | null;
   level: string;
@@ -522,6 +523,13 @@ export function mapDbListingToListing(
       )
     : [];
 
+  const hostIds = Array.isArray(row.host_ids)
+    ? row.host_ids
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : [];
+
   const hasExplicitYouthPrice =
     row.youth_price !== null &&
     row.youth_price !== undefined &&
@@ -566,6 +574,7 @@ export function mapDbListingToListing(
     ...(row.schedule_config ? { scheduleConfig: row.schedule_config } : {}),
     hostName,
     hostBio,
+    ...(hostIds.length > 0 ? { hostIds } : {}),
     price,
     youthPrice: row.youth_allowed
       ? hasExplicitYouthPrice

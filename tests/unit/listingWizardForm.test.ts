@@ -46,7 +46,11 @@ const STUDIO_WITH_LOCATION = {
 } as unknown as StudioRow;
 
 const VALID_WIZARD_VALUES: ListingWizardValues = {
-  images: [{ url: 'https://img.test/cover.jpg', alt: 'Cover' }],
+  images: [
+    { url: 'https://img.test/cover.jpg', alt: 'Cover' },
+    { url: 'https://img.test/second.jpg', alt: 'Second' },
+    { url: 'https://img.test/third.jpg', alt: 'Third' },
+  ],
   title: 'Morning Wheel Pottery',
   categories: ['Craft', 'Social'],
   customCategoriesText: 'Stoneware, Glazing',
@@ -76,6 +80,7 @@ const VALID_WIZARD_VALUES: ListingWizardValues = {
   promptPayQr: { qrImageUrl: 'https://img.test/qr.png' },
   videoUrl: '',
   video: null,
+  hostIds: ['owner'],
 };
 
 describe('deriveTaglineFromDescription', () => {

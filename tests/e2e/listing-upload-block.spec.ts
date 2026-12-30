@@ -145,7 +145,11 @@ test.describe('Saving a Listing while a new PromptPay QR uploads', () => {
         duration_hours: 2,
         max_group_size: 4,
         cancellation_policy: 'non_refundable',
-        images: [{ url: oldQrUrl, alt: 'Cover' }],
+        images: [
+          { url: oldQrUrl, alt: 'Cover' },
+          { url: '/images/preview-default.png', alt: 'Studio 2' },
+          { url: '/images/preview-default.png', alt: 'Studio 3' },
+        ],
         about: {
           intro: 'A class.',
           steps: [],

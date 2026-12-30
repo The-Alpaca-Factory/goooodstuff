@@ -17,6 +17,7 @@ export const LISTING_PUBLIC_SELECT = `
   meeting_note,
   google_maps_url,
   highlights,
+  host_ids,
   pricing_options,
   schedule_config,
   level,

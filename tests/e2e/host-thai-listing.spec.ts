@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
@@ -76,8 +77,10 @@ test.describe('Host Studio in Thai (#667)', () => {
       .insert({
         owner_id: hostId,
         name: `Thai Studio ${token}`,
+        bio: 'สตูดิโอเซรามิกย่านอารีย์',
         primary_neighborhood: 'Ari',
         teaching_categories: ['Craft'],
+        default_meeting_point: 'ซอยอารีย์ 4 กรุงเทพฯ',
         default_google_maps_url: 'https://maps.app.goo.gl/AriClayLab',
       })
       .select('id')
@@ -126,19 +129,29 @@ test.describe('Host Studio in Thai (#667)', () => {
       exact: true,
     });
 
-    // Step 04: About workshop
+    // Step 1.1: About workshop
     await page.locator('#wizard-workshop-title').fill(title);
     await page.locator('#wizard-workshop-description').fill('ปั้นเซรามิกกลุ่มเล็ก');
     await nextBtn.click();
 
-    // Step 05: Meeting point (uses Studio default location)
+    // Step 1.2: Who's hosting
     await nextBtn.click();
 
-    // Step 06: Photos & video
-    await page.getByLabel(labels.photos).setInputFiles(PHOTO);
+    // Step 1.3: Meeting point (uses Studio default location)
+    await nextBtn.click();
+
+    // Step 1.4: Photos & video (minimum 3 photos)
+    const photoBuffer = fs.readFileSync(PHOTO);
+    await page.getByLabel(labels.photos).setInputFiles(
+      [1, 2, 3].map((n) => ({
+        name: `thai-photo-${n}.png`,
+        mimeType: 'image/png',
+        buffer: photoBuffer,
+      })),
+    );
     await expect(
-      page.locator('img[src*="/listing-covers/"]').first(),
-    ).toBeVisible();
+      page.locator('[data-wizard-step="photos"] img[src*="/listing-covers/"]'),
+    ).toHaveCount(3);
     await nextBtn.click();
 
     // Step 07: Duration -> Step 08: Itinerary -> Step 09: Included -> Step 10: Dates

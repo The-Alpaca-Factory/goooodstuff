@@ -23,6 +23,10 @@ export default {
   alreadyVerified: 'Your Studio is already verified.',
   alreadyPending: 'Your Studio verification is already pending review.',
   addPhoto: 'Add at least 1 photo.',
+  addMinPhotos: 'Add at least 3 photos.',
+  hostsRequired: 'Select at least 1 host.',
+  meetingPointRequired:
+    'Enter a meeting point address or check Venue not confirmed yet.',
   title: 'Enter a workshop title.',
   category: 'Select at least 1 category or add a custom specialty.',
   description: 'Add a description for guests.',

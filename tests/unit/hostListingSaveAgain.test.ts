@@ -260,6 +260,11 @@ beforeEach(() => {
       title: 'Clay A',
       categories: ['Craft'],
       googleMapsUrl: 'https://maps.app.goo.gl/gate-a',
+      images: [
+        { url: 'https://img.test/a.jpg', alt: 'A' },
+        { url: 'https://img.test/b.jpg', alt: 'B' },
+        { url: 'https://img.test/c.jpg', alt: 'C' },
+      ],
       price: 500,
       cancellationPolicyCode: 'non_refundable',
       slots: { [OLD]: ['10:00'], [KEPT]: ['10:00'] },

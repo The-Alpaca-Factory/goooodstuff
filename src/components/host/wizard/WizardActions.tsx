@@ -11,7 +11,9 @@ export type WizardPrimaryVariant = 'continue' | 'preview' | 'publish' | 'save';
 
 export interface WizardActionsProps {
   showBack?: boolean;
+  isFirstStep?: boolean;
   backLabel?: string;
+  backDisabled?: boolean;
   onBack?: () => void;
   primaryVariant?: WizardPrimaryVariant;
   primaryLabel?: string;
@@ -29,7 +31,9 @@ export interface WizardActionsProps {
 
 export function WizardActions({
   showBack = false,
+  isFirstStep = false,
   backLabel,
+  backDisabled,
   onBack,
   primaryVariant = 'continue',
   primaryLabel,
@@ -54,6 +58,10 @@ export function WizardActions({
     isUploading ||
     (isTerminalSubmit && (offline || paidPublishBlocked));
 
+  const resolvedBackLabel =
+    backLabel ??
+    (isFirstStep ? t('wizard.actions.cancel') : t('wizard.actions.back'));
+
   const resolvedPrimaryLabel =
     primaryLabel ??
     (primaryVariant === 'preview'
@@ -69,7 +77,7 @@ export function WizardActions({
           : t('wizard.actions.continue'));
 
   return (
-    <footer className="shrink-0 border-t border-border bg-background/95 px-6 pt-3 pb-5 backdrop-blur-xs">
+    <footer className="shrink-0 bg-background px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       {paidPublishBlocked && (
         <div className="mb-2.5 flex items-start gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-snug text-amber-950">
           <Clock size={14} className="mt-0.5 shrink-0 text-amber-700" />
@@ -135,15 +143,15 @@ export function WizardActions({
         </p>
       )}
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2">
         {showBack && onBack && (
           <button
             type="button"
-            disabled={isSubmitting}
+            disabled={backDisabled ?? isSubmitting}
             onClick={onBack}
-            className="inline-flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 bg-background px-4 text-[15px] font-semibold text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
+            className="inline-flex h-[56px] min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[24px] border-[1.5px] border-border bg-background px-6 text-[15px] font-bold uppercase tracking-[0.08em] text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
           >
-            {backLabel ?? t('wizard.actions.back')}
+            {resolvedBackLabel}
           </button>
         )}
 
@@ -152,7 +160,7 @@ export function WizardActions({
             type="button"
             disabled={isSubmitting || isUploading || offline}
             onClick={() => void onSaveDraft()}
-            className="inline-flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full bg-ink px-4 text-[15px] font-bold text-ink-foreground shadow-xs transition hover:opacity-95 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
+            className="inline-flex h-[56px] min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[24px] bg-ink px-6 text-[15px] font-bold uppercase tracking-[0.08em] text-ink-foreground transition hover:opacity-95 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
           >
             {isSubmitting
               ? t('wizard.actions.saving')
@@ -169,7 +177,11 @@ export function WizardActions({
                 : undefined
             }
             onClick={() => void onPrimary()}
-            className="inline-flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full bg-brand px-4 text-[15px] font-bold text-brand-foreground shadow-xs transition hover:brightness-[0.98] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
+            className={`inline-flex h-[56px] min-w-0 flex-1 items-center justify-center rounded-[24px] px-6 text-[15px] font-bold uppercase tracking-[0.08em] transition ${
+              primaryBlocked
+                ? 'cursor-not-allowed border border-slate-300 bg-border text-slate-700'
+                : 'cursor-pointer bg-brand text-brand-foreground hover:brightness-[0.98] active:scale-[0.98]'
+            }`}
           >
             {resolvedPrimaryLabel}
           </button>

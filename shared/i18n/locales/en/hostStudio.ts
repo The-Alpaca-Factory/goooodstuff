@@ -72,6 +72,10 @@ export default {
     saving: 'Saving...',
     save: 'Save studio profile',
   },
+  completeGate: {
+    introTitle: 'Let’s complete your studio profile before creating a workshop',
+    formArea: 'Complete studio profile form',
+  },
   backToStudio: 'Back to Host Studio',
   contact: {
     title: 'Booked-Guest Contact',

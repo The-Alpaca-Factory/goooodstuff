@@ -72,6 +72,10 @@ const th: SameKeys<typeof hostStudio> = {
     saving: 'กำลังบันทึก...',
     save: 'บันทึกโปรไฟล์สตูดิโอ',
   },
+  completeGate: {
+    introTitle: 'กรอกโปรไฟล์สตูดิโอให้ครบก่อนสร้างกิจกรรม',
+    formArea: 'แบบฟอร์มกรอกโปรไฟล์สตูดิโอ',
+  },
   backToStudio: 'กลับไปโฮสต์สตูดิโอ',
   contact: {
     title: 'ช่องทางติดต่อสำหรับผู้ที่จองแล้ว',

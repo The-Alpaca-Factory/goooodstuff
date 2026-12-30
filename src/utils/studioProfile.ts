@@ -166,6 +166,17 @@ function normalizeSocialLinks(raw: readonly string[] | undefined): string[] {
   return result;
 }
 
+export function isStudioProfileComplete(
+  studio: StudioRow | null | undefined,
+): boolean {
+  return Boolean(
+    studio &&
+    studio.name?.trim() &&
+    studio.bio?.trim() &&
+    (studio.teaching_categories?.length ?? 0) > 0,
+  );
+}
+
 export function buildInitialStudioProfileForm(
   studio: StudioRow | null | undefined,
   fallbackOwnerName?: string,

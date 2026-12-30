@@ -118,14 +118,12 @@ vi.mock('../../src/store/auth', () => {
   return { useAuthSession: session, useAccount: session };
 });
 
-import HostListingFormPage from '../../src/pages/host/HostListingFormPage';
 import HostOnboardingPage from '../../src/pages/HostOnboardingPage';
 import {
   saveStudioDefaultLocation,
   submitHostApplication,
   updateStudioProfile,
 } from '../../src/services/studioService';
-import { makeWorkshop } from './fixtures';
 
 const MAPS = 'https://maps.app.goo.gl/from-the-listing';
 
@@ -217,10 +215,6 @@ beforeEach(() => {
   db.state.studios = [];
   db.state.admin = false;
   signInAs('a');
-  mocks.createListing.mockReset().mockImplementation(async () => ({
-    listing: makeWorkshop({ id: 'l1', slug: 'l1' }),
-    error: null,
-  }));
   mocks.saveProfileToDb.mockReset().mockResolvedValue({ error: null });
   mocks.refreshProfileAndStudio.mockReset().mockResolvedValue(undefined);
   mocks.showToast.mockReset();
@@ -233,35 +227,26 @@ afterEach(() => {
 });
 
 describe('a Listing save that sets the default location', () => {
-  async function fillDraft() {
-    await mount('/host/new', createElement(HostListingFormPage));
-    await typeInto('#wizard-workshop-title', 'Night market walk');
-    await typeInto('#wizard-google-maps-url', MAPS);
-    await typeInto('#wizard-meeting-note', 'Ring the bell');
-  }
-
   it('does not write to the Studio of a User who signed in meanwhile', async () => {
     db.state.studios = [studio('a'), studio('b')];
-    mocks.createListing.mockImplementation(async () => {
-      signInAs('b');
-      return { listing: makeWorkshop({ id: 'l1', slug: 'l1' }), error: null };
+    signInAs('b');
+    const result = await saveStudioDefaultLocation('a', {
+      googleMapsUrl: MAPS,
+      meetingNote: 'Ring the bell',
     });
-    await fillDraft();
-    await press('Save & exit');
 
-    expect(mocks.createListing).toHaveBeenCalledOnce();
+    expect(result.error).toMatch(/sign in/);
     expect(studioOf('b')).toEqual(studio('b'));
     expect(studioOf('a')).toEqual(studio('a'));
-    expect(mocks.showToast).not.toHaveBeenCalledWith(
-      expect.stringContaining('Studio'),
-    );
   });
 
   it('keeps a bio that was changed after the form opened', async () => {
     db.state.studios = [studio('a', { bio: 'Old bio' })];
-    await fillDraft();
     studioOf('a')!.bio = 'New bio';
-    await press('Save & exit');
+    await saveStudioDefaultLocation('a', {
+      googleMapsUrl: MAPS,
+      meetingNote: 'Ring the bell',
+    });
 
     expect(studioOf('a')).toEqual(
       studio('a', {
@@ -274,9 +259,11 @@ describe('a Listing save that sets the default location', () => {
 
   it('keeps a meeting note that was added after the form opened', async () => {
     db.state.studios = [studio('a')];
-    await fillDraft();
     studioOf('a')!.default_meeting_note = 'Second floor';
-    await press('Save & exit');
+    await saveStudioDefaultLocation('a', {
+      googleMapsUrl: MAPS,
+      meetingNote: 'Ring the bell',
+    });
 
     expect(studioOf('a')).toEqual(
       studio('a', {
@@ -288,10 +275,12 @@ describe('a Listing save that sets the default location', () => {
 
   it('keeps a location that was added after the form opened', async () => {
     db.state.studios = [studio('a')];
-    await fillDraft();
     const elsewhere = 'https://maps.app.goo.gl/added-elsewhere';
     studioOf('a')!.default_google_maps_url = elsewhere;
-    await press('Save & exit');
+    await saveStudioDefaultLocation('a', {
+      googleMapsUrl: MAPS,
+      meetingNote: 'Ring the bell',
+    });
 
     expect(studioOf('a')).toEqual(
       studio('a', { default_google_maps_url: elsewhere }),
@@ -302,25 +291,25 @@ describe('a Listing save that sets the default location', () => {
 describe('a stored link that is not a Maps link', () => {
   const old = 'https://example.com/a,b("c")';
 
-  async function saveWithOldLink(change?: () => void) {
-    db.state.studios = [studio('a', { default_google_maps_url: old })];
-    await mount('/host/new', createElement(HostListingFormPage));
-    await typeInto('#wizard-workshop-title', 'Night market walk');
-    await typeInto('#wizard-google-maps-url', MAPS);
-    change?.();
-    await press('Save & exit');
-  }
-
   it('is replaced by the location of the Listing', async () => {
-    await saveWithOldLink();
+    db.state.studios = [studio('a', { default_google_maps_url: old })];
+    await saveStudioDefaultLocation('a', {
+      googleMapsUrl: MAPS,
+      meetingNote: '',
+      loadedGoogleMapsUrl: old,
+    });
 
     expect(studioOf('a')!.default_google_maps_url).toBe(MAPS);
   });
 
   it('is left alone when it was changed elsewhere to a valid link', async () => {
     const elsewhere = 'https://maps.app.goo.gl/added-elsewhere';
-    await saveWithOldLink(() => {
-      studioOf('a')!.default_google_maps_url = elsewhere;
+    db.state.studios = [studio('a', { default_google_maps_url: old })];
+    studioOf('a')!.default_google_maps_url = elsewhere;
+    await saveStudioDefaultLocation('a', {
+      googleMapsUrl: MAPS,
+      meetingNote: '',
+      loadedGoogleMapsUrl: old,
     });
 
     expect(studioOf('a')!.default_google_maps_url).toBe(elsewhere);

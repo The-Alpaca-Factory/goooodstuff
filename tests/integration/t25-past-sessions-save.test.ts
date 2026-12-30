@@ -72,7 +72,11 @@ describe('T25 (#637): saving a Published Listing with only past Sessions', () =>
       max_group_size: 6,
       google_maps_url: 'https://maps.app.goo.gl/t25',
       categories: ['Craft'],
-      images: [{ url: 'https://example.com/cover.png', alt: 'Cover' }],
+      images: [
+        { url: 'https://example.com/cover.png', alt: 'Cover' },
+        { url: 'https://example.com/photo-2.png', alt: 'Photo 2' },
+        { url: 'https://example.com/photo-3.png', alt: 'Photo 3' },
+      ],
       about: { intro: 'Old.', steps: [], included: [], goodToKnow: [] },
       promptpay_qr_url: 'https://example.com/old-qr.png',
       promptpay_id: '0812345678',
@@ -183,7 +187,11 @@ describe('T25 (#637): saving a Published Listing with only past Sessions', () =>
     createListing(host.client, studioId, {
       google_maps_url: 'https://maps.app.goo.gl/t25',
       categories: ['Craft'],
-      images: [{ url: 'https://example.com/cover.png', alt: 'Cover' }],
+      images: [
+        { url: 'https://example.com/cover.png', alt: 'Cover' },
+        { url: 'https://example.com/photo-2.png', alt: 'Photo 2' },
+        { url: 'https://example.com/photo-3.png', alt: 'Photo 3' },
+      ],
       about: { intro: 'Old.', steps: [], included: [], goodToKnow: [] },
       max_group_size: 6,
     });

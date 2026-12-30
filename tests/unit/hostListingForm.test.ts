@@ -88,7 +88,7 @@ const DESCRIPTION = '#wizard-workshop-description';
 const PRICE = '#host-price';
 
 const E = {
-  images: 'Add at least 1 photo.',
+  images: 'Add at least 3 photos.',
   title: 'Enter a workshop title.',
   description: 'Add a description for guests.',
   slots: 'Add at least 1 upcoming session date and time.',
@@ -250,7 +250,11 @@ function makeListing(over: Partial<Listing> = {}): Listing {
     youthNote: 'Adults only (18+)',
     durationHours: 3,
     maxGroupSize: 5,
-    images: [{ url: 'a.jpg', alt: 'A' }],
+    images: [
+      { url: 'a.jpg', alt: 'A' },
+      { url: 'b.jpg', alt: 'B' },
+      { url: 'c.jpg', alt: 'C' },
+    ],
     about: {
       intro: 'Clay A intro',
       steps: [{ title: 'S1', description: 'D1' }],
@@ -338,11 +342,13 @@ describe('Listing form: new Listing defaults', () => {
     expect(text()).toContain('Save & exit');
   });
 
-  it('starts a new host without Studio on Step 01 (categories) instead of redirecting away', async () => {
+  it('shows the Complete studio profile gate for a new host without Studio instead of redirecting away', async () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: null });
     await mount('/host/new');
-    expect(stepPanel('categories').hidden).toBe(false);
-    expect(stepPanel('about').hidden).toBe(true);
+    expect(text()).toContain(
+      'Let’s complete your studio profile before creating a workshop',
+    );
+    expect(stepPanel('about').closest('[hidden]')).not.toBeNull();
   });
 });
 
@@ -463,7 +469,9 @@ describe('Listing form: validation, saving & draft after failed publish', () => 
   it('asks for a QR when publishing a paid Listing on Preview and allows saving as draft', async () => {
     mocks.fetchMyStudio.mockResolvedValue({ studio: approved, error: null });
     await mount('/host/new?step=preview');
-    await uploadPhoto();
+    await uploadPhoto('cover-1.jpg');
+    await uploadPhoto('cover-2.jpg');
+    await uploadPhoto('cover-3.jpg');
     await type(TITLE, 'Lab');
     await type(DESCRIPTION, 'Hands-on session');
     await type(PRICE, '850');

@@ -84,6 +84,22 @@ const unverifiedStudio = {
   default_meeting_point: 'Soi Ari 4 North',
   default_meeting_note: 'Green gate',
   default_google_maps_url: 'https://maps.app.goo.gl/ari-clay',
+  hosts: [
+    {
+      id: 'owner',
+      name: 'Pannika Triamudomkul',
+      bio: 'Founder & lead ceramicist',
+      photoUrl: '',
+      isOwner: true,
+    },
+    {
+      id: 'host-2',
+      name: 'Somchai Clay',
+      bio: 'Co-host',
+      photoUrl: '',
+      isOwner: false,
+    },
+  ],
 } as unknown as StudioRow;
 
 const approvedStudio = {
@@ -216,7 +232,11 @@ function makeListing(over: Partial<Listing> = {}): Listing {
     youthNote: 'Adults only (18+)',
     durationHours: 2,
     maxGroupSize: 8,
-    images: [{ url: 'https://img.test/a.jpg', alt: 'A' }],
+    images: [
+      { url: 'https://img.test/a.jpg', alt: 'A' },
+      { url: 'https://img.test/b.jpg', alt: 'B' },
+      { url: 'https://img.test/c.jpg', alt: 'C' },
+    ],
     about: {
       intro: 'Hands-on clay workshop\nBring a friend!',
       steps: [{ title: 'Legacy step', description: 'Legacy desc' }],
@@ -320,32 +340,61 @@ describe('14-step wizard shell, entry & progression', () => {
     expect(stepPanel('about').hidden).toBe(false);
     expect(text()).toContain('Create workshop');
     expect(text()).toContain('Save & exit');
-    expect(text()).toContain('Workshop info');
+    expect(text()).toContain('1. Info');
+    expect(text()).toContain('2. Schedule');
+    expect(text()).toContain('3. Pricing');
+    expect(button('Cancel')).toBeDefined();
+    expect(button('Continue').disabled).toBe(true);
     expect(el('#host-price').value).toBe('0');
   });
 
-  it('starts a new host without Studio on Step 01 (categories) and saves Studio after Step 03', async () => {
+  it('shows Complete studio profile gate for a new host without Studio and transitions into Step 1.1 on Continue', async () => {
+    const savedStudio = {
+      ...approvedStudio,
+      name: 'Pannika Ceramics',
+      bio: 'Sunlit clay studio in Talat Noi.',
+      default_meeting_point: 'Red building, Talat Noi, Bangkok',
+      teaching_categories: ['Craft'],
+      hosts: [
+        {
+          id: 'owner',
+          name: 'Pannika',
+          bio: 'Ceramic artist',
+          isOwner: true,
+        },
+      ],
+    } as unknown as StudioRow;
     mocks.fetchMyStudio.mockResolvedValue({ studio: null, error: null });
+    mocks.submitHostApplication.mockResolvedValue({
+      studio: savedStudio,
+      isUpdate: false,
+      notification: { sent: false, mode: 'skipped' },
+      error: null,
+    });
     await mount('/host/new');
 
-    expect(stepPanel('categories').hidden).toBe(false);
-    expect(stepPanel('about').hidden).toBe(true);
+    expect(text()).toContain(
+      'Let’s complete your studio profile before creating a workshop',
+    );
+    expect(button('Continue').disabled).toBe(true);
 
-    await press('Continue');
-    expect(stepPanel('categories').hidden).toBe(false);
-    expect(text()).toContain('Select at least 1 category');
-
-    await press('Craft');
-    await press('Continue');
-    expect(stepPanel('host_info').hidden).toBe(false);
-
-    await type('#wizard-host-name', 'Pannika Ceramics');
-    await press('Continue');
-    expect(stepPanel('online_profiles').hidden).toBe(false);
+    await type(
+      'input[placeholder="e.g. Happy Clay Studio"]',
+      'Pannika Ceramics',
+    );
+    await type(
+      'textarea[placeholder="Share your Bangkok studio story, teaching approach, and neighborhood landmarks."]',
+      'Sunlit clay studio in Talat Noi.',
+    );
+    await press('Arts & Crafts');
+    expect(button('Continue').disabled).toBe(false);
 
     await press('Continue');
     expect(mocks.submitHostApplication).toHaveBeenCalledTimes(1);
     expect(stepPanel('about').hidden).toBe(false);
+    expect(el('#wizard-meeting-point').value).toBe(
+      'Red building, Talat Noi, Bangkok',
+    );
   });
 
   it('maps legacy ?step=2 to dates and ?step=3 to pricing on edit', async () => {
@@ -387,16 +436,14 @@ describe('Phase 02 & Phase 03 step interactions', () => {
     expect(text()).toContain('8/8');
   });
 
-  it('shows one named tile per free slot in the photo sheet, and a tap opens the device picker', async () => {
+  it('triggers the device picker from Add photos and shows the photo grid', async () => {
     await mount('/host/new?step=photos');
+    const openPicker = vi.spyOn(
+      el<HTMLInputElement>('input[aria-label="Upload workshop photos"]'),
+      'click',
+    );
     await press('Add photos');
-    const dialog = el('[role="dialog"]');
-    const tiles = () =>
-      [...dialog.querySelectorAll('button[aria-label^="Add photo "]')].map(
-        (tile) => tile.getAttribute('aria-label'),
-      );
-    expect(dialog.textContent).toContain('0 / 8 photos');
-    expect(tiles()).toHaveLength(8);
+    expect(openPicker).toHaveBeenCalledTimes(1);
 
     const files = (count: number) =>
       Array.from(
@@ -404,31 +451,16 @@ describe('Phase 02 & Phase 03 step interactions', () => {
         (_, idx) => new File(['x'], `${idx}.jpg`, { type: 'image/jpeg' }),
       );
     await uploadFiles(files(4));
-    expect(dialog.textContent).toContain('4 / 8 photos');
-    expect(tiles()).toEqual([
-      'Add photo 5',
-      'Add photo 6',
-      'Add photo 7',
-      'Add photo 8',
-    ]);
-
-    const openPicker = vi.spyOn(
-      el<HTMLInputElement>('input[aria-label="Upload workshop photos"]'),
-      'click',
-    );
-    await click(dialog.querySelector('button[aria-label="Add photo 6"]'));
-    expect(openPicker).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('4/8');
+    expect(text()).toContain('Cover');
+    expect(text()).toContain('Make cover');
 
     await uploadFiles(files(6));
-    expect(dialog.textContent).toContain('8 / 8 photos');
-    expect(dialog.textContent).toContain('Maximum 8 photos reached.');
-    expect(tiles()).toEqual([]);
+    expect(text()).toContain('8/8');
   });
 
-  it('shows upload progress, notices and errors inside the open photo sheet only', async () => {
+  it('shows upload progress, notices and errors inline on Step 1.4', async () => {
     await mount('/host/new?step=photos');
-    await press('Add photos');
-    const dialog = el('[role="dialog"]');
     const pending = Promise.withResolvers<{ url: null; error: string }>();
     mocks.uploadListingAsset.mockReturnValueOnce(pending.promise);
 
@@ -438,8 +470,8 @@ describe('Phase 02 & Phase 03 step interactions', () => {
         (_, idx) => new File(['x'], `${idx}.jpg`, { type: 'image/jpeg' }),
       ),
     );
-    expect(dialog.textContent).toContain('Uploading 8 photos...');
-    expect(dialog.textContent).toContain('You can upload up to 8 photos.');
+    expect(text()).toContain('Uploading 8 photos...');
+    expect(text()).toContain('You can upload up to 8 photos.');
 
     await act(async () =>
       pending.resolve({
@@ -448,13 +480,6 @@ describe('Phase 02 & Phase 03 step interactions', () => {
       }),
     );
     await settle();
-    expect(dialog.querySelector('[role="alert"]')?.textContent).toBe(
-      'Failed to upload photo to storage.',
-    );
-    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
-
-    await press('Done');
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       'Failed to upload photo to storage.',
     );
@@ -513,8 +538,17 @@ describe('Phase 02 & Phase 03 step interactions', () => {
     await type('#wizard-workshop-description', 'Make your own bowl.');
     await press('Continue');
 
+    // Step 1.2 Hosts -> Step 1.3 Meeting point -> Step 1.4 Photos
+    expect(stepPanel('hosts').hidden).toBe(false);
     await press('Continue');
-    await uploadFiles([new File(['x'], 'cover.jpg', { type: 'image/jpeg' })]);
+    expect(stepPanel('meeting_point').hidden).toBe(false);
+    await press('Continue');
+    expect(stepPanel('photos').hidden).toBe(false);
+    await uploadFiles([
+      new File(['x'], 'cover.jpg', { type: 'image/jpeg' }),
+      new File(['y'], 'photo-2.jpg', { type: 'image/jpeg' }),
+      new File(['z'], 'photo-3.jpg', { type: 'image/jpeg' }),
+    ]);
     await press('Continue');
     await press('Continue');
     await press('Continue');
@@ -670,5 +704,81 @@ describe('Confirming a different PromptPay QR on a Published Paid Listing', () =
     await press('CANCEL');
     expect(dialog()).toBeNull();
     expect(mocks.updateListing).not.toHaveBeenCalled();
+  });
+});
+
+describe("Step 1.2: Who's hosting & Add host sheet", () => {
+  it('defaults to the owner host, supports multi-select checkboxes, and disables Continue when none selected', async () => {
+    await mount('/host/new?step=hosts');
+    expect(stepPanel('hosts').hidden).toBe(false);
+
+    const checkboxes = () => [
+      ...stepPanel('hosts').querySelectorAll<HTMLInputElement>(
+        'input[type="checkbox"]',
+      ),
+    ];
+    expect(checkboxes()).toHaveLength(2);
+    expect(checkboxes()[0]!.checked).toBe(true);
+    expect(checkboxes()[1]!.checked).toBe(false);
+    expect(text()).toContain('Pannika Triamudomkul (Owner)');
+    expect(text()).toContain('Somchai Clay');
+    expect(button('Continue').disabled).toBe(false);
+
+    // Multi-select second host
+    await click(checkboxes()[1]);
+    expect(checkboxes()[0]!.checked).toBe(true);
+    expect(checkboxes()[1]!.checked).toBe(true);
+
+    // Deselect both -> Continue becomes disabled
+    await click(checkboxes()[0]);
+    await click(checkboxes()[1]);
+    expect(checkboxes()[0]!.checked).toBe(false);
+    expect(checkboxes()[1]!.checked).toBe(false);
+    expect(button('Continue').disabled).toBe(true);
+
+    // Re-select one -> Continue re-enables
+    await click(checkboxes()[1]);
+    expect(button('Continue').disabled).toBe(false);
+  });
+
+  it('opens AddHostSheet, persists a new host via updateStudioProfile, and auto-selects it', async () => {
+    mocks.updateStudioProfile.mockImplementation(
+      async (_ownerId: string, input: { hosts?: unknown[] }) => ({
+        studio: {
+          ...approvedStudio,
+          hosts: input.hosts ?? [],
+        },
+        error: null,
+      }),
+    );
+
+    await mount('/host/new?step=hosts');
+    await press('Add host');
+
+    const sheet = el('[role="dialog"]');
+    expect(sheet).not.toBeNull();
+    expect(sheet.textContent).toContain('Add host');
+
+    const submitBtn = [...sheet.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Add host',
+    )!;
+    expect(submitBtn.disabled).toBe(true);
+
+    await type('#add-host-name', 'Nadia Potter');
+    await type('#add-host-bio', 'Glaze specialist');
+    expect(submitBtn.disabled).toBe(false);
+
+    await click(submitBtn);
+    expect(mocks.updateStudioProfile).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+
+    const checkboxes = [
+      ...stepPanel('hosts').querySelectorAll<HTMLInputElement>(
+        'input[type="checkbox"]',
+      ),
+    ];
+    expect(checkboxes).toHaveLength(3);
+    expect(text()).toContain('Nadia Potter');
+    expect(checkboxes[2]!.checked).toBe(true);
   });
 });
