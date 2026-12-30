@@ -409,7 +409,7 @@ test('a record names the log as its author, not the person', () => {
   const PATH = fakeGh(cwd);
   spawnSync(process.execPath, [RECORD, '--sync'], { env: { ...env, PATH } });
   const payload = JSON.parse(readFileSync(join(cwd, 'payload'), 'utf8'));
-  assert.equal(payload.author.name, 'Mistake log');
+  assert.equal(payload.author.name, 'Insights Bot');
   assert.deepEqual(payload.committer, payload.author);
 });
 
@@ -436,7 +436,7 @@ test('stays on when GitHub cannot be reached', () => {
 
 test('one setting turns it off', () => {
   const { env, claude } = setup();
-  env.GOOOODSTUFF_MISTAKE_LOG = 'off';
+  env.GOOOODSTUFF_INSIGHTS_LOG = 'off';
   assert.equal(claude.start(), null);
   claude.say('I was wrong about A.');
   assert.equal(claude.stop('I was wrong about A.'), null);

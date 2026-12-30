@@ -13,7 +13,7 @@
       }
     ]
   },
-  "mistake-log": {
+  "insights-log": {
     "SessionStart": [
       {
         "type": "command",

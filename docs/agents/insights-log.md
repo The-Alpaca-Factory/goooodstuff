@@ -1,4 +1,4 @@
-# Mistake log
+# Insights log
 
 Agents record their own mistakes in a private repo of the maintainers. The weekly retro reads the records to find where a check or an instruction is missing. A record is not used to judge a person.
 
@@ -14,7 +14,7 @@ You need Node and a signed-in `gh`. The hook is off when your account cannot wri
 
 ## What is sent
 
-- **Sent:** the title, what happened, the cause, how to prevent it, who caught it, the severity, the reference, the tool, the model, the session ID and the short commit. The commit shows "Mistake log" as its author, not you. The upload uses your own access, so the private repo's activity page still shows your GitHub account.
+- **Sent:** the title, what happened, the cause, how to prevent it, who caught it, the severity, the reference, the tool, the model, the session ID and the short commit. The commit shows "Insights Bot" as its author, not you. The upload uses your own access, so the private repo's activity page still shows your GitHub account.
 - **Never sent:** your prompts, the conversation or your files.
 
 The hook removes common secrets, email addresses, phone numbers and home folder names. It cannot find all of them, and it cannot find names of people. Every member of the organization can read the records, so check a block that looks wrong and tell the maintainers.
@@ -23,7 +23,7 @@ This repo is public. Never copy a record into an issue, a pull request or a file
 
 ## Turn it off
 
-Set `GOOOODSTUFF_MISTAKE_LOG=off` in your environment. In Claude Code, you can put it under `env` in `.claude/settings.local.json`.
+Set `GOOOODSTUFF_INSIGHTS_LOG=off` in your environment. In Claude Code, you can put it under `env` in `.claude/settings.local.json`.
 
 ## Add an interview or user feedback
 

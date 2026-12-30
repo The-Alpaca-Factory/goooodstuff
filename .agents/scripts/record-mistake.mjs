@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Saves agent mistakes and pushes them to the private repo. See docs/agents/mistake-log.md.
+// Saves agent mistakes and pushes them to the private repo. See docs/agents/insights-log.md.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -24,8 +24,8 @@ const SEVERITY = ['low', 'medium', 'high'];
 const MAX = 1000;
 // The log judges the process, not a person. The address belongs to no GitHub account.
 const AUTHOR = {
-  name: 'Mistake log',
-  email: 'mistake-log@goooodstuff.invalid',
+  name: 'Insights Bot',
+  email: 'insights-bot@goooodstuff.invalid',
 };
 
 const line = (value) =>

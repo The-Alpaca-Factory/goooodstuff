@@ -104,7 +104,7 @@ function syncLater() {
 
 // Waits for GitHub only the first time, and once a week for someone without access.
 function isOn(name) {
-  if (process.env.GOOOODSTUFF_MISTAKE_LOG === 'off') return false;
+  if (process.env.GOOOODSTUFF_INSIGHTS_LOG === 'off') return false;
   const status = readStatus();
   if (name !== 'SessionStart') return status?.access === true;
   if (status?.access) syncLater();
@@ -224,7 +224,7 @@ function retroDue(now = Date.now()) {
 }
 
 function onStart({ agent, name, file }) {
-  let context = `Mistake log: when you realise that you made a real mistake in this project (a wrong claim, a broken change, a missed instruction, a wrong assumption that cost rework), record it once, in that same reply, without asking. Also record a real one that the user or a reviewer points out. ${HOW}\n${NOT_A_MISTAKE} Skip typos.`;
+  let context = `Insights log: when you realise that you made a real mistake in this project (a wrong claim, a broken change, a missed instruction, a wrong assumption that cost rework), record it once, in that same reply, without asking. Also record a real one that the user or a reviewer points out. ${HOW}\n${NOT_A_MISTAKE} Skip typos.`;
   if (name === 'SessionStart') {
     markStart(file);
     const waiting = stuck();
