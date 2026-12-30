@@ -121,11 +121,15 @@ Issues are tracked in GitHub Issues for The-Alpaca-Factory/goooodstuff, using th
 
 ### Triage labels
 
-Uses the five default triage labels: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+Uses the five default labels. See `docs/agents/triage-labels.md`.
 
 ### Multi-agent roles
 
 For milestone work with several agents, use two roles: a worker (fast, lower-cost model) builds each issue, and a reviewer (strongest model) checks each pull request. See `docs/agents/worker.md` and `docs/agents/reviewer.md`. Claude Code wrappers live in `.claude/agents/`.
+
+### Weekly retro
+
+See `docs/agents/retro.md`.
 
 ### Domain docs
 
