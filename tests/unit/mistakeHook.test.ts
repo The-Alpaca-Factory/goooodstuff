@@ -299,7 +299,7 @@ case "$*" in
   *permissions*) ${access}; exit;;
   *contents/retros*) echo 2026-01-04.md; echo 2026-01-11.md; exit;;
 esac
-cat > /dev/null
+cat > "${cwd}/payload"
 ${put}
 echo "$*" >> "${cwd}/sent"
 `,
@@ -400,6 +400,17 @@ test('is off without write access, or when the private repo is public', () => {
     assert.equal(outbox().length, 0);
     assert.equal(sent(cwd), 0);
   }
+});
+
+test('a record names the log as its author, not the person', () => {
+  const { cwd, env } = setup();
+  mkdirSync(join(cwd, 'state/outbox'));
+  writeFileSync(join(cwd, 'state/outbox/a.md'), 'x');
+  const PATH = fakeGh(cwd);
+  spawnSync(process.execPath, [RECORD, '--sync'], { env: { ...env, PATH } });
+  const payload = JSON.parse(readFileSync(join(cwd, 'payload'), 'utf8'));
+  assert.equal(payload.author.name, 'Mistake log');
+  assert.deepEqual(payload.committer, payload.author);
 });
 
 test('losing access keeps the waiting records and sends nothing', () => {

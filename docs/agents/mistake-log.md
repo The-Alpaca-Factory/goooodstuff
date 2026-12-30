@@ -14,7 +14,7 @@ You need Node and a signed-in `gh`. The hook is off when your account cannot wri
 
 ## What is sent
 
-- **Sent:** the title, what happened, the cause, how to prevent it, who caught it, the severity, the reference, the tool, the model, the session ID and the short commit. The private repo's history shows your GitHub account.
+- **Sent:** the title, what happened, the cause, how to prevent it, who caught it, the severity, the reference, the tool, the model, the session ID and the short commit. The commit shows "Mistake log" as its author, not you. The upload uses your own access, so the private repo's activity page still shows your GitHub account.
 - **Never sent:** your prompts, the conversation or your files.
 
 The hook removes common secrets, email addresses, phone numbers and home folder names. It cannot find all of them, and it cannot find names of people. Every member of the organization can read the records, so check a block that looks wrong and tell the maintainers.

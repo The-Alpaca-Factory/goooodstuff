@@ -22,6 +22,11 @@ const AGENTS = ['claude-code', 'antigravity', 'other'];
 const CAUGHT = ['self', 'user', 'reviewer', 'test', 'ci', 'production'];
 const SEVERITY = ['low', 'medium', 'high'];
 const MAX = 1000;
+// The log judges the process, not a person. The address belongs to no GitHub account.
+const AUTHOR = {
+  name: 'Mistake log',
+  email: 'mistake-log@goooodstuff.invalid',
+};
 
 const line = (value) =>
   redact(String(value ?? ''))
@@ -137,6 +142,8 @@ function send(name) {
   const payload = JSON.stringify({
     message: `chore(mistakes): record ${name.slice(0, -3)}`,
     content: readFileSync(file).toString('base64'),
+    author: AUTHOR,
+    committer: AUTHOR,
   });
   for (let attempt = 1; ; attempt++) {
     try {
