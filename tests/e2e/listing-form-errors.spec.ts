@@ -25,27 +25,16 @@ type Break = (page: Page) => Promise<unknown>;
 
 // One entry for each error section: wizard step and how to cause only that error in a valid Listing
 const CASES: [name: string, stepId: string, breakIt: Break][] = [
-  [
-    'photos',
-    'photos',
-    (page) => page.getByRole('button', { name: 'Remove photo 1' }).click(),
-  ],
+  // Step 1.1–1.4 disable Continue when empty, so photos/description/location trigger via Save changes on preview
+  ['photos', 'preview', async () => {}],
   [
     'video',
     'photos',
     (page) => page.getByLabel(/video link/i).fill('https://example.com/x'),
   ],
   ['title', 'about', (page) => page.locator('#wizard-workshop-title').fill('')],
-  [
-    'description',
-    'about',
-    (page) => page.locator('#wizard-workshop-description').fill(''),
-  ],
-  [
-    'location',
-    'meeting_point',
-    (page) => page.getByLabel(/google maps/i).fill('http://nope.example'),
-  ],
+  ['description', 'preview', async () => {}],
+  ['location', 'preview', async () => {}],
   [
     'schedule-sessions',
     'dates',
@@ -121,6 +110,9 @@ test.describe('A failed save of the Listing form', () => {
   const slug = `form-errors-${run}`;
   const draftSlug = `form-errors-draft-${run}`;
   const bigSlug = `form-errors-big-${run}`;
+  const photosSlug = `form-errors-photos-${run}`;
+  const descSlug = `form-errors-desc-${run}`;
+  const locSlug = `form-errors-loc-${run}`;
   let hostId = '';
   let studioId = '';
   let session: unknown;
@@ -169,7 +161,7 @@ test.describe('A failed save of the Listing form', () => {
     const addListing = async (
       listingSlug: string,
       status: 'published' | 'paused',
-      maxGroupSize = 4,
+      overrides: Record<string, unknown> = {},
     ) => {
       const { data: listing, error: listingError } = await admin
         .from('listings')
@@ -185,9 +177,13 @@ test.describe('A failed save of the Listing form', () => {
           google_maps_url: 'https://maps.app.goo.gl/e2e-form',
           price: 500,
           duration_hours: 2,
-          max_group_size: maxGroupSize,
+          max_group_size: 4,
           cancellation_policy: 'non_refundable',
-          images: [{ url: '/images/preview-default.png', alt: 'Cover' }],
+          images: [
+            { url: '/images/preview-default.png', alt: 'Cover 1' },
+            { url: '/images/preview-default.png', alt: 'Cover 2' },
+            { url: '/images/preview-default.png', alt: 'Cover 3' },
+          ],
           about: {
             intro: 'A class.',
             steps: [],
@@ -204,6 +200,7 @@ test.describe('A failed save of the Listing form', () => {
               }
             : {}),
           status,
+          ...overrides,
         })
         .select('id')
         .single();
@@ -223,7 +220,17 @@ test.describe('A failed save of the Listing form', () => {
     };
     await addListing(slug, 'published');
     await addListing(draftSlug, 'paused');
-    await addListing(bigSlug, 'published', 40);
+    await addListing(bigSlug, 'published', { max_group_size: 40 });
+    await addListing(photosSlug, 'published', {
+      images: [{ url: '/images/preview-default.png', alt: 'Cover 1' }],
+    });
+    await addListing(descSlug, 'published', {
+      about: { intro: '', steps: [], included: [], goodToKnow: [] },
+    });
+    await addListing(locSlug, 'published', {
+      meeting_point: '',
+      google_maps_url: null,
+    });
   });
 
   test.afterAll(async () => {
@@ -248,9 +255,19 @@ test.describe('A failed save of the Listing form', () => {
     stepId: string,
     breakIt: Break,
   ) {
-    const draft = name === 'promptpay';
+    const draft = name === 'promptpay' || name === 'title';
     const listing =
-      name === 'schedule-group-size' ? bigSlug : draft ? draftSlug : slug;
+      name === 'schedule-group-size'
+        ? bigSlug
+        : name === 'photos'
+          ? photosSlug
+          : name === 'description'
+            ? descSlug
+            : name === 'location'
+              ? locSlug
+              : draft
+                ? draftSlug
+                : slug;
     await page.goto(`/host/${listing}/edit?step=${stepId}`);
     await expect(page.locator('#wizard-workshop-title')).toHaveValue(/Form/);
     await breakIt(page);
@@ -259,13 +276,15 @@ test.describe('A failed save of the Listing form', () => {
       .getByRole('region', { name: 'Listing form' })
       .evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
     const actionLabel =
-      stepId === 'payment'
-        ? 'Preview'
-        : stepId === 'preview'
-          ? draft
-            ? 'Publish workshop'
-            : 'Save changes'
-          : 'Continue';
+      name === 'title'
+        ? 'Save & exit'
+        : stepId === 'payment'
+          ? 'Preview'
+          : stepId === 'preview'
+            ? draft
+              ? 'Publish workshop'
+              : 'Save changes'
+            : 'Continue';
     await page.getByRole('button', { name: actionLabel, exact: true }).click();
     await expect(page.getByText(/Please fix \d+ highlighted/)).toBeVisible();
     const result = await measure(page);
@@ -284,7 +303,7 @@ test.describe('A failed save of the Listing form', () => {
       // The shell has nothing to scroll, so a later focus cannot move it either
       expect(result.shellOverflow).toBe(0);
       await expect(
-        page.getByRole('button', { name: 'Go back' }),
+        page.getByRole('button', { name: 'Save & exit' }),
       ).toBeInViewport({ ratio: 1 });
       expect(result.alertTop).not.toBeNull();
       expect(result.alertTop!).toBeGreaterThanOrEqual(result.areaTop);
@@ -295,8 +314,10 @@ test.describe('A failed save of the Listing form', () => {
   test('the new Listing form keeps the header with every error at once', async ({
     page,
   }) => {
-    await page.goto('/host/new');
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.goto('/host/new?step=preview');
+    await page
+      .getByRole('button', { name: 'Publish workshop', exact: true })
+      .click();
     await expect(page.getByText(/Please fix \d+ highlighted/)).toBeVisible();
     const result = await measure(page);
     if (SCREENSHOT_DIR) {
@@ -306,7 +327,9 @@ test.describe('A failed save of the Listing form', () => {
     }
     expect(result.scrolled).toEqual([]);
     expect(result.shellOverflow).toBe(0);
-    await expect(page.getByRole('button', { name: 'Go back' })).toBeInViewport({
+    await expect(
+      page.getByRole('button', { name: 'Save & exit' }),
+    ).toBeInViewport({
       ratio: 1,
     });
   });
@@ -333,7 +356,7 @@ test.describe('A failed save of the Listing form', () => {
         expect((await measure(page)).scrolled).toEqual([]);
         expect(result.scrolled).toEqual([]);
         await expect(
-          page.getByRole('button', { name: 'Go back' }),
+          page.getByRole('button', { name: 'Save & exit' }),
         ).toBeInViewport({ ratio: 1 });
       });
     }

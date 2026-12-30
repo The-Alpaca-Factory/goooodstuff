@@ -105,7 +105,11 @@ test.describe('Listing Video (#550)', () => {
         neighborhood: 'Ari',
         meeting_point: 'Soi Ari 4',
         google_maps_url: 'https://maps.google.com/?q=Ari',
-        images: [{ url: '/images/preview-default.png', alt: 'Pottery' }],
+        images: [
+          { url: '/images/preview-default.png', alt: 'Pottery 1' },
+          { url: '/images/preview-default.png', alt: 'Pottery 2' },
+          { url: '/images/preview-default.png', alt: 'Pottery 3' },
+        ],
         about: { intro: 'Wheel throwing for beginners.' },
         price: 0,
         status: 'published',
@@ -190,7 +194,7 @@ test.describe('Listing Video (#550)', () => {
     );
     await page.goto(`/host/${listingSlug}/edit?step=photos`);
 
-    const link = page.getByLabel('Video link');
+    const link = page.getByLabel(/video link/i);
     await expect(link).toHaveValue(`https://www.tiktok.com/video/${TIKTOK_ID}`);
 
     await link.fill('https://www.instagram.com/p/C9xYz12AbCd/');

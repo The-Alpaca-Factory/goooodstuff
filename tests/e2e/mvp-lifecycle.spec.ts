@@ -663,7 +663,7 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
     await hostPage.goto('/host/new');
     await expect(hostPage.locator('#wizard-workshop-title')).toBeVisible();
 
-    // Step 04: About your workshop
+    // Step 1.1: About your workshop
     await hostPage.locator('#wizard-workshop-title').fill(listingTitle);
     await hostPage
       .locator('#wizard-workshop-description')
@@ -674,10 +674,15 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       .getByRole('button', { name: 'Continue', exact: true })
       .click();
 
-    // Step 05: Meeting point
+    // Step 1.2: Who's hosting
     await hostPage
-      .locator('#wizard-google-maps-url')
-      .fill('https://maps.app.goo.gl/AriClayLab');
+      .getByRole('button', { name: 'Continue', exact: true })
+      .click();
+
+    // Step 1.3: Meeting point
+    await hostPage
+      .locator('#wizard-meeting-point')
+      .fill('Soi Ari 4, Ari, Bangkok 10400');
     await hostPage
       .locator('#wizard-meeting-note')
       .fill('Soi Ari 4, 2 min from BTS Ari');
@@ -685,20 +690,20 @@ test.describe('T10 (#48): Full Multi-Role Production MVP E2E Lifecycle', () => {
       .getByRole('button', { name: 'Continue', exact: true })
       .click();
 
-    // Step 06: Photos & video
+    // Step 1.4: Photos & video (minimum 3 photos)
     const coverPhotoBuffer = await generateWorkshopPhotoPng(hostPage);
     await hostPage
       .locator('input[aria-label="Upload workshop photos"]')
-      .setInputFiles({
-        name: `pottery-cover-${runToken}.png`,
-        mimeType: 'image/png',
-        buffer: coverPhotoBuffer,
-      });
+      .setInputFiles(
+        [1, 2, 3].map((n) => ({
+          name: `pottery-cover-${n}-${runToken}.png`,
+          mimeType: 'image/png',
+          buffer: coverPhotoBuffer,
+        })),
+      );
     await expect(
-      hostPage
-        .locator('img[src*="/storage/v1/object/public/listing-covers/"]')
-        .first(),
-    ).toBeVisible();
+      hostPage.locator('img[src*="/storage/v1/object/public/listing-covers/"]'),
+    ).toHaveCount(3);
     await hostPage
       .getByRole('button', { name: 'Continue', exact: true })
       .click();

@@ -139,7 +139,11 @@ test.describe('Replacing the PromptPay QR of a Published Paid Listing', () => {
         duration_hours: 2,
         max_group_size: 4,
         cancellation_policy: 'non_refundable',
-        images: [{ url: oldQrUrl, alt: 'Cover' }],
+        images: [
+          { url: '/icons/icon-192.png', alt: 'Cover' },
+          { url: '/icons/icon-192.png', alt: 'Photo 2' },
+          { url: '/icons/icon-192.png', alt: 'Photo 3' },
+        ],
         about: {
           intro: 'A class.',
           steps: [],
