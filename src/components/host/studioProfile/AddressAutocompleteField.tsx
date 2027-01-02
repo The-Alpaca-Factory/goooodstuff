@@ -7,12 +7,20 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { Loader2, MapPin, Search } from 'lucide-react';
+import type { MapPin as Pin } from '../../../../shared/types';
+import {
+  searchPlaces,
+  type PlaceMatch,
+} from '../../../services/placeSearchService';
+import { useFeatureFlag } from '../../../hooks/useFeatureFlag';
 import { BANGKOK_NEIGHBORHOODS } from '../../../utils/neighborhoods';
+import { MIN_PLACE_QUERY_LENGTH } from '../../../utils/placeIndex';
 
 interface AddressSuggestion {
   id: string;
   label: string;
   secondary?: string;
+  pin?: Pin;
 }
 
 const LOCAL_BANGKOK_PLACES: AddressSuggestion[] = [
@@ -75,11 +83,6 @@ const LOCAL_BANGKOK_PLACES: AddressSuggestion[] = [
   },
 ];
 
-interface NominatimItem {
-  place_id?: number;
-  display_name?: string;
-}
-
 export interface AddressAutocompleteFieldProps {
   id?: string;
   label: string;
@@ -87,7 +90,10 @@ export interface AddressAutocompleteFieldProps {
   searchingLabel: string;
   noResultsLabel: string;
   value: string;
+  error?: string;
+  suggest?: boolean;
   onChange: (value: string) => void;
+  onSelectPin?: (pin: Pin) => void;
 }
 
 export function AddressAutocompleteField({
@@ -97,11 +103,16 @@ export function AddressAutocompleteField({
   searchingLabel,
   noResultsLabel,
   value,
+  error,
+  suggest = true,
   onChange,
+  onSelectPin,
 }: AddressAutocompleteFieldProps) {
+  const placeSearchEnabled = useFeatureFlag('venue-pin');
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [wantsOpen, setOpen] = useState(false);
+  const open = wantsOpen && suggest;
   const [activeIndex, setActiveIndex] = useState(-1);
   const [remoteResults, setRemoteResults] = useState<AddressSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
@@ -116,9 +127,12 @@ export function AddressAutocompleteField({
     ).slice(0, 5);
   }, [trimmedQuery]);
 
-  // Debounced Nominatim search with silent fallback if offline or blocked
   useEffect(() => {
-    if (!open || trimmedQuery.length < 3) {
+    if (
+      !placeSearchEnabled ||
+      !open ||
+      trimmedQuery.length < MIN_PLACE_QUERY_LENGTH
+    ) {
       setRemoteResults([]);
       setSearching(false);
       return;
@@ -127,47 +141,28 @@ export function AddressAutocompleteField({
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setSearching(true);
+      let places: PlaceMatch[] = [];
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=th&limit=5&q=${encodeURIComponent(trimmedQuery)}`;
-        const response = await fetch(url, {
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        if (!response.ok) {
-          setRemoteResults([]);
-          return;
-        }
-        const data = (await response.json()) as NominatimItem[];
-        if (!Array.isArray(data)) {
-          setRemoteResults([]);
-          return;
-        }
-        const mapped: AddressSuggestion[] = data
-          .filter((item): item is { place_id?: number; display_name: string } =>
-            Boolean(item.display_name?.trim()),
-          )
-          .map((item, idx) => ({
-            id: `osm-${item.place_id ?? idx}`,
-            label: item.display_name.trim(),
-          }));
-        setRemoteResults(mapped);
+        places = await searchPlaces(trimmedQuery, controller.signal);
       } catch {
-        // Silent fallback to local suggestions / free text when offline or aborted
-        if (!controller.signal.aborted) {
-          setRemoteResults([]);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setSearching(false);
-        }
+        // The typed text stays usable when the search is offline or fails
       }
+      if (controller.signal.aborted) return;
+      setRemoteResults(
+        places.map((place) => ({
+          id: place.id,
+          label: [place.name, place.address].filter(Boolean).join(', '),
+          pin: place.pin,
+        })),
+      );
+      setSearching(false);
     }, 350);
 
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [open, trimmedQuery]);
+  }, [placeSearchEnabled, open, trimmedQuery]);
 
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
@@ -194,6 +189,7 @@ export function AddressAutocompleteField({
 
   const selectSuggestion = (suggestion: AddressSuggestion) => {
     onChange(suggestion.label);
+    if (suggestion.pin) onSelectPin?.(suggestion.pin);
     setOpen(false);
     setActiveIndex(-1);
   };
@@ -235,7 +231,10 @@ export function AddressAutocompleteField({
   };
 
   const showDropdown =
-    open && (suggestions.length > 0 || searching || trimmedQuery.length >= 3);
+    open &&
+    (suggestions.length > 0 ||
+      searching ||
+      trimmedQuery.length >= MIN_PLACE_QUERY_LENGTH);
 
   return (
     <div ref={containerRef} className="relative">
@@ -264,6 +263,8 @@ export function AddressAutocompleteField({
               ? `${listboxId}-opt-${activeIndex}`
               : undefined
           }
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
           value={value}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
@@ -273,9 +274,24 @@ export function AddressAutocompleteField({
           }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="h-[48px] w-full rounded-[16px] border border-border bg-card pl-11 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:border-ink/60 focus:outline-none"
+          className={`h-[48px] w-full rounded-[16px] border bg-card pl-11 pr-3.5 text-[14px] text-foreground placeholder:text-muted-foreground/80 transition focus:border-2 focus:outline-none ${
+            error
+              ? 'border-destructive focus:border-destructive'
+              : 'border-border focus:border-ink/60'
+          }`}
         />
       </div>
+
+      {error && (
+        <p
+          id={`${id}-error`}
+          role="alert"
+          data-field-error
+          className="mt-1 text-[12px] font-semibold text-destructive"
+        >
+          {error}
+        </p>
+      )}
 
       {showDropdown && (
         <ul
@@ -325,7 +341,7 @@ export function AddressAutocompleteField({
 
           {!searching &&
             suggestions.length === 0 &&
-            trimmedQuery.length >= 3 && (
+            trimmedQuery.length >= MIN_PLACE_QUERY_LENGTH && (
               <li className="px-3.5 py-2.5 text-[12px] leading-snug text-muted-foreground">
                 {noResultsLabel}
               </li>

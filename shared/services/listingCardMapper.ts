@@ -9,6 +9,7 @@ import {
   formatCancellationPolicyLabel,
   getPresetPhotoForCategory,
 } from '../data/listings';
+import { toMapPin } from '../utils/googleMapsLink';
 import { parseStoredListingVideo } from '../utils/listingVideo';
 import type {
   ListingAbout,
@@ -77,6 +78,8 @@ export interface DbListingRow {
   meeting_point: string;
   meeting_note: string;
   google_maps_url?: string | null;
+  venue_lat?: number | null;
+  venue_lng?: number | null;
   highlights?: string[] | null;
   host_ids?: string[] | null;
   pricing_options?: PricingOption[] | null;
@@ -538,6 +541,7 @@ export function mapDbListingToListing(
     options?.preserveEmptyImages || row.status === 'paused',
   );
 
+  const venuePin = toMapPin(row.venue_lat, row.venue_lng);
   const googleMapsUrl = (() => {
     const direct = getSafeGoogleMapsUrl(row.google_maps_url);
     if (direct) return direct;
@@ -569,6 +573,7 @@ export function mapDbListingToListing(
     meetingPoint: row.meeting_point || row.neighborhood,
     meetingNote: row.meeting_note?.trim() || undefined,
     ...(googleMapsUrl ? { googleMapsUrl } : {}),
+    ...(venuePin ? { venuePin } : {}),
     ...(highlights.length > 0 ? { highlights } : {}),
     ...(pricingOptions.length > 0 ? { pricingOptions } : {}),
     ...(row.schedule_config ? { scheduleConfig: row.schedule_config } : {}),

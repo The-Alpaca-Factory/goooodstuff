@@ -57,6 +57,7 @@ describe('GET /api/flags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
     expect(calls[0].distinct_id).toBe('anonymous');
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
@@ -93,6 +94,7 @@ describe('GET /api/flags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
   });
 

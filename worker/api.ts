@@ -10,6 +10,7 @@ import {
 import { readBearerToken, verifyAccessToken } from './auth';
 import { apiError, jsonResponse, MAX_BODY_BYTES, readJsonBytes } from './http';
 import { reportError } from './errorTracking';
+import type { FeatureFlagKey } from '../shared/lib/featureFlags';
 import { ANONYMOUS_DISTINCT_ID, evaluateFlags } from './featureFlags';
 import { handleHealthRequest } from './health';
 import { errorFields, log } from './log';
@@ -22,6 +23,10 @@ import {
   handleBookingLifecycle,
   parseBookingLifecyclePayload,
 } from './routes/bookingLifecycle';
+import {
+  handleResolveGoogleMapsLink,
+  parseResolveGoogleMapsLinkPayload,
+} from './routes/googleMapsLink';
 import {
   handleHostVerification,
   parseHostVerificationPayload,
@@ -174,15 +179,17 @@ async function flagsDistinctId(c: Context<ApiEnv>): Promise<string> {
 }
 
 // Off for this caller, or PostHog unreachable: the route does not exist. Nothing else runs first (#589).
-const requireScheduleImport: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  const flags = await evaluateFlags(
-    c.env,
-    executionContextOf(c),
-    await flagsDistinctId(c),
-  );
-  if (!flags['ai-schedule-import']) return apiError('Not found', 404);
-  await next();
-};
+const requireFlag =
+  (key: FeatureFlagKey): MiddlewareHandler<ApiEnv> =>
+  async (c, next) => {
+    const flags = await evaluateFlags(
+      c.env,
+      executionContextOf(c),
+      await flagsDistinctId(c),
+    );
+    if (!flags[key]) return apiError('Not found', 404);
+    await next();
+  };
 
 // Gives the typed client its input type. TaskRunner checks the body, so this Worker never reads it (ADR 0024).
 const scheduleImportInput: MiddlewareHandler<
@@ -255,10 +262,18 @@ export const app = new Hono<ApiEnv>()
     jsonPayload(parseResolveListingVideoPayload),
     (c) => handleResolveListingVideo(c.req.valid('json'), routeContext(c)),
   )
+  .post(
+    '/api/google-maps-link/resolve',
+    requireFlag('venue-pin'),
+    guard,
+    requireParsableJson('Invalid JSON body'),
+    jsonPayload(parseResolveGoogleMapsLinkPayload),
+    (c) => handleResolveGoogleMapsLink(c.req.valid('json'), routeContext(c)),
+  )
   // Its own chain: the flag comes first, then TaskRunner does the work that does not fit 10 ms of CPU (ADR 0024)
   .post(
     '/api/schedule-import',
-    requireScheduleImport,
+    requireFlag('ai-schedule-import'),
     every(requireConfig, requireUser, rateLimitPerUser),
     scheduleImportInput,
     (c) =>

@@ -293,6 +293,7 @@ function ListingFormScreen({
 
   const queryClient = useQueryClient();
   const importEnabled = useFeatureFlag('ai-schedule-import');
+  const venuePinEnabled = useFeatureFlag('venue-pin');
   const { t } = useHostListingTranslation();
   const userId = user?.id ?? '';
   const readEnabled = !authLoading && Boolean(user);
@@ -436,6 +437,8 @@ function ListingFormScreen({
     const dbInput = {
       ownerId: userId,
       ...buildWizardSubmissionInput(values, targetStatus, activeStudio),
+      // A venue that is not confirmed yet must not keep the link of its old pin
+      ...(venuePinEnabled && values.venueFlexible && { googleMapsUrl: null }),
       ...history,
     };
 

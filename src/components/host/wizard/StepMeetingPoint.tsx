@@ -1,11 +1,13 @@
 import { useSelector } from '@tanstack/react-form';
 import { Check, MapPin } from 'lucide-react';
+import { useFeatureFlag } from '../../../hooks/useFeatureFlag';
 import { useHostListingTranslation } from '../../../i18n/useHostListingTranslation';
 import {
   clearListingErrors,
   fieldError,
   type ListingFormApi,
 } from '../useListingForm';
+import { VenuePinFields } from './VenuePinFields';
 
 const MAX_DIRECTIONS_LENGTH = 300;
 
@@ -15,6 +17,7 @@ export interface StepMeetingPointProps {
 
 export function StepMeetingPoint({ form }: StepMeetingPointProps) {
   const { t } = useHostListingTranslation();
+  const venuePinEnabled = useFeatureFlag('venue-pin');
   const venueFlexible = useSelector(form.store, (state) =>
     Boolean(state.values.venueFlexible),
   );
@@ -38,64 +41,68 @@ export function StepMeetingPoint({ form }: StepMeetingPointProps) {
       <div className={venueFlexible ? 'space-y-3.5' : 'space-y-5'}>
         {/* Keep fields mounted when flexible is checked so TanStack Form preserves values and errors */}
         <div hidden={venueFlexible} className="space-y-5">
-          <form.Field name="meetingPoint">
-            {(field) => {
-              const error = fieldError(field.state.meta.errors);
-              return (
-                <div className="space-y-1">
-                  <label
-                    htmlFor="wizard-meeting-point"
-                    className="block text-[14px] font-medium leading-[18px] text-foreground"
-                  >
-                    {t('wizard.meetingPoint.addressInputLabel')}
-                  </label>
-                  <div
-                    className={`flex h-12 w-full items-center gap-2 rounded-[16px] border bg-background px-4 transition-colors ${
-                      error
-                        ? 'border-destructive focus-within:border-destructive'
-                        : 'border-border focus-within:border-ink'
-                    }`}
-                  >
-                    <MapPin
-                      size={20}
-                      className="shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="wizard-meeting-point"
-                      type="text"
-                      value={field.state.value}
-                      onChange={(e) => {
-                        const next = e.target.value;
-                        field.setValue(next, { dontValidate: true });
-                        if (next.trim()) {
-                          clearListingErrors(
-                            form,
-                            'meetingPoint',
-                            'googleMapsUrl',
-                          );
-                        }
-                      }}
-                      placeholder={t(
-                        'wizard.meetingPoint.addressInputPlaceholder',
-                      )}
-                      aria-invalid={Boolean(error)}
-                      className="min-w-0 flex-1 bg-transparent text-[14px] leading-[21px] text-foreground placeholder:text-muted-foreground focus:outline-none"
-                    />
-                  </div>
-                  {error && (
-                    <p
-                      role="alert"
-                      data-field-error
-                      className="text-[12px] font-semibold text-destructive"
+          {venuePinEnabled ? (
+            <VenuePinFields form={form} />
+          ) : (
+            <form.Field name="meetingPoint">
+              {(field) => {
+                const error = fieldError(field.state.meta.errors);
+                return (
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="wizard-meeting-point"
+                      className="block text-[14px] font-medium leading-[18px] text-foreground"
                     >
-                      {error}
-                    </p>
-                  )}
-                </div>
-              );
-            }}
-          </form.Field>
+                      {t('wizard.meetingPoint.addressInputLabel')}
+                    </label>
+                    <div
+                      className={`flex h-12 w-full items-center gap-2 rounded-[16px] border bg-background px-4 transition-colors ${
+                        error
+                          ? 'border-destructive focus-within:border-destructive'
+                          : 'border-border focus-within:border-ink'
+                      }`}
+                    >
+                      <MapPin
+                        size={20}
+                        className="shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="wizard-meeting-point"
+                        type="text"
+                        value={field.state.value}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          field.setValue(next, { dontValidate: true });
+                          if (next.trim()) {
+                            clearListingErrors(
+                              form,
+                              'meetingPoint',
+                              'googleMapsUrl',
+                            );
+                          }
+                        }}
+                        placeholder={t(
+                          'wizard.meetingPoint.addressInputPlaceholder',
+                        )}
+                        aria-invalid={Boolean(error)}
+                        className="min-w-0 flex-1 bg-transparent text-[14px] leading-[21px] text-foreground placeholder:text-muted-foreground focus:outline-none"
+                      />
+                    </div>
+                    {error && (
+                      <p
+                        role="alert"
+                        data-field-error
+                        className="text-[12px] font-semibold text-destructive"
+                      >
+                        {error}
+                      </p>
+                    )}
+                  </div>
+                );
+              }}
+            </form.Field>
+          )}
 
           <form.Field name="meetingNote">
             {(field) => (

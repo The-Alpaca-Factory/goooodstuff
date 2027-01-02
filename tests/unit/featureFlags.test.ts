@@ -76,6 +76,7 @@ describe('readFeatureFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
     expect(readFeatureFlags({ 'ai-schedule-import': true })).toEqual({
       'ai-schedule-import': true,
@@ -83,6 +84,7 @@ describe('readFeatureFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
     expect(readFeatureFlags(null)).toEqual({
       'ai-schedule-import': false,
@@ -90,6 +92,7 @@ describe('readFeatureFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
   });
 });
