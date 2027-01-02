@@ -45,6 +45,7 @@ import type {
   PricingOption,
   PromptPayQrConfig,
   Session,
+  MapPin,
 } from '../../shared/types';
 import { materializeHostSessions } from '../utils/scheduleGenerator';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -79,6 +80,7 @@ export interface HostListingInput {
   meetingPoint: string;
   meetingNote?: string;
   googleMapsUrl?: string | null;
+  venuePin?: MapPin | null;
   highlights?: string[];
   hostIds?: string[];
   level?: string;
@@ -146,6 +148,8 @@ const HOST_LISTING_SELECT = `
   meeting_point,
   meeting_note,
   google_maps_url,
+  venue_lat,
+  venue_lng,
   highlights,
   host_ids,
   pricing_options,
@@ -643,6 +647,12 @@ function buildListingDbPayload(
     meeting_note: input.meetingNote?.trim() ?? '',
     ...(input.googleMapsUrl !== undefined
       ? { google_maps_url: getSafeGoogleMapsUrl(input.googleMapsUrl) }
+      : {}),
+    ...(input.venuePin !== undefined
+      ? {
+          venue_lat: input.venuePin?.lat ?? null,
+          venue_lng: input.venuePin?.lng ?? null,
+        }
       : {}),
     ...(input.highlights !== undefined
       ? { highlights: normalizeStringList(input.highlights) }
@@ -1611,6 +1621,8 @@ interface RawCloneSourceRow {
   meeting_point: string;
   meeting_note: string;
   google_maps_url: string | null;
+  venue_lat: number | null;
+  venue_lng: number | null;
   highlights: string[] | null;
   host_ids?: string[] | null;
   pricing_options: unknown;
@@ -1639,6 +1651,8 @@ const CLONE_SOURCE_SELECT = `
   meeting_point,
   meeting_note,
   google_maps_url,
+  venue_lat,
+  venue_lng,
   highlights,
   host_ids,
   pricing_options,
@@ -1721,6 +1735,8 @@ export async function duplicateListing(
     meeting_point: source.meeting_point ?? '',
     meeting_note: source.meeting_note ?? '',
     google_maps_url: getSafeGoogleMapsUrl(source.google_maps_url),
+    venue_lat: source.venue_lat ?? null,
+    venue_lng: source.venue_lng ?? null,
     highlights: Array.isArray(source.highlights) ? source.highlights : [],
     host_ids: Array.isArray(source.host_ids) ? source.host_ids : [],
     pricing_options: asJson(

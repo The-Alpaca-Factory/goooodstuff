@@ -32,6 +32,7 @@ import type {
   PromptPayQrConfig,
   StudioVerificationStatus,
   UserProfile,
+  MapPin,
 } from '../../shared/types';
 
 export const SKILL_LEVELS = [
@@ -1149,6 +1150,7 @@ export interface ListingWizardValues {
   googleMapsUrl: string;
   meetingPoint: string;
   meetingNote: string;
+  venuePin?: MapPin | null;
   saveLocationAsStudioDefault: boolean;
   steps: ListingAboutStep[];
   included: string[];
@@ -1675,6 +1677,7 @@ export function buildNewWizardFormValues(
     highlights: [],
     useStudioLocation: studioHasLocation,
     googleMapsUrl: '',
+    venuePin: null,
     meetingPoint: studio?.default_meeting_point?.trim() ?? '',
     meetingNote: studio?.default_meeting_note?.trim() ?? '',
     saveLocationAsStudioDefault: !studioHasLocation,
@@ -1768,6 +1771,7 @@ export function buildWizardFormValuesFromListing(
     highlights: [...(listing.highlights ?? [])],
     useStudioLocation,
     googleMapsUrl: useStudioLocation ? '' : (listing.googleMapsUrl ?? ''),
+    venuePin: listing.venuePin ?? null,
     meetingPoint: isVenueTbd ? '' : (listing.meetingPoint ?? ''),
     meetingNote: listing.meetingNote ?? '',
     saveLocationAsStudioDefault: false,
@@ -1904,6 +1908,7 @@ export function buildWizardSubmissionInput(
       : location.meetingPoint,
     meetingNote: location.meetingNote || undefined,
     googleMapsUrl: location.googleMapsUrl,
+    venuePin: values.venueFlexible ? null : (values.venuePin ?? null),
     highlights: cleanHighlights,
     hostIds: (values.hostIds ?? []).map((id) => id.trim()).filter(Boolean),
     level: values.level.trim() || 'All levels',

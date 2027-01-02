@@ -5,6 +5,7 @@ export const FEATURE_FLAG_KEYS = [
   'thai-language',
   'line-sign-in',
   'facebook-sign-in',
+  'venue-pin',
 ] as const;
 
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];

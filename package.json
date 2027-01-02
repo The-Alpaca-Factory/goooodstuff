@@ -13,6 +13,7 @@
     "cf-typegen": "wrangler types",
     "gen:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts",
     "seed:dev": "node scripts/seed-dev.ts",
+    "load:places": "node scripts/load-places.ts",
     "check:secrets": "node scripts/check-secrets.ts",
     "vapid:generate": "bun scripts/generate-vapid-keys.ts",
     "test": "vitest run",
@@ -31,6 +32,7 @@
     "jose": "^6.3.1",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.96.0",
+    "maplibre-gl": "^6.23.1",
     "posthog-js": "^1.467.13",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -38,6 +40,7 @@
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
+    "@maplibre/maplibre-gl-style-spec": "27.7.0",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/pngjs": "^6.0.5",

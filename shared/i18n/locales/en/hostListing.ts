@@ -566,6 +566,23 @@ export default {
       addressInputLabel: 'Address',
       addressInputPlaceholder:
         'e.g. Red building, Talat Noi, Bangkok, Thailand 10110',
+      linkOrPlacePlaceholder: 'Paste a Google Maps link or type a place',
+      searching: 'Searching...',
+      noResults: 'No matching places found. You can use this address as typed.',
+      link: {
+        loading: 'Reading the Google Maps link...',
+        found: 'Pin set from your Google Maps link. Check that it is right.',
+        noPin: 'This link has no exact location. Tap the map to place the pin.',
+        failed:
+          'We could not read this link. Type the address and tap the map to place the pin.',
+      },
+      openMap: 'Set the pin on the map',
+      mapLabel: 'Map of the venue',
+      mapHint: 'Tap the map or drag the pin to correct it.',
+      mapTwoFingers: 'Use two fingers to move the map',
+      mapScroll: 'Hold Ctrl or ⌘ and scroll to zoom the map',
+      mapFailed: 'The map could not load. Your address is still saved.',
+      removePin: 'Remove pin',
       directionsLabel: 'Direction instructions (optional)',
       directionsPlaceholder: 'How should guests get there?',
       venueNameLabel: 'Meeting point / venue name',

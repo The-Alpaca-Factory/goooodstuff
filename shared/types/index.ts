@@ -160,6 +160,11 @@ export interface ListingAbout {
   goodToKnow: string[];
 }
 
+export interface MapPin {
+  lat: number;
+  lng: number;
+}
+
 export interface Listing {
   /** Postgres UUID when loaded from Supabase */
   id?: string;
@@ -179,6 +184,7 @@ export interface Listing {
   meetingPoint: string;
   meetingNote?: string;
   googleMapsUrl?: string;
+  venuePin?: MapPin;
   highlights?: string[];
   pricingOptions?: PricingOption[];
   scheduleConfig?: ListingScheduleConfig | null;

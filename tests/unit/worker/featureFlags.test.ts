@@ -49,6 +49,7 @@ describe('evaluateFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
   });
 
@@ -68,6 +69,7 @@ describe('evaluateFlags', () => {
         'thai-language',
         'line-sign-in',
         'facebook-sign-in',
+        'venue-pin',
       ],
       geoip_disable: true,
     });
@@ -91,6 +93,7 @@ describe('evaluateFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
   });
 
@@ -105,6 +108,7 @@ describe('evaluateFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
     expect(doFetch).not.toHaveBeenCalled();
   });
@@ -141,6 +145,7 @@ describe('evaluateFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
     const [event] = captureCalls(doFetch);
     expect(event).toMatchObject({
@@ -165,6 +170,7 @@ describe('evaluateFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
     expect(captureCalls(doFetch)[0].properties.reason).toBe('network');
   });
@@ -188,6 +194,7 @@ describe('evaluateFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
     expect(captureCalls(doFetch)[0].properties.reason).toBe('timeout');
   });
@@ -232,6 +239,7 @@ describe('evaluateFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
   });
 
@@ -244,6 +252,7 @@ describe('evaluateFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
   });
 
@@ -265,6 +274,7 @@ describe('evaluateFlags', () => {
       'thai-language': false,
       'line-sign-in': false,
       'facebook-sign-in': false,
+      'venue-pin': false,
     });
   });
 });
