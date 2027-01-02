@@ -113,6 +113,7 @@ test.describe('Host venue pin', () => {
         ? route.fulfill({
             json: {
               tilejson: '3.0.0',
+              attribution: '<a href="#osm">OpenStreetMap</a>',
               tiles: ['https://tiles.openfreemap.org/empty/{z}/{x}/{y}.pbf'],
             },
           })
@@ -185,6 +186,13 @@ test.describe('Host venue pin', () => {
     await page.getByRole('button', { name: 'Set the pin on the map' }).click();
     const map = page.getByTestId('venue-map');
     await expect(map.locator('canvas')).toBeVisible();
+    // The credits stay one tap away: the map data's licence needs them
+    const credit = map.getByRole('link', { name: 'OpenStreetMap' });
+    await expect(credit).toBeHidden();
+    await map.locator('.maplibregl-ctrl-attrib-button').click();
+    await expect(credit).toBeVisible();
+    await map.locator('.maplibregl-ctrl-attrib-button').click();
+    await expect(credit).toBeHidden();
     await expect(marker(page)).toHaveCount(0);
     await map.click({ position: { x: 150, y: 90 } });
     await expect(marker(page)).toBeVisible();

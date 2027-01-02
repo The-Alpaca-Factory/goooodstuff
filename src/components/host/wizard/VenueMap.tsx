@@ -42,6 +42,7 @@ export default function VenueMap({ pin, onChange }: VenueMapProps) {
         zoom: start ? PIN_ZOOM : CITY_ZOOM,
         // One finger still scrolls the form
         cooperativeGestures: true,
+        attributionControl: { compact: true },
         locale: {
           'Map.Title': text('wizard.meetingPoint.mapLabel'),
           'CooperativeGesturesHandler.MobileHelpText': text(
@@ -60,6 +61,11 @@ export default function VenueMap({ pin, onChange }: VenueMapProps) {
       setFailed(true);
       return;
     }
+    // The map credits start closed behind their (i) button; MapLibre opens them by default
+    const credits = container.current.querySelector('.maplibregl-ctrl-attrib');
+    credits?.classList.add('maplibregl-compact');
+    credits?.classList.remove('maplibregl-compact-show');
+    credits?.removeAttribute('open');
     created.on('click', ({ lngLat }) => {
       placedHere.current = true;
       latest.current.onChange({ lat: lngLat.lat, lng: lngLat.lng });
